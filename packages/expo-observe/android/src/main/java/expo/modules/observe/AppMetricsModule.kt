@@ -37,6 +37,7 @@ import expo.modules.observe.shared.logevents.FeedbackScale
 import expo.modules.observe.shared.logevents.MAX_EVENT_NAME_LENGTH
 import expo.modules.observe.shared.logevents.RESERVED_EVENT_NAME_PREFIX
 import expo.modules.observe.shared.logevents.Severity
+import expo.modules.observe.shared.logevents.longTaskLogRecord
 import expo.modules.observe.shared.logevents.sanitizeLogEventAttributes
 import expo.modules.observe.shared.logevents.validateDisplayName
 import expo.modules.observe.shared.logevents.validateEventBody
@@ -153,6 +154,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           validateDisplayName(options?.displayName)
         )
         val severity = options?.severity?.toSeverity() ?: Severity.INFO
+        val record = LogRecord(
+          sessionId = mainSession.sessionId,
+          timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
+          name = validatedName,
+          body = validatedBody,
+          severity = severity.rawValue,
+          attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
+          droppedAttributesCount = sanitized.droppedCount
+        )
 
         scope.launch {
           // Attach any pending startup metrics first so the session has them
@@ -163,19 +173,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           // Globals merge happens inside `sessionManager.addLogs` so every
           // persistence path picks them up. The session waits for its row
           // before inserting.
-          mainSession.addLogs(
-            listOf(
-              LogRecord(
-                sessionId = mainSession.sessionId,
-                timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
-                name = validatedName,
-                body = validatedBody,
-                severity = severity.rawValue,
-                attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
-                droppedAttributesCount = sanitized.droppedCount
-              )
-            )
-          )
+          mainSession.addLogs(listOf(record))
         }
       }
 
@@ -332,6 +330,16 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         // The processor builds the reports; `attributeAndStoreCrashReport` owns
         // the session attribution and storage.
         scope.launch {
+          // The exit records are filtered by process name, but the crash cutoff comes from the
+          // main process, so a secondary process could report crashes from before consent.
+          if (!ObserveConsent.isMainProcess(context)) {
+            Log.w(
+              TAG,
+              "[AppMetrics] React Native runs in a secondary process, so Observe does not report " +
+                "crashes from this process. Run React Native in the main process to get crash reports."
+            )
+            return@launch
+          }
           if (!ObserveConsent.isGranted) {
             return@launch
           }
@@ -340,14 +348,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
             exitInfoProvider = ExitInfoProviderImpl(context),
             lastProcessedExitStore = PreferencesLastProcessedExitStore(context),
             appVersion = metadata?.appVersion
-          ) { sessionId, origin, report, logDetails ->
+          ) { sessionId, pid, report, logDetails ->
             attributeAndStoreCrashReport(
               sessionManager = sessionManager,
-              currentSessionId = mainSession.sessionId,
               sessionId = sessionId,
-              origin = origin,
+              currentSessionId = mainSession.sessionId,
+              pid = pid,
               report = report,
-              logDetails = logDetails
+              logDetails = logDetails,
+              metadata = metadata
             )
           }.process()
         }
@@ -406,7 +415,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           mainSession.stop()
         }
         // The session has ended; stop stamping it onto crashes. A crash after
-        // this is captured as an orphan rather than misattributed
+        // this gets a new session rather than being misattributed
         if (JvmCrashHandler.currentSessionId == mainSession.sessionId) {
           JvmCrashHandler.currentSessionId = null
         }
@@ -454,9 +463,20 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         if (report.isFatal) {
           PendingErrorStore.write(context, report.toPendingError(mainSession.sessionId))
         } else {
+          val logRecord = report.toLogRecord(mainSession.sessionId)
           scope.launch {
-            mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
+            mainSession.addLogs(listOf(logRecord))
           }
+        }
+      }
+
+      Function("reportLongTask") { durationMs: Double ->
+        if (!ObserveConsent.isGranted) {
+          return@Function
+        }
+        val record = longTaskLogRecord(mainSession.sessionId, durationMs)
+        scope.launch {
+          mainSession.addLogs(listOf(record))
         }
       }
 
@@ -628,7 +648,8 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false
+  @Field val isFatal: Boolean = false,
+  @Field val attributes: Map<String, Any?>? = null
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -636,7 +657,8 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal
+    isFatal = isFatal,
+    attributes = attributes
   )
 }
 

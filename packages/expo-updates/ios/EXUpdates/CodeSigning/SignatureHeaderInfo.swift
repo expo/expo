@@ -1,7 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 import Foundation
-import EXStructuredHeaders
+import ExpoStructuredHeaders
 
 struct SignatureHeaderFields {
   static let SignatureFieldKey = "sig"
@@ -23,23 +23,21 @@ internal final class SignatureHeaderInfo {
   }
 
   static func parseSignatureHeader(signatureHeader: String) throws -> SignatureHeaderInfo {
-    let parser = EXStructuredHeadersParser(
-      rawInput: signatureHeader,
-      fieldType: EXStructuredHeadersParserFieldType.dictionary,
-      ignoringParameters: true
-    )
-    guard let parserOutputDictionary = try parser.parseStructuredFields() as? [String: String] else {
+    let dictionary: StructuredDictionary
+    do {
+      dictionary = try StructuredHeaders.parseDictionary(signatureHeader)
+    } catch {
       throw CodeSigningError.SignatureHeaderStructuredFieldParseError
     }
 
-    guard let signatureFieldValue = parserOutputDictionary[SignatureHeaderFields.SignatureFieldKey] else {
+    guard let signatureFieldValue = dictionary[SignatureHeaderFields.SignatureFieldKey]?.item?.stringValue else {
       throw CodeSigningError.SignatureHeaderSigMissing
     }
 
     return SignatureHeaderInfo(
       signature: signatureFieldValue,
-      keyId: parserOutputDictionary[SignatureHeaderFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId,
-      algorithm: try CodeSigningAlgorithm.parseFromString(parserOutputDictionary[SignatureHeaderFields.AlgorithmFieldKey])
+      keyId: dictionary[SignatureHeaderFields.KeyIdFieldKey]?.item?.stringValue ?? SignatureHeaderInfo.DefaultKeyId,
+      algorithm: try CodeSigningAlgorithm.parseFromString(dictionary[SignatureHeaderFields.AlgorithmFieldKey]?.item?.stringValue)
     )
   }
 }

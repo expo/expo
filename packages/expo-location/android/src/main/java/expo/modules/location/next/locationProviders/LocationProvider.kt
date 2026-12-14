@@ -6,8 +6,10 @@ import expo.modules.interfaces.taskManager.TaskManagerInterface
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.location.next.LocationProfile
 import expo.modules.location.next.Position
+import expo.modules.location.next.WatchUpdate
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import expo.modules.kotlin.records.Record
 
 enum class LocationPriority {
   HIGH_ACCURACY,
@@ -61,11 +63,6 @@ fun Map<String, Any?>.toBackgroundUpdatesParameters(): BackgroundUpdatesParamete
   )
 }
 
-sealed interface WatchUpdate {
-  data class Fix(val position: Position) : WatchUpdate
-  data class Failure(val cause: Throwable) : WatchUpdate
-}
-
 data class GetCurrentPositionOptions(
   val maxCachedAge: Duration,
   val timeout: Duration,
@@ -76,6 +73,15 @@ sealed interface ProviderResult<out T> {
   data class Available<T>(val value: T) : ProviderResult<T>
   object Unavailable : ProviderResult<Nothing>
   object Unsupported : ProviderResult<Nothing>
+
+  companion object {
+    fun <T> availableIf(condition: Boolean, value: T): ProviderResult<T> {
+      if (!condition) {
+        return Unavailable
+      }
+      return Available(value)
+    }
+  }
 
   fun getOrThrow(operationName: String): T = when (this) {
     is Available -> value
@@ -96,17 +102,19 @@ sealed interface EnableLocationServicesResult {
   object ResolutionPending : EnableLocationServicesResult
 }
 
-interface PositionUpdatesSession {
-  fun startUpdates(parameters: WatchPositionParameters, onUpdate: (WatchUpdate) -> Unit): Boolean
+interface UpdatesSource<Parameters, Data : Record> {
+  fun startUpdates(parameters: Parameters, onUpdate: (WatchUpdate<Data>) -> Unit)
   fun stopUpdates()
   fun isSubscribed(): Boolean
   fun canDeliverUpdates(): Boolean
 }
 
+typealias PositionUpdatesSource = UpdatesSource<WatchPositionParameters, Position>
+
 interface LocationProvider {
   val name: String
   suspend fun getPosition(options: GetCurrentPositionOptions): ProviderResult<Position>
-  fun watchPosition(): ProviderResult<PositionUpdatesSession>
+  fun watchPosition(): ProviderResult<PositionUpdatesSource>
 
   // Prompt user to enable location services.
   // The caller guarantees the location services are turned off, so there is no reason to check the
@@ -116,10 +124,19 @@ interface LocationProvider {
   // being called with payload.requestCode == SETTINGS_REQUEST_CODE
   suspend fun enableLocationServices(activity: Activity): ProviderResult<EnableLocationServicesResult> = ProviderResult.Unsupported
 
-  // This class must have (Context, TaskManagerUtilsInterface?) constructor as it will be constructed like this by TaskManager.
+  // The returned consumer classes must have a (Context, TaskManagerUtilsInterface?) constructor, because TaskManager constructs them that way.
   fun getLocationTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> = ProviderResult.Unsupported
-
   fun getRegisteredTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> = ProviderResult.Unsupported
+
+  fun getGeofencingTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> = ProviderResult.Unsupported
+  fun getRegisteredGeofencingTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> = ProviderResult.Unsupported
+}
+
+fun TaskManagerInterface.registeredConsumerClass(taskName: String, consumerClass: Class<out TaskConsumer>): ProviderResult<Class<out TaskConsumer>> {
+  return ProviderResult.availableIf(
+    condition = taskHasConsumerOfClass(taskName, consumerClass),
+    value = consumerClass
+  )
 }
 
 class OperationUnavailableException(functionName: String) : CodedException("$functionName is currently unavailable")

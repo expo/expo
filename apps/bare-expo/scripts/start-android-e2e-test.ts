@@ -107,7 +107,7 @@ async function buildAsync(projectRoot: string): Promise<void> {
   console.log('\n💿 Building App');
   await spawnAsync(
     './gradlew',
-    ['--build-cache', '--no-configuration-cache', ':app:assembleRelease'],
+    ['--build-cache', '--no-configuration-cache', ':app:assembleRelease', '-x', 'lintVitalRelease'],
     {
       stdio: 'inherit',
       cwd: path.join(projectRoot, 'android'),

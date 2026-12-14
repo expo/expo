@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { type PropsWithChildren } from 'react';
 
 type ChatState = {
   error: string | null;
@@ -11,29 +11,18 @@ type ChatState = {
   };
 };
 
-type ExecuteCaptcha = () => Promise<{ token: string; key: string } | null>;
-
-const executeCaptchaBeforeReadyAsync: ExecuteCaptcha = async () => null;
-const executeCaptchaWhenReadyAsync: ExecuteCaptcha = async () => ({
-  token: 'token',
-  key: 'X-RECAPTCHA-ENTERPRISE-TOKEN',
+let isRequestActive = false;
+const submitQuery = jest.fn((_question: string) => {
+  if (isRequestActive) {
+    return false;
+  }
+  isRequestActive = true;
+  return true;
 });
-let currentExecuteCaptcha = executeCaptchaBeforeReadyAsync;
-const submitQuery = jest.fn(
-  (_question: string) => currentExecuteCaptcha === executeCaptchaWhenReadyAsync
-);
 let chatState: ChatState;
 
 jest.unstable_mockModule('@kapaai/react-sdk', () => ({
   KapaProvider: ({ children }: PropsWithChildren) => children,
-  useCaptcha: () => {
-    const [executeCaptcha, setExecuteCaptcha] = useState(() => executeCaptchaBeforeReadyAsync);
-    useEffect(() => {
-      setExecuteCaptcha(() => executeCaptchaWhenReadyAsync);
-    }, []);
-    currentExecuteCaptcha = executeCaptcha;
-    return { executeCaptcha };
-  },
   useChat: () => ({
     submitQuery,
     error: chatState.error,
@@ -46,6 +35,7 @@ const { askKapaAsync } = await import('./askDocs');
 
 beforeEach(() => {
   submitQuery.mockClear();
+  isRequestActive = false;
 });
 
 describe(askKapaAsync, () => {
@@ -78,9 +68,10 @@ describe(askKapaAsync, () => {
   it('rejects when Kapa reports an error', async () => {
     chatState = { error: 'captcha failed', isGeneratingAnswer: false };
 
-    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toThrow(
-      'Kapa could not answer: captcha failed'
-    );
+    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toMatchObject({
+      message: 'Kapa could not answer: captcha failed',
+      reason: 'kapa_error',
+    });
   });
 
   it('rejects when the agent aborts while the answer is still streaming', async () => {
@@ -95,5 +86,26 @@ describe(askKapaAsync, () => {
     controller.abort(new Error('stopped'));
 
     await expect(pending).rejects.toThrow('stopped');
+  });
+
+  it('rejects with kapa_timeout when Kapa does not finish in time', async () => {
+    jest.useFakeTimers();
+    try {
+      chatState = {
+        error: null,
+        isGeneratingAnswer: true,
+        latest: { status: 'streaming', answer: 'Use', sources: [] },
+      };
+
+      const pending = askKapaAsync('Hi', new AbortController().signal);
+      jest.advanceTimersByTime(60_000);
+
+      await expect(pending).rejects.toMatchObject({
+        message: 'Kapa did not answer within 60 seconds.',
+        reason: 'kapa_timeout',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

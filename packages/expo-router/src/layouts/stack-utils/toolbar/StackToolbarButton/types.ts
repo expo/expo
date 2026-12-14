@@ -176,6 +176,14 @@ export interface StackToolbarButtonProps {
    */
   tintColor?: StackHeaderItemSharedProps['tintColor'];
   /**
+   * The color of the icon when `disabled` is `true`.
+   * When not set, the icon uses the disabled color of the Material 3 icon button.
+   * An icon with `iconRenderingMode` set to `'original'` keeps its own colors and ignores this prop.
+   *
+   * @platform android
+   */
+  disabledTintColor?: ColorValue;
+  /**
    * @default 'plain'
    * @platform ios
    */
@@ -199,6 +207,7 @@ export interface NativeToolbarButtonProps {
   axisBehavior?: ToolbarAxisBehavior;
   style?: StyleProp<BasicTextStyle>;
   tintColor?: ColorValue;
+  disabledTintColor?: ColorValue;
   variant?: 'plain' | 'done' | 'prominent';
   label?: string;
   /* @platform android */

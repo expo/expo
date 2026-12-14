@@ -49,6 +49,7 @@ const LogModifiers = {
 
 maybeRebuildAndRun().catch((error) => {
   console.error(LogModifiers.error(error.stack));
+  process.exitCode = 1;
 });
 
 async function maybeRebuildAndRun() {
@@ -56,9 +57,26 @@ async function maybeRebuildAndRun() {
 
   const state = readState();
   const sourceChecksum = await calculateSourceChecksumAsync();
+  const hasBuild = buildFolderExists();
 
-  // If checksum of source files changed, rebuild TypeScript files.
-  if (!state.sourceChecksum || state.sourceChecksum !== sourceChecksum || !buildFolderExists()) {
+  // In CI, `pnpm install` already builds `tools/build/` via Turbo without writing `.state.json`.
+  let reusedCiBuild = false;
+  if (process.env.CI && !state.sourceChecksum && hasBuiltCommands()) {
+    try {
+      const schema = await getCommandsSchemaAsync();
+      if (Object.keys(schema).length > 0) {
+        state.schema = schema;
+        reusedCiBuild = true;
+      }
+    } catch {
+      // Partial or incompatible build output; fall through to a clean rebuild.
+    }
+  }
+
+  if (
+    !reusedCiBuild &&
+    (!state.sourceChecksum || state.sourceChecksum !== sourceChecksum || !hasBuild)
+  ) {
     console.log(` 🛠  Rebuilding ${LogModifiers.name('expotools')}`);
 
     try {
@@ -89,6 +107,17 @@ function buildFolderExists() {
   try {
     fs.accessSync(BUILD_PATH, fs.constants.R_OK);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasBuiltCommands() {
+  try {
+    const commandsDir = path.join(BUILD_PATH, 'commands');
+    return fs
+      .readdirSync(commandsDir)
+      .some((file) => file.endsWith('.js') && !file.endsWith('.test.js'));
   } catch {
     return false;
   }

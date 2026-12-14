@@ -1,13 +1,9 @@
 import ExpoModulesCore
 
-struct AudioSource: Record {
-  @Field
-  // swiftlint:disable:next redundant_optional_initialization
-  var uri: URL? = nil
-
-  @Field
+@Record
+struct AudioSource {
+  var uri: URL?
   var headers: [String: String]?
-
-  @Field
   var name: String?
+  var mimeType: String?
 }

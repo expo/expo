@@ -12,7 +12,6 @@ import type { ReadOnlyDependencies } from '@expo/metro/metro/DeltaBundler/types'
 import { isJscSafeUrl, toNormalUrl } from 'jsc-safe-url';
 
 import { env } from '../env';
-import { findUnsupportedWorkerAsyncDependency } from './chunking/findUnsupportedWorkerAsyncDependency';
 import { stringToUUID } from './debugId';
 import {
   environmentVariableSerializerPlugin,
@@ -24,7 +23,11 @@ import { getServerRunModuleStatement } from './getServerRunModuleStatement';
 import { graphToSerialAssetsAsync, graphToSingleChunk } from './serializeChunks';
 import { replaceSourceMapUrl } from './serializeJavaScriptArtifacts';
 import { serializeServerBundleAsync } from './serializeServerBundle';
-import type { ChunkingStrategy } from './serializerAssets';
+import {
+  getModuleReferences,
+  type ChunkingStrategy,
+  type ModuleReferences,
+} from './serializerAssets';
 import { getSourceMapOptions, normalizeSourceMapString } from './sourceMap';
 
 export type { SerialAsset } from './serializerAssets';
@@ -48,6 +51,21 @@ function getTreeShakeSerializer() {
 }
 
 export type Serializer = NonNullable<ConfigT['serializer']['customSerializer']>;
+
+/**
+ * Single-bundle output. An object result carries the graph's references as `metadata`, like the JS
+ * artifact of artifact output. A `string` result cannot carry them.
+ */
+type SerializerResult = string | { code: string; map: string; metadata?: ModuleReferences };
+
+function withModuleReferences(
+  result: SerializerResult,
+  graph: ReadOnlyGraph<MixedOutput>,
+  isServer: boolean
+): SerializerResult {
+  if (result == null || typeof result !== 'object' || result.metadata) return result;
+  return { ...result, metadata: getModuleReferences(graph.dependencies.values(), isServer) };
+}
 
 export type SerializerParameters = [
   string,
@@ -195,7 +213,7 @@ function getDefaultSerializer(
     preModules: readonly Module<MixedOutput>[],
     graph: ReadOnlyGraph<MixedOutput>,
     inputOptions: ExpoSerializerOptions
-  ): Promise<string | { code: string; map: string }> => {
+  ): Promise<SerializerResult> => {
     const context = {
       platform: graph.transformOptions?.platform,
       environment: graph.transformOptions?.customTransformOptions?.environment ?? 'client',
@@ -244,10 +262,12 @@ function getDefaultSerializer(
           : options.sourceUrl;
 
         const url = new URL(sourceUrl, 'https://expo.dev');
-        // TODO(@kitten): Remove URL recovery once Metro forwards excludeSource to custom serializers.
+        // NOTE(@robhogan): Metro before 0.88.1 (e.g. React Native's, under `react-native start`)
+        // doesn't pass `excludeSource` to custom serializers, so this reads it from the URL.
         const excludeSource = url.searchParams.get('excludeSource');
         if (options.excludeSource == null && excludeSource != null) {
-          options.excludeSource = excludeSource === 'true' || excludeSource === '1';
+          (options as { excludeSource?: boolean }).excludeSource =
+            excludeSource === 'true' || excludeSource === '1';
         }
 
         return {
@@ -279,15 +299,19 @@ function getDefaultSerializer(
       // run after this boundary and remain responsible for any changes to Expo's finished output.
       if (isServer && fallbackSerializer && typeof result !== 'string' && result.map) {
         const map = normalizeSourceMapString(result.map, getSourceMapOptions(options, true));
-        return {
-          ...result,
-          code: options.inlineSourceMap
-            ? replaceSourceMapUrl(result.code, getInlineSourceMappingURL(map))
-            : result.code,
-          map,
-        };
+        return withModuleReferences(
+          {
+            ...result,
+            code: options.inlineSourceMap
+              ? replaceSourceMapUrl(result.code, getInlineSourceMappingURL(map))
+              : result.code,
+            map,
+          },
+          graph,
+          isServer
+        );
       }
-      return result;
+      return withModuleReferences(result, graph, isServer);
     }
 
     options.serializerOptions = { ...serializerOptions };
@@ -303,14 +327,7 @@ function getDefaultSerializer(
       customTransformOptions?.dom == null &&
       !options.dev &&
       !isLazyBundle;
-    // Unsupported async imports inside a worker switch this entire graph, including application
-    // chunks, to legacy. Workers with only synchronous dependencies remain supported.
-    // TODO: Support async imports inside workers, with separate module registries and one URL
-    // per worker entry, before removing this fallback.
-    const chunkingStrategy: ChunkingStrategy =
-      isGranularEligible && !findUnsupportedWorkerAsyncDependency(entryPoint, graph)
-        ? 'granular'
-        : 'legacy';
+    const chunkingStrategy: ChunkingStrategy = isGranularEligible ? 'granular' : 'legacy';
 
     // Legacy server serializers return single bundles instead of artifacts, so adapt their output
     // rather than replacing their generated code with Expo's chunk serialization.

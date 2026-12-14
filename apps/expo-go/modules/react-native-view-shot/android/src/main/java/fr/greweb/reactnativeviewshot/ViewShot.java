@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Point;
+import android.graphics.Rect;
+import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -21,6 +24,8 @@ import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.view.Window;
 import android.widget.ScrollView;
 
 import com.facebook.react.bridge.Promise;
@@ -28,7 +33,9 @@ import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.common.annotations.UnstableReactNativeAPI;
 import com.facebook.react.fabric.interop.UIBlockViewResolver;
 import com.facebook.react.uimanager.NativeViewHierarchyManager;
+import com.facebook.react.uimanager.ReactOverflowView;
 import com.facebook.react.uimanager.UIBlock;
+import com.facebook.react.uimanager.ViewProps;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -40,6 +47,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -84,6 +92,14 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
      */
     private static final int SURFACE_VIEW_READ_PIXELS_TIMEOUT = 5;
     /**
+     * Wait timeout (seconds) for the captureScreen window PixelCopy below.
+     * Shorter than {@link #SURFACE_VIEW_READ_PIXELS_TIMEOUT}: callers may race
+     * the capture (e.g. dismissing the screen), and any failure silently falls
+     * back to the view.draw path, so waiting longer only delays an image the
+     * fallback would have produced sooner.
+     */
+    private static final int CAPTURE_SCREEN_PIXEL_COPY_TIMEOUT = 2;
+    /**
      * Hard cap (seconds) for blocking the capture executor on the UI
      * thread (mark + view.draw + restore). The capture is rejected with
      * UiThreadBlockTimeoutException when the main looper does not service
@@ -101,12 +117,30 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
         int PNG = 1;  // Bitmap.CompressFormat.PNG.ordinal();
         int WEBP = 2; // Bitmap.CompressFormat.WEBP.ordinal();
         int RAW = -1;
+    }
 
-        Bitmap.CompressFormat[] mapping = {
-                Bitmap.CompressFormat.JPEG,
-                Bitmap.CompressFormat.PNG,
-                Bitmap.CompressFormat.WEBP
-        };
+    /**
+     * Maps a {@link Formats} value (other than RAW) to the bitmap compress format. WEBP keeps the
+     * behavior of the deprecated {@code CompressFormat.WEBP}: lossless at quality 100, lossy
+     * otherwise.
+     */
+    @SuppressWarnings("deprecation")
+    static Bitmap.CompressFormat compressFormat(@Formats final int format, final int quality) {
+        switch (format) {
+            case Formats.RAW:
+                throw new IllegalArgumentException("RAW captures are not compressed");
+            case Formats.JPEG:
+                return Bitmap.CompressFormat.JPEG;
+            case Formats.WEBP:
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    return quality >= 100
+                            ? Bitmap.CompressFormat.WEBP_LOSSLESS
+                            : Bitmap.CompressFormat.WEBP_LOSSY;
+                }
+                return Bitmap.CompressFormat.WEBP;
+            default:
+                return Bitmap.CompressFormat.PNG;
+        }
     }
 
     /**
@@ -527,18 +561,29 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
 
     @NonNull
     static List<View> getAllChildren(@NonNull final View v) {
+        return getAllChildren(v, Collections.<View>emptySet());
+    }
+
+    @NonNull
+    static List<View> getAllChildren(@NonNull final View v, @NonNull final Set<View> maskedNodes) {
         final ArrayList<View> result = new ArrayList<>();
-        collectChildren(v, result);
+        collectChildren(v, result, maskedNodes);
         return result;
     }
 
-    private static void collectChildren(@NonNull final View v, @NonNull final List<View> result) {
+    private static void collectChildren(
+            @NonNull final View v,
+            @NonNull final List<View> result,
+            @NonNull final Set<View> maskedNodes) {
+        if (maskedNodes.contains(v)) {
+            return;
+        }
         if (!(v instanceof ViewGroup)) {
             result.add(v);
         } else {
             final ViewGroup group = (ViewGroup) v;
             for (int i = 0; i < group.getChildCount(); i++) {
-                collectChildren(group.getChildAt(i), result);
+                collectChildren(group.getChildAt(i), result, maskedNodes);
             }
         }
     }
@@ -561,6 +606,18 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
      * @return screenshot resolution, Width * Height
      */
     private Point captureViewImpl(@NonNull final View view, @NonNull final OutputStream os) {
+        // captureScreen (tag == -1) on API 26+: prefer a window snapshot via
+        // PixelCopy so TextureView/SurfaceView content keeps the compositor's
+        // z-order instead of being repainted on top by the child-overlay walk
+        // below (#492, #150). Any failure returns null and silently falls
+        // through to the existing view.draw path.
+        if (useWindowPixelCopy()) {
+            final List<MaskInfo> screenMasks = new ArrayList<>();
+            final Bitmap windowBitmap = tryPixelCopyCaptureScreen(view, screenMasks);
+            if (windowBitmap != null) {
+                return encodeWindowBitmap(windowBitmap, os, screenMasks);
+            }
+        }
         // All view-state reads and the bitmap allocation happen inside the
         // UI runnable below to avoid a race with concurrent captures of the
         // same view: another capture's mark/expand window could otherwise
@@ -572,6 +629,8 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
         final AtomicReference<Bitmap> originalBitmapRef = new AtomicReference<>();
         final AtomicReference<Canvas> canvasRef = new AtomicReference<>();
         final AtomicReference<Point> resolutionRef = new AtomicReference<>();
+        final AtomicReference<List<MaskInfo>> maskInfosRef = new AtomicReference<>(Collections.<MaskInfo>emptyList());
+        final AtomicReference<Set<View>> maskedNodesRef = new AtomicReference<>(Collections.<View>emptySet());
         // Recycling the canvas-backing bitmap is split between the caller
         // (background thread) and the UI runnable so we can safely return
         // the bitmap to the pool even when the caller times out mid-draw.
@@ -706,6 +765,11 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
                                 // covers the full content.
                                 forceExactLayout(scrollView, viewWidth, captureHeight);
                             }
+                            final List<MaskInfo> maskInfos = new ArrayList<>();
+                            final Set<View> maskedNodes = new HashSet<>();
+                            collectMaskViews(view, view, maskInfos, maskedNodes);
+                            maskInfosRef.set(maskInfos);
+                            maskedNodesRef.set(maskedNodes);
                             markSubtreeAlphaLayers(view, alphaLayered);
                             view.draw(c);
                         } finally {
@@ -759,7 +823,8 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
             final int h = resolution.y;
 
             //after view is drawn, go through children
-            final List<View> childrenList = getAllChildren(view);
+            final Set<View> maskedNodes = maskedNodesRef.get();
+            final List<View> childrenList = getAllChildren(view, maskedNodes != null ? maskedNodes : Collections.<View>emptySet());
 
             for (final View child : childrenList) {
                 // skip any child that we don't know how to process
@@ -786,26 +851,21 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
                 } else if (child instanceof SurfaceView && handleGLSurfaceView) {
                     final SurfaceView svChild = (SurfaceView)child;
 
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                        final Bitmap childBitmapBuffer = captureSurfaceView(svChild);
-                        if (childBitmapBuffer != null) {
-                            final int countCanvasSave = c.save();
-                            try {
-                                applyTransformations(c, view, child);
-                                c.drawBitmap(childBitmapBuffer, 0, 0, paint);
-                            } finally {
-                                c.restoreToCount(countCanvasSave);
-                                recycleBitmap(childBitmapBuffer);
-                            }
-                        }
-                    } else {
-                        Bitmap cache = svChild.getDrawingCache();
-                        if (cache != null) {
-                            c.drawBitmap(cache, 0, 0, paint);
+                    final Bitmap childBitmapBuffer = captureSurfaceView(svChild);
+                    if (childBitmapBuffer != null) {
+                        final int countCanvasSave = c.save();
+                        try {
+                            applyTransformations(c, view, child);
+                            c.drawBitmap(childBitmapBuffer, 0, 0, paint);
+                        } finally {
+                            c.restoreToCount(countCanvasSave);
+                            recycleBitmap(childBitmapBuffer);
                         }
                     }
                 }
             }
+
+            drawMasks(c, maskInfosRef.get());
 
             if (width != null && height != null && (width != w || height != h)) {
                 final Bitmap scaledBitmap = Bitmap.createScaledBitmap(bitmap, width, height, true);
@@ -827,9 +887,9 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
                 bitmap.copyPixelsToBuffer(rbaos.asBuffer(total));
                 rbaos.setSize(total);
             } else {
-                final Bitmap.CompressFormat cf = Formats.mapping[this.format];
+                final int q = (int) (100.0 * quality);
 
-                if (!bitmap.compress(cf, (int) (100.0 * quality), os)) {
+                if (!bitmap.compress(compressFormat(this.format, q), q, os)) {
                     throw new RuntimeException("Failed to encode snapshot bitmap");
                 }
             }
@@ -853,6 +913,209 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
             }
         }
     }
+
+    //region PixelCopy captureScreen path
+    /**
+     * Window PixelCopy applies to captureScreen (tag == -1) on API 26+ only:
+     * the content view is always full-screen and unobscured, so cropping the
+     * window to its on-screen rect captures exactly what the old path
+     * captured. captureRef keeps the view.draw path because a window crop of
+     * a partially covered view would capture the occluding content.
+     *
+     * <p>Not with handleGLSurfaceViewOnAndroid: a window copy holds only the
+     * window's own surface, so SurfaceView content (a separate surface) would
+     * be missing. The existing path copies each SurfaceView with PixelCopy instead.
+     */
+    boolean useWindowPixelCopy() {
+        return tag == -1 && !handleGLSurfaceView && isWindowPixelCopySupported();
+    }
+
+    /**
+     * Package-private (not private) so JVM tests, which run with
+     * SDK_INT == 0, can force it via an anonymous subclass.
+     */
+    boolean isWindowPixelCopySupported() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O;
+    }
+
+    /**
+     * Attempt a window-pixel snapshot for captureScreen via
+     * {@link PixelCopy#request(Window, Rect, Bitmap, PixelCopy.OnPixelCopyFinishedListener, Handler)}.
+     *
+     * Unlike the view.draw + child-overlay walk below, a window snapshot
+     * holds what the window draws, so TextureView content (e.g. a map) keeps
+     * its z-order under the views drawn above it instead of being repainted
+     * on top (#492, #150). SurfaceViews are separate surfaces and are not in
+     * it, see useWindowPixelCopy().
+     *
+     * Runs on the capture executor: reads the content rect on the UI thread,
+     * posts the request to the main looper and blocks on a latch for the
+     * callback. Any failure (no window, no visible rect, PixelCopy error or
+     * timeout) recycles the bitmap and returns null, and the caller silently
+     * takes the existing view.draw path.
+     *
+     * Scoped to captureScreen (tag == -1): the content view is always
+     * full-screen and unobscured, so cropping the window to its on-screen
+     * rect captures exactly what the old path captured. captureRef keeps the
+     * existing path because a window crop of a partially covered view would
+     * capture the occluding content.
+     *
+     * @return the window snapshot, owned by the caller, or null on failure.
+     */
+    @Nullable
+    private Bitmap tryPixelCopyCaptureScreen(@NonNull final View contentView, @NonNull final List<MaskInfo> outMasks) {
+        final Activity activity = currentActivity;
+        if (activity == null) {
+            return null;
+        }
+        final Window window;
+        try {
+            window = activity.getWindow();
+        } catch (final Throwable ex) {
+            Log.w(TAG, "PixelCopy captureScreen: no window, falling back to view.draw", ex);
+            return null;
+        }
+        if (window == null) {
+            return null;
+        }
+        // Read geometry on the UI thread: layout may be mid-flight and
+        // getLocationInWindow must run where the view lives.
+        final AtomicReference<Rect> rectRef = new AtomicReference<>();
+        final AtomicBoolean uiTaskFinished = new AtomicBoolean(false);
+        final Rect srcRect;
+        try {
+            runOnUiThreadBlocking(new CancellableUiTask() {
+                @Override
+                public void run(@NonNull AtomicBoolean cancelled) {
+                    if (cancelled.get()) return;
+                    collectMaskViews(contentView, contentView, outMasks, new HashSet<View>());
+                    final int[] location = new int[2];
+                    contentView.getLocationInWindow(location);
+                    rectRef.set(new Rect(
+                            location[0],
+                            location[1],
+                            location[0] + contentView.getWidth(),
+                            location[1] + contentView.getHeight()));
+                }
+            }, uiTaskFinished);
+            srcRect = rectRef.get();
+            if (srcRect == null || srcRect.isEmpty()) {
+                outMasks.clear();
+                return null;
+            }
+        } catch (final Throwable ex) {
+            outMasks.clear();
+            Log.w(TAG, "PixelCopy captureScreen: no content rect, falling back to view.draw", ex);
+            return null;
+        }
+        // Crops the window to the content view's on-screen rect, so the
+        // snapshot covers exactly what captureScreen captured before
+        // (android.R.id.content, i.e. below the status bar) at the same size.
+        final Bitmap buffer;
+        try {
+            buffer = getBitmapForScreenshot(srcRect.width(), srcRect.height());
+        } catch (final Throwable ex) {
+            outMasks.clear();
+            Log.w(TAG, "PixelCopy captureScreen: no bitmap, falling back to view.draw", ex);
+            return null;
+        }
+        // Same late-callback discipline as captureSurfaceView (#681): once
+        // abandoned after a timeout, the callback recycles instead of handing
+        // over a bitmap the caller may already have recycled.
+        final AtomicReference<Bitmap> pending = new AtomicReference<>(buffer);
+        final AtomicBoolean abandoned = new AtomicBoolean(false);
+        final AtomicInteger copyResult = new AtomicInteger(-1);
+        final CountDownLatch completed = new CountDownLatch(1);
+        try {
+            PixelCopy.request(window, srcRect, buffer,
+                    new PixelCopy.OnPixelCopyFinishedListener() {
+                        @Override
+                        public void onPixelCopyFinished(int result) {
+                            copyResult.set(result);
+                            completed.countDown();
+                            if (abandoned.get()) {
+                                final Bitmap unused = pending.getAndSet(null);
+                                if (unused != null) recycleBitmap(unused);
+                            }
+                        }
+                    }, new Handler(Looper.getMainLooper()));
+        } catch (final Throwable ex) {
+            // IllegalArgumentException (bad window/rect/bitmap) or anything
+            // the platform throws synchronously: not ours to retry.
+            outMasks.clear();
+            recycleBitmap(buffer);
+            Log.w(TAG, "PixelCopy captureScreen: request failed, falling back to view.draw", ex);
+            return null;
+        }
+        try {
+            if (completed.await(CAPTURE_SCREEN_PIXEL_COPY_TIMEOUT, TimeUnit.SECONDS)
+                    && copyResult.get() == PixelCopy.SUCCESS) {
+                return pending.getAndSet(null);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "PixelCopy captureScreen: interrupted, falling back to view.draw", e);
+        } finally {
+            abandoned.set(true);
+            // Covers completion immediately before abandonment. The callback
+            // covers completion after it; getAndSet gives exactly one owner.
+            if (completed.getCount() == 0) {
+                final Bitmap unused = pending.getAndSet(null);
+                if (unused != null) recycleBitmap(unused);
+            }
+        }
+        outMasks.clear();
+        Log.w(TAG, "PixelCopy captureScreen: copy "
+                + (completed.getCount() == 0 ? "failed (" + copyResult.get() + ")" : "timed out")
+                + ", falling back to view.draw");
+        return null;
+    }
+
+    /**
+     * Scale (per the width/height options), encode and return the resolution
+     * of a PixelCopy window snapshot, sharing the same tail as the view.draw
+     * path in captureViewImpl. The bitmap is exclusively owned by the capture
+     * executor here, so unlike the draw path no UI-thread handoff applies:
+     * this method recycles both the original and the scaled bitmap (when
+     * created), the same pair the draw path's finally handles.
+     */
+    private Point encodeWindowBitmap(@NonNull Bitmap bitmap, @NonNull final OutputStream os, @NonNull final List<MaskInfo> masks) {
+        final Bitmap original = bitmap;
+        final Point resolution = new Point(bitmap.getWidth(), bitmap.getHeight());
+        try {
+            if (!masks.isEmpty()) {
+                final Canvas c = new Canvas(bitmap);
+                drawMasks(c, masks);
+            }
+            if (width != null && height != null && (width != resolution.x || height != resolution.y)) {
+                bitmap = Bitmap.createScaledBitmap(bitmap, width, height, true);
+                resolution.x = bitmap.getWidth();
+                resolution.y = bitmap.getHeight();
+            }
+
+            // special case, just save RAW ARGB array without any compression
+            if (Formats.RAW == this.format && os instanceof ReusableByteArrayOutputStream) {
+                final int total = bitmap.getByteCount();
+                final ReusableByteArrayOutputStream rbaos = cast(os);
+                bitmap.copyPixelsToBuffer(rbaos.asBuffer(total));
+                rbaos.setSize(total);
+            } else {
+                final int q = (int) (100.0 * quality);
+
+                if (!bitmap.compress(compressFormat(this.format, q), q, os)) {
+                    throw new RuntimeException("Failed to encode snapshot bitmap");
+                }
+            }
+
+            return resolution; // return image width and height
+        } finally {
+            recycleBitmap(original);
+            if (bitmap != original) {
+                recycleBitmap(bitmap);
+            }
+        }
+    }
+    //endregion
 
     @Nullable
     private Bitmap captureSurfaceView(@NonNull final SurfaceView view) {
@@ -941,17 +1204,171 @@ public class ViewShot implements UIBlock, com.facebook.react.fabric.interop.UIBl
      * Concat all the transformation matrix's from parent to child.
      */
     private void applyTransformations(final Canvas c, @NonNull final View root, @NonNull final View child) {
-        final List<View> ms = walkAncestors(child, root);
-        // apply transformations from parent --> child order
-        for (int i = ms.size() - 1; i >= 0; i--) {
-            final View v = ms.get(i);
-            // apply each view transformations, so each child will be affected by them
-            final float dx = v.getLeft() + ((v != child) ? v.getPaddingLeft() : 0) + v.getTranslationX();
-            final float dy = v.getTop() + ((v != child) ? v.getPaddingTop() : 0) + v.getTranslationY();
-            c.translate(dx, dy);
-            c.rotate(v.getRotation(), v.getPivotX(), v.getPivotY());
-            // scale about the view's pivot, matching how android renders the view
-            c.scale(v.getScaleX(), v.getScaleY(), v.getPivotX(), v.getPivotY());
+        c.concat(computeRelativeTransform(child, root));
+    }
+
+    public static final String MASK_TAG_PREFIX = "rn-view-shot-mask:";
+
+    static class MaskInfo {
+        final int color;
+        final Matrix matrix;
+        final int width;
+        final int height;
+        @Nullable final RectF clipRect;
+
+        MaskInfo(final int color, @NonNull final Matrix matrix, final int width, final int height, @Nullable final RectF clipRect) {
+            this.color = color;
+            this.matrix = matrix;
+            this.width = width;
+            this.height = height;
+            this.clipRect = clipRect;
+        }
+    }
+
+    static int parseMaskColor(@NonNull final String tag) {
+        try {
+            final String hex = tag.substring(MASK_TAG_PREFIX.length()).trim();
+            return (int) Long.parseLong(hex, 16);
+        } catch (final Throwable t) {
+            return Color.BLACK;
+        }
+    }
+
+    /**
+     * Matrix mapping {@code child}'s coordinates to the canvas {@code root} is
+     * drawn on. Same composition as {@code View.draw(canvas, parent, time)}:
+     * each view, from root to child, pre-concats its offset then its matrix.
+     */
+    @NonNull
+    static Matrix computeRelativeTransform(@NonNull final View child, @NonNull final View root) {
+        final Matrix totalMatrix = new Matrix();
+        final List<View> ancestors = walkAncestors(child, root);
+        for (int i = ancestors.size() - 1; i >= 0; i--) {
+            final View v = ancestors.get(i);
+            // root.draw(canvas) doesn't apply root's own scroll: that is done by
+            // its parent when it draws it.
+            final View parent = getParentView(v);
+            final boolean scrolls = parent != null && parent != root;
+            final int scrollX = scrolls ? parent.getScrollX() : 0;
+            final int scrollY = scrolls ? parent.getScrollY() : 0;
+            totalMatrix.preTranslate(v.getLeft() - scrollX, v.getTop() - scrollY);
+            if (!v.getMatrix().isIdentity()) {
+                totalMatrix.preConcat(v.getMatrix());
+            }
+        }
+        return totalMatrix;
+    }
+
+    @Nullable
+    private static View getParentView(@NonNull final View v) {
+        final ViewParent parent = v.getParent();
+        return (parent instanceof View) ? (View) parent : null;
+    }
+
+    /**
+     * Whether what {@code view} contains is clipped to its bounds, either:
+     * <ul>
+     *   <li>by itself: React Native views disable clipChildren and implement
+     *       `overflow` when drawing their children, or</li>
+     *   <li>by its parent: clipChildren clips each child to the child's own
+     *       bounds (not to the bounds of the view it is set on).</li>
+     * </ul>
+     * Must not return true for a view that doesn't clip: the mask would be
+     * clipped while the content it hides is not.
+     */
+    private static boolean clipsToBounds(@NonNull final View view) {
+        if (view instanceof ReactOverflowView) {
+            final String overflow = ((ReactOverflowView) view).getOverflow();
+            if (ViewProps.HIDDEN.equals(overflow) || ViewProps.SCROLL.equals(overflow)) {
+                return true;
+            }
+        }
+        final View parent = getParentView(view);
+        return parent instanceof ViewGroup && ((ViewGroup) parent).getClipChildren();
+    }
+
+    @Nullable
+    static RectF computeAncestorClipRect(@NonNull final View child, @NonNull final View root) {
+        RectF clipRect = null;
+        if (root.getWidth() > 0 && root.getHeight() > 0) {
+            clipRect = new RectF(0, 0, root.getWidth(), root.getHeight());
+        }
+        for (final View ancestor : walkAncestors(child, root)) {
+            if (ancestor == child || !clipsToBounds(ancestor)) continue;
+            if (ancestor.getWidth() > 0 && ancestor.getHeight() > 0) {
+                final RectF ancestorBounds = new RectF(0, 0, ancestor.getWidth(), ancestor.getHeight());
+                computeRelativeTransform(ancestor, root).mapRect(ancestorBounds);
+                if (clipRect == null) {
+                    clipRect = ancestorBounds;
+                } else if (!clipRect.intersect(ancestorBounds)) {
+                    clipRect.setEmpty();
+                    return clipRect;
+                }
+            }
+        }
+        return clipRect;
+    }
+
+    static void collectMaskViews(
+            @NonNull final View v,
+            @NonNull final View root,
+            @NonNull final List<MaskInfo> masks,
+            @NonNull final Set<View> maskedViewNodes) {
+        if (v.getVisibility() != VISIBLE || v.getAlpha() < 0.01f) {
+            return;
+        }
+        final Object tag = v.getTag(com.facebook.react.R.id.view_tag_native_id);
+        if (tag instanceof String && ((String) tag).startsWith(MASK_TAG_PREFIX)) {
+            if (v.getWidth() > 0 && v.getHeight() > 0) {
+                final int color = parseMaskColor((String) tag);
+                final Matrix matrix = computeRelativeTransform(v, root);
+                final RectF clipRect = computeAncestorClipRect(v, root);
+                masks.add(new MaskInfo(color, matrix, v.getWidth(), v.getHeight(), clipRect));
+            }
+            maskedViewNodes.add(v);
+            return; // Prune recursion: nested children are covered by this mask
+        }
+        if (v instanceof ViewGroup) {
+            final ViewGroup group = (ViewGroup) v;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                collectMaskViews(group.getChildAt(i), root, masks, maskedViewNodes);
+            }
+        }
+    }
+
+    static boolean isDescendantOfAny(@NonNull final View child, @NonNull final Set<View> maskedNodes) {
+        if (maskedNodes.isEmpty()) {
+            return false;
+        }
+        ViewParent parent = child.getParent();
+        while (parent instanceof View) {
+            if (maskedNodes.contains(parent)) {
+                return true;
+            }
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
+    static void drawMasks(@NonNull final Canvas c, @NonNull final List<MaskInfo> masks) {
+        if (masks.isEmpty()) return;
+        final Paint paint = new Paint();
+        paint.setStyle(Paint.Style.FILL);
+        for (final MaskInfo mask : masks) {
+            if (mask.clipRect != null && mask.clipRect.isEmpty()) {
+                continue;
+            }
+            final int count = c.save();
+            try {
+                if (mask.clipRect != null) {
+                    c.clipRect(mask.clipRect);
+                }
+                c.concat(mask.matrix);
+                paint.setColor(mask.color);
+                c.drawRect(0, 0, mask.width, mask.height, paint);
+            } finally {
+                c.restoreToCount(count);
+            }
         }
     }
 

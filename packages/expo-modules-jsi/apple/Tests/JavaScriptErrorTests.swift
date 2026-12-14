@@ -58,7 +58,7 @@ struct JavaScriptErrorTests {
 
   @Test
   func `throwable error can be caught in JavaScript with code`() throws {
-    let fn = runtime.createFunction("failing") { _, _ in
+    let fn = runtime.createFunction("failing") { _, _, _, _ in
       let throwable = CodedError(message: "Boom", code: "ERR_BOOM")
       throw throwable
     }
@@ -75,7 +75,7 @@ struct JavaScriptErrorTests {
 
   @Test
   func `throwing a JavaScriptError from a value throws that value to JavaScript`() throws {
-    let fn = runtime.createFunction("failing") { [self] _, _ in
+    let fn = runtime.createFunction("failing") { _, _, _, runtime in
       // Throw a plain string, not an `Error` instance.
       throw JavaScriptError(runtime, value: JavaScriptValue(runtime, "just a string"))
     }
@@ -94,7 +94,7 @@ struct JavaScriptErrorTests {
   @Test
   func `async function rejecting with a JavaScriptError throws that value to JavaScript`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      let fn = runtime.createAsyncFunction("failingAsync") { _, _ in
+      let fn = runtime.createAsyncFunction("failingAsync") { _, _, _ in
         // Throw a plain string, not an `Error` instance.
         throw JavaScriptError(runtime, value: JavaScriptValue(runtime, "just a string"))
       }
@@ -124,7 +124,7 @@ struct JavaScriptErrorTests {
     let thrown = try runtime.eval("({ marker: 'unique' })")
     runtime.global().setProperty("thrown", value: thrown)
 
-    let fn = runtime.createFunction("failing") { [self] _, _ in
+    let fn = runtime.createFunction("failing") { _, _, _, runtime in
       throw JavaScriptError(runtime, value: runtime.global().getProperty("thrown"))
     }
     runtime.global().setProperty("failing", value: fn)
@@ -145,7 +145,7 @@ struct JavaScriptErrorTests {
 
   @Test
   func `throwing a JavaScriptError from a proper Error reaches JavaScript as that Error`() throws {
-    let fn = runtime.createFunction("failing") { [self] _, _ in
+    let fn = runtime.createFunction("failing") { _, _, _, runtime in
       let errorValue = JavaScriptError(runtime, message: "boom").toValue()
       throw JavaScriptError(runtime, value: errorValue)
     }
@@ -229,7 +229,7 @@ struct JavaScriptErrorTests {
 
   @Test
   func `nested host function errors are independent`() throws {
-    let outer = runtime.createFunction("outer") { [self] _, _ in
+    let outer = runtime.createFunction("outer") { _, _, _, runtime in
       // Call inner from JS, which throws; JS catches it, then we throw our own error.
       let innerResult = try runtime.eval(
         """
@@ -240,7 +240,7 @@ struct JavaScriptErrorTests {
 
       throw CodedError(message: "outer boom", code: "ERR_OUTER")
     }
-    let inner = runtime.createFunction("inner") { _, _ in
+    let inner = runtime.createFunction("inner") { _, _, _, _ in
       throw CodedError(message: "inner boom", code: "ERR_INNER")
     }
 

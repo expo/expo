@@ -105,6 +105,12 @@ export function createExpoWidgetsPlugin(nox: Noxcturnal): DefinedNativePlugin {
     replaceWith(code: Code): void;
   };
   const transformFunction = (functionPath: WidgetFunctionPath) => {
+    const parent = functionPath.parentPath;
+    if (
+      parent?.node.type === 'ObjectProperty' &&
+      (parent.node.kind === 'get' || parent.node.kind === 'set')
+    )
+      return;
     const bodyPath = functionPath.getChild('body');
     if (!bodyPath || bodyPath.node.type !== 'FunctionBody') return;
     const directive = bodyPath
@@ -216,3 +222,5 @@ export function createExpoWidgetsPlugin(nox: Noxcturnal): DefinedNativePlugin {
     ],
   });
 }
+
+export { createExpoWidgetPreparationPlugin } from './expo-widget-preparation';

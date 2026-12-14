@@ -1,98 +1,34 @@
-import { Link, Stack, usePathname, useRouter, type Href } from 'expo-router';
-import React, { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link, usePathname, type Href } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-const HomeIndex = () => {
+export default function Index() {
   const pathname = usePathname();
-  const router = useRouter();
-
-  useEffect(() => {
-    console.log(
-      'globalThis.expo.router',
-      globalThis.expo?.router?.currentPathname,
-      globalThis.expo?.router?.currentParams
-    );
-  }, []);
 
   return (
-    <ScrollView style={styles.container} contentInsetAdjustmentBehavior="automatic">
-      <View style={styles.content}>
-        <Stack.Screen
-          options={{ headerShown: true, title: 'Router Tester', headerLargeTitle: true }}
-        />
-        <Text style={styles.subtitle}>Current Path: {pathname}</Text>
-        <Section title="Native navigation">
-          <CaseLink href="/tabs" text="Native Tabs" />
-          <CaseLink href="/tabs-form-sheet/home" text="Native Tabs Form Sheet" />
-          <CaseLink href="/tabs-icon-modes" text="Native Tabs Icon Modes" />
-          <CaseLink href="/link-preview" text="Link Preview" />
-          <CaseLink href="/split-view" text="Split View" />
-          <CaseLink href="/split-view-mail" text="Split View Mail" />
-          <CaseLink href="/split-view-settings-app" text="Split View Settings" />
-          <CaseLink href="/split-view-contacts" text="Split View Contacts" />
-          <CaseLink href="/toolbar" text="Toolbar" />
-          <CaseLink href="/header-items" text="Header Items" />
-        </Section>
-        <Section title="Composition">
-          <CaseLink href="/composition-lifecycle" text="Composition Lifecycle" />
-          <CaseLink href="/composition-conflicts" text="Composition Conflicts" />
-          <CaseLink href="/composition-rerenders" text="Composition Rerenders" />
-        </Section>
-        <Section title="Modals">
-          <CaseLink href="/modals" text="Modals" />
-        </Section>
-        <Section title="Linking + Behavior">
-          <CaseLink href="/params" text="Params" />
-          <CaseLink href="/suspense" text="Suspense" />
-          <CaseLink href="/can-go-back" text="Can Go Back" />
-        </Section>
-        <Section title="JavaScript navigators">
-          <CaseLink href="/js-stack" text="JS Stack" />
-          <CaseLink href="/js-tabs" text="JS Tabs" />
-          <CaseLink href="/custom-tabs" text="Custom Tabs" />
-          <CaseLink href="/top-tabs" text="JS Top Tabs" />
-        </Section>
-        <Section title="Stack behavior">
-          <CaseLink href="/experimental-stack" text="Experimental Stack" />
-          <CaseLink href="/navigation-aware-activity" text="Navigation Aware Activity" />
-          <CaseLink href="/required-screens" text="Required Screens Below" />
-        </Section>
-        <Section title="Drawers">
-          <CaseLink href="/drawer" text="Drawer" />
-          <CaseLink href="/drawer-open" text="Drawer (default open)" />
-        </Section>
-        <Section title="Errors">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Error boundaries"
-            onPress={() => router.push('/error-boundaries')}
-            style={styles.button}>
-            <Text style={styles.buttonText}>Error boundaries</Text>
-          </Pressable>
-        </Section>
-      </View>
-    </ScrollView>
-  );
-};
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {children}
-    </View>
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title}>Router Tester</Text>
+        <Text testID="e2e-router-tester-home" style={styles.subtitle}>
+          Current Path: {pathname}
+        </Text>
+        <CategoryLink href="/stack" text="Stack" />
+        <CategoryLink href="/split-view" text="Split View" />
+        <CategoryLink href="/native-tabs" text="Native Tabs" />
+        <CategoryLink href="/toolbar" text="Toolbar" />
+        <CategoryLink href="/link-preview" text="Link Preview" />
+        <CategoryLink href="/legacy" text="Legacy" />
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
-function CaseLink({ href, text }: { href: Href; text: string }) {
+function CategoryLink({ href, text }: { href: Href; text: string }) {
   return (
     <Link href={href} asChild>
-      <Link.Trigger>
-        <Pressable accessibilityRole="button" accessibilityLabel={text} style={styles.button}>
-          <Text style={styles.buttonText}>{text}</Text>
-        </Pressable>
-      </Link.Trigger>
-      <Link.Preview />
+      <Pressable accessibilityRole="button" style={styles.button}>
+        <Text style={styles.buttonText}>{text}</Text>
+      </Pressable>
     </Link>
   );
 }
@@ -104,19 +40,16 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
-    paddingTop: 0,
-    gap: 24,
+    gap: 8,
+  },
+  title: {
+    fontSize: 34,
+    fontWeight: '700',
   },
   subtitle: {
     fontSize: 14,
     color: '#666',
-  },
-  section: {
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: '600',
+    marginBottom: 16,
   },
   button: {
     backgroundColor: 'rgb(11, 103, 175)',
@@ -128,5 +61,3 @@ const styles = StyleSheet.create({
     color: '#fff',
   },
 });
-
-export default HomeIndex;

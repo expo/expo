@@ -134,7 +134,7 @@ extension JavaScriptArrayBuffer: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptArrayBuffer
   {
     return try value.asArrayBuffer(in: runtime)

@@ -33,6 +33,9 @@ internal object AppMetricsPreferences {
     preferences.putLong(context, KEY_LAST_PROCESSED_EXIT_MILLIS, millis)
   }
 
+  internal fun hasLastProcessedExitTimestamp(context: Context): Boolean =
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains(KEY_LAST_PROCESSED_EXIT_MILLIS)
+
   fun getEnvironment(context: Context): String? =
     preferences.getString(context, KEY_ENVIRONMENT) ?: getDefaultEnvironment()
 
@@ -93,12 +96,29 @@ internal object AppMetricsPreferences {
     consent: String,
     lastProcessedExitMillis: Long? = null,
     keepOnFailure: Boolean = false
+  ): Boolean = save(context, consent, lastProcessedExitMillis, keepOnFailure)
+
+  /**
+   * Saves only the crash cursor, so consent from the manifest stays unsaved and a later manifest
+   * can change it. The cursor does not move back. Returns whether the cursor was written to disk.
+   */
+  internal fun saveExitCutoff(context: Context, millis: Long): Boolean =
+    save(context, consent = null, lastProcessedExitMillis = millis, keepOnFailure = false)
+
+  private fun save(
+    context: Context,
+    consent: String?,
+    lastProcessedExitMillis: Long?,
+    keepOnFailure: Boolean
   ): Boolean {
     val settings = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val previousConsent = settings.getString(KEY_OBSERVE_CONSENT, null)
     val previousCursor = settings.getLong(KEY_LAST_PROCESSED_EXIT_MILLIS, 0L)
     val hasCursor = settings.contains(KEY_LAST_PROCESSED_EXIT_MILLIS)
-    val editor = settings.edit().putString(KEY_OBSERVE_CONSENT, consent)
+    val editor = settings.edit()
+    if (consent != null) {
+      editor.putString(KEY_OBSERVE_CONSENT, consent)
+    }
     if (lastProcessedExitMillis != null) {
       editor.putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, maxOf(lastProcessedExitMillis, previousCursor))
     }

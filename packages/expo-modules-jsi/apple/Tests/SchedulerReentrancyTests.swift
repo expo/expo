@@ -60,6 +60,9 @@ struct SchedulerReentrancyTests {
   func `promises dropped together on the JavaScript thread share release tasks`() async throws {
     let testRuntime = await ReleasableTestRuntime(dispatch: scheduleOnTestRuntimeCounting)
     let dispatchesBefore = testDispatchCounter.count
+    // The first batch waits in its dispatch, so the releases that come after it go into one more batch,
+    // however the release queue's thread is timed against this loop.
+    testDispatchCounter.holdNextDispatch()
 
     let registeredBefore = try await testRuntime.scheduler.runIsolated {
       let runtime = try #require(testRuntime.runtime)
@@ -69,6 +72,7 @@ struct SchedulerReentrancyTests {
       }
       return before
     }
+    testDispatchCounter.releaseHeldDispatch()
 
     #expect(try await isReleased(in: testRuntime, registeredBefore: registeredBefore, count: registeredBefore))
     // One task per release would be 100 dispatches.
@@ -114,8 +118,8 @@ struct SchedulerReentrancyTests {
     let registeredCounts = try await testRuntime.scheduler.runIsolated {
       let runtime = try #require(testRuntime.runtime)
       let value = try runtime.eval("(() => {})")
-      let callback = try value.withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decode(unownedValue, in: runtime)
+      let callback = try value.withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decode(borrowedValue, in: runtime)
       }
       let before = runtime.longLivedObjects.count
       testHostSchedulerLock.acquire()

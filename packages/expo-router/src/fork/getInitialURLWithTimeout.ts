@@ -1,10 +1,10 @@
 import * as ExpoLinking from 'expo-linking';
-import { Linking, Platform } from 'react-native';
+import { Linking } from 'react-native';
 
 export function getInitialURLWithTimeout(): string | null | Promise<string | null> {
   if (typeof window === 'undefined') {
     return '';
-  } else if (Platform.OS === 'ios') {
+  } else if (process.env.EXPO_OS === 'ios') {
     // Use the new Expo API for iOS. This has better support for App Clips and handoff.
     return ExpoLinking.getLinkingURL();
   }

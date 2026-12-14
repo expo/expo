@@ -19,23 +19,72 @@ import expo.modules.kotlin.runtime.MainRuntime
 import expo.modules.kotlin.sharedobjects.ClassRegistry
 import expo.modules.kotlin.sharedobjects.SharedObjectRegistry
 import expo.modules.kotlin.weak
+import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 
-private fun defaultAppContextMock(): Pair<AppContext, MainRuntime> {
-  val appContextMock = mockk<AppContext>()
-  val runtimeContext = mockk<MainRuntime>()
-  val classRegistry = ClassRegistry()
+internal class JSIInteropState(
+  val methodQueue: TestScope,
+  val classRegistry: ClassRegistry,
+  val jniDeallocator: JNIDeallocator
+) {
+  lateinit var coreModule: ModuleHolder<CoreModule>
+  lateinit var registry: ModuleRegistry
+  lateinit var sharedObjectRegistry: SharedObjectRegistry
+  lateinit var jsiContext: JSIContext
+}
 
-  every { runtimeContext.classRegistry } answers { classRegistry }
-  every { runtimeContext.appContext } answers { appContextMock }
-  every { appContextMock.findView<View>(capture(slot())) } answers { mockk() }
-  every { appContextMock.runtime } answers { runtimeContext }
+// Creating MockK proxies on ART costs ~0.6–0.9s per call; reuse them with fresh per-test state.
+internal object SharedJSIInteropMocks {
+  @Volatile
+  var currentState: JSIInteropState? = null
 
-  return appContextMock to runtimeContext
+  private val state: JSIInteropState
+    get() = checkNotNull(currentState) { "JSIInteropState accessed outside withJSIInterop" }
+
+  private val viewMock: View = mockk()
+
+  val reactContextMock: ReactContext = mockk<ReactContext>().apply {
+    every { isBridgeless } returns false
+    every { hasCatalystInstance() } returns true
+    every { hasActiveReactInstance() } returns true
+  }
+
+  val appContextMock: AppContext = mockk<AppContext>()
+  val runtimeContext: MainRuntime = mockk<MainRuntime>()
+
+  init {
+    every { appContextMock.findView<View>(any()) } answers { viewMock }
+    every { appContextMock.runtime } answers { runtimeContext }
+    every { appContextMock.modulesQueue } answers { state.methodQueue }
+    every { appContextMock.mainQueue } answers { state.methodQueue }
+    every { appContextMock.backgroundCoroutineScope } answers { state.methodQueue }
+    every { appContextMock.reactContext } answers { reactContextMock }
+    every { appContextMock.assertMainThread() } answers { }
+    every { appContextMock.registry } answers { state.registry }
+
+    every { runtimeContext.classRegistry } answers { state.classRegistry }
+    every { runtimeContext.appContext } answers { appContextMock }
+    every { runtimeContext.coreModule } answers { state.coreModule }
+    every { runtimeContext.sharedObjectRegistry } answers { state.sharedObjectRegistry }
+    every { runtimeContext.deallocator } answers { state.jniDeallocator }
+    every { runtimeContext.jsiContext } answers { state.jsiContext }
+  }
+
+  fun clearRecordedCalls() {
+    clearMocks(
+      appContextMock,
+      runtimeContext,
+      reactContextMock,
+      answers = false,
+      recordedCalls = true,
+      childMocks = false,
+      verificationMarks = false,
+      exclusionRules = false
+    )
+  }
 }
 
 /**
@@ -48,62 +97,60 @@ internal inline fun withJSIInterop(
   jsHeapAccessExecutor: JSHeapAccessExecutor? = null,
   block: JSIContext.(methodQueue: TestScope) -> Unit
 ) {
-  val (appContextMock, runtimeContext) = defaultAppContextMock()
+  val appContextMock = SharedJSIInteropMocks.appContextMock
+  val runtimeContext = SharedJSIInteropMocks.runtimeContext
   val methodQueue = TestScope()
-
-  val reactContextMock = mockk<ReactContext>()
-  every { reactContextMock.isBridgeless } answers { false }
-  every { reactContextMock.hasCatalystInstance() } answers { true }
-  every { reactContextMock.hasActiveReactInstance() } answers { true }
-
-  every { appContextMock.modulesQueue } answers { methodQueue }
-  every { appContextMock.mainQueue } answers { methodQueue }
-  every { appContextMock.backgroundCoroutineScope } answers { methodQueue }
-  every { appContextMock.reactContext } answers { reactContextMock }
-  every { appContextMock.assertMainThread() } answers { }
-
   val jniDeallocator = JNIDeallocator(shouldCreateDestructorThread = false)
-  repeat(numberOfReloads) {
-    val coreModule = run {
-      val module = CoreModule()
-      module._appContextHolder = appContextMock.weak()
-      ModuleHolder(module, "CoreModule")
-    }
-    every { runtimeContext.coreModule } answers { coreModule }
+  val interopState = JSIInteropState(
+    methodQueue = methodQueue,
+    classRegistry = ClassRegistry(),
+    jniDeallocator = jniDeallocator
+  )
 
-    val registry = ModuleRegistry(appContextMock.weak()).apply {
-      modules.forEach {
-        register(it, null)
+  val previousState = SharedJSIInteropMocks.currentState
+  SharedJSIInteropMocks.currentState = interopState
+  try {
+    repeat(numberOfReloads) {
+      interopState.coreModule = run {
+        val module = CoreModule()
+        module._appContextHolder = appContextMock.weak()
+        ModuleHolder(module, "CoreModule")
       }
+
+      interopState.registry = ModuleRegistry(appContextMock.weak()).apply {
+        modules.forEach {
+          register(it, null)
+        }
+      }
+      interopState.sharedObjectRegistry = SharedObjectRegistry(appContextMock.runtime)
+
+      val runtimeHolder = RuntimeHolder()
+      val runtimePtr = runtimeHolder.createRuntime()
+      val callInvokerHolder = runtimeHolder.createCallInvoker()
+
+      val jsiContext = MainRuntimeInstaller(runtimeContext)
+        .install(
+          runtimePtr,
+          callInvokerHolder
+        )
+      jsiContext.setJSHeapAccessExecutor(jsHeapAccessExecutor)
+      interopState.jsiContext = jsiContext
+
+      jniDeallocator.use {
+        block(jsiContext, methodQueue)
+      }
+
+      // We aim to closely replicate the lifecycle of each part as it functions in the real app.
+      // That’s why the JSIContext outlives the JS runtime.
+      runtimeHolder.close()
+      jsiContext.close()
+      callInvokerHolder.resetNative()
     }
-    val sharedObjectRegistry = SharedObjectRegistry(appContextMock.runtime)
-    every { appContextMock.registry } answers { registry }
-    every { runtimeContext.sharedObjectRegistry } answers { sharedObjectRegistry }
-
-    val runtimeHolder = RuntimeHolder()
-    val runtimePtr = runtimeHolder.createRuntime()
-    val callInvokerHolder = runtimeHolder.createCallInvoker()
-
-    every { runtimeContext.deallocator } answers { jniDeallocator }
-
-    val jsiContext = MainRuntimeInstaller(runtimeContext)
-      .install(
-        runtimePtr,
-        callInvokerHolder
-      )
-    jsiContext.setJSHeapAccessExecutor(jsHeapAccessExecutor)
-
-    every { runtimeContext.jsiContext } answers { jsiContext }
-
-    jniDeallocator.use {
-      block(jsiContext, methodQueue)
+  } finally {
+    SharedJSIInteropMocks.currentState = previousState
+    if (previousState == null) {
+      SharedJSIInteropMocks.clearRecordedCalls()
     }
-
-    // We aim to closely replicate the lifecycle of each part as it functions in the real app.
-    // That’s why the JSIContext outlives the JS runtime.
-    runtimeHolder.close()
-    jsiContext.close()
-    callInvokerHolder.resetNative()
   }
   Truth.assertWithMessage("Memory leak detected").that(jniDeallocator.inspectMemory()).isEmpty()
 }

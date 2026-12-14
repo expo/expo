@@ -1,8 +1,8 @@
 // Copyright 2018-present 650 Industries. All rights reserved.
 
 #import <ExpoModulesCore/EXTaskServiceInterface.h>
-#import <ExpoTaskManager/EXTask.h>
-#import <ExpoTaskManager/EXTaskExecutionRequest.h>
+#import "EXTask.h"
+#import "EXTaskExecutionRequest.h"
 
 /**
  *  A task consumer that also gets the response the JS app reported for each event of its task.

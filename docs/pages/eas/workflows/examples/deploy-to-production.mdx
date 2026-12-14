@@ -119,6 +119,7 @@ jobs:
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
       profile: production
+      wait_for_in_progress: true
   get_ios_build:
     name: Check for existing ios build
     needs: [fingerprint]
@@ -126,6 +127,7 @@ jobs:
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       profile: production
+      wait_for_in_progress: true
   build_android:
     name: Build Android
     needs: [get_android_build]
@@ -160,7 +162,7 @@ jobs:
     if: ${{ needs.get_android_build.outputs.build_id }}
     type: update
     params:
-      branch: production
+      channel: production
       platform: android
   publish_ios_update:
     name: Publish iOS update
@@ -168,6 +170,6 @@ jobs:
     if: ${{ needs.get_ios_build.outputs.build_id }}
     type: update
     params:
-      branch: production
+      channel: production
       platform: ios
 ```

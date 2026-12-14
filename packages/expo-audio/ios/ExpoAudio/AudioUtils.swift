@@ -4,7 +4,7 @@ import ExpoModulesCore
 struct RecordingUtils {
   static func getAvailableInputs() -> [[String: Any]] {
     AVAudioSession.sharedInstance().availableInputs?.map { desc in
-      ["name": desc.portName, "type": desc.portType, "uid": desc.uid]
+      ["name": desc.portName, "type": desc.portType.rawValue, "uid": desc.uid]
     } ?? []
   }
 
@@ -86,12 +86,20 @@ struct AudioUtils {
       url
     }
 
-    var options: [String: Any]?
+    var options: [String: Any] = [:]
     if let headers = source.headers {
-      options = ["AVURLAssetHTTPHeaderFieldsKey": headers]
+      options["AVURLAssetHTTPHeaderFieldsKey"] = headers
+    }
+    if #available(iOS 17.0, tvOS 17.0, *),
+      let mimeType = source.mimeType?
+        .components(separatedBy: ";")
+        .first?
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+      !mimeType.isEmpty {
+      options[AVURLAssetOverrideMIMETypeKey] = mimeType
     }
 
-    let asset = AVURLAsset(url: finalUrl, options: options)
+    let asset = AVURLAsset(url: finalUrl, options: options.isEmpty ? nil : options)
     return AVPlayerItem(asset: asset, automaticallyLoadedAssetKeys: [.tracks, .duration])
   }
 
@@ -187,6 +195,14 @@ struct AudioUtils {
     return nil
   }
 
+  static func recordingDirectory(for directory: RecordingDirectory?, appContext: AppContext?) throws -> URL {
+    guard let fileSystem = appContext?.fileSystem else {
+      throw Exceptions.AppContextLost()
+    }
+    let path = (directory ?? .cache) == .document ? fileSystem.documentDirectory : fileSystem.cachesDirectory
+    return URL(fileURLWithPath: path)
+  }
+
   static func validateAudioMode(mode: AudioMode) throws {
     if !mode.playsInSilentMode && mode.interruptionMode == .duckOthers {
       throw InvalidAudioModeException("playsInSilentMode == false and duckOthers == true cannot be set on iOS")
@@ -218,5 +234,15 @@ extension AVPlayer {
       return !currentItem.isPlaybackLikelyToKeepUp && currentItem.isPlaybackBufferEmpty
     }
     return true
+  }
+}
+
+extension DispatchQueue {
+  func perform<T>(_ body: @escaping () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+      async {
+        continuation.resume(with: Result(catching: body))
+      }
+    }
   }
 }

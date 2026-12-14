@@ -242,6 +242,9 @@ public final class FileSystemLegacyModule: Module {
     }
 
     AsyncFunction("uploadTaskStartAsync") { (targetUrl: URL, localUrl: URL, uuid: String, options: UploadOptions, promise: Promise) in
+      guard FileManager.default.fileExists(atPath: localUrl.path) else {
+        throw FileNotExistsException(localUrl.path)
+      }
       let session = options.sessionType == .background ? backgroundSession : foregroundSession
       let task = try createUploadTask(session: session, targetUrl: targetUrl, sourceUrl: localUrl, options: options)
       let onSend: EXUploadDelegateOnSendCallback = { [weak self] _, _, totalBytesSent, totalBytesExpectedToSend in

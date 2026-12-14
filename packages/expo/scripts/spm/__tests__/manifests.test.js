@@ -200,6 +200,58 @@ describe('a rendered pure-Swift manifest', () => {
   });
 });
 
+// SwiftPM resolves `.product(package:)` against the `name:` of a path dependency, which
+// is the name the Expo package declares, not the last component of its path.
+describe('a pure-Swift manifest depending on Expo packages built from source', () => {
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [{ name: 'expo-ui', path: '/abs/out/direct/@expo/ui', productName: 'ExpoUI' }],
+  });
+
+  it('declares each package by its name and path', () => {
+    expect(out).toContain('.package(name: "expo-ui", path: "/abs/out/direct/@expo/ui"),');
+  });
+
+  it('depends on the product through that name', () => {
+    expect(out).toContain('.product(name: "ExpoUI", package: "expo-ui"),');
+  });
+});
+
+// SwiftPM rejects a manifest that declares one package identity twice.
+describe('a pure-Swift manifest depending on two products of one Expo package', () => {
+  const kit = { name: 'Kit', path: '/abs/out/expo-source/Kit' };
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [
+      { ...kit, productName: 'One' },
+      { ...kit, productName: 'Two' },
+    ],
+  });
+
+  it('declares the package once', () => {
+    expect(out.split('.package(name: "Kit"')).toHaveLength(2);
+  });
+});
+
+// Two npm names for one module root resolve to the same package and product.
+describe('a pure-Swift manifest naming one Expo product twice', () => {
+  const kit = { name: 'Kit', path: '/abs/out/expo-source/Kit', productName: 'One' };
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [kit, { ...kit }],
+  });
+
+  it('depends on the product once', () => {
+    expect(out.split('.product(name: "One", package: "Kit")')).toHaveLength(2);
+  });
+});
+
 // Expo modules use Swift macros (@Field, @Record, @OptimizedFunction). A macro only
 // expands when the compiler is handed the macro plugin executable, the same way
 // `project_integrator.rb#integrate_core_macro_plugins` hands it to CocoaPods.
@@ -229,7 +281,9 @@ describe('macro plugin flags', () => {
 
     it('never hands the Swift-only frontend flags to clang', () => {
       expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
-      expect(out).toContain('cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
+      expect(out).toContain(
+        'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]'
+      );
     });
   });
 
@@ -250,7 +304,9 @@ describe('macro plugin flags', () => {
 
     it('never hands the Swift-only frontend flags to clang', () => {
       expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
-      expect(out).toContain('cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
+      expect(out).toContain(
+        'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]'
+      );
     });
   });
 
@@ -788,7 +844,7 @@ describe('mirrored target build settings', () => {
       'cSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("RCT_NEW_ARCH_ENABLED", to: "1")],'
     );
     expect(out).toContain(
-      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("FOLLY_NO_CONFIG"), .headerSearchPath("common")],'
+      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release)), .define("FOLLY_NO_CONFIG"), .headerSearchPath("common")],'
     );
     expect(out).toContain(
       'swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DBG", .when(configuration: .debug))],'
@@ -796,6 +852,15 @@ describe('mirrored target build settings', () => {
     expect(out).toContain(
       'linkerSettings: [.linkedFramework("PhotosUI", .when(platforms: [.iOS])), .linkedLibrary("sqlite3"), .unsafeFlags(["-lc++"])],'
     );
+  });
+
+  it('defines DEBUG and NDEBUG by configuration for C++ only, as React Native does', () => {
+    const out = render([]);
+    expect(out).toContain(
+      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],'
+    );
+    expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],');
+    expect(out).toContain('swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],');
   });
 
   it('renders a platform + configuration condition as one .when', () => {
@@ -1413,7 +1478,7 @@ describe('SwiftPM package coordinates', () => {
         '            dependencies: [],\n' +
         '            path: "root/ios",\n' +
         '            cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
-        '            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
+        '            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],\n' +
         '            swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
         '        )\n' +
         '    ],\n' +
@@ -1793,7 +1858,7 @@ let package = Package(
             ],
             path: "root/ios/EXConstants",
             cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
-            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
+            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],
             swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
         ),
         .target(
@@ -1804,7 +1869,7 @@ let package = Package(
             path: "root/ios/EXConstantsObjC",
             publicHeadersPath: "include",
             cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
-            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
+            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],
             swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
         )
     ],

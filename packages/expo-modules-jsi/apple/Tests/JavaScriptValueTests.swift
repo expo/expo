@@ -767,6 +767,14 @@ struct JavaScriptValueTests {
     #expect(JavaScriptValue.null().isThenable() == false)
     #expect(JavaScriptValue.undefined().isThenable() == false)
   }
+
+  @Test
+  func `isThenable is false when the then getter throws`() throws {
+    let value = try runtime.eval("({ get then() { throw new Error('then getter') } })")
+    #expect(value.isThenable() == false)
+    // The getter's error doesn't stay behind for a later call.
+    #expect(try runtime.eval("1 + 1").getInt() == 2)
+  }
 }
 
 @Suite

@@ -186,6 +186,11 @@ function resolvablePackageName(written, declaredPackage) {
   return identity != null && identity.toLowerCase() !== written.toLowerCase() ? identity : written;
 }
 
+/** The iOS floor a `swift package dump-package` result declares, or null when it declares none. */
+function dumpedIosFloor(pkg) {
+  return (pkg.platforms ?? []).find((p) => p.platformName === 'ios')?.version ?? null;
+}
+
 /**
  * Keep only regular targets and library products; resolve each target's dependencies
  * against the targets and packages this package declares, in their declared order, and
@@ -280,8 +285,7 @@ function parseDumpedManifest(json, injectedNames = []) {
     .filter((p) => Object.keys(p.type ?? {})[0] === 'library')
     .map((p) => ({ name: p.name, targets: (p.targets ?? []).filter((n) => regularNames.has(n)) }))
     .filter((p) => p.targets.length);
-  const iosDeploymentTarget =
-    (pkg.platforms ?? []).find((p) => p.platformName === 'ios')?.version ?? null;
+  const iosDeploymentTarget = dumpedIosFloor(pkg);
   return {
     name: pkg.name,
     iosDeploymentTarget,
@@ -396,6 +400,16 @@ const SETTING_FAMILIES = [
   ['linker', 'linkerSettings'],
 ];
 const SETTING_TOOLS = new Set(SETTING_FAMILIES.map(([tool]) => tool));
+
+/**
+ * The configuration defines React Native builds its prebuilt frameworks and its generated
+ * packages' C++ with. NDEBUG changes what React Native's headers declare and compile, so C++
+ * built without it in Release fails to link against them.
+ */
+const REACT_CXX_CONFIG_DEFINES = [
+  '.define("DEBUG", .when(configuration: .debug))',
+  '.define("NDEBUG", .when(configuration: .release))',
+];
 
 function renderSettingCondition(condition, targetName) {
   const platforms = swiftPlatformCases(condition?.platformNames, `target "${targetName}"`);
@@ -620,10 +634,12 @@ function spmPackageIdentity(pkg) {
 /**
  * `.package(url:)` for a package a checked-in manifest declares or one from
  * `documentedPackage`. Only a dumped package has a range, and only a documented one
- * has `from`, which `dump-package` widens into a range.
+ * has `from`, which `dump-package` widens into a range. `.package(name:path:)` for an
+ * Expo package built from source, which `.product(package:)` names by that `name`.
  */
-function packageDeclaration({ url, requirement }) {
+function packageDeclaration({ url, requirement, name, path: packagePath }) {
   const quoted = (value) => `"${escapeSwiftString(value)}"`;
+  if (packagePath != null) return `.package(name: ${quoted(name)}, path: ${quoted(packagePath)})`;
   const pin =
     requirement.kind === 'range'
       ? `${quoted(requirement.lowerBound)}..<${quoted(requirement.upperBound)}`
@@ -633,9 +649,12 @@ function packageDeclaration({ url, requirement }) {
 
 /**
  * A pure-Swift module as the manifest `renderSourceManifest` mirrors: one Swift target
- * over its `ios`/`apple` sources, depending on the product of each documented package.
+ * over its `ios`/`apple` sources, depending on the product of each documented package
+ * and each Expo package built from source, whose iOS floor it raises its own to.
  *
  * @param packages `documentedPackage` entries.
+ * @param expoPackages `{ name, path, productName, iosDeploymentTarget }` of each Expo package
+ *   built from source, `iosDeploymentTarget` absent where the package's floor is not known.
  */
 function pureSwiftManifest({
   product,
@@ -644,7 +663,11 @@ function pureSwiftManifest({
   iosDeploymentTarget = null,
   hasPrivacyManifest = false,
   packages = [],
+  expoPackages = [],
 }) {
+  expoPackages = [
+    ...new Map(expoPackages.map((pkg) => [`${pkg.path}\0${pkg.productName}`, pkg])).values(),
+  ];
   const target = {
     name: product,
     path: srcRel,
@@ -656,19 +679,29 @@ function pureSwiftManifest({
     // .process may rename or transform what it puts in the bundle.
     resources: hasPrivacyManifest ? [{ path: PRIVACY_MANIFEST, rule: { copy: {} } }] : [],
     settings: [],
-    dependencies: packages.map((pkg) => ({
-      product: pkg.productName,
-      package: pkg.identity,
-      platforms: [],
-    })),
+    dependencies: [
+      ...packages.map((pkg) => ({
+        product: pkg.productName,
+        package: pkg.identity,
+        platforms: [],
+      })),
+      ...expoPackages.map((pkg) => ({
+        product: pkg.productName,
+        package: pkg.name,
+        platforms: [],
+      })),
+    ],
   };
   return {
     name: product,
     pureSwift: true,
-    iosDeploymentTarget,
+    iosDeploymentTarget: expoPackages.reduce(
+      (floor, pkg) => raiseFloor(floor, pkg.iosDeploymentTarget),
+      iosDeploymentTarget
+    ),
     products: [{ name: product, targets: [product] }],
     targets: [target],
-    packageDeps: packages,
+    packageDeps: [...packages, ...new Map(expoPackages.map((pkg) => [pkg.path, pkg])).values()],
     spmProductNames: packages.map((pkg) => pkg.productName),
   };
 }
@@ -678,8 +711,8 @@ function escapeSwiftString(value) {
 }
 
 /**
- * A target's `*Settings:` arguments: Expo's binary-free interface tree first, then
- * whatever the module itself declared, in its own order.
+ * A target's `*Settings:` arguments: Expo's binary-free interface tree, and for C++ also
+ * `REACT_CXX_CONFIG_DEFINES`, first, then whatever the module itself declared, in its own order.
  */
 function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSwiftFlags = []) {
   const unsafeFlags = (flags) =>
@@ -699,8 +732,13 @@ function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSw
     const own = (settings ?? [])
       .filter((s) => s.tool === tool)
       .map((s) => renderSetting(s, targetName));
-    const injected = tool === 'swift' ? swiftInterfaceFlags : interfaceFlags;
-    const values = tool === 'linker' ? own : [injected, ...own];
+    const injected = {
+      c: [interfaceFlags],
+      cxx: [interfaceFlags, ...REACT_CXX_CONFIG_DEFINES],
+      swift: [swiftInterfaceFlags],
+      linker: [],
+    }[tool];
+    const values = [...injected, ...own];
     return values.length ? `\n            ${label}: [${values.join(', ')}],` : '';
   }).join('');
 }
@@ -851,7 +889,8 @@ function withoutSatisfiedProducts(manifest, satisfiedDependencies) {
  * Render `manifest` against Expo's binary-free framework interface tree, with RN's
  * invariant React products injected and its floor raised to the minimum, and write it
  * to `<outDir>/expo-source/<name>` beside a `root` symlink to the real module source,
- * so target `path:`s resolve to real files. Returns what React Native links from it.
+ * so target `path:`s resolve to real files. Returns what React Native links from it, and in
+ * `localPackages` the Expo package it depends on by path, as `{ name, path }`.
  */
 function emitPackage(
   manifest,
@@ -867,16 +906,18 @@ function emitPackage(
     satisfiedDependencies = new Set(),
   }
 ) {
-  const { targetDeps, pkgDeps } = sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath);
+  const { targetDeps, pkgDeps, localPackages } = sourceDependencies(
+    react,
+    codegenPkgPath,
+    jsiHeadersPkgPath
+  );
   const { manifest: linked, partlyProvidedPackages } = withoutSatisfiedProducts(
     manifest,
     satisfiedDependencies
   );
+  const iosDeploymentTarget = raiseFloor(manifest.iosDeploymentTarget, minimumIosDeploymentTarget);
   const manifestSwift = renderSourceManifest({
-    manifest: {
-      ...linked,
-      iosDeploymentTarget: raiseFloor(manifest.iosDeploymentTarget, minimumIosDeploymentTarget),
-    },
+    manifest: { ...linked, iosDeploymentTarget },
     pkgDeps,
     injectedTargetDeps: targetDeps,
     frameworkSearchPath,
@@ -896,6 +937,8 @@ function emitPackage(
       productDeps: manifest.products.map((p) => ({ name: p.name, package: manifest.name })),
       spmProductNames: manifest.spmProductNames,
       partlyProvidedPackages,
+      iosDeploymentTarget,
+      localPackages,
     },
   };
 }
@@ -914,13 +957,15 @@ const JSI_LINK = 'ExpoModulesJSILink';
 function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
   const targetDeps = react != null ? reactProductDependencies(react) : [];
   const pkgDeps = react != null ? reactPackageDeclarations(react, codegenPkgPath) : [];
+  const localPackages = [];
   if (jsiHeadersPkgPath != null) {
     targetDeps.push(`.product(name: "${JSI_HEADERS}", package: "${JSI_HEADERS}")`);
     pkgDeps.push(
       `.package(name: "${JSI_HEADERS}", path: "${escapeSwiftString(jsiHeadersPkgPath)}")`
     );
+    localPackages.push({ name: JSI_HEADERS, path: jsiHeadersPkgPath });
   }
-  return { targetDeps, pkgDeps };
+  return { targetDeps, pkgDeps, localPackages };
 }
 
 /**
@@ -1011,6 +1056,7 @@ function emitPureSwiftSourcePackage(
     product,
     iosDeploymentTarget = null,
     spmPackages = [],
+    expoPackages = [],
     sources = scanAppleSources(moduleRoot),
   },
   emitContext
@@ -1023,6 +1069,7 @@ function emitPureSwiftSourcePackage(
     iosDeploymentTarget,
     hasPrivacyManifest: fs.existsSync(path.join(srcDir, PRIVACY_MANIFEST)),
     packages: spmPackages.map(documentedPackage),
+    expoPackages,
   });
   return emitPackage(manifest, moduleRoot, emitContext);
 }
@@ -1035,8 +1082,12 @@ module.exports = {
   spmPackageIdentity,
   documentedPackage,
   packageDeclaration,
+  dumpedIosFloor,
   raiseFloor,
   emitSourceManifestPackage,
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
+  JSI_HEADERS,
+  REACT_CXX_CONFIG_DEFINES,
+  escapeSwiftString,
 };

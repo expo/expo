@@ -12,6 +12,7 @@ import {
 
 import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
+import { resolveFitContents } from '../../utils/matchContents';
 import { useMergeRefs } from '../../utils/useMergeRefs';
 import {
   getMaterialColors,
@@ -28,6 +29,14 @@ export interface HostProps extends PrimitiveBaseProps {
    * @default false
    */
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * When true, the host takes the size of its Jetpack Compose content, but not more than the free space in its
+   * parent. The content wraps or truncates to fit, and grows back when the space grows.
+   * Takes precedence over `matchContents`. Can be only set once on mount.
+   * @default false
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
    * Callback function that is triggered when the Jetpack Compose content completes its layout.
@@ -59,8 +68,17 @@ export interface HostProps extends PrimitiveBaseProps {
   seedColor?: ColorValue;
 
   /**
+   * Contrast level of the palette that `seedColor` generates, from `-1` to `1`.
+   * `0` is the standard contrast, `0.5` is medium contrast, and `1` is high contrast.
+   * Negative values reduce the contrast. Values outside the range are clamped.
+   * Has no effect without `seedColor`.
+   * @default 0
+   */
+  contrastLevel?: number;
+
+  /**
    * Material 3 color roles that replace the matching roles of the palette from
-   * `colorScheme` and `seedColor`. Roles you omit keep their palette value.
+   * `colorScheme`, `seedColor`, and `contrastLevel`. Roles you omit keep their palette value.
    * The overrides theme Compose children and are returned by `useMaterialColors()`
    * in the same `#RRGGBBAA` form as the other roles.
    */
@@ -89,6 +107,8 @@ export interface HostProps extends PrimitiveBaseProps {
 type NativeHostProps = Omit<HostProps, 'colorScheme'> & {
   matchContentsVertical?: boolean;
   matchContentsHorizontal?: boolean;
+  fitContentsVertical?: boolean;
+  fitContentsHorizontal?: boolean;
   colorScheme?: ColorSchemeName;
   seedColor?: ColorValue;
   ref?: Ref<any>;
@@ -102,11 +122,13 @@ const HostNativeView: React.ComponentType<NativeHostProps> = requireNativeView(
 export function Host(props: HostProps) {
   const {
     matchContents,
+    fitContents,
     modifiers,
     onLayoutContent,
     layoutDirection,
     colorScheme,
     seedColor,
+    contrastLevel,
     colorOverrides,
     ref,
     children,
@@ -126,18 +148,20 @@ export function Host(props: HostProps) {
     [overridesKey]
   );
   const palette = useMemo(() => {
-    const basePalette = getMaterialColors({ scheme: resolvedScheme, seedColor });
+    const basePalette = getMaterialColors({ scheme: resolvedScheme, seedColor, contrastLevel });
     return normalizedOverrides ? { ...basePalette, ...normalizedOverrides } : basePalette;
-  }, [resolvedScheme, seedColor, normalizedOverrides]);
+  }, [resolvedScheme, seedColor, contrastLevel, normalizedOverrides]);
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
   useWarnIfNestedHost('Jetpack Compose');
+  const fit = resolveFitContents(fitContents);
 
   return (
     <HostPaletteContext.Provider value={palette}>
       <TextInputHostProvider hostRef={hostRef}>
         <HostNativeView
           {...restProps}
+          style={fit.style ? [fit.style, restProps.style] : restProps.style}
           modifiers={modifiers}
           matchContentsVertical={
             typeof matchContents === 'object' ? matchContents.vertical : matchContents
@@ -145,8 +169,11 @@ export function Host(props: HostProps) {
           matchContentsHorizontal={
             typeof matchContents === 'object' ? matchContents.horizontal : matchContents
           }
+          fitContentsVertical={fit.vertical}
+          fitContentsHorizontal={fit.horizontal}
           colorScheme={schemeString}
           seedColor={seedColor}
+          contrastLevel={contrastLevel}
           colorOverrides={normalizedOverrides}
           onLayoutContent={onLayoutContent}
           layoutDirection={

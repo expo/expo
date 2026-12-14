@@ -1,23 +1,27 @@
 'use client';
 
 import { type PropsWithChildren, Fragment, type ComponentType, useEffect, useMemo } from 'react';
-import { Platform } from 'react-native';
 
 import { SafeAreaProvider } from './SafeAreaProvider';
 import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './constants';
 import { useDomComponentNavigation } from './domComponents/useDomComponentNavigation';
 import { NavigationContainer as UpstreamNavigationContainer } from './fork/NavigationContainer';
 import type { ExpoLinkingOptions } from './getLinkingConfig';
-import { setNavigationRef } from './global-state/navigationRef';
 import { RemovalPreventionProvider } from './global-state/removalPrevention';
 import { RouterConfigContext } from './global-state/routerConfigContext';
 import { RoutingQueueProvider } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
+import { DevReloadStateRecorder } from './link/devReload';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
 import type { LinkingOptions } from './react-navigation/native';
 import { StackRouter, useNavigationBuilder } from './react-navigation/native';
+import {
+  extendRouterActions,
+  isActionHandled,
+  RouterActionHandling,
+} from './react-navigation/routers';
 import { initScreensFeatureFlags } from './screensFeatureFlags';
 import type { RequireContext } from './types';
 import { maybeHideSplashScreen } from './utils/splash';
@@ -43,7 +47,7 @@ export type NativeIntent = {
 const isTestEnv = process.env.NODE_ENV === 'test';
 
 const INITIAL_METRICS =
-  Platform.OS === 'web' || isTestEnv
+  process.env.EXPO_OS === 'web' || isTestEnv
     ? {
         frame: { x: 0, y: 0, width: 0, height: 0 },
         insets: { top: 0, left: 0, right: 0, bottom: 0 },
@@ -80,7 +84,7 @@ function AppWrapper({ children }: PropsWithChildren) {
 }
 
 const initialUrl =
-  Platform.OS === 'web' && typeof window !== 'undefined'
+  process.env.EXPO_OS === 'web' && typeof window !== 'undefined'
     ? new URL(window.location.href)
     : undefined;
 
@@ -130,17 +134,43 @@ function ContextNavigator({
   return (
     <RouterConfigContext.Provider value={routerConfig}>
       <RemovalPreventionProvider>
-        <UpstreamNavigationContainer
-          ref={setNavigationRef}
-          linking={linkingConfig as LinkingOptions<any>}>
+        <UpstreamNavigationContainer linking={linkingConfig as LinkingOptions<any>}>
           <WrapperComponent>
             <Content rootComponent={rootComponent} />
           </WrapperComponent>
+          {process.env.NODE_ENV === 'development' && <DevReloadStateRecorder />}
         </UpstreamNavigationContainer>
       </RemovalPreventionProvider>
     </RouterConfigContext.Provider>
   );
 }
+
+const RootStackRouter = extendRouterActions(StackRouter, (state, action, { baseRouter }) => {
+  if (
+    (action.type !== 'PUSH' && action.type !== 'REPLACE') ||
+    action.payload.name !== NOT_FOUND_ROUTE_NAME ||
+    action.payload.path === undefined
+  ) {
+    return RouterActionHandling.Delegate;
+  }
+
+  const { path } = action.payload;
+  const result = baseRouter.getStateForAction(state, action);
+  if (!isActionHandled(result)) {
+    return result;
+  }
+
+  // The generated fallback reads the original URL from `route.path`.
+  return {
+    ...result,
+    state: {
+      ...result.state,
+      routes: result.state.routes.map((route) =>
+        route.key === result.affectedRouteKey ? { ...route, path } : route
+      ),
+    },
+  };
+});
 
 function Content({ rootComponent }: { rootComponent: ComponentType<any> }) {
   const children = [<Screen key="SLOT" name={INTERNAL_SLOT_NAME} component={rootComponent} />];
@@ -150,7 +180,7 @@ function Content({ rootComponent }: { rootComponent: ComponentType<any> }) {
   if (shouldAppendSitemap()) {
     children.push(<Screen key="SITEMAP" name={SITEMAP_ROUTE_NAME} component={Sitemap} />);
   }
-  const { state, descriptors, NavigationContent } = useNavigationBuilder(StackRouter, {
+  const { state, descriptors, NavigationContent } = useNavigationBuilder(RootStackRouter, {
     children,
     id: INTERNAL_SLOT_NAME,
   });

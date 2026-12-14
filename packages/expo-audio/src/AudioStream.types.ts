@@ -121,6 +121,11 @@ export declare class AudioStream extends SharedObject<AudioStreamEvents> {
   /**
    * Begins capturing audio from the microphone.
    * Requires microphone permission — call `requestRecordingPermissionsAsync()` first.
+   *
+   * > **info** On iOS, audio players can play while the stream runs.
+   * When a player plays during the stream, the audio session uses the `playAndRecord` category
+   * with the `measurement` mode. The sound goes to the speaker, unless you set
+   * `shouldRouteThroughEarpiece` to `true` with [`setAudioModeAsync`](#audiosetaudiomodeasyncmode).
    */
   start(): Promise<void>;
 

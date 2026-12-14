@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import { PlaySolidIcon } from '@expo/styleguide-icons/solid/PlaySolidIcon';
 import { type ReactNode } from 'react';
@@ -39,7 +39,8 @@ export function VideoBoxLink({
   return (
     <>
       <StructuredData data={videoStructuredData} id={`video-${videoId}`} />
-      <LinkBase
+      <Link
+        unstyled
         openInNewTab
         href={`https://www.youtube.com/watch?v=${videoId}${time ? `&t=${time}` : ''}`}
         className={mergeClasses(
@@ -82,7 +83,7 @@ export function VideoBoxLink({
           className="my-auto mr-4 ml-auto icon-md shrink-0 text-icon-secondary max-sm:hidden"
           aria-hidden="true"
         />
-      </LinkBase>
+      </Link>
     </>
   );
 }

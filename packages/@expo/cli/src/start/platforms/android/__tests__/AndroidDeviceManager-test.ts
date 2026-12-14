@@ -1,4 +1,8 @@
+import { spawnAsync as spawnAppleScriptAsync } from '@expo/osascript';
+import spawnAsync from '@expo/spawn-async';
+
 import { CommandError } from '../../../../utils/errors';
+import { isInteractive } from '../../../../utils/interactive';
 import { AndroidDeviceManager } from '../AndroidDeviceManager';
 import type { Device } from '../adb';
 import {
@@ -13,6 +17,9 @@ import { startDeviceAsync } from '../emulator';
 import { getDevicesAsync } from '../getDevices';
 import { shellDumpsysPackage } from './fixtures/adb-output';
 
+jest.mock('../../../../utils/interactive', () => ({
+  isInteractive: jest.fn(() => false),
+}));
 jest.mock('../adbReverse', () => ({
   startAdbReverseAsync: jest.fn(),
 }));
@@ -396,5 +403,51 @@ describe('openUrlAsync', () => {
     device.launchActivityAsync = jest.fn(async () => {});
     await device.openUrlAsync('@foobar');
     expect(device.launchActivityAsync).toHaveBeenCalledWith('@foobar');
+  });
+});
+
+describe('activateWindowAsync', () => {
+  const originalPlatform = process.platform;
+
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    jest.mocked(spawnAsync).mockReset();
+    jest.mocked(spawnAppleScriptAsync).mockReset();
+    jest.mocked(isInteractive).mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: originalPlatform });
+  });
+
+  it('focuses an emulator in interactive mode', async () => {
+    const manager = new AndroidDeviceManager(
+      asDevice({ name: 'Pixel_API_35', pid: 'emulator-5554', type: 'emulator' })
+    );
+    jest
+      .mocked(spawnAsync)
+      .mockResolvedValueOnce({ stdout: '36420\n', stderr: '' } as any)
+      .mockResolvedValueOnce({
+        stdout: 'ASN:0x0-0x1234-"qemu-system-aarch64":\n',
+        stderr: '',
+      } as any);
+    jest.mocked(spawnAppleScriptAsync).mockResolvedValueOnce({} as any);
+
+    await manager.activateWindowAsync();
+
+    expect(spawnAsync).toHaveBeenCalledTimes(2);
+    expect(spawnAppleScriptAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not query lsof or focus an emulator in non-interactive mode', async () => {
+    jest.mocked(isInteractive).mockReturnValue(false);
+    const manager = new AndroidDeviceManager(
+      asDevice({ name: 'Pixel_API_35', pid: 'emulator-5554', type: 'emulator' })
+    );
+
+    await manager.activateWindowAsync();
+
+    expect(spawnAsync).not.toHaveBeenCalled();
+    expect(spawnAppleScriptAsync).not.toHaveBeenCalled();
   });
 });

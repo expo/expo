@@ -1,6 +1,5 @@
 package versioned.host.exp.exponent
 
-import expo.modules.audio.AudioModule
 import expo.modules.backgroundfetch.BackgroundFetchModule
 import expo.modules.backgroundtask.BackgroundTaskModule
 import expo.modules.blob.BlobModule
@@ -98,7 +97,6 @@ object ExperiencePackagePicker : ModulesProvider {
   }
 
   override fun getModulesMap(): Map<Class<out Module>, String?> = mapOf(
-    AudioModule::class.java to null,
     // Sensors
     // End of Sensors
     // Notifications

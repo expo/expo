@@ -42,7 +42,7 @@ Run focused package scripts from `packages/expo-router` as needed:
 
 ## App verification
 
-Use the [router-tester app](../../apps/router-tester/README.md) for app behavior that needs a simulator. Internal agent runs follow its [EAS simulator instructions](../../apps/router-tester/AGENTS.md); external contributors use the README's local iOS or Android simulator setup. The README also documents its Maestro test.
+Use the [router-tester app](../../apps/router-tester/README.md) for app behavior that needs a simulator. Internal agent runs follow its [EAS simulator instructions](../../apps/router-tester/AGENTS.md); external contributors use the README's local iOS or Android simulator setup.
 
 For internal runs, when you change native code in `ios/` or update a dependency with iOS native code, such as `react-native-screens`, build router-tester on EAS with both Xcode 27 and Xcode 26. Run from `apps/router-tester`; both builds must succeed:
 

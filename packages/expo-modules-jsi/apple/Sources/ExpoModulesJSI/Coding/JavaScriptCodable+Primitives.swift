@@ -11,7 +11,7 @@ internal import jsi
 // `Data` is intentionally not here: it maps to a JS `Uint8Array`, not a scalar, and belongs with
 // the typed-array conversions rather than these scalar primitives.
 //
-// Each conformance overrides the zero-copy `JavaScriptUnownedValue` decode overload so an
+// Each conformance overrides the zero-copy `JavaScriptBorrowedValue` decode overload so an
 // argument is read straight from the borrowed value, never materializing a `JavaScriptValue`.
 
 // MARK: - Bool
@@ -31,7 +31,7 @@ extension Bool: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Bool
   {
     return try value.asBool()
@@ -72,7 +72,7 @@ extension String: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> String
   {
     return try value.asString()
@@ -121,7 +121,7 @@ extension Double: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Double
   {
     return try value.asDouble()
@@ -161,7 +161,7 @@ extension Float: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Float
   {
     return try Float(value.asDouble())
@@ -200,7 +200,7 @@ extension CGFloat: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> CGFloat
   {
     return try CGFloat(value.asDouble())
@@ -260,7 +260,7 @@ extension Int: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Int
   {
     return try decodeWideInteger(value, as: Int.self, runtime: runtime)
@@ -298,7 +298,7 @@ extension Int8: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Int8
   {
     return try decodeInteger(value.asDouble(), as: Int8.self)
@@ -336,7 +336,7 @@ extension Int16: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Int16
   {
     return try decodeInteger(value.asDouble(), as: Int16.self)
@@ -374,7 +374,7 @@ extension Int32: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Int32
   {
     return try decodeInteger(value.asDouble(), as: Int32.self)
@@ -412,7 +412,7 @@ extension Int64: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Int64
   {
     return try decodeWideInteger(value, as: Int64.self, runtime: runtime)
@@ -440,7 +440,7 @@ extension UInt: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> UInt
   {
     return try decodeWideInteger(value, as: UInt.self, runtime: runtime)
@@ -478,7 +478,7 @@ extension UInt8: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> UInt8
   {
     return try decodeInteger(value.asDouble(), as: UInt8.self)
@@ -517,7 +517,7 @@ extension UInt16: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> UInt16
   {
     return try decodeInteger(value.asDouble(), as: UInt16.self)
@@ -558,7 +558,7 @@ extension UInt32: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> UInt32
   {
     return try decodeInteger(value.asDouble(), as: UInt32.self)
@@ -599,7 +599,7 @@ extension UInt64: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> UInt64
   {
     return try decodeWideInteger(value, as: UInt64.self, runtime: runtime)
@@ -694,7 +694,7 @@ func decodeWideInteger(_ value: borrowing JavaScriptValue, as type: Int.Type) th
 @inlinable
 @JavaScriptActor
 func decodeWideInteger(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: Int.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> Int {
@@ -722,7 +722,7 @@ func decodeWideInteger(_ value: borrowing JavaScriptValue, as type: Int64.Type) 
 @inlinable
 @JavaScriptActor
 func decodeWideInteger(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: Int64.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> Int64 {
@@ -750,7 +750,7 @@ func decodeWideInteger(_ value: borrowing JavaScriptValue, as type: UInt.Type) t
 @inlinable
 @JavaScriptActor
 func decodeWideInteger(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: UInt.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> UInt {
@@ -778,7 +778,7 @@ func decodeWideInteger(_ value: borrowing JavaScriptValue, as type: UInt64.Type)
 @inlinable
 @JavaScriptActor
 func decodeWideInteger(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: UInt64.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> UInt64 {
@@ -800,7 +800,7 @@ func decodeWideIntegerNonNumber(_ value: borrowing JavaScriptValue, as type: Int
 @usableFromInline
 @JavaScriptActor
 func decodeWideIntegerNonNumber(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: Int.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> Int {
@@ -816,7 +816,7 @@ func decodeWideIntegerNonNumber(_ value: borrowing JavaScriptValue, as type: Int
 @usableFromInline
 @JavaScriptActor
 func decodeWideIntegerNonNumber(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: Int64.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> Int64 {
@@ -832,7 +832,7 @@ func decodeWideIntegerNonNumber(_ value: borrowing JavaScriptValue, as type: UIn
 @usableFromInline
 @JavaScriptActor
 func decodeWideIntegerNonNumber(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: UInt.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> UInt {
@@ -848,7 +848,7 @@ func decodeWideIntegerNonNumber(_ value: borrowing JavaScriptValue, as type: UIn
 @usableFromInline
 @JavaScriptActor
 func decodeWideIntegerNonNumber(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: UInt64.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> UInt64 {
@@ -887,12 +887,12 @@ private func bigIntExactly<T: FixedWidthInteger>(
   in runtime: facebook.jsi.IRuntime,
   as type: T.Type
 ) -> T? {
-  if T.isSigned {
-    var int64Value: Int64 = 0
-    return expo.getBigIntInt64(runtime, value, &int64Value) ? T(exactly: int64Value) : nil
+  return value.withBorrowedBigInt { bigInt in
+    if T.isSigned {
+      return bigInt.isInt64(runtime) ? T(exactly: bigInt.getInt64(runtime)) : nil
+    }
+    return bigInt.isUint64(runtime) ? T(exactly: bigInt.getUint64(runtime)) : nil
   }
-  var uint64Value: UInt64 = 0
-  return expo.getBigIntUint64(runtime, value, &uint64Value) ? T(exactly: uint64Value) : nil
 }
 
 /// Decodes a non-number value into a 64-bit-wide integer. Reads a `bigint` straight from the
@@ -911,10 +911,10 @@ func genericDecodeWideNonNumber<T: FixedWidthInteger>(_ value: borrowing JavaScr
   throw BigIntOutOfRangeException(value: (try? value.getBigInt().toString()) ?? "<bigint>", type: "\(T.self)")
 }
 
-/// `JavaScriptUnownedValue` counterpart of `genericDecodeWideNonNumber`.
+/// `JavaScriptBorrowedValue` counterpart of `genericDecodeWideNonNumber`.
 @JavaScriptActor
 func genericDecodeWideNonNumber<T: FixedWidthInteger>(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   as type: T.Type,
   runtime: borrowing JavaScriptRuntime
 ) throws -> T {

@@ -3,11 +3,17 @@
 import ExpoModulesCore
 import SwiftUI
 
-internal struct PopoverView: ExpoSwiftUI.View {
-  @ObservedObject var props: PopoverViewProps
+@ExpoView<PopoverViewProps>
+public struct PopoverView: View {
   @State private var isPresented: Bool = false
 
-  var body: some View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
+  @ViewBuilder
+  private var content: some View {
 #if os(tvOS)
     triggerContent
 #else
@@ -28,7 +34,7 @@ internal struct PopoverView: ExpoSwiftUI.View {
         of: isPresented,
         perform: { newValue in
           if props.isPresented != newValue {
-            props.onIsPresentedChange(["isPresented": newValue])
+            props.onIsPresentedChange(IsPresentedChangeEvent(isPresented: newValue))
           }
         }
       )
@@ -43,14 +49,14 @@ internal struct PopoverView: ExpoSwiftUI.View {
 
   @ViewBuilder
   private var triggerContent: some View {
-    if let content = props.children?.slot("trigger") {
+    if let content = children.slot("trigger") {
       content
     }
   }
 
   @ViewBuilder
   private var popoverContent: some View {
-    if let content = props.children?.slot("popover") {
+    if let content = children.slot("popover") {
       content
     }
   }

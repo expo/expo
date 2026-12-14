@@ -4,6 +4,8 @@ import {
   StackRouter,
   type NavigationAction,
   type NavigationState,
+  type ParamListBase,
+  type StackNavigationState,
 } from '../../react-navigation/routers';
 import { expectHandled } from '../../react-navigation/routers/__tests__/__fixtures__/expectHandled';
 import { resolveNavigationDestination } from '../resolveNavigationDestination';
@@ -72,7 +74,7 @@ test('switches mounted tabs and extends the selected tab stack', () => {
     routeNode,
     registry,
     action: { type: 'JUMP_TO', payload: {} },
-  });
+  })!;
 
   expect(action.type).toBe('JUMP_TO');
   expect(action.target).toBe('tabs');
@@ -105,7 +107,7 @@ test.each([
     registry,
     action: { type: 'JUMP_TO', payload: {} },
     withAnchor,
-  });
+  })!;
 
   expect(action.payload.state?.stale).toBe(false);
   expect(action.payload.state?.key).toBeDefined();
@@ -130,7 +132,7 @@ test('orders unmounted destination routeNames like a mounted navigator', () => {
     routeNode,
     registry,
     action: { type: 'JUMP_TO', payload: {} },
-  });
+  })!;
 
   expect(action.payload.state?.routeNames).toEqual(['test', 'orange']);
 });
@@ -150,7 +152,7 @@ test('warns and falls back to the initial route for an unknown destination', () 
     routeNode,
     registry: new Map([['tabs', entry(TabRouter({}), tabs.routeNames)]]),
     action: { type: 'JUMP_TO', payload: {} },
-  });
+  })!;
 
   expect(warn).toHaveBeenCalledWith(expect.stringContaining('unknown route "missing"'));
   expect(action.payload.state?.routes.map((route) => route.name)).toEqual(['index']);
@@ -198,7 +200,7 @@ test('builds nested state from a same-name child route node', () => {
     routeNode: node('root', [outerFoo]),
     registry,
     action: { type: 'NAVIGATE', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('outer-foo');
   expect(action.payload.state?.routes[0]?.name).toBe('bar');
@@ -230,7 +232,7 @@ test('preloads a parent without focusing it and resolves its child', () => {
     routeNode,
     registry,
     action: { type: 'PRELOAD', payload: {} },
-  });
+  })!;
   const result = expectHandled(registry.get('root-stack')!.reduce(stack, action));
 
   expect(result.state.index).toBe(0);
@@ -280,11 +282,133 @@ test('preloads into the mounted stack of an unfocused tab', () => {
     routeNode,
     registry,
     action: { type: 'PRELOAD', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('settings-stack');
   expect(action.payload.name).toBe('details');
   expect(action.payload.state).toBeUndefined();
+});
+
+test('preloads a separate layout when its configured ID differs', () => {
+  const settingsStack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'settings-stack',
+    index: 0,
+    routeNames: ['index', 'details'],
+    routes: [{ key: 'index-key', name: 'index' }],
+  };
+  const stack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    key: 'root-stack',
+    index: 0,
+    routeNames: ['settings'],
+    routes: [
+      { key: 'settings:0', name: 'settings', params: { mode: 'read' }, state: settingsStack },
+    ],
+  };
+  const routeNode = node('root', [node('settings', [node('index'), node('details')])]);
+  const router = ExpoStackRouter({});
+  const getId = ({ params }: { params?: object }) => {
+    const mode = params && Reflect.get(params, 'mode');
+    return typeof mode === 'string' ? mode : undefined;
+  };
+  const registry: RouterRegistry = new Map([
+    [
+      'root-stack',
+      {
+        type: 'stack',
+        getRouteId: (_name, params) => getId({ params }),
+        reduce: (state, action) =>
+          // The registry erases the state and action types of the root stack.
+          router.getStateForAction(
+            state as StackNavigationState<ParamListBase>,
+            action as Parameters<typeof router.getStateForAction>[1],
+            { routeNames: stack.routeNames, routeGetIdList: { settings: getId } }
+          ),
+      },
+    ],
+    ['settings-stack', entry(StackRouter({}), settingsStack.routeNames)],
+  ]);
+
+  const action = resolveNavigationDestination({
+    targetState: {
+      routes: [
+        { name: 'settings', params: { mode: 'edit' }, state: { routes: [{ name: 'details' }] } },
+      ],
+    },
+    navigationState: stack,
+    routeNode,
+    registry,
+    action: { type: 'PRELOAD', payload: {} },
+  })!;
+
+  expect(action.target).toBe('root-stack');
+  expect(action.payload.name).toBe('settings');
+  expect(action.payload.state?.routes).toMatchObject([{ name: 'details' }]);
+});
+
+test('preloads into a covered matching layout in an untyped stack', () => {
+  const settingsStack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'settings-stack',
+    index: 0,
+    routeNames: ['index', 'details'],
+    routes: [{ key: 'index-key', name: 'index' }],
+  };
+  const stack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    key: 'root-stack',
+    index: 1,
+    routeNames: ['settings', 'home'],
+    routes: [
+      { key: 'settings:0', name: 'settings', params: { mode: 'read' }, state: settingsStack },
+      { key: 'home:1', name: 'home' },
+    ],
+  };
+  const routeNode = node('root', [node('settings', [node('index'), node('details')])]);
+  const router = ExpoStackRouter({});
+  const getId = ({ params }: { params?: object }) => {
+    const mode = params && Reflect.get(params, 'mode');
+    return typeof mode === 'string' ? mode : undefined;
+  };
+  const registry: RouterRegistry = new Map([
+    [
+      'root-stack',
+      {
+        type: 'stack',
+        getRouteId: (_name, params) => getId({ params }),
+        reduce: (state, action) =>
+          // The registry erases the state and action types of the root stack.
+          router.getStateForAction(
+            state as StackNavigationState<ParamListBase>,
+            action as Parameters<typeof router.getStateForAction>[1],
+            { routeNames: stack.routeNames, routeGetIdList: { settings: getId } }
+          ),
+      },
+    ],
+    ['settings-stack', entry(StackRouter({}), settingsStack.routeNames)],
+  ]);
+
+  const action = resolveNavigationDestination({
+    targetState: {
+      routes: [
+        { name: 'settings', params: { mode: 'read' }, state: { routes: [{ name: 'details' }] } },
+      ],
+    },
+    navigationState: stack,
+    routeNode,
+    registry,
+    action: { type: 'PRELOAD', payload: {} },
+  })!;
+
+  expect(action.target).toBe('settings-stack');
+  expect(action.payload.name).toBe('details');
 });
 
 test('builds the synthetic root subtree without registered routers', () => {
@@ -311,7 +435,7 @@ test('builds the synthetic root subtree without registered routers', () => {
     routeNode: node('root', [node('details')]),
     registry: new Map(),
     action: { type: 'NAVIGATE', payload: {} },
-  });
+  })!;
 
   expect(action.payload.name).toBe('__root');
   expect(action.payload.state?.routes[0]).toEqual(
@@ -364,7 +488,7 @@ test('strips source, target and first-level options from deeper actions', () => 
       target: 'old-target',
       payload: { merge: true, singular: true },
     },
-  });
+  })!;
   expect(action.type).toBe('REPLACE');
   expect(action.source).toBeUndefined();
   expect(action.target).toBe('child-stack');
@@ -405,7 +529,7 @@ test('targets an equivalent mounted state directly without carrying replacement 
     routeNode: node('root', [node('settings', [node('details')])]),
     registry,
     action: { type: 'NAVIGATE', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('child-stack');
   expect(action.payload.state).toBeUndefined();
@@ -444,7 +568,7 @@ test('adds internal params at every generated level without mutating inputs', ()
     registry,
     action: { type: 'NAVIGATE', source: 'source', payload: {} },
     internalParams: { __internal_expo_router_no_animation: true },
-  });
+  })!;
 
   expect(action.source).toBe('source');
   expect(action.payload.params).toEqual(
@@ -510,7 +634,7 @@ test('does not descend into a mounted dynamic route with a different param', () 
     routeNode: node('root', [node('[id]', [node('index')])]),
     registry,
     action: { type: 'NAVIGATE', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('root-stack');
   expect(action.payload.params).toEqual({ id: 'two' });
@@ -560,7 +684,7 @@ test('descends into a mounted multi-segment dynamic layout when its params match
     routeNode: node('root', [node('[org]/[project]', [node('index'), node('settings')])]),
     registry,
     action: { type: 'NAVIGATE', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('project-stack');
   expect(action.payload.name).toBe('settings');
@@ -602,7 +726,7 @@ test('committing a reopened nested preview promotes only its owning stack route'
     routeNode: node('root', [node('index'), node('l1', [node('l2')])]),
     registry,
     action: { type: 'NAVIGATE', payload: { __internal__PreviewKey: 'l1:2' } },
-  });
+  })!;
   const result = expectHandled(registry.get(root.key)!.reduce(root, action));
   expect(result.affectedRouteKey).toBe('l1:2');
   expect(result.state.index).toBe(1);

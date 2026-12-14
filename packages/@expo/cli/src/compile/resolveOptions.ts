@@ -1,6 +1,7 @@
+import fs from 'fs';
 import path from 'path';
 
-import { maybeRealpathSync } from '../utils/dir';
+import { ensureDirectory, maybeRealpathSync } from '../utils/dir';
 import { CommandError } from '../utils/errors';
 import type { EnvironmentMode } from '../utils/nodeEnv';
 import { resolveMode } from './resolveMode';
@@ -58,7 +59,17 @@ export function resolveOutputDir(projectRoot: string, outputDir?: string): strin
     return undefined;
   }
   const resolvedOutputDir = path.resolve(projectRoot, outputDir);
-  return maybeRealpathSync(resolvedOutputDir) ?? resolvedOutputDir;
+  const realOutputDir = maybeRealpathSync(resolvedOutputDir) ?? resolvedOutputDir;
+  try {
+    ensureDirectory(realOutputDir);
+    fs.accessSync(realOutputDir, fs.constants.W_OK);
+  } catch (error: any) {
+    throw new CommandError(
+      'BAD_ARGS',
+      `Could not write to the output directory ${realOutputDir} (${error.code}).`
+    );
+  }
+  return realOutputDir;
 }
 
 function resolveOutputType({

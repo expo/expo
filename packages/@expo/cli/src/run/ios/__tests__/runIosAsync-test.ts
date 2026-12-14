@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
+import { resolveMetroPortAsync } from '../../../utils/port';
 import { logProjectLogsLocation } from '../../hints';
 import { startBundlerAsync } from '../../startBundler';
 import { buildAsync } from '../XcodeBuild';
@@ -72,6 +73,7 @@ jest.mock('../../../utils/env', () => ({
 jest.mock('../../startBundler', () => ({
   startBundlerAsync: jest.fn(() => ({
     startAsync: jest.fn(),
+    stopAsync: jest.fn(),
   })),
 }));
 
@@ -197,6 +199,28 @@ describe(runIosAsync, () => {
     expect(startBundlerAsync).toHaveBeenCalledWith('/', expect.objectContaining({ mode }));
   });
 
+  it.each([
+    { options: {}, isPortReused: true, reusedDevServerPort: 8081 },
+    { options: { configuration: 'Release' as const }, isPortReused: true },
+    { options: { bundler: false }, isPortReused: false },
+    { options: {}, isPortReused: false },
+  ])(
+    'waits for a dev server only when reusing one in development ($options, reused: $isPortReused)',
+    async ({ options, isPortReused, reusedDevServerPort }) => {
+      mockPlatform('darwin');
+      mockIosProject();
+      if (isPortReused) {
+        jest.mocked(resolveMetroPortAsync).mockResolvedValueOnce(null);
+      }
+
+      await runIosAsync('/', options);
+
+      expect(jest.mocked(launchAppAsync).mock.lastCall?.[2].reusedDevServerPort).toBe(
+        reusedDevServerPort
+      );
+    }
+  );
+
   it(`asserts that the function only runs on darwin machines`, async () => {
     mockPlatform('win32');
     await expect(runIosAsync('/', {})).rejects.toThrow(/EXIT_CALLED/);
@@ -229,6 +253,7 @@ describe(runIosAsync, () => {
       port: 8081,
       projectRoot: '/',
       scheme: 'ReactNativeProject',
+      shouldReuseDevServer: false,
       shouldSkipInitialBundling: false,
       shouldStartBundler: true,
       xcodeProject: { isWorkspace: false, name: '/ios/ReactNativeProject.xcodeproj' },
@@ -292,6 +317,7 @@ describe(runIosAsync, () => {
       port: 8081,
       projectRoot: '/',
       scheme: 'ReactNativeProject',
+      shouldReuseDevServer: false,
       shouldSkipInitialBundling: true,
       shouldStartBundler: true,
       xcodeProject: { isWorkspace: false, name: '/ios/ReactNativeProject.xcodeproj' },

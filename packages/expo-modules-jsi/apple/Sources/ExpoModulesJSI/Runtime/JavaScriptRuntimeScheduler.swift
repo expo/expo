@@ -30,6 +30,10 @@ extension JavaScriptRuntime {
       uncheckedState: []
     )
 
+    /// Shared lock for cross-thread promise state (`JavaScriptPromise.LongLivedState`), kept on the
+    /// scheduler rather than per promise so creating a promise avoids an extra lock allocation.
+    internal let promiseStateLock = OSAllocatedUnfairLock()
+
     /// Captured at construction time, which runs on the JavaScript thread.
     private let jsThreadID: UInt64 = {
       var id: UInt64 = 0
@@ -49,7 +53,7 @@ extension JavaScriptRuntime {
       return pointee.isRuntimeAlive()
     }
 
-    /// Called from the runtime's `deinit`.
+    /// Called from the runtime's `deinit` and teardown sweep.
     internal func markRuntimeGone() {
       pointee.markRuntimeGone()
     }
@@ -58,11 +62,41 @@ extension JavaScriptRuntime {
       return pointee.supportsAsyncScheduling()
     }
 
+    /// Runs `body` inline when the scheduler has no host queue (standalone runtimes), returning
+    /// `true`. Returns `false` when the host schedules tasks asynchronously.
     @inline(__always)
-    internal func isOnJavaScriptThread() -> Bool {
+    internal func runIfSync(_ body: @JavaScriptActor (JavaScriptRuntime) -> Void) -> Bool {
+      guard !supportsAsyncScheduling else {
+        return false
+      }
+      JavaScriptActor.assumeIsolated {
+        guard mayBeAlive, let runtime = handle.runtime else {
+          return
+        }
+        body(runtime)
+      }
+      return true
+    }
+
+    /// Whether the calling thread is the runtime's JavaScript thread.
+    @_spi(Internal)
+    @inline(__always)
+    public func isOnJavaScriptThread() -> Bool {
       var current: UInt64 = 0
       pthread_threadid_np(nil, &current)
       return current == jsThreadID
+    }
+
+    /// Hands `body` to the host scheduler as a task. Without a host scheduler, `body` runs right away on
+    /// the calling thread, without a task.
+    @inline(__always)
+    private func scheduleTask(_ priority: expo.RuntimeScheduler.Priority, _ body: @escaping () -> Void) {
+      guard pointee.supportsAsyncScheduling() else {
+        body()
+        return
+      }
+      let task = Unmanaged.passRetained(ScheduledTask(body)).toOpaque()
+      pointee.scheduleTask(priority, task, performScheduledTask)
     }
 
     // MARK: - Closures without the runtime
@@ -76,9 +110,9 @@ extension JavaScriptRuntime {
       _ closure: @escaping @JavaScriptActor () -> sending Void
     ) {
       let cxxPriority = expo.RuntimeScheduler.Priority(rawValue: priority.rawValue) ?? .NormalPriority
-      pointee.scheduleTask(cxxPriority) { [handle] in
+      scheduleTask(cxxPriority) { [self] in
         JavaScriptActor.assumeIsolated {
-          guard handle.isAlive else {
+          guard self.mayBeAlive && self.handle.isAlive else {
             return
           }
           closure()
@@ -104,7 +138,7 @@ extension JavaScriptRuntime {
     ) {
       if isOnJavaScriptThread() {
         JavaScriptActor.assumeIsolated {
-          guard handle.isAlive else {
+          guard mayBeAlive && handle.isAlive else {
             return
           }
           closure()
@@ -127,7 +161,7 @@ extension JavaScriptRuntime {
         throw JavaScriptCallback.RuntimeLostError()
       }
       let waiter = ThreadWaiter<R>()
-      pointee.scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
+      scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
         completion.finish(
           Result {
             try JavaScriptActor.assumeIsolated {
@@ -152,7 +186,7 @@ extension JavaScriptRuntime {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return try await withUnsafeThrowingContinuation { continuation in
-        pointee.scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
+        scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
           completion.finish(
             Result {
               try JavaScriptActor.assumeIsolated {
@@ -188,7 +222,7 @@ extension JavaScriptRuntime {
       if runInline {
         run(BlockingCompletion(waiter))
       } else {
-        pointee.scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
+        scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
           run(completion)
         }
       }
@@ -209,7 +243,7 @@ extension JavaScriptRuntime {
         return try await closure()
       }
       return try await withUnsafeThrowingContinuation { continuation in
-        pointee.scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
+        scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
           Task.immediate_polyfill(priority: .high) { @JavaScriptActor in
             do {
               try self.checkAlive()
@@ -272,12 +306,25 @@ extension JavaScriptRuntime {
       _ body: @escaping @JavaScriptActor (JavaScriptRuntime) -> Void
     ) {
       let cxxPriority = expo.RuntimeScheduler.Priority(rawValue: priority.rawValue) ?? .NormalPriority
-      pointee.scheduleTask(cxxPriority) { [handle] in
+      scheduleTask(cxxPriority) { [self] in
         JavaScriptActor.assumeIsolated {
-          guard let runtime = handle.runtime else {
+          guard self.mayBeAlive, let runtime = self.handle.runtime else {
             return
           }
           body(runtime)
+        }
+      }
+    }
+
+    /// Schedules `body` to run on the JavaScript thread with the runtime, in a task that starts there. The
+    /// work is dropped when the runtime is gone.
+    internal func schedule(
+      priority: JavaScriptRuntime.SchedulerPriority = .normal,
+      _ body: @escaping @JavaScriptActor (JavaScriptRuntime) async throws -> Void
+    ) {
+      schedule(priority: priority) { (runtime: JavaScriptRuntime) -> Void in
+        Task.immediate_polyfill {
+          try await body(runtime)
         }
       }
     }
@@ -289,7 +336,7 @@ extension JavaScriptRuntime {
     ) {
       if isOnJavaScriptThread() {
         JavaScriptActor.assumeIsolated {
-          guard let runtime = handle.runtime else {
+          guard mayBeAlive, let runtime = handle.runtime else {
             return
           }
           body(runtime)
@@ -299,9 +346,13 @@ extension JavaScriptRuntime {
       }
     }
 
+    /// Runs `body` with the runtime on the JavaScript thread and returns its result. On another thread,
+    /// it blocks until the JavaScript thread runs `body`. Throws ``JavaScriptCallback/RuntimeLostError``
+    /// when the runtime is gone.
+    @_spi(Internal)
     @available(*, noasync)
     @inline(__always)
-    internal func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
+    public func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
       -> sending R
     {
       if isOnJavaScriptThread() {
@@ -313,7 +364,7 @@ extension JavaScriptRuntime {
         throw JavaScriptCallback.RuntimeLostError()
       }
       let waiter = ThreadWaiter<R>()
-      pointee.scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
+      scheduleTask(.ImmediatePriority) { [completion = BlockingCompletion(waiter)] in
         completion.finish(Result { try JavaScriptActor.assumeIsolated { try body(try self.liveRuntime()) } })
       }
       return try waiter.wait().get()
@@ -332,7 +383,7 @@ extension JavaScriptRuntime {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return try await withUnsafeThrowingContinuation { continuation in
-        pointee.scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
+        scheduleTask(.ImmediatePriority) { [completion = ContinuationCompletion(continuation)] in
           completion.finish(Result { try JavaScriptActor.assumeIsolated { try body(try self.liveRuntime()) } })
         }
       }
@@ -341,12 +392,13 @@ extension JavaScriptRuntime {
     /// The runtime, not retained, when called on the JavaScript thread, or `nil` on any other thread.
     /// Throws ``JavaScriptCallback/RuntimeLostError`` on the JavaScript thread once the runtime is
     /// gone. The runtime stays alive while the JavaScript thread runs the caller.
+    @_spi(Internal)
     @inline(__always)
-    internal func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
+    public func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
       guard isOnJavaScriptThread() else {
         return nil
       }
-      guard let runtime = handle.unretainedRuntime else {
+      guard mayBeAlive, let runtime = handle.unretainedRuntime else {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return runtime
@@ -357,7 +409,7 @@ extension JavaScriptRuntime {
     @JavaScriptActor
     @inline(__always)
     private func checkAlive() throws {
-      guard handle.isAlive else {
+      guard mayBeAlive && handle.isAlive else {
         throw JavaScriptCallback.RuntimeLostError()
       }
     }
@@ -365,11 +417,36 @@ extension JavaScriptRuntime {
     @JavaScriptActor
     @inline(__always)
     private func liveRuntime() throws -> JavaScriptRuntime {
-      guard let runtime = handle.runtime else {
+      guard mayBeAlive, let runtime = handle.runtime else {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return runtime
     }
+  }
+}
+
+/// A closure that the host scheduler runs as a task. The host holds it through the opaque pointer of
+/// `Unmanaged`, and `performScheduledTask` runs, retains and releases it.
+private final class ScheduledTask: @unchecked Sendable {
+  let body: () -> Void
+
+  init(_ body: @escaping () -> Void) {
+    self.body = body
+  }
+}
+
+/// The `PerformTaskAction` that the runtime passes to the host with each task (see `RuntimeScheduler.h`).
+private let performScheduledTask: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void = { pointer, action in
+  let task = Unmanaged<ScheduledTask>.fromOpaque(pointer)
+  switch action {
+  case expo.RuntimeScheduler.TaskAction.Run.rawValue:
+    task.takeUnretainedValue().body()
+  case expo.RuntimeScheduler.TaskAction.Retain.rawValue:
+    _ = task.retain()
+  case expo.RuntimeScheduler.TaskAction.Release.rawValue:
+    task.release()
+  default:
+    preconditionFailure("The host passed an unknown action \(action) to a scheduled task")
   }
 }
 

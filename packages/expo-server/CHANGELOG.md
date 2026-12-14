@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Reject cross-origin form-compatible mutations by default, before middleware and route handlers run. Pass `checkOrigin: false` as the second adapter handler argument when providing application-specific CSRF protection. ([#53115](https://github.com/expo/expo/pull/53115) by [@kitten](https://github.com/kitten))
+- Add a `json()` helper that returns a standard response with a typed JSON body. ([#53734](https://github.com/expo/expo/pull/53734) by [@hassankhan](https://github.com/hassankhan))
+
+### Patch Changes
+
+- Fix ESM entry points and adapters so Node.js can import them and load CommonJS API routes. ([#54715](https://github.com/expo/expo/pull/54715) by [@kitten](https://github.com/kitten))
+- Use the Expo Router `origin` option to allow form submissions when the server runs behind a proxy. ([#53115](https://github.com/expo/expo/pull/53115) by [@kitten](https://github.com/kitten))
+- [Internal] Remove the unused `getStaticContent()` renderer. ([#53002](https://github.com/expo/expo/pull/53002) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.0.6
 
 ### Patch Changes

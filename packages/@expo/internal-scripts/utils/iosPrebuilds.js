@@ -12,16 +12,52 @@ export function readPublishedIosProducts(packageRoot = process.cwd()) {
   return (config.products ?? []).filter((product) => product.sourceOnly !== true);
 }
 
-function getSpmDependencyNames(products) {
-  return [
-    ...new Set(
-      products
-        .filter((product) => !product.customBuild)
-        .flatMap((product) =>
-          (product.spmPackages ?? []).map((dependency) => dependency.productName)
-        )
-    ),
-  ];
+/** The rule of tools/src/prebuilds/SPMIdentifier.ts, which names the variant's build directory. */
+const SAFE_SPM_IDENTIFIER = /^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$/;
+
+function assertSpmVariantName(productName, name) {
+  if (typeof name === 'string' && SAFE_SPM_IDENTIFIER.test(name) && !name.includes('..')) return;
+  throw new Error(
+    `The ${productName} SPM dependency declares the variant name ${JSON.stringify(name)} in spm.config.json, ` +
+      `which cannot name a directory. Its prebuilds are staged and published under ${productName}-<variant name>, ` +
+      `so the name must match ${SAFE_SPM_IDENTIFIER} and hold no "..". Rename the variant in spm.config.json.`
+  );
+}
+
+/**
+ * Each SPM dependency build to publish: the default one, staged at `xcframeworks/<product>`, and
+ * each variant, staged at `xcframeworks/<product>-<variant>/<product>`. Both publish to
+ * `spm-deps/<directory>`.
+ */
+function getSpmDependencies(products) {
+  const dependencies = new Map();
+  for (const product of products) {
+    if (product.customBuild) continue;
+    for (const { productName, variants = [] } of product.spmPackages ?? []) {
+      dependencies.set(productName, { productName, directory: productName, label: productName });
+      for (const { name } of variants) {
+        assertSpmVariantName(productName, name);
+        const directory = `${productName}-${name}`;
+        dependencies.set(directory, { productName, directory, label: `${productName} ${name}` });
+      }
+    }
+  }
+  return [...dependencies.values()];
+}
+
+function rawSpmDependencyPath(packageRoot, { productName, directory }, flavor) {
+  return path.join(
+    packageRoot,
+    '.expo-prebuild/output',
+    flavor,
+    'xcframeworks',
+    directory === productName ? '' : directory,
+    `${productName}.xcframework`
+  );
+}
+
+function publishedSpmDependencyPath(root, { productName, directory }, flavor) {
+  return path.join(root, 'spm-deps', directory, flavor, `${productName}.xcframework`);
 }
 
 function getFlavors(product) {
@@ -107,16 +143,12 @@ export function validateRawIosPrebuilds(packageRoot = process.cwd()) {
       }
     }
   }
-  for (const dependencyName of getSpmDependencyNames(products)) {
+  for (const dependency of getSpmDependencies(products)) {
     for (const flavor of FLAVORS) {
-      const directory = path.join(
-        packageRoot,
-        '.expo-prebuild/output',
-        flavor,
-        'xcframeworks',
-        `${dependencyName}.xcframework`
+      requireRawXCFramework(
+        rawSpmDependencyPath(packageRoot, dependency, flavor),
+        `${dependency.label} ${flavor} SPM dependency XCFramework`
       );
-      requireRawXCFramework(directory, `${dependencyName} ${flavor} SPM dependency XCFramework`);
     }
   }
   return true;
@@ -147,18 +179,11 @@ export function validatePublishedIosPrebuilds(packageRoot = process.cwd()) {
       }
     }
   }
-  for (const dependencyName of getSpmDependencyNames(products)) {
+  for (const dependency of getSpmDependencies(products)) {
     for (const flavor of FLAVORS) {
-      const directory = path.join(
-        packageRoot,
-        'prebuilds/spm-deps',
-        dependencyName,
-        flavor,
-        `${dependencyName}.xcframework`
-      );
       requireDirectory(
-        directory,
-        `${dependencyName} ${flavor} published SPM dependency XCFramework`
+        publishedSpmDependencyPath(path.join(packageRoot, 'prebuilds'), dependency, flavor),
+        `${dependency.label} ${flavor} published SPM dependency XCFramework`
       );
     }
   }
@@ -197,22 +222,10 @@ export function stageIosPrebuilds(packageRoot = process.cwd(), runTar = spawnSyn
       fs.copyFileSync(raw, staged);
     }
   }
-  for (const dependencyName of getSpmDependencyNames(products)) {
+  for (const dependency of getSpmDependencies(products)) {
     for (const flavor of FLAVORS) {
-      const source = path.join(
-        packageRoot,
-        '.expo-prebuild/output',
-        flavor,
-        'xcframeworks',
-        `${dependencyName}.xcframework`
-      );
-      const destination = path.join(
-        stagingRoot,
-        'spm-deps',
-        dependencyName,
-        flavor,
-        `${dependencyName}.xcframework`
-      );
+      const source = rawSpmDependencyPath(packageRoot, dependency, flavor);
+      const destination = publishedSpmDependencyPath(stagingRoot, dependency, flavor);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.cpSync(source, destination, { recursive: true });
     }

@@ -24,7 +24,9 @@ class ExitInfoProviderImplTest {
     timestamp: Long = 1_700_000_000_000,
     pid: Int = 123,
     processName: String = Application.getProcessName(),
-    description: String? = null
+    description: String? = null,
+    importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
+    trace: String? = null
   ) {
     val activityManager = context.getSystemService(ActivityManager::class.java)
     val builder = ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
@@ -33,6 +35,8 @@ class ExitInfoProviderImplTest {
       .setTimestamp(timestamp)
       .setPid(pid)
       .setProcessName(processName)
+      .setImportance(importance)
+    trace?.let { builder.setTraceInputStream(it.byteInputStream()) }
     description?.let { builder.setDescription(it) }
     shadowOf(activityManager).addApplicationExitInfo(builder.build())
   }
@@ -45,7 +49,9 @@ class ExitInfoProviderImplTest {
       status = 11,
       timestamp = 1_700_000_000_000,
       pid = 123,
-      description = "Native crash"
+      description = "Native crash",
+      importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE,
+      trace = "thread dump"
     )
 
     val records = ExitInfoProviderImpl(context).getExitRecords()
@@ -56,6 +62,8 @@ class ExitInfoProviderImplTest {
     assertEquals(1_700_000_000_000, record.timestampMillis)
     assertEquals(123, record.pid)
     assertEquals("Native crash", record.description)
+    assertEquals(ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE, record.importance)
+    assertEquals("thread dump", record.openTrace()?.bufferedReader()?.use { it.readText() })
   }
 
   @Test

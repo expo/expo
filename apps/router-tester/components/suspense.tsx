@@ -21,31 +21,31 @@ type SuspenseScreenConfig = {
 
 export const SUSPENSE_SCREENS: SuspenseScreenConfig[] = [
   {
-    href: '/suspense/initial-5s',
+    href: '/legacy/suspense/initial-5s',
     title: 'initial: 5s, consecutive: 0',
     initial: 5000,
     consecutive: 0,
   },
   {
-    href: '/suspense/initial-200ms',
+    href: '/legacy/suspense/initial-200ms',
     title: 'initial: 200ms, consecutive: 0',
     initial: 200,
     consecutive: 0,
   },
   {
-    href: '/suspense/initial-200ms-consecutive-200ms',
+    href: '/legacy/suspense/initial-200ms-consecutive-200ms',
     title: 'initial: 200ms, consecutive: 200ms',
     initial: 200,
     consecutive: 200,
   },
   {
-    href: '/suspense/initial-5s-consecutive-5s',
+    href: '/legacy/suspense/initial-5s-consecutive-5s',
     title: 'initial: 5s, consecutive: 5s',
     initial: 5000,
     consecutive: 5000,
   },
   {
-    href: '/suspense/initial-200ms-consecutive-5s',
+    href: '/legacy/suspense/initial-200ms-consecutive-5s',
     title: 'initial: 200ms, consecutive: 5s',
     initial: 200,
     consecutive: 5000,
@@ -151,7 +151,7 @@ export function SuspenseLinks() {
       ))}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <BackButton />
-        <LinkButton href="/suspense" text="Suspense index" />
+        <LinkButton href="/legacy/suspense" text="Suspense index" />
       </View>
     </View>
   );

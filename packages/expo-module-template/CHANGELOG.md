@@ -1,5 +1,16 @@
 # expo-module-template
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Add an `spm.config.json` that marks the module as built from source and, for SwiftUI modules, declares the dependency on `@expo/ui`, so the Expo SwiftPM plugin can build it. `create-expo-module` writes this file only for a module with Apple support, also when it adds Apple support to an existing module that has no `spm.config.json`. ([#54577](https://github.com/expo/expo/pull/54577) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.8
 
 ### Patch Changes

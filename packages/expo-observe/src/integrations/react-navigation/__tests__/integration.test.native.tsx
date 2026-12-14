@@ -244,6 +244,29 @@ describe('react-navigation integration (real navigation tree)', () => {
       expect(metric.routeName).toBe('/Home');
       expect(metric.params).toEqual({ isAppLaunch: false, routeParams: { from: 'launch' } });
     });
+
+    it('does not report a change of route names as a navigation action', async () => {
+      const { ref, rerender } = await app();
+      const actions: string[] = [];
+      ref.current!.addListener('__unsafe_action__', (e) => actions.push(e.data.action.type));
+
+      await act(async () => {
+        await rerender(
+          <ObserveNavigationContainer ref={ref as never} linking={linking}>
+            <Stack.Navigator>
+              <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="Details" component={DetailsScreen} />
+              <Stack.Screen name="Tabs" component={FeedScreen} />
+            </Stack.Navigator>
+          </ObserveNavigationContainer>
+        );
+        await flushAsync();
+      });
+      await navigate(ref, 'Details', { id: 'abc' });
+
+      expect(ref.current!.getRootState().routeNames).toContain('Tabs');
+      expect(actions).toEqual(['NAVIGATE']);
+    });
   });
 
   describe('nested navigators', () => {

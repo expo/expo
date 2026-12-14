@@ -13,11 +13,16 @@ private val jsonMediaType = "application/json".toMediaType()
 
 private const val ME_QUERY = """
 query Me {
-  meUserActor {
+  meActor {
     id
-    appCount
-    username
     isExpoAdmin
+    ... on UserActor {
+      appCount
+      username
+    }
+    ... on PartnerActor {
+      username
+    }
     accounts {
       id
       name
@@ -118,12 +123,13 @@ data class GraphQLResponse<T>(
 data class GraphQLError(val message: String? = null)
 
 // Me
-data class MeData(val meUserActor: MeUserActor? = null) {
+// `meActor`, not `meUserActor`: `meUserActor` is null for a Partner API user.
+data class MeData(val meActor: MeActor? = null) {
   val accounts: List<UserAccount>
-    get() = meUserActor?.accounts ?: emptyList()
+    get() = meActor?.accounts ?: emptyList()
 }
 
-data class MeUserActor(
+data class MeActor(
   val id: String,
   val username: String? = null,
   val accounts: List<UserAccount> = emptyList()

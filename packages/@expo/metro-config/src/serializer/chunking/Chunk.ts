@@ -312,7 +312,7 @@ export class Chunk {
             // TODO: Move HTML serializing closer to this code so we can reduce passing this much data around.
             modulePaths,
             paths: jsCode.paths,
-            ...getModuleReferences(this.deps),
+            ...getModuleReferences(this.deps, this.isServer),
           },
           source: jsCode.code,
         };

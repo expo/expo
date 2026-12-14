@@ -90,6 +90,12 @@ export default function HomeRoute() {
           <RouteLink href="/rendering/catch-all/hello/world" />
         </RouteLinks>
       </Section>
+      <Section title="Web workers">
+        <RouteLinks>
+          <RouteLink href="/workers" />
+          <RouteLink href="/workers/async-imports" />
+        </RouteLinks>
+      </Section>
       <Section title="Routing">
         <RouteLinks>
           <RouteLink href="/routing" />

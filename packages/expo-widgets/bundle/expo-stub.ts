@@ -2,12 +2,27 @@ import ExpoUI from './modules/expo-ui';
 
 const nativeModuleStubs: Record<string, any> = { ExpoUI };
 
-// The objects of `expo.packages`. List each view that `@expo/ui` registers for its package (a public `@ExpoView`).
+function createPackageStub(): Record<string, any> {
+  const cache: Record<string, React.ComponentType<any>> = {};
+  return new Proxy(cache, {
+    get(target, property, receiver) {
+      if (typeof property !== 'string') {
+        return undefined;
+      }
+      if (property in target) {
+        return Reflect.get(target, property, receiver);
+      }
+      const stub = createViewStub(property);
+      target[property] = stub;
+      return stub;
+    },
+  });
+}
+
+// The objects of `expo.packages`. Each property resolves to a cached view stub on first read so
+// `@expo/ui` views migrated to Expo Modules v2 work without maintaining a manual list here.
 const nativePackageStubs: Record<string, Record<string, any>> = {
-  '@expo/ui': {
-    GridRowView: createViewStub('GridRowView'),
-    NamespaceView: createViewStub('NamespaceView'),
-  },
+  '@expo/ui': createPackageStub(),
 };
 
 export function requireNativeModule(name: string) {

@@ -229,7 +229,7 @@ extension JavaScriptSymbol: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptSymbol
   {
     return try value.asSymbol(in: runtime)
@@ -247,8 +247,8 @@ extension JavaScriptSymbol: JavaScriptCodable {
 // MARK: - Cache
 
 extension JavaScriptSymbol {
-  /// The global `Symbol` function, `Symbol.for`, and the well-known symbols, cached together in one slot of
-  /// the runtime cache. Each well-known symbol is read on its first use only.
+  /// The global `Symbol` function, `Symbol.for`, and the well-known symbols, cached together in the runtime
+  /// cache. Each well-known symbol is read on its first use only.
   internal final class Cache {
     let constructor: JavaScriptFunction
     let registryFor: JavaScriptFunction
@@ -284,9 +284,12 @@ extension JavaScriptSymbol {
 
   @JavaScriptActor
   private static func cache(in runtime: borrowing JavaScriptRuntime) throws -> Cache {
-    return try runtime.cached(JavaScriptRuntime.CacheKeys.symbol) {
-      return try Cache(in: runtime)
+    if let cache = runtime.cache.symbols {
+      return cache
     }
+    let cache = try Cache(in: runtime)
+    runtime.cache.symbols = cache
+    return cache
   }
 }
 

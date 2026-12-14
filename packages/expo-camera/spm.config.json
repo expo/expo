@@ -12,13 +12,12 @@
         "Hermes",
         "expo-modules-core/ExpoModulesCore"
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "ExpoCamera",
-          "path": "ios",
-          "pattern": "**/*.swift",
-          "exclude": ["barcode-scanning/**"],
+          "path": "ios/ExpoCamera",
           "dependencies": [
             "ReactNativeDependencies",
             "React",
@@ -47,12 +46,12 @@
           }
         }
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "ExpoCameraBarcodeScanning",
-          "path": "ios/barcode-scanning",
-          "pattern": "**/*.swift",
+          "path": "ios/ExpoCameraBarcodeScanning",
           "dependencies": ["ExpoCamera", "ZXingObjC"]
         }
       ]

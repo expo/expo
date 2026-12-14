@@ -12,6 +12,11 @@ import SwiftUI
  *
  *   Toggle(label, isOn: state.binding(false))
  */
+@Record
+internal struct ObservableStateValue {
+  var value: Any?
+}
+
 @SharedObject
 internal final class ObservableState: SharedObject, ObservableObject {
   var onChange: WorkletCallback?
@@ -29,6 +34,18 @@ internal final class ObservableState: SharedObject, ObservableObject {
 
   init(value: Any?) {
     self.value = value
+    super.init()
+  }
+
+  @JS
+  init(_ initial: ObservableStateValue) {
+    self.value = initial.value
+    super.init()
+  }
+
+  @JS("__expo_ui_shared_object__")
+  var isExpoUISharedObject: Bool {
+    true
   }
 
   // `value`, `get` and `set` are bound with `@JS`, so they are also on the object that a worklet gets.
@@ -52,6 +69,21 @@ internal final class ObservableState: SharedObject, ObservableObject {
   @JS
   func set(_ newValue: Any?) {
     setValueOnMainThread(newValue)
+  }
+
+  @JS
+  func getValue() -> Any? {
+    return value
+  }
+
+  @JS
+  func setValue(_ wrapper: ObservableStateValue) {
+    setValueOnMainThread(wrapper.value)
+  }
+
+  @JS
+  func setOnChange(_ callback: WorkletCallback?) {
+    onChange = callback
   }
 
   /// Sets the value on the main thread, which SwiftUI observes it on.

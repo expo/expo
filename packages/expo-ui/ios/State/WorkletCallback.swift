@@ -8,8 +8,28 @@ import ExpoModulesWorklets
  Passable as a view prop via integer ID — survives React's prop serialization.
  The view resolves it and executes the worklet on the UI runtime.
  */
+@SharedObject
 internal final class WorkletCallback: SharedObject {
   var worklet: Worklet?
+
+  @JS
+  init(_ worklet: Worklet) {
+    self.worklet = worklet
+    super.init()
+  }
+
+  @JS("__expo_ui_shared_object__")
+  var isExpoUISharedObject: Bool {
+    true
+  }
+
+  @JS
+  func setWorklet(_ worklet: Worklet) {
+    // Dispatch on main thread as callback is read on the main thread
+    DispatchQueue.main.async {
+      self.worklet = worklet
+    }
+  }
 
   func invoke(arguments: [Any] = []) {
     guard let worklet else {

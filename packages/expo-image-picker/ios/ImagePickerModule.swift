@@ -85,7 +85,7 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
   }
 
   private func launchImagePicker(sourceType: UIImagePickerController.SourceType, options: ImagePickerOptions, promise: Promise) {
-    let imagePickerDelegate = ImagePickerHandler(onMediaPickingResultHandler: self, hideStatusBarWhenPresented: options.allowsEditing && !options.allowsMultipleSelection)
+    let imagePickerDelegate = ImagePickerHandler(onMediaPickingResultHandler: self)
 
     let pickingContext = PickingContext(promise: promise,
                                         options: options,

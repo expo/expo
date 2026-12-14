@@ -400,7 +400,7 @@ export async function runMaestroAsync({
   flowRelativePaths,
   e2eDir,
   reinstallDriver,
-  reportGracePeriodMs = 60_000,
+  reportGracePeriodMs = 15_000,
   invocationTimeoutMs = 20 * 60_000,
 }: RunMaestroOptions): Promise<string[]> {
   const reportPath = path.join(
@@ -434,7 +434,7 @@ export async function runMaestroAsync({
     watchdogTimers.push(
       setTimeout(() => {
         maestroProcess.child?.kill('SIGKILL');
-      }, 10_000)
+      }, 5_000)
     );
   };
   const reportPollTimer = setInterval(async () => {
