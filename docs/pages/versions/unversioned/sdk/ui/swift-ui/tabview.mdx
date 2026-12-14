@@ -281,6 +281,8 @@ Use `tabViewStyle({ type: 'automatic' })` for the SwiftUI default tab bar. Set `
 
 Use `systemImage` for an SF Symbol or `assetName` for an image in your app's asset catalog. For example, replace `systemImage="tray.fill"` with `assetName="InboxIcon"` to use an image set named `InboxIcon`. If you set both props, `assetName` takes precedence.
 
+Expo Go can't load custom `assetName` icons. To test them, use a [development build](/develop/development-builds/introduction/) that includes the image set in your app's asset catalog. If the image set is missing, the tab shows no icon.
+
 > **Note:** For routed bottom-tab navigation across full-screen routes, use [`expo-router/native-tabs`](/router/advanced/native-tabs/) instead.
 
 <ComponentExample
