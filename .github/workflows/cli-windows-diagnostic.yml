@@ -64,9 +64,9 @@ jobs:
       - name: Export no-sitemap in isolation
         id: export
         working-directory: packages/@expo/cli
-        env:
-          NODE_OPTIONS: --require="${{ github.workspace }}/packages/@expo/cli/e2e/diagnostics/preload.cjs"
         run: |
+          $preload = Join-Path $env:GITHUB_WORKSPACE 'packages/@expo/cli/e2e/diagnostics/preload.cjs'
+          $env:NODE_OPTIONS = '--require="' + $preload.Replace('\', '\\') + '"'
           node e2e/diagnostics/verify.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm test:e2e --runInBand --runTestsByPath e2e/__tests__/export/no-sitemap.test.ts
@@ -75,9 +75,9 @@ jobs:
         id: browser
         if: ${{ !cancelled() && steps.preload.outcome == 'success' }}
         working-directory: packages/@expo/cli
-        env:
-          NODE_OPTIONS: --require="${{ github.workspace }}/packages/@expo/cli/e2e/diagnostics/preload.cjs"
         run: |
+          $preload = Join-Path $env:GITHUB_WORKSPACE 'packages/@expo/cli/e2e/diagnostics/preload.cjs'
+          $env:NODE_OPTIONS = '--require="' + $preload.Replace('\', '\\') + '"'
           node e2e/diagnostics/verify.cjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pnpm test:playwright dev/navigator-browser-history.test.ts --workers=1 --trace=on
