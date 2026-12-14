@@ -16,6 +16,7 @@ export function getHelp(includeOptions = true): string {
           '    --device <device>        Device name or ID to build the app for',
           '    --output-dir <dir>       Directory to copy the built app to',
           '    --output-type <apk|aab>  Type of app binary to build',
+          "    --no-build-cache         Build without Gradle's build cache",
           '    -h, --help               Usage info',
           '',
         ]

@@ -31,14 +31,19 @@ export function getXcodeBuildArgs(
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'buildCache'>
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
   try {
     await spawnBuildAsync(
       'xcodebuild',
-      [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
+      [
+        ...getXcodeBuildArgs(props),
+        ...(props.buildCache ? [] : ['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
+        '-resultBundlePath',
+        resultBundlePath,
+      ],
       {
         stdio: 'inherit',
         env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
