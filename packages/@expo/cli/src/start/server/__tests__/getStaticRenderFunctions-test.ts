@@ -59,3 +59,27 @@ test('resolves external modules from the project root before the bundle director
   const options = jest.mocked(evalModule).mock.calls.at(-1)?.[2];
   expect(options?.paths?.[0]).toBe(path.join('/app', 'node_modules'));
 });
+
+test.each([false, true])('restores Metro globals after evaluation (throws: %s)', (throws) => {
+  const globals = globalThis as Record<string, unknown>;
+  const shared = jest.fn();
+  const clear = jest.fn();
+  globals.test__c = shared;
+  jest.mocked(evalModule).mockImplementationOnce(() => {
+    globals.test__c = clear;
+    globals.test__registerSegment = () => {};
+    if (throws) throw new Error('bundle failed');
+    return {};
+  });
+  try {
+    const evaluate = () => evalMetroNoHandling('/app', '', '/app/bundle.js', undefined, 'test');
+    if (throws) expect(evaluate).toThrow('bundle failed');
+    else evaluate();
+    expect(globals.test__c).toBe(shared);
+    expect(globals.test__registerSegment).toBeUndefined();
+    expect(clear).not.toHaveBeenCalled();
+  } finally {
+    delete globals.test__c;
+    delete globals.test__registerSegment;
+  }
+});

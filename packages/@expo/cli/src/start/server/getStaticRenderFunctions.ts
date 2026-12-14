@@ -22,10 +22,11 @@ export function evalMetroAndWrapFunctions<T = Record<string, any>>(
   script: string,
   filename: string,
   sourceMap: string | undefined,
-  isExporting: boolean
+  isExporting: boolean,
+  globalPrefix: string | null = ''
 ): T {
   // TODO: Add back stack trace logic that hides traces from metro-runtime and other internal modules.
-  const contents = evalMetroNoHandling(projectRoot, script, filename, sourceMap);
+  const contents = evalMetroNoHandling(projectRoot, script, filename, sourceMap, globalPrefix);
 
   if (!contents) {
     // This can happen if ErrorUtils isn't working correctly on web and failing to throw an error when a module throws.
@@ -63,7 +64,8 @@ export function evalMetroNoHandling(
   projectRoot: string,
   src: string,
   filename: string,
-  sourceMap?: string
+  sourceMap?: string,
+  globalPrefix: string | null = ''
 ) {
   augmentLogs(projectRoot);
 
@@ -76,14 +78,39 @@ export function evalMetroNoHandling(
     event('eval_filename_outside_root', { filename: event.path(filename) });
   }
 
-  return profile(evalModule, 'eval-metro-bundle')(src, filename, {
+  const options = {
     // Resolve externals from the project root to match the resolver rather than from the bundle's
     // entry directory.
     // TODO: DVT-179
     paths: [...Module._nodeModulePaths(projectRoot)],
     cache: false,
     sourceMap: sourceMap && toFlatSourceMap(sourceMap),
-  });
+  };
+  const evaluate = profile(evalModule, 'eval-metro-bundle');
+  // RSC chunks register modules in the runtime installed by an earlier bundle.
+  if (globalPrefix === null) return evaluate(src, filename, options);
+
+  // Lazy imports must use this bundle's require after we restore the globals.
+  src += '\nfunction $$require_external(id) { return require(id); }';
+
+  // NOTE(@kitten): Keep these globals in sync with Expo's fork in metro-require/require.ts.
+  const keys = ['__c', '__r', '__d', '__registerSegment', '__accept'].map(
+    (key) => globalPrefix + key
+  );
+  keys.push('$RefreshReg$', '$RefreshSig$', 'ErrorUtils', '$$require_external');
+  const previous = keys.map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
+  );
+  try {
+    // In production the require polyfill reuses an existing registry if __d is present.
+    Reflect.deleteProperty(globalThis, globalPrefix + '__d');
+    return evaluate(src, filename, options);
+  } finally {
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  }
 }
 
 // Legacy serializers, including wrappers around Expo, may return indexed maps that Node cannot use.

@@ -124,7 +124,7 @@ export type ExpoRouterRuntimeManifest = Awaited<
 type SSRLoadModuleFunc = <T extends Record<string, any>>(
   filePath: string | null,
   specificOptions?: Partial<ExpoMetroOptions>,
-  extras?: { hot?: boolean }
+  extras?: { hot?: boolean; shared?: boolean }
 ) => Promise<T>;
 
 type LoaderRouteModule = { loader?: LoaderFunction<unknown> };
@@ -168,7 +168,7 @@ interface SSRModuleContentsResult extends Omit<BundleDirectResult, 'bundle'> {
   src: string;
   map: string;
   /** Runs the bundle in the server runtime. `hot` registers it for SSR HMR. */
-  evaluate<T extends Record<string, any>>(extras?: { hot?: boolean }): T;
+  evaluate<T extends Record<string, any>>(extras?: { hot?: boolean; shared?: boolean }): T;
 }
 
 // TODO(@kitten): We access this here to run server-side code bundled by metro
@@ -843,6 +843,10 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private instanceMetroOptions: Partial<ExpoMetroOptions> = {};
   private serverOutputExtension: '.js' | '.cjs' = '.js';
 
+  // The RSC prelude and renderer install a registry for subsequent modules-only chunks.
+  private ssrLoadSharedModule: SSRLoadModuleFunc = (filePath, options, extras) =>
+    this.ssrLoadModule(filePath, options, { ...extras, shared: true });
+
   private ssrLoadModule: SSRLoadModuleFunc = async (
     filePath,
     specificOptions = {},
@@ -1042,7 +1046,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           bundle,
           filename,
           map,
-          specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!
+          specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!,
+          extras.shared || opts.modulesOnly ? null : this.metro?._config.transformer.globalPrefix
         );
       },
     };
@@ -1576,7 +1581,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           outputExtension: this.serverOutputExtension,
           instanceMetroOptions: this.instanceMetroOptions,
           rscPath: '/_flight',
-          ssrLoadModule: this.ssrLoadModule.bind(this),
+          ssrLoadModule: this.ssrLoadSharedModule,
           ssrLoadModuleArtifacts: this.metroImportAsArtifactsAsync.bind(this),
           ssrLoadModuleContents: this.ssrLoadModuleContents.bind(this),
           useClientRouter: isReactServerActionsOnlyEnabled,
@@ -1651,7 +1656,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           outputExtension: this.serverOutputExtension,
           instanceMetroOptions: this.instanceMetroOptions,
           rscPath: '/_flight',
-          ssrLoadModule: this.ssrLoadModule.bind(this),
+          ssrLoadModule: this.ssrLoadSharedModule,
           ssrLoadModuleArtifacts: this.metroImportAsArtifactsAsync.bind(this),
           ssrLoadModuleContents: this.ssrLoadModuleContents.bind(this),
           useClientRouter: isReactServerActionsOnlyEnabled,
@@ -1924,7 +1929,13 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       if (!apiRoute?.src) {
         return null;
       }
-      return evalMetroNoHandling(this.projectRoot, apiRoute.src, apiRoute.filename, apiRoute.map);
+      return evalMetroNoHandling(
+        this.projectRoot,
+        apiRoute.src,
+        apiRoute.filename,
+        apiRoute.map,
+        this.metro?._config.transformer.globalPrefix
+      );
     } catch (error) {
       // Format any errors that were thrown in the global scope of the evaluation.
       if (error instanceof Error) {
@@ -2155,8 +2166,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         return;
       }
 
-      this.clearServerModules();
-
       this.broadcastMessage('sendDevCommand', {
         name: 'loader-invalidate',
         data: { scope: 'all' },
@@ -2268,9 +2277,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       let revision: GraphRevision;
 
       try {
-        // TODO: Some bug in Metro/RSC causes this to break when changing imports in server components.
-        // We should resolve the bug because it results in ~6x faster bundling to reuse the graph revision.
         if (environment === 'react-server') {
+          // TODO(@kitten): Reusing the RSC graph breaks import changes, but each rebuild leaks the previous
+          // revision and its DeltaCalculator. Release obsolete graphs while preserving the one HMR watches.
           const props = await this.metro.getBundler().initializeGraph(
             // NOTE: Using absolute path instead of relative input path is a breaking change.
             // entryFile,
