@@ -229,6 +229,7 @@ private struct StatefulTextField: View {
           textState.value = cut
           return
         }
+        viewState.lastTypedText = nil
         props.onTextChangeSync?.invoke(arguments: [str])
       }
       .onChange(of: viewState.isFocused) { newValue in
