@@ -180,8 +180,10 @@ export function getTestModules() {
 
   modules.push(optionalRequire(() => require('./tests/Cellular')));
 
-  // Uses the `worklets-tester` module of bare-expo.
-  modules.push(optionalRequire(() => require('./tests/Worklets')));
+  if (!isRunningInExpoGo()) {
+    // Uses the `worklets-tester` module of bare-expo.
+    modules.push(optionalRequire(() => require('./tests/Worklets')));
+  }
 
   return modules
     .filter(Boolean)
