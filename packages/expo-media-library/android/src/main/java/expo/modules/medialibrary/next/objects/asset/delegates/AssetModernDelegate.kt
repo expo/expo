@@ -90,16 +90,14 @@ class AssetModernDelegate(
     val mediaStoreItem = contentResolver.queryAssetMediaStoreItem(contentUri)
       ?: throw AssetNotFoundException(contentUri)
     val resolvedItem = assetDimensionsResolver.resolveDimensions(mediaStoreItem)
-    return assetMapper.mapShape(resolvedItem)?.height
-      ?: throw AssetPropertyNotFoundException("Height")
+    return assetMapper.mapShape(resolvedItem)?.height ?: 0
   }
 
   override suspend fun getWidth(): Int {
     val mediaStoreItem = contentResolver.queryAssetMediaStoreItem(contentUri)
       ?: throw AssetNotFoundException(contentUri)
     val resolvedItem = assetDimensionsResolver.resolveDimensions(mediaStoreItem)
-    return assetMapper.mapShape(resolvedItem)?.width
-      ?: throw AssetPropertyNotFoundException("Width")
+    return assetMapper.mapShape(resolvedItem)?.width ?: 0
   }
 
   override suspend fun getShape(): Shape? {
