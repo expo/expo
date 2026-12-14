@@ -32,6 +32,9 @@ import SwiftUI
   private func setupViewController() {
     view.backgroundColor = UIColor.systemBackground
 
+#if targetEnvironment(macCatalyst)
+    MacWindowController.shared.setHomeViewModel(viewModel)
+#endif
     let rootView = HomeRootView(viewModel: viewModel)
     hostingController = UIHostingController(rootView: rootView)
     hostingController?.view.backgroundColor = UIColor.clear

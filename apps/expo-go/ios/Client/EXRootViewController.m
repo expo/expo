@@ -503,12 +503,21 @@ NS_ASSUME_NONNULL_BEGIN
   }
 }
 
+#if TARGET_OS_MACCATALYST
+- (void)viewSafeAreaInsetsDidChange
+{
+  [super viewSafeAreaInsetsDidChange];
+  [EXMacWindowController.shared projectSafeAreaDidChange];
+}
+#endif
+
 - (void)_updateWindowTitle
 {
 #if TARGET_OS_MACCATALYST
   RCTExecuteOnMainQueue(^{
     NSString *projectName = [[EXKernel sharedInstance].visibleApp.appLoader.manifest name];
     self.view.window.windowScene.title = projectName.length ? projectName : @"Expo Go";
+    [EXMacWindowController.shared setProjectName:projectName.length ? projectName : nil];
   });
 #endif
 }

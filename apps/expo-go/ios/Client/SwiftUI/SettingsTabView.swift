@@ -24,6 +24,15 @@ struct SettingsTabView: View {
             .font(.headline)
             .foregroundColor(.primary)
 
+#if targetEnvironment(macCatalyst)
+          Picker("Theme", selection: Binding(get: { viewModel.selectedTheme }, set: { viewModel.updateTheme($0) })) {
+            Text("Automatic").tag(0)
+            Text("Light").tag(1)
+            Text("Dark").tag(2)
+          }
+          .pickerStyle(.segmented)
+          .labelsHidden()
+#else
           VStack(spacing: 0) {
             ThemeOption(
               icon: "circle.lefthalf.filled.righthalf.striped.horizontal",
@@ -48,6 +57,7 @@ struct SettingsTabView: View {
           }
           .background(Color.expoSecondarySystemBackground)
           .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
+#endif
 
           Text("Automatic follows your device's system appearance.")
             .font(.caption)

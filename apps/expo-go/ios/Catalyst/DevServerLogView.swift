@@ -4,46 +4,6 @@
 import SwiftUI
 import UIKit
 
-/// The dev server of the open folder: its state and its buttons above the whole log. The log panel
-/// beside a project shows it, and so does the log sheet of Home.
-struct DevServerLogView: View {
-  @ObservedObject var controller: LocalProjectController
-  /// Closes the sheet that shows the view. `nil` in the log panel.
-  var onDone: (() -> Void)?
-
-  var body: some View {
-    VStack(spacing: 0) {
-      VStack(alignment: .leading, spacing: 12) {
-        HStack(alignment: .top, spacing: 8) {
-          DevServerSummary(controller: controller)
-          Spacer(minLength: 0)
-          if let onDone {
-            Button("Done", action: onDone)
-              .keyboardShortcut(.cancelAction)
-          }
-        }
-        HStack(spacing: 8) {
-          DevServerButtons(controller: controller, willOpenProject: onDone ?? {})
-          Spacer(minLength: 0)
-          // The log panel never becomes key, so Edit > Copy cannot copy a selection in it.
-          Button("Copy Log") {
-            UIPasteboard.general.string = controller.log.map(\.text).joined(separator: "\n")
-          }
-          .disabled(controller.log.isEmpty)
-        }
-        .buttonStyle(.bordered)
-        .tint(.primary)
-        .controlSize(.small)
-      }
-      .padding(16)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      Divider()
-      LogTextView(lines: controller.log)
-    }
-    .background(Color.expoSystemBackground)
-  }
-}
-
 /// The open folder and the state of its dev server.
 struct DevServerSummary: View {
   @ObservedObject var controller: LocalProjectController
@@ -102,9 +62,9 @@ extension LocalProjectController {
   }
 }
 
-/// The log panel below a project: a bar with the state of the dev server and its buttons, and the log
-/// below the bar while the panel is expanded. Dragging the top edge of the expanded panel changes its
-/// height.
+/// The drawer below the preview: a bar with the state of the dev server and its buttons, and the log
+/// below the bar while the drawer is expanded. Dragging the top edge of the expanded drawer changes
+/// its height.
 struct DevServerLogPanel: View {
   @ObservedObject var controller: LocalProjectController
   @ObservedObject var window: MacWindowController = .shared
@@ -217,14 +177,11 @@ struct DevServerLogPanel: View {
 /// The main action keeps the accent color.
 struct DevServerButtons: View {
   @ObservedObject var controller: LocalProjectController
-  /// Runs before Open in Expo Go opens the project.
-  var willOpenProject: () -> Void = {}
 
   var body: some View {
     HStack(spacing: 8) {
       if controller.state.isRunning && !controller.isFolderProjectInFront {
         Button("Open in Expo Go") {
-          willOpenProject()
           controller.openInExpoGo()
         }
         .buttonStyle(.borderedProminent)

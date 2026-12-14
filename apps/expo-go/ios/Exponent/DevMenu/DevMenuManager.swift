@@ -94,7 +94,11 @@ public class DevMenuManager: NSObject {
   }
 
   @objc var isVisible: Bool {
+#if targetEnvironment(macCatalyst)
+    return MacWindowController.shared.showsDeveloperMenu
+#else
     return !(window?.isHidden ?? true)
+#endif
   }
 
   @objc
@@ -119,11 +123,16 @@ public class DevMenuManager: NSObject {
   @objc
   @discardableResult
   func closeMenu(completion: (() -> Void)? = nil) -> Bool {
+#if targetEnvironment(macCatalyst)
+    // The developer menu is a tab of the inspector. It covers nothing, so it stays open.
+    return false
+#else
     if isVisible {
       window?.closeBottomSheet(completion)
       return true
     }
     return false
+#endif
   }
 
   @objc
@@ -135,13 +144,28 @@ public class DevMenuManager: NSObject {
   @objc
   @discardableResult
   func toggleMenu() -> Bool {
+#if targetEnvironment(macCatalyst)
+    if isVisible {
+      MacWindowController.shared.showsInspector = false
+      return true
+    }
+    return openMenu()
+#else
     return isVisible ? closeMenu() : openMenu()
+#endif
   }
 
   private func setVisibility(_ visible: Bool) -> Bool {
     if isVisible == visible { return false }
     if visible && !hasActiveApp { return false }
 
+#if targetEnvironment(macCatalyst)
+    // Only the inspector toggle and ⌘D close the inspector, so hiding the menu does nothing.
+    if visible {
+      MacWindowController.shared.showInspector(at: .developer)
+    }
+    return visible
+#else
     if visible {
       sourceExplorerPresentationSubject.send(false)
       menuWillShowSubject.send()
@@ -159,6 +183,7 @@ public class DevMenuManager: NSObject {
       }
     }
     return true
+#endif
   }
 
   func reload() {
@@ -232,6 +257,8 @@ public class DevMenuManager: NSObject {
   }
 
   func updateFABVisibility() {
+#if !targetEnvironment(macCatalyst)
+    // The Mac has the inspector toggle and ⌘D in place of the floating button.
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
 
@@ -249,6 +276,7 @@ public class DevMenuManager: NSObject {
         && DevMenuPreferences.isOnboardingFinished
       self.fabWindow?.setVisible(shouldShow, animated: true)
     }
+#endif
   }
 
   func setupFABWindowIfNeeded(for windowScene: UIWindowScene) {
@@ -322,7 +350,13 @@ public class DevMenuManager: NSObject {
     // (e.g. switching between lessons).
     if !didHandleInitialContentAppear {
       didHandleInitialContentAppear = true
-      if canLaunchDevMenuOnStart && (shouldShowOnboarding() || DevMenuPreferences.showsAtLaunch) {
+#if targetEnvironment(macCatalyst)
+      // The onboarding teaches the floating button and the gestures, which the Mac does not have.
+      let showsOnboarding = false
+#else
+      let showsOnboarding = shouldShowOnboarding()
+#endif
+      if canLaunchDevMenuOnStart && (showsOnboarding || DevMenuPreferences.showsAtLaunch) {
         openMenu()
         return
       }

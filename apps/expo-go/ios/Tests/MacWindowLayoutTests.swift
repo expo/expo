@@ -1,0 +1,117 @@
+// Copyright 2015-present 650 Industries. All rights reserved.
+
+import XCTest
+
+@testable import Expo_Go
+
+final class MacWindowLayoutTests: XCTestCase {
+  private let sceneBounds = CGRect(x: 0, y: 0, width: 1400, height: 900)
+  private let titleBarHeight: CGFloat = 67
+  private let phone = CGSize(width: 402, height: 874)
+
+  private func layout(showsNavigator: Bool = true, showsInspector: Bool = true, in sceneBounds: CGRect? = nil) -> MacWindowLayout {
+    return MacWindowLayout(
+      sceneBounds: sceneBounds ?? self.sceneBounds,
+      titleBarHeight: titleBarHeight,
+      showsNavigator: showsNavigator,
+      showsInspector: showsInspector
+    )
+  }
+
+  func testSidePanesTakeTheFullHeightAtBothEdges() {
+    let layout = layout()
+
+    XCTAssertEqual(layout.navigatorFrame, CGRect(x: 0, y: 0, width: 312, height: 900))
+    XCTAssertEqual(layout.inspectorFrame, CGRect(x: 1010, y: 0, width: 390, height: 900))
+    XCTAssertEqual(layout.centerColumn, CGRect(x: 312, y: 0, width: 698, height: 900))
+    XCTAssertEqual(layout.sidePanesWidth, 702)
+  }
+
+  func testToolbarIsTheCenterColumnUnderTheTitleBar() {
+    XCTAssertEqual(layout().toolbarFrame, CGRect(x: 312, y: 0, width: 698, height: 67))
+  }
+
+  func testClosedSidePanesGiveTheirWidthToTheCenterColumn() {
+    let layout = layout(showsNavigator: false, showsInspector: false)
+
+    XCTAssertNil(layout.navigatorFrame)
+    XCTAssertNil(layout.inspectorFrame)
+    XCTAssertEqual(layout.centerColumn, sceneBounds)
+    XCTAssertEqual(layout.sidePanesWidth, 0)
+  }
+
+  func testOnlyTheOpenSidePaneTakesWidth() {
+    let layout = layout(showsNavigator: false)
+
+    XCTAssertNil(layout.navigatorFrame)
+    XCTAssertEqual(layout.inspectorFrame, CGRect(x: 1010, y: 0, width: 390, height: 900))
+    XCTAssertEqual(layout.centerColumn, CGRect(x: 0, y: 0, width: 1010, height: 900))
+  }
+
+  func testSceneNarrowerThanTheSidePanesHasAnEmptyCenterColumn() {
+    let layout = layout(in: CGRect(x: 0, y: 0, width: 600, height: 900))
+
+    XCTAssertEqual(layout.centerColumn.width, 0)
+    XCTAssertEqual(layout.centerColumn.minX, 312)
+  }
+
+  func testPreviewIsBetweenTheToolbarAndTheDrawer() {
+    XCTAssertEqual(layout().previewFrame(drawerHeight: 44), CGRect(x: 312, y: 67, width: 698, height: 789))
+    XCTAssertEqual(layout().previewFrame(drawerHeight: 0), CGRect(x: 312, y: 67, width: 698, height: 833))
+  }
+
+  func testPreviewOfASceneThatIsTooShortHasNoHeight() {
+    let layout = layout(in: CGRect(x: 0, y: 0, width: 1400, height: 100))
+
+    XCTAssertEqual(layout.previewFrame(drawerHeight: 44).height, 0)
+  }
+
+  func testMinimumSceneSizeHoldsTheOpenSidePanesThePreviewAndTheDrawer() {
+    let previewSize = MacWindowLayout.minimumPreviewSize
+
+    XCTAssertEqual(
+      layout().minimumSceneSize(previewSize: previewSize, drawerHeight: 44),
+      CGSize(width: 312 + 320 + 390, height: 67 + 320 + 44)
+    )
+    XCTAssertEqual(
+      layout(showsNavigator: false, showsInspector: false).minimumSceneSize(previewSize: phone),
+      CGSize(width: 402, height: 67 + 874)
+    )
+  }
+
+  func testFitScaleNeverExceedsActualSize() {
+    let preview = CGRect(x: 0, y: 0, width: 2000, height: 2000)
+
+    XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: preview), 1)
+  }
+
+  func testFitScaleKeepsTheMarginOnEachSide() {
+    let margin = MacWindowLayout.previewMargin
+    let exactFit = CGRect(x: 0, y: 0, width: phone.width + 2 * margin, height: phone.height + 2 * margin)
+
+    XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: exactFit), 1)
+    XCTAssertLessThan(MacWindowLayout.fitScale(of: phone, in: exactFit.insetBy(dx: 0, dy: 1)), 1)
+    XCTAssertLessThan(MacWindowLayout.fitScale(of: phone, in: exactFit.insetBy(dx: 1, dy: 0)), 1)
+  }
+
+  func testFitScaleFollowsTheAxisWithLessRoom() {
+    let margin = MacWindowLayout.previewMargin
+    let halfHeight = CGRect(x: 0, y: 0, width: 2000, height: phone.height / 2 + 2 * margin)
+    let quarterWidth = CGRect(x: 0, y: 0, width: phone.width / 4 + 2 * margin, height: phone.height / 2 + 2 * margin)
+
+    XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: halfHeight), 0.5, accuracy: 0.0001)
+    XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: quarterWidth), 0.25, accuracy: 0.0001)
+  }
+
+  func testFitScaleOfAPreviewWithoutRoomStaysAboveZero() {
+    let preview = CGRect(x: 0, y: 0, width: 10, height: 10)
+
+    XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: preview), MacWindowLayout.minimumFitScale)
+  }
+
+  func testZoomTitleShowsTheScaleAsWholePercent() {
+    XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 1, isFit: false), "100%")
+    XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 0.8964, isFit: true), "Fit · 90%")
+    XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 1, isFit: true), "Fit · 100%")
+  }
+}

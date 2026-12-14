@@ -37,9 +37,9 @@ struct RecentlyOpenedAppRow: View {
   }
 }
 
-private struct RecentlyOpenedIconView: View {
+struct RecentlyOpenedIconView: View {
   let iconUrl: String?
-  private let size: CGFloat = 40
+  var size: CGFloat = 40
   @State private var image: UIImage?
   @State private var isLoading = false
   @Environment(\.colorScheme) private var colorScheme
@@ -51,9 +51,9 @@ private struct RecentlyOpenedIconView: View {
           .resizable()
           .scaledToFill()
           .frame(width: size, height: size)
-          .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
+          .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
       } else {
-        RoundedRectangle(cornerRadius: BorderRadius.medium)
+        RoundedRectangle(cornerRadius: cornerRadius)
           .fill(colorScheme == .dark ? Color(white: 0.3) : Color(white: 0.7))
           .frame(width: size, height: size)
       }
@@ -61,6 +61,10 @@ private struct RecentlyOpenedIconView: View {
     .task {
       await loadImage()
     }
+  }
+
+  private var cornerRadius: CGFloat {
+    return size * BorderRadius.medium / 40
   }
 
   private func loadImage() async {

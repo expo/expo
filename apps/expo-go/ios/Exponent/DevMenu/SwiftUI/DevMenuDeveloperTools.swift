@@ -14,26 +14,20 @@ struct DevMenuDeveloperTools: View {
         .foregroundColor(.primary.opacity(0.6))
 
       VStack(spacing: 0) {
-        NavigationLink(destination: SourceMapExplorerView()) {
-          HStack {
-            Image(systemName: "map")
-              .frame(width: 24, height: 24)
-              .foregroundColor(.primary)
-              .opacity(0.6)
-
-            Text("Source code explorer")
-              .foregroundColor(.primary)
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-              .font(.caption)
-              .foregroundColor(.secondary)
-          }
-          .padding()
-          .background(Color.expoSecondarySystemBackground)
+#if targetEnvironment(macCatalyst)
+        // The explorer needs the keyboard, which the inspector cannot take, so it opens in a sheet.
+        Button {
+          MacWindowController.shared.showSourceCodeExplorer()
+        } label: {
+          sourceCodeExplorerRow
         }
         .buttonStyle(.plain)
+#else
+        NavigationLink(destination: SourceMapExplorerView()) {
+          sourceCodeExplorerRow
+        }
+        .buttonStyle(.plain)
+#endif
 
         if viewModel.showPerformanceMonitor {
           Divider()
@@ -79,6 +73,7 @@ struct DevMenuDeveloperTools: View {
           )
         }
 
+#if !targetEnvironment(macCatalyst)
         Divider()
 
         DevMenuToggleButton(
@@ -87,9 +82,30 @@ struct DevMenuDeveloperTools: View {
           isEnabled: viewModel.showFloatingActionButton,
           action: viewModel.toggleFloatingActionButton
         )
+#endif
       }
       .background(Color.expoSecondarySystemBackground, in: RoundedRectangle(cornerRadius: 18))
     }
+  }
+
+  private var sourceCodeExplorerRow: some View {
+    HStack {
+      Image(systemName: "map")
+        .frame(width: 24, height: 24)
+        .foregroundColor(.primary)
+        .opacity(0.6)
+
+      Text("Source code explorer")
+        .foregroundColor(.primary)
+
+      Spacer()
+
+      Image(systemName: "chevron.right")
+        .font(.caption)
+        .foregroundColor(.secondary)
+    }
+    .padding()
+    .background(Color.expoSecondarySystemBackground)
   }
 }
 

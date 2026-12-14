@@ -1,19 +1,12 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 #if targetEnvironment(macCatalyst)
-import Combine
 import UIKit
-
-extension HomeTab {
-  /// The tabs in sidebar order. ⌘1 to ⌘4 follow it.
-  static let sidebarOrder: [HomeTab] = [.home, .learn, .diagnostics, .settings]
-
-  /// Receives the tab chosen in the View menu. Home shows it.
-  static let menuSelection = PassthroughSubject<HomeTab, Never>()
-}
 
 extension AppDelegate {
   private static let freeDeviceSize = "free"
+  /// The sections of Home, then Settings of the inspector. ⌘1 to ⌘4 follow this order.
+  private static let viewMenuTabs = HomeTab.navigatorOrder + [.settings]
 
   override func buildMenu(with builder: UIMenuBuilder) {
     super.buildMenu(with: builder)
@@ -38,8 +31,6 @@ extension AppDelegate {
       fallthrough
     case #selector(goHome(_:)), #selector(reloadProject(_:)):
       command.attributes = window.isProjectInFront ? [] : .disabled
-    case #selector(showHomeTab(_:)):
-      command.attributes = window.isProjectInFront ? .disabled : []
     case #selector(selectDeviceSize(_:)):
       let devicePreset = devicePreset(of: command)
       let fit = devicePreset.map(window.fit(of:)) ?? .fits
@@ -56,7 +47,7 @@ extension AppDelegate {
       command.attributes = LocalProjectController.shared.recentFolders.isEmpty ? .disabled : []
     case #selector(toggleDevServerLogs(_:)):
       command.title = window.showsDevServerLogs ? "Hide Dev Server Logs" : "Show Dev Server Logs"
-      command.attributes = window.isProjectInFront && LocalProjectController.shared.folder != nil ? [] : .disabled
+      command.attributes = LocalProjectController.shared.folder != nil ? [] : .disabled
     default:
       break
     }
@@ -89,7 +80,7 @@ extension AppDelegate {
   }
 
   private var homeTabsMenu: UIMenu {
-    let tabs = HomeTab.sidebarOrder.enumerated().map { index, tab in
+    let tabs = Self.viewMenuTabs.enumerated().map { index, tab in
       UIKeyCommand(
         title: tab.title,
         action: #selector(showHomeTab(_:)),
@@ -147,10 +138,15 @@ extension AppDelegate {
   }
 
   @objc private func showHomeTab(_ command: UICommand) {
-    guard let index = command.propertyList as? Int, HomeTab.sidebarOrder.indices.contains(index) else {
+    guard let index = command.propertyList as? Int, Self.viewMenuTabs.indices.contains(index) else {
       return
     }
-    HomeTab.menuSelection.send(HomeTab.sidebarOrder[index])
+    let tab = Self.viewMenuTabs[index]
+    if tab == .settings {
+      MacWindowController.shared.showInspector(at: .settings)
+    } else {
+      MacWindowController.shared.showHomeTab(tab)
+    }
   }
 
   @objc private func selectDeviceSize(_ command: UICommand) {

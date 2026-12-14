@@ -21,6 +21,7 @@ struct HeaderView: View {
 
       Spacer()
 
+#if !targetEnvironment(macCatalyst)
       Button {
         viewModel.hideMenu()
       } label: {
@@ -34,6 +35,7 @@ struct HeaderView: View {
             .tint(.gray.opacity(0.6))
         }
       }
+#endif
     }
     .onChange(of: viewModel.appInfo?.appIcon) { newIconPath in
       Task {
