@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/test-install-expo-modules-nightly.yml
       - packages/install-expo-modules/**
+      - react-native-lab/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -23,8 +24,8 @@ jobs:
     steps:
       - name: 👀 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: 🔨 Switch to Xcode 26.4.1
-        run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
+      - name: 🔨 Switch to Xcode 26.6
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app
       - name: 🏗️ Setup pnpm
         uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
@@ -56,7 +57,7 @@ jobs:
       - name: 🍏 Build iOS project
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/RNApp.xcworkspace -scheme RNApp -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build | xcpretty
+          xcodebuild -workspace ios/RNApp.xcworkspace -scheme RNApp -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build | xcpretty
         working-directory: ${{ runner.temp }}/RNApp
       - name: 🔔 Notify on Slack
         uses: ./.github/actions/slack-notify
@@ -107,7 +108,7 @@ jobs:
           node "$GITHUB_WORKSPACE/packages/install-expo-modules/bin/install-expo-modules.js" --non-interactive --sdk-version "$SDK_VERSION" .
         working-directory: ${{ runner.temp }}/RNApp
       - name: 🤖 Build Android project
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleRelease
         working-directory: ${{ runner.temp }}/RNApp/android
       - name: 🔔 Notify on Slack
         uses: ./.github/actions/slack-notify
