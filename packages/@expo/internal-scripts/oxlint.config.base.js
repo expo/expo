@@ -1,5 +1,12 @@
 import { defineConfig } from 'oxlint';
 
+import restrictedImports from './oxlint-rules/restricted-imports.json' with { type: 'json' };
+
+/** @param {(string | { group?: string[], regex?: string, message?: string })[]} [patterns] */
+export function restrictImports(patterns = []) {
+  return { patterns: [...restrictedImports, ...patterns] };
+}
+
 // Severity guides how agents respond to findings
 // - `error`: Fix an obvious mistake before committing
 // - `warn`: Review the finding in context before changing code
@@ -30,6 +37,7 @@ export default defineConfig({
     'no-ex-assign': 'warn',
     'no-extend-native': 'warn',
     'no-object-constructor': 'warn',
+    'no-restricted-imports': ['warn', restrictImports()],
     'unicode-bom': ['warn', 'never'],
     yoda: ['warn', 'never', { exceptRange: true }],
 
