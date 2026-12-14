@@ -129,6 +129,16 @@ it('builds the app for the simulator', async () => {
   });
 });
 
+it('cleans before building with --no-build-cache', async () => {
+  await expoCompileIos(['--dev', '--no-build-cache']);
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    'xcodebuild',
+    expect.arrayContaining(['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
+    expect.anything()
+  );
+});
+
 it('reports working while building and done after', async () => {
   const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   let writesWhileBuilding: unknown[][] = [];

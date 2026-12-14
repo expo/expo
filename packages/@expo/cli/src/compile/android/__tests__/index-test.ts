@@ -110,6 +110,16 @@ it('builds the app for every architecture', async () => {
   });
 });
 
+it(`turns off Gradle's build cache with --no-build-cache`, async () => {
+  await expoCompileAndroid(['--dev', '--no-build-cache']);
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['--no-build-cache']),
+    expect.anything()
+  );
+});
+
 it('reports working while building and done after', async () => {
   const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   let writesWhileBuilding: unknown[][] = [];
