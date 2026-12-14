@@ -29,8 +29,13 @@ import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import expo.modules.kotlin.okhttp.await
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
@@ -48,6 +53,13 @@ class ImageLoader(
   private val okHttpClient: OkHttpClient
 ) {
   private data class ImageRequest(val uri: Uri, val targetSize: IntSize, val contentScale: ContentScale)
+
+  private class PendingLoad(val result: Deferred<ImageResult>) {
+    var callers = 0
+  }
+
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val inFlight = mutableMapOf<ImageRequest, PendingLoad>()
 
   private val imageCache = object : LruCache<ImageRequest, ImageResult>(memoryCacheSizeKilobytes()) {
     public override fun sizeOf(key: ImageRequest, value: ImageResult): Int {
@@ -79,23 +91,47 @@ class ImageLoader(
     uriString: String?,
     targetSize: IntSize = IntSize.Zero,
     contentScale: ContentScale = ContentScale.Fit
-  ): ImageResult = withContext(Dispatchers.IO) {
+  ): ImageResult {
     if (uriString.isNullOrEmpty()) {
-      return@withContext ImageResult(error = "Image URI is empty")
+      return ImageResult(error = "Image URI is empty")
     }
 
     val uri = try {
       uriString.toUri()
     } catch (e: Exception) {
       Log.e(TAG, "Failed to parse URI: $uriString", e)
-      return@withContext ImageResult(error = "Failed to parse image URI: $uriString")
+      return ImageResult(error = "Failed to parse image URI: $uriString")
     }
 
     val request = ImageRequest(uri, targetSize, contentScale)
-    imageCache.get(request)?.let { return@withContext it }
-    loadUncached(request).also { result ->
-      if (result.isSuccess && imageCache.sizeOf(request, result) <= imageCache.maxSize()) {
-        imageCache.put(request, result)
+    // The loader owns the work so cancelling one view does not cancel another view's load.
+    val load = synchronized(inFlight) {
+      imageCache.get(request)?.let { return it }
+      inFlight.getOrPut(request) {
+        PendingLoad(
+          scope.async {
+            val result = loadUncached(request)
+            synchronized(inFlight) {
+              ensureActive()
+              inFlight.remove(request)
+              if (result.isSuccess && imageCache.sizeOf(request, result) <= imageCache.maxSize()) {
+                imageCache.put(request, result)
+              }
+            }
+            result
+          }
+        )
+      }.also { it.callers++ }
+    }
+
+    try {
+      return load.result.await()
+    } finally {
+      synchronized(inFlight) {
+        load.callers--
+        if (load.callers == 0 && inFlight.remove(request, load)) {
+          load.result.cancel()
+        }
       }
     }
   }
@@ -104,7 +140,11 @@ class ImageLoader(
    * Clears pending work and releases decoded images held by this loader.
    */
   fun close() {
-    imageCache.evictAll()
+    synchronized(inFlight) {
+      scope.cancel()
+      inFlight.clear()
+      imageCache.evictAll()
+    }
   }
 
   private suspend fun loadUncached(request: ImageRequest): ImageResult {

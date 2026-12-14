@@ -14,10 +14,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +32,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -283,6 +291,53 @@ class ImageLoaderTest {
 
     assertThat(result.imageVector).isNotNull()
     assertThat(result.drawable).isNull()
+  }
+
+  @Test
+  fun `overlapping loads share a request even if the first caller leaves`() = runBlocking {
+    val uri = mockWebServer.url("/shared.xml").toString()
+    val respond = CountDownLatch(1)
+    mockWebServer.dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest): MockResponse {
+        respond.await(5, TimeUnit.SECONDS)
+        return MockResponse().setBody(
+          """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="24dp" android:height="24dp"
+            android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#000000" android:pathData="M0,0L24,24"/>
+          </vector>"""
+        )
+      }
+    }
+
+    val first = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    assertThat(mockWebServer.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
+    val second = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    val third = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    first.cancelAndJoin()
+    respond.countDown()
+
+    val image = second.await().imageVector
+    assertThat(image).isNotNull()
+    assertThat(third.await().imageVector).isSameInstanceAs(image)
+    assertThat(loader.loadFromUri(uri).imageVector).isSameInstanceAs(image)
+    assertThat(mockWebServer.requestCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `only the last cancellation stops a shared download`() = runBlocking {
+    val uri = mockWebServer.url("/pending.png").toString()
+    mockWebServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+
+    val first = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    assertThat(mockWebServer.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
+    val call = okHttpClient.dispatcher.runningCalls().single()
+    val second = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+
+    first.cancelAndJoin()
+    assertThat(call.isCanceled()).isFalse()
+    second.cancelAndJoin()
+    assertThat(call.isCanceled()).isTrue()
   }
 
   @Test
