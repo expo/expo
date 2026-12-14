@@ -272,17 +272,11 @@ Thanks again for helping to make sure that Expo is stable for everyone!
 
 ## 📚 Updating Documentation
 
-Our docs are made with [Next.js](https://github.com/vercel/next.js). They're located in the **docs** directory. For more information look at the [**docs/README.md**](/docs/README.md).
+Use Node.js 24 or newer as specified in [docs/package.json](./docs/package.json). From `docs/`, run `pnpm install` and then `pnpm dev`. The site runs at [localhost:3002](http://localhost:3002). See the [docs README](./docs/README.md) for the full workflow.
 
-**TL;DR:**
+When editing an older version of the API docs, copy the relevant changes to `docs/pages/versions/unversioned/`.
 
-Note: Running docs pnpm commands requires a specific version of Node. You can find this version under the `volta` section in [./docs/package.json](./docs/package.json).
-
-1. Navigate to the **docs** directory and run `pnpm install`.
-2. Start the project with `pnpm dev` (make sure you don't have another server running on port `3002`). Note: Requires Node `22.13.1` or higher.
-3. Navigate to the docs you want to edit: `cd docs/pages/`.
-4. If you update an older version, ensure the relevant changes are copied into `docs/pages/versions/unversioned/` for API docs.
-5. Package API docs are generated from sources. To regenerate the docs, run `et generate-docs-api-data -p <package-name>` (for the next SDK version) or `et generate-docs-api-data -p <package-name> -s <number>` (for a specific SDK version).
+Package API docs are generated from source. To regenerate the docs, run `et generate-docs-api-data -p <package-name>` (for the next SDK version) or `et generate-docs-api-data -p <package-name> -s <number>` (for a specific SDK version).
 
 ## 📝 Writing a Commit Message
 
