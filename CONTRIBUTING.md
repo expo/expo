@@ -262,7 +262,7 @@ Add a unit test when it fails before your change and passes after it. Do not add
 
 1. Write your tests in `apps/test-suite/tests`
    - These tests are written with a non-feature-complete version of Jasmine that runs on the Android and iOS clients, so no special features like snapshot testing will be available.
-   - If you created a new test file, be sure to add it in `apps/test-suite/TestUtils.js`.
+   - If you created a new test file, be sure to add it in `apps/test-suite/TestModules.ts`.
    - If the new test file could be running automatically from the `bare-expo` testing, add it in `apps/bare-expo/e2e/TestSuite-test.native.js`.
 2. Run your tests locally from the `bare-expo` directory with `pnpm test:android`, or `pnpm test:ios`.
    - It's important you test locally because native CI tests can be fragile, take a while to finish, and be frustrating when they fail.
