@@ -163,9 +163,14 @@ Choose a [version bump for the target branch](./.changeset/README.md). Write a [
 
 Follow the issue's reproduction steps before and after the fix. For visible changes, capture both runs on each affected platform. See the [PR template](./.github/PULL_REQUEST_TEMPLATE) for formatting.
 
+For package changes, start with `scripts.test` in the package's `package.json`. Check the testing or development notes in its README or local `CONTRIBUTING.md` for prerequisites, such as rebuilding a CLI before trying it in a project.
+
+If `test` is missing or only prints a message, look for a dedicated suite or test through a consumer. In the PR's Test Plan, say what you verified and what you couldn't run.
+
 | What needs verification? | Test to use |
 | --- | --- |
-| JavaScript or TypeScript behavior | [Jest unit test](#-unit-testing) |
+| JavaScript or TypeScript behavior | [Package unit tests](#-unit-testing) |
+| Package behavior across projects or processes | [Package integration or E2E tests](#-e2e-testing) |
 | Isolated Swift or Kotlin behavior | [Native unit test](#native-unit-tests) |
 | SDK calls on a device or an automated UI interaction | [Test Suite or Maestro](#-e2e-testing) |
 | A demo or interaction that needs a person | [Manual testing](#manual-testing) |
@@ -176,11 +181,17 @@ Follow the issue's reproduction steps before and after the fix. For visible chan
 
 ### ✅ Unit Testing
 
+Follow nearby tests and the package's runner configuration. If the package defines a default suite, run it with `pnpm test`. Invoking Jest directly can skip steps such as [Expo's SwiftPM and template tests](./packages/expo/package.json). Check iOS, Android, web, and Node.js where supported.
+
 Only add a unit test if it fails before the change and passes afterward. Do not assert on a mock of the function you changed.
+
+#### Jest
+
+Check the project's [Jest preset and setup files](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution) for mocks before testing filesystem or subprocess behavior.
 
 Put Jest tests in the module's `__tests__` directory, such as [`src/hooks/__tests__/`](./packages/expo-modules-core/src/hooks/__tests__/). Follow the naming convention of nearby tests. If there are none, use `*-test.ts` or `*-test.tsx`. For platform-specific tests, use a suffix such as `.test.ios.ts`, `.test.native.ts`, or `.test.web.ts`.
 
-Run `pnpm test` in the package. Check iOS, Android, web, and Node.js where supported. In multi-project Jest watch mode, press `X` to select the platforms to run.
+In multi-project Jest watch mode, press `X` to select the platforms to run.
 
 When adding a bridged native function, update its Jest mock. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoClipboard.ts](./packages/expo-clipboard/mocks/ExpoClipboard.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
 
@@ -205,9 +216,11 @@ apps/bare-expo/android/gradlew -p packages/expo-ktlint-rules test
 
 ### 🏁 E2E Testing
 
+Choose the integration or E2E script that exercises the changed behavior. These suites often run separately from `pnpm test`. Before running an unfamiliar script, check its pre- and post-hooks and the relevant CI workflow for dependency installs, regenerated fixtures or changes to global settings.
+
 For SDK integration tests, [extend Test Suite](./apps/test-suite/README.md#adding-tests). To automate screen interactions, [write a Maestro flow](./apps/bare-expo/e2e/README.md#authoring-e2e-tests). [Run the end-to-end tests](./apps/bare-expo/README.md#run-end-to-end-tests) locally on each affected platform.
 
-The iOS jobs and Android E2E and instrumentation tests run when the pull request is ready for review. They skip draft pull requests.
+Draft pull requests skip [Test Suite E2E builds and tests on iOS and Android](./.github/workflows/test-suite.yml) and [Android instrumentation tests](./.github/workflows/android-instrumentation-tests.yml). Marking the pull request ready for review triggers the jobs that apply to your changes.
 
 ## 📚 Updating Documentation
 
@@ -272,7 +285,7 @@ Every pull request requires human review. Run the test plan yourself before subm
 
 ### If you modified anything in `packages/`:
 
-- Run [package checks](#common-package-scripts) for every changed package. In each package, `pnpm lint --fix` and `pnpm format` must finish without errors or warnings.
+- Run [package checks](#common-package-scripts) for every changed package. Where defined, lint and format checks must pass without errors or warnings. Apply fixes only as needed.
 - Remove `console.log` calls, debug logs, and commented-out code.
 - Check whether the change needs a [changeset](#-recording-package-changes) or [generated API docs](#-updating-documentation).
 - For config plugins, verify the change works with `npx expo prebuild` and EAS Build.
