@@ -111,6 +111,12 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
     }
 
     if sourceType == .camera {
+#if targetEnvironment(simulator)
+      // Some simulators have no camera, and setting `.camera` as the source type then throws an Objective-C exception.
+      guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+        return pickingContext.promise.reject(CameraUnavailableOnSimulatorException())
+      }
+#endif
       picker.sourceType = .camera
       picker.cameraDevice = options.cameraType == .front ? .front : .rear
     }
