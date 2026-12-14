@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import expo.modules.apploader.AppLoaderProvider
 import expo.modules.apploader.HeadlessAppLoader
 import expo.modules.core.interfaces.Consumer
 import expo.modules.interfaces.taskManager.TaskConsumer
@@ -252,6 +253,28 @@ class TaskServiceTest {
     assertEquals(1, responses.size)
     assertEquals("ERR_TASK_NOT_DELIVERED", errorCode(responses[0]))
     assertFalse(taskService.hasRegisteredTask(TASK_NAME, APP_SCOPE_KEY))
+  }
+
+  @Test
+  fun `an event stays queued when the headless app loader is not available`() {
+    shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName)
+      .applicationInfo!!.metaData = Bundle()
+    clearStaticState(AppLoaderProvider::class.java)
+    val taskService = TaskService(context)
+
+    val responses = executeTask(taskService)
+    idleFor(Duration.ofMinutes(3))
+    assertTrue(responses.isEmpty())
+
+    val bodies = mutableListOf<Bundle>()
+    taskService.setTaskManager(capturingTaskManager(bodies), APP_SCOPE_KEY, APP_URL)
+    assertEquals(1, bodies.size)
+
+    taskService.notifyTaskFinished(TASK_NAME, APP_SCOPE_KEY, mapOf<String, Any>("eventId" to eventIdOf(bodies[0])))
+    assertEquals(1, responses.size)
+    assertTrue(staticMap(TaskService::class.java, "sEvents").isEmpty())
+    assertTrue(staticMap(TaskService::class.java, "sEventStates").isEmpty())
+    assertTrue(taskCallbacksMap().isEmpty())
   }
 
   private fun executeTask(taskService: TaskService): List<Map<String, Any>?> {
