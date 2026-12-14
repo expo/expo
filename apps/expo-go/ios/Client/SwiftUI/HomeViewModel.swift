@@ -209,6 +209,11 @@ class HomeViewModel: ObservableObject {
 
   func addToRecentlyOpened(url: String, name: String, iconUrl: String? = nil) {
     let normalizedUrl = normalizeUrl(url)
+#if targetEnvironment(macCatalyst)
+    let folderPath = LocalProjectController.shared.folderPath(servingURL: url)
+#else
+    let folderPath: String? = nil
+#endif
 
     // Update permalinks are unique per published update, so entries for the same app are
     // matched by name instead of URL to avoid one row per update.
@@ -223,6 +228,7 @@ class HomeViewModel: ObservableObject {
       if existingApp.name == name && iconUrl != nil && existingApp.iconUrl == nil {
         var updatedApp = existingApp
         updatedApp.iconUrl = iconUrl
+        updatedApp.folderPath = folderPath
         recentlyOpenedApps[existingIndex] = updatedApp
         persistenceManager.saveRecentlyOpened(recentlyOpenedApps)
         return
@@ -236,7 +242,8 @@ class HomeViewModel: ObservableObject {
       url: url,
       timestamp: Date(),
       isEasUpdate: false,
-      iconUrl: iconUrl
+      iconUrl: iconUrl,
+      folderPath: folderPath
     )
 
     recentlyOpenedApps.insert(newApp, at: 0)
@@ -246,6 +253,19 @@ class HomeViewModel: ObservableObject {
     }
 
     persistenceManager.saveRecentlyOpened(recentlyOpenedApps)
+  }
+
+  /// Opens the folder of an entry whose project came from a dev server that Expo Go started for a folder.
+  /// That server stops with the folder, so its URL alone cannot open the project again.
+  /// Returns `false` for any other entry.
+  func openFolder(of app: RecentlyOpenedApp) -> Bool {
+#if targetEnvironment(macCatalyst)
+    if let folderPath = app.folderPath {
+      LocalProjectController.shared.openFolder(atPath: folderPath)
+      return true
+    }
+#endif
+    return false
   }
 
   func clearRecentlyOpenedApps() {
@@ -397,6 +417,7 @@ struct RecentlyOpenedApp: Identifiable, Codable {
   let timestamp: Date
   let isEasUpdate: Bool
   var iconUrl: String?
+  var folderPath: String?
 }
 
 struct DevelopmentServer: Identifiable, Equatable {

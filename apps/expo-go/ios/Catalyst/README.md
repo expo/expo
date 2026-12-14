@@ -149,6 +149,8 @@ The log keeps the last 5000 lines. A line without a newline ends after 64 KiB, s
 
 **Open Recent** keeps up to 10 folders as bookmarks in user defaults. A bookmark follows a folder that moves. A folder that no longer exists, or that is in the Trash, leaves the list.
 
+**Recently Opened** in Home opens a folder too. When Expo Go adds the project of a folder to that list, it saves the path of the folder with the entry. A click on the entry opens the folder the way **Open Recent** does, so Expo Go starts the development server again when it is stopped.
+
 ### Device sizes
 
 Each device has a size, a horizontal size class, and safe area insets. The size goes on the project window. The size class (`traitOverrides`, Mac Catalyst 17 and later) and the insets (`additionalSafeAreaInsets`) go on the root view controller, which holds the project's view controller. The controller removes both when Home is in front and when the size is Free. A project opens at Phone. A different choice lasts until the app quits.

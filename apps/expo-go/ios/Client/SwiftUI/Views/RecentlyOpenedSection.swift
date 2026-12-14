@@ -22,8 +22,10 @@ struct RecentlyOpenedSection: View {
       VStack(spacing: 6) {
         ForEach(viewModel.recentlyOpenedApps) { app in
           RecentlyOpenedAppRow(app: app, isLoading: loadingAppUrl == app.url) {
-            loadingAppUrl = app.url
-            viewModel.openApp(url: app.url)
+            if !viewModel.openFolder(of: app) {
+              loadingAppUrl = app.url
+              viewModel.openApp(url: app.url)
+            }
           }
           .disabled(viewModel.isLoadingApp)
         }

@@ -164,10 +164,29 @@ final class LocalProjectController: NSObject, ObservableObject {
   func openRecentFolder(_ recentFolder: RecentFolder) {
     guard let url = Self.resolve(recentFolder.bookmark) else {
       removeRecentFolders { $0.url == recentFolder.url }
-      showMissingFolderAlert(named: recentFolder.name)
+      showMissingFolderAlert(named: recentFolder.name, removedFromOpenRecent: true)
       return
     }
     open(url)
+  }
+
+  /// Opens a folder of Recently Opened in Home.
+  func openFolder(atPath path: String) {
+    var isDirectory: ObjCBool = false
+    guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+      showMissingFolderAlert(named: (path as NSString).lastPathComponent, removedFromOpenRecent: false)
+      return
+    }
+    open(URL(fileURLWithPath: path, isDirectory: true))
+  }
+
+  /// The folder of the running dev server that serves a URL, so that Recently Opened in Home can open the
+  /// folder again after the server stops.
+  func folderPath(servingURL url: String) -> String? {
+    guard let folder, Self.ownsDevServer(at: URL(string: url)) else {
+      return nil
+    }
+    return folder.path
   }
 
   func clearRecentFolders() {
@@ -637,11 +656,13 @@ final class LocalProjectController: NSObject, ObservableObject {
     return url
   }
 
-  private func showMissingFolderAlert(named name: String) {
+  private func showMissingFolderAlert(named name: String, removedFromOpenRecent: Bool) {
     let alert = UIAlertController(
       title: "“\(name)” cannot be opened",
-      message: "The folder was moved or deleted, so Expo Go removed it from Open Recent. Open it with Open Folder… "
-        + "from its new location.",
+      message: (removedFromOpenRecent
+        ? "The folder was moved or deleted, so Expo Go removed it from Open Recent. "
+        : "The folder was moved or deleted. ")
+        + "Open it with Open Folder… from its new location.",
       preferredStyle: .alert
     )
     alert.addAction(UIAlertAction(title: "OK", style: .default))
