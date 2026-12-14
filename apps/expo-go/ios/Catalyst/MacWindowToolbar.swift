@@ -6,7 +6,8 @@ import UIKit
 
 /// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
 /// traffic lights, and the inspector toggle is in the top right corner. A project in front adds its
-/// controls between them, and the tabs of the open inspector.
+/// controls between them, and the tabs of the open inspector. Device Only has a short title bar with
+/// the title and three controls.
 ///
 /// The title bar takes every click, so each control in it is a toolbar item. AppKit places the items.
 final class MacWindowToolbar: NSObject, NSToolbarDelegate {
@@ -58,6 +59,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   /// Where the toolbar of `layout` has room for the title: after the leading controls or the
   /// navigator, and before the controls of the project or the trailing controls.
   func titleSpan(in layout: MacWindowLayout) -> TitleSpan? {
+    guard !window.isDeviceOnly else {
+      // The title bar shows the title itself.
+      return nil
+    }
     let toolbarFrame = layout.toolbarFrame
     let leadingControlsMaxX = layout.sceneBounds.minX + Metrics.leadingControlsWidth
     var trailingControlsMinX = layout.sceneBounds.maxX - Metrics.inspectorToggleWidth
@@ -78,9 +83,12 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   }
 
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
+    guard !window.isDeviceOnly else {
+      return [.reload, .deviceSize, .flexibleSpace, .fullWindow]
+    }
     var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add, .flexibleSpace]
     if window.isProjectInFront {
-      identifiers += [.reload, .deviceSize, .zoom, .flexibleSpace]
+      identifiers += [.reload, .deviceSize, .zoom, .deviceOnly, .flexibleSpace]
       if window.showsInspector {
         identifiers.append(.inspectorTabs)
       }
@@ -117,9 +125,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     toolbar.displayMode = .iconOnly
     toolbar.allowsUserCustomization = false
     self.toolbar = toolbar
-    // The toolbar background of the backdrop draws the title where the centre column starts.
-    titlebar.titleVisibility = .hidden
-    titlebar.toolbarStyle = .unified
+    // The toolbar background of the backdrop draws the title where the centre column starts. Device
+    // Only has no panes, so the title bar shows the title, at the least height that holds controls.
+    titlebar.titleVisibility = window.isDeviceOnly ? .visible : .hidden
+    titlebar.toolbarStyle = window.isDeviceOnly ? .unifiedCompact : .unified
     titlebar.separatorStyle = .none
     titlebar.toolbar = toolbar
   }
@@ -183,6 +192,23 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       // The Free size has no zoom, so the state of the window enables the item.
       item.autovalidates = false
       return item
+    case .deviceOnly:
+      let item = button(
+        identifier,
+        label: "Device Only",
+        image: "arrow.down.right.and.arrow.up.left",
+        action: #selector(toggleDeviceOnly(_:))
+      )
+      // The Free size and a device larger than the display have no Device Only.
+      item.autovalidates = false
+      return item
+    case .fullWindow:
+      return button(
+        identifier,
+        label: "Show Full Window",
+        image: "arrow.up.left.and.arrow.down.right",
+        action: #selector(toggleDeviceOnly(_:))
+      )
     case .inspectorTabs:
       let item = NSToolbarItemGroup(
         itemIdentifier: identifier,
@@ -230,7 +256,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     case .deviceSize:
       item.title = window.devicePreset?.name ?? "Free"
       let titles = DevicePreset.allCases.map(window.menuTitle(for:))
-      setMenu(of: item, state: "\(item.title) \(titles) \(window.otherPosture != nil)") {
+      setMenu(of: item, state: "\(item.title) \(titles) \(window.otherPosture != nil) \(window.isDeviceOnly)") {
         deviceSizeMenu(titles: titles)
       }
     case .zoom:
@@ -240,6 +266,8 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       setMenu(of: item, state: "\(zoomMode) \(window.canShowActualSize)") {
         zoomMenu(zoomMode: zoomMode)
       }
+    case .deviceOnly:
+      item.isEnabled = window.canShowDeviceOnly
     case .inspectorTabs:
       let index = MacWindowController.InspectorTab.allCases.firstIndex(of: window.inspectorTab) ?? 0
       (item as? NSToolbarItemGroup)?.selectedIndex = index
@@ -273,7 +301,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
         window.select(devicePreset)
       }
     }
-    let free = UIAction(title: "Free", state: chosenPreset == nil ? .on : .off) { [window] _ in
+    let free = UIAction(
+      title: "Free",
+      attributes: window.isDeviceOnly ? .disabled : [],
+      state: chosenPreset == nil ? .on : .off
+    ) { [window] _ in
       window.select(nil)
     }
     var sections = [
@@ -321,6 +353,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
   }
 
+  @objc private func toggleDeviceOnly(_ sender: Any?) {
+    window.toggleDeviceOnly()
+  }
+
   @objc private func reload(_ sender: Any?) {
     EXKernel.sharedInstance().reloadVisibleApp()
   }
@@ -332,6 +368,8 @@ private extension NSToolbarItem.Identifier {
   static let reload = NSToolbarItem.Identifier("EXReload")
   static let deviceSize = NSToolbarItem.Identifier("EXDeviceSize")
   static let zoom = NSToolbarItem.Identifier("EXZoom")
+  static let deviceOnly = NSToolbarItem.Identifier("EXDeviceOnly")
+  static let fullWindow = NSToolbarItem.Identifier("EXFullWindow")
   static let inspectorTabs = NSToolbarItem.Identifier("EXInspectorTabs")
   static let inspector = NSToolbarItem.Identifier("EXInspector")
 }

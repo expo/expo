@@ -33,7 +33,8 @@ extension AppDelegate {
       command.attributes = window.isProjectInFront ? [] : .disabled
     case #selector(selectDeviceSize(_:)):
       let devicePreset = devicePreset(of: command)
-      let isAvailable = devicePreset.map(window.isAvailable) ?? true
+      // Device Only shows a device, so it does not have the Free size.
+      let isAvailable = devicePreset.map(window.isAvailable) ?? !window.isDeviceOnly
       command.attributes = window.isProjectInFront && isAvailable ? [] : .disabled
       command.state = devicePreset == window.devicePreset ? .on : .off
       if let devicePreset {

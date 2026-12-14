@@ -99,3 +99,18 @@ struct MacWindowLayout: Equatable {
     return isFit ? "Fit · \(percent)" : percent
   }
 }
+
+extension CGRect {
+  /// This window frame at `size`, for Device Only. The window keeps its top edge and its horizontal
+  /// centre, and moves only as far as it must to stay inside `container`. Both frames have a top-left
+  /// origin.
+  func resized(to size: CGSize, inside container: CGRect) -> CGRect {
+    let x = (midX - size.width / 2).rounded()
+    return CGRect(
+      x: max(container.minX, min(x, container.maxX - size.width)),
+      y: max(container.minY, min(minY, container.maxY - size.height)),
+      width: size.width,
+      height: size.height
+    )
+  }
+}

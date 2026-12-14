@@ -129,6 +129,38 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(preview.maxY - scaledFrame.maxY, MacWindowLayout.previewMargin, accuracy: 1)
   }
 
+  // MARK: - Device Only
+
+  func testResizedWindowKeepsItsTopEdgeAndItsHorizontalCenter() {
+    let display = CGRect(x: 0, y: 25, width: 1512, height: 920)
+    let frame = CGRect(x: 100, y: 100, width: 874, height: 700)
+
+    XCTAssertEqual(
+      frame.resized(to: CGSize(width: 310, height: 705), inside: display),
+      CGRect(x: 382, y: 100, width: 310, height: 705)
+    )
+  }
+
+  func testResizedWindowMovesOnlyAsFarAsItMustToStayOnTheDisplay() {
+    let display = CGRect(x: 0, y: 25, width: 1512, height: 920)
+    let frame = CGRect(x: 1300, y: 400, width: 200, height: 300)
+
+    XCTAssertEqual(
+      frame.resized(to: CGSize(width: 310, height: 705), inside: display),
+      CGRect(x: 1202, y: 240, width: 310, height: 705)
+    )
+  }
+
+  func testResizedWindowLargerThanTheDisplayStartsAtTheOriginOfTheDisplay() {
+    let display = CGRect(x: 0, y: 25, width: 300, height: 600)
+    let frame = CGRect(x: 50, y: 100, width: 200, height: 300)
+
+    XCTAssertEqual(
+      frame.resized(to: CGSize(width: 310, height: 705), inside: display),
+      CGRect(x: 0, y: 25, width: 310, height: 705)
+    )
+  }
+
   func testZoomTitleShowsTheScaleAsWholePercent() {
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 1, isFit: false), "100%")
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 0.8964, isFit: true), "Fit · 90%")

@@ -37,6 +37,8 @@ final class MacWindowController: NSObject, ObservableObject {
   @Published private(set) var zoomMode: ZoomMode = .fit
   /// The scale at which the project shows now.
   @Published private(set) var zoomScale: CGFloat = 1
+  /// Whether the Mac window is the device at its size below the title bar, without the panes.
+  @Published private(set) var isDeviceOnly = false
   @Published private(set) var isProjectInFront = false
   /// The name of the project in front. `EXRootViewController` sets it.
   @Published private(set) var projectName: String?
@@ -118,6 +120,12 @@ final class MacWindowController: NSObject, ObservableObject {
   private weak var window: UIWindow?
   private var backdrop: DeviceBackdropWindow?
   private var systemMinimumSize: CGSize?
+  private var systemMaximumSize: CGSize?
+  /// The frame of the Mac window before Device Only. The window returns to it.
+  private var frameBeforeDeviceOnly: CGRect?
+  /// Whether the window is on its way back to `frameBeforeDeviceOnly`. `grow` waits, because a frame
+  /// that it asks for from the small window would replace the frame that the window returns to.
+  private var isRestoringFrame = false
   private lazy var toolbar = MacWindowToolbar(window: self)
   private var isUpdating = false
   private var needsUpdate = false
@@ -134,6 +142,7 @@ final class MacWindowController: NSObject, ObservableObject {
     }
     self.window = window
     systemMinimumSize = window.windowScene?.sizeRestrictions?.minimumSize
+    systemMaximumSize = window.windowScene?.sizeRestrictions?.maximumSize
     if let windowScene = window.windowScene {
       toolbar.install(in: windowScene)
     }
@@ -149,7 +158,12 @@ final class MacWindowController: NSObject, ObservableObject {
       return
     }
     self.isProjectInFront = isProjectInFront
-    update()
+    if !isProjectInFront && isDeviceOnly {
+      // Home has no device. This also lays out the window.
+      setDeviceOnly(false)
+    } else {
+      update()
+    }
   }
 
   @objc func setProjectName(_ projectName: String?) {
@@ -179,6 +193,47 @@ final class MacWindowController: NSObject, ObservableObject {
     update()
   }
 
+  /// Starts or ends Device Only. The window becomes the device at its size and the title bar, and
+  /// returns to its earlier frame afterwards. The panes come back as they were.
+  func setDeviceOnly(_ isDeviceOnly: Bool) {
+    guard
+      isDeviceOnly != self.isDeviceOnly,
+      !isDeviceOnly || canShowDeviceOnly,
+      let windowScene = window?.windowScene
+    else {
+      return
+    }
+    self.isDeviceOnly = isDeviceOnly
+    if isDeviceOnly {
+      frameBeforeDeviceOnly = windowScene.effectiveGeometry.systemFrame
+    } else if let frame = frameBeforeDeviceOnly {
+      frameBeforeDeviceOnly = nil
+      // A window cannot be larger than its maximum size, so the limit of Device Only goes first.
+      setSizeRestrictions(of: windowScene, minimumSize: nil, maximumSize: systemMaximumSize)
+      isRestoringFrame = true
+      windowScene.requestGeometryUpdate(.Mac(systemFrame: frame))
+      // The system does not tell when the window has the frame.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+        isRestoringFrame = false
+        update()
+      }
+    }
+    update()
+  }
+
+  func toggleDeviceOnly() {
+    setDeviceOnly(!isDeviceOnly)
+  }
+
+  /// Device Only shows a device at its size, so the display must have room for the device and the
+  /// title bar. The Free size has no device.
+  var canShowDeviceOnly: Bool {
+    guard isProjectInFront, let devicePreset else {
+      return false
+    }
+    return fit(of: devicePreset, sidePanesWidth: 0, logPanelHeight: 0) == .fits
+  }
+
   /// Folds or unfolds the device in use. The project keeps running.
   func toggleFold() {
     if let otherPosture {
@@ -196,19 +251,20 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// The zoom that shows now. Actual Size needs a display with room for the window that holds the
-  /// device. Without that room, the device shows at Zoom to Fit. The Free size has no zoom.
+  /// device. Without that room, the device shows at Zoom to Fit. Device Only always shows the device
+  /// at its size. The Free size has no zoom.
   var effectiveZoomMode: ZoomMode {
-    return zoomMode == .actualSize && canShowActualSize ? .actualSize : .fit
+    return isDeviceOnly || (zoomMode == .actualSize && canShowActualSize) ? .actualSize : .fit
   }
 
   var canShowActualSize: Bool {
     return devicePreset.map { fit(of: $0) == .fits } ?? false
   }
 
-  /// Whether a device size can show now. Zoom to Fit shows every size. Actual Size shows the sizes
-  /// that the display has room for.
+  /// Whether a device size can show now. Zoom to Fit shows every size. Actual Size and Device Only
+  /// show the sizes that the display has room for.
   func isAvailable(_ devicePreset: DevicePreset) -> Bool {
-    return zoomMode == .fit || fit(of: devicePreset) == .fits
+    return (zoomMode == .fit && !isDeviceOnly) || fit(of: devicePreset) == .fits
   }
 
   /// The title of a device size in a menu. A size that is not available says why.
@@ -227,6 +283,10 @@ final class MacWindowController: NSObject, ObservableObject {
   /// The expanded drawer counts with its smallest height, because it gives up height before the
   /// project does.
   func fit(of devicePreset: DevicePreset) -> DevicePreset.Fit {
+    return fit(of: devicePreset, sidePanesWidth: sidePanesWidth, logPanelHeight: minimumLogPanelHeight)
+  }
+
+  private func fit(of devicePreset: DevicePreset, sidePanesWidth: CGFloat, logPanelHeight: CGFloat) -> DevicePreset.Fit {
     guard let usableDisplayFrame else {
       return .fits
     }
@@ -235,7 +295,7 @@ final class MacWindowController: NSObject, ObservableObject {
     return devicePreset.fit(
       inDisplayOf: usableSize,
       titleBarHeight: titleBarHeight,
-      logPanelHeight: minimumLogPanelHeight,
+      logPanelHeight: logPanelHeight,
       interfaceScale: interfaceScale
     )
   }
@@ -268,9 +328,17 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// Whether the window has the drawer now. A project always has it while a folder is open. Home has
-  /// it only while it is expanded.
+  /// it only while it is expanded. Device Only never has it.
   private var showsLogPanel: Bool {
-    return hasLogPanel && (isProjectInFront || showsDevServerLogs)
+    return hasLogPanel && !isDeviceOnly && (isProjectInFront || showsDevServerLogs)
+  }
+
+  private var showsNavigatorPane: Bool {
+    return showsNavigator && !isDeviceOnly
+  }
+
+  private var showsInspectorPane: Bool {
+    return showsInspector && !isDeviceOnly
   }
 
   private var minimumLogPanelHeight: CGFloat {
@@ -278,7 +346,8 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   private var sidePanesWidth: CGFloat {
-    return (showsNavigator ? MacWindowLayout.navigatorWidth : 0) + (showsInspector ? MacWindowLayout.inspectorWidth : 0)
+    return (showsNavigatorPane ? MacWindowLayout.navigatorWidth : 0)
+      + (showsInspectorPane ? MacWindowLayout.inspectorWidth : 0)
   }
 
   /// Lays out the window. Setting the safe area of the project calls back into this method, so a call
@@ -312,8 +381,8 @@ final class MacWindowController: NSObject, ObservableObject {
     let layout = MacWindowLayout(
       sceneBounds: sceneBounds,
       titleBarHeight: titleBarHeight,
-      showsNavigator: showsNavigator,
-      showsInspector: showsInspector
+      showsNavigator: showsNavigatorPane,
+      showsInspector: showsInspectorPane
     )
     let devicePreset = isProjectInFront ? self.devicePreset : nil
     applySizeClassAndSafeArea(of: devicePreset, to: window)
@@ -351,8 +420,16 @@ final class MacWindowController: NSObject, ObservableObject {
       heldSceneSize.height = max(heldSceneSize.height, titleBarHeight + previewSize.height + chosenLogPanelHeight)
     }
     growsToHoldLogPanel = false
-    grow(windowScene, toHold: heldSceneSize.macWindowSize(interfaceScale: interfaceScale))
-    windowScene.sizeRestrictions?.minimumSize = minimumSceneSize
+    if isDeviceOnly && actualSizePreset != nil {
+      // A window cannot be smaller than its minimum size, so the limits go first.
+      setSizeRestrictions(of: windowScene, minimumSize: minimumSceneSize, maximumSize: minimumSceneSize)
+      resize(windowScene, to: minimumSceneSize.macWindowSize(interfaceScale: interfaceScale))
+    } else {
+      if !isRestoringFrame {
+        grow(windowScene, toHold: heldSceneSize.macWindowSize(interfaceScale: interfaceScale))
+      }
+      setSizeRestrictions(of: windowScene, minimumSize: minimumSceneSize, maximumSize: systemMaximumSize)
+    }
 
     let preview = layout.previewFrame(drawerHeight: logPanelHeight)
     var projectFrame = preview
@@ -444,6 +521,28 @@ final class MacWindowController: NSObject, ObservableObject {
       backdrop.isHidden = false
     }
     return backdrop
+  }
+
+  private func setSizeRestrictions(of windowScene: UIWindowScene, minimumSize: CGSize?, maximumSize: CGSize?) {
+    guard let sizeRestrictions = windowScene.sizeRestrictions else {
+      return
+    }
+    if let minimumSize, sizeRestrictions.minimumSize != minimumSize {
+      sizeRestrictions.minimumSize = minimumSize
+    }
+    if let maximumSize, sizeRestrictions.maximumSize != maximumSize {
+      sizeRestrictions.maximumSize = maximumSize
+    }
+  }
+
+  /// Makes the Mac window `size`, in Mac points, for Device Only. Unlike `grow`, this also makes the
+  /// window smaller.
+  private func resize(_ windowScene: UIWindowScene, to size: CGSize) {
+    let frame = windowScene.effectiveGeometry.systemFrame
+    guard frame.size != size, let usableDisplayFrame else {
+      return
+    }
+    windowScene.requestGeometryUpdate(.Mac(systemFrame: frame.resized(to: size, inside: usableDisplayFrame)))
   }
 
   /// Grows the Mac window to at least `minimumSize`, in Mac points. A device size, a pane or the drawer
