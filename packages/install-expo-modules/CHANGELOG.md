@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0
+
+### Minor Changes
+
+- Add support for SDK 59 and React Native 0.89. ([#55226](https://github.com/expo/expo/pull/55226) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Replace glob with a filesystem path check for bridging headers. ([#52773](https://github.com/expo/expo/pull/52773) by [@kitten](https://github.com/kitten))
+- Prepare the SDK 59 install to stop on a legacy iOS `sourceURL(for:)` method with migration instructions. The check runs once the SDK 59 version mapping is added. ([#52771](https://github.com/expo/expo/pull/52771) by [@vonovak](https://github.com/vonovak))
+- Convert the React Native 0.88 template, which starts React Native from `SceneDelegate.swift`, to the SDK 58 layout with `ExpoAppSceneDelegate`. Stop before writing if either delegate differs from the supported template. ([#52859](https://github.com/expo/expo/pull/52859) by [@vonovak](https://github.com/vonovak))
+- Resolve Expo CLI from the installed Expo package when bundling an iOS app. ([#54900](https://github.com/expo/expo/pull/54900) by [@vonovak](https://github.com/vonovak))
+
 ## 0.18.2
 
 ### Patch Changes

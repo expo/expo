@@ -4,8 +4,12 @@
 
 #ifdef __cplusplus
 
+#include <cassert>
 #include <cstring>
 #include <new>
+#include <swift/bridging>
+#include <type_traits>
+#include <utility>
 #include <TargetConditionals.h>
 
 // `jsi.h` only forward-declares `jsi::Instrumentation`.
@@ -14,6 +18,7 @@
 #include "HostFunctionClosure.h"
 #include "CppError.h"
 #include "IRuntimeCompat.h"
+#include "MappedFileBuffer.h"
 #include "MemoryBuffer.h"
 #include "Public/NativeState.h"
 #include "TypedArray.h"
@@ -45,6 +50,12 @@ inline jsi::Value valueFromFunction(jsi::IRuntime &runtime, const jsi::Function 
 // rvalue `getObject` moves the handle on instead of cloning it a second time.
 inline jsi::Object objectFromFunction(jsi::IRuntime &runtime, const jsi::Function &function) {
   return jsi::Value(runtime, function).getObject(runtime);
+}
+
+// Clones the array's handle into an object. The intermediate value is a C++ temporary, so its
+// rvalue `getObject` moves the handle on instead of cloning it a second time.
+inline jsi::Object objectFromArray(jsi::IRuntime &runtime, const jsi::Array &array) {
+  return jsi::Value(runtime, array).getObject(runtime);
 }
 
 // `jsi::Object::create` takes the prototype as a value, so the prototype's handle is cloned into one.
@@ -180,15 +191,25 @@ inline jsi::Value takeValueFromSymbol(jsi::Symbol &symbol) noexcept {
   return jsi::Value(std::move(symbol));
 }
 
-// Clones a value's handle into a function or an array buffer. `value.getObject(runtime)` clones the
-// handle once, and the rvalue `getFunction` and `getArrayBuffer` move it on. Calling the two steps
-// from Swift clones it twice, since Swift only calls the `const&` overloads.
+// Clones a value's handle into an array, a function, or an array buffer. `value.getObject(runtime)`
+// clones the handle once, and the rvalue `getArray`, `getFunction`, and `getArrayBuffer` move it on.
+// Calling the two steps from Swift clones it twice, since Swift only calls the `const&` overloads.
+inline jsi::Array arrayFromValue(jsi::IRuntime &runtime, const jsi::Value &value) {
+  return value.getObject(runtime).getArray(runtime);
+}
+
 inline jsi::Function functionFromValue(jsi::IRuntime &runtime, const jsi::Value &value) {
   return value.getObject(runtime).getFunction(runtime);
 }
 
 inline jsi::ArrayBuffer arrayBufferFromValue(jsi::IRuntime &runtime, const jsi::Value &value) {
   return value.getObject(runtime).getArrayBuffer(runtime);
+}
+
+// Moves the `jsi::String` out of the temporary value returned by `getValueAtIndex`, skipping the
+// handle clone that Swift's `const&` call to `getString` performs.
+inline jsi::String stringAtIndex(jsi::IRuntime &runtime, const jsi::Array &array, size_t index) {
+  return array.getValueAtIndex(runtime, index).getString(runtime);
 }
 
 inline const jsi::Value valueFromError(jsi::IRuntime &runtime, const jsi::JSError &error) {
@@ -210,9 +231,7 @@ inline jsi::Function createHostFunction(jsi::IRuntime &runtime, const jsi::PropN
     // If the Swift closure stored a pending error, rethrow its JSError directly
     // to preserve all properties (message, code, stack, etc.).
     if (closurePtr->call(thisValue, args, count, result)) {
-      if (auto *error = CppError::getCurrent()) {
-        throw error->release();
-      }
+      CppError::rethrowCurrent();
     }
     return result;
   });
@@ -236,6 +255,14 @@ inline bool isHostObject(jsi::IRuntime &runtime, const jsi::Object &object) {
 inline jsi::Value evaluateJavaScript(jsi::IRuntime &runtime, const std::shared_ptr<const jsi::Buffer>& buffer, const std::string& sourceURL) {
   return expo::CppError::tryCatch(runtime, [&] {
     return runtime.evaluateJavaScript(buffer, sourceURL);
+  });
+}
+
+// Evaluates a file that holds JavaScript source or Hermes bytecode. The buffer is made inside `tryCatch`,
+// because it throws when it cannot open or map the file.
+inline jsi::Value evaluateJavaScriptFile(jsi::IRuntime &runtime, const char *path, const char *sourceURL) {
+  return expo::CppError::tryCatch(runtime, [&] {
+    return runtime.evaluateJavaScript(std::make_shared<MappedFileBuffer>(path), sourceURL);
   });
 }
 
@@ -326,6 +353,27 @@ inline void emplaceValue(jsi::Value *_Nonnull slot, jsi::Value *_Nonnull source)
 }
 
 /**
+ Copies a `jsi::Value` without going through the out-of-line `jsi::Value(IRuntime&, const Value&)`
+ constructor for primitive kinds (`number`, `bool`, `null`, `undefined`). Pointer kinds clone their
+ engine handle via `jsi::Value(runtime, source)`.
+ */
+inline jsi::Value copyValue(jsi::IRuntime &runtime, const jsi::Value &source) {
+  if (source.isNumber()) {
+    return jsi::Value(source.getNumber());
+  }
+  if (source.isBool()) {
+    return jsi::Value(source.getBool());
+  }
+  if (source.isNull()) {
+    return jsi::Value(nullptr);
+  }
+  if (source.isUndefined()) {
+    return jsi::Value();
+  }
+  return jsi::Value(runtime, source);
+}
+
+/**
  Creates a string value straight from UTF-8 bytes. The `jsi::String` returned by `createFromUtf8`
  is moved into the value, so the engine allocates one handle. Going through `jsi::Value(runtime,
  const jsi::String &)` from Swift instead clones the handle and then releases the original.
@@ -342,7 +390,7 @@ inline jsi::Value callFunction(jsi::IRuntime &runtime, const jsi::Function &func
 
 /**
  Calls `function` and moves its result into `result`. Returns `false` when the call throws, so the caller reads
- the error from `CppError::getCurrent()` only then.
+ the error from `CppError::takeCurrent()` only then.
  */
 inline bool callFunctionInto(jsi::IRuntime &runtime, const jsi::Function &function, const jsi::Value *_Nullable args, size_t count, jsi::Value *_Nonnull result) {
   return expo::CppError::tryCatchSucceeded(runtime, [&] {
@@ -358,9 +406,10 @@ inline jsi::Value callFunctionWithThis(jsi::IRuntime &runtime, const jsi::Functi
 
 /**
  Calls `defineProperty`, the runtime's `Reflect.defineProperty`, on `object` with a new descriptor that holds
- `value` (when `hasValue` is set) and only the attributes that are `true`, like a descriptor built in
- JavaScript. Taking the function and the descriptor keys from the caller lets it create them once per runtime,
- and building the descriptor and the arguments here avoids a round trip through Swift for each of them.
+ `value` (when `hasValue` is set) and all three attributes. `Reflect.defineProperty` keeps an attribute that
+ the descriptor leaves out when the property exists, so a `false` attribute is written too. Taking the function
+ and the descriptor keys from the caller lets it create them once per runtime, and building the descriptor and
+ the arguments here avoids a round trip through Swift for each of them.
  */
 inline void defineProperty(
   jsi::IRuntime &runtime,
@@ -380,17 +429,18 @@ inline void defineProperty(
 ) {
   expo::CppError::tryCatch(runtime, [&] {
     jsi::Object descriptor(runtime);
-    if (configurable) {
-      descriptor.setProperty(runtime, configurableKey, true);
-    }
-    if (enumerable) {
-      descriptor.setProperty(runtime, enumerableKey, true);
-    }
-    if (writable) {
-      descriptor.setProperty(runtime, writableKey, true);
-    }
+    descriptor.setProperty(runtime, configurableKey, configurable);
+    descriptor.setProperty(runtime, enumerableKey, enumerable);
+    descriptor.setProperty(runtime, writableKey, writable);
     if (hasValue) {
+#if defined(REACT_NATIVE_VERSION_MAJOR) && defined(REACT_NATIVE_VERSION_MINOR) && \
+    (REACT_NATIVE_VERSION_MAJOR > 0 || REACT_NATIVE_VERSION_MINOR >= 86)
+      // `Object::setProperty` clones a `const Value &` before it sets it; `setPropertyValue` doesn't. Before
+      // React Native 0.86, `setPropertyValue` is protected.
+      runtime.setPropertyValue(descriptor, valueKey, value);
+#else
       descriptor.setProperty(runtime, valueKey, value);
+#endif
     }
     defineProperty.call(runtime, object, jsi::String::createFromUtf8(runtime, nameUtf8, nameLength), descriptor);
     return jsi::Value::undefined();
@@ -452,40 +502,427 @@ inline void getPropNameIdData(
 #endif
 }
 
+template <typename T>
+class Borrowed;
+
 /**
  Reaches the protected `jsi::Runtime` statics that let a derived class wrap a `PointerValue` in a
  `jsi::Pointer` subclass. Never instantiated: it derives from `jsi::Runtime` only for that access.
+ Restricted to `Borrowed<T>` so callers can't accidentally construct a non-owning `T` whose
+ destructor would release the borrowed handle.
  */
 class PointerValueAccess : public jsi::Runtime {
  public:
   PointerValueAccess() = delete;
 
-  /**
-   A `jsi::String` holding the pointer of the given string value without cloning it. The string
-   shares the pointer with `value`, so it must never be destroyed: its destructor would release a
-   reference it doesn't own.
-   */
-  static jsi::String borrowString(const jsi::Value &value) noexcept {
-    return make<jsi::String>(const_cast<PointerValue *>(getPointerValue(value)));
+ private:
+  template <typename T>
+  friend class Borrowed;
+
+  template <typename T>
+  static T borrow(const jsi::Value &value) noexcept {
+    static_assert(
+      std::is_same_v<jsi::Object, T> ||
+        std::is_same_v<jsi::String, T> ||
+        std::is_same_v<jsi::BigInt, T> ||
+        std::is_same_v<jsi::Symbol, T>,
+      "jsi::Value cannot hold this jsi::Pointer subclass"
+    );
+    // Gate on `DEBUG` as well as `!NDEBUG`: Swift's Clang importer does not define `NDEBUG` in
+    // Release builds, so bare `assert(...)` would compile into Release and block inlining.
+#if defined(DEBUG) && !defined(NDEBUG)
+    if constexpr (std::is_same_v<jsi::Object, T>) {
+      assert(value.isObject() && "Borrowed<jsi::Object> requires an object jsi::Value");
+    } else if constexpr (std::is_same_v<jsi::String, T>) {
+      assert(value.isString() && "Borrowed<jsi::String> requires a string jsi::Value");
+    } else if constexpr (std::is_same_v<jsi::BigInt, T>) {
+      assert(value.isBigInt() && "Borrowed<jsi::BigInt> requires a BigInt jsi::Value");
+    } else if constexpr (std::is_same_v<jsi::Symbol, T>) {
+      assert(value.isSymbol() && "Borrowed<jsi::Symbol> requires a Symbol jsi::Value");
+    }
+#endif
+    return make<T>(const_cast<PointerValue *>(getPointerValue(value)));
+  }
+
+  template <typename T>
+  static T borrow(const jsi::Pointer &pointer) noexcept {
+    static_assert(std::is_base_of_v<jsi::Pointer, T>, "T must derive from jsi::Pointer");
+    return make<T>(const_cast<PointerValue *>(getPointerValue(pointer)));
   }
 } __attribute__((availability(swift, unavailable)));
 
 /**
- Same as `getStringData`, but reads the string straight from a string `jsi::Value`. `value.getString(runtime)`
- clones the handle into a `jsi::String` for the call and releases it after; this lends the value's
- own pointer instead, so the read costs no reference counting.
+ Non-owning view of a `jsi::Pointer` subclass (`jsi::Object`, `jsi::String`, `jsi::BigInt`,
+ `jsi::TypedArray`) borrowed from an existing `jsi::Value` or `jsi::Object` without cloning its
+ handle. `value_` is a variant member of an anonymous union, so `~Borrowed() noexcept {}` skips
+ calling `~T()` and leaves the underlying `PointerValue` owned by the source. The source must
+ outlive the `Borrowed<T>`.
  */
-inline void getStringDataFromValue(
-  jsi::IRuntime &runtime,
-  const jsi::Value &value,
-  void *ctx,
-  void (*callback)(void *_Nullable ctx, bool ascii, const void *_Nullable data, size_t num)
+template <typename T>
+class Borrowed {
+  static_assert(std::is_base_of_v<jsi::Pointer, T>, "Borrowed<T> requires a jsi::Pointer subclass");
+
+ public:
+  explicit Borrowed(const jsi::Value &value) noexcept
+    : value_(PointerValueAccess::borrow<T>(value)) {}
+
+  template <typename U = T, std::enable_if_t<std::is_base_of_v<jsi::Object, U>, int> = 0>
+  explicit Borrowed(const jsi::Object &object) noexcept
+    : value_(PointerValueAccess::borrow<T>(object)) {}
+
+  Borrowed(const jsi::Value &&) = delete;
+  Borrowed(const jsi::Object &&) = delete;
+
+  ~Borrowed() noexcept {}
+
+  Borrowed(const Borrowed &) = delete;
+  Borrowed &operator=(const Borrowed &) = delete;
+  // Swift's `SWIFT_NONCOPYABLE` C++ interop requires a move constructor to import a non-copyable
+  // value type. Moving only copies the non-owning `PointerValue*` and leaves `other` inert (`~Borrowed()` is empty).
+  Borrowed(Borrowed &&other) noexcept
+    : value_(PointerValueAccess::borrow<T>(other.value_)) {}
+  Borrowed &operator=(Borrowed &&) = delete;
+
+  const T &operator*() const noexcept {
+    return value_;
+  }
+
+  const T *_Nonnull operator->() const noexcept {
+    return &value_;
+  }
+
+  // Takes a pointer to a pinned `Borrowed` (e.g. from Swift's `withUnsafeBytes(of:)`), so Swift
+  // callers cannot obtain a raw pointer into an unpinned temporary `Borrowed`.
+  static const T *_Nonnull unsafePointer(const Borrowed *_Nonnull borrowed) noexcept {
+    return &borrowed->value_;
+  }
+
+ private:
+  union {
+    T value_;
+  };
+} SWIFT_NONCOPYABLE;
+
+using BorrowedObject = Borrowed<jsi::Object>;
+using BorrowedBigInt = Borrowed<jsi::BigInt>;
+using BorrowedString = Borrowed<jsi::String>;
+
+inline bool isTypedArrayValue([[maybe_unused]] jsi::IRuntime &runtime, [[maybe_unused]] const jsi::Value &value) noexcept {
+#if EXPO_JSI_HAS_RN_086
+  if (!value.isObject()) {
+    return false;
+  }
+  Borrowed<jsi::Object> object(value);
+  try {
+    return runtime.isTypedArray(*object);
+  } catch (const jsi::JSIException &) {
+    return false;
+  }
+#else
+  abortUnsupportedRNVersion(__func__);
+#endif
+}
+
+/**
+ * Reads `byteLength`, `byteOffset`, and `length` from a TypedArray object using JSI's RN 0.86+
+ * `IRuntime` TypedArray accessors. Only call when `hasNativeTypedArraySupport()` is `true` and
+ * `jsObj` has been verified as a TypedArray.
+ */
+inline TypedArrayProperties getNativeTypedArrayProperties(
+  [[maybe_unused]] jsi::IRuntime &runtime,
+  [[maybe_unused]] const jsi::Object &jsObj
 ) {
-  // The borrowed string lives in raw storage that is never destroyed, so it doesn't release the
-  // pointer `value` still owns. Nothing else is left behind: a `jsi::String` holds just the pointer.
-  alignas(jsi::String) unsigned char storage[sizeof(jsi::String)];
-  const jsi::String *string = new (storage) jsi::String(PointerValueAccess::borrowString(value));
-  getStringData(runtime, *string, ctx, callback);
+#if EXPO_JSI_HAS_RN_086
+  Borrowed<jsi::TypedArray> ta(jsObj);
+  return {
+    runtime.byteLength(*ta),
+    runtime.byteOffset(*ta),
+    runtime.length(*ta),
+  };
+#else
+  abortUnsupportedRNVersion(__func__);
+#endif
+}
+
+/**
+ * Returns the backing `ArrayBuffer` of a TypedArray using JSI's RN 0.86+ accessor.
+ * Only call when `hasNativeTypedArraySupport()` is `true` and `jsObj` has been verified as a TypedArray.
+ */
+inline jsi::ArrayBuffer getNativeTypedArrayBuffer(
+  [[maybe_unused]] jsi::IRuntime &runtime,
+  [[maybe_unused]] const jsi::Object &jsObj
+) {
+#if EXPO_JSI_HAS_RN_086
+  return runtime.buffer(*Borrowed<jsi::TypedArray>(jsObj));
+#else
+  abortUnsupportedRNVersion(__func__);
+#endif
+}
+
+/**
+ * If `value` is a `Uint8Array` (RN 0.86+), invokes `callback` with its raw data pointer and byte
+ * length while keeping its backing `ArrayBuffer` alive, and returns `true`. Otherwise returns `false`
+ * without calling `callback`. Avoids handle clones and JS property lookups on Hermes V1, and catches
+ * `jsi::JSIException` so engines using `jsi::Runtime`'s default fallbacks return `false` safely.
+ */
+inline bool withUint8ArrayBytes(
+  [[maybe_unused]] jsi::IRuntime &runtime,
+  [[maybe_unused]] const jsi::Value &value,
+  [[maybe_unused]] void *ctx,
+  [[maybe_unused]] void (*callback)(void *_Nonnull ctx, const uint8_t *_Nullable data, size_t byteLength)
+) noexcept {
+#if EXPO_JSI_HAS_RN_086
+  if (!value.isObject()) {
+    return false;
+  }
+  Borrowed<jsi::Object> object(value);
+  try {
+    if (!runtime.isUint8Array(*object)) {
+      return false;
+    }
+    Borrowed<jsi::TypedArray> ta(*object);
+    size_t byteLength = runtime.byteLength(*ta);
+    if (byteLength == 0) {
+      callback(ctx, nullptr, 0);
+      return true;
+    }
+    size_t byteOffset = runtime.byteOffset(*ta);
+    jsi::ArrayBuffer buffer = runtime.buffer(*ta);
+    uint8_t *base = buffer.data(runtime);
+    callback(ctx, base != nullptr ? base + byteOffset : nullptr, byteLength);
+    return true;
+  } catch (const jsi::JSIException &) {
+    return false;
+  }
+#else
+  abortUnsupportedRNVersion(__func__);
+#endif
+}
+
+// MARK: - Promises & Errors
+
+/**
+ Moves the value out of `*source` and leaves `undefined` in its place, without cloning handles.
+ */
+inline jsi::Value takeJSIValue(jsi::Value *_Nonnull source) noexcept {
+  return std::exchange(*source, jsi::Value::undefined());
+}
+
+/**
+ Calls a `jsi::Value` holding a function with one argument, discarding the return value.
+ Borrows the function handle without cloning it or cloning `arg`.
+ */
+inline bool callValueAsFunctionIgnoringResult(
+  jsi::IRuntime &runtime,
+  const jsi::Value &functionValue,
+  const jsi::Value &arg
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    if (!functionValue.isObject()) {
+      throw jsi::JSError(runtime, "Value is not a function");
+    }
+    Borrowed<jsi::Object> object(functionValue);
+    if (!object->isFunction(runtime)) {
+      throw jsi::JSError(runtime, "Value is not a function");
+    }
+    Borrowed<jsi::Function> function(*object);
+    (void)function->call(runtime, &arg, size_t{1});
+  });
+}
+
+/**
+ Calls a `jsi::Value` holding a function with one argument, discarding both the return value and
+ any thrown exception without populating `CppError`'s thread-local slot.
+ */
+inline void callValueAsFunctionIgnoringErrors(
+  jsi::IRuntime &runtime,
+  const jsi::Value &functionValue,
+  const jsi::Value &arg
+) noexcept {
+  try {
+    if (!functionValue.isObject()) {
+      return;
+    }
+    Borrowed<jsi::Object> object(functionValue);
+    if (!object->isFunction(runtime)) {
+      return;
+    }
+    Borrowed<jsi::Function> function(*object);
+    (void)function->call(runtime, &arg, size_t{1});
+  } catch (...) {
+  }
+}
+
+/**
+ Reads `object[name]` and moves it to `*functionOut` when it is a function, without a clone. Leaves
+ `*functionOut` unchanged otherwise. Returns `false` when reading the property throws, for example in a
+ getter. The error is stored in `CppError` then.
+ */
+inline bool getFunctionProperty(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::PropNameID &name,
+  jsi::Value *_Nonnull functionOut
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    jsi::Value property = object.getProperty(runtime, name);
+    if (property.isObject() && Borrowed<jsi::Object>(property)->isFunction(runtime)) {
+      *functionOut = std::move(property);
+    }
+  });
+}
+
+struct DeferredPromiseSlots {
+  const jsi::IRuntime *_Nonnull runtime;
+  jsi::Value *_Nonnull resolveOut;
+  jsi::Value *_Nonnull rejectOut;
+  bool captured = false;
+} __attribute__((availability(swift, unavailable)));
+
+inline DeferredPromiseSlots *_Nullable &currentDeferredPromiseSlots() noexcept __attribute__((availability(swift, unavailable))) {
+  static thread_local DeferredPromiseSlots *slots = nullptr;
+  return slots;
+}
+
+/**
+ Creates a reusable native `Promise` executor `HostFunction` wrapped in a `jsi::Value` so callers
+ can pass `&executor` directly to `callAsConstructor` without cloning on each promise creation.
+ When invoked during `createDeferredPromiseTriple`, it stores the engine's `resolve` and `reject`
+ arguments once into the active stack slots for the matching runtime.
+
+ All promises of a runtime share this executor. A `Promise` polyfill that keeps an executor from an
+ earlier `new Promise` and calls it while a later promise is under construction gives the later promise
+ the settle functions of the earlier one. The later promise then never settles from native code. A
+ JavaScript factory with one closure for each promise would avoid that, but costs a closure, a JavaScript
+ call and an array for each promise.
+ */
+inline jsi::Value createDeferredPromiseExecutor(jsi::IRuntime &runtime) {
+  return jsi::Value(jsi::Function::createFromHostFunction(
+    runtime,
+    jsi::PropNameID::forAscii(runtime, "deferredPromiseExecutor", 23),
+    2,
+    [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *_Nullable args, size_t count) -> jsi::Value {
+      if (
+        auto *slots = currentDeferredPromiseSlots();
+        slots != nullptr &&
+        !slots->captured &&
+        slots->runtime == static_cast<const jsi::IRuntime *>(&rt)
+      ) {
+        slots->captured = true;
+        if (args != nullptr) {
+          if (count >= 1) {
+            *slots->resolveOut = jsi::Value(rt, args[0]);
+          }
+          if (count >= 2) {
+            *slots->rejectOut = jsi::Value(rt, args[1]);
+          }
+        }
+      }
+      return jsi::Value::undefined();
+    }
+  ));
+}
+
+/**
+ Calls `new Promise(executor)` using the current global `Promise` constructor and the cached native
+ executor, writing the resulting promise, resolve, and reject values directly into the out-parameters.
+ */
+inline bool createDeferredPromiseTriple(
+  jsi::IRuntime &runtime,
+  const jsi::PropNameID &promiseKey,
+  const jsi::Value &executor,
+  jsi::Value *_Nonnull promiseOut,
+  jsi::Value *_Nonnull resolveOut,
+  jsi::Value *_Nonnull rejectOut
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    jsi::Value promiseCtorVal = runtime.global().getProperty(runtime, promiseKey);
+    if (!promiseCtorVal.isObject()) {
+      throw jsi::JSError(runtime, "Promise constructor is not available");
+    }
+    Borrowed<jsi::Object> ctorObj(promiseCtorVal);
+    if (!ctorObj->isFunction(runtime)) {
+      throw jsi::JSError(runtime, "Promise constructor is not a function");
+    }
+    Borrowed<jsi::Function> ctor(*ctorObj);
+
+    DeferredPromiseSlots slots{&runtime, resolveOut, rejectOut};
+    DeferredPromiseSlots *_Nullable &current = currentDeferredPromiseSlots();
+    DeferredPromiseSlots *_Nullable previous = current;
+    current = &slots;
+    struct ScopeGuard {
+      DeferredPromiseSlots *_Nullable &slot;
+      DeferredPromiseSlots *_Nullable prev;
+      ~ScopeGuard() noexcept {
+        slot = prev;
+      }
+    } guard{current, previous};
+
+    *promiseOut = ctor->callAsConstructor(runtime, &executor, size_t{1});
+    if (!slots.captured) {
+      throw jsi::JSError(
+        runtime,
+        "Could not create a promise that native code can settle: the global Promise constructor did not "
+        "call its executor synchronously. Use the built-in Promise, or a polyfill that calls the executor "
+        "while it constructs the promise."
+      );
+    }
+  });
+}
+
+/**
+ Creates a JS `Error` value with the given UTF-8 message, skipping `jsi::JSError`'s eager `.stack`
+ and `.message` C++ string readback on RN 0.86+. Never throws into Swift.
+ */
+inline jsi::Value createErrorValue(
+  jsi::IRuntime &runtime,
+  const uint8_t *_Nonnull messageUtf8,
+  size_t messageLength
+) noexcept {
+#if EXPO_JSI_HAS_RN_086
+  try {
+    return runtime.createError(jsi::String::createFromUtf8(runtime, messageUtf8, messageLength));
+  } catch (...) {
+    try {
+      return jsi::Value(jsi::String::createFromUtf8(runtime, messageUtf8, messageLength));
+    } catch (...) {
+      return jsi::Value::undefined();
+    }
+  }
+#else
+  try {
+    std::string message = messageLength == 0
+      ? std::string()
+      : std::string(reinterpret_cast<const char *>(messageUtf8), messageLength);
+    return jsi::Value(runtime, jsi::JSError(runtime, std::move(message)).value());
+  } catch (...) {
+    return jsi::Value::undefined();
+  }
+#endif
+}
+
+/**
+ Creates a JS `Error` value with the given UTF-8 message and attaches a string `code` property.
+ Never throws into Swift.
+ */
+inline jsi::Value createErrorValueWithCode(
+  jsi::IRuntime &runtime,
+  const uint8_t *_Nonnull messageUtf8,
+  size_t messageLength,
+  const jsi::PropNameID &codeKey,
+  const uint8_t *_Nonnull codeUtf8,
+  size_t codeLength
+) noexcept {
+  jsi::Value errorValue = createErrorValue(runtime, messageUtf8, messageLength);
+  if (codeLength > 0 && errorValue.isObject()) {
+    try {
+      Borrowed<jsi::Object> errorObject(errorValue);
+      jsi::Value codeValue(jsi::String::createFromUtf8(runtime, codeUtf8, codeLength));
+      errorObject->setProperty(runtime, codeKey, std::move(codeValue));
+    } catch (...) {
+    }
+  }
+  return errorValue;
 }
 
 // MARK: - Memory pressure
@@ -510,6 +947,13 @@ inline void setExternalMemoryPressure(jsi::IRuntime &runtime, const jsi::Object 
  */
 inline jsi::Value valueFromArrayBuffer(jsi::IRuntime &runtime, const jsi::ArrayBuffer &arrayBuffer) {
   return jsi::Value(runtime, arrayBuffer);
+}
+
+/**
+ * Clones an existing `jsi::ArrayBuffer` handle without going through a JS property lookup.
+ */
+inline jsi::ArrayBuffer cloneArrayBuffer(jsi::IRuntime &runtime, const jsi::ArrayBuffer &arrayBuffer) {
+  return jsi::Value(runtime, arrayBuffer).getObject(runtime).getArrayBuffer(runtime);
 }
 
 /**
@@ -556,16 +1000,6 @@ inline jsi::Value createUint8Array(
   uint8_t *_Nullable *_Nonnull data
 ) {
   return expo::CppError::tryCatch(runtime, [&] {
-#if defined(REACT_NATIVE_VERSION_MAJOR) && defined(REACT_NATIVE_VERSION_MINOR) && \
-    (REACT_NATIVE_VERSION_MAJOR > 0 || REACT_NATIVE_VERSION_MINOR >= 86)
-    // Up to 8 KB, an array that the runtime allocates is faster: it needs no native buffer, finalizer or
-    // memory report. The runtime zeroes the memory first, though, and above that size this costs more.
-    if (size <= 8 * 1024) {
-      jsi::Uint8Array array(runtime, size);
-      *data = array.buffer(runtime).data(runtime);
-      return jsi::Value(std::move(array));
-    }
-#endif
     // The memory is reported only after the `Uint8Array` exists. A report can start a young-generation
     // collection at the next allocation, and the buffer that this function holds would survive it and
     // move to the old generation, which a slower collection frees.
@@ -577,6 +1011,27 @@ inline jsi::Value createUint8Array(
     }
     return array;
   });
+}
+
+/**
+ * Fast path for creating a small `Uint8Array` (<= 8 KB) directly via JSI without looking up the
+ * global `Uint8Array` constructor. Only call when `hasNativeTypedArraySupport()` is `true` and
+ * `size <= 8 * 1024`.
+ */
+inline jsi::Value createNativeSmallUint8Array(
+  [[maybe_unused]] jsi::IRuntime &runtime,
+  [[maybe_unused]] size_t size,
+  [[maybe_unused]] uint8_t *_Nullable *_Nonnull data
+) {
+#if EXPO_JSI_HAS_RN_086
+  return expo::CppError::tryCatch(runtime, [&] {
+    jsi::Uint8Array array(runtime, size);
+    *data = array.buffer(runtime).data(runtime);
+    return jsi::Value(std::move(array));
+  });
+#else
+  abortUnsupportedRNVersion(__func__);
+#endif
 }
 
 /**
@@ -654,6 +1109,19 @@ inline void setNativeState(jsi::IRuntime &runtime, const jsi::Object &object, co
 }
 
 /**
+ Sets the native state of the object. Returns `false` when the engine refuses, for example when the object is
+ frozen, a Proxy or a host object. A C++ exception can't cross into Swift, so it's caught here.
+ */
+inline bool trySetNativeState(jsi::IRuntime &runtime, const jsi::Object &object, const expo::NativeStateShared &nativeState) {
+  try {
+    object.setNativeState(runtime, nativeState);
+    return true;
+  } catch (const jsi::JSIException &) {
+    return false;
+  }
+}
+
+/**
  Removes the native state from the object. Returns `false` when the engine refuses, for example when the
  object is frozen. A C++ exception can't cross into Swift, so it's caught here.
  */
@@ -689,9 +1157,9 @@ inline expo::NativeState *_Nullable getExpoNativeState(jsi::IRuntime &runtime, c
 }
 
 /**
- Factory used by the default `JavaScriptNativeState` initializer. Builds a fresh
- `expo::NativeState` with the given context/deallocator and returns it wrapped in
- the `expo::NativeStateShared` typedef so Swift can hold it as a single value.
+ Builds the C++ state of a `JavaScriptNativeState`: a fresh `expo::NativeState` with
+ the given context/deallocator, wrapped in the `expo::NativeStateShared` typedef so
+ Swift can hold it as a single value.
  */
 inline expo::NativeStateShared makeExpoNativeStateShared(expo::NativeState::Context context,
                                                          expo::NativeState::ContextDeallocator deallocator) {
@@ -708,16 +1176,23 @@ inline expo::NativeStateWeak makeNativeStateWeak(const expo::NativeStateShared &
 }
 
 /**
- Moves the heap-allocated `expo::NativeStateShared` at `ptr` into a returned
- by-value `NativeStateShared`, then `delete`s the heap allocation. Pairs with
- `new expo::NativeStateShared(...)` performed by no-interop C++ consumers
- (e.g. `EXSharedObjectUtils.mm`) — using Swift's `UnsafeMutablePointer.deallocate()`
- on a pointer obtained from C++ `new` would be an allocator mismatch.
+ Invokes `jsi::HostObject::set` directly with a caller-owned `const jsi::Value &`, for tests that
+ verify the setter does not move out of or mutate the caller's value.
  */
-inline expo::NativeStateShared consumeNativeStateSharedPtr(expo::NativeStateShared *ptr) {
-  expo::NativeStateShared shared = std::move(*ptr);
-  delete ptr;
-  return shared;
+inline bool invokeHostObjectSetter(jsi::Runtime &runtime, const jsi::Object &object, const jsi::PropNameID &name, const jsi::Value &value) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    object.getHostObject(runtime)->set(runtime, name, value);
+  });
+}
+
+/**
+ Invokes a `jsi::HostFunctionType` directly with a caller-owned `const jsi::Value &` as `this`, for
+ tests that verify the trampoline does not move out of or mutate the caller's value.
+ */
+inline jsi::Value invokeHostFunctionWithThis(jsi::Runtime &runtime, const jsi::Function &function, const jsi::Value &thisValue) {
+  return expo::CppError::tryCatch(runtime, [&] {
+    return function.getHostFunction(runtime)(runtime, thisValue, nullptr, 0);
+  });
 }
 
 } // namespace expo

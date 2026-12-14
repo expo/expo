@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Migrate to the Expo Modules API 2.0. ([#52784](https://github.com/expo/expo/pull/52784) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Add `onFittingSizeChange` to `ClipboardPasteButton`. It reports the size the button needs to show its whole content. `UIPasteControl` draws an empty box when its frame is smaller than its content, which happens with longer translations of "Paste" and with larger text sizes. Use the size as the minimum width and height of the button. ([#54133](https://github.com/expo/expo/pull/54133) by [@linean](https://github.com/linean))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+
 ## 58.0.4
 
 ### Patch Changes

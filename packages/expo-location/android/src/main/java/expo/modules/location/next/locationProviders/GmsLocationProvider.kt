@@ -27,6 +27,8 @@ import expo.modules.location.next.BatchedPositions
 import expo.modules.location.next.LocationTaskConsumer
 import expo.modules.location.next.Position
 import expo.modules.location.next.SETTINGS_REQUEST_CODE
+import expo.modules.location.next.geofencing.GmsGeofencingTaskConsumer
+import expo.modules.location.next.WatchUpdate
 import expo.modules.location.next.toPosition
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -92,11 +94,11 @@ class GmsLocationProvider(
     } ?: ProviderResult.Unavailable
   }
 
-  override fun watchPosition(): ProviderResult<PositionUpdatesSession> {
+  override fun watchPosition(): ProviderResult<PositionUpdatesSource> {
     if (!isServiceAvailable()) {
       return ProviderResult.Unsupported
     }
-    return ProviderResult.Available(GmsPositionUpdatesSession(fusedLocationProvider))
+    return ProviderResult.Available(GmsPositionUpdatesSource(fusedLocationProvider))
   }
 
   override suspend fun enableLocationServices(activity: Activity): ProviderResult<EnableLocationServicesResult> {
@@ -134,30 +136,38 @@ class GmsLocationProvider(
   }
 
   override fun getLocationTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> {
-    if (!isServiceAvailable()) {
-      return ProviderResult.Unavailable
-    }
-    return ProviderResult.Available(GmsLocationTaskConsumer::class.java)
+    return ProviderResult.availableIf(isServiceAvailable(), GmsLocationTaskConsumer::class.java)
   }
 
   override fun getRegisteredTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> {
-    if (!taskManager.taskHasConsumerOfClass(taskName, GmsLocationTaskConsumer::class.java)) {
-      return ProviderResult.Unavailable
-    }
-    return ProviderResult.Available(GmsLocationTaskConsumer::class.java)
+    return taskManager.registeredConsumerClass(taskName, GmsLocationTaskConsumer::class.java)
+  }
+
+  override fun getGeofencingTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> {
+    return ProviderResult.availableIf(isServiceAvailable(), GmsGeofencingTaskConsumer::class.java)
+  }
+
+  override fun getRegisteredGeofencingTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> {
+    return taskManager.registeredConsumerClass(taskName, GmsGeofencingTaskConsumer::class.java)
   }
 }
 
-private class GmsPositionUpdatesSession(
+private class GmsPositionUpdatesSource(
   private val fusedLocationProvider: FusedLocationProviderClient
-) : PositionUpdatesSession {
+) : PositionUpdatesSource {
   @Volatile
   private var callback: LocationCallback? = null
 
+  private fun clearCallback() {
+    callback?.let { fusedLocationProvider.removeLocationUpdates(it) }
+    callback = null
+    available = false
+  }
+
   @SuppressLint("MissingPermission")
   @Synchronized
-  override fun startUpdates(parameters: WatchPositionParameters, onUpdate: (WatchUpdate) -> Unit): Boolean {
-    stopUpdates()
+  override fun startUpdates(parameters: WatchPositionParameters, onUpdate: (WatchUpdate<Position>) -> Unit) {
+    clearCallback()
     val locationRequest = LocationRequest
       .Builder(parameters.priority.toGmsPriority(), parameters.interval.inWholeMilliseconds)
       .setMaxUpdateDelayMillis(parameters.maxUpdateDelay.inWholeMilliseconds)
@@ -169,7 +179,7 @@ private class GmsPositionUpdatesSession(
           return
         }
         locationResult.lastLocation?.let {
-          onUpdate(WatchUpdate.Fix(it.toPosition()))
+          onUpdate(WatchUpdate.Value(it.toPosition()))
           available = true
         }
       }
@@ -194,14 +204,11 @@ private class GmsPositionUpdatesSession(
           }
         }
       }
-    return true
   }
 
   @Synchronized
   override fun stopUpdates() {
-    callback?.let { fusedLocationProvider.removeLocationUpdates(it) }
-    callback = null
-    available = false
+    clearCallback()
   }
 
   @Synchronized

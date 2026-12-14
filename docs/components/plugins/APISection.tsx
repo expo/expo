@@ -30,7 +30,7 @@ import {
 } from '~/components/plugins/api/APISectionUtils';
 import { type ApiSectionData, useApiSectionData } from '~/providers/api-data';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { WithTestRequire } from '~/types/common';
 import { P } from '~/ui/components/Text';
 
@@ -105,6 +105,10 @@ const PROP_EXCEPTIONS = new Set([
   'AppMetricsErrorBoundaryFallbackProps',
   'AppMetricsErrorBoundaryProps',
   'AppMetricsRootProps',
+  'BottomSheetBackdropProps',
+  'BottomSheetBackgroundProps',
+  'BottomSheetFooterProps',
+  'BottomSheetHandleProps',
   'StackHeaderItemSharedProps',
 ]);
 
@@ -425,9 +429,10 @@ const renderAPI = (
       : packageName
         ? [packageName]
         : [];
+    const typeNames = new Set(data.map(entry => entry.name));
 
     return (
-      <APISectionPackageContext.Provider value={packageNames}>
+      <APISectionPackageContext.Provider value={{ packageNames, typeNames }}>
         {hasCategorizedMethods &&
           (hasHeadersMapping
             ? Object.entries(headersMapping).map(([key, header], index) => (

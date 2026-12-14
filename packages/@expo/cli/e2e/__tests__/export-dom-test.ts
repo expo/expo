@@ -1,7 +1,6 @@
 import JsonFile from '@expo/json-file';
 import fs from 'fs/promises';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import path from 'path';
 import { globSync } from 'tinyglobby';
 
@@ -83,6 +82,12 @@ describe('Export DOM Components', () => {
       'utf8'
     );
     const md5DomJsBundle = crypto.createHash('md5').update(domJsBundleContent).digest('hex');
+    const sourceMapUrl = domJsBundleContent.match(/^\/\/# sourceMappingURL=(.*)$/m)?.[1];
+    expect(sourceMapUrl).toMatch(/^[a-f0-9]{32}\.map$/);
+    const domMap = JSON.parse(
+      await fs.readFile(path.join(outputDir, 'www.bundle', sourceMapUrl!), 'utf8')
+    );
+    expect(domMap.debugId).toBe(domJsBundleContent.match(/^\/\/# debugId=(.*)$/m)?.[1]);
     expect(
       domEntry.indexOf(`<script src="./${md5DomJsBundle}.js" defer></script>`)
     ).toBeGreaterThan(-1);
@@ -220,7 +225,7 @@ describe('Export DOM Components', () => {
     );
     const bytecode = await fs.readFile(bundlePath);
     expect(bytecode.subarray(0, 8).toString('hex')).toBe('c61fbc03c103191f');
-    const reference = pathToFileURL(path.join(await fs.realpath(projectRoot), 'DomView.js')).href;
+    const reference = './DomView.js';
     const htmlFilename = `${crypto.createHash('md5').update(reference).digest('hex')}.html`;
     expect(bytecode.includes(Buffer.from(htmlFilename))).toBe(true);
     expect(await fs.readFile(path.join(outputDir, 'www.bundle', htmlFilename), 'utf8')).toContain(
@@ -229,7 +234,7 @@ describe('Export DOM Components', () => {
   });
 
   it.each(['ios', 'android'])('preserves overlapping Hermes strings on %s', async (platform) => {
-    const reference = pathToFileURL(path.join(await fs.realpath(projectRoot), 'DomView.js')).href;
+    const reference = './DomView.js';
     const placeholder = crypto.createHash('md5').update(reference).digest('hex');
     const probe = `dom-overlap-probe-${placeholder.slice(0, 16)}`;
     const appPath = path.join(projectRoot, 'App.js');

@@ -49,8 +49,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("({ a: 'x' })").ref())
-    let decoded = try JavaScriptValue.decodeAny(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("({ a: 'x' })"), at: 0)
+    let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect((decoded as? [String: Any])?["a"] as? String == "x")
   }
 
@@ -92,16 +93,18 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `throws TypeError for a borrowed function`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("(() => {})").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("(() => {})"), at: 0)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      try JavaScriptValue.decodeAny(buffer.unownedValue(at: 0), in: runtime)
+      try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     }
   }
 
   @Test
   func `decodes a borrowed bigint as Int64`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("7n").ref())
-    let decoded = try JavaScriptValue.decodeAny(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("7n"), at: 0)
+    let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded as? Int64 == 7)
   }
 
@@ -113,8 +116,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed Date as Date`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Date(1500)").ref())
-    let decoded = try JavaScriptValue.decodeAny(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Date(1500)"), at: 0)
+    let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded as? Date == Date(timeIntervalSince1970: 1.5))
   }
 
@@ -179,6 +183,23 @@ struct JavaScriptCodableAnyTests {
     #expect(throws: JavaScriptValue.TypeError.self) {
       try JavaScriptValue.decodeAny(runtime.eval("({ view: new DataView(new ArrayBuffer(4)) })"), in: runtime)
     }
+  }
+
+  // Each global is read on its first use, so a runtime without one of them still decodes the other types.
+  @Test
+  func `decodes empty objects, a Set and a Map when a global is missing`() throws {
+    _ = try runtime.eval("delete globalThis.DataView; delete globalThis.WeakSet")
+    let decoded = try JavaScriptValue.decodeAnyDictionary(
+      runtime.eval(
+        "({ plain: {}, bare: Object.create(null), inherited: Object.create({}), set: new Set([1]), map: new Map([['k', 1]]) })"
+      ),
+      in: runtime
+    )
+    #expect((decoded["plain"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["bare"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["inherited"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["set"] as? [Any])?.first as? Double == 1)
+    #expect((decoded["map"] as? [String: Any])?["k"] as? Double == 1)
   }
 
   // An `Error` keeps `message` and `stack` in non-enumerable properties, so only what the caller
@@ -261,8 +282,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed top-level Set as its elements`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Set([1, 'two'])").ref())
-    let decoded = try JavaScriptValue.decodeAnyArray(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Set([1, 'two'])"), at: 0)
+    let decoded = try JavaScriptValue.decodeAnyArray(buffer.borrowedValue(at: 0), in: runtime)
     try #require(decoded.count == 2)
     #expect(decoded[1] as? String == "two")
   }
@@ -276,8 +298,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes an array from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("[1, 2]").ref())
-    let decoded = try JavaScriptValue.decodeAnyArray(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("[1, 2]"), at: 0)
+    let decoded = try JavaScriptValue.decodeAnyArray(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded.compactMap { $0 as? Double } == [1, 2])
   }
 
@@ -317,8 +340,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed top-level Map with string keys as a dictionary`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Map([['a', 1]])").ref())
-    let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Map([['a', 1]])"), at: 0)
+    let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded["a"] as? Double == 1)
   }
 
@@ -340,8 +364,9 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes an object from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("({ k: true })").ref())
-    let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.unownedValue(at: 0), in: runtime)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("({ k: true })"), at: 0)
+    let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded["k"] as? Bool == true)
   }
 

@@ -1,30 +1,42 @@
 import ExpoModulesCore
 import SwiftUI
 
-internal struct DatePickerView: ExpoSwiftUI.View {
-  @ObservedObject var props: DatePickerProps
+@ExpoView<DatePickerProps>
+public struct DatePickerView: View {
   @State private var date = Date()
 
   private var isGraphicalStyle: Bool {
-    props.modifiers?.contains {
-      $0["$type"] as? String == "datePickerStyle" && $0["style"] as? String == "graphical"
+    props.base.modifiers?.modifiers.contains {
+      if case .modifier(let modifier as DatePickerStyleModifier) = $0 {
+        return modifier.style == .graphical
+      }
+      return false
     } ?? false
   }
 
-  var body: some View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
+  @ViewBuilder
+  private var content: some View {
 #if os(tvOS)
     Text("DatePicker is not supported on tvOS")
 #else
     datePicker
       .onChange(of: date) { newDate in
         if props.selection == newDate { return }
-        props.onDateChange(["date": newDate.timeIntervalSince1970 * 1000])
+        props.onDateChange(DatePickerChangeEvent(date: newDate.timeIntervalSince1970 * 1000))
       }
       .onChange(of: props.selection) { newValue in
         date = newValue ?? Date()
       }
       .onAppear {
-        date = props.selection ?? Date()
+        // Set the selection after the first layout, so SwiftUI measures the compact picker with the real date.
+        DispatchQueue.main.async {
+          date = props.selection ?? Date()
+        }
       }
 #endif
   }
@@ -63,7 +75,7 @@ internal struct DatePickerView: ExpoSwiftUI.View {
     )
     // Like SwiftUI's graphical style, the label is not drawn and is only read by VoiceOver.
     if hasChildren, #available(iOS 18.0, *) {
-      picker.accessibilityLabel { _ in Children() }
+      picker.accessibilityLabel { _ in children }
     } else {
       picker
     }
@@ -72,7 +84,7 @@ internal struct DatePickerView: ExpoSwiftUI.View {
 #endif
 
   private var hasChildren: Bool {
-    props.children?.isEmpty == false
+    !children.isEmpty
   }
 
 #if !os(tvOS)
@@ -86,19 +98,19 @@ internal struct DatePickerView: ExpoSwiftUI.View {
     if hasChildren {
       if let start, let end {
         DatePicker(selection: $date, in: start...end, displayedComponents: components) {
-          Children()
+          children
         }
       } else if let start {
         DatePicker(selection: $date, in: start..., displayedComponents: components) {
-          Children()
+          children
         }
       } else if let end {
         DatePicker(selection: $date, in: ...end, displayedComponents: components) {
-          Children()
+          children
         }
       } else {
         DatePicker(selection: $date, displayedComponents: components) {
-          Children()
+          children
         }
       }
     }
@@ -119,9 +131,10 @@ internal struct DatePickerView: ExpoSwiftUI.View {
 #endif
 }
 
-internal struct DateRange: Record {
-  @Field var start: Date?
-  @Field var end: Date?
+@Record
+internal struct DateRange {
+  var start: Date?
+  var end: Date?
 }
 
 internal enum DatePickerComponent: String, Enumerable {
@@ -236,10 +249,16 @@ internal extension [DatePickerComponent] {
 }
 #endif
 
-internal final class DatePickerProps: UIBaseViewProps {
-  @Field var title: String?
-  @Field var selection: Date?
-  @Field var range: DateRange?
-  @Field var displayedComponents: [DatePickerComponent] = [.date]
-  var onDateChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct DatePickerProps {
+  var title: String?
+  var selection: Date?
+  var range: DateRange?
+  var displayedComponents: [DatePickerComponent] = [.date]
+  var onDateChange: (DatePickerChangeEvent) -> Void
+}
+
+@Record
+struct DatePickerChangeEvent {
+  var date: Double = 0
 }

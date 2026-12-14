@@ -62,9 +62,16 @@ runs:
     - name: 📦 Install ccache
       if: runner.os == 'Linux'
       shell: bash
+      env:
+        CCACHE_VERSION: 4.14.1
+        CCACHE_SHA256: 8f684cf82a7acd2f1daddbefcda505c499afe8245cfbfe78f751ce389cd6df52
       run: |
-        sudo apt-get update
-        sudo apt-get install -y ccache
+        archive="$RUNNER_TEMP/ccache.tar.gz"
+        curl -fsSL -o "$archive" "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-linux-x86_64-musl-static.tar.gz"
+        echo "$CCACHE_SHA256  $archive" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/ccache"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/ccache" --strip-components=1
+        echo "$RUNNER_TEMP/ccache" >> "$GITHUB_PATH"
 
     - name: 🔧 Configure ccache for Android
       if: runner.os == 'Linux'

@@ -28,26 +28,52 @@ public:
     IdlePriority = 5,
   };
 
-  using ScheduleTaskCallback = void(^)();
+  /**
+   What `PerformTaskAction` does with a task: runs it, adds a reference to it, or drops a reference.
+   The values are part of the contract with hosts, which pass them as plain `int`s
+   (see `expo::ScheduledTask` in `EXReactSchedulerDispatch.h` of `expo-modules-core`).
+   */
+  enum class TaskAction : int {
+    Run = 0,
+    Retain = 1,
+    Release = 2,
+  };
+
+  /**
+   Performs a `TaskAction` on a task. The runtime passes it to the host with each task.
+   */
+  using PerformTaskAction = void (*)(void *_Nonnull task, int action);
 
   /**
    Trampoline implemented by the host. It resolves `nativeScheduler` (an opaque
-   host-owned handle) to the real react::RuntimeScheduler and calls scheduleTask
-   on it, or drops the task when the scheduler no longer exists. Keeping it as a
-   function pointer keeps React types out of this header.
+   host-owned handle) to the real react::RuntimeScheduler and schedules the task
+   on it, or drops the task when the scheduler no longer exists. Plain function
+   pointers keep React types and Objective-C blocks out of this header: a block
+   costs more to copy and to release than the task.
+
+   The host takes over one reference to `task`. It calls `performAction(task, Release)`
+   once when it no longer needs the task, also when it drops the task without
+   running it, and `performAction(task, Run)` at most once before that. A host that copies
+   the task calls `performAction(task, Retain)` for each copy, and releases each copy.
+
+   The host runs the task on the JavaScript thread of the runtime. It can retain and
+   release the task on any thread. Releasing the last reference can release values
+   that the task captured, and those can call the dispatch function again, so the
+   host must not hold a lock that its dispatch function takes while it releases a task.
    */
-  using ScheduleFn = void (*)(void *nativeScheduler, int priority, ScheduleTaskCallback callback);
+  using DispatchTask =
+      void (*)(void *nativeScheduler, int priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction);
 
 private:
   void *const nativeScheduler{nullptr};
-  const ScheduleFn scheduleFn{nullptr};
+  const DispatchTask dispatchTask{nullptr};
 
   std::atomic<int> refCount{1};
 
   std::atomic<bool> runtimeAlive{true};
 
-  RuntimeScheduler(void *scheduler, ScheduleFn fn) noexcept
-      : nativeScheduler(scheduler), scheduleFn(fn) {}
+  RuntimeScheduler(void *scheduler, DispatchTask fn) noexcept
+      : nativeScheduler(scheduler), dispatchTask(fn) {}
 
   RuntimeScheduler() noexcept {}
 
@@ -62,7 +88,7 @@ public:
    `scheduleTask` dispatches through `fn`, which the host implements against
    the real react::RuntimeScheduler.
    */
-  static RuntimeScheduler *create(void *scheduler, ScheduleFn fn) noexcept SWIFT_RETURNS_RETAINED {
+  static RuntimeScheduler *create(void *scheduler, DispatchTask fn) noexcept SWIFT_RETURNS_RETAINED {
     return new RuntimeScheduler(scheduler, fn);
   }
 
@@ -82,15 +108,16 @@ public:
    When false, tasks run synchronously and callers should avoid dispatching to background queues.
    */
   bool supportsAsyncScheduling() const noexcept {
-    return scheduleFn != nullptr;
+    return dispatchTask != nullptr;
   }
 
-  void scheduleTask(Priority priority, ScheduleTaskCallback callback) noexcept {
-    if (scheduleFn != nullptr) {
-      scheduleFn(nativeScheduler, static_cast<int>(priority), callback);
-    } else {
-      callback();
-    }
+  /**
+   Hands `task` to the host, which takes over one reference to it (see `DispatchTask`). Call it
+   only when `supportsAsyncScheduling()` is `true`: without a host scheduler, the caller runs the
+   work itself.
+   */
+  void scheduleTask(Priority priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction) noexcept {
+    dispatchTask(nativeScheduler, static_cast<int>(priority), task, performAction);
   }
 
   /**
@@ -103,7 +130,7 @@ public:
   }
 
   /**
-   Marks the runtime as gone. Called from the runtime's `deinit`.
+   Marks the runtime as gone. Called from the runtime's `deinit` and from the teardown sweep.
    */
   void markRuntimeGone() noexcept {
     runtimeAlive.store(false, std::memory_order_release);

@@ -1,5 +1,7 @@
 //  Copyright © 2019 650 Industries. All rights reserved.
 
+import Foundation
+
 // swiftlint:disable identifier_name
 // swiftlint:disable line_length
 

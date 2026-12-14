@@ -180,6 +180,37 @@ describe(updateModulesAppDelegateSwift, () => {
     expect(nextContents).toEqual(expectContents);
   });
 
+  it('preserves a trailing semicolon and comment when migrating the older factory layout', () => {
+    const read = (file: string) => fs.readFileSync(path.join(fixturesPath, file), 'utf8');
+    const source = read('AppDelegate-rn083.swift').replace(
+      'return true',
+      'return true; // startup complete'
+    );
+    const expected = read('AppDelegate-rn083-updated.swift').replace(
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions)',
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions); // startup complete'
+    );
+    expect(updateModulesAppDelegateSwift(source, '57.0.0')).toBe(expected);
+  });
+
+  it.each([
+    ['UIApplication,', 'UIApplication /* launch application */,'],
+    ['return true', 'let settingsJSON = "}"\n    return true'],
+    ['return true', 'if window != nil { return true }\n    return false'],
+    ['class ReactNativeDelegate:', 'class ReactNativeDelegate: /* factory delegate */'],
+  ])('migrates the older factory layout with %s customized', (original, customized) => {
+    const read = (file: string) => fs.readFileSync(path.join(fixturesPath, file), 'utf8');
+    const source = read('AppDelegate-rn083.swift').replace(original, customized);
+    const launchCall =
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions)';
+    const expected = read('AppDelegate-rn083-updated.swift').replace(
+      original.replace('return true', launchCall),
+      customized.replace('return true', launchCall)
+    );
+
+    expect(updateModulesAppDelegateSwift(source, '57.0.0')).toBe(expected);
+  });
+
   it('should migrate from RN 0.77 AppDelegate.swift', async () => {
     const rawContents = await fs.promises.readFile(
       path.join(fixturesPath, 'AppDelegate-rn077.swift'),

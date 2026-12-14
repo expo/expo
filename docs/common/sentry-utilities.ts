@@ -1,3 +1,4 @@
+import { isLocalStorageAvailable } from '@expo/styleguide';
 import { ErrorEvent } from '@sentry/react';
 /*
  * Error logging filtering - prevent users from submitting errors we do not care about,
@@ -61,24 +62,6 @@ export function preprocessSentryError(event: ErrorEvent) {
   }
 
   return event;
-}
-
-// https://gist.github.com/paulirish/5558557
-export function isLocalStorageAvailable(): boolean {
-  try {
-    if (!window.localStorage || localStorage === null || typeof localStorage === 'undefined') {
-      return false;
-    }
-
-    localStorage.setItem('localStorage:test', 'value');
-    if (localStorage.getItem('localStorage:test') !== 'value') {
-      return false;
-    }
-    localStorage.removeItem('localStorage:test');
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // https://github.com/getsentry/sentry-javascript/issues/435

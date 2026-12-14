@@ -1,0 +1,4 @@
+{
+  "environment": "observe-tester-e2e",
+  "marker": "observe-e2e.marker"
+}

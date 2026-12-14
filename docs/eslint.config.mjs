@@ -1,3 +1,4 @@
+import { fixupConfigRules } from '@eslint/compat';
 import universeNodeConfig from 'eslint-config-universe/flat/node.js';
 import universeTypescriptAnalysisConfig from 'eslint-config-universe/flat/shared/typescript-analysis.js';
 import universeWebConfig from 'eslint-config-universe/flat/web.js';
@@ -11,8 +12,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 const ACTIVE_RULES = {
   'no-return-await': 'off',
   'lodash/import-scope': [2, 'method'],
-  'unicorn/better-regex': 'error',
-  'unicorn/prevent-abbreviations': [
+  'unicorn/name-replacements': [
     'error',
     {
       extendDefaultReplacements: false,
@@ -49,7 +49,7 @@ const MIGRATED_RULES_MANUAL = {
   'import/no-named-as-default-member': 'off',
 };
 
-export default defineConfig([
+const config = defineConfig([
   globalIgnores([
     '**/.cache',
     '**/.next/',
@@ -197,6 +197,8 @@ export default defineConfig([
     },
     rules: {
       ...mdx.flat.rules,
+      'import/first': 'off',
+      'react/jsx-curly-brace-presence': 'off',
       'import/no-unresolved': 'error',
       'no-unused-vars': ['error', { vars: 'all', args: 'none', ignoreRestSiblings: true }],
       'no-unused-expressions': 'off',
@@ -206,3 +208,5 @@ export default defineConfig([
     },
   },
 ]);
+
+export default fixupConfigRules(config);

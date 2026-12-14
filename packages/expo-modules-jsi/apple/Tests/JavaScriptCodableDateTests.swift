@@ -48,7 +48,7 @@ struct JavaScriptCodableDateTests {
     // through the default that copies the borrowed value into an owning one and forwards.
     let value = try runtime.eval("new Date(5000)")
     let buffer = JavaScriptValuesBuffer.copying(in: runtime, values: [JavaScriptValue.Ref(value)])
-    let decoded = try Date.decode(buffer.unownedValue(at: 0), in: runtime)
+    let decoded = try Date.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded.timeIntervalSince1970 == 5.0)
   }
 

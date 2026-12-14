@@ -42,7 +42,7 @@ it.each(['server', 'static'] as const)(
     const options = {
       route: { file: './post.tsx', page: '/post' },
       assets: { css: [], js: scripts },
-      loader: { key: '/post', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -86,7 +86,7 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -102,13 +102,42 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     expect(globals.__EXPO_ROUTER_LOADER_DATA__).toEqual({ [expectedKey]: loaderData });
   });
 
+  it.each([
+    ['non-ASCII', 'caf%C3%A9', '/caf%C3%A9/index'],
+    ['space', 'a%20b', '/a%20b/index'],
+    ['slash', 'a%2Fb', '/a%2Fb/index'],
+  ])(
+    'renders and stores loader data for a percent-encoded %s in the path',
+    async (_name, locale, expectedKey) => {
+      const location = new URL(`http://localhost/${locale}`);
+      const loaderData = { message: 'LOADER DATA RENDERED' };
+      const options = {
+        route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
+        params: { locale },
+        loader: { data: loaderData },
+      };
+      const content =
+        output === 'static'
+          ? await getStreamingContent(location, { ...options, output: 'static' })
+          : await new Response(await getStreamingContent(location, options)).text();
+      const html = parse(content);
+
+      expect(html.querySelector('#root')?.textContent).toContain(loaderData.message);
+      const bootstrap = html.querySelector('script:not([src])');
+      expect(bootstrap).not.toBeNull();
+      const globals: Record<string, unknown> = {};
+      runInNewContext(bootstrap!.textContent, globals);
+      expect(globals.__EXPO_ROUTER_LOADER_DATA__).toEqual({ [expectedKey]: loaderData });
+    }
+  );
+
   it('omits the query separator when only a route parameter is in the query', async () => {
     const location = new URL('http://localhost/en?locale=fr');
     const loaderData = { message: 'LOADER DATA RENDERED' };
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -215,6 +244,74 @@ it('returns the live shell while Suspense is still pending', async () => {
     deferred.resolve('Finished live content');
     while (!(await reader.read()).done) {}
     reader.releaseLock();
+  }
+});
+
+it('waits for complete HTML for crawlers', async () => {
+  const deferred = createDeferred<string>();
+  function Content() {
+    return <p>{use(deferred.promise)}</p>;
+  }
+  mockRenderContent.mockReturnValue(
+    <Suspense fallback={<p>Loading live content</p>}>
+      <Content />
+    </Suspense>
+  );
+  const location = new URL('http://localhost/suspense');
+  let returned = false;
+  const result = getStreamingContent(location, {
+    request: new Request(location, { headers: { 'User-Agent': 'Twitterbot/1.0' } }),
+    route: { file: './suspense.tsx', page: '/suspense' },
+  }).then((stream) => {
+    returned = true;
+    return stream;
+  });
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(returned).toBe(false);
+
+    deferred.resolve('Finished live content');
+    const content = await new Response(await result).text();
+    expect(parse(content).querySelector('#root p')?.textContent).toBe('Finished live content');
+    expect(content).not.toContain('Loading live content');
+    expect(content).not.toContain('<template');
+  } finally {
+    deferred.resolve('Finished live content');
+  }
+});
+
+it('stops waiting for crawler content when the request is aborted', async () => {
+  const deferred = createDeferred<string>();
+  function Content() {
+    return <p>{use(deferred.promise)}</p>;
+  }
+  mockRenderContent.mockReturnValue(
+    <Suspense fallback={<p>Loading live content</p>}>
+      <Content />
+    </Suspense>
+  );
+  const controller = new AbortController();
+  const location = new URL('http://localhost/suspense');
+  let returned = false;
+  const result = getStreamingContent(location, {
+    request: new Request(location, {
+      headers: { 'User-Agent': 'Twitterbot/1.0' },
+      signal: controller.signal,
+    }),
+    route: { file: './suspense.tsx', page: '/suspense' },
+  }).then((stream) => {
+    returned = true;
+    return stream;
+  });
+  try {
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(returned).toBe(false);
+
+    controller.abort();
+    const content = await new Response(await result).text();
+    expect(parse(content).querySelector('#root p')?.textContent).toBe('Loading live content');
+  } finally {
+    deferred.resolve('Finished live content');
   }
 });
 

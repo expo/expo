@@ -6,16 +6,22 @@ import { LazyVStack } from '../../LazyVStack';
 
 const mockForEach = jest.fn();
 
-jest.mock('expo', () => ({
-  requireNativeView: (_module: string, name: string) => {
-    const { createElement } = require('react');
-    const { View } = require('react-native');
-    return (props: any) => {
-      if (name === 'DataListForEachView') mockForEach(props);
-      return createElement(View, props);
-    };
-  },
-}));
+jest.mock('expo', () => {
+  const { createElement } = require('react');
+  const { View } = require('react-native');
+  return {
+    requireOptionalNative: () =>
+      new Proxy(
+        {},
+        {
+          get: (_target, name: string) => (props: any) => {
+            if (name === 'DataListForEachView') mockForEach(props);
+            return createElement(View, props);
+          },
+        }
+      ),
+  };
+});
 
 const data = Array.from({ length: 10_000 }, (_, index) => ({ id: `item-${index}` }));
 const keyExtractor = (item: { id: string }) => item.id;

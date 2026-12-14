@@ -18,8 +18,8 @@ struct JavaScriptUndefinedTests {
   func `decodes from an owning and a borrowed undefined`() throws {
     let value = try runtime.eval("undefined")
     _ = try JavaScriptUndefined.decode(value, in: runtime)
-    _ = try value.withUnownedValue(in: runtime) { unownedValue in
-      return try JavaScriptUndefined.decode(unownedValue, in: runtime)
+    _ = try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try JavaScriptUndefined.decode(borrowedValue, in: runtime)
     }
   }
 }

@@ -13,7 +13,12 @@ import {
 import { useColorSchemeChangesIfNeeded } from './global-state/utils';
 // Direct import to prevent a require cycle
 import { useCurrentRouteInfo } from './hooks/useCurrentRouteInfo';
-import { isRouteGuarded, useGuardRedirect, type GuardedRedirects } from './layouts/GuardContext';
+import {
+  isRouteBlocked,
+  isRouteGuarded,
+  useResolvedGuard,
+  type GuardedRedirects,
+} from './layouts/GuardContext';
 import { Redirect } from './link/Redirect';
 import { ZoomTransitionEnabler } from './link/zoom/ZoomTransitionEnabler';
 import { ZoomTransitionTargetContextProvider } from './link/zoom/zoom-transition-context-providers';
@@ -189,15 +194,21 @@ export function useSortedScreens<
   const sorted = children.length
     ? getSortedChildren(children, order, getValidInitialRouteName(node))
     : [];
-  return React.useMemo(() => {
-    const screensWithGuarded = sorted.map((value) => {
-      const route = value.route.route;
-      return { ...value, isGuarded: isRouteGuarded(route, guardedRedirects) };
-    });
-    return screensWithGuarded.map((value) => {
-      return routeToScreen(value.route, value.props, value.isGuarded, value.routeSource);
-    });
-  }, [sorted, guardedRedirects]);
+  return React.useMemo(
+    () =>
+      sorted
+        // A blocked route is not declared, so the navigator removes it in the same render.
+        .filter((value) => !isRouteBlocked(value.route.route, guardedRedirects, node))
+        .map((value) =>
+          routeToScreen(
+            value.route,
+            value.props,
+            isRouteGuarded(value.route.route, guardedRedirects),
+            value.routeSource
+          )
+        ),
+    [sorted, guardedRedirects, node]
+  );
 }
 
 function fromImport(
@@ -314,8 +325,8 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     const routeInfo = useCurrentRouteInfo();
     const InheritedSuspenseFallback = use(SuspenseFallbackContext);
     const ScreenErrorBoundary = use(ScreenErrorBoundaryContext);
-    const redirectHref = useGuardRedirect(value.route);
-    const isGuarded = redirectHref !== undefined;
+    const guard = useResolvedGuard({ routeName: value.route });
+    const isGuarded = guard !== undefined;
     const isRouteType = value.type === 'route';
     const resolvedLoaderPath = useMemo(() => {
       if (!isRouteType || isGuarded) {
@@ -353,13 +364,10 @@ export function getQualifiedRouteComponent(value: RouteNode) {
 
     const hasRouteKey = !!route?.key;
 
-    if (isGuarded) {
-      // A `null` href means guarded with no destination to redirect to (every
-      // candidate is also guarded): render nothing but keep the screen registered
-      // so the navigator and its state stay mounted.
+    if (guard) {
       return (
         <Route node={value} params={route?.params}>
-          {redirectHref != null ? <Redirect href={redirectHref} /> : <AllRoutesProtectedWarning />}
+          <Redirect href={guard.href} />
         </Route>
       );
     }
@@ -466,19 +474,6 @@ function createFailedScreen(error: unknown, reset: () => void) {
   };
 }
 
-// A separate component, so reading focus does not rerender the screen on focus changes.
-function AllRoutesProtectedWarning() {
-  const isFocused = useIsFocused();
-  useEffect(() => {
-    if (__DEV__ && isFocused) {
-      console.warn(
-        'All routes in this navigator are protected. Ensure at least one route is accessible.'
-      );
-    }
-  }, [isFocused]);
-  return null;
-}
-
 function AnalyticsListeners({
   navigation,
   screenId,
@@ -513,19 +508,20 @@ function AnalyticsListeners({
     }
   }, []);
 
-  useEffect(() => {
+  const emitPageRemoved = React.useEffectEvent(() => {
     if (routeInfo) {
-      return () => {
-        mark('expo-router:page-removed', {
-          pathname: routeInfo.pathname,
-          params: routeInfo.params,
-          segments: routeInfo.segments,
-          screenId,
-        });
-      };
+      mark('expo-router:page-removed', {
+        pathname: routeInfo.pathname,
+        params: routeInfo.params,
+        segments: routeInfo.segments,
+        screenId,
+      });
     }
-    return () => {};
-  }, [routeInfo?.params, routeInfo?.pathname, routeInfo?.segments, screenId]);
+  });
+
+  useEffect(() => {
+    return () => emitPageRemoved();
+  }, []);
 
   // Emit `pageFocused` from an effect — not during render — so it fires after the
   // focused screen's content has committed. `hasBlurredRef` deduplicates across both paths.

@@ -12,6 +12,8 @@ import MetroHMRClient from '@expo/metro/metro-runtime/modules/HMRClient';
 import prettyFormat, { plugins } from 'pretty-format';
 
 import type { MarshalledProps } from '../dom/dom-entry';
+import { getBundleOrigin } from '../utils/getBundleOrigin';
+import getDevServer from '../utils/getDevServer';
 import {
   getConnectionError,
   getFullBundlerUrl,
@@ -19,6 +21,7 @@ import {
   hideLoading,
   reload,
   resetErrorOverlay,
+  showDisconnectedBanner,
   showLoading,
 } from './hmrUtils';
 
@@ -101,6 +104,9 @@ const HMRClient = {
 
   registerBundle(requestUrl: string) {
     assert(hmrClient, 'Expected HMRClient.setup() call at startup.');
+    if (!isDevServerBundle(requestUrl)) {
+      return;
+    }
     pendingEntryPoints.push(requestUrl);
     registerBundleEntryPoints(hmrClient);
   },
@@ -241,7 +247,6 @@ const HMRClient = {
     client.on('error', (data) => this._onMetroError(data));
 
     client.on('close', (closeEvent?: { code: number; reason: string }) => {
-      hideLoading();
       const reason = closeEvent?.reason;
       const code = closeEvent?.code || 1000;
       // https://www.rfc-editor.org/rfc/rfc6455.html#section-7.4.1
@@ -307,11 +312,13 @@ function setHMRUnavailableReason(reason: string) {
     return;
   }
   hmrUnavailableReason = reason;
+  hideLoading();
 
   // We only want to show a warning if Fast Refresh is on *and* if we ever
   // previously managed to connect successfully. We don't want to show
   // the warning to native engineers who use cached bundles without Metro.
   if (hmrClient.isEnabled() && didConnect) {
+    showDisconnectedBanner();
     // NOTE(@kitten): The timeout works around a Firefox quirk
     // In Firefox, unlike in Chrome, WebSockets fire a `close` event when a tab refreshes/navigates/closes, since this closes the WebSocket
     // However, there's no good way to detect that this is happening or that the client initiated the `close` event
@@ -320,6 +327,14 @@ function setHMRUnavailableReason(reason: string) {
       console.warn(reason);
     }, 500);
   }
+}
+
+// Metro resolves each entry point in its own project and fails on a bundle from another server.
+// Compare with the bundle origin and not with the `setup()` host: Android adds the default port there.
+function isDevServerBundle(requestUrl: string): boolean {
+  const requestOrigin = getBundleOrigin(requestUrl);
+  const serverOrigin = getBundleOrigin(getDevServer().url);
+  return requestOrigin === null || serverOrigin === null || requestOrigin === serverOrigin;
 }
 
 function registerBundleEntryPoints(client: MetroHMRClient | null) {

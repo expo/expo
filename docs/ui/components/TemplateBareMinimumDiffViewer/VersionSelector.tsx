@@ -1,7 +1,7 @@
 import { Beaker02Icon } from '@expo/styleguide-icons/outline/Beaker02Icon';
 
 import { versionToText } from '~/common/utilities';
-import packageJson from '~/package.json';
+import packageJson from '~/package.json' with { type: 'json' };
 import { Select } from '~/ui/components/Select';
 
 export type VersionSelectorProps = {

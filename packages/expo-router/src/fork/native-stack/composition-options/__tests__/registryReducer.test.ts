@@ -150,6 +150,63 @@ describe('registryReducer', () => {
     });
   });
 
+  describe('prune action', () => {
+    it('removes route keys missing from the given set', () => {
+      const kept = { title: 'Kept' };
+      const state: CompositionRegistry = {
+        'route-1': [kept],
+        'route-2': [{ title: 'Removed' }],
+      };
+
+      const result = registryReducer(state, {
+        type: 'prune',
+        routeKeys: new Set(['route-1']),
+      });
+
+      expect(result).not.toBe(state);
+      expect(result).toEqual({ 'route-1': [kept] });
+      expect(result['route-1']).toBe(state['route-1']);
+    });
+
+    it('removes every route key for an empty set', () => {
+      const state: CompositionRegistry = {
+        'route-1': [{ title: 'First' }],
+        'route-2': [{ title: 'Second' }],
+      };
+
+      const result = registryReducer(state, {
+        type: 'prune',
+        routeKeys: new Set(),
+      });
+
+      expect(result).toEqual({});
+    });
+
+    it('returns same state reference when every route key is in the set', () => {
+      const state: CompositionRegistry = {
+        'route-1': [{ title: 'First' }],
+      };
+
+      const result = registryReducer(state, {
+        type: 'prune',
+        routeKeys: new Set(['route-1', 'route-2']),
+      });
+
+      expect(result).toBe(state);
+    });
+
+    it('returns same state reference for an empty registry', () => {
+      const state: CompositionRegistry = {};
+
+      const result = registryReducer(state, {
+        type: 'prune',
+        routeKeys: new Set(['route-1']),
+      });
+
+      expect(result).toBe(state);
+    });
+  });
+
   describe('unknown action', () => {
     it('returns same state reference for unknown action type', () => {
       const state: CompositionRegistry = {

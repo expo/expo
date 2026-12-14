@@ -1,8 +1,8 @@
 import { requireNativeView } from 'expo';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type Alignment, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface MaskProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -22,14 +22,5 @@ function MaskContent(props: { children: React.ReactNode }) {
 Mask.Content = MaskContent;
 
 export function Mask(props: MaskProps) {
-  const { modifiers, children, ...restProps } = props;
-
-  return (
-    <MaskNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {children}
-    </MaskNativeView>
-  );
+  return <MaskNativeView {...withModifiers(props)} />;
 }

@@ -1,5 +1,40 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- `File.slice()` is now lazy. It returns a `FileSlice` that reads only the requested byte range when you consume it, instead of reading the whole file into memory. ([#46848](https://github.com/expo/expo/pull/46848) by [@barthap](https://github.com/barthap))
+- Add `DownloadTask.response` on Android and iOS to read HTTP status and response headers after a download settles, including HTTP failures. ([#51908](https://github.com/expo/expo/pull/51908) by [@savv](https://github.com/savv))
+
+### Patch Changes
+
+- [Android] Fix `File.copy` producing an empty file when the source `content://` file is served through a pipe. ([#53385](https://github.com/expo/expo/pull/53385) by [@Titozzz](https://github.com/Titozzz))
+- [Android] Remove the `commons-io` and `commons-codec` dependencies. On Android 7, `copyAsync` now throws an error when the source and the destination are the same file, instead of deleting the file. ([#53043](https://github.com/expo/expo/pull/53043) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix `File.upload` failing with "expected N bytes but received M" for `content://` files whose provider reports a wrong size. ([#53384](https://github.com/expo/expo/pull/53384) by [@Titozzz](https://github.com/Titozzz))
+- [Android] Fix manifest merger warning caused by an unused `tools:replace` attribute. ([#47558](https://github.com/expo/expo/pull/47558) by [@Wenszel](https://github.com/Wenszel))
+- [Android] Remove the unused `okhttp-urlconnection` API dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Use quoted imports between the public Objective-C headers, so that `@import ExpoFileSystem` works with a precompiled `ExpoFileSystem.xcframework`. ([#54492](https://github.com/expo/expo/pull/54492) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a crash on the first transfer that uses a background session: `UploadTask`, `File.upload()` and the legacy `downloadAsync`, `uploadAsync`, `createUploadTask` and `createDownloadResumable`. ([#54441](https://github.com/expo/expo/pull/54441) by [@apptekstudios](https://github.com/apptekstudios))
+- Fix Mac Catalyst builds failing with `Type 'QLPreviewController' has no member 'canPreview'`. ([#52359](https://github.com/expo/expo/pull/52359) by [@theeket](https://github.com/theeket))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#53266](https://github.com/expo/expo/pull/53266) by [@chrfalch](https://github.com/chrfalch))
+- Fixed downloads, copies and moves into a directory allowing incorrect file names. ([#55068](https://github.com/expo/expo/pull/55068) by [@barthap](https://github.com/barthap))
+- [iOS] Download failures now include the error's domain and code, for example `[NSURLErrorDomain:-1001]`, so they can be told apart whatever the device language. ([#50472](https://github.com/expo/expo/pull/50472) by [@isaacrowntree](https://github.com/isaacrowntree))
+- [iOS] Fix the app never calling the system completion handler of `handleEventsForBackgroundURLSession`, for `expo-file-system` background downloads and for background sessions of other modules. ([#53454](https://github.com/expo/expo/pull/53454) by [@zocario](https://github.com/zocario))
+- [iOS] Fix a crash when a `DownloadTask` or `UploadTask` is cancelled or garbage-collected at the moment its request completes. ([#50106](https://github.com/expo/expo/pull/50106) by [@isaacrowntree](https://github.com/isaacrowntree))
+- [iOS] Fixed a crash when uploading a file that doesn't exist with a background session. `File.upload()`, `UploadTask.uploadAsync()` and the legacy `createUploadTask()` now reject instead, also for a foreground session, which used to send an empty body. ([#54775](https://github.com/expo/expo/pull/54775) by [@barthap](https://github.com/barthap))
+- [Android] Fix `copy()` and `move()` with `overwrite: true` deleting the source when the destination is a SAF (`content://`) document that is the source or contains it. These calls now throw instead. ([#53675](https://github.com/expo/expo/pull/53675) by [@barthap](https://github.com/barthap))
+- Fix `copy()` and `move()` with `overwrite: true` deleting the source when the destination resolves to the source or to a directory that contains it. These calls now throw instead. ([#53665](https://github.com/expo/expo/pull/53665) by [@barthap](https://github.com/barthap))
+- Fix `new File()`, `new Directory()` and `Paths.document` throwing `this.validatePath is not a function` on web. They now log the "not supported on web" warning like the rest of the web module, so a file created at the top of a root layout no longer breaks `expo export` or the eager bundle of an iOS or Android build when `web.output` is `server` or `static`. ([#54726](https://github.com/expo/expo/pull/54726) by [@izbari](https://github.com/izbari))
+- [iOS] Fix upload task and download task progress sending `bytesSent`, `bytesWritten` and `totalBytes` as `bigint` instead of `number`. ([#53917](https://github.com/expo/expo/pull/53917) by [@tareksabry1337](https://github.com/tareksabry1337))
+
 ## 58.0.11
 
 ### Patch Changes

@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [iOS] Ship an `EXUpdatesInterfaceHeaders.xcframework` with the iOS prebuilds. A module built from its checked-in Package.swift can depend on the `EXUpdatesInterfaceHeaders` product to compile against `EXUpdatesInterface`. ([#54366](https://github.com/expo/expo/pull/54366) by [@chrfalch](https://github.com/chrfalch))
+- Add `UpdatesErrorCode` and `UpdatesLogMessage`, the error codes and the keys of the warnings and errors that `expo-updates` logs. Each key has a message template and an error code. ([#52902](https://github.com/expo/expo/pull/52902) by [@douglowder](https://github.com/douglowder))
+
+### Patch Changes
+
+- [iOS] Publish the precompiled XCFrameworks, including the headers XCFramework, in the npm package. An app installed from npm and built with Swift Package Manager links them when a module compiles against their headers. ([#55010](https://github.com/expo/expo/pull/55010) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Add `UpdatesLogEntryListenerRegistry`, which delivers `expo-updates` log entries at the warning level or higher to listeners in the same process as they are logged. ([#51883](https://github.com/expo/expo/pull/51883) by [@douglowder](https://github.com/douglowder))
+
 ## 58.0.1
 
 ### Patch Changes

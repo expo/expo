@@ -31,7 +31,15 @@ export async function resolveOptionsAsync(
     projectRoot,
     { configuration },
     xcodeProject
-  );
+  ).catch((error) => {
+    if (error.message === 'Could not find any signable targets in project.pbxproj') {
+      throw new CommandError(
+        'IOS_MALFORMED',
+        'The ios project has no app target. You can regenerate it with `npx expo prebuild`'
+      );
+    }
+    throw error;
+  });
   const osType: OSType = isOSType(schemeOsType) ? (schemeOsType as OSType) : 'iOS';
   if (osType !== 'iOS') {
     throw new CommandError(

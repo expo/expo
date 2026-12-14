@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Invalid arguments to the native font functions now fail with different errors. A wrong number of arguments fails with `ERR_ARGUMENTS_RANGE_MISMATCH` instead of `ERR_INVALID_ARGS_NUMBER`. A value that can't be converted to a URL or a color, such as the `localUri` of `loadAsync` or the `color` option of `renderToImageAsync`, fails with `ERR_CONVERTING_FAILED` instead of `ERR_ARGUMENT_CAST`. Any other argument of the wrong type fails with a `TypeError` instead of `ERR_ARGUMENT_CAST`. On macOS, `renderToImageAsync` is now defined and rejects with `ERR_RENDER_TO_IMAGE_UNAVAILABLE`. ([#53077](https://github.com/expo/expo/pull/53077) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53077](https://github.com/expo/expo/pull/53077) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Migrate to the Expo Modules API 2.0. ([#52776](https://github.com/expo/expo/pull/52776) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.10
 
 ### Patch Changes

@@ -17,7 +17,7 @@ class FallbackLocationProvider(val locationProviders: List<LocationProvider>) : 
     return firstAvailable { it.enableLocationServices(activity) }
   }
 
-  override fun watchPosition(): ProviderResult<PositionUpdatesSession> {
+  override fun watchPosition(): ProviderResult<PositionUpdatesSource> {
     return firstAvailable { it.watchPosition() }
   }
 
@@ -27,6 +27,14 @@ class FallbackLocationProvider(val locationProviders: List<LocationProvider>) : 
 
   override fun getRegisteredTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> {
     return firstAvailable { it.getRegisteredTaskConsumerClass(taskManager, taskName) }
+  }
+
+  override fun getGeofencingTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> {
+    return firstAvailable { it.getGeofencingTaskConsumerClass() }
+  }
+
+  override fun getRegisteredGeofencingTaskConsumerClass(taskManager: TaskManagerInterface, taskName: String): ProviderResult<Class<out TaskConsumer>> {
+    return firstAvailable { it.getRegisteredGeofencingTaskConsumerClass(taskManager, taskName) }
   }
 
   private inline fun <T> firstAvailable(providerOperation: (LocationProvider) -> ProviderResult<T>): ProviderResult<T> {

@@ -1,5 +1,33 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Internal] Port `FileMap.addRoot()` and `getRoots()` from upstream Metro, which Metro 0.88 calls. ([#54148](https://github.com/expo/expo/pull/54148) by [@robhogan](https://github.com/robhogan))
+- Add the `additionalFiles` option, which crawls and watches files by path whatever their extension. ([#55140](https://github.com/expo/expo/pull/55140) by [@robhogan](https://github.com/robhogan))
+- Fix dependency resolution for packages symlinked to an external store when an ancestor of the app is a watched workspace package. ([#50078](https://github.com/expo/expo/pull/50078) by [@jeromenagle537](https://github.com/jeromenagle537))
+- Fix resolving a package's `exports` subpaths when the package is linked through a symlink to another symlink, as with Bun's isolated linker and `globalStore = true`, which failed with "Unable to resolve" after warnings of an invalid `package.json` configuration. ([#55165](https://github.com/expo/expo/pull/55165) by [@robhogan](https://github.com/robhogan))
+- Fix `Failed to collapse` on a path through a symlink out of the project root, into a directory whose name ends in `.`. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Fix symlinks repointed while Metro isn't running (for example by `pnpm install`) resolving to their previous target. Symlinks are now stat'd and read when the file map is built, as in upstream Metro. ([#53732](https://github.com/expo/expo/pull/53732) by [@robhogan](https://github.com/robhogan))
+- Crawl dotfiles such as `.env` that have a listed extension, and match multi-part extensions such as `d.ts` in Watchman crawls. ([#54460](https://github.com/expo/expo/pull/54460) by [@robhogan](https://github.com/robhogan))
+- Port `FallbackWatcher`, the default watcher on Linux and Windows, from upstream Metro. It starts without a stat per file or a 1s delay on Windows, closes every watch under a deleted directory, and has the file map recrawl a directory when Windows doesn't name what changed. ([#53805](https://github.com/expo/expo/pull/53805) by [@robhogan](https://github.com/robhogan))
+- Find the closest `package.json` correctly through symlinks to ancestors of the project root. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Without Watchman, files are now stat'd only once Metro derives data from them, and a start stats only those files. This fixes plugin data (e.g. dependencies) that could go stale when a file was edited while Metro wasn't running, and recrawls that could miss changes to files that had not been stat'd yet. ([#54047](https://github.com/expo/expo/pull/54047) by [@robhogan](https://github.com/robhogan))
+- `require.context` on a directory above the project root follows symlinks inside the project root, and lists each level correctly from two or more levels up. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- With the on-demand filesystem, find the closest `package.json` above the project root even when nothing else above the project root has been looked up. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- With the on-demand filesystem, `require.context` through a symlink to a directory outside the watched roots lists its files, including through relative symlinks inside it. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Find the closest `package.json` to a missing path inside `node_modules` as Node.js does. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Resolve a package subpath ending in `/.`, such as `pkg/.`, instead of throwing `Unexpectedly escaped traversal`. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Process files synchronously in-band, as upstream `metro-file-map` does. This makes lazy SHA-1 computation and worker-thread crawls faster. For `unstable_fileMapPlugins` workers, `getContent()` returns a `Buffer` again rather than a promise, matching upstream. ([#53238](https://github.com/expo/expo/pull/53238) by [@robhogan](https://github.com/robhogan))
+- [Internal] Port `TreeFS` from upstream Metro's `main`, with `getSerializableState()` from react/metro#2219, keeping the on-demand filesystem, lazy symlink reads and snapshot root filtering. ([#53249](https://github.com/expo/expo/pull/53249) by [@robhogan](https://github.com/robhogan))
+- Fix files changed while Metro starts being missed until a restart. On macOS, also fix changes made straight after startup sometimes being missed. ([#54143](https://github.com/expo/expo/pull/54143) by [@robhogan](https://github.com/robhogan))
+- [Internal] Read `useWatchman` as upstream Metro does, now that `@expo/metro-config` defaults it to `false`. ([#53731](https://github.com/expo/expo/pull/53731) by [@robhogan](https://github.com/robhogan))
+
 ## 58.0.5
 
 ### Patch Changes

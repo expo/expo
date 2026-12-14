@@ -13,19 +13,23 @@ private val jsonMediaType = "application/json".toMediaType()
 
 private const val ME_QUERY = """
 query Me {
-  meUserActor {
+  meActor {
     id
-    appCount
-    profilePhoto
-    username
     isExpoAdmin
+    ... on UserActor {
+      appCount
+      username
+    }
+    ... on PartnerActor {
+      username
+    }
     accounts {
       id
       name
       ownerUserActor {
         username
         fullName
-        profilePhoto
+        primaryAccountProfileImageUrl
       }
     }
   }
@@ -53,7 +57,9 @@ query getBranchesWithCompatibleUpdate(
         ) {
           id
           message
-          runtimeVersion
+          runtime {
+            version
+          }
           createdAt
           manifestPermalink
         }
@@ -95,7 +101,9 @@ query getUpdatesWithFilters(
         updates(offset: ${'$'}offset, limit: ${'$'}limit, filter: { platform: ${'$'}platform }) {
           id
           message
-          runtimeVersion
+          runtime {
+            version
+          }
           createdAt
           manifestPermalink
         }
@@ -115,12 +123,13 @@ data class GraphQLResponse<T>(
 data class GraphQLError(val message: String? = null)
 
 // Me
-data class MeData(val meUserActor: MeUserActor? = null) {
+// `meActor`, not `meUserActor`: `meUserActor` is null for a Partner API user.
+data class MeData(val meActor: MeActor? = null) {
   val accounts: List<UserAccount>
-    get() = meUserActor?.accounts ?: emptyList()
+    get() = meActor?.accounts ?: emptyList()
 }
 
-data class MeUserActor(
+data class MeActor(
   val id: String,
   val username: String? = null,
   val accounts: List<UserAccount> = emptyList()
@@ -132,7 +141,7 @@ data class UserAccount(
   val ownerUserActor: OwnerUserActor? = null
 )
 
-data class OwnerUserActor(val profilePhoto: String? = null)
+data class OwnerUserActor(val primaryAccountProfileImageUrl: String? = null)
 
 // branches (covers both getBranches and getBranchesWithCompatibleUpdate)
 data class BranchesData(val app: BranchesApp? = null) {
@@ -162,10 +171,15 @@ data class UpdateBranchByName(val updates: List<UpdateInfo> = emptyList())
 data class UpdateInfo(
   val id: String,
   val message: String? = null,
-  val runtimeVersion: String? = null,
+  val runtime: UpdateRuntime? = null,
   val createdAt: String? = null,
   val manifestPermalink: String
-)
+) {
+  val runtimeVersion: String?
+    get() = runtime?.version
+}
+
+data class UpdateRuntime(val version: String)
 
 class GraphQLService(
   private val httpClientService: HttpClientService

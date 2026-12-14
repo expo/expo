@@ -31,8 +31,10 @@ This guide shows how to set up e2e in an Expo project and run it on your compute
 ---
 
 <Prerequisites>
-  <Requirement title="Node.js 22.12 or later">
-    e2e requires Node.js 22.12 or later. On Windows, run e2e in Windows Subsystem for Linux (WSL).
+  <Requirement title="Node.js 22.22.3 or a later 22.x release, or Node.js 24.8.0 or later">
+    e2e requires Node.js 22.22.3 or a later 22.x release, or Node.js 24.8.0 or later. e2e does not
+    support Node.js 23 or Node.js 24 releases before 24.8.0. On Windows, run e2e in Windows
+    Subsystem for Linux (WSL).
   </Requirement>
   <Requirement title="An Android Emulator or iOS Simulator">
     Install the Android SDK with an emulator, or Xcode with an iOS Simulator runtime. Run `npx
@@ -416,7 +418,7 @@ For agent steps:
 
 Expo Simulators runs Android Emulators and iOS Simulators on Expo infrastructure. The [`@e2e-dev/eas`](https://e2e.com/docs/integrations/eas) integration starts an Expo Simulators session for each e2e worker when a run starts. It stops the sessions when the run ends. e2e runs on your computer and drives each remote device through agent-device. The following example runs the tests on a remote iOS Simulator.
 
-> **important** Expo Simulators is a limited-access preview. For more information, see the [Expo Simulators documentation](/preview/simulators/introduction/).
+> **info** Expo Simulators is available on paid plans. For more information, see the [Expo Simulators documentation](/eas/simulators/introduction/).
 
 <Step label="1">
 
@@ -439,7 +441,7 @@ Link your project to Expo Services and check that your account can use Expo Simu
 
 `eas init` sets `extra.eas.projectId` in your app config. The integration uses this project ID to start sessions.
 
-The integration authenticates with an Expo access token from the `EXPO_TOKEN` environment variable. It does not use the account that you signed in to with `eas login`. Create a [personal access token](/accounts/programmatic-access/#personal-access-tokens) to use when you run the tests.
+The integration authenticates with an Expo access token from the `EXPO_TOKEN` environment variable. If `EXPO_TOKEN` is not set, it uses the account that you signed in to with `eas login`. The same behavior applies to share sessions and you can set `EXPO_TOKEN` on these machines to avoid that. Create a [personal access token](/accounts/programmatic-access/#personal-access-tokens) to use when you run the tests.
 
 </Step>
 
@@ -463,12 +465,12 @@ Record the build ID from the command output, or find a completed simulator build
 
 ### Create an e2e configuration for Expo Simulators
 
-Create **e2e.eas.config.ts**. It reuses **e2e.config.ts**, including the agent. It replaces the targets with one iOS target that gets its device from Expo Simulators through `easSimulators()`:
+Create **e2e.eas.config.ts**. It reuses **e2e.config.ts**, including the agent. It replaces the targets with one iOS target that gets its device from Expo Simulators through `expoSimulators()`:
 
 ```ts e2e.eas.config.ts
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
-import { easSimulators } from '@e2e-dev/eas';
+import { expoSimulators } from '@e2e-dev/eas';
 
 import config from './e2e.config';
 
@@ -479,10 +481,7 @@ export default {
       name: 'ios',
       engine: mobile({
         platform: 'ios',
-        device: easSimulators({
-          projectId: '<your-eas-project-id>',
-          buildId: process.env.IOS_SIMULATOR_BUILD_ID,
-        }),
+        device: expoSimulators({ buildId: process.env.IOS_SIMULATOR_BUILD_ID }),
         videoTouches: false,
       }),
       app: { bundleId: 'com.example.e2e' },
@@ -491,7 +490,7 @@ export default {
 } satisfies E2EConfig;
 ```
 
-Replace `<your-eas-project-id>` with the `extra.eas.projectId` value from your app config. Expo Simulators installs and launches the build from `buildId` before each session is ready.
+Expo Simulators installs and launches the build from `buildId` before each session is ready.
 
 `videoTouches: false` turns off the touch indicator in video recordings. On a remote iOS Simulator, the indicator takes minutes to draw, so e2e saves no video.
 
