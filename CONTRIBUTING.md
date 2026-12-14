@@ -145,6 +145,8 @@ The Expo team updates native dependencies for each SDK release. We generally dec
 
 ### Style
 
+Use comments for constraints the code cannot show, such as a required call order. Remove comments your change makes inaccurate. Put the bug history in the PR’s `Why` section.
+
 - [Expo Module Infrastructure](./guides/Expo%20Module%20Infrastructure.md)
 - [Expo Swift Style Guide](./guides/Swift%20Style%20Guide.md)
 - [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md)
@@ -159,7 +161,7 @@ Choose a [version bump for the target branch](./.changeset/README.md). Write a [
 
 ## ⏱ Testing Your Changes
 
-Follow the issue's reproduction steps before and after the fix. For visible changes, capture [before and after screenshots](#screenshots) on each affected platform.
+Follow the issue's reproduction steps before and after the fix. For visible changes, capture both runs on each affected platform. See the [PR template](./.github/PULL_REQUEST_TEMPLATE) for formatting.
 
 | What needs verification? | Test to use |
 | --- | --- |
@@ -216,127 +218,50 @@ Use `[api][platform] Title` for commits. For example, `[video][iOS] Fix a black 
 
 ## 📬 Opening a pull request
 
-Use [.github/PULL_REQUEST_TEMPLATE](./.github/PULL_REQUEST_TEMPLATE). Keep the headings `Why`, `How`, `Test Plan`, `Screenshots`, and `Checklist`. Delete the HTML comments when you fill them in.
+Follow the comments in the [pull request template](./.github/PULL_REQUEST_TEMPLATE).
 
-Open the pull request as a draft while you work on it. CI does not run the slow and paid jobs on drafts: the iOS unit tests, the iOS and Android builds and e2e tests, and the Android instrumentation tests. Mark the pull request ready for review when you want them to run.
+Keep each PR small enough to review in one pass. Limit code changes to one published package and its changeset. Submit documentation separately when it can land independently.
 
-Keep the pull request small enough to read in one pass. Limit a code change to one published package, plus its changeset. Put a documentation change that can land alone in its own pull request. CI also finishes faster when docs are separate. See [Before Submitting](#-before-submitting).
+Split related changes into one PR per goal. Base each PR after the first on the previous PR’s branch. After each merge, retarget the next PR to `main`.
 
-If the change has more than one reason, split it into a stack:
-
-1. Each pull request in the stack does one thing.
-2. Set the base branch of each pull request to the branch of the previous one.
-3. In `How`, list the stack in order and say which pull request this one is.
-4. After a pull request merges, retarget the next one to `main`.
+Open a draft while work is in progress. Mark it ready for review to run iOS unit tests, Android instrumentation tests, and iOS and Android builds and end-to-end tests.
 
 ### Title
 
-Use `[package] Do this thing`. A platform tag is not required.
+Start with `[package]`, then use a verb to state the result in one short line. The platform tag is optional.
 
-Write the title in Simplified Technical English. You do not need the ASD-STE100 specification. Follow these rules:
+`[camera] Reapply the preview scale when the stream starts`
 
-- One short line.
-- Start with a verb, such as `Fix`, `Add`, or `Stop`.
-- Say the result.
-- Use the same words in the title and the body.
-
-Example: `[camera] Reapply the preview scale when the stream starts`
-
-Use the same sentence rules in `Why`, `How`, and `Test Plan`. Use short sentences. Put one fact in each sentence. Use active voice. Use one word for one thing.
-
-### Why
-
-State the problem. Then state the root cause.
-
-- The problem is what a user or a caller sees.
-- The root cause is the code path that causes the problem.
-
-### How
-
-Answer this question: how did you build this feature or fix this bug, and why?
-
-- Describe each solution you considered. Use one or two sentences for each.
-- For each solution, state the performance impact.
-- Say why you believe this is the right fix, and why you did not pick the others.
-- Say what the diff changes.
-- If the report is about some devices only, limit the change to those devices. If every device must get the change, say why.
-
-### Test Plan
-
-Say what you ran, where you ran it, and the result.
-
-- Give the command, or the device or simulator, and the result.
-- If there is no automated test, give the steps a reviewer can repeat.
-- If you did not run a test, say that and open the pull request as a draft. CI runs the iOS and e2e tests after you mark it ready for review.
-
-### Screenshots
-
-If the change affects what a person sees, add a `Before` heading and an `After` heading for each platform it affects: Android, iOS, or web. An Android-only change needs Android screenshots. Do the same for an iOS-only or web-only change. Shared code needs a pair for every platform that runs it. Do not use an iOS Simulator screenshot for a platform you did not run. Take the before screenshot first. Then make the change. Then take the after screenshot. Put each image under its heading, at full width. Do not put the images in a table. Name the device, simulator, or browser on the line after each image. If you cannot run an affected platform, name it and say why. If nothing visible changes, write `No UI change.`
-
-### Comments in the diff
-
-Do not add a comment that repeats the code. Keep a comment only when the code cannot show the constraint. A platform bug, a required call order, or a value you must not change are examples. Put the history of the bug in `Why`, not in a comment. Delete a comment that your change makes false.
+Use Simplified Technical English in the title and body. Write short, active sentences with one fact each. Use the same word for the same thing throughout.
 
 ### Example
 
-```md
-# Why
+<details>
+<summary>Why, How, and Test Plan for an Android picker fix</summary>
 
-getDocumentAsync stays pending when the document picker fails to open.
+**Why**
 
-The module stores the promise before startActivityForResult. That call throws, and nothing rejects the promise.
+`getDocumentAsync` stays pending when the picker fails to open. The module stores the promise before calling `startActivityForResult`. If the call throws, nothing rejects the promise.
 
-# How
+**How**
 
-How did you build this feature or fix this bug and why?
+A timeout would run for every picker and could reject a valid request. The failure is synchronous, so this change stores the promise only after `startActivityForResult` succeeds. This adds no work on the success path.
 
-Two solutions were possible.
+**Test Plan**
 
-1. Store the promise after startActivityForResult returns. This adds no timer and no extra work on the success path.
-2. Add a timeout that rejects the promise. The timeout runs for every open picker, and it can reject a picker that is still open.
+Android emulator, API 34. No automated test covers this path.
 
-This pull request uses solution 1. The failure is synchronous, so the extra timeout is not needed. That is the right fix.
-
-The diff moves the pendingPromise write to after a successful startActivityForResult call.
-
-# Test Plan
-
-Android emulator, API 34. No unit test covers this path.
-
-1. Call getDocumentAsync when no activity can handle ACTION_OPEN_DOCUMENT.
+1. Call `getDocumentAsync` when no activity can handle `ACTION_OPEN_DOCUMENT`.
 2. Confirm the promise rejects.
-3. Call getDocumentAsync again and confirm the picker opens.
+3. Enable a picker and call `getDocumentAsync` again.
 
-Before this change, the second call did nothing. After this change, the promise rejects and the next call opens the picker.
+Before the fix, the second call did nothing. After the fix, the picker opened.
 
-# Screenshots
-
-This change is Android only. iOS and web do not run this path.
-
-### Android
-
-#### Before
-
-![The document picker does not open](https://github.com/user-attachments/assets/11111111-1111-4111-8111-111111111111)
-
-Android emulator, API 34. The second call does not open the picker.
-
-#### After
-
-![The document picker opens](https://github.com/user-attachments/assets/22222222-2222-4222-8222-222222222222)
-
-Android emulator, API 34. The promise rejects, and the next call opens the picker.
-
-# Checklist
-
-- [x] I added a changeset and followed [this short guide](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-before-submitting)
-- [ ] This diff will work correctly for `npx expo prebuild` & EAS Build (eg: updated a module plugin).
-- [ ] Conforms with the [Documentation Writing Style Guide](https://github.com/expo/expo/blob/main/guides/Expo%20Documentation%20Writing%20Style%20Guide.md)
-```
+</details>
 
 ## 🔎 Before Submitting
 
-Every pull request requires human review. Verify the [test plan](#test-plan) yourself and follow the [pull request instructions](#-opening-a-pull-request).
+Every pull request requires human review. Run the test plan yourself before submitting and follow the [pull request instructions](#-opening-a-pull-request).
 
 ### If you modified anything in `packages/`:
 

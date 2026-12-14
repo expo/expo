@@ -38,4 +38,4 @@ Call the repo CLI as `et`. Do not call it through `npx`, `bunx`, or `pnpm run`. 
 - Do not commit `build/` output, debug logs, `console.log`, or commented-out code.
 - Format [commit subjects](./CONTRIBUTING.md#-writing-a-commit-message) as `[api][platform] Title`. Do not list agents or tools as authors or co-authors, including in trailers.
 - Before drafting a PR, read [AI-assisted contributions](./CONTRIBUTING.md#ai-assisted-contributions), [Opening a pull request](./CONTRIBUTING.md#-opening-a-pull-request), and the [PR template](./.github/PULL_REQUEST_TEMPLATE).
-- If you skipped a test, say which one and open the PR as a draft. For visible changes, include [before and after screenshots](./CONTRIBUTING.md#screenshots) for each affected platform. Name any platform you could not run and explain why.
+- If you skipped a test, say which one and open the PR as a draft. For visible changes, include [before and after screenshots](./.github/PULL_REQUEST_TEMPLATE) for each affected platform. Name any platform you could not run and explain why.
