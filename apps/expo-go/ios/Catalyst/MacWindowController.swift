@@ -140,9 +140,9 @@ final class MacWindowController: NSObject, ObservableObject {
   private var systemMaximumSize: CGSize?
   /// The frame of the Mac window before Device Only. The window returns to it.
   private var frameBeforeDeviceOnly: CGRect?
-  /// Whether the window is on its way back to `frameBeforeDeviceOnly`. `grow` waits, because a frame
+  /// The frame the window is on its way back to after Device Only. `grow` waits, because a frame
   /// that it asks for from the small window would replace the frame that the window returns to.
-  private var isRestoringFrame = false
+  private var frameBeingRestored: CGRect?
   private lazy var toolbar = MacWindowToolbar(window: self)
   private var isUpdating = false
   private var needsUpdate = false
@@ -223,17 +223,22 @@ final class MacWindowController: NSObject, ObservableObject {
     }
     self.isDeviceOnly = isDeviceOnly
     if isDeviceOnly {
-      frameBeforeDeviceOnly = windowScene.effectiveGeometry.systemFrame
+      // A window still on its way back from Device Only does not have its real frame yet.
+      frameBeforeDeviceOnly = frameBeingRestored ?? windowScene.effectiveGeometry.systemFrame
+      frameBeingRestored = nil
     } else if let frame = frameBeforeDeviceOnly {
       frameBeforeDeviceOnly = nil
       // A window cannot be larger than its maximum size, so the limit of Device Only goes first.
       setSizeRestrictions(of: windowScene, minimumSize: nil, maximumSize: systemMaximumSize)
-      isRestoringFrame = true
+      frameBeingRestored = frame
       windowScene.requestGeometryUpdate(.Mac(systemFrame: frame))
       // The system does not tell when the window has the frame.
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
-        isRestoringFrame = false
-        update()
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+        guard let self, self.frameBeingRestored == frame else {
+          return
+        }
+        self.frameBeingRestored = nil
+        self.update()
       }
     }
     update()
@@ -445,7 +450,7 @@ final class MacWindowController: NSObject, ObservableObject {
       setSizeRestrictions(of: windowScene, minimumSize: minimumSceneSize, maximumSize: minimumSceneSize)
       resize(windowScene, to: minimumSceneSize.macWindowSize(interfaceScale: interfaceScale))
     } else {
-      if !isRestoringFrame {
+      if frameBeingRestored == nil {
         grow(windowScene, toHold: heldSceneSize.macWindowSize(interfaceScale: interfaceScale))
       }
       setSizeRestrictions(of: windowScene, minimumSize: minimumSceneSize, maximumSize: systemMaximumSize)
