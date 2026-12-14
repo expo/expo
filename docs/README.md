@@ -180,7 +180,7 @@ Some agents prefer to append `.md` to a URL rather than negotiate via headers. T
 /*.md /:splat/index.md 200
 ```
 
-The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files. When a `.md` URL returns 404 and its HTML path has a same-origin page redirect in `_redirects`, `public/_worker.js` mirrors that redirect to the destination's `.md` URL.
+The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files. When a `.md` URL returns 404 and its HTML path has a same-origin page redirect in `_redirects`, `public/_worker.js` mirrors that redirect to the destination's `.md` URL. If the build still writes the page that a redirect hides, such as a `/versions/latest/` page that redirects to an older SDK version, its `.md` URL does not return 404, so add an explicit `.md` rule for it.
 
 A markdown file cannot hold a `<link rel="canonical">` tag, so the worker sends `Link: <canonical URL>; rel="canonical"` with each `.md` copy of a page. It reads that URL from the page's HTML, so a versioned page's markdown names the same `/versions/latest/` URL as its HTML. A `.md` file without an HTML page, such as an upgrade helper pair, gets no canonical. This tells search engines that the markdown is a copy of the page, not a page of its own.
 

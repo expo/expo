@@ -1,7 +1,19 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { LATEST_VERSION } from '../constants/versions.js';
+
 const REDIRECTS_FILE = fileURLToPath(new URL('../public/_redirects', import.meta.url));
+const PAGES_DIR = fileURLToPath(new URL('../pages', import.meta.url));
+const PAGE_FILE_SUFFIXES = ['.mdx', '.tsx', '.js'].flatMap(extension => [
+  extension,
+  `/index${extension}`,
+]);
+
+function isBuiltPage(pagePath: string) {
+  const sourcePath = pagePath.replace(/^\/versions\/latest\//, `/versions/${LATEST_VERSION}/`);
+  return PAGE_FILE_SUFFIXES.some(suffix => fs.existsSync(`${PAGES_DIR}${sourcePath}${suffix}`));
+}
 
 // Cloudflare Pages hard limit for static (non-splat) rules.
 const CLOUDFLARE_STATIC_RULE_LIMIT = 2000;
@@ -84,7 +96,8 @@ describe('public/_redirects', () => {
       if (
         htmlRule &&
         !/^https?:\/\//.test(htmlRule.destination) &&
-        htmlRule.status === rule.status
+        htmlRule.status === rule.status &&
+        !isBuiltPage(htmlSource)
       ) {
         duplicates.push(
           `${rule.source} (line ${rule.line}) duplicates ${htmlRule.source} (line ${htmlRule.line}); remove it because public/_worker.js mirrors same-origin HTML page redirects to .md automatically`
