@@ -205,6 +205,13 @@ class ExpoUIModule : Module() {
     }
 
     View(RNHostView::class) {
+      // `RNHostView` moves its React child into a wrapper. Report that child, or Fabric does not
+      // find it and skips `removeViewAt`.
+      GroupView<RNHostView> {
+        GetChildCount { view -> if (view.hostedChild != null) 1 else 0 }
+        GetChildViewAt { view, _ -> view.hostedChild }
+      }
+
       // Also consumed by `ExpoViewShadowNode` in C++, which marks the shadow node with the
       // `RootNodeKind` trait so `measure()` reports positions relative to this view. Kotlin reads
       // the same prop to decide whether this view dispatches its subtree's touches, so the
