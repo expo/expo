@@ -1,4 +1,4 @@
-# Contributing to the Expo SDK
+# Contributing to Expo
 
 Before starting work, read [What we accept](#-what-we-accept). Test your changes and review the diff yourself before you submit a pull request.
 
@@ -7,7 +7,7 @@ If you use a coding agent, follow [AI-assisted contributions](#ai-assisted-contr
 | Task | Start here |
 | --- | --- |
 | Set up a checkout | [Download and Setup](#-download-and-setup) · [Android](#set-up-android) · [iOS](#set-up-ios) |
-| Change an SDK package | [Editing SDK Packages](#%EF%B8%8F-editing-sdk-packages) · [Package scripts](#common-package-scripts) · [Style](#style) |
+| Change a package | [Package scripts](#common-package-scripts) · [Unit tests](#-unit-testing) · [Style](#style) · [Editing SDK Packages](#%EF%B8%8F-editing-sdk-packages) |
 | Verify a change | [Choose a test](#-testing-your-changes) · [Native unit tests](#native-unit-tests) · [E2E tests](#-e2e-testing) |
 | Update the docs | [Updating Documentation](#-updating-documentation) |
 | Prepare a contribution | [Changesets](#-recording-package-changes) · [Commit messages](#-writing-a-commit-message) · [Before Submitting](#-before-submitting) |
@@ -113,31 +113,35 @@ Install Ruby 3.4 or later, CocoaPods, the latest stable Xcode, and its command l
 
 [Launch bare-expo](./apps/bare-expo/README.md#launch-the-app) for your platform. The app opens on the Tests tab. If setup fails, [open an issue](https://github.com/expo/expo/issues/new/choose).
 
-## ✍️ Editing SDK Packages
-
-Workspace apps link to local packages. Edit the package in `packages/` and run `pnpm build` there if it has a build script.
-
-- For native changes, [open and rebuild the native project](./apps/bare-expo/README.md#launch-the-app).
-- To check behavior on a device, [choose an existing test app](./apps/README.md).
-- If a change affects a generated API reference, [check which data to update](#-updating-documentation).
-- For published packages, check the [changeset requirements](#-recording-package-changes).
+## Changing a package
 
 ### Common package scripts
 
-From the root, pass the changed package names to `et check-packages`, for example `et check-packages expo-constants expo-crypto`. It runs the available checks below through [Turborepo](https://turborepo.com/). If you skipped install scripts, [build dependencies](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution) first for packages that need compiled types.
+Check `package.json` and the package's development or testing notes in `CONTRIBUTING.md` or the README. For example, [Expo](./packages/expo/CONTRIBUTING.md#unit-tests) runs multiple suites and [Expo Doctor](./packages/expo-doctor/README.md#testing-and-development) runs compiled code.
 
-Run `pnpm run <script>` in a package for a single check. At the root, these scripts run across the workspace.
-
-A private workspace can ship inside a published package. Check the parent's build and changeset requirements, as in the [SQLite inspector](./packages/expo-sqlite/README.md#sqlite-inspector).
+Use `pnpm run <script>` in the package for a single check. For a compiled CLI, rebuild it and run the local entry point in a disposable project.
 
 | Script | What it checks or changes |
 | --- | --- |
 | `build` | Compiles the package. See [build output and caching](./guides/Expo%20Module%20Infrastructure.md#builds-and-tests). |
 | `typecheck` | Checks types with TypeScript. |
-| `test` | Check [which tests the script runs](#-testing-your-changes). Turbo hides successful output, even if the script only prints a message. |
+| `test` | Check [which tests run](#-testing-your-changes). Turbo hides successful output, even for a placeholder script. |
 | `lint` | Reports warnings even on success. Pass `--max-warnings 0` to fail on warnings or `--fix` to apply fixes. |
 | `format` | Formats files locally. Pass `--check` to report differences without writing. |
 | `depscheck` | Checks imports against declared dependencies. |
+
+For full verification, run both commands from the repository root, even if the first fails. Replace `@expo/json-file` with the name from `package.json`. For multiple packages, repeat `--filter` on both commands.
+
+```sh
+pnpm turbo run build typecheck depscheck test --filter=@expo/json-file --continue=dependencies-successful
+pnpm turbo run format --filter=@expo/json-file --continue -- --check
+```
+
+Both commands must pass. [Turbo](./turbo.json) runs lint as a dependency of format, even in packages that define only lint. Check warnings even on success. Ignored files receive no lint coverage. If you skipped install scripts, [check for missing build outputs](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution).
+
+Verify affected consumers, including the parent build for a bundled private workspace such as the [SQLite inspector](./packages/expo-sqlite/README.md#sqlite-inspector).
+
+If the change affects a generated API reference, [check which data to update](#-updating-documentation). For published packages, check the [changeset requirements](#-recording-package-changes).
 
 ### Finding a task to work on
 
@@ -149,9 +153,13 @@ The Expo team updates native dependencies for each SDK release. We generally dec
 
 Use comments for constraints the code cannot show, such as a required call order. Remove comments your change makes inaccurate. Put the bug history in the PR’s `Why` section.
 
-- [Expo Module Infrastructure](./guides/Expo%20Module%20Infrastructure.md)
-- [Expo Swift Style Guide](./guides/Swift%20Style%20Guide.md)
-- [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md)
+- When configuring an SDK module, follow [Expo Module Infrastructure](./guides/Expo%20Module%20Infrastructure.md).
+- For Swift, follow the [Expo Swift Style Guide](./guides/Swift%20Style%20Guide.md).
+- For prose, follow the [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md).
+
+## ✍️ Editing SDK Packages
+
+Workspace apps link to local packages. Before testing in an [existing app](./apps/README.md), run `pnpm build` in the package if available. For native changes, [rebuild the native project](./apps/bare-expo/README.md#launch-the-app).
 
 ## 🦋 Recording Package Changes
 
@@ -175,7 +183,7 @@ Capture the original behavior before editing. Repeat the same steps after the ch
 
 For Expo CLI or Metro issues, [inspect live or recorded events with `pnpx 2g`](./packages/@expo/cli/docs/events.md#reading-logs) before adding logging or repeating an expensive command.
 
-For package changes, start with `scripts.test` in the package's `package.json`. Check the testing or development notes in its README or local `CONTRIBUTING.md` for prerequisites, such as rebuilding a CLI before trying it in a project.
+Start with `scripts.test` and [local prerequisites](#common-package-scripts) for package changes. For Jest, check the [preset and setup files](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution) for mocks before testing filesystem or subprocess behavior.
 
 If `test` is missing or only prints a message, look for a dedicated suite or test through a consumer. In the PR's Test Plan, say what you verified and what you couldn't run.
 
@@ -193,13 +201,11 @@ For native SDK work, use [bare-expo](./apps/bare-expo/README.md) to try a demo i
 
 ### ✅ Unit Testing
 
-Follow nearby tests and the package's runner configuration. If the package defines a default suite, run it with `pnpm test`. Invoking Jest directly can skip steps such as [Expo's SwiftPM and template tests](./packages/expo/package.json). Check iOS, Android, web, and Node.js where supported.
+Follow nearby tests and the package's runner configuration. Use `pnpm test` for the default suite. Invoking Jest directly can skip steps in a composite script. Check iOS, Android, web, and Node.js where supported.
 
 Only add a unit test if it fails before the change and passes afterward. Do not assert on a mock of the function you changed.
 
 #### Jest
-
-Check the project's [Jest preset and setup files](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution) for mocks before testing filesystem or subprocess behavior.
 
 Put Jest tests in the module's `__tests__` directory, such as [`src/hooks/__tests__/`](./packages/expo-modules-core/src/hooks/__tests__/). Follow the naming convention of nearby tests. If there are none, use `*-test.ts` or `*-test.tsx`. For platform-specific tests, use a suffix such as `.test.ios.ts`, `.test.native.ts`, or `.test.web.ts`.
 
