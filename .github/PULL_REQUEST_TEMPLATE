@@ -1,5 +1,5 @@
 <!--
-Keep all five headings and delete the comments before submitting.
+Delete the comments before submitting.
 Use short, active sentences. Give one fact per sentence and use consistent terms.
 -->
 
@@ -23,7 +23,8 @@ If you used an AI tool, name it and describe its contribution in one line.
 ## Test Plan
 
 <!--
-Report what you ran, on which device, simulator, or browser, and the result. Include commands when applicable.
+Report what you ran, where you ran it, and the result. Include commands when applicable.
+For plain CLI text changes, include before and after command transcripts here.
 If there is no automated test, give steps a reviewer can repeat.
 Name any skipped tests, explain why, and keep the PR in draft.
 -->
@@ -31,10 +32,10 @@ Name any skipped tests, explain why, and keep the PR in draft.
 ## Screenshots
 
 <!--
-If nothing visible changes, write "No UI change."
-Otherwise, repeat the example below for each affected platform (Android, iOS, web).
+If nothing changed visually, delete this section.
+Otherwise, repeat the example below for each affected platform (Android, iOS, web, or terminal).
 Capture the same steps on each platform before and after editing.
-Show each image at full width without a table. Name the device, simulator, or browser below it.
+Show each image at full width without a table. Name the device, simulator, browser, or terminal below it.
 If you cannot run a platform, name it and explain why.
 
 ### Android

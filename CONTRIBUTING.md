@@ -161,7 +161,15 @@ Choose a [version bump for the target branch](./.changeset/README.md). Write a [
 
 ## ⏱ Testing Your Changes
 
-Follow the issue's reproduction steps before and after the fix. For visible changes, capture both runs on each affected platform. See the [PR template](./.github/PULL_REQUEST_TEMPLATE) for formatting.
+Capture the original behavior before editing. Repeat the same steps after the change on each affected platform. Include all applicable evidence in the [PR template](./.github/PULL_REQUEST_TEMPLATE).
+
+| What changed? | Before and after |
+| --- | --- |
+| Native UI or error overlay | Take matching screenshots in an [existing app](./apps/README.md) on a device, simulator or emulator. |
+| Web UI or browser tools | Take matching browser screenshots at the same viewport size. Run a native host only if the behavior depends on it. |
+| Terminal layout, colors or interaction | Use the same terminal size and mode. Screenshot visual changes and record keystrokes and results for interactions. Piping output can hide the interface. |
+| Plain CLI text | Paste both command transcripts in `Test Plan`. Identify stdout, stderr and exit status where relevant. |
+| JSON, exit status or generated files | Show the relevant output, status or diff in `Test Plan`. Compare JSON structurally. If a rendered report also changed visually, include screenshots of it. |
 
 For package changes, start with `scripts.test` in the package's `package.json`. Check the testing or development notes in its README or local `CONTRIBUTING.md` for prerequisites, such as rebuilding a CLI before trying it in a project.
 
@@ -177,7 +185,7 @@ If `test` is missing or only prints a message, look for a dedicated suite or tes
 
 ### Manual testing
 
-[Choose a test app](./apps/README.md) for the feature. For SDK work, use [bare-expo](./apps/bare-expo/README.md) to try a demo in Native Component List. For Expo Router, use [Router Tester](./apps/router-tester/README.md).
+For native SDK work, use [bare-expo](./apps/bare-expo/README.md) to try a demo in Native Component List. For Expo Router, use [Router Tester](./apps/router-tester/README.md).
 
 ### ✅ Unit Testing
 
@@ -286,7 +294,7 @@ Every pull request requires human review. Run the test plan yourself before subm
 ### If you modified anything in `packages/`:
 
 - Run [package checks](#common-package-scripts) for every changed package. Where defined, lint and format checks must pass without errors or warnings. Apply fixes only as needed.
-- Remove `console.log` calls, debug logs, and commented-out code.
+- Remove leftover debugging output and commented-out code. Keep diagnostics separate from machine-readable output.
 - Check whether the change needs a [changeset](#-recording-package-changes) or [generated API docs](#-updating-documentation).
 - For config plugins, verify the change works with `npx expo prebuild` and EAS Build.
 
