@@ -451,6 +451,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'FlowRow component',
+    route: 'ui/flow-row',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./FlowRowScreen'));
+    },
+  },
+  {
     name: 'Grid component',
     route: 'ui/grid',
     options: {},
