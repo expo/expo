@@ -186,7 +186,7 @@ When adding a bridged native function, update its Jest mock. If the package prov
 
 #### Native unit tests
 
-Put local Kotlin tests in the package's [`android/src/test/`](./packages/expo-crypto/android/src/test/) directory and Swift tests in [`ios/Tests/`](./packages/expo-crypto/ios/Tests/).
+For SDK modules, put local Kotlin tests in the package's [`android/src/test/`](./packages/expo-crypto/android/src/test/) directory and Swift tests in [`ios/Tests/`](./packages/expo-crypto/ios/Tests/).
 
 Before running iOS tests, run `pod install` in `apps/bare-expo/ios`. Repeat it after adding or changing a podspec's `test_spec` so CocoaPods regenerates the test schemes. For builds of another app, install pods in that app's `ios` or `macos` directory.
 
@@ -194,6 +194,13 @@ From the repository root, select `android`, `ios`, or `both` with `-p`. Limit th
 
 ```sh
 et native-unit-tests -p both --packages expo-crypto
+```
+
+`et native-unit-tests` skips standalone Gradle builds. Follow the [autolinking plugin test guide](./packages/expo-modules-autolinking/android/expo-gradle-plugin/README.md#testing) or run the relevant command below from the repository root. Gradle’s `-p` selects the directory containing `settings.gradle` or `settings.gradle.kts`.
+
+```sh
+apps/bare-expo/android/gradlew -p packages/expo-brownfield/gradle-plugins :brownfield:test
+apps/bare-expo/android/gradlew -p packages/expo-ktlint-rules test
 ```
 
 ### 🏁 E2E Testing
