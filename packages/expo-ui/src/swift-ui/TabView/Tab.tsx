@@ -18,6 +18,11 @@ export interface TabProps extends CommonViewModifierProps {
    */
   systemImage?: SFSymbol;
   /**
+   * The name of an image in the app's asset catalog to use as the tab icon.
+   * Takes precedence over `systemImage` when both are set.
+   */
+  assetName?: string;
+  /**
    * The tab's content — rendered when this tab is selected.
    */
   children: React.ReactNode;
