@@ -20,6 +20,7 @@ import {
   subscribePackageManagerStore,
 } from './packageManagerStore';
 import type { PackageManagerKey } from './packageManagerStore';
+import { withVltCommands } from './vltCommands';
 
 export type PackageManagerCommandSet = Partial<Record<PackageManagerKey, string[]>>;
 
@@ -72,7 +73,10 @@ export const Terminal = ({
   title = 'Terminal',
   browserAction,
 }: TerminalProps) => {
-  const [fallbackCmd, packageManagers] = Array.isArray(cmd) ? [cmd, undefined] : [[], cmd];
+  const commands = useMemo(() => withVltCommands(cmd), [cmd]);
+  const [fallbackCmd, packageManagers] = Array.isArray(commands)
+    ? [commands, undefined]
+    : [[], commands];
   const {
     availableManagers,
     activeManager,
@@ -102,7 +106,7 @@ export const Terminal = ({
   return (
     <Snippet
       data-md="terminal"
-      data-md-commands={JSON.stringify(cmd)}
+      data-md-commands={JSON.stringify(commands)}
       className={mergeClasses('terminal-snippet [li_&]:mt-4', className)}>
       <SnippetHeader
         alwaysDark

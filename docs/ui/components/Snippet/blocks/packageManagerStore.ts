@@ -1,7 +1,7 @@
-export type PackageManagerKey = 'npm' | 'yarn' | 'pnpm' | 'bun';
+export type PackageManagerKey = 'npm' | 'yarn' | 'pnpm' | 'bun' | 'vlt';
 
 export const PACKAGE_MANAGER_STORAGE_KEY = 'expo-docs-terminal-package-manager';
-export const PACKAGE_MANAGER_ORDER: PackageManagerKey[] = ['npm', 'yarn', 'pnpm', 'bun'];
+export const PACKAGE_MANAGER_ORDER: PackageManagerKey[] = ['npm', 'yarn', 'pnpm', 'bun', 'vlt'];
 export const DEFAULT_PACKAGE_MANAGER: PackageManagerKey = 'npm';
 const PACKAGE_MANAGER_SET = new Set<PackageManagerKey>(PACKAGE_MANAGER_ORDER);
 

@@ -164,7 +164,7 @@ function createTurndownService(): TurndownService {
 
 const turndown = createTurndownService();
 // Keep in sync with ui/components/Snippet/blocks/packageManagerStore.ts.
-const PACKAGE_MANAGER_MARKDOWN_ORDER = ['npm', 'yarn', 'pnpm', 'bun'] as const;
+const PACKAGE_MANAGER_MARKDOWN_ORDER = ['npm', 'yarn', 'pnpm', 'bun', 'vlt'] as const;
 
 function toTerminalLines(rawLines: unknown): string[] {
   if (!Array.isArray(rawLines)) {

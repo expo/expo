@@ -75,12 +75,19 @@ describe(Terminal, () => {
     );
 
     const blocks = screen.getAllByRole('generic').filter(element => element.dataset.pmBlock);
-    expect(blocks.map(block => block.dataset.pmBlock)).toEqual(['npm', 'yarn', 'pnpm', 'bun']);
+    expect(blocks.map(block => block.dataset.pmBlock)).toEqual([
+      'npm',
+      'yarn',
+      'pnpm',
+      'bun',
+      'vlt',
+    ]);
     expect(blocks.map(block => block.textContent)).toEqual([
       expect.stringContaining('npm install expo'),
       expect.stringContaining('yarn add expo'),
       expect.stringContaining('pnpm add expo'),
       expect.stringContaining('bun add expo'),
+      expect.stringContaining('vlt install expo'),
     ]);
   });
 
@@ -109,10 +116,11 @@ describe(Terminal, () => {
     );
 
     const blocks = screen.getAllByRole('generic').filter(element => element.dataset.pmBlock);
-    expect(blocks.map(block => block.dataset.pmBlock)).toEqual(['npm pnpm bun', 'yarn']);
+    expect(blocks.map(block => block.dataset.pmBlock)).toEqual(['npm pnpm bun', 'yarn', 'vlt']);
     expect(screen.getAllByRole('tab').map(tab => tab.dataset.pmTab)).toEqual([
       'npm pnpm bun',
       'yarn',
+      'vlt',
     ]);
   });
 
@@ -161,9 +169,26 @@ describe(Terminal, () => {
     const terminals = screen.getAllByRole('generic').filter(el => el.dataset.md === 'terminal');
     expect(terminals.length).toBe(2);
     expect(terminals[0].getAttribute('data-md-commands')).toBe(
-      '{"npm":["$ npm install expo"],"bun":["$ bun add expo"]}'
+      '{"npm":["$ npm install expo"],"bun":["$ bun add expo"],"vlt":["$ vlt install expo"]}'
     );
     expect(terminals[1].getAttribute('data-md-commands')).toBe('["$ npx expo start"]');
+  });
+
+  it('adds a vlt tab built from the npm command', () => {
+    render(
+      <Terminal
+        cmd={{
+          npm: ['$ npx expo prebuild --clean'],
+          bun: ['$ bun expo prebuild --clean'],
+        }}
+      />
+    );
+
+    expect(screen.getByRole('tab', { name: /^vlt$/i })).toBeInTheDocument();
+    const vltBlock = screen
+      .getAllByRole('generic')
+      .find(element => element.dataset.pmBlock === 'vlt');
+    expect(vltBlock?.textContent).toContain('vlx expo prebuild -- --clean');
   });
 
   it('renders browser action when provided', async () => {

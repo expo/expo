@@ -445,7 +445,8 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
 .pm-npm [data-pm-block~='npm'],
 .pm-yarn [data-pm-block~='yarn'],
 .pm-pnpm [data-pm-block~='pnpm'],
-.pm-bun [data-pm-block~='bun'] {
+.pm-bun [data-pm-block~='bun'],
+.pm-vlt [data-pm-block~='vlt'] {
   display: contents;
 }
 
@@ -461,7 +462,8 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
 .pm-npm [data-pm-tab~='npm'],
 .pm-yarn [data-pm-tab~='yarn'],
 .pm-pnpm [data-pm-tab~='pnpm'],
-.pm-bun [data-pm-tab~='bun'] {
+.pm-bun [data-pm-tab~='bun'],
+.pm-vlt [data-pm-tab~='vlt'] {
   @apply bg-palette-gray6 text-palette-white;
 }
 

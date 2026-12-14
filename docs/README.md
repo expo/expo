@@ -635,7 +635,7 @@ Whenever shell commands are used or referred, use `Terminal` component to make t
 | `hideOverflow`  | `boolean`                         | **Optional**. Prevents horizontal scrollbars when you prefer the content to clip instead of scroll.                                                                            |
 | `className`     | `string`                          | **Optional**. Additional utility classes for adjusting layout or spacing around the snippet.                                                                                   |
 
-To show a command for each package manager, pass an object to `cmd` with `npm`, `yarn`, `pnpm`, and `bun` keys. Each key takes an array of lines.
+To show a command for each package manager, pass an object to `cmd` with `npm`, `yarn`, `pnpm`, and `bun` keys. Each key takes an array of lines. The `Terminal` component builds the vlt tab from the `npm` lines. Add a `vlt` key only to override it.
 
 ```mdx
 import { Terminal } from '~/ui/components/Snippet';

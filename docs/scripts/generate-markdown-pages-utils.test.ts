@@ -666,6 +666,7 @@ describe('terminal snippet labels', () => {
       yarn: ['$ yarn add expo'],
       npm: ['$ npm install expo', '# npm comment'],
       pnpm: ['$ pnpm add expo'],
+      vlt: ['$ vlt install expo'],
     };
     const $ = cheerio.load(`<main>
       <div data-md="terminal">
@@ -680,15 +681,18 @@ describe('terminal snippet labels', () => {
     const yarnIndex = md.indexOf('# yarn');
     const pnpmIndex = md.indexOf('# pnpm');
     const bunIndex = md.indexOf('# bun');
+    const vltIndex = md.indexOf('# vlt');
 
     expect(npmIndex).toBeGreaterThan(-1);
     expect(yarnIndex).toBeGreaterThan(npmIndex);
     expect(pnpmIndex).toBeGreaterThan(yarnIndex);
     expect(bunIndex).toBeGreaterThan(pnpmIndex);
+    expect(vltIndex).toBeGreaterThan(bunIndex);
     expect(md).toContain('npm install expo');
     expect(md).toContain('yarn add expo');
     expect(md).toContain('pnpm add expo');
     expect(md).toContain('bun add expo');
+    expect(md).toContain('vlt install expo');
     expect(md).toContain('# npm comment');
   });
 
