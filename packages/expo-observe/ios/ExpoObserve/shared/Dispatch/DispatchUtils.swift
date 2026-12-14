@@ -134,7 +134,7 @@ internal enum DispatchUtils {
     var request = URLRequest(url: endpointUrl)
     request.httpMethod = "POST"
     request.allHTTPHeaderFields = [
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
       // Tells `NetworkRequestTaskSwizzling` to skip observation so our own telemetry uploads don't
       // get logged back into the network-request stream. The header reaches o.expo.dev unchanged
       // (we control that endpoint, so the harmless overhead is fine). Keep the name in sync with
