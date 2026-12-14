@@ -1,6 +1,7 @@
 {
   "extends": "@expo/internal-scripts/tsconfig.node",
   "include": ["./src"],
+  "exclude": ["./src/plugins/cli/__tests__/fixtures"],
   "compilerOptions": {
     "noEmit": true,
     "customConditions": [],
