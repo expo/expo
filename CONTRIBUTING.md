@@ -173,6 +173,8 @@ Capture the original behavior before editing. Repeat the same steps after the ch
 | Plain CLI text | Paste both command transcripts in `Test Plan`. Identify stdout, stderr and exit status where relevant. |
 | JSON, exit status or generated files | Show the relevant output, status or diff in `Test Plan`. Compare JSON structurally. If a rendered report also changed visually, include screenshots of it. |
 
+For Expo CLI or Metro issues, [inspect live or recorded events with `pnpx 2g`](./packages/@expo/cli/docs/events.md#reading-logs) before adding logging or repeating an expensive command.
+
 For package changes, start with `scripts.test` in the package's `package.json`. Check the testing or development notes in its README or local `CONTRIBUTING.md` for prerequisites, such as rebuilding a CLI before trying it in a project.
 
 If `test` is missing or only prints a message, look for a dedicated suite or test through a consumer. In the PR's Test Plan, say what you verified and what you couldn't run.

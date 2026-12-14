@@ -59,4 +59,6 @@ Follow the [repository setup instructions](../../../CONTRIBUTING.md#-download-an
 
 ### Testing
 
+If a command fails or takes longer than expected, use `pnpx 2g` to [find its session](./docs/events.md#reading-logs). You can follow events as the command runs or replay them after it exits.
+
 The [testing guide](./docs/testing.md) covers unit tests, CLI end-to-end tests, and Playwright. Check [jest.setup.ts](./jest.setup.ts) for global mocks before writing a test. For a change that depends on a fresh installation, disable test project reuse so cached dependencies can't hide the problem.

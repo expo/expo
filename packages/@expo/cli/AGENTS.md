@@ -3,7 +3,8 @@
 Changes to command names, flags, and help text affect the public interface. Keep them in scope only when the task calls for them.
 
 - Preserve startup order in [src/index.ts](./src/index.ts). Project commands must select their mode before loading app config or environment files. Keep command imports lazy so unrelated commands don't pay their startup cost.
-- Use the [structured event guide](./docs/events.md) when adding diagnostics. Keep machine-readable command output free of debug messages.
+- [Find running commands and inspect live or recorded events](./docs/events.md#reading-logs) before adding logs or repeating an expensive command. Keep machine-readable command output free of debug messages.
+- Follow the [event guide](./docs/events.md#defining-events) when adding or changing diagnostics.
 - Check [the testing guide](./docs/testing.md) and [global Jest mocks](./jest.setup.ts) before choosing a test. A unit test may exercise a mock where you intended to verify a real subprocess or filesystem operation.
 
 ## Windows paths
