@@ -13,17 +13,6 @@ declare module '@react-native-community/slider' {
   export default Slider;
 }
 
-declare module '@react-native-segmented-control/segmented-control' {
-  import type { SegmentedControlComponent } from '@react-native-segmented-control/segmented-control/index';
-  import * as ReactNative from 'react-native';
-  type Constructor<T> = new (...args: any[]) => T;
-
-  const SegmentedControlBase: Constructor<ReactNative.NativeMethods> &
-    typeof SegmentedControlComponent;
-  class SegmentedControl extends SegmentedControlBase {}
-  export default SegmentedControl;
-}
-
 declare module '@react-native-masked-view/masked-view' {
   import type { MaskedViewProps } from '@react-native-masked-view/masked-view/types/index';
   import * as React from 'react';

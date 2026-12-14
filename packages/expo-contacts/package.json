@@ -1,6 +1,6 @@
 {
   "name": "expo-contacts",
-  "version": "58.0.9",
+  "version": "59.0.0",
   "description": "Provides access to the phone's system contacts.",
   "keywords": [
     "contacts",

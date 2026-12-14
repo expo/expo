@@ -212,3 +212,35 @@ extension JSIBenchmarks {
     }
   }
 }
+
+// MARK: - Arrays
+
+extension JSIBenchmarks {
+  @Test
+  func `create an array from four items`() async throws {
+    try await benchmarkCase { runtime in
+      try benchmark("JavaScriptArray(_:items:): Int, String, Bool, Double", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = try JavaScriptArray(runtime, items: 42, "expo", true, 2.5)
+        }
+      }
+    }
+  }
+
+  @Test
+  func `set array elements`() async throws {
+    try await benchmarkCase { runtime in
+      let array = JavaScriptArray(runtime, length: 8)
+      try benchmark("JavaScriptArray.set(value:at:): Double", runtime: runtime) { iterations in
+        for index in 0..<iterations {
+          try array.set(value: Double(index), at: index & 7)
+        }
+      }
+      try benchmark("JavaScriptArray.set(value:at:): String", runtime: runtime) { iterations in
+        for index in 0..<iterations {
+          try array.set(value: "value", at: index & 7)
+        }
+      }
+    }
+  }
+}

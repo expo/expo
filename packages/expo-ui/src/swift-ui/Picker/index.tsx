@@ -1,10 +1,9 @@
-import { requireNativeView } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 type SelectionValueType = string | number | null;
 export type PickerProps<T extends SelectionValueType = any> = {
@@ -38,19 +37,14 @@ type NativePickerProps = Omit<PickerProps, 'onSelectionChange'> & {
   children?: React.ReactNode;
 };
 
-const PickerNativeView: React.ComponentType<NativePickerProps> = requireNativeView(
-  'ExpoUI',
-  'PickerView'
-);
+const PickerNativeView = requireExpoUIView<NativePickerProps>('PickerView');
 
 function transformPickerProps<T extends SelectionValueType>(
   props: PickerProps<T>
 ): NativePickerProps {
-  const { modifiers, onSelectionChange, ...restProps } = props;
+  const { onSelectionChange, ...restProps } = props;
   return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
+    ...withModifiers(restProps),
     onSelectionChange: onSelectionChange
       ? ({ nativeEvent: { selection } }) => {
           onSelectionChange(selection as T);

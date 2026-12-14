@@ -42,6 +42,7 @@ import type {
   FileData,
   FileMapPlugin,
   FileMapPluginWorker,
+  FileMapRoot,
   FileMetadata,
   FileSystem,
   HasteMapData,
@@ -66,6 +67,7 @@ export type {
   ChangeEventMetadata,
   FileData,
   FileMap,
+  FileMapRoot,
   FileSystem,
   HasteMapData,
   HasteMapItem,
@@ -73,6 +75,14 @@ export type {
 };
 
 export interface InputOptions {
+  /**
+   * Absolute paths of regular files to include whatever their extension, for
+   * inputs that an extension can't name without matching other files. Each
+   * must be spelled as a root is (with the same case, and through the same
+   * symlinks), and must not pass through a symlink below that root. Files
+   * outside every root are not crawled or watched.
+   */
+  readonly additionalFiles?: readonly string[];
   readonly computeSha1?: boolean | undefined | null;
   readonly enableFallback?: boolean | undefined | null;
   readonly enableSymlinks?: boolean | undefined | null;
@@ -155,7 +165,7 @@ export type {
 // This should be bumped whenever a code change to `metro-file-map` itself
 // would cause a change to the cache data structure and/or content (for a given
 // filesystem state and build parameters).
-const CACHE_BREAKER = '12';
+const CACHE_BREAKER = '15';
 
 const CHANGE_INTERVAL = 30;
 
@@ -254,13 +264,25 @@ export default class FileMap extends EventEmitter {
   readonly #cacheManager: CacheManager;
   #canUseWatchmanPromise: Promise<boolean> | undefined;
   #changeID: number;
+  // Serializes changes to the built file system: watcher events and roots
+  // added by `addRoot`.
+  #changeQueue: Promise<null | void> = Promise.resolve();
   #changeInterval: ReturnType<typeof setInterval> | undefined | null;
   readonly #console: Console;
   readonly #crawlerAbortController: AbortController;
   readonly #fileProcessor: FileProcessor;
   #healthCheckInterval: ReturnType<typeof setInterval> | undefined | null;
   readonly #options: InternalOptions;
+  #roots: readonly FileMapRoot[];
   readonly #pathUtils: RootPathUtils;
+  // Roots added by `addRoot`, mapped to the completion of each addition.
+  readonly #dynamicRoots: Map<string, Promise<void>> = new Map();
+  // Roots added by `addRoot` whose files have been applied to the file system.
+  readonly #mappedDynamicRoots: Set<string> = new Set();
+  #fileSystem: TreeFS | undefined | null;
+  // Applies and emits watcher events waiting on the change interval. Set in
+  // watch mode.
+  #flushPendingChanges: (() => void) | undefined | null;
   readonly #plugins: readonly IndexedPlugin[];
   readonly #startupPerfLogger: PerfLogger | undefined | null;
   #watcher: Watcher | undefined | null;
@@ -306,6 +328,9 @@ export default class FileMap extends EventEmitter {
     const scopeFallback = options.scopeFallback ?? true;
 
     const buildParameters: BuildParameters = {
+      additionalFiles: Array.from(
+        new Set((options.additionalFiles ?? []).map((filePath) => path.resolve(filePath)))
+      ),
       cacheBreaker: CACHE_BREAKER,
       computeSha1: options.computeSha1 || false,
       enableSymlinks: options.enableSymlinks || false,
@@ -322,7 +347,7 @@ export default class FileMap extends EventEmitter {
       healthCheck: options.healthCheck,
       perfLoggerFactory: options.perfLoggerFactory,
       resetCache: options.resetCache,
-      useWatchman: options.useWatchman ?? false,
+      useWatchman: options.useWatchman == null ? true : options.useWatchman,
       watch: !!options.watch,
       watchmanDeferStates: options.watchmanDeferStates ?? [],
       enableFallback,
@@ -347,6 +372,11 @@ export default class FileMap extends EventEmitter {
 
     this.#buildPromise = null;
     this.#pathUtils = new RootPathUtils(options.rootDir);
+    this.#roots = this.#options.roots.map((absolutePath) => ({
+      absolutePath,
+      rootRelativePath: this.#pathUtils.absoluteToNormal(absolutePath),
+      dynamic: false,
+    }));
     this.#startupPerfLogger?.point('constructor_end');
     this.#crawlerAbortController = new AbortController();
     this.#changeID = 0;
@@ -371,8 +401,8 @@ export default class FileMap extends EventEmitter {
         const rootDir = this.#options.rootDir;
         const ignorePattern = this.#options.ignorePattern;
         this.#startupPerfLogger?.point('constructFileSystem_start');
-        const processFile: ProcessFileFunction = async (normalPath, metadata, opts) => {
-          const result = await this.#fileProcessor.processRegularFile(normalPath, metadata, {
+        const processFile: ProcessFileFunction = (normalPath, metadata, opts) => {
+          const result = this.#fileProcessor.processRegularFile(normalPath, metadata, {
             computeSha1: opts.computeSha1,
             maybeReturnContent: true,
           });
@@ -411,6 +441,7 @@ export default class FileMap extends EventEmitter {
                 roots,
                 serverRoot,
               });
+        fileSystem.setRoots(roots);
         this.#startupPerfLogger?.point('constructFileSystem_end');
         doneHydrate('hydrate', { fromCache: initialData != null });
 
@@ -458,6 +489,19 @@ export default class FileMap extends EventEmitter {
           ),
         ]);
 
+        // The cache key does not include roots added by `addRoot`, so the
+        // cache may hold files from an earlier instance's added roots. Drop
+        // them, including from plugins. Watchman lists a symlinked root's
+        // files under its real path.
+        if (initialData != null) {
+          const realRoots = await Promise.all(
+            roots.map((root) => fsPromises.realpath(root).catch(() => root))
+          );
+          for (const canonicalPath of fileSystem.pathsOutsideRoots([...roots, ...realRoots])) {
+            fileDelta.removedFiles.add(canonicalPath);
+          }
+        }
+
         // Update `fileSystem` and plugins based on the file delta.
         const actualChanges = await this.#applyFileDelta(fileSystem, plugins, fileDelta);
 
@@ -471,6 +515,7 @@ export default class FileMap extends EventEmitter {
         debug('Finished mapping files (%d changes).', changeSize);
 
         await this.#watch(fileSystem, watchmanClocks, plugins);
+        this.#fileSystem = fileSystem;
         doneBuild('build', {
           crawler: this.#usedWatchman ? 'watchman' : 'node',
           fromCache: initialData != null,
@@ -482,6 +527,123 @@ export default class FileMap extends EventEmitter {
       this.#startupPerfLogger?.point('build_end');
       return result;
     });
+  }
+
+  /**
+   * The directories whose files this file map holds: the `roots` it was
+   * constructed with, followed by any added with `addRoot`, in the order they
+   * were added. The same array is returned until the roots change.
+   */
+  getRoots(): readonly FileMapRoot[] {
+    return this.#roots;
+  }
+
+  #updateRoots(): void {
+    this.#roots = [
+      ...this.#roots.filter((root) => !root.dynamic),
+      ...Array.from(this.#dynamicRoots.keys(), (absolutePath) => ({
+        absolutePath,
+        rootRelativePath: this.#pathUtils.absoluteToNormal(absolutePath),
+        dynamic: true,
+      })),
+    ];
+    // NOTE(@robhogan): The on-demand filesystem must not fill an added root,
+    // which is crawled and watched instead.
+    this.#fileSystem?.setCrawledRoots(
+      removeOverlappingRoots(this.#roots.map((root) => root.absolutePath))
+    );
+  }
+
+  /**
+   * Add a directory to the file map after `build()`, crawling it and (in
+   * watch mode) watching it for the lifetime of this instance. Resolves once
+   * its files are available, after a 'change' event for any that are new.
+   *
+   * A root reached through a symlink in the file map is added at the
+   * symlink's target. A path through any other symlink should be given as its
+   * real path.
+   *
+   * Added roots are not persisted: a later instance reading this one's cache
+   * starts with only its own `roots`.
+   */
+  addRoot(root: string): Promise<void> {
+    const buildPromise = this.#buildPromise;
+    invariant(buildPromise != null, 'metro-file-map: addRoot() must be called after build()');
+    const fileSystem = this.#fileSystem;
+    if (fileSystem == null) {
+      // Symlinks are resolved against the built file system.
+      return buildPromise.then(() => this.addRoot(root));
+    }
+    // The file system holds only real paths. Crawling a root through a
+    // symlink would replace that symlink with a copy of its target.
+    const absoluteRoot = fileSystem.resolveSymlinks(path.resolve(root));
+    const existing = this.#dynamicRoots.get(absoluteRoot);
+    if (existing != null) {
+      return existing;
+    }
+    if (this.#roots.some((r) => path.resolve(r.absolutePath) === absoluteRoot)) {
+      return Promise.resolve();
+    }
+    // A root within an existing one has nothing of its own to crawl or watch,
+    // and is ready when that root is.
+    const parent = this.#roots.find((r) =>
+      absoluteRoot.startsWith(path.resolve(r.absolutePath) + path.sep)
+    );
+    const ready: Promise<unknown> =
+      parent != null
+        ? (this.#dynamicRoots.get(parent.absolutePath) ?? Promise.resolve())
+        : this.#crawlAndWatchRoot(absoluteRoot);
+    const added = ready.then(
+      () => {},
+      (error) => {
+        this.#dynamicRoots.delete(absoluteRoot);
+        this.#updateRoots();
+        throw error;
+      }
+    );
+    this.#dynamicRoots.set(absoluteRoot, added);
+    this.#updateRoots();
+    return added;
+  }
+
+  async #crawlAndWatchRoot(absoluteRoot: string): Promise<void> {
+    const watcher = this.#watcher;
+    const fileSystem = this.#fileSystem;
+    invariant(
+      watcher != null && fileSystem != null,
+      'Expected build() to have set #watcher and #fileSystem'
+    );
+    // Watch before crawling, so that a change made during the crawl is still
+    // reported.
+    await watcher.watchRoot(absoluteRoot);
+
+    const crawled = this.#changeQueue.then(async () => {
+      // Apply pending watcher events first, so that the crawl is compared with
+      // the current file system.
+      this.#flushPendingChanges?.();
+      const crawlResult = await watcher.recrawl(
+        this.#pathUtils.absoluteToNormal(absoluteRoot),
+        fileSystem
+      );
+      // end() may have been called during the crawl or while applying it.
+      const abortSignal = this.#crawlerAbortController.signal;
+      abortSignal.throwIfAborted();
+      const changeAggregator = await this.#applyFileDelta(fileSystem, this.#plugins, crawlResult);
+      abortSignal.throwIfAborted();
+      this.#mappedDynamicRoots.add(absoluteRoot);
+      fileSystem.setRoots([...this.#options.roots, ...this.#mappedDynamicRoots]);
+      if (changeAggregator.getSize() === 0) {
+        return;
+      }
+      const changeEvent: ChangeEvent = {
+        changes: changeAggregator.getMappedView(toPublicMetadata),
+        logger: null,
+        rootDir: this.#options.rootDir,
+      };
+      this.emit('change', changeEvent);
+    });
+    this.#changeQueue = crawled.catch(() => {});
+    await crawled;
   }
 
   /**
@@ -510,6 +672,7 @@ export default class FileMap extends EventEmitter {
     this.#startupPerfLogger?.point('buildFileDelta_start');
 
     const {
+      additionalFiles,
       computeSha1,
       enableSymlinks,
       extensions,
@@ -541,13 +704,15 @@ export default class FileMap extends EventEmitter {
 
     this.#watcher = new Watcher({
       abortSignal: this.#crawlerAbortController.signal,
+      additionalFiles,
       computeSha1,
       console: this.#console,
       enableSymlinks,
       extensions,
-      healthCheckFilePrefix: this.#options.healthCheck.enabled
-        ? this.#options.healthCheck.filePrefix
-        : null,
+      // Files whose names start with this prefix are health check files, which
+      // are left out of the crawl and the watcher's changes. Every name starts
+      // with an empty prefix, so the default is used instead.
+      healthCheckFilePrefix: this.#options.healthCheck.filePrefix || '.metro-health-check',
       ignoreForCrawl,
       ignorePatternForWatch: ignorePattern,
       perfLogger: this.#startupPerfLogger,
@@ -627,11 +792,7 @@ export default class FileMap extends EventEmitter {
 
       if (fileData[H.SYMLINK] === 0) {
         filesToProcess.push([normalFilePath, fileData]);
-      } else if (fileData[H.MTIME] != null && fileData[H.MTIME] !== 0) {
-        // Symlink was previously resolved and its mtime changed — resolve
-        // eagerly to update the cached target. Symlinks with null mtime
-        // (cold start or never accessed) are deferred to lazy resolution
-        // in TreeFS.#resolveSymlinkTargetToNormalPath.
+      } else {
         const maybeReadLink = this.#maybeReadLink(normalFilePath, fileData);
         if (maybeReadLink) {
           readLinkPromises.push(
@@ -705,7 +866,7 @@ export default class FileMap extends EventEmitter {
    * 4. Serialize a snapshot of our raw data via the configured cache manager
    */
   async #takeSnapshotAndPersist(
-    fileSystem: FileSystem,
+    fileSystem: MutableFileSystem,
     clocks: WatchmanClocks,
     plugins: readonly IndexedPlugin[],
     changedSinceCacheRead: boolean
@@ -715,7 +876,7 @@ export default class FileMap extends EventEmitter {
     await this.#cacheManager.write(
       () => ({
         clocks: new Map(clocks),
-        fileSystemData: fileSystem.getSerializableSnapshot(),
+        fileSystemData: fileSystem.getSerializableState(),
         plugins: new Map(
           plugins.map(({ plugin }) => [plugin.name, plugin.getSerializableSnapshot()])
         ),
@@ -760,6 +921,7 @@ export default class FileMap extends EventEmitter {
 
     const hasWatchedExtension = (filePath: string) =>
       this.#options.extensions.some((ext) => filePath.endsWith(ext));
+    const additionalFileSet = new Set(this.#options.additionalFiles);
 
     let nextEmit:
       | {
@@ -811,11 +973,6 @@ export default class FileMap extends EventEmitter {
         );
       });
 
-      const toPublicMetadata = (metadata: Readonly<FileMetadata>): ChangedFileMetadata => ({
-        isSymlink: metadata[H.SYMLINK] !== 0,
-        modifiedTime: metadata[H.MTIME] ?? null,
-      });
-
       const changesWithMetadata = changeAggregator.getMappedView(toPublicMetadata);
 
       const hmrPerfLogger = this.#options.perfLoggerFactory?.('HMR', {
@@ -839,27 +996,27 @@ export default class FileMap extends EventEmitter {
       nextEmit = null;
     };
 
-    let changeQueue: Promise<null | void> = Promise.resolve();
-
     const onChange = (change: WatcherBackendChangeEvent) => {
+      const absoluteFilePath = path.join(
+        change.root,
+        normalizePathSeparatorsToSystem(change.relativePath)
+      );
+
       // Recrawl events bypass normal filtering - they trigger a full subdirectory scan
       if (
         change.event !== 'recrawl' &&
         change.metadata &&
         // Ignore all directory events
         (change.metadata.type === 'd' ||
-          // Ignore regular files with unwatched extensions
-          (change.metadata.type === 'f' && !hasWatchedExtension(change.relativePath)) ||
+          // Ignore regular files with unwatched extensions, unless listed
+          (change.metadata.type === 'f' &&
+            !hasWatchedExtension(change.relativePath) &&
+            !additionalFileSet.has(absoluteFilePath)) ||
           // Don't emit events relating to symlinks if enableSymlinks: false
           (!this.#options.enableSymlinks && change.metadata?.type === 'l'))
       ) {
         return;
       }
-
-      const absoluteFilePath = path.join(
-        change.root,
-        normalizePathSeparatorsToSystem(change.relativePath)
-      );
 
       // Ignore files (including symlinks) whose path matches ignorePattern
       // (we don't ignore node_modules in watch mode)
@@ -881,7 +1038,7 @@ export default class FileMap extends EventEmitter {
         nextEmit.events.push(event);
       };
 
-      changeQueue = changeQueue
+      this.#changeQueue = this.#changeQueue
         .then(async () => {
           // If we get duplicate events for the same file, ignore them.
           if (
@@ -921,7 +1078,7 @@ export default class FileMap extends EventEmitter {
               if (change.metadata.type === 'l') {
                 await this.#maybeReadLink(relativeFilePath, fileMetadata);
               } else {
-                await this.#fileProcessor.processRegularFile(relativeFilePath, fileMetadata, {
+                this.#fileProcessor.processRegularFile(relativeFilePath, fileMetadata, {
                   computeSha1: this.#options.computeSha1,
                   maybeReturnContent: false,
                 });
@@ -987,11 +1144,6 @@ export default class FileMap extends EventEmitter {
             }
 
             // Emit changes directly
-            const toPublicMetadata = (metadata: Readonly<FileMetadata>): ChangedFileMetadata => ({
-              isSymlink: metadata[H.SYMLINK] !== 0,
-              modifiedTime: metadata[H.MTIME] ?? null,
-            });
-
             const changesWithMetadata = recrawlChangeAggregator.getMappedView(toPublicMetadata);
 
             const changeEvent: ChangeEvent = {
@@ -1012,10 +1164,11 @@ export default class FileMap extends EventEmitter {
         });
     };
 
+    this.#flushPendingChanges = emitChange;
     this.#changeInterval = setInterval(emitChange, CHANGE_INTERVAL);
 
     invariant(this.#watcher != null, 'Expected #watcher to have been initialised by build()');
-    await this.#watcher.watch(onChange);
+    await this.#watcher.watch(onChange, clocks);
 
     if (this.#options.healthCheck.enabled) {
       const performHealthCheck = () => {
@@ -1100,6 +1253,11 @@ export default class FileMap extends EventEmitter {
 
   static H: HType = H;
 }
+
+const toPublicMetadata = (metadata: Readonly<FileMetadata>): ChangedFileMetadata => ({
+  isSymlink: metadata[H.SYMLINK] !== 0,
+  modifiedTime: metadata[H.MTIME] ?? null,
+});
 
 // TODO: Replace with it.map() from Node 22+
 function mapIterable<T, S>(it: Iterable<T>, fn: (item: T) => S): Iterable<S> {

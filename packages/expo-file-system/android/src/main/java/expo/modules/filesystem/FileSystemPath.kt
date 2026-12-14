@@ -22,14 +22,33 @@ import java.util.EnumSet
 import java.util.regex.Pattern
 import kotlin.io.path.moveTo
 
+internal fun isSinglePathSegment(name: String): Boolean =
+  name.isNotEmpty() && name != "." && name != ".." && '/' !in name
+
 internal fun validateFileSystemChildName(name: String) {
-  val invalid = name.isEmpty() ||
-    name == "." ||
-    name == ".." ||
-    name.any { it == '/' || it == '\\' }
-  if (invalid) {
+  if (!isSinglePathSegment(name) || '\\' in name) {
     throw UnableToCreateException("child name must be a single path segment")
   }
+}
+
+/**
+ * Returns the file called [name] directly inside this directory, or null when [name] is not a
+ * single path segment or the file resolves outside the directory, for example through a symlink.
+ *
+ * Use it for every name that the caller did not check itself, such as a name taken from a URL or
+ * a response header. The permission check covers the directory, so the write has to stay in it.
+ */
+internal fun File.directChildOrNull(name: String): File? {
+  if (!isSinglePathSegment(name)) {
+    return null
+  }
+  val child = File(this, name)
+  // Use canonical paths only for the containment check, and return the original spelling.
+  // Canonical paths can rewrite /data/user/0 to /data/data.
+  if (child.canonicalFile.parentFile?.canonicalPath != canonicalPath) {
+    return null
+  }
+  return child
 }
 
 val Uri.isContentUri

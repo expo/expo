@@ -1,10 +1,17 @@
 'use client';
-import { useVerticalBarEdgeIOS } from 'expo-status-bar';
 import * as React from 'react';
 import { use } from 'react';
-import { Animated, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  Animated,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewInstance,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useVerticalBarEdgeIOS } from '../../utils/useVerticalBarEdgeIOS';
 import {
   type NavigationProp,
   NavigationProvider,
@@ -16,6 +23,7 @@ import { HeaderHeightContext } from './Header/HeaderHeightContext';
 import { HeaderShownContext } from './Header/HeaderShownContext';
 import { getDefaultHeaderHeight } from './Header/getDefaultHeaderHeight';
 import { getHeaderStatusBarHeight } from './Header/getHeaderStatusBarHeight';
+import { getUnfocusedScreenProps } from './getUnfocusedScreenProps';
 import { useFrameSize } from './useFrameSize';
 
 type Props = {
@@ -57,7 +65,7 @@ export function Screen(props: Props) {
     getDefaultHeaderHeight(size, modal, headerStatusBarHeight)
   );
 
-  const headerRef = React.useRef<View>(null);
+  const headerRef = React.useRef<ViewInstance>(null);
 
   const [headerHeight, setHeaderHeight] = React.useState(defaultHeaderHeight);
 
@@ -69,7 +77,7 @@ export function Screen(props: Props) {
 
   return (
     <Background
-      aria-hidden={!focused}
+      {...getUnfocusedScreenProps(focused)}
       style={[styles.container, style]}
       // On Fabric we need to disable collapsing for the background to ensure
       // that we won't render unnecessary views due to the view flattening.

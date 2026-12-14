@@ -1,5 +1,6 @@
 import { useImperativeHandle, useRef, useState } from 'react';
-import { TextInput as RNTextInput, StyleSheet } from 'react-native';
+import { TextInput as RNTextInput } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
 
 import { useNativeState } from '../State';
 import { colors, durations, easings, shadows } from '../webUtils';

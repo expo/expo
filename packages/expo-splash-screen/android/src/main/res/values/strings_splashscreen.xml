@@ -1,0 +1,6 @@
+<!--
+    Settings in this file should/will be overridden by specific app's resources.
+-->
+<resources>
+  <string name="splashscreen_exit_animation" translatable="false">custom</string>
+</resources>

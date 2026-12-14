@@ -115,7 +115,7 @@ function fromDeepLink(url: string): string {
     results += '?' + qs;
   }
 
-  return results;
+  return results + res.hash;
 }
 
 export function extractExpoPathFromURL(_prefixes: string[], url: string = '') {

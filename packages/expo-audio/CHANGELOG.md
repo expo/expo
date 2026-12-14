@@ -1,5 +1,49 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `androidx.appcompat:appcompat` dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Playback no longer requests audio focus when `interruptionMode` is unset, matching the documented `mixWithOthers` default, so it no longer pauses for phone calls or other apps. Set `interruptionMode` to `doNotMix` or `duckOthers` to keep that behavior. ([#53145](https://github.com/expo/expo/pull/53145) by [@alanjhughes](https://github.com/alanjhughes))
+- [Android] Fix `AudioPlaylist.loop` getter throwing `Player is accessed on the wrong thread`. ([#53617](https://github.com/expo/expo/pull/53617) by [@RasmusKard](https://github.com/RasmusKard))
+- [Android] Fix the first `play()` of a short preloaded clip being silent. ([#52732](https://github.com/expo/expo/pull/52732) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix `clearLockScreenControls()` and `release()` on a previously active player removing the lock screen controls of a player that was activated in the same tick. ([#48657](https://github.com/expo/expo/pull/48657) by [@RasmusKard](https://github.com/RasmusKard))
+- [iOS] Fix `requestRecordingPermissionsAsync` returning `granted: false` right after the user grants microphone access. ([#49438](https://github.com/expo/expo/pull/49438) by [@lux-in-tenebris-lucet](https://github.com/lux-in-tenebris-lucet))
+- [iOS] Default `playsInSilentMode` to `true` when `setAudioModeAsync` omits it, to match the documentation and Android. ([#52295](https://github.com/expo/expo/pull/52295) by [@behenate](https://github.com/behenate))
+- [iOS] Fix interruption bookkeeping (`interruptedPlayers`/`playerVolumes`) racing the queued resume path: the snapshot is taken on the notification thread, and the collections are only written on the session queue.
+
+  [iOS] `setIsAudioActiveAsync` settles its promise from the session queue instead of blocking the shared AsyncFunction queue via `sessionQueue.sync`.
+
+  [iOS] Pause the player and log a warning when the audio session cannot be activated during `AudioPlayer.play()`, instead of leaving playback started on an inactive session (activation is async, so `play()` cannot throw for it).
+
+  ([#48913](https://github.com/expo/expo/pull/48913) by [@sbs44](https://github.com/sbs44))
+
+- [iOS] Fix `AudioStream` buffer `timestamp` running slower than real time. ([#52549](https://github.com/expo/expo/pull/52549) by [@fe-dudu](https://github.com/fe-dudu))
+- Add a read-only `isActiveForLockScreen` property to `AudioPlayer` and `AudioPlaylist` that reports whether it is currently active for lock screen controls. ([#48657](https://github.com/expo/expo/pull/48657) by [@RasmusKard](https://github.com/RasmusKard))
+- [Android][iOS] Make `AudioPlayer.playbackRate` writable, as documented. Assigning to it used to throw because the native property only had a getter. ([#50659](https://github.com/expo/expo/pull/50659) by [@ramen2020](https://github.com/ramen2020))
+- [Web] Report `playing: true` in the status after a seek to the start during playback. ([#53314](https://github.com/expo/expo/pull/53314) by [@bananer](https://github.com/bananer))
+- [Web] Make `stop()` resolve and release the microphone when a prepared recorder never started. Before, `stop()` stayed pending and the browser kept the microphone in use. ([#52645](https://github.com/expo/expo/pull/52645) by [@ystolzenburg](https://github.com/ystolzenburg))
+- Add a checked-in Swift Package Manager manifest for iOS. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Return `USBAudio`, `BluetoothLE`, `LineIn`, `HDMI`, and `CarAudio` as `RecordingInput.type` for USB, Bluetooth LE, line-in, HDMI, and car audio inputs instead of `Unknown device type`. `getAvailableInputs()` now also lists USB inputs. ([#52141](https://github.com/expo/expo/pull/52141) by [@radko93](https://github.com/radko93))
+- [Android] Fix `AudioStream` leaking its `AudioRecord` when stopping the recorder throws. The recorder is now released in every case and the stream still emits its status and finalizes file recording. ([#52296](https://github.com/expo/expo/pull/52296) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] Fix `AudioStream` status events reporting the state at delivery time instead of the state when `start()` or `stop()` was called, and stop delivering PCM buffers from a stopped stream after it restarts. ([#52275](https://github.com/expo/expo/pull/52275) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Fix `AudioStream` leaving its input tap installed and the audio engine allocated when starting the engine fails. The failed `start()` now removes the tap and stops the engine before rethrowing. ([#52301](https://github.com/expo/expo/pull/52301) by [@dileepapeiris](https://github.com/dileepapeiris))
+- Fix `setAudioModeAsync` resetting the fields that a partial mode leaves out. Omitted fields now keep their current values. For example, `setAudioModeAsync({ allowsBackgroundRecording: true })` disabled `playsInSilentMode` on Android, so players stopped in vibrate and silent ringer modes. ([#52315](https://github.com/expo/expo/pull/52315) by [@behenate](https://github.com/behenate))
+- [Android] Fixed `AudioPlaylist` ignoring `AudioSource.headers` when loading remote tracks. ([#51745](https://github.com/expo/expo/pull/51745) by [@itisrmk](https://github.com/itisrmk))
+- [Android] Fix `preload()` rejecting with `FileNotFoundException` for bundled assets, for example after launching an update from `expo-updates`. `preload()` now resolves the source the same way as `createAudioPlayer()`. ([#51831](https://github.com/expo/expo/pull/51831) by [@philippelef](https://github.com/philippelef))
+- Add the `RecordingInputType` type for `RecordingInput.type`. Editors now suggest the known input device types. ([#53358](https://github.com/expo/expo/pull/53358) by [@vonovak](https://github.com/vonovak))
+- Remove the unused `androidx.media3:media3-ui` dependency on Android. ([#52321](https://github.com/expo/expo/pull/52321) by [@lukmccall](https://github.com/lukmccall))
+- Added a `mimeType` option to `AudioSource` for URIs with missing or incorrect extensions on Android, iOS 17+, and tvOS 17+. ([#41469](https://github.com/expo/expo/pull/41469) by [@mohammadamin16](https://github.com/mohammadamin16))
+- [iOS] Fix `AudioStream` emitting non-interleaved samples for multichannel input, and throw instead of emitting Float32 samples when the requested format cannot be converted. ([#52380](https://github.com/expo/expo/pull/52380) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix `AudioPlaylist` playback not advancing after the system resets media services. The playlist now recreates its player at the current track and time, and resumes if it was playing. ([#54586](https://github.com/expo/expo/pull/54586) by [@behenate](https://github.com/behenate))
+- [iOS] Throw an error when iOS refuses to start the recorder, as Android does, instead of reporting `isRecording: true`. ([#53846](https://github.com/expo/expo/pull/53846) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Move the iOS tests from `ios/Tests` to `ios/<Target>Tests`. ([#54326](https://github.com/expo/expo/pull/54326) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.10
 
 ### Patch Changes

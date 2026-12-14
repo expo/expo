@@ -14,6 +14,7 @@ import { ensureNativeProjectAsync } from '../ensureNativeProject';
 import { event, debugEvent } from '../events';
 import { logProjectLogsLocation } from '../hints';
 import { startBundlerAsync } from '../startBundler';
+import { waitForReusedDevServerAsync } from '../waitForReusedDevServer';
 import { resolveInstallApkNameAsync } from './resolveInstallApkName';
 import type { Options, ResolvedOptions } from './resolveOptions';
 import { resolveOptionsAsync } from './resolveOptions';
@@ -95,6 +96,7 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
     // Ensure the port hasn't become busy during the build.
     if (props.shouldStartBundler && !(await ensurePortAvailabilityAsync(projectRoot, props))) {
       props.shouldStartBundler = false;
+      props.shouldReuseDevServer = true;
     }
   }
 
@@ -129,6 +131,10 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
     await installAppAsync(androidProjectRoot, props);
   }
   doneInstall('install', { platform: 'android', appId: props.packageName });
+
+  if (props.shouldReuseDevServer && mode === 'development') {
+    await waitForReusedDevServerAsync(props.port);
+  }
 
   await manager.getDefaultDevServer().openCustomRuntimeAsync(
     'emulator',

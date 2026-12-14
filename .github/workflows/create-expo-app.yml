@@ -6,6 +6,7 @@ on:
     paths: &trigger_paths
       - .github/workflows/create-expo-app.yml
       - packages/create-expo/**
+      - templates/expo-template-default/**
       - pnpm-lock.yaml
   pull_request:
     paths: *trigger_paths
@@ -18,6 +19,8 @@ concurrency:
 
 jobs:
   test:
+    permissions:
+      contents: read
     if: >-
       (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
       (github.event_name != 'pull_request' ||
@@ -33,6 +36,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 100
+          persist-credentials: false
       - name: ⬇️ Fetch commits from base branch
         run: git fetch origin ${{ github.event.before || github.base_ref || 'main' }}:${{ github.event.before || github.base_ref || 'main' }} --depth 100
         if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
@@ -59,3 +63,19 @@ jobs:
       - name: E2E Test create-expo
         run: pnpm test:e2e
         working-directory: packages/create-expo
+      - name: Check a fresh default project
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          smoke_dir=$(mktemp -d "$RUNNER_TEMP/expo-default.XXXXXX")
+          pnpm --dir templates/expo-template-default pack --pack-destination "$smoke_dir"
+          tarballs=("$smoke_dir"/*.tgz)
+          npm_config_user_agent=pnpm node packages/create-expo/build/index.js \
+            "$smoke_dir/app" --template "${tarballs[0]}" --no-install
+          cd "$smoke_dir/app" || exit 1
+          pnpm install
+
+          status=0
+          ./node_modules/.bin/tsc --noEmit || status=1
+          pnpm run lint || status=1
+          exit "$status"

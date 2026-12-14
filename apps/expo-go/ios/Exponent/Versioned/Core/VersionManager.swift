@@ -29,7 +29,6 @@ final class VersionManager: EXVersionManagerObjC {
     self.manifest = manifest
 
     configureReact(
-      enableTurboModules: true,
       fatalHandler: fatalHandler,
       logFunction: logFunction,
       logThreshold: logThreshold
@@ -89,7 +88,6 @@ final class VersionManager: EXVersionManagerObjC {
     let modules: [Any] = [
       EXAppState(),
       EXDisabledDevLoadingView(),
-      EXStatusBarManager(),
 
       // Adding the way to access the module registry from RCTBridgeModules.
       EXModuleRegistryHolderReactModule(moduleRegistry: legacyModuleRegistry),
@@ -141,19 +139,26 @@ final class VersionManager: EXVersionManagerObjC {
   }
 
   private func createAppContextConfig() -> AppContextConfig {
-    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any] else {
+    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
+      let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
+      let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
+      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String,
+      let temporaryDirectory = fileSystemDirectories["temporaryDirectory"] as? String else {
       fatalError("Missing file system directories in the params")
     }
-    guard let documentDirectory = fileSystemDirectories["documentDirectory"] as? String else {
-      fatalError("Missing document directory param")
+    guard let userDefaults = params["userDefaults"] as? UserDefaults else {
+      fatalError("Missing user defaults in the params")
     }
-    guard let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String else {
-      fatalError("Missing caches directory param")
+    guard let keychainServicePrefix = params["keychainServicePrefix"] as? String else {
+      fatalError("Missing keychain service prefix in the params")
     }
     return AppContextConfig(
-      documentDirectory: URL(fileURLWithPath: documentDirectory),
-      cacheDirectory: URL(fileURLWithPath: cacheDirectory),
-      appGroups: nil
+      scopedDocumentDirectory: URL(fileURLWithPath: documentDirectory, isDirectory: true),
+      cacheDirectory: URL(fileURLWithPath: cacheDirectory, isDirectory: true),
+      applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
+      temporaryDirectory: URL(fileURLWithPath: temporaryDirectory, isDirectory: true),
+      userDefaults: userDefaults,
+      keychainServicePrefix: keychainServicePrefix
     )
   }
 }
@@ -162,12 +167,10 @@ final class VersionManager: EXVersionManagerObjC {
  Configures some React Native global options.
  */
 private func configureReact(
-  enableTurboModules: Bool,
   fatalHandler: @escaping (Error?) -> Void,
   logFunction: @escaping RCTLogFunction,
   logThreshold: RCTLogLevel
 ) {
-  RCTEnableTurboModule(enableTurboModules)
   RCTSetFatalHandler(fatalHandler)
   RCTSetLogThreshold(logThreshold)
   RCTSetLogFunction(logFunction)

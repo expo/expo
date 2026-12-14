@@ -52,6 +52,7 @@
     "precompile-ios": {
       "dependsOn": ["expo-modules-core#precompile-ios"],
       "inputs": [
+        "Package.swift",
         "spm.config.json",
         "*.podspec",
         "ios/**",

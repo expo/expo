@@ -7,6 +7,7 @@ import {
 import { transformFileFullyWithNoxcturnalSync } from '../../noxcturnal/noxcturnal-transformer';
 
 jest.mock('../../noxcturnal/noxcturnal-transformer', () => ({
+  ...jest.requireActual('../../noxcturnal/noxcturnal-transformer'),
   transformFileFullyWithNoxcturnalSync: jest.fn(() => ({
     status: 'fallback',
     reason: 'worklets',

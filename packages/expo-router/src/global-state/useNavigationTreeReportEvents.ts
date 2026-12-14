@@ -1,16 +1,20 @@
 'use client';
 
+import * as Linking from 'expo-linking';
 import * as React from 'react';
 
 import { mark } from '../performance';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
 import type { NavigationAction } from '../react-navigation/routers';
+import { assertSafeExternalHref } from '../utils/url';
 import type { BrowserHistoryAdapter } from './browserHistory.types';
 import { internalNavigationEvents } from './internalNavigationEvents';
 import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
 import type { NavigationTreeReport } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
+// React can replay the same operation with a new report event ID.
+const openedExternalUrlOperations = new WeakSet<object>();
 
 function warnUnhandledAction(action: NavigationAction) {
   if (process.env.NODE_ENV === 'production' || warnedActions.has(action)) {
@@ -114,6 +118,22 @@ export function useNavigationTreeReportEvents(
               routeKey: event.routeKey,
               state: event.state,
             });
+            break;
+          case 'open-external-url':
+            if (!openedExternalUrlOperations.has(event.identity)) {
+              openedExternalUrlOperations.add(event.identity);
+              try {
+                assertSafeExternalHref(event.href);
+              } catch (error) {
+                console.warn(error instanceof Error ? error.message : error);
+                break;
+              }
+              if (event.replace) {
+                browserHistory.apply({ op: 'replace-location', href: event.href });
+              } else {
+                Linking.openURL(event.href);
+              }
+            }
             break;
         }
       } catch (error) {

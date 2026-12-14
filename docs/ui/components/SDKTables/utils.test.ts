@@ -1,4 +1,4 @@
-import sdkCompatibilityData from '@expo/sdk-compatibility/data';
+import sdkCompatibilityData from '@expo/sdk-compatibility/data' with { type: 'json' };
 
 import { latestSdkVersionValues, sdkVersionValues } from './utils';
 

@@ -54,7 +54,10 @@ function transformTest(sourceCode: string, customOptions: { filename?: string } 
 
   const results = babel.transform(sourceCode, options);
   if (!results) throw new Error('Failed to transform code');
-  const meta = results.metadata as unknown as { hasCjsExports?: boolean };
+  const meta = results.metadata as unknown as {
+    hasCjsExports?: boolean;
+    reactServerExportNames?: string[];
+  };
 
   // Parse again to ensure the output is valid code
   babel.parse(results.code!, options);
@@ -66,6 +69,54 @@ function transformTest(sourceCode: string, customOptions: { filename?: string } 
   };
 }
 
+// Like React's registerServerReference: a registered `$$id` can be redefined, a bound one cannot.
+const SERVER_REFERENCE = Symbol.for('react.server.reference');
+function createServerReferenceRegistry() {
+  const registered: [unknown, string][] = [];
+  function bind(this: any, ...args: unknown[]) {
+    const bound = Function.prototype.bind.apply(this, args as [unknown, ...unknown[]]);
+    return Object.defineProperties(bound, {
+      $$typeof: { value: SERVER_REFERENCE },
+      $$id: { value: this.$$id },
+      $$bound: { value: [...(this.$$bound ?? []), ...args.slice(1)] },
+      bind: { value: bind, configurable: true },
+    });
+  }
+  const registerServerReference = (reference: Function, id: string, name: string) => {
+    registered.push([reference, name]);
+    return Object.defineProperties(reference, {
+      $$typeof: { value: SERVER_REFERENCE },
+      $$id: { value: `${id}#${name}`, configurable: true },
+      $$bound: { value: null, configurable: true },
+      bind: { value: bind, configurable: true },
+    });
+  };
+  return { registered, registerServerReference };
+}
+
+function runServerModule(
+  sourceCode: string,
+  modules: Record<string, unknown> = {},
+  { moduleDirective = true }: { moduleDirective?: boolean } = {}
+) {
+  const { code } = babel.transform(`${moduleDirective ? '"use server"; ' : ''}${sourceCode}`, {
+    ...DEF_OPTIONS,
+    caller: getCaller({ ...ENABLED_CALLER, supportsStaticESM: false }),
+  })!;
+  const registry = createServerReferenceRegistry();
+  const registerServerReference = registry.registerServerReference;
+  const moduleExports: Record<string, unknown> = {};
+  new Function('require', 'exports', code!)(
+    (id: string) =>
+      id === 'react-server-dom-webpack/server'
+        ? { registerServerReference }
+        : (modules[id] ?? require(id)),
+    moduleExports
+  );
+  const registered = Object.fromEntries(registry.registered.map(([value, name]) => [name, value]));
+  return { moduleExports, registered, registrations: registry.registered };
+}
+
 describe('scope', () => {
   it('does not leak state between two different files', () => {
     const sourceCode = `"use server"; export const foo = async () => {}`;
@@ -74,19 +125,18 @@ describe('scope', () => {
       ...DEF_OPTIONS,
       filename: '/a',
       caller: getCaller(ENABLED_CALLER),
-      // @ts-expect-error: not in types
-    })!.metadata!.reactServerActions.id;
+    })!.code;
 
     const bRes = babel.transform(sourceCode, {
       ...DEF_OPTIONS,
       filename: '/b',
       caller: getCaller(ENABLED_CALLER),
-      // @ts-expect-error: not in types
-    })!.metadata!.reactServerActions.id;
+    })!.code;
 
-    expect(aRes).toBe('./a');
-    expect(bRes).toBe('./b');
-    expect(aRes).not.toMatch(bRes);
+    expect(aRes).toContain('"./a"');
+    expect(aRes).not.toContain('"./b"');
+    expect(bRes).toContain('"./b"');
+    expect(bRes).not.toContain('"./a"');
   });
 });
 
@@ -100,8 +150,7 @@ describe('syntax', () => {
   }`).code
     ).toMatchInlineSnapshot(`
       "/*rsc/actions: {"id":"./unknown","names":["_$$INLINE_ACTION"]}*/
-      import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-      // hoisted action: foo
+      import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server"; // hoisted action: foo
       export var _$$INLINE_ACTION = _registerServerReference(async function foo() {
         return 'bar';
       }, "./unknown", "_$$INLINE_ACTION");
@@ -156,6 +205,16 @@ export { test2a };
     ).toMatchInlineSnapshot(`
       "/*rsc/actions: {"id":"./unknown","names":["_$$INLINE_ACTION","_$$INLINE_ACTION2","_$$INLINE_ACTION3"]}*/
       import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
+      // hoisted action: test2a
+      export var _$$INLINE_ACTION3 = _registerServerReference(async function test2a(x) {
+        return external([x, SOME_CONSTANT]);
+      }, "./unknown", "_$$INLINE_ACTION3");
+      var test2a = _$$INLINE_ACTION3;
+      // hoisted action: test2
+      export var _$$INLINE_ACTION2 = _registerServerReference(async function test2(x) {
+        return external([x, SOME_CONSTANT]);
+      }, "./unknown", "_$$INLINE_ACTION2");
+      var test2 = _$$INLINE_ACTION2;
       const external = () => {};
       const SOME_CONSTANT = "beep";
       // hoisted action: <anonymous>
@@ -163,16 +222,7 @@ export { test2a };
         return external([x, SOME_CONSTANT]);
       }, "./unknown", "_$$INLINE_ACTION");
       export const test1 = _$$INLINE_ACTION;
-      // hoisted action: test2
-      export var _$$INLINE_ACTION2 = _registerServerReference(async function test2(x) {
-        return external([x, SOME_CONSTANT]);
-      }, "./unknown", "_$$INLINE_ACTION2");
-      export var test2 = _$$INLINE_ACTION2;
-      // hoisted action: test2a
-      export var _$$INLINE_ACTION3 = _registerServerReference(async function test2a(x) {
-        return external([x, SOME_CONSTANT]);
-      }, "./unknown", "_$$INLINE_ACTION3");
-      var test2a = _$$INLINE_ACTION3;
+      export { test2 };
       export { test2a };"
     `);
   });
@@ -236,7 +286,7 @@ export async function foo() {
       "/*rsc/actions: {"id":"./unknown","names":["foo"]}*/
       import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
       export async function foo() {}
-      (() => _registerServerReference(foo, "./unknown", "foo"))();"
+      if (typeof foo === "function" && foo.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(foo, "./unknown", "foo");"
     `);
   });
 
@@ -384,9 +434,8 @@ export const Test2 = ({ foo }) => {
       ).toMatchInlineSnapshot(`
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-        async function test() {}
-        (() => _registerServerReference(test, "./unknown", "default"))();
-        export { test as default };"
+        export default async function test() {}
+        if (typeof test === "function" && test.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test, "./unknown", "default");"
       `);
     });
     it('supports top-level directive with default export of named function with JSX', () => {
@@ -401,13 +450,12 @@ export const Test2 = ({ foo }) => {
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
         import { jsx as _jsx } from "react/jsx-runtime";
-        async function test() {
+        export default async function test() {
           return /*#__PURE__*/_jsx("div", {
             children: "hello"
           });
         }
-        (() => _registerServerReference(test, "./unknown", "default"))();
-        export { test as default };"
+        if (typeof test === "function" && test.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test, "./unknown", "default");"
       `);
     });
 
@@ -420,10 +468,9 @@ export const Test2 = ({ foo }) => {
       ).toMatchInlineSnapshot(`
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-        async function _$$INLINE_ACTION(formData) {}
-        (() => _registerServerReference(_$$INLINE_ACTION, "./unknown", "default"))();
-        export { _$$INLINE_ACTION as default };
-        ;"
+        export default async function _$$INLINE_ACTION(formData) {}
+        ;
+        if (typeof _$$INLINE_ACTION === "function" && _$$INLINE_ACTION.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_$$INLINE_ACTION, "./unknown", "default");"
       `);
     });
 
@@ -436,9 +483,9 @@ export const Test2 = ({ foo }) => {
       ).toMatchInlineSnapshot(`
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-        var foo = async formData => {};
-        (() => _registerServerReference(foo, "./unknown", "default"))();
-        export { foo as default };"
+        var _default = foo = async formData => {};
+        export { _default as default };
+        if (typeof _default === "function" && _default.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_default, "./unknown", "default");"
       `);
     });
     it('supports top-level directive with default export of named arrow function with JSX', () => {
@@ -453,11 +500,11 @@ export const Test2 = ({ foo }) => {
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
         import { jsx as _jsx } from "react/jsx-runtime";
-        var foo = async formData => {
+        var _default = foo = async formData => {
           return /*#__PURE__*/_jsx("div", {});
         };
-        (() => _registerServerReference(foo, "./unknown", "default"))();
-        export { foo as default };"
+        export { _default as default };
+        if (typeof _default === "function" && _default.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_default, "./unknown", "default");"
       `);
     });
 
@@ -470,9 +517,9 @@ export const Test2 = ({ foo }) => {
       ).toMatchInlineSnapshot(`
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-        var _$$INLINE_ACTION = async formData => {};
-        (() => _registerServerReference(_$$INLINE_ACTION, "./unknown", "default"))();
-        export { _$$INLINE_ACTION as default };"
+        var _default = async formData => {};
+        export { _default as default };
+        if (typeof _default === "function" && _default.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_default, "./unknown", "default");"
       `);
     });
 
@@ -492,14 +539,13 @@ export default function ServerActionsInFile() {
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
         import { jsx as _jsx } from "react/jsx-runtime";
         export const greet = async inputName => 'hello';
-        (() => _registerServerReference(greet, "./unknown", "greet"))();
-        function ServerActionsInFile() {
+        export default function ServerActionsInFile() {
           return /*#__PURE__*/_jsx("div", {
             children: "Hey"
           });
         }
-        (() => _registerServerReference(ServerActionsInFile, "./unknown", "default"))();
-        export { ServerActionsInFile as default };"
+        if (typeof greet === "function" && greet.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(greet, "./unknown", "greet");
+        if (typeof ServerActionsInFile === "function" && ServerActionsInFile.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(ServerActionsInFile, "./unknown", "default");"
       `);
     });
 
@@ -517,8 +563,9 @@ export default test;
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
         async function test() {}
-        (() => _registerServerReference(test, "./unknown", "default"))();
-        export { test as default };"
+        var _default = test;
+        export { _default as default };
+        if (typeof _default === "function" && _default.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_default, "./unknown", "default");"
       `);
     });
     it('supports top-level directive with default export of arrow function variable', () => {
@@ -535,9 +582,25 @@ export default test;
         "/*rsc/actions: {"id":"./unknown","names":["default"]}*/
         import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
         const test = async () => {};
-        (() => _registerServerReference(test, "./unknown", "default"))();
-        export { test as default };"
+        var _default = test;
+        export { _default as default };
+        if (typeof _default === "function" && _default.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_default, "./unknown", "default");"
       `);
+    });
+    it.each([
+      ['function expression', 'const test = async function () {};'],
+      ['import', `import test from './test';`],
+    ])('registers a default export of a %s variable', (_name, declaration) => {
+      const result = transformTest(`"use server";\n${declaration}\nexport default test;`);
+      expect(result.metadata.reactServerExportNames).toEqual(['default']);
+      expect(result.code).toContain('var _default = test;');
+      expect(result.code).toContain('_registerServerReference(_default, "./unknown", "default")');
+    });
+    it('registers a default export of an undeclared global through a local alias', () => {
+      const result = transformTest(`"use server"; export default fetch;`);
+      expect(result.metadata.reactServerExportNames).toEqual(['default']);
+      expect(result.code).toContain('var _default = fetch;');
+      expect(result.code).toContain('_registerServerReference(_default, "./unknown", "default")');
     });
     it('skips default exports of types', () => {
       expect(
@@ -620,6 +683,149 @@ describe('assertions', () => {
         4 |   }"
     `);
   });
+  it('registers only the exports that are functions, like React', () => {
+    const { moduleExports, registered } = runServerModule(`export const value = 1;`);
+    expect(moduleExports.value).toBe(1);
+    expect(registered).toEqual({});
+  });
+  it.each([
+    [
+      `export { action as alias }; export async function action() {} export default action;`,
+      'alias',
+    ],
+    [`export default async function action() {} export { action as alias };`, 'default'],
+    [`export default class Action {} export { Action as alias };`, 'default'],
+  ])('registers %s once, under the first name that exports it, like React', (source, name) => {
+    const { registered } = runServerModule(source);
+    expect(Object.keys(registered)).toEqual([name]);
+  });
+  it.each([
+    [
+      'an unrelated nested inline action with the same name',
+      `export async function save() { return 1; } function outer() { async function save() { "use server"; return 2; } return save; }`,
+      [expect.stringContaining('$$INLINE_ACTION'), 'save'],
+      1,
+    ],
+    [
+      'a parenthesized inline action',
+      `export const save = (async () => { "use server"; return 2; });`,
+      [expect.stringContaining('$$INLINE_ACTION')],
+      2,
+    ],
+    [
+      'an inline action as a destructuring default',
+      `export const { save = async () => { "use server"; return 2; } } = {};`,
+      [expect.stringContaining('$$INLINE_ACTION')],
+      2,
+    ],
+    [
+      'a bound inline action',
+      `export const save = (() => { const value = 2; return async () => { "use server"; return value; }; })();`,
+      [expect.stringContaining('$$INLINE_ACTION')],
+      2,
+    ],
+  ])('registers %s once', async (_name, source, names, result) => {
+    const { moduleExports, registrations } = runServerModule(source);
+    expect(registrations.map(([, name]) => name)).toEqual(names);
+    await expect((moduleExports.save as () => Promise<number>)()).resolves.toBe(result);
+  });
+  it.each([
+    [
+      'an exported',
+      `globalThis.before = typeof action; export async function action() { "use server"; return 42; }`,
+      (moduleExports: any) => moduleExports.action,
+    ],
+    [
+      'a top-level',
+      `globalThis.before = typeof action; async function action() { "use server"; return 42; } export const get = () => action;`,
+      (moduleExports: any) => moduleExports.get(),
+    ],
+    [
+      'a nested, capturing',
+      `export function outer(value) { globalThis.before = typeof action; return action; async function action() { "use server"; return value; } }`,
+      (moduleExports: any) => moduleExports.outer(42),
+    ],
+  ])(
+    'initializes %s inline server action declaration before it runs',
+    async (_name, source, getAction) => {
+      const global = globalThis as { before?: string };
+      delete global.before;
+      const { moduleExports, registrations } = runServerModule(
+        source,
+        {},
+        { moduleDirective: false }
+      );
+      const action = getAction(moduleExports);
+      expect(global.before).toBe('function');
+      expect(registrations.map(([, name]) => name)).toEqual([
+        expect.stringContaining('$$INLINE_ACTION'),
+      ]);
+      await expect(action()).resolves.toBe(42);
+      delete global.before;
+    }
+  );
+  it('exports and registers the value of an imported default export at its declaration', () => {
+    const b = {
+      __esModule: true,
+      action: async () => 1,
+      change() {
+        b.action = async () => 2;
+      },
+    };
+    const { moduleExports, registered } = runServerModule(
+      `import { action, change } from './b'; export default action; change();`,
+      { './b': b }
+    );
+    expect(registered.default).toBe(moduleExports.default);
+    expect(moduleExports.default).not.toBe(b.action);
+  });
+  it('exports and registers the value of a default export at its declaration', async () => {
+    const { moduleExports, registered } = runServerModule(
+      `let action = async () => 1; export default action; action = async () => 2;`
+    );
+    expect(registered.default).toBe(moduleExports.default);
+    await expect((moduleExports.default as () => Promise<number>)()).resolves.toBe(1);
+  });
+  it.each([
+    ['exports before their declaration', `export { action }; const action = async () => 1;`],
+    ['reassigned exports', `export let action = 1; action = async () => 2;`],
+    ['default assignments', `let action; export default action = async () => 1;`],
+    ['re-exports', `export { action, default } from './b';`],
+  ])('registers %s after the module body runs, like React', (_name, source) => {
+    const b = { __esModule: true, action: async () => 1, default: async () => 2 };
+    const { moduleExports, registered } = runServerModule(source, { './b': b });
+    expect(Object.keys(registered)).toEqual(Object.keys(moduleExports));
+    for (const name of Object.keys(registered)) {
+      expect(typeof registered[name]).toBe('function');
+      expect(registered[name]).toBe(moduleExports[name]);
+    }
+  });
+  it.each([
+    ['re-exports', `export { a, default } from './b';`, ['a', 'default']],
+    ['destructured exports', `export const { a, b: [c] } = obj;`, ['a', 'c']],
+    ['class exports', `export class A {}`, ['A']],
+    ['default class exports', `export default class {}`, ['default']],
+    ['default expression exports', `export default make();`, ['default']],
+    ['namespace re-exports', `export * as ns from './b';`, []],
+    ['namespace exports', `import * as ns from './b'; export { ns };`, []],
+    ['default interface exports', `export default interface A {}`, []],
+    [
+      'enum and namespace exports',
+      `export enum A { B } export namespace C { export const x = 1; }`,
+      ['A', 'C'],
+    ],
+    [
+      'type and ambient exports',
+      `type A = 1; interface B {} declare const c: number; declare function d(): void; const e = 1; export { A, B, c, d, e };`,
+      ['e'],
+    ],
+  ])('compiles %s like React', (_name, source, names) => {
+    const { code, metadata } = transformTest(`"use server"; ${source}`, {
+      filename: '/unknown.ts',
+    });
+    expect(metadata.reactServerExportNames).toEqual(names.length ? names : undefined);
+    if (!names.length) expect(code).not.toContain('registerServerReference');
+  });
 });
 
 it('binds props to server actions', () => {
@@ -691,17 +897,17 @@ export { test2a };
     export const test1 = async formData => {
       return doSomethingOnTheServer([formData, SOME_CONSTANT]);
     };
-    (() => _registerServerReference(test1, "./unknown", "test1"))();
     export async function test2() {
       return doSomethingOnTheServer([SOME_CONSTANT]);
     }
-    (() => _registerServerReference(test2, "./unknown", "test2"))();
     export { test2 as default, test2 as test3 };
     async function test2a(formData) {
       return doSomethingOnTheServer([formData, SOME_CONSTANT]);
     }
-    (() => _registerServerReference(test2a, "./unknown", "test2a"))();
-    export { test2a };"
+    export { test2a };
+    if (typeof test1 === "function" && test1.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test1, "./unknown", "test1");
+    if (typeof test2 === "function" && test2.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test2, "./unknown", "test2");
+    if (typeof test2a === "function" && test2a.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test2a, "./unknown", "test2a");"
   `);
 });
 it('supports top-level directive mixed with closure-level directives', () => {
@@ -731,7 +937,7 @@ export const test4 = withAuth(async (x) => {
 });
 `).code
   ).toMatchInlineSnapshot(`
-    "/*rsc/actions: {"id":"./unknown","names":["test1","_$$INLINE_ACTION","test4","_$$INLINE_ACTION2","_$$INLINE_ACTION","_$$INLINE_ACTION2"]}*/
+    "/*rsc/actions: {"id":"./unknown","names":["test1","_$$INLINE_ACTION","test4","_$$INLINE_ACTION2"]}*/
     import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
     var _wrapBoundArgs = thunk => {
       let cache;
@@ -746,22 +952,20 @@ export const test4 = withAuth(async (x) => {
     export var _$$INLINE_ACTION2 = _registerServerReference(async x => {
       return doSomethingOnTheServer(["inline-wrapped", x, SOME_CONSTANT]);
     }, "./unknown", "_$$INLINE_ACTION2");
-    (() => _registerServerReference(_$$INLINE_ACTION2, "./unknown", "_$$INLINE_ACTION2"))();
     // hoisted action: <anonymous>
     export var _$$INLINE_ACTION = _registerServerReference(async (_$$CLOSURE, ...args) => {
       var [fn] = _$$CLOSURE.value;
       console.log("checking auth");
       return fn(...args);
     }, "./unknown", "_$$INLINE_ACTION");
-    (() => _registerServerReference(_$$INLINE_ACTION, "./unknown", "_$$INLINE_ACTION"))();
     const SOME_CONSTANT = "beep";
     export const test1 = async formData => {
       return doSomethingOnTheServer(["top-level", formData, SOME_CONSTANT]);
     };
-    (() => _registerServerReference(test1, "./unknown", "test1"))();
     const withAuth = fn => _$$INLINE_ACTION.bind(null, _wrapBoundArgs(() => [fn]));
     export const test4 = withAuth(_$$INLINE_ACTION2);
-    (() => _registerServerReference(test4, "./unknown", "test4"))();"
+    if (typeof test1 === "function" && test1.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test1, "./unknown", "test1");
+    if (typeof test4 === "function" && test4.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(test4, "./unknown", "test4");"
   `);
 });
 
@@ -933,8 +1137,7 @@ it('supports function server actions binding in order with extraneous imports at
     `).code!;
   expect(code).toMatchInlineSnapshot(`
     "/*rsc/actions: {"id":"./unknown","names":["_$$INLINE_ACTION"]}*/
-    import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-    // hoisted action: innerAction
+    import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server"; // hoisted action: innerAction
     export var _$$INLINE_ACTION = _registerServerReference(async function innerAction() {}, "./unknown", "_$$INLINE_ACTION");
     var innerAction = _$$INLINE_ACTION;
     function wrapAction() {
@@ -1518,8 +1721,9 @@ export { Y } from './bar';
     ).toMatchInlineSnapshot(`
       "/*rsc/actions: {"id":"./unknown.ts","names":["Y"]}*/
       import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-      (() => _registerServerReference(Y, "./unknown.ts", "Y"))();
-      export { Y } from './bar';"
+      import { Y as _Y } from './bar';
+      export { _Y as Y };
+      if (typeof _Y === "function" && _Y.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_Y, "./unknown.ts", "Y");"
     `);
   });
   it('supports re-exporting entire modules as types with valid exports: export { type X, Y } from "..."', () => {
@@ -1537,8 +1741,9 @@ export { type X, Y } from './bar';
     ).toMatchInlineSnapshot(`
       "/*rsc/actions: {"id":"./unknown.ts","names":["Y"]}*/
       import { registerServerReference as _registerServerReference } from "react-server-dom-webpack/server";
-      (() => _registerServerReference(Y, "./unknown.ts", "Y"))();
-      export { Y } from './bar';"
+      import { Y as _Y } from './bar';
+      export { _Y as Y };
+      if (typeof _Y === "function" && _Y.$$typeof !== Symbol.for("react.server.reference")) _registerServerReference(_Y, "./unknown.ts", "Y");"
     `);
   });
   it('supports namespace type exports: export type * as X from "..."', () => {

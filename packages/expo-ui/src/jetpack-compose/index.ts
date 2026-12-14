@@ -23,6 +23,7 @@ export * from './RNHostView';
 export * from './DatePicker';
 export * from './SegmentedButton';
 export * from './Progress';
+export * from './RangeSlider';
 export * from './Slider';
 export * from './Spacer';
 export * from './SplitButtonLayout';
@@ -50,7 +51,9 @@ export * from './ToggleButton';
 export * from './Shape';
 export * from './ModalBottomSheet';
 export * from './NavigationBar';
+export * from './NavigationDrawer';
 export * from './Carousel';
+export * from './ListDetailPaneScaffold';
 export {
   HorizontalPager,
   type HorizontalPagerHandle,

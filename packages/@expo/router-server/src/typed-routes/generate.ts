@@ -11,14 +11,14 @@ const GROUP = /(?:^|\/)\(.*?\)/g;
 const urlParams = "${`?${string}` | `#${string}` | ''}";
 
 export type GetTypedRoutesDeclarationFileOptions = {
-  partialTypedGroups?: boolean;
+  partialRouteTypes?: boolean;
   testIgnoreComments?: boolean;
 };
 
 export function getTypedRoutesDeclarationFile(
   ctx: RequireContext,
   {
-    partialTypedGroups = false,
+    partialRouteTypes = false,
     testIgnoreComments = false,
   }: GetTypedRoutesDeclarationFileOptions = {}
 ) {
@@ -51,13 +51,13 @@ export function getTypedRoutesDeclarationFile(
   ];
 
   for (const type of groupedNodes.static) {
-    staticRoutesStrings.push(contextKeyToType(type + urlParams, partialTypedGroups));
-    staticPathnames.push(contextKeyToType(type, partialTypedGroups));
+    staticRoutesStrings.push(contextKeyToType(type + urlParams, partialRouteTypes));
+    staticPathnames.push(contextKeyToType(type, partialRouteTypes));
     staticRouteInputObjects.push(
-      `{ pathname: ${contextKeyToType(type, partialTypedGroups)}; params?: Router.UnknownInputParams; }`
+      `{ pathname: ${contextKeyToType(type, partialRouteTypes)}; params?: Router.UnknownInputParams; }`
     );
     staticRouteOutputObjects.push(
-      `{ pathname: ${contextKeyToType(type, partialTypedGroups)}; params?: Router.UnknownOutputParams; }`
+      `{ pathname: ${contextKeyToType(type, partialRouteTypes)}; params?: Router.UnknownOutputParams; }`
     );
   }
 
@@ -89,15 +89,15 @@ export function getTypedRoutesDeclarationFile(
         dynamicRouteTemplate
           .replaceAll(CATCH_ALL, '${string}')
           .replaceAll(SLUG, '${Router.SingleRoutePart<T>}') + suffix,
-        partialTypedGroups
+        partialRouteTypes
       )
     );
 
     dynamicRouteInputObjects.push(
-      `{ pathname: ${contextKeyToType(dynamicRouteTemplate, partialTypedGroups)}, params: Router.UnknownInputParams & { ${inputParams} } }`
+      `{ pathname: ${contextKeyToType(dynamicRouteTemplate, partialRouteTypes)}, params: Router.UnknownInputParams & { ${inputParams} } }`
     );
     dynamicRouteOutputObjects.push(
-      `{ pathname: ${contextKeyToType(dynamicRouteTemplate, partialTypedGroups)}, params: Router.UnknownOutputParams & { ${outputParams} } }`
+      `{ pathname: ${contextKeyToType(dynamicRouteTemplate, partialRouteTypes)}, params: Router.UnknownOutputParams & { ${outputParams} } }`
     );
   }
 
@@ -206,7 +206,7 @@ function contextKeyToProperty(contextKey: string) {
   return !/^(?!\d)[\w$]+$/.test(contextKey) ? JSON.stringify(contextKey) : contextKey;
 }
 
-function contextKeyToType(contextKey: string, partialTypedGroups: boolean) {
+function contextKeyToType(contextKey: string, partialRouteTypes: boolean) {
   if (contextKey.match(GROUP) === null) {
     return `\`${contextKey}\``;
   }
@@ -215,11 +215,11 @@ function contextKeyToType(contextKey: string, partialTypedGroups: boolean) {
   const typeWithGroups = contextKey.replaceAll(GROUP, (match) => {
     const groups = match.slice(2, -1); // Remove the leading ( and the trailing )
     // When `partialRoutes` is enabled, we always change a group to a template
-    if (groups.length > 1 || partialTypedGroups) {
+    if (groups.length > 1 || partialRouteTypes) {
       // Ensure each group has the trailing slash
       const groupsAsType = groups.split(',').map((group) => `'/(${group})'`);
       // `partialRoutes` allow you to skip a group
-      if (partialTypedGroups) {
+      if (partialRouteTypes) {
         groupsAsType.push("''");
       }
       // Combine together into a union

@@ -48,6 +48,16 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
     p('/'),
     p('/outside'),
     p('/outside/'),
+    p('/project/..'),
+    p('/project/root/../..'),
+    p('/project/root/a.'),
+    p('/project/root/foo..'),
+    p('/project/root/...'),
+    p('/project/root/a./foo'),
+    p('/project/root/foo../bar'),
+    p('/project/root/.../bar'),
+    p('/project/root/../a./foo'),
+    p('/project/root/../../project/root/a./foo.js'),
   ])(`absoluteToNormal('%s') is correct and optimised`, (absolutePath) => {
     const rootDir = p('/project/root');
     pathUtils = new RootPathUtils(rootDir);
@@ -61,6 +71,16 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
     expect(pathRelative).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['', '', ''],
+    ['', 'foo', 'foo'],
+    ['foo', '', 'foo'],
+    ['foo', 'bar/baz', 'foo/bar/baz'],
+  ])("joinNormalPath('%s', '%s') is '%s'", (normalPath, subpath, expected) => {
+    const { joinNormalPath } = require('../RootPathUtils');
+    expect(joinNormalPath(p(normalPath), p(subpath))).toEqual(p(expected));
+  });
+
   describe.each([p('/project/root'), p('/')] as const)('root: %s', (rootDir) => {
     beforeEach(() => {
       pathRelative.mockClear();
@@ -71,9 +91,14 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
       p('/project/root/../root2/../root3/foo'),
       p('/project/root/./baz/foo/bar'),
       p('/project/root/a./../foo'),
-      p('/project/root/../a./foo'),
+      p('/project/root/a./.'),
       p('/project/root/.././foo'),
       p('/project/root/.././foo/'),
+      p('/project/root/.'),
+      p('/project/root/baz/.'),
+      p('/project/root/baz/..'),
+      p('/project/root/../root2/.'),
+      p('/project/root/../root2/..'),
     ])(`absoluteToNormal('%s') falls back to path.relative`, (absolutePath) => {
       let expected = mockPathModule.relative(rootDir, absolutePath);
       // Unlike path.relative, we expect to preserve trailing separators.
@@ -129,6 +154,11 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
             p('../../project/root'),
             p('../../project/root/'),
             p('../../..'),
+            p('.'),
+            p('foo/.'),
+            p('foo/..'),
+            p('../root/.'),
+            p('../root/..'),
             // On POSIX, `..` at the root re-enters the root
             ...(platform === 'posix'
               ? [p('../../../normal/path'), p('../../../normal/path/')]
@@ -255,6 +285,21 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
       expect(pattern.test('..')).toBe(false);
     });
 
+    test('an ancestor root matches only paths inside it, never a deeper escape', () => {
+      // rootDir is an app inside a workspace package; that package is a root above rootDir
+      // ('..'), and the package manager's store lives further up ('../../../…').
+      pathUtils = new RootPathUtils(p('/monorepo/packages/app'));
+      const pattern = pathsToPattern(
+        [p('/monorepo/packages'), p('/monorepo/packages/app')],
+        pathUtils
+      )!;
+      expect(pattern.test(p('../other/foo.js'))).toBe(true);
+      expect(pattern.test(p('src/foo.js'))).toBe(true);
+      expect(pattern.test(p('../../node_modules/pkg/index.js'))).toBe(false);
+      expect(pattern.test(p('../../../store/pkg/index.js'))).toBe(false);
+      expect(pattern.test('..')).toBe(false);
+    });
+
     test('handles multiple roots', () => {
       const pattern = pathsToPattern([p('/project/src'), p('/project/lib')], pathUtils)!;
       expect(pattern.test(p('src/foo.js'))).toBe(true);
@@ -282,6 +327,25 @@ describe.each([['win32'], ['posix']] as const)('RootPathUtils on %s', (platform)
       expect(pattern.test(p('src/foo.js'))).toBe(false);
     });
   });
+
+  test.each([
+    // A final indirection is kept
+    [p('..'), p('foo/.'), p('../foo/.'), 0],
+    [p('..'), p('foo/..'), p('../foo/..'), 0],
+    // A name ending in a dot is not an indirection
+    [p('..'), p('root/a./foo'), p('a./foo'), 1],
+    [p('../..'), p('project/root/foo../bar'), p('foo../bar'), 2],
+    [p('..'), p('sibling./foo'), p('../sibling./foo'), 0],
+  ])(
+    'joinNormalToRelative(%s, %s) is %s, collapsing %s segments',
+    (normalPath, relativePath, expected, collapsedSegments) => {
+      pathUtils = new RootPathUtils(p('/project/root'));
+      expect(pathUtils.joinNormalToRelative(normalPath, relativePath)).toEqual({
+        collapsedSegments,
+        normalPath: expected,
+      });
+    }
+  );
 
   // See: https://github.com/facebook/metro/pull/1696
   // When a path and rootDir differ in drives on Windows, we expect the resulting

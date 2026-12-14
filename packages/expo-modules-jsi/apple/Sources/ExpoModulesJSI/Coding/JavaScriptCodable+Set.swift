@@ -47,8 +47,8 @@ internal func javaScriptSetEntries(
   of value: borrowing JavaScriptValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> JavaScriptValue? {
-  let entries = try runtime.withCached(
-    JavaScriptRuntime.CacheKeys.setEntries,
+  let entries = try runtime.withCachedFunction(
+    .setEntries,
     {
       return try runtime.eval(
         label: "expo-modules-jsi/set-entries.js",
@@ -73,11 +73,7 @@ internal func makeJavaScriptSet(
   from entries: borrowing JavaScriptValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> JavaScriptValue {
-  return try runtime.withCached(
-    JavaScriptRuntime.CacheKeys.setConstructor,
-    { try runtime.global().getPropertyAsFunction("Set") },
-    { (constructor: borrowing JavaScriptFunction) in
-      return try constructor.callAsConstructor(argument: entries)
-    }
-  )
+  return try runtime.withCachedFunction(.set) { (constructor: borrowing JavaScriptFunction) in
+    return try constructor.callAsConstructor(argument: entries)
+  }
 }

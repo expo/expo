@@ -357,4 +357,27 @@ describe('asyncRequireModule', () => {
       );
     });
   });
+
+  it('loads bundles through its own bundle loader after another bundle reassigns the prefix', () => {
+    const loaded: string[] = [];
+    Object.assign(globalThis, {
+      __METRO_GLOBAL_PREFIX__: 'host',
+      host__loadBundleAsync: async (path: string) => {
+        loaded.push(`host:${path}`);
+      },
+      remote__loadBundleAsync: async (path: string) => {
+        loaded.push(`remote:${path}`);
+      },
+    });
+    // Unlike the copy above, this evaluates the module itself.
+    const { prefetch } = require('../asyncRequireModule') as {
+      prefetch: (moduleID: number, paths: Record<string, string>) => void;
+    };
+
+    // A Module Federation remote's prelude.
+    Object.assign(globalThis, { __METRO_GLOBAL_PREFIX__: 'remote' });
+    prefetch(1, { '1': '/host-split.bundle' });
+
+    expect(loaded).toEqual(['host:/host-split.bundle']);
+  });
 });

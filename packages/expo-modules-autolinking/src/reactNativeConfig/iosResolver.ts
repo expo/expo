@@ -60,6 +60,39 @@ export async function readPodspecPlatformsAsync(podspecPath: string): Promise<Se
   return platforms.size > 0 ? platforms : null;
 }
 
+/**
+ * Resolves the `platforms.ios.sourceDir` from `react-native.config.js` against the package root.
+ * A value that is not a string or points outside the package is dropped with a warning rather than
+ * thrown, so one misconfigured package does not fail autolinking for the whole app.
+ */
+function resolveSourceDir(packageRoot: string, value: unknown): string | null {
+  if (value == null) {
+    return null;
+  }
+  let reason: string;
+  if (typeof value === 'string') {
+    const sourceDir = path.resolve(packageRoot, value);
+    const relativeSourceDir = path.relative(packageRoot, sourceDir);
+    if (
+      relativeSourceDir !== '..' &&
+      !relativeSourceDir.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relativeSourceDir)
+    ) {
+      return sourceDir;
+    }
+    reason = 'it points outside that package';
+  } else {
+    reason = `it is a ${typeof value}, not a string`;
+  }
+  const configured = typeof value === 'string' ? `: "${value}"` : '';
+  console.warn(
+    `warning: expo-modules-autolinking ignored "platforms.ios.sourceDir"${configured} from react-native.config.js for the package at ${packageRoot}, because ${reason}. ` +
+      'React Native looks for the Package.swift in the package root and its ios folder instead. ' +
+      'Set platforms.ios.sourceDir to a folder inside the package, relative to the package root, such as "ios/ImageLoader".'
+  );
+  return null;
+}
+
 export async function resolveDependencyConfigImplIosAsync(
   resolution: { path: string; version: string },
   reactNativeConfig: RNConfigReactNativePlatformsConfigIos | null | undefined,
@@ -106,8 +139,10 @@ export async function resolveDependencyConfigImplIosAsync(
     }
   }
 
+  const sourceDir = resolveSourceDir(resolution.path, reactNativeConfig?.sourceDir);
   return {
     podspecPath,
+    ...(sourceDir != null && { sourceDir }),
     version: resolution.version,
     configurations: reactNativeConfig?.configurations || [],
     scriptPhases: reactNativeConfig?.scriptPhases || [],

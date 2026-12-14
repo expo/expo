@@ -4,6 +4,7 @@ import { readFile } from 'fs/promises';
 import path from 'path';
 import resolveFrom from 'resolve-from';
 
+import { escapeHtml } from '../../../utils/html';
 import { disableResponseCache, ExpoMiddleware } from './ExpoMiddleware';
 import type { RuntimePlatform } from './resolvePlatform';
 import {
@@ -18,15 +19,6 @@ type ProjectVersion = {
   type: 'sdk' | 'runtime';
   version: string | null;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 export const LoadingEndpoint = '/_expo/loading';
 

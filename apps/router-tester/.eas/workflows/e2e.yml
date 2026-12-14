@@ -1,0 +1,87 @@
+name: Router Tester E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      feature:
+        type: string
+        description: Feature file name without the .e2e.ts extension, or all
+        default: all
+      platform:
+        type: choice
+        description: Platforms to test
+        default: all
+        options: [all, ios, android]
+  schedule:
+    - cron: '30 4 * * *'
+
+permissions:
+  account:
+    role: developer
+
+defaults:
+  tools:
+    node: '22.23.3'
+    pnpm: '12.2.1'
+
+jobs:
+  validate_feature:
+    name: Validate E2E feature
+    env:
+      E2E_FEATURE: ${{ inputs.feature || 'all' }}
+    steps:
+      - uses: eas/checkout
+      - run: bash ./scripts/eas-e2e.sh --validate-feature
+
+  # TODO(DVT-305): Reuse compatible native builds and embed the current JS bundle for JS-only changes.
+  build_ios:
+    name: Build iOS simulator app
+    needs: [validate_feature]
+    if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'ios' }}
+    type: build
+    params:
+      platform: ios
+      profile: e2e
+
+  build_android:
+    name: Build Android APK
+    needs: [validate_feature]
+    if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'android' }}
+    type: build
+    params:
+      platform: android
+      profile: e2e
+
+  e2e_ios:
+    name: Test on Expo Simulators (iOS)
+    needs: [build_ios]
+    env:
+      E2E_FEATURE: ${{ inputs.feature || 'all' }}
+      ROUTER_TESTER_IOS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - run: bash ./scripts/eas-e2e.sh ios
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: router-tester-e2e-ios
+          path: apps/router-tester/.e2e/**/*
+
+  e2e_android:
+    name: Test on Expo Simulators (Android)
+    needs: [build_android]
+    env:
+      E2E_FEATURE: ${{ inputs.feature || 'all' }}
+      ROUTER_TESTER_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
+    steps:
+      - uses: eas/checkout
+      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - run: bash ./scripts/eas-e2e.sh android
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: router-tester-e2e-android
+          path: apps/router-tester/.e2e/**/*

@@ -1,0 +1,80 @@
+// Copyright 2026-present 650 Industries. All rights reserved.
+
+#import <ExpoModulesCore/Platform.h>
+#import <ExpoModulesCore/EXViewEventEmitting.h>
+#import <ExpoModulesCore/EXViewPropsDecoding.h>
+
+#ifdef __cplusplus
+
+#import <React/RCTViewComponentView.h> // Allows non-umbrella since it's coming from React-RCTFabric
+
+/**
+ The Fabric component view of the views of Expo Modules v2. Unlike `ExpoFabricViewObjC`, it
+ uses the `expo::views` types: `NewComponentDescriptor` creates its shadow nodes, and its props are
+ `NewViewProps` with the props that the Swift decoder decoded.
+ */
+@interface ExpoNativeViewObjC : RCTViewComponentView
+@end
+
+#else
+
+// Interface visible in Swift. Swift sees the class as a `UIView` subclass, while the C++ implementation
+// inherits from `RCTViewComponentView`. See `ExpoFabricViewObjC.h`.
+#if TARGET_OS_OSX
+#import <React/RCTUIKit.h>
+@interface ExpoNativeViewObjC : RCTUIView
+#else
+@interface ExpoNativeViewObjC : UIView
+#endif
+
+/*
+ * Called for mounting (attaching) a child component view inside `self` component view.
+ * Declared in main interface (not category) so Swift subclasses can override.
+ */
+- (void)mountChildComponentView:(nonnull UIView *)childComponentView index:(NSInteger)index;
+
+/*
+ * Called for unmounting (detaching) a child component view from `self` component view.
+ * Declared in main interface (not category) so Swift subclasses can override.
+ */
+- (void)unmountChildComponentView:(nonnull UIView *)childComponentView index:(NSInteger)index;
+
+@end
+
+#endif // __cplusplus
+
+// Addition to the interface that is visible in both Swift and Objective-C
+@interface ExpoNativeViewObjC (ExpoNativeViewInterface) <EXViewEventEmitting>
+
+/**
+ Called on the main thread when Fabric mounts new props, with the decoded props that the props hold
+ (an unretained `DecodedViewProps`), or `NULL` when no props of the view were decoded yet. Implemented in
+ `ExpoNativeView.swift`. It's nonisolated in Swift, so the call skips Swift's runtime check of the main
+ actor, which costs more than the rest of an update.
+ */
+- (void)updateDecodedProps:(nullable const void *)decodedProps NS_SWIFT_NONISOLATED;
+
+#pragma mark - Component registration
+
+/**
+ Registers the given view class in the global `RCTComponentViewFactory` under its class name, as a
+ component whose props the given decoder decodes. The class is registered once: its component
+ descriptor keeps the decoder of the first registration, so its component handle stays the same after
+ reloads. It does nothing when the class is already the component with another name.
+ */
++ (void)registerComponentViewClass:(nonnull Class)viewClass
+                      propsDecoder:(nonnull id<EXViewPropsDecoding>)propsDecoder NS_SWIFT_UI_ACTOR;
+
+/**
+ Registers the given view class in the global `RCTComponentViewFactory` as the component with the given name. The
+ decoder is created with `makePropsDecoder` when the props of the view type are first decoded, on the thread that
+ decodes them. A class can be one component only, because React Native asks the class for the descriptor of its
+ component. Returns `NO` when the class is already another component, and `YES` when the class is now, or already
+ was, this component.
+ */
++ (BOOL)registerComponentViewClass:(nonnull Class)viewClass
+                     componentName:(nonnull NSString *)componentName
+                  makePropsDecoder:(id<EXViewPropsDecoding> _Nonnull (^ _Nonnull NS_SWIFT_SENDABLE)(void))makePropsDecoder
+    NS_SWIFT_UI_ACTOR;
+
+@end

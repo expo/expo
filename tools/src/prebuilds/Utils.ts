@@ -232,6 +232,9 @@ export const validatePodNamesAsync = async (
 
   for (const product of config.products) {
     const podName = product.podName;
+    if (product.manifestOnly) {
+      continue;
+    }
     if (!podName) {
       // podName is required by schema, but be defensive
       continue;
@@ -251,9 +254,7 @@ export const validatePodNamesAsync = async (
     }
 
     // Look for matching podspec
-    const foundPodspecs = await Array.fromAsync(
-      glob(podspecPattern, { cwd: searchPath })
-    );
+    const foundPodspecs = await Array.fromAsync(glob(podspecPattern, { cwd: searchPath }));
 
     if (foundPodspecs.length === 0) {
       // Find all podspecs in the package to help debug

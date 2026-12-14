@@ -1,5 +1,20 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Migrate to the Expo Modules API 2.0. ([#53853](https://github.com/expo/expo/pull/53853) by [@barthap](https://github.com/barthap))
+- Report remote asset downloads to React Native's core network reporter, so they show in the React Native DevTools Network panel. ([#53031](https://github.com/expo/expo/pull/53031) by [@huntie](https://github.com/huntie))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/image-utils@0.13.0
+  - expo-constants@59.0.0
+
 ## 58.0.18
 
 ### Patch Changes

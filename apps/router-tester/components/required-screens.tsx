@@ -3,11 +3,11 @@ import { useNavigationState } from 'expo-router/react-navigation';
 import { Pressable, ScrollView, Text } from 'react-native';
 
 const SCREENS: { name: string; href: Href }[] = [
-  { name: 'index', href: '/required-screens' },
-  { name: 'a', href: '/required-screens/a' },
-  { name: 'b', href: '/required-screens/b' },
-  { name: 'c', href: '/required-screens/c' },
-  { name: 'd', href: '/required-screens/d' },
+  { name: 'index', href: '/legacy/required-screens' },
+  { name: 'a', href: '/legacy/required-screens/a' },
+  { name: 'b', href: '/legacy/required-screens/b' },
+  { name: 'c', href: '/legacy/required-screens/c' },
+  { name: 'd', href: '/legacy/required-screens/d' },
 ];
 
 export function RequiredScreensScreen({ name }: { name: string }) {

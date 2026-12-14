@@ -7,7 +7,7 @@
 import type { ExpoConfig } from '@expo/config';
 import { getChunkUrl } from '@expo/metro-config/build/serializer/exportPath';
 import type { SerialAsset } from '@expo/metro-config/build/serializer/serializerAssets';
-import type { GetStaticContentOptions } from '@expo/router-server/build/static/renderStaticContent';
+import type { GetStreamingContentOptions } from '@expo/router-server/build/server/renderStreamingContent';
 import chalk from 'chalk';
 import type { RouteNode } from 'expo-router/build/Route';
 import { getContextKey, stripGroupSegmentsFromPath } from 'expo-router/build/matchers';
@@ -237,7 +237,7 @@ export async function exportFromServerAsync(
     exp,
   });
 
-  const [resources, { manifest, serverManifest, renderAsync, executeLoaderAsync }] =
+  const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
     await Promise.all([
       devServer.getStaticResourcesAsync({
         includeSourceMaps,
@@ -258,6 +258,9 @@ export async function exportFromServerAsync(
     total: getHtmlFiles({ manifest, includeGroupVariations: false }).length,
     withLoaders: loaderReferences.size,
   });
+  const loaderExecutors = new Map(
+    Array.from(loaderReferences, (file) => [file, createLoaderExecutor(file)])
+  );
 
   // Group variations prerender several pathnames from one loader file, so these maps can differ
   // in size.
@@ -273,11 +276,12 @@ export async function exportFromServerAsync(
       const normalizedPathname =
         pathname === '' ? '/' : pathname.startsWith('/') ? pathname : `/${pathname}`;
 
-      const renderOpts: Omit<GetStaticContentOptions, 'route' | 'params'> = {};
+      const renderOpts: Omit<GetStreamingContentOptions, 'route' | 'params'> = {};
 
       const contextKey = getLoaderRouteContextKey(route);
 
-      const loaderResponse = loaderReferences.has(path.resolve(appDir, contextKey))
+      const executeLoaderAsync = loaderExecutors.get(path.resolve(appDir, contextKey));
+      const loaderResponse = executeLoaderAsync
         ? await executeLoaderAsync(normalizedPathname, route)
         : undefined;
 
@@ -300,7 +304,7 @@ export async function exportFromServerAsync(
         // a `request` and will produce identical headers.
         loaderHeadersByFile.set(`/${fileSystemPath}`, loaderHeaders);
 
-        renderOpts.loader = { data, key: loaderKey };
+        renderOpts.loader = { data };
       }
 
       renderOpts.hydrate = true;
@@ -399,7 +403,7 @@ export async function exportFromServerAsync(
 
     // Export SSR render module and add SSR configuration to routes manifest
     if (isExportingWithSSR) {
-      await devServer.exportExpoRouterRenderModuleAsync({
+      const rendererFilename = await devServer.exportExpoRouterRenderModuleAsync({
         files,
         includeSourceMaps: true,
         platform: 'web',
@@ -495,7 +499,7 @@ export async function exportFromServerAsync(
           };
           manifest.rendering = {
             mode: 'ssr',
-            file: '_expo/server/render.js',
+            file: rendererFilename,
           };
 
           const routes = isGranular
@@ -512,7 +516,7 @@ export async function exportFromServerAsync(
       });
     }
   } else {
-    warnPossibleInvalidExportType(appDir, mode);
+    await warnPossibleInvalidExportType(appDir, mode);
   }
 
   return files;
@@ -758,13 +762,13 @@ async function exportApiRoutesAsync({
   return files;
 }
 
-function warnPossibleInvalidExportType(appDir: string, mode: Options['mode']) {
-  const apiRoutes = getApiRoutesForDirectory(appDir);
+async function warnPossibleInvalidExportType(appDir: string, mode: Options['mode']) {
+  const apiRoutes = await getApiRoutesForDirectory(appDir);
   if (apiRoutes.length) {
     warnInvalidWebOutput(apiRoutes.map((route) => path.relative(appDir, route)));
   }
 
-  const middlewareFile = getMiddlewareForDirectory(appDir, mode);
+  const middlewareFile = await getMiddlewareForDirectory(appDir, mode);
   if (middlewareFile) {
     Log.warn(
       chalk.yellow`Skipping export for middleware because \`web.output\` is not "server" and API routes are disabled. Set \`apiRoutes: true\` in the \`expo-router\` config plugin to enable them. You may want to remove ${path.relative(appDir, middlewareFile)}`
@@ -817,7 +821,7 @@ async function exportLoadersAsync({
   const entryPointModules = entryPoints.map((e) => e.page);
   debugEvent('static:bundling_loaders', { modules: entryPointModules });
 
-  await devServer.exportExpoRouterLoadersAsync({
+  const loaderFilenames = await devServer.exportExpoRouterLoadersAsync({
     platform,
     entryPoints,
     files,
@@ -829,10 +833,10 @@ async function exportLoadersAsync({
   updateExportManifestInFiles({
     files,
     callback: (manifest) => {
-      const routesWithLoaders = new Set(entryPointModules);
       for (const route of manifest.htmlRoutes) {
-        if (routesWithLoaders.has(route.page)) {
-          route.loader = `_expo/loaders${route.page}.js`;
+        const filename = loaderFilenames.get(route.page);
+        if (filename) {
+          route.loader = filename;
         }
       }
     },

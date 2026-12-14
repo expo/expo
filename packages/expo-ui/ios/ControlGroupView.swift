@@ -3,30 +3,36 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class ControlGroupViewProps: UIBaseViewProps {
-  @Field var label: String?
-  @Field var systemImage: String?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct ControlGroupViewProps {
+  var label: String?
+  var systemImage: String?
 }
 
-internal struct ControlGroupView: ExpoSwiftUI.View {
-  @ObservedObject var props: ControlGroupViewProps
+@ExpoView<ControlGroupViewProps>
+public struct ControlGroupView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
 
-  var body: some View {
+  @ViewBuilder
+  private var content: some View {
     if #available(iOS 15.0, macOS 12.0, tvOS 17.0, *) {
       if #available(iOS 16.0, macOS 13.0, tvOS 17.0, *) {
-        let labelContent = props.children?.slot("label")
+        let labelContent = children.slot("label")
 
         if let systemImage = props.systemImage, let label = props.label {
-          ControlGroup(label, systemImage: systemImage) { Children() }
+          ControlGroup(label, systemImage: systemImage) { children }
         } else if let labelContent {
-          ControlGroup { Children() } label: { labelContent }
+          ControlGroup { children } label: { labelContent }
         } else if let label = props.label {
-          ControlGroup(label) { Children() }
+          ControlGroup(label) { children }
         } else {
-          ControlGroup { Children() }
+          ControlGroup { children }
         }
       } else {
-        ControlGroup { Children() }
+        ControlGroup { children }
       }
     }
   }

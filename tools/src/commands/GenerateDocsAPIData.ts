@@ -24,6 +24,7 @@ const MINIFY_JSON = true;
 
 const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
   // drop-in replacements
+  'expo-ui/community/bottom-sheet': ['community/bottom-sheet/index.tsx', 'expo-ui'],
   'expo-ui/community/datetime-picker': ['community/datetime-picker/index.tsx', 'expo-ui'],
   'expo-ui/community/masked-view': ['community/masked-view/index.tsx', 'expo-ui'],
   'expo-ui/community/menu': ['community/menu/index.tsx', 'expo-ui'],
@@ -133,6 +134,14 @@ const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
   'expo-ui/jetpack-compose/icon': ['jetpack-compose/Icon/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/iconbutton': ['jetpack-compose/IconButton/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/image': ['jetpack-compose/Image/index.tsx', 'expo-ui'],
+  'expo-ui/jetpack-compose/listdetailpanescaffold': [
+    'jetpack-compose/ListDetailPaneScaffold/index.tsx',
+    'expo-ui',
+  ],
+  'expo-ui/jetpack-compose/navigationdrawer': [
+    'jetpack-compose/NavigationDrawer/index.tsx',
+    'expo-ui',
+  ],
   'expo-ui/jetpack-compose/box': ['jetpack-compose/Box/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/row': ['jetpack-compose/Row/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/column': ['jetpack-compose/Column/index.tsx', 'expo-ui'],
@@ -156,6 +165,7 @@ const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
     'expo-ui',
   ],
   'expo-ui/jetpack-compose/radiobutton': ['jetpack-compose/RadioButton/index.tsx', 'expo-ui'],
+  'expo-ui/jetpack-compose/rangeslider': ['jetpack-compose/RangeSlider/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/rnhostview': ['jetpack-compose/RNHostView/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/searchbar': ['jetpack-compose/SearchBar/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/shape': ['jetpack-compose/Shape/index.tsx', 'expo-ui'],
@@ -276,6 +286,7 @@ export const PACKAGES_MAPPING: Record<string, CommandAdditionalParams> = {
   'expo-mail-composer': ['MailComposer.ts'],
   'expo-media-library': ['index.ts'],
   'expo-media-library-legacy': ['legacy/index.ts', 'expo-media-library'],
+  'expo-media-session': ['index.ts'],
   'expo-mesh-gradient': ['index.ts'],
   'expo-navigation-bar': ['index.ts'],
   'expo-network': ['Network.ts'],
@@ -307,7 +318,6 @@ export const PACKAGES_MAPPING: Record<string, CommandAdditionalParams> = {
   'expo-tracking-transparency': ['TrackingTransparency.ts'],
   'expo-updates': ['index.ts'],
   'expo-video': ['index.ts'],
-  'expo-video-thumbnails': ['VideoThumbnails.ts'],
   'expo-web-browser': ['WebBrowser.ts'],
   '@expo/fingerprint': ['index.ts'],
   'expo-age-range': ['index.ts'],
