@@ -148,7 +148,7 @@ function upgradeHelperPairPath(url) {
 }
 
 function markdownToHtmlPath(pathname) {
-  if (pathname.startsWith("//") || pathname.endsWith("/.md")) return null;
+  if (pathname.endsWith("/.md")) return null;
   const htmlPath =
     pathname === "/index.md"
       ? "/"
@@ -163,7 +163,6 @@ function htmlToMarkdownPath(pathname) {
   if (pathname.startsWith("//")) return null;
   const trimmed = pathname.replace(/\/+$/, "");
   if (!trimmed) return "/index.md";
-  if (trimmed.endsWith(".md")) return trimmed;
   if (/\.[a-z]+$/i.test(trimmed)) return null;
   return `${trimmed}.md`;
 }
@@ -220,7 +219,7 @@ async function mirrorMarkdownRedirectAsync(env, url) {
   if (!mdPath || mdPath === url.pathname) return null;
 
   const headers = new Headers(htmlResponse.headers);
-  headers.set("Location", `${mdPath}${target.search || url.search}${target.hash}`);
+  headers.set("Location", `${mdPath}${target.search}${target.hash}`);
   headers.delete("Content-Length");
   headers.delete("Content-Type");
   headers.delete("Content-Encoding");

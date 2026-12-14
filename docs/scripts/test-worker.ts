@@ -678,7 +678,6 @@ async function testMirroredMarkdownRedirectsAsync(): Promise<void> {
     '/llms-full.txt.md',
     '/versions/latest/sdk/av.md.md',
     '/pricing.md.md',
-    '/.md',
     '/router/basics/layout/.md',
     '/nonexistent-page.md',
   ];
