@@ -65,6 +65,16 @@ describe(resolveOptionsAsync, () => {
     );
   });
 
+  it(`rejects an ios project without installed CocoaPods`, async () => {
+    vol.fromJSON({ ...rnFixture, 'ios/Podfile': '' }, '/app');
+
+    await expect(
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+    ).rejects.toThrow(
+      'The ios project has no installed CocoaPods. Run `npx pod-install` to install them.'
+    );
+  });
+
   it(`rejects a malformed ios project`, async () => {
     vol.fromJSON({ 'ios/App.xcodeproj': null }, '/app');
 
