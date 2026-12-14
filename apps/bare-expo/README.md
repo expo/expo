@@ -11,6 +11,8 @@ After [repository setup](../../CONTRIBUTING.md#-download-and-setup), run command
 | Android emulator | `pnpm android` | `pnpm edit:android` (Android Studio) |
 | iOS Simulator | `pnpm ios` | `pnpm edit:ios` (Xcode) |
 
+For Gradle, you can set `sdk.dir` in `android/local.properties`. The [emulator launcher](./scripts/start-emulator.sh) reads `ANDROID_SDK_ROOT` or `ANDROID_HOME` from the shell even when Gradle knows the SDK path.
+
 Rebuild after changing native code. For iOS, run `pod install` in `apps/bare-expo/ios` before building and after changing native dependencies. The setup script installs pods automatically only when `ios/Pods` is missing.
 
 To check Metro, run `curl http://localhost:8081/status`. A running server returns `packager-status:running`. The [app configuration](./app.json) uses `dev.expo.payments` on Android, `dev.expo.Payments` on iOS, and the `bareexpo` URL scheme.

@@ -2,13 +2,9 @@
 
 Package changelogs are generated from [Changesets](https://github.com/changesets/changesets). Add a changeset instead of editing a package's `CHANGELOG.md`.
 
-Run `pnpm changeset`, select every affected public package, and choose the semantic change:
+Check [when to add a changeset](../../CONTRIBUTING.md#-recording-package-changes) and [which version bump to choose](../../.changeset/README.md#choose-a-version-bump).
 
-- `patch` for compatible fixes and maintenance;
-- `minor` for backwards-compatible features;
-- `major` for breaking changes. Do not use `major` on an `sdk-*` release branch.
-
-The generated Markdown file has YAML frontmatter followed by the user-facing summary:
+Write the summary for package users who have not read the pull request. Put it after the YAML frontmatter.
 
 ```md
 ---
@@ -18,15 +14,11 @@ The generated Markdown file has YAML frontmatter followed by the user-facing sum
 Fix asset URLs when the development server uses a custom origin.
 ```
 
-- Write the summary for package users without assuming they have read the pull request
-- Prefix internal work with `[Internal]`
-- Multiple paragraphs and fenced code blocks are supported.
-- If a change is reflected in multiple packages, prefer combining this into one changeset that references multiple packages.
-- Keep in mind these are changelog entries that are user-facing and should avoid excessive internal details or technical explanations.
+Prefix internal work with `[Internal]`. Keep the summary concise. You can use multiple paragraphs and fenced code blocks.
 
 ## Reference overrides
 
-The changelog normally links to the pull request automatically. To link somewhere else, add a standalone `See:` line:
+The changelog links to the pull request automatically. Use a standalone `See:` line to link to the [original PR for a missing changeset](../../.changeset/README.md#add-a-missing-changeset) or to a migration guide.
 
 ```md
 Support the new configuration option.
@@ -42,4 +34,4 @@ link. The author is still added automatically. Invalid or additional `See:` line
 
 ## Check the changeset
 
-Run `pnpm changeset status` to check the package names and version bumps. Documentation, tests, CI, and private packages (`"private": true`, such as apps and internal tooling) do not need a changeset. Do not list them in one: `changeset version` fails when a changeset lists both private and published packages.
+Run `pnpm changeset status` to check the package names and version bumps.

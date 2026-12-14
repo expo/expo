@@ -12,7 +12,9 @@ To customize Oxlint, replace the generated re-export with a configuration that e
 
 ## Builds and tests
 
-For a typical SDK module, `expo-build src` compiles `src/` into `build/`. Point the published entry point at the compiled file. Turbo caches the output, so leave `build/` out of Git. The generated TypeScript configuration sets `noEmit` because `expo-build` handles compilation.
+For a typical SDK module, `expo-build src` compiles `src/` into `build/`. Point the published entry point at the compiled file. The generated TypeScript configuration sets `noEmit` because `expo-build` handles compilation.
+
+Git ignores package `build/` directories. When you run `pnpm build` from the root after switching branches, Turbo can restore [declared outputs](../turbo.json) from its local cache or Expo's shared remote cache when available.
 
 The default Jest preset runs iOS, Android, web, and Node projects. See [test presets and source resolution](../packages/@expo/internal-scripts/README.md#tests-and-source-resolution) for Node tools, config plugins, and packages that still need build outputs.
 

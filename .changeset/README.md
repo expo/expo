@@ -1,21 +1,20 @@
 # Changesets
 
-Changesets record the user-visible effect of a pull request on published Expo packages. Add one with:
+Check [which changes need a changeset](../CONTRIBUTING.md#-recording-package-changes). Mixing private and published packages in a changeset causes `changeset version` to fail.
 
-```sh
-pnpm changeset
-```
+## Choose a version bump
 
-Select every affected public package and choose its semantic bump:
+If one change affects multiple packages, prefer one changeset. In `pnpm changeset`, choose a bump for each affected public package.
 
-- `patch` for bug fixes and backwards-compatible maintenance;
-- `minor` for backwards-compatible features;
+- `patch` for fixes and backwards-compatible maintenance
+- `minor` for backwards-compatible features
 - `major` for breaking changes. Do not use `major` on an `sdk-*` release branch.
 
-Write the summary for package users. Multiple paragraphs and fenced code blocks are supported. Prefix internal work with `[Internal]`.
-If a change is reflected in multiple packages, prefer combining this into one changeset that references multiple packages.
+Prefix the summary with `[Internal]` for internal changes. See [Updating Changelogs](../guides/contributing/Updating%20Changelogs.md) for summary examples and [reference overrides](../guides/contributing/Updating%20Changelogs.md#reference-overrides).
 
-If a PR was merged without a changeset, a `See:` line can be added in a follow-up PR to override the automatically generated pull request link, to reference the original PR:
+## Add a missing changeset
+
+If a PR merged without a changeset, add one in a follow-up PR. Use a standalone `See:` line so the changelog links to the original PR instead of the follow-up.
 
 ```md
 Fix asset URLs when the development server uses a custom origin.
@@ -23,7 +22,7 @@ Fix asset URLs when the development server uses a custom origin.
 See: [#123](https://github.com/expo/expo/pull/123)
 ```
 
-Documentation, tests, CI, and private packages (`"private": true`, such as apps and internal tooling) do not need a changeset. Do not list them in one: `changeset version` fails when a changeset lists both private and published packages. Do not add entries directly to package `CHANGELOG.md` files.
+## Release policy
 
 For pull requests targeting `main`, code review checks the release policy in [`expo.json`](./expo.json):
 

@@ -24,7 +24,7 @@ Call the repo CLI as `et`. Do not call it through `npx`, `bunx`, or `pnpm run`. 
 - If a code pattern has repeatedly led you or other agents down the wrong path, consider a [linting guardrail](./packages/@expo/internal-scripts/oxlint-rules/README.md) when you can reliably distinguish the mistake from valid code.
 - Config plugin changes must work with both `npx expo prebuild` and EAS Build.
 - Follow the [documentation style guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md). Copy [versioned docs changes](./CONTRIBUTING.md#-updating-documentation) to `docs/pages/versions/unversioned/`.
-- For user-facing changes to published packages, write the [changeset](./CONTRIBUTING.md#-recording-package-changes) directly in `.changeset/*.md`. Omit the PR link and author line. Do not edit `CHANGELOG.md`.
+- For published package changes, write a [changeset](./CONTRIBUTING.md#-recording-package-changes) directly in `.changeset/*.md` unless exempt. Omit the author line. Include a PR link only when [adding a missing changeset](./.changeset/README.md#add-a-missing-changeset). Do not edit `CHANGELOG.md`.
 
 ## Tests
 

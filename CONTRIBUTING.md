@@ -1,31 +1,17 @@
 # Contributing to the Expo SDK
 
-- [🧭 What we accept](#-what-we-accept)
-- [📦 Download and Setup](#-download-and-setup)
-- [✍️ Editing SDK Packages](#%EF%B8%8F-editing-sdk-packages)
-  - [Style](#style)
-  - [Extra Credit](#extra-credit)
-- [⏱ Testing Your Changes](#-testing-your-changes)
-  - [✅ Unit Testing](#-unit-testing)
-  - [🏁 E2E Testing](#-e2e-testing)
-- [📚 Updating Documentation](#-updating-documentation)
-- [🦋 Recording Package Changes](#-recording-package-changes)
-- [📝 Writing a Commit Message](#-writing-a-commit-message)
-- [📬 Opening a pull request](#-opening-a-pull-request)
-- [🔎 Before Submitting](#-before-submitting)
-  - [Extra Credit](#extra-credit-1)
+Before starting work, read [What we accept](#-what-we-accept). Test your changes and review the diff yourself before you submit a pull request.
 
-Thanks for your interest in contributing!
+If you use a coding agent, follow [AI-assisted contributions](#ai-assisted-contributions). Agents must read [AGENTS.md](./AGENTS.md) before editing.
 
-Read ["What we accept"](#-what-we-accept) and ["Opening a pull request"](#-opening-a-pull-request) before you open a pull request.
-
-Coding agents must read [AGENTS.md](./AGENTS.md) before they edit.
-
-We further expect that you please follow best practices before considering to submit a pull request:
-- When using agents to open a PR, agents must follow the template and wording in ["Opening a pull request"](#-opening-a-pull-request)
-- Before submitting, validate, self-review, and test your changes, since in-code tests aren't always comprehensive
-- We expect that changes that are submitted have been tested and **human-reviewed** before submission
-- We expect that changes are tested appropriately, as per the notes in ["Testing your changes"](#-testing-your-changes)
+| Task | Start here |
+| --- | --- |
+| Set up a checkout | [Download and Setup](#-download-and-setup) · [Android](#set-up-android) · [iOS](#set-up-ios) |
+| Change an SDK package | [Editing SDK Packages](#%EF%B8%8F-editing-sdk-packages) · [Package scripts](#common-package-scripts) · [Style](#style) |
+| Verify a change | [Choose a test](#-testing-your-changes) · [Native unit tests](#native-unit-tests) · [E2E tests](#-e2e-testing) |
+| Update the docs | [Updating Documentation](#-updating-documentation) |
+| Prepare a contribution | [Changesets](#-recording-package-changes) · [Commit messages](#-writing-a-commit-message) · [Before Submitting](#-before-submitting) |
+| Draft a pull request | [Opening a pull request](#-opening-a-pull-request) · [Example](#example) |
 
 ## 🧭 What we accept
 
@@ -83,47 +69,26 @@ When the change meets this guide, open a new pull request and link the old one.
 
 ## 📦 Download and Setup
 
-> 💽 The development environment for this repository does not support Windows; WSL is required to contribute from Windows.
+Expo team members can clone this repository directly. External contributors should [fork the repository](https://github.com/expo/expo/fork), clone their fork, and open pull requests from it. To track Expo's changes, run `git remote add upstream git@github.com:expo/expo.git` in the clone.
 
-1. If you are an Expo team member, clone the repository. If you are an external contributor, [fork](https://help.github.com/articles/fork-a-repo/) this repository to your own GitHub account and then [clone](https://help.github.com/articles/cloning-a-repository/) it to your local device. (`git remote add upstream git@github.com:expo/expo.git` 😉). You can use `git clone --depth 1 --single-branch --branch main git@github.com:expo/expo.git`, skipping most of the branches and history to clone it faster.
-2. Install [direnv](https://direnv.net/). On macOS: `brew install direnv`. Don't forget to install the [shell hook](https://direnv.net/docs/hook.html) to your shell profile.
-3. Install Ruby 3.4 or later. On macOS: `brew install ruby@3.4`
-4. Install [Node LTS](https://nodejs.org/).
-5. Some of the scripts in this repository require Bun. You won't need it for most tasks, but can install it via [these options](https://bun.com/docs/installation).
-
-### Set up documentation
-
-If you plan to contribute to the documentation, see [Updating Documentation](#-updating-documentation) section below.
+On Windows, use WSL. For docs-only work, go to [Updating Documentation](#-updating-documentation).
 
 ### Set up for development
 
-Install [pnpm](https://pnpm.io/) and download Node packages using `pnpm install` command.
+1. Install [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/) according to `engines` in [package.json](./package.json). Node.js 24.x starting at 24.3 satisfies both the SDK and docs requirements.
+2. Install [direnv](https://direnv.net/), enable its [shell hook](https://direnv.net/docs/hook.html), and run `direnv allow` in the repository root. This adds `bin/et` to your path.
+3. Run `pnpm install` in the root. The prepare script builds the workspace packages.
+
+Some tools, including the native E2E runners, also require [Bun](https://bun.com/docs/installation).
 
 ### Set up Android
 
-If you plan to contribute to Android, run `pnpm run setup:native`. This command does the following for you:
+Install JDK 17 and point `JAVA_HOME` at it. Use Android Studio's SDK Manager to install the Android SDK, command-line tools, platform tools, emulator, and NDK. Set `ANDROID_SDK_ROOT` to the SDK directory so the [bare-expo launcher](./apps/bare-expo/scripts/start-emulator.sh) can find the emulator.
 
-- Downloads submodules (like `react-native`) with `git submodule update --init`
-- Ensures your computer is set up for React Native (will install the Android NDK if it's not present)
+<details>
+<summary>Optional Android build cache</summary>
 
-We recommend JDK 17 (eg. zulu17). Run the following commands in a terminal window to install it:
-
-```sh
-brew tap homebrew/cask-versions
-brew install --cask zulu@17
-```
-
-After you install the JDK, add the JAVA_HOME environment variable in ~/.bash_profile (or ~/.zshrc if you use ZSH):
-
-```sh
-export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
-```
-
-`ANDROID_SDK_ROOT` environmental variable should be set or configured via `local.properties` file in `android` folder of the native project you're working with.
-
-### (Optional) Speed up Android native builds with ccache
-
-[ccache](https://ccache.dev/) caches C/C++ compilation results so rebuilds of native code are nearly instant when source files haven't changed.
+Use [ccache](https://ccache.dev/) to reuse C and C++ compilation results across builds.
 
 1. Install ccache: `brew install ccache`
 2. Add to your `~/.zshrc` (or `~/.bashrc`):
@@ -136,102 +101,86 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
    ccache -o sloppiness=pch_defines,time_macros
    ```
 
-The repo's `.envrc` automatically sets `CCACHE_BASEDIR` via direnv, so cache is shared across git worktrees with no extra setup.
+The repository's `.envrc` sets `CCACHE_BASEDIR` so worktrees can share cached results.
+
+</details>
 
 ### Set up iOS
 
-If you will be working with the iOS project, ensure **ruby 3.4** is installed on your machine. macOS comes with ruby 2.6, which is not supported in this repository; if you use Homebrew you can just run `brew install ruby@3.4`. You will also need to have the latest stable version of Xcode installed, along with Xcode command line tools.
+Install Ruby 3.4 or later, CocoaPods, the latest stable Xcode, and its command line tools.
 
 ### Verify native installation is successful
 
-Follow the [bare-expo launch instructions](./apps/bare-expo/README.md#launch-the-app) for your platform. The app opens on the **Tests** tab.
-
-> If this didn't work for you as described, please [open an issue.](https://github.com/expo/expo/issues/new/choose)
+[Launch bare-expo](./apps/bare-expo/README.md#launch-the-app) for your platform. The app opens on the Tests tab. If setup fails, [open an issue](https://github.com/expo/expo/issues/new/choose).
 
 ## ✍️ Editing SDK Packages
 
-All Expo SDK packages can be found in the `packages/` directory. These packages are automatically linked to the projects in the `apps/` directory, so you can edit them in-place and see the changes in the running app.
+Workspace apps link to local packages. Edit the package in `packages/` and run `pnpm build` there if it has a build script.
 
-1. Edit the package in place. To open the native project in Android Studio or Xcode, see [bare-expo](./apps/bare-expo/README.md#launch-the-app).
-2. Run `pnpm build` in the package if it has a build script. Rebuild the native app after changing native code.
-3. [Choose an existing test app](./apps/README.md) to verify the change on a device.
-4. For API changes, see [Updating Documentation](#-updating-documentation).
+- For native changes, [open and rebuild the native project](./apps/bare-expo/README.md#launch-the-app).
+- To check behavior on a device, [choose an existing test app](./apps/README.md).
+- For public API changes, [regenerate the API docs](#-updating-documentation).
+- For published packages, check the [changeset requirements](#-recording-package-changes).
 
 ### Common package scripts
 
-Almost every package in `packages/` exposes the same set of npm scripts, orchestrated across the monorepo by [Turborepo](https://turborepo.com/). The compiled `build/` output is not committed to Git (it is in `.gitignore`); Turborepo builds it on demand and caches the result, locally and in a shared remote cache, so a `git pull` or `git checkout` doesn't force you to rebuild every package.
+From the root, pass the names of the changed packages to `et check-packages` to run the same tasks as CI. For example, to check two packages, run `et check-packages expo-constants expo-crypto`.
 
-| Script      | What it does                                                        |
-|-------------|---------------------------------------------------------------------|
-| `build`     | Compiles `src/` → `build/`.                                         |
-| `typecheck` | Type-checks the package with `tsc`.                                 |
-| `test`      | Runs the package's Jest unit tests.                                 |
-| `lint`      | Lints the package. Pass `--fix` to autofix.                         |
-| `format`    | Formats the package. Pass `--check` to check without modifying.     |
-| `depscheck` | Verifies the package's declared dependencies match what it imports. |
+To run one task for one package, use `pnpm run <script>` in its directory. The same command at the root runs the task across the workspace through [Turborepo](https://turborepo.com/).
 
-Run them two ways:
-
-- **From the repo root** with `pnpm <script>` (e.g. `pnpm build`, `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm typecheck`). This invokes `turbo <task>` and runs the script across every workspace package — respecting the cache and dependency graph
-- **From a single package directory** with `pnpm run <script>` (e.g. `cd packages/expo-constants && pnpm run test`) to run just that package's script.
-
-For a one-shot "did my change build, typecheck, lint, and pass tests?" check across the packages you touched, use `et check-packages <...packages>`, which runs the same Turborepo task graph as CI.
+| Script | What it checks or changes |
+| --- | --- |
+| `build` | Compiles the package. See [build output and caching](./guides/Expo%20Module%20Infrastructure.md#builds-and-tests). |
+| `typecheck` | Checks types with TypeScript. |
+| `test` | Runs Jest tests. |
+| `lint` | Reports lint findings. Pass `--fix` to apply fixes. |
+| `format` | Formats files locally. Pass `--check` to report differences without writing. |
+| `depscheck` | Checks imports against declared dependencies. |
 
 ### Finding a task to work on
 
-If you don't have something in mind already, the best way to find something to help with is ["Issue accepted" label](https://github.com/expo/expo/issues?q=is%3Aissue+is%3Aopen+label%3A%22Issue+accepted%22).
+Look for [accepted issues](https://github.com/expo/expo/issues?q=is%3Aissue+is%3Aopen+label%3A%22Issue+accepted%22).
 
-Note that we generally do not accept PRs that bump versions of native dependencies. The Expo team handles bumping these dependencies as part of our release process for each Expo SDK. The process for pulling in a new version requires a fair amount of context on how Expo Go works.
+The Expo team updates native dependencies for each SDK release. We generally decline pull requests that bump these versions.
 
 ### Style
 
-All modules should adhere to the style guides which can be found here:
-
-- [Expo Module Infrastructure](guides/Expo%20Module%20Infrastructure.md)
-- [Expo Swift Style Guide](guides/Swift%20Style%20Guide.md)
-- [Updating Changelogs](guides/contributing/Updating%20Changelogs.md)
-
-### Extra Credit
-
-- The React Native dev tools are currently disabled in our fork [#5602](https://github.com/expo/expo/issues/5602). You can hack around this by cloning React Native outside this repo, then copying the contents `react-native/React/DevSupport` into `expo/react-native-lab/react-native/React/DevSupport` (this will only enable the shake gesture, CMD+R won't work yet).
-- We use a fork of `react-native` in this repo; this fork is located at `react-native-lab/react-native` (you can make changes or cherry-picks from here if you want). It diverges the minimal amount necessary from the `react-native` version in its `package.json`.
-- We use a unified set of basic Bash scripts and configs called `@expo/internal-scripts` to ensure everything runs smoothly (TypeScript, Babel, Jest, etc...).
+- [Expo Module Infrastructure](./guides/Expo%20Module%20Infrastructure.md)
+- [Expo Swift Style Guide](./guides/Swift%20Style%20Guide.md)
+- [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md)
 
 ## 🦋 Recording Package Changes
 
-Changes to a published package need a Changesets entry. Run `pnpm changeset`, select every affected
-public package, and choose `patch` for a fix, `minor` for a compatible feature, or `major` for a
-breaking change. Do not use `major` on an `sdk-*` release branch.
+Changes to published packages need a changeset, including internal changes. Changes limited to documentation, tests, CI, or private packages need none.
 
-Write a short summary for package users and edit the generated `.changeset/*.md` file instead of a
-package's `CHANGELOG.md`. Changes that only affect documentation, tests, CI, or private packages
-(`"private": true`, such as apps and internal tooling) do not need a changeset. Do not list private
-packages in a changeset: `changeset version` fails when a changeset lists both private and published
-packages.
+Run `pnpm changeset` and select every affected public package. Exclude private packages. Prefer one changeset for a change shared across packages.
 
-See [Updating Changelogs](guides/contributing/Updating%20Changelogs.md) for examples and formatting
-options.
+Choose a [version bump for the target branch](./.changeset/README.md). Write a [summary for package users](./guides/contributing/Updating%20Changelogs.md) in the generated `.changeset/*.md` file. Do not edit `CHANGELOG.md` directly.
 
 ## ⏱ Testing Your Changes
 
-> You'll need write about how you tested your changes in the PR under the **Test Plan** section.
+Follow the issue's reproduction steps before and after the fix. For visible changes, capture [before and after screenshots](#screenshots) on each affected platform.
 
-A test belongs in the diff when it fails before the change and passes after it. We have three kinds of tests: unit tests, automated end-to-end tests, and demos. A test for behavior that is missing today is welcome when it fails on the current code. Manual testing is a separate category.
+| What needs verification? | Test to use |
+| --- | --- |
+| JavaScript or TypeScript behavior | [Jest unit test](#-unit-testing) |
+| Isolated Swift or Kotlin behavior | [Native unit test](#native-unit-tests) |
+| SDK calls on a device or an automated UI interaction | [Test Suite or Maestro](#-e2e-testing) |
+| A demo or interaction that needs a person | [Manual testing](#manual-testing) |
 
 ### Manual testing
 
-When you're working on an issue, we expect issues to have a reproduction linked to them in almost all cases. PRs should be tested and verified against this reproduction first.
-
-Use [bare-expo](./apps/bare-expo/README.md) for SDK changes. Expo Go requires API tokens. For demos and physical interactions, use [Native Component List](./apps/native-component-list/). For Expo Router, use [Router Tester](./apps/router-tester/README.md).
+[Choose a test app](./apps/README.md) for the feature. For SDK work, use [bare-expo](./apps/bare-expo/README.md) to try a demo in Native Component List. For Expo Router, use [Router Tester](./apps/router-tester/README.md).
 
 ### ✅ Unit Testing
 
-Add a unit test when it fails before your change and passes after it. Do not add a test that already passes. Do not add a test that only checks a mock of the code you changed.
+Only add a unit test if it fails before the change and passes afterward. Do not assert on a mock of the function you changed.
 
-1. Create a test for your feature in the appropriate package's `src/__tests__` directory (if the file doesn't exist already, create it with the `*-test.ts` or `*-test.tsx` extension).
-2. Any new bridged native functions have to be added to the [jest-expo](https://github.com/expo/expo/blob/main/packages/jest-expo/src/preset/expoModules.js) package to ensure they are mocked. To help you do this more easily, we've written a tool and a guide on how to do this. Check out [Generating Jest Mocks](https://github.com/expo/expo/blob/main/guides/Generating%20Jest%20Mocks.md)!
-3. Run the test with `pnpm test` and ensure it handles all platforms (iOS, Android, and web). If the feature doesn't support a platform, then you can exclude it by putting your test in a file with a platform extension like: `.test.ios.ts`, `.test.native.ts`, `.test.web.ts`...
-4. You can also test platforms one at a time by pressing <kbd>X</kbd> and selecting the platform you want to test!
+Put Jest tests in the module's `__tests__` directory, such as [`src/hooks/__tests__/`](./packages/expo-modules-core/src/hooks/__tests__/). Follow the naming convention of nearby tests. If there are none, use `*-test.ts` or `*-test.tsx`. For platform-specific tests, use a suffix such as `.test.ios.ts`, `.test.native.ts`, or `.test.web.ts`.
+
+Run `pnpm test` in the package. Check iOS, Android, web, and Node.js where supported. In multi-project Jest watch mode, press `X` to select the platforms to run.
+
+When adding a bridged native function, update its Jest mock. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoClipboard.ts](./packages/expo-clipboard/mocks/ExpoClipboard.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
 
 #### Native unit tests
 
@@ -253,17 +202,17 @@ The iOS jobs and Android E2E and instrumentation tests run when the pull request
 
 ## 📚 Updating Documentation
 
-Use Node.js 24 or newer as specified in [docs/package.json](./docs/package.json). From `docs/`, run `pnpm install` and then `pnpm dev`. The site runs at [localhost:3002](http://localhost:3002). See the [docs README](./docs/README.md) for the full workflow.
+Use Node.js 24 or newer as specified in [docs/package.json](./docs/package.json). Follow the [docs setup](./docs/README.md#to-run-locally-in-development-mode) and [writing style guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md).
 
-When editing an older version of the API docs, copy the relevant changes to `docs/pages/versions/unversioned/`.
+When editing [versioned API docs](./docs/README.md#update-latest-version-of-api-reference-docs), copy the relevant changes to `docs/pages/versions/unversioned/` for the next SDK release.
 
-Package API docs are generated from source. To regenerate the docs, run `et generate-docs-api-data -p <package-name>` (for the next SDK version) or `et generate-docs-api-data -p <package-name> -s <number>` (for a specific SDK version).
+For the next SDK, run `et generate-docs-api-data -p <package-name>` from the repository root.
+
+For a [released SDK](./docs/README.md#update-the-reference-of-a-released-sdk), check out `sdk-NN` first and add `-s NN` to the command. The flag selects the output directory. The command reads source from the current checkout.
 
 ## 📝 Writing a Commit Message
 
-> If this is your first time committing to a large public repo, you could look through this neat tutorial: ["How to Write a Git Commit Message"](https://chris.beams.io/posts/git-commit/)
-
-Commit messages are most useful when formatted like so: `[api][platform] Title`. For example, if you fix a bug in the package `expo-video` for iOS, you could write: `[video][iOS] Fixed black screen bug that appears on older devices`.
+Use `[api][platform] Title` for commits. For example, `[video][iOS] Fix a black screen on older devices`.
 
 ## 📬 Opening a pull request
 
@@ -387,25 +336,15 @@ Android emulator, API 34. The promise rejects, and the next call opens the picke
 
 ## 🔎 Before Submitting
 
-- Write the pull request with [Opening a pull request](#-opening-a-pull-request).
-- Remember to add a changeset containing a concise description of any user-facing changes using `pnpm changeset` for the packages you've changed. This is especially helpful for breaking changes!
-
-To keep CI green, please make sure of the following:
+Every pull request requires human review. Verify the [test plan](#test-plan) yourself and follow the [pull request instructions](#-opening-a-pull-request).
 
 ### If you modified anything in `packages/`:
 
-- Run `et check-packages <...packages>` (or `pnpm build`, `pnpm typecheck`, `pnpm test`, `pnpm lint` and `pnpm format`) for the packages you changed. See [Common package scripts](#common-package-scripts).
-- Run `pnpm lint --fix` and `pnpm format` to fix the formatting of the code. Ensure that both commands succeed without errors or warnings.
-- (optional) Package docs are partially generated from sources. Run `et generate-docs-api-data -p <package-name>` to generate the package docs [read more](#-updating-documentation).
-- All `console.log`s or commented out code blocks are removed!
+- Run [package checks](#common-package-scripts) for every changed package. In each package, `pnpm lint --fix` and `pnpm format` must finish without errors or warnings.
+- Remove `console.log` calls, debug logs, and commented-out code.
+- Check whether the change needs a [changeset](#-recording-package-changes) or [generated API docs](#-updating-documentation).
+- For config plugins, verify the change works with `npx expo prebuild` and EAS Build.
 
 ### If you edited the docs directory:
 
-- Any changes to docs for the current SDK version should also be applied to the unversioned copy. The current docs SDK version is defined in [`docs/package.json`](./docs/package.json), and the versioning workflow is described in [docs/README.md](./docs/README.md#update-latest-version-of-api-reference-docs). Example:
-  - You fixed a typo in `docs/pages/versions/vXX.0.0/sdk/app-auth.md`
-  - Ensure you copy that change to: `docs/pages/versions/unversioned/sdk/app-auth.md`
-- You don't need to run the docs tests locally. Just ensure the links you include aren't broken, the format is correct, and the changes are following our [writing style guide](/guides/Expo%20Documentation%20Writing%20Style%20Guide.md).
-
-### Extra Credit
-
-- Our CI tests will finish early if you don't make changes to certain directories. If you want to **get results faster** then you should make changes to **docs** directory in one PR, and changes to anything else in another!
+Check links, formatting, [writing style](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md), and the [unversioned copy](#-updating-documentation). Contributors can leave documentation tests to CI. Coding agents follow the [local docs checks](./docs/AGENTS.md).
