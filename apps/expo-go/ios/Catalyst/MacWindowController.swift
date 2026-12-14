@@ -44,6 +44,14 @@ final class MacWindowController: NSObject, ObservableObject {
   /// expanding the panel grows the window, so that a window made smaller by the user stays small.
   private var growsToHoldLogPanel = false
 
+  /// Posted when the size of `projectWindow` changes. React Native then reads `Dimensions` again.
+  @objc static let projectWindowSizeDidChangeNotification = Notification.Name("EXMacProjectWindowSizeDidChange")
+
+  /// The window that shows Home and the project. Its size is the project's `Dimensions`.
+  @objc var projectWindow: UIWindow? {
+    return window
+  }
+
   private weak var window: UIWindow?
   private var backdrop: DeviceBackdropWindow?
   private var systemMinimumSize: CGSize?
@@ -236,9 +244,16 @@ final class MacWindowController: NSObject, ObservableObject {
   /// The system resizes a window with its scene only while the window fills the scene. A window with
   /// another frame keeps it, so a device size holds, and a window that fills the scene again follows it.
   private func setFrame(_ frame: CGRect, of window: UIWindow, in windowScene: UIWindowScene) {
-    // React Native observes `frame` on this window to update `Dimensions`.
-    if window.frame != frame {
+    let center = CGPoint(x: frame.midX, y: frame.midY)
+    if window.bounds.size != frame.size {
+      // `frame` is not defined while the window has a transform.
+      let transform = window.transform
+      window.transform = .identity
       window.frame = frame
+      window.transform = transform
+      NotificationCenter.default.post(name: Self.projectWindowSizeDidChangeNotification, object: self)
+    } else if window.center != center {
+      window.center = center
     }
     for overlay in windowScene.windows where Self.coversProject(overlay) {
       // Not `frame`: the floating button's window is moved aside with a transform while it is hidden.
