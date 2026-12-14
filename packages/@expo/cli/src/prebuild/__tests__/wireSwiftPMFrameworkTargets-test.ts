@@ -150,6 +150,21 @@ describe(wireSwiftPMFrameworkTargets, () => {
     ).toEqual(products.map((product) => product.id));
   });
 
+  it(`adds a package product once when the app target lists it twice`, () => {
+    editProject(({ target }) => {
+      const products = target(appTarget).packageProductDependencies!;
+      products.push(products[0]!);
+    });
+
+    wire();
+
+    expect(
+      readProject()
+        .products(brownfieldTarget)
+        .map((product) => product.productName)
+    ).toEqual(['ReactHeaders', 'Autolinked']);
+  });
+
   it(`bases every configuration of the marked framework target on the app's xcconfig`, () => {
     wire();
 
@@ -324,31 +339,6 @@ describe(wireSwiftPMFrameworkTargets, () => {
     expect(pbxproj).not.toContain(updatesPhaseName);
   });
 
-  it(`removes the copied app.config phase when the app no longer has it`, () => {
-    wire();
-    expect(readPbxproj().split('/* Generate Expo app.config */ = {')).toHaveLength(3);
-    editProject(({ objects, target }) => {
-      const app = target(appTarget);
-      app.buildPhases = app.buildPhases.filter((ref) => ref.comment !== 'Generate Expo app.config');
-      removeObject(objects, 'PBXShellScriptBuildPhase', '708C4700668F67C0665B08ED');
-    });
-
-    wire();
-
-    expect(
-      readProject()
-        .phases(brownfieldTarget)
-        .map((phase) => phase.comment)
-    ).toEqual([
-      'Bundle React Native code and images',
-      'Build ExpoModulesJSI',
-      'Sources',
-      'Frameworks',
-      'Resources',
-    ]);
-    expect(readPbxproj()).not.toContain('Generate Expo app.config');
-  });
-
   it(`gives every object it adds to the framework target a new ID`, () => {
     const fixtureIds = new Set(fixture.match(/\b[0-9A-F]{24}\b/g));
 
@@ -390,61 +380,6 @@ describe(wireSwiftPMFrameworkTargets, () => {
     wire();
 
     expect(snapshot(readProject())).toEqual(expected);
-  });
-
-  it(`removes the copy of a product that the app no longer has`, () => {
-    wire();
-    editProject(({ objects, target, phase }) => {
-      const app = target(appTarget);
-      app.packageProductDependencies = app.packageProductDependencies!.filter(
-        (ref) => ref.comment !== 'Autolinked'
-      );
-      const frameworks = phase(appTarget, 'PBXFrameworksBuildPhase');
-      frameworks.files = frameworks.files!.filter(
-        (ref) => ref.comment !== 'Autolinked in Frameworks'
-      );
-      removeObject(objects, 'XCSwiftPackageProductDependency', '3AFDEFB917B01458307FDE0A');
-      removeObject(objects, 'PBXBuildFile', 'D6BD17EA9023C9F39246B71F');
-    });
-
-    wire();
-
-    const project = readProject();
-    expect(project.products(brownfieldTarget).map((product) => product.productName)).toEqual([
-      'ReactHeaders',
-    ]);
-    expect(project.buildFiles(brownfieldTarget, 'PBXFrameworksBuildPhase')).toHaveLength(1);
-    expect(readPbxproj()).not.toContain('Autolinked');
-  });
-
-  it(`removes the copied provider and JSI phase when the app no longer has them`, () => {
-    wire();
-    editProject(({ objects, target, phase }) => {
-      const app = target(appTarget);
-      app.buildPhases = app.buildPhases.filter((ref) => ref.comment !== 'Build ExpoModulesJSI');
-      removeObject(objects, 'PBXShellScriptBuildPhase', '17125DCDC8949A362F78988B');
-      const sources = phase(appTarget, 'PBXSourcesBuildPhase');
-      sources.files = sources.files!.filter(
-        (ref) => ref.comment !== 'ExpoModulesProvider.swift in Sources'
-      );
-      removeObject(objects, 'PBXBuildFile', '50E95CE9435AC128E87E7923');
-    });
-
-    wire();
-
-    const project = readProject();
-    expect(project.phases(brownfieldTarget).map((phase) => phase.comment)).toEqual([
-      'Bundle React Native code and images',
-      'Sources',
-      'Frameworks',
-      'Resources',
-      'Generate Expo app.config',
-    ]);
-    expect(
-      project.buildFiles(brownfieldTarget, 'PBXSourcesBuildPhase').map((file) => file.fileRef)
-    ).toEqual([messagingFile]);
-    expect(readPbxproj()).not.toContain('Build ExpoModulesJSI');
-    expect(readPbxproj()).not.toContain('ExpoModulesProvider.swift in Sources');
   });
 
   it(`wires the project that React Native set up when ios/ has two projects`, () => {

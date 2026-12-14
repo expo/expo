@@ -78,8 +78,8 @@ type Objects = Record<string, Record<string, unknown>>;
  * Manager wiring that React Native's `setup-apple-spm.js` adds to the app target only: the package
  * products, the base xcconfig, the Expo modules provider, and the Expo script phases: `Build
  * ExpoModulesJSI` and the phases that generate the expo-constants and expo-updates resources.
- * Each run makes the copies match the app target again and leaves the project unchanged when
- * they already match.
+ * A second run, such as `expo prebuild --no-clean`, adds no copy twice. It does not remove a copy
+ * of an item that the app target no longer has; a default prebuild clears `ios` and wires again.
  */
 export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
   const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
@@ -141,60 +141,32 @@ interface Wiring {
   sources: Ref & { phase: BuildPhase };
   /**
    * Every object this module creates gets an ID derived from the target and from what the object
-   * points to, so a later run recognizes its own copies and can remove the stale ones. React
+   * points to, so a later run recognizes its own copies and does not add them again. React
    * Native's IDs are never reused: `setup-apple-spm.js` strips them from every array in the file.
    */
   deriveId: (...parts: string[]) => string;
 }
 
 function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiring): void {
-  const productId = (product: ProductDependency) => deriveId('product', productKey(product));
-  const isCopy = (id: string) => {
-    const product = getObject<ProductDependency>(objects, 'XCSwiftPackageProductDependency', id);
-    return !!product && id === productId(product);
-  };
+  const productOf = (ref: Ref) =>
+    getObject<ProductDependency>(objects, 'XCSwiftPackageProductDependency', ref.value);
   const products = target.packageProductDependencies ?? [];
-  const linkedElsewhere = new Set(
-    products
-      .filter((ref) => !isCopy(ref.value))
-      .map((ref) =>
-        getObject<ProductDependency>(objects, 'XCSwiftPackageProductDependency', ref.value)
-      )
-      .map((product) => product && productKey(product))
-  );
-  const wanted = new Map<string, { product: ProductDependency; comment: string }>();
-  for (const ref of app.packageProductDependencies ?? []) {
-    const product = getObject<ProductDependency>(
-      objects,
-      'XCSwiftPackageProductDependency',
-      ref.value
-    );
-    if (product && !linkedElsewhere.has(productKey(product))) {
-      wanted.set(productId(product), { product, comment: ref.comment ?? product.productName });
-    }
-  }
+  const linked = new Set(products.map(productOf).map((product) => product && productKey(product)));
 
   let frameworks = findPhase(objects, target, 'PBXFrameworksBuildPhase');
-  const createdFrameworksId = deriveId('PBXFrameworksBuildPhase');
-  const kept = products.filter((ref) => !isCopy(ref.value) || wanted.has(ref.value));
-  for (const { value: id } of products.filter((ref) => !kept.includes(ref))) {
-    removeObject(objects, 'XCSwiftPackageProductDependency', id);
-    removeObject(objects, 'PBXBuildFile', deriveId('productRef', id));
-    if (frameworks) {
-      frameworks.phase.files = frameworks.phase.files?.filter(
-        (file) => file.value !== deriveId('productRef', id)
-      );
+  for (const ref of app.packageProductDependencies ?? []) {
+    const product = productOf(ref);
+    if (!product || linked.has(productKey(product))) {
+      continue;
     }
-  }
-
-  for (const [id, { product, comment }] of wanted) {
+    linked.add(productKey(product));
+    const id = deriveId('product', productKey(product));
+    const comment = ref.comment ?? product.productName;
     setObject(objects, 'XCSwiftPackageProductDependency', id, { ...product }, comment);
-    if (!kept.some((ref) => ref.value === id)) {
-      kept.push({ value: id, comment });
-    }
+    products.push({ value: id, comment });
     if (!frameworks) {
       frameworks = {
-        value: createdFrameworksId,
+        value: deriveId('PBXFrameworksBuildPhase'),
         comment: 'Frameworks',
         phase: {
           isa: 'PBXFrameworksBuildPhase',
@@ -229,14 +201,8 @@ function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiri
     }
   }
 
-  if (kept.length) {
-    target.packageProductDependencies = kept;
-  } else {
-    delete target.packageProductDependencies;
-  }
-  if (frameworks?.value === createdFrameworksId && !frameworks.phase.files?.length) {
-    removeObject(objects, 'PBXFrameworksBuildPhase', createdFrameworksId);
-    target.buildPhases = target.buildPhases.filter((ref) => ref.value !== createdFrameworksId);
+  if (products.length) {
+    target.packageProductDependencies = products;
   }
 }
 
@@ -283,46 +249,25 @@ function mirrorModulesProvider({ objects, app, sources, deriveId }: Wiring): voi
   const provider = findPhase(objects, app, 'PBXSourcesBuildPhase')
     ?.phase.files?.map(buildFileOf)
     .find((buildFile) => buildFile?.fileRef && isModulesProvider(objects, buildFile.fileRef));
-  const wantedId = provider?.fileRef ? deriveId('fileRef', provider.fileRef) : null;
-
-  const files = (sources.phase.files ?? []).filter((ref) => {
-    const fileRef = buildFileOf(ref)?.fileRef;
-    const isStaleCopy =
-      !!fileRef && ref.value === deriveId('fileRef', fileRef) && ref.value !== wantedId;
-    if (isStaleCopy) {
-      removeObject(objects, 'PBXBuildFile', ref.value);
-    }
-    return !isStaleCopy;
-  });
-  sources.phase.files = files;
-
-  if (!provider?.fileRef || !wantedId) {
+  const files = (sources.phase.files ??= []);
+  if (!provider?.fileRef || files.some((ref) => buildFileOf(ref)?.fileRef === provider.fileRef)) {
     return;
   }
-  const compiledElsewhere = files.some(
-    (ref) => ref.value !== wantedId && buildFileOf(ref)?.fileRef === provider.fileRef
-  );
-  if (compiledElsewhere) {
-    return;
-  }
+  const id = deriveId('fileRef', provider.fileRef);
   const comment = provider.fileRef_comment ?? MODULES_PROVIDER_FILE_NAME;
   const buildFile: BuildFile = {
     isa: 'PBXBuildFile',
     fileRef: provider.fileRef,
     fileRef_comment: comment,
   };
-  setObject(objects, 'PBXBuildFile', wantedId, buildFile, `${comment} in Sources`);
-  if (!files.some((ref) => ref.value === wantedId)) {
-    files.push({ value: wantedId, comment: `${comment} in Sources` });
-  }
+  setObject(objects, 'PBXBuildFile', id, buildFile, `${comment} in Sources`);
+  files.push({ value: id, comment: `${comment} in Sources` });
 }
 
 function mirrorScriptPhase(
   { objects, app, target, sources, deriveId }: Wiring,
   { name, position }: MirroredScriptPhase
 ): void {
-  const id = deriveId('PBXShellScriptBuildPhase', name);
-  target.buildPhases = target.buildPhases.filter((ref) => ref.value !== id);
   const appPhase = app.buildPhases
     .map((ref) => ({
       ref,
@@ -330,9 +275,10 @@ function mirrorScriptPhase(
     }))
     .find(({ ref, phase }) => phase && unquote(phase.name ?? ref.comment) === name)?.phase;
   if (!appPhase) {
-    removeObject(objects, 'PBXShellScriptBuildPhase', id);
     return;
   }
+  const id = deriveId('PBXShellScriptBuildPhase', name);
+  target.buildPhases = target.buildPhases.filter((ref) => ref.value !== id);
   setObject(objects, 'PBXShellScriptBuildPhase', id, structuredClone(appPhase), name);
   const index =
     position === 'beforeSources'
@@ -442,9 +388,4 @@ function setObject(
   objects[isa] ??= {};
   objects[isa][id] = value;
   objects[isa][`${id}_comment`] = comment;
-}
-
-function removeObject(objects: Objects, isa: string, id: string): void {
-  delete objects[isa]?.[id];
-  delete objects[isa]?.[`${id}_comment`];
 }
