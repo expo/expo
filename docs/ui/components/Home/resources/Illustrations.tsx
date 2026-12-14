@@ -45,8 +45,10 @@ function getMobileGridPaths() {
 const MOBILE_GRID_PATHS = getMobileGridPaths();
 
 export function MobileDevIllustration(props: SVGProps<SVGSVGElement>) {
+  // Same 1.3:1 frame as the other illustrations, so all of them scale the same way in a card. The
+  // drawing (clipped to 199.2 x 200.12) is centered in it.
   return (
-    <svg viewBox="0 0 199.2 200.12" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
+    <svg viewBox="-30.48 0 260.16 200.12" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
       <g clipPath="url(#mobile-dev-clip0_0_31)" stroke="currentColor">
         {/* A faint copy of the grid stays visible while the drawn grid fades out. */}
         <g className="home-anim-grid-base">

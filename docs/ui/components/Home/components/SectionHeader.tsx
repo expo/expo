@@ -10,7 +10,11 @@ type Props = {
 
 export function SectionHeader({ title, description, action, className }: Props) {
   return (
-    <div className={mergeClasses('flex items-start justify-between gap-4 pt-16 pb-6', className)}>
+    <div
+      className={mergeClasses(
+        'flex items-start justify-between gap-4 pt-16 pb-6 max-md:items-center',
+        className
+      )}>
       <div className="flex flex-col gap-1">
         <h2 className="my-0! text-xl leading-[1.4]! font-semibold tracking-[-0.25px] text-default">
           {title}
