@@ -1,4 +1,6 @@
+/** @param {import('jest').Config} [config] */
 function getWatchPlugins({ projects = [] } = {}) {
+  /** @type {NonNullable<import('jest').Config['watchPlugins']>} */
   const watchPlugins = [
     require.resolve('jest-watch-typeahead/filename'),
     require.resolve('jest-watch-typeahead/testname'),
@@ -8,6 +10,7 @@ function getWatchPlugins({ projects = [] } = {}) {
       require.resolve('jest-watch-select-projects'),
       {
         key: 'X',
+        /** @this {{ _getActiveProjectsText(): string }} */
         prompt() {
           return `select which PLATFORMS to run "${this._getActiveProjectsText()}"`;
         },
@@ -17,6 +20,10 @@ function getWatchPlugins({ projects = [] } = {}) {
   return watchPlugins;
 }
 
+/**
+ * @template {import('jest').Config} T
+ * @param {T} config
+ */
 function withWatchPlugins({ watchPlugins = [], ...config }) {
   const customPlugins = getWatchPlugins(config);
   if (Array.isArray(config.projects)) {
@@ -26,7 +33,7 @@ function withWatchPlugins({ watchPlugins = [], ...config }) {
         // `watchPlugins` and `passWithNoTests` are root-only options in multi-project mode.
         // Strip them from each project to avoid Jest's validation warnings.
         const { watchPlugins, passWithNoTests, ...rest } = project;
-        if ('passWithNoTests' in project) {
+        if (typeof passWithNoTests === 'boolean') {
           projectsWantPass ||= passWithNoTests;
         }
         return rest;
