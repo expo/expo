@@ -124,16 +124,16 @@ Workspace apps link to local packages. Edit the package in `packages/` and run `
 
 ### Common package scripts
 
-From the root, pass the names of the changed packages to `et check-packages` to run the same tasks as CI. For example, to check two packages, run `et check-packages expo-constants expo-crypto`.
+From the root, pass the changed package names to `et check-packages`, for example `et check-packages expo-constants expo-crypto`. It runs the available checks below through [Turborepo](https://turborepo.com/). If you skipped install scripts, [build dependencies](./packages/@expo/internal-scripts/README.md#tests-and-source-resolution) first for packages that need compiled types.
 
-To run one task for one package, use `pnpm run <script>` in its directory. The same command at the root runs the task across the workspace through [Turborepo](https://turborepo.com/).
+Run `pnpm run <script>` in a package for a single check. At the root, these scripts run across the workspace.
 
 | Script | What it checks or changes |
 | --- | --- |
 | `build` | Compiles the package. See [build output and caching](./guides/Expo%20Module%20Infrastructure.md#builds-and-tests). |
 | `typecheck` | Checks types with TypeScript. |
-| `test` | Runs Jest tests. |
-| `lint` | Reports lint findings. Pass `--fix` to apply fixes. |
+| `test` | Check [which tests the script runs](#-testing-your-changes). Turbo hides successful output, even if the script only prints a message. |
+| `lint` | Reports warnings even on success. Pass `--max-warnings 0` to fail on warnings or `--fix` to apply fixes. |
 | `format` | Formats files locally. Pass `--check` to report differences without writing. |
 | `depscheck` | Checks imports against declared dependencies. |
 
