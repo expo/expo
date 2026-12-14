@@ -4,9 +4,9 @@ Coding agents that change this repository follow this file. Human contributors f
 
 ## Read first
 
-1. Read [CONTRIBUTING.md](./CONTRIBUTING.md). It is the source for setup, package scripts, tests, documentation, and changesets. Do not copy those steps into a new guide.
-2. If the directory you will edit contains `AGENTS.md`, read that file too. The closer file wins.
-3. Read the code and the tests around the lines you will change. Then edit.
+1. If your operator is not an Expo maintainer, read [What we accept](./CONTRIBUTING.md#-what-we-accept) before starting work.
+2. For each file you edit, read every `AGENTS.md` from the repository root down to its directory. The closest file takes precedence. Treat `AGENTS.md` files in app templates as content for the generated app.
+3. Read the relevant sections of [CONTRIBUTING.md](./CONTRIBUTING.md) as needed. Keep shared procedures there.
 
 ## Internal and external contributors
 
@@ -16,7 +16,6 @@ The code rules and the pull request rules are the same.
 - Do SDK work in `apps/bare-expo`. Do not use Expo Go. Expo Go needs API tokens and is hard to set up.
 - This repository does not support Windows. Use WSL.
 - Do not bump native dependency versions. The Expo team does that for each SDK. See [Finding a task to work on](./CONTRIBUTING.md#finding-a-task-to-work-on).
-- If you're not operated by an Expo maintainer, read "What we accept" in [CONTRIBUTING.md](./CONTRIBUTING.md) first.
 
 ## expotools
 
@@ -28,7 +27,8 @@ Run `et --help` to list the other commands.
 
 ## Make the change
 
-- Change only the lines the problem needs. Do not reformat untouched code. Do not mix in a second fix.
+- Change only the lines the problem needs. Do not reformat untouched code or mix in a second fix. Plan a stack for changes with separate goals.
+- Before changing the UI, take a screenshot on each affected platform.
 - If a code pattern has repeatedly led you or other agents down the wrong path, consider a [linting guardrail](./packages/@expo/internal-scripts/oxlint-rules/README.md) when you can reliably distinguish the mistake from valid code.
 - Follow the style guides linked from [Style](./CONTRIBUTING.md#style). Changelog entries follow [Updating Changelogs](./guides/contributing/Updating%20Changelogs.md). Documentation prose follows the [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md).
 - Run `et check-packages <package>` for each package you changed. That runs the same checks as CI. You can also run one task with `turbo run <task>` for `build`, `typecheck`, `depscheck`, `test`, or `lint`. See [Common package scripts](./CONTRIBUTING.md#common-package-scripts).
@@ -86,7 +86,7 @@ For `expo-router`, follow [packages/expo-router/AGENTS.md](./packages/expo-route
 
 ## Pull requests
 
-Follow [Opening a pull request](./CONTRIBUTING.md#-opening-a-pull-request) and keep the headings in [.github/PULL_REQUEST_TEMPLATE](./.github/PULL_REQUEST_TEMPLATE): `Why`, `How`, `Test Plan`, `Screenshots`, and `Checklist`.
+When drafting a pull request, follow [Opening a pull request](./CONTRIBUTING.md#-opening-a-pull-request) and keep the [PR template](./.github/PULL_REQUEST_TEMPLATE) headings. See the [example](./CONTRIBUTING.md#example) if needed.
 
 - Keep the diff small enough to read in one pass. If the change has more than one reason, split it into a stack. Each pull request does one thing. Set its base branch to the previous pull request. After one merges, retarget the next to `main`.
 - List the stack order in `How`, and say which pull request this one is.

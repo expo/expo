@@ -19,10 +19,9 @@ Thanks for your interest in contributing!
 
 Read ["What we accept"](#-what-we-accept) and ["Opening a pull request"](#-opening-a-pull-request) before you open a pull request.
 
-Coding agents must read [AGENTS.md](./AGENTS.md) before they edit. Pull request size and wording are in [Opening a pull request](#-opening-a-pull-request).
+Coding agents must read [AGENTS.md](./AGENTS.md) before they edit.
 
 We further expect that you please follow best practices before considering to submit a pull request:
-- When using agent to submit a change, agents must read [AGENTS.md](./AGENTS.md) before they edit
 - When using agents to open a PR, agents must follow the template and wording in ["Opening a pull request"](#-opening-a-pull-request)
 - Before submitting, validate, self-review, and test your changes, since in-code tests aren't always comprehensive
 - We expect that changes that are submitted have been tested and **human-reviewed** before submission
