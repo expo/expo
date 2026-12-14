@@ -2785,9 +2785,6 @@ importers:
       jest-watch-typeahead:
         specifier: ^3.0.1
         version: 3.0.1(jest@30.5.2(@types/node@22.20.1)(ts-node@10.9.2(@swc/core@1.15.18)(@types/node@22.20.1)(typescript@6.0.3)))
-      oxlint-config-universe:
-        specifier: ^0.2.0
-        version: 0.2.0(oxlint@1.79.0)
       resolve-workspace-root:
         specifier: ^2.0.0
         version: 2.0.1
@@ -14718,15 +14715,6 @@ packages:
       vite-plus:
         optional: true
 
-  oxlint-config-universe@0.2.0:
-    resolution: {integrity: sha512-uGpKrct7Ny+NsU1QVcHfY3ONFu9q1ip26ymxwzNFgBPAhOqIPn8EM68GNy+G9AXf9usU4jbt14Kk5PUVBKFPPw==}
-    peerDependencies:
-      oxlint: '>=1.79.0'
-      oxlint-tsgolint: '>=7.0.2001'
-    peerDependenciesMeta:
-      oxlint-tsgolint:
-        optional: true
-
   oxlint@1.79.0:
     resolution: {integrity: sha512-hVJ9hq9m2unPS+Of4eJJgCPdIeCC+3DHEUX3tkmrPJr3OK2hz7PhXwgC+ZP71ZcYu8cCDEtQrqLxWNvxBppBVg==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -24986,10 +24974,6 @@ snapshots:
       '@oxfmt/binding-win32-arm64-msvc': 0.55.0
       '@oxfmt/binding-win32-ia32-msvc': 0.55.0
       '@oxfmt/binding-win32-x64-msvc': 0.55.0
-
-  oxlint-config-universe@0.2.0(oxlint@1.79.0):
-    dependencies:
-      oxlint: 1.79.0
 
   oxlint@1.79.0:
     optionalDependencies:
