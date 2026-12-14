@@ -15,6 +15,20 @@ describe('evalModule', () => {
     jest.dontMock('typescript');
   });
 
+  it('keeps cached dependencies from retaining an uncached bundle as their parent', () => {
+    const mod = evalModule(
+      `delete require.cache[require.resolve('./example.js')];
+       require('./example.js');
+       module.exports = module;`,
+      path.join(basepath, 'loader.bundle'),
+      { cache: false }
+    );
+    const [child] = mod.children;
+    expect(child.parent).not.toBe(mod);
+    expect(child.parent.filename).toBe(mod.filename);
+    expect(child.parent.loaded).toBe(true);
+  });
+
   it('accepts .js code and turns it to CommonJS with default imports', () => {
     const mod = evalModule(
       `
