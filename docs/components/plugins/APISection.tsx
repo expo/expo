@@ -109,6 +109,7 @@ const PROP_EXCEPTIONS = new Set([
   'BottomSheetBackgroundProps',
   'BottomSheetFooterProps',
   'BottomSheetHandleProps',
+  'DrawerSheetProps',
   'StackHeaderItemSharedProps',
 ]);
 
