@@ -233,6 +233,18 @@ Add a unit test when it fails before your change and passes after it. Do not add
 3. Run the test with `pnpm test` and ensure it handles all platforms (iOS, Android, and web). If the feature doesn't support a platform, then you can exclude it by putting your test in a file with a platform extension like: `.test.ios.ts`, `.test.native.ts`, `.test.web.ts`...
 4. You can also test platforms one at a time by pressing <kbd>X</kbd> and selecting the platform you want to test!
 
+#### Native unit tests
+
+Put local Kotlin tests in the package's [`android/src/test/`](./packages/expo-crypto/android/src/test/) directory and Swift tests in [`ios/Tests/`](./packages/expo-crypto/ios/Tests/).
+
+Before running iOS tests, run `pod install` in `apps/bare-expo/ios`. Repeat it after adding or changing a podspec's `test_spec` so CocoaPods regenerates the test schemes. For builds of another app, install pods in that app's `ios` or `macos` directory.
+
+From the repository root, select `android`, `ios`, or `both` with `-p`. Limit the run with `--packages` and a comma-separated list of package names.
+
+```sh
+et native-unit-tests -p both --packages expo-crypto
+```
+
 ### 🏁 E2E Testing
 
 For SDK integration tests, [extend Test Suite](./apps/test-suite/README.md#adding-tests). To automate screen interactions, [write a Maestro flow](./apps/bare-expo/e2e/README.md#authoring-e2e-tests). [Run the end-to-end tests](./apps/bare-expo/README.md#run-end-to-end-tests) locally on each affected platform.
