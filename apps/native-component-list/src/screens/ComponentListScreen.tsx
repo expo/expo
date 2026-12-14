@@ -17,7 +17,7 @@ import {
   Pressable,
   useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getScreenIdForLinking } from 'test-suite/screens/getScreenIdForLinking';
 
 import { useTheme } from '../../../common/ThemeProvider';
@@ -62,6 +62,7 @@ interface Props {
   apis: ListElement[];
   renderItemRight?: (props: ListElement) => React.ReactNode;
   sort?: boolean;
+  withBottomSafeArea?: boolean;
 }
 
 function LinkButton({
@@ -128,6 +129,7 @@ export default function ComponentListScreen(props: Props) {
 
   // adjust the right padding for safe area -- we don't need the left because that's where the drawer is.
   const { bottom, right } = useSafeAreaInsets();
+  const withBottomSafeArea = props.withBottomSafeArea && Platform.OS === 'ios';
 
   const renderExampleSection: ListRenderItem<ListElement> = ({ item }) => {
     const { route, screenName, name: exampleName, isAvailable } = item;
@@ -166,7 +168,7 @@ export default function ComponentListScreen(props: Props) {
     });
   }, [props.apis]);
 
-  return (
+  const list = (
     <FlatList<ListElement>
       initialNumToRender={25}
       removeClippedSubviews={false}
@@ -177,13 +179,22 @@ export default function ComponentListScreen(props: Props) {
       keyboardDismissMode="on-drag"
       style={{ backgroundColor: theme.background.screen }}
       contentContainerStyle={{
-        paddingBottom: isMobile ? 0 : bottom,
+        paddingBottom: isMobile || withBottomSafeArea ? 0 : bottom,
       }}
       data={sortedApis}
       keyExtractor={keyExtractor}
       renderItem={renderExampleSection}
     />
   );
+
+  if (withBottomSafeArea) {
+    return (
+      <SafeAreaView style={{ flex: 1, paddingBottom: isMobile ? 0 : 20 }} edges={['bottom']}>
+        {list}
+      </SafeAreaView>
+    );
+  }
+  return list;
 }
 
 const styles = StyleSheet.create({
