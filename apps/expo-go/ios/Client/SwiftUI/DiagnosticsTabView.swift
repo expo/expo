@@ -32,8 +32,7 @@ struct DiagnosticsTabView: View {
         }
         .buttonStyle(PlainButtonStyle())
       }
-      .maxContentWidth()
-      .padding()
+      .tabContentLayout()
     }
     .background(Color.expoSystemBackground)
     .navigationTitle(HomeTab.diagnostics.title)

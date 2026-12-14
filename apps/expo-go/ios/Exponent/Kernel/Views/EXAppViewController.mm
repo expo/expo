@@ -399,6 +399,7 @@ NS_ASSUME_NONNULL_BEGIN
       });
     }
     [[EXKernel sharedInstance].browserController addHistoryItemWithUrl:appLoader.manifestUrl manifest:manifest];
+    [[EXKernel sharedInstance].browserController appDidLoadManifest:_appRecord];
   }
   [self _setLoadingViewStatusIfEnabledFromAppLoader:appLoader];
   [self _rebuildHost];
@@ -414,6 +415,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)appLoader:(EXAbstractLoader *)appLoader didFinishLoadingManifest:(EXManifestsManifest *)manifest bundle:(NSData *)data
 {
   [self _showOrReconfigureManagedAppSplashScreen:manifest];
+  [[EXKernel sharedInstance].browserController appDidLoadManifest:_appRecord];
   BOOL supportsRTL = [self _readSupportsRTLFromManifest:_appRecord.appLoader.manifest];
   BOOL forcesRTL = [self _readForcesRTLFromManifest:_appRecord.appLoader.manifest];
   [EXTextDirectionController setRTLPreferences:supportsRTL :forcesRTL];
@@ -709,6 +711,7 @@ NS_ASSUME_NONNULL_BEGIN
     _contentView = _errorView;
     [self.view addSubview:_contentView];
   }
+  [[EXKernel sharedInstance].browserController appDidShowError:_appRecord];
 }
 
 - (void)setIsLoading:(BOOL)isLoading

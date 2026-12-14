@@ -26,7 +26,7 @@ struct NetworkPermissionBanner: View {
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundColor(.primary)
-              Text("Projects running on your computer can't be discovered. Tap to enable access.")
+              Text(enableAccessHint)
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.leading)
@@ -48,5 +48,13 @@ struct NetworkPermissionBanner: View {
         showingPermissionFlow = false
       }
     }
+  }
+
+  private var enableAccessHint: LocalizedStringKey {
+#if targetEnvironment(macCatalyst)
+    "Projects running on your computer can't be discovered. Click to enable access."
+#else
+    "Projects running on your computer can't be discovered. Tap to enable access."
+#endif
   }
 }

@@ -1,0 +1,39 @@
+diff --git a/packages/react-native/sdks/hermes-engine/utils/build-hermes-xcode.sh b/packages/react-native/sdks/hermes-engine/utils/build-hermes-xcode.sh
+index 1431366..26fa738 100755
+--- a/packages/react-native/sdks/hermes-engine/utils/build-hermes-xcode.sh
++++ b/packages/react-native/sdks/hermes-engine/utils/build-hermes-xcode.sh
+@@ -53,6 +53,14 @@ fi
+ 
+ deployment_target=$(get_deployment_target $PLATFORM_NAME)
+ 
++# Mac Catalyst: Xcode reports PLATFORM_NAME=macosx; build Hermes for the macabi target instead.
++catalyst_flags=""
++if [[ "$IS_MACCATALYST" == "YES" ]]; then
++  PLATFORM_NAME="catalyst"
++  deployment_target=""
++  catalyst_flags="-target ${ARCHS%% *}-apple-ios${IPHONEOS_DEPLOYMENT_TARGET}-macabi"
++fi
++
+ xcode_15_flags=""
+ xcode_major_version=$(xcodebuild -version | grep -oE '[0-9]*' | head -n 1)
+ if [[ $xcode_major_version -ge 15 ]]; then
+@@ -84,8 +92,9 @@ echo "Configure Apple framework"
+   -DHERMES_ENABLE_BITCODE:BOOLEAN=false \
+   -DHERMES_BUILD_APPLE_FRAMEWORK:BOOLEAN=true \
+   -DHERMES_BUILD_SHARED_JSI:BOOLEAN=false \
+-  -DCMAKE_CXX_FLAGS:STRING="-gdwarf" \
+-  -DCMAKE_C_FLAGS:STRING="-gdwarf" \
++  -DCMAKE_CXX_FLAGS:STRING="-gdwarf $catalyst_flags" \
++  -DCMAKE_C_FLAGS:STRING="-gdwarf $catalyst_flags" \
++  -DCMAKE_SHARED_LINKER_FLAGS:STRING="$catalyst_flags" \
+   -DIMPORT_HOST_COMPILERS:PATH="${hermesc_path}" \
+   -DJSI_DIR="$jsi_path" \
+   -DHERMES_RELEASE_VERSION="for RN $release_version" \
+@@ -104,6 +113,7 @@ echo "Copy Apple framework to destroot/Library/Frameworks"
+ platform_copy_destination=$(get_platform_copy_destination $PLATFORM_NAME)
+ 
+ mkdir -p "${PODS_ROOT}/hermes-engine/destroot/Library/Frameworks/${platform_copy_destination}"
++rm -rf "${PODS_ROOT}/hermes-engine/destroot/Library/Frameworks/${platform_copy_destination}/hermesvm.framework"
+ cp -pfR \
+   "${PODS_ROOT}/hermes-engine/build/${PLATFORM_NAME}/lib/hermesvm.framework" \
+   "${PODS_ROOT}/hermes-engine/destroot/Library/Frameworks/${platform_copy_destination}"

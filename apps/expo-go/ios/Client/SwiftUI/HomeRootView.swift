@@ -44,6 +44,9 @@ var initialOnboardingState: Bool = {
   }
   return true
 }()
+#elseif targetEnvironment(macCatalyst)
+// The onboarding flow teaches coding on a phone, so the Mac starts at Home.
+var initialOnboardingState: Bool = true
 #else
 var initialOnboardingState: Bool = false
 #endif
@@ -102,6 +105,10 @@ struct HomeRootView: View {
         }
         .tag(HomeTab.settings)
       }
+      .sidebarAdaptableTabs()
+#if targetEnvironment(macCatalyst)
+      .onReceive(HomeTab.menuSelection) { selectedTab = $0 }
+#endif
       .environmentObject(viewModel)
       .environmentObject(ExpoGoNavigation(showingUserProfile: $showingUserProfile))
       .sheet(isPresented: $showingUserProfile) {
@@ -154,6 +161,17 @@ struct HomeRootView: View {
         }
         .transition(.opacity)
       }
+    }
+  }
+}
+
+private extension View {
+  @ViewBuilder
+  func sidebarAdaptableTabs() -> some View {
+    if #available(iOS 18.0, *) {
+      tabViewStyle(.sidebarAdaptable)
+    } else {
+      self
     }
   }
 }

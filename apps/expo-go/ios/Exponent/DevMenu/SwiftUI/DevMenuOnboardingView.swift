@@ -62,6 +62,10 @@ private struct OnboardingOverlay: View {
               .frame(maxWidth: .infinity, alignment: .leading)
               .font(.footnote)
           }
+#elseif targetEnvironment(macCatalyst)
+          Text("You can open it at any time with the **⌘D** keyboard shortcut, or by clicking the blue button with the gear icon.")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.callout)
 #else
           Text("You can shake your device or long press anywhere on the screen with three fingers to get back to it at any time.")
             .foregroundColor(.primary)
