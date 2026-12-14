@@ -23,14 +23,14 @@ export function test(t) {
     t.describe('Speech.speak()', () => {
       t.it('calls onStart', async () => {
         const onStart = t.jasmine.createSpy('onStart');
-        Speech.speak(shortTextToSpeak, { onStart });
-        await waitFor(
-          Platform.select({
-            web: 1000,
-            android: 1500,
-            default: 500,
-          })
-        );
+        // The first speak() call starts the TTS engine. That can take more than 1.5 s on Android.
+        await Promise.race([
+          new Promise((resolve) => {
+            onStart.and.callFake(resolve);
+            Speech.speak(shortTextToSpeak, { onStart });
+          }),
+          waitFor(4000),
+        ]);
         t.expect(onStart).toHaveBeenCalled();
         Speech.stop();
       });
