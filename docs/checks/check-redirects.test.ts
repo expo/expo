@@ -64,4 +64,34 @@ describe('public/_redirects', () => {
   test('stays within the Cloudflare Pages static rule limit', () => {
     expect(parseRules().length).toBeLessThanOrEqual(CLOUDFLARE_STATIC_RULE_LIMIT);
   });
+
+  test('does not duplicate same-origin HTML page redirects as .md rules', () => {
+    const rules = parseRules();
+    const bySource = new Map(rules.map(rule => [rule.source, rule]));
+    const duplicates: string[] = [];
+
+    for (const rule of rules) {
+      if (
+        !rule.source.endsWith('.md') ||
+        rule.source.includes('*') ||
+        rule.source === '/index.md' ||
+        /^https?:\/\//.test(rule.destination)
+      ) {
+        continue;
+      }
+      const htmlSource = rule.source.slice(0, -3);
+      const htmlRule = bySource.get(htmlSource) ?? bySource.get(`${htmlSource}/`);
+      if (
+        htmlRule &&
+        !/^https?:\/\//.test(htmlRule.destination) &&
+        htmlRule.status === rule.status
+      ) {
+        duplicates.push(
+          `${rule.source} (line ${rule.line}) duplicates ${htmlRule.source} (line ${htmlRule.line}); remove it because public/_worker.js mirrors same-origin HTML page redirects to .md automatically`
+        );
+      }
+    }
+
+    expect(duplicates).toEqual([]);
+  });
 });
