@@ -52,13 +52,13 @@ const HELSINKI = {
   isoCountryCode: 'FI',
   coordinates: { latitude: 60.166595, longitude: 24.944865 },
 };
-const VIENNA = {
-  query: 'Wien, Austria',
+// The Apple geocoder can cache Vienna in German and return it for every locale.
+// Graz has the same name in English and German, so the country name is the only difference.
+const GRAZ = {
+  query: 'Graz, Austria',
   isoCountryCode: 'AT',
-  coordinates: { latitude: 48.2082, longitude: 16.3738 },
+  coordinates: { latitude: 47.0707, longitude: 15.4395 },
 };
-
-let localeSpecRanInThisProcess = false;
 
 const ANDROID_BACKGROUND_UPDATES = {
   [LocationProfile.DEFAULT]: {
@@ -700,25 +700,18 @@ export async function test(t: JasmineInterface, portal: TestPortal) {
       t.it(
         'varies the country name by locale',
         async () => {
-          if (!isAndroid && localeSpecRanInThisProcess) {
-            t.pending(
-              'the Apple geocoder reuses the language of an earlier request for the same query in this process'
-            );
-            return;
-          }
-          localeSpecRanInThisProcess = true;
           const [english] = await geocodingOrPending(() =>
-            Location.geocode(VIENNA.query, { locale: 'en-US' })
+            Location.geocode(GRAZ.query, { locale: 'en-US' })
           );
           const [german] = await geocodingOrPending(() =>
-            Location.geocode(VIENNA.query, { locale: 'de-DE' })
+            Location.geocode(GRAZ.query, { locale: 'de-DE' })
           );
           if (english == null || german == null) {
             t.pending('the geocoding backend found no match');
             return;
           }
-          expectAddress(english, VIENNA);
-          expectAddress(german, VIENNA);
+          expectAddress(english, GRAZ);
+          expectAddress(german, GRAZ);
           t.expect(requireNotNull(german.country)).not.toBe(requireNotNull(english.country));
         },
         GEOCODING_TIMEOUT * 2
