@@ -634,7 +634,6 @@ const RENAMED_PAGES: Record<string, string> = {
 
   // Based on Algolia 404 report 2026-04-01
   '/versions/latest/sdk/secure-store/': '/versions/latest/sdk/securestore/',
-  '/versions/latest/sdk/image-picker/': '/versions/latest/sdk/imagepicker/',
   '/versions/latest/sdk/ui/jetpack-compose/floatingactionbutton/':
     '/versions/unversioned/sdk/ui/jetpack-compose/floatingactionbutton/',
 
@@ -669,4 +668,7 @@ const RENAMED_PAGES: Record<string, string> = {
   // After merging Handle platform differences into Take a screenshot
   '/tutorial/platform-differences/': '/tutorial/screenshot/#save-the-screenshot-on-the-web',
   '/ja/tutorial/platform-differences/': '/ja/tutorial/screenshot/',
+
+  // Common agent guesses for Expo ImagePicker
+  '/versions/latest/sdk/image-picker/': '/versions/latest/sdk/imagepicker/',
 };
