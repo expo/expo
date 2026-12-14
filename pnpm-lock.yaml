@@ -3526,7 +3526,7 @@ importers:
         version: 1.0.0
       babel-plugin-react-native-web:
         specifier: 0.22.0
-        version: 0.22.0-rc.1
+        version: 0.22.0
       babel-plugin-syntax-hermes-parser:
         specifier: ^0.36.0
         version: 0.36.1
@@ -11623,8 +11623,8 @@ packages:
   babel-plugin-react-compiler@1.0.0:
     resolution: {integrity: sha512-Ixm8tFfoKKIPYdCCKYTsqv+Fd4IJ0DQqMyEimo+pxUOMUR9cVPlwTrFt9Avu+3cb6Zp3mAzl+t1MrG2fxxKsxw==}
 
-  babel-plugin-react-native-web@0.22.0-rc.1:
-    resolution: {integrity: sha512-OIJANFCp6qfhTUX94ImvM+8M8jpkw7KCCehyw0usAgA6JUmxvxIvSrTzSwfYk8fMV34yTxyIjVKcIy2AWxxODQ==}
+  babel-plugin-react-native-web@0.22.0:
+    resolution: {integrity: sha512-TWHGurS1s+ZfFa2+EQTZQPLkS25gotowj6kqdJSnCVvKnQa/2KlCvAEuR/4aRhDT3i5DDWcRRh2q/fWctPgY5Q==}
 
   babel-plugin-syntax-hermes-parser@0.36.1:
     resolution: {integrity: sha512-ycduwJbvdvIMmVvlAZqGggS+pm5Eu4Bk9pcV9Sm2Z4PJNRVsKkv0g7vHj+LeuC1gHTeF67sJXFOq61IlqCa2hA==}
@@ -21240,7 +21240,7 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.11
 
-  babel-plugin-react-native-web@0.22.0-rc.1: {}
+  babel-plugin-react-native-web@0.22.0: {}
 
   babel-plugin-syntax-hermes-parser@0.36.1:
     dependencies:
