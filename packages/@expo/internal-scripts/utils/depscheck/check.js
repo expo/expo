@@ -244,7 +244,8 @@ const EXPO_METRO_DEPENDENTS = ['@expo/metro-config', '@expo/cli', 'expo'];
  * @param {DepsLogger} [logger]
  */
 export function validateWorkspaceDependencyProtocols(pkg, logger = defaultLogger) {
-  if (!pkg.workspacePackageNames) {
+  const { workspacePackageNames } = pkg;
+  if (!workspacePackageNames) {
     return;
   }
 
@@ -256,7 +257,7 @@ export function validateWorkspaceDependencyProtocols(pkg, logger = defaultLogger
   ]).filter(
     (dependency) =>
       dependency.name !== pkg.packageName &&
-      pkg.workspacePackageNames.has(dependency.name) &&
+      workspacePackageNames.has(dependency.name) &&
       !(dependency.kind === DependencyKind.Peer && dependency.versionRange === '*') &&
       !dependency.versionRange.startsWith(WORKSPACE_SPECIFIER)
   );
@@ -308,9 +309,10 @@ function isSubpathExported(exports, subpath) {
   if (typeof exports !== 'object' || exports === null || Array.isArray(exports)) {
     return false;
   }
-  const keys = Object.keys(exports).filter((key) => key.startsWith('.'));
+  const subpaths = /** @type {Record<string, unknown>} */ (exports);
+  const keys = Object.keys(subpaths).filter((key) => key.startsWith('.'));
   if (keys.includes(subpath)) {
-    return exports[subpath] !== null;
+    return subpaths[subpath] !== null;
   }
   return keys.some((key) => {
     const star = key.indexOf('*');
@@ -323,7 +325,7 @@ function isSubpathExported(exports, subpath) {
       subpath.length >= prefix.length + suffix.length &&
       subpath.startsWith(prefix) &&
       subpath.endsWith(suffix) &&
-      exports[key] !== null
+      subpaths[key] !== null
     );
   });
 }
