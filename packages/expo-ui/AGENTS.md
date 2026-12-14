@@ -11,7 +11,7 @@ Keep SwiftUI and Jetpack Compose wrappers thin. Expose configurable behavior to 
 
 ## New components
 
-Add a Native Component List example and an API page for each supported platform. For cross-platform components, complete both rows.
+Add a Native Component List example and an API page for each supported platform. For native wrappers on both platforms, complete both rows.
 
 | Platform | Register the view                                                          | Export the component                              | Register the example                                                                         | Document the API                                                               |
 | -------- | -------------------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -20,8 +20,8 @@ Add a Native Component List example and an API page for each supported platform.
 
 Put `<ComponentName>Screen.ios.tsx` or `<ComponentName>Screen.android.tsx` beside the registration file. Use the smallest set of examples that covers the features.
 
+For universal components, export from [the universal entry point](./src/universal/index.ts), register the example in [UIUniversalScreen.tsx](../../apps/native-component-list/src/screens/UIUniversal/UIUniversalScreen.tsx) and add a [universal API page](../../docs/pages/versions/unversioned/sdk/ui/universal/).
+
 ## Before committing
 
-- Update the relevant [UI pages](../../docs/pages/versions/unversioned/sdk/ui/) for new features.
-- Add new component entry points to [`uiPackagesMapping`](../../tools/src/commands/GenerateDocsAPIData.ts). Run `et gdad -p expo-ui` from the root to regenerate API data. For a cherry-pick, follow the [released SDK workflow](../../docs/README.md#update-the-reference-of-a-released-sdk).
-- Run `pnpm lint --max-warnings 0` in this package in addition to the root package checks. Use `@expo/ui` for package checks and changesets.
+Follow the [Expo UI checklist](./CONTRIBUTING.md#before-opening-a-pr) for examples, API mappings, documentation and package checks.

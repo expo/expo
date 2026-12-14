@@ -119,7 +119,7 @@ Workspace apps link to local packages. Edit the package in `packages/` and run `
 
 - For native changes, [open and rebuild the native project](./apps/bare-expo/README.md#launch-the-app).
 - To check behavior on a device, [choose an existing test app](./apps/README.md).
-- For public API changes, [regenerate the API docs](#-updating-documentation).
+- If a change affects a generated API reference, [check which data to update](#-updating-documentation).
 - For published packages, check the [changeset requirements](#-recording-package-changes).
 
 ### Common package scripts
@@ -240,9 +240,7 @@ Use Node.js 24 or newer as specified in [docs/package.json](./docs/package.json)
 
 When editing [versioned API docs](./docs/README.md#update-latest-version-of-api-reference-docs), copy the relevant changes to `docs/pages/versions/unversioned/` for the next SDK release.
 
-For the next SDK, run `et generate-docs-api-data -p <package-name>` from the repository root.
-
-For a [released SDK](./docs/README.md#update-the-reference-of-a-released-sdk), check out `sdk-NN` first and add `-s NN` to the command. The flag selects the output directory. The command reads source from the current checkout.
+Update the documentation and examples that describe the changed behavior. For generated references, [choose the API data to update](./docs/README.md#which-data-to-update-and-when) for the next SDK or a [released SDK](./docs/README.md#update-the-reference-of-a-released-sdk).
 
 ## 📝 Writing a Commit Message
 
@@ -299,7 +297,7 @@ Every pull request requires human review. Run the test plan yourself before subm
 
 - Run [package checks](#common-package-scripts) for every changed package. Where defined, lint and format checks must pass without errors or warnings. Apply fixes only as needed.
 - Remove leftover debugging output and commented-out code. Keep diagnostics separate from machine-readable output.
-- Check whether the change needs a [changeset](#-recording-package-changes) or [generated API docs](#-updating-documentation).
+- Check whether the change needs a [changeset](#-recording-package-changes) or [updated API data](./docs/README.md#which-data-to-update-and-when).
 - For config plugins, verify the change works with `npx expo prebuild` and EAS Build.
 
 ### If you edited the docs directory:
