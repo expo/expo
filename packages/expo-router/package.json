@@ -247,7 +247,11 @@
       "default": "./build/rsc/router/host.js"
     },
     "./link": {
-      "types": "./link/index.d.ts",
+      "types": {
+        "expo-source": "./src/link/Link.tsx",
+        "default": "./link/index.d.ts"
+      },
+      "expo-source": "./src/link/Link.tsx",
       "default": "./link/index.js"
     },
     "./rsc/headers": {
