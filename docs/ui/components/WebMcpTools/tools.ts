@@ -689,8 +689,8 @@ export function registerWebMcpTools() {
           name: 'search_docs',
           title: 'Search Expo docs',
           description:
-            'Searches the Expo documentation and returns the sections that match. Read a result ' +
-            'with get_page_markdown.',
+            'Searches the Expo documentation and returns the sections that match, each with a ' +
+            'title and a path. Pass a path to get_page_markdown to read a result.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -779,8 +779,9 @@ export function registerWebMcpTools() {
           name: 'get_page_info',
           title: 'Get Expo docs page details',
           description:
-            'Returns the frontmatter and headings of an Expo documentation page, without the page ' +
-            'text. Use it to find a section before reading the page with get_page_markdown.',
+            'Returns the title, description, other frontmatter fields, and headings of an Expo ' +
+            'documentation page, without the page text. Use it to find a section before reading ' +
+            'the page with get_page_markdown.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -857,7 +858,8 @@ export function registerWebMcpTools() {
           title: 'List Expo docs sections',
           description:
             'Without input, returns the areas of the Expo docs sidebar and their sections. With an ' +
-            'area, returns the pages of that area, or of one section when you also pass section.',
+            'area, returns the pages of that area, or of one section when you also pass section, ' +
+            'with a title and a path for each page.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -909,7 +911,12 @@ export function registerWebMcpTools() {
                         section: { type: 'string' },
                         group: { type: 'string' },
                         title: { type: 'string' },
-                        path: { type: 'string', description: 'Pass to get_page_markdown.' },
+                        path: {
+                          type: 'string',
+                          description:
+                            'Pass to get_page_markdown only when it starts with "/". A full URL ' +
+                            'is a page outside the docs.',
+                        },
                       },
                       required: ['section', 'title', 'path'],
                     },
