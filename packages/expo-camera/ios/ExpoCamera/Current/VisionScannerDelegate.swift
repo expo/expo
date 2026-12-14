@@ -6,6 +6,7 @@ protocol ScannerResultHandler {
   @MainActor func onScannerDismissed()
 }
 
+#if !targetEnvironment(macCatalyst)
 @available(iOS 16.0, *)
 class VisionScannerDelegate: NSObject, DataScannerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
   private let handler: ScannerResultHandler
@@ -32,3 +33,4 @@ class VisionScannerDelegate: NSObject, DataScannerViewControllerDelegate, UIAdap
     handler.onScannerDismissed()
   }
 }
+#endif

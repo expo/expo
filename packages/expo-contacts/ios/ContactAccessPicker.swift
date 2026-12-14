@@ -15,6 +15,9 @@ internal struct ContactAccessPicker: View {
   internal var completion: (([String]) -> Void)?
 
   var body: some View {
+    #if targetEnvironment(macCatalyst)
+    EmptyView()
+    #else
     EmptyView()
       .contactAccessPicker(isPresented: $isPickerPresented) { contactIds in
         isPickerPresented = false
@@ -23,6 +26,7 @@ internal struct ContactAccessPicker: View {
       .onAppear {
         isPickerPresented = true
       }
+    #endif
   }
 
   // MARK: - Statics
@@ -31,6 +35,9 @@ internal struct ContactAccessPicker: View {
   private static var presentedPickerPromise: Promise?
 
   internal static func present(inViewController viewController: UIViewController, promise: Promise) {
+    #if targetEnvironment(macCatalyst)
+    promise.reject(ContactAccessPickerUnavailableException())
+    #else
     if presentedHostingController != nil {
       return promise.reject(AccessPickerAlreadyPresentedException())
     }
@@ -57,5 +64,6 @@ internal struct ContactAccessPicker: View {
     hostingController.didMove(toParent: viewController)
     presentedHostingController = hostingController
     presentedPickerPromise = promise
+    #endif
   }
 }

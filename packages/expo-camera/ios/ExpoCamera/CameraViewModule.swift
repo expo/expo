@@ -335,6 +335,9 @@ public final class CameraViewModule: Module, ScannerResultHandler {
 
     AsyncFunction("launchScanner") { (options: VisionScannerOptions?) in
       if #available(iOS 16.0, *) {
+        #if targetEnvironment(macCatalyst)
+        throw CameraScannerUnavailableException()
+        #else
         try await MainActor.run {
           guard DataScannerViewController.isSupported, DataScannerViewController.isAvailable else {
             throw CameraScannerUnavailableException()
@@ -343,15 +346,18 @@ public final class CameraViewModule: Module, ScannerResultHandler {
           scannerContext = ScannerContext(delegate: delegate)
           launchScanner(with: options)
         }
+        #endif
       }
     }
 
     AsyncFunction("dismissScanner") {
+      #if !targetEnvironment(macCatalyst)
       if #available(iOS 16.0, *) {
         await MainActor.run {
           dismissScanner()
         }
       }
+      #endif
     }
 
     AsyncFunction("scanDocumentAsync") { (options: DocumentScannerOptions?) -> [String: Any]? in
@@ -399,6 +405,7 @@ public final class CameraViewModule: Module, ScannerResultHandler {
     }
   }
 
+#if !targetEnvironment(macCatalyst)
   @available(iOS 16.0, *)
   @MainActor
   private func launchScanner(with options: VisionScannerOptions?) {
@@ -433,6 +440,7 @@ public final class CameraViewModule: Module, ScannerResultHandler {
       self?.onScannerDismissed()
     }
   }
+#endif
 
   @available(iOS 13.0, *)
   @MainActor
@@ -462,11 +470,13 @@ public final class CameraViewModule: Module, ScannerResultHandler {
 
   @MainActor
   func onScannerDismissed() {
+#if !targetEnvironment(macCatalyst)
     if #available(iOS 16.0, *) {
       if let controller = scannerContext?.controller as? DataScannerViewController {
         controller.stopScanning()
       }
     }
+#endif
     scannerContext = nil
   }
 
