@@ -26,9 +26,9 @@ internal final class MissingMicrophonePermissionException: Exception {
   }
 }
 
-internal final class CameraUnavailableOnSimulatorException: Exception {
+internal final class CameraUnavailableException: Exception {
   override var reason: String {
-    "The camera is not available on this simulator. Test the camera on a physical device or on a simulator that has a camera"
+    "The camera is not available on this device. A simulator can have no camera, and a device restriction can disable the camera"
   }
 }
 
