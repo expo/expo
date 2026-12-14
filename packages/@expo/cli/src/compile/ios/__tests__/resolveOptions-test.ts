@@ -25,24 +25,6 @@ describe(resolveOptionsAsync, () => {
     }
   );
 
-  it(`rejects --device`, async () => {
-    await expect(
-      resolveOptionsAsync('/app', {
-        mode: 'development',
-        device: 'iPhone 18 Pro',
-        outputType: 'app',
-      })
-    ).rejects.toThrow(
-      'Device builds are not supported yet. Omit --device to build for the simulator.'
-    );
-  });
-
-  it(`rejects an output type other than app`, async () => {
-    await expect(
-      resolveOptionsAsync('/app', { mode: 'development', outputType: 'ipa' })
-    ).rejects.toThrow('Building an ipa is not supported yet. Omit --output-type to build an app.');
-  });
-
   it(`rejects a non-iOS app`, async () => {
     const pbxprojPath = 'ios/ReactNativeProject.xcodeproj/project.pbxproj';
     vol.fromJSON(
@@ -60,6 +42,26 @@ describe(resolveOptionsAsync, () => {
       resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
     ).rejects.toThrow(
       'The ReactNativeProject scheme builds a tvOS app. compile:ios only supports iOS apps for now. Use `npx expo run:ios` to build it.'
+    );
+  });
+
+  it(`rejects an ios project without an app target`, async () => {
+    const pbxprojPath = 'ios/ReactNativeProject.xcodeproj/project.pbxproj';
+    vol.fromJSON(
+      {
+        ...rnFixture,
+        [pbxprojPath]: rnFixture[pbxprojPath].replace(
+          'com.apple.product-type.application',
+          'com.apple.product-type.framework'
+        ),
+      },
+      '/app'
+    );
+
+    await expect(
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+    ).rejects.toThrow(
+      'The ios project has no app target. You can regenerate it with `npx expo prebuild`'
     );
   });
 

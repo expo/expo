@@ -13,6 +13,8 @@ export type PublishedPackagesPlan = {
   sdkVersion: string;
   tag: string;
   expoVersion: string;
+  facebookReactNativeVersion: string;
+  facebookReactVersion: string;
   templates: PackageVersion[];
   packages: PackageVersion[];
 };
@@ -34,11 +36,20 @@ export async function getPublishedPackagesPlanAsync(
     await fs.readFile(path.join(root, 'packages/expo/bundledNativeModules.json'), 'utf8')
   );
   const packages: PackageVersion[] = [{ name: 'expo', version: expo.version }, ...templates];
+  const bundledVersions: Record<string, string> = {};
   for (const [name, range] of Object.entries(bundled)) {
     // Check the version required by this commit, not a newer version satisfying its range.
     const minimum = semver.minVersion(range);
     if (!minimum) throw new Error(`Invalid bundled version for ${name}: ${range}`);
     packages.push({ name, version: minimum.version });
+    bundledVersions[name] = minimum.version;
+  }
+  const facebookReactNativeVersion = bundledVersions['react-native'];
+  const facebookReactVersion = bundledVersions['react'];
+  if (!facebookReactNativeVersion || !facebookReactVersion) {
+    throw new Error(
+      'packages/expo/bundledNativeModules.json must list react and react-native, because sync-published-packages writes their versions to the versions endpoint. Add the missing entry and run the command again.'
+    );
   }
   for (const pkg of packages) {
     if (!pkg.name || !semver.valid(pkg.version)) {
@@ -50,6 +61,8 @@ export async function getPublishedPackagesPlanAsync(
     sdkVersion: `${major}.0.0`,
     tag: `sdk-${major}`,
     expoVersion: `~${expo.version}`,
+    facebookReactNativeVersion,
+    facebookReactVersion,
     templates: templates.sort((a, b) => a.name.localeCompare(b.name)),
     packages,
   };
@@ -135,11 +148,15 @@ export async function syncPublishedPackagesAsync(
     }
   }
   await dependencies.syncModules({ env: options.env, yes: true, dryRun: options.dryRun });
-  logger.info(`Syncing SDK ${plan.sdkVersion} expoVersion ${plan.expoVersion} to ${options.env}.`);
+  logger.info(
+    `Syncing SDK ${plan.sdkVersion} expoVersion ${plan.expoVersion}, facebookReactNativeVersion ${plan.facebookReactNativeVersion}, facebookReactVersion ${plan.facebookReactVersion} to ${options.env}.`
+  );
   if (!options.dryRun) {
     versions.sdkVersions[plan.sdkVersion] = {
       ...versions.sdkVersions[plan.sdkVersion],
       expoVersion: plan.expoVersion,
+      facebookReactNativeVersion: plan.facebookReactNativeVersion,
+      facebookReactVersion: plan.facebookReactVersion,
     };
     await dependencies.setVersions(versions, host);
   }

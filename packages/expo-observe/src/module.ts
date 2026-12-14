@@ -1,11 +1,12 @@
 import { requireNativeModule } from 'expo';
+
 import AppMetrics, {
   recordSpan,
   setErrorHandlerEnabled,
+  setLongTaskThreshold,
   startSpan,
   withSpan,
-} from 'expo-app-metrics';
-
+} from './app-metrics';
 import { initRouterIntegration } from './integrations/expo-router/init';
 import { isRouterInstalled } from './integrations/expo-router/router';
 import {
@@ -15,7 +16,15 @@ import {
 import { initReactNavigationIntegration } from './integrations/react-navigation/init';
 import { isReactNavigationInstalled } from './integrations/react-navigation/reactNavigation';
 import { reportCaughtError } from './reportCaughtError';
-import type { ObserveConfig, ObserveIntegrationsConfig, ObserveModule } from './types';
+import { reportFeedback } from './reportFeedback';
+import type {
+  ObserveConfig,
+  ObserveConsent,
+  ObserveFeedback,
+  ObserveIntegrationsConfig,
+  ObserveModule,
+  ObserveReportErrorOptions,
+} from './types';
 
 /**
  * Normalizes the `networkTraces` sugar (`true` / `false` / `{ enabled, filter }`) into the config
@@ -44,7 +53,28 @@ function networkTracesConfigFromOption(networkTraces: ObserveConfig['networkTrac
   return option.filter != null ? { enabled, filter: option.filter } : { enabled };
 }
 
+function warnIfErrorSampleRateIsLower({ sampleRate, errorSampleRate }: ObserveConfig) {
+  if (errorSampleRate == null) {
+    return;
+  }
+  // Native code clamps both rates and treats an unset `sampleRate` as 1.
+  const clamp = (rate: number) => Math.min(Math.max(rate, 0), 1);
+  const errorRate = clamp(errorSampleRate);
+  const overallRate = clamp(sampleRate ?? 1);
+  if (errorRate < overallRate) {
+    console.warn(
+      `[expo-observe] \`errorSampleRate\` (${errorRate}) is lower than \`sampleRate\` (${overallRate}) and has no effect. ` +
+        'Errors are sent from every installation in the `sampleRate` sample. ' +
+        'Set `errorSampleRate` to at least `sampleRate`.'
+    );
+  }
+}
+
 const native = requireNativeModule<ObserveModule>('ExpoObserve');
+
+// Native code can apply two concurrent calls in either order, so each call starts after the
+// previous one settles. A rejected call does not stop the calls after it.
+let consentQueue: Promise<unknown> = Promise.resolve();
 
 const Observe: ObserveModule = new Proxy(native, {
   get(target, prop, receiver) {
@@ -53,8 +83,9 @@ const Observe: ObserveModule = new Proxy(native, {
         // The handler is already installed at this point (it installs on import), so this only
         // toggles whether it records anything.
         setErrorHandlerEnabled(config.errorHandlingEnabled ?? true);
+        setLongTaskThreshold(config.longTaskThreshold);
 
-        // Recording is gated in expo-app-metrics (the producer side), so the setting travels
+        // Recording is gated in the app-metrics module (the producer side), so the setting travels
         // there rather than into the native `configure` payload. Applies to future captures
         // only; spans persisted earlier in the launch still dispatch.
         AppMetrics.setNetworkTracesConfig(networkTracesConfigFromOption(config.networkTraces));
@@ -95,12 +126,25 @@ const Observe: ObserveModule = new Proxy(native, {
         } else {
           disableReanimatedIntegration();
         }
+        warnIfErrorSampleRateIsLower(config);
         return target.configure(config);
       };
     }
 
+    if (prop === 'setConsent') {
+      return (consent: ObserveConsent) => {
+        const call = consentQueue.then(() => target.setConsent(consent));
+        consentQueue = call.catch(() => {});
+        return call;
+      };
+    }
+
     if (prop === 'reportError') {
-      return (error: unknown) => reportCaughtError(error);
+      return (error: unknown, options?: ObserveReportErrorOptions) =>
+        reportCaughtError(error, 'reportedByUser', options);
+    }
+    if (prop === 'reportFeedback') {
+      return (feedback: ObserveFeedback) => reportFeedback(feedback, target);
     }
 
     // The span wrappers add JS-side behavior over the raw native functions (`parent` folding,

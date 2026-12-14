@@ -80,6 +80,19 @@ struct JavaScriptValueTests {
     #expect((JavaScriptValue.number(48) == JavaScriptValue.number(48)) == true)
   }
 
+  @Test
+  func `object type checks of runtime-free values are false`() {
+    func expectNoObjectType(_ value: borrowing JavaScriptValue) {
+      #expect(value.isArray() == false)
+      #expect(value.isFunction() == false)
+      #expect(value.isTypedArray() == false)
+      #expect(value.isArrayBuffer() == false)
+    }
+    expectNoObjectType(.number(42))
+    expectNoObjectType(.null())
+    expectNoObjectType(.undefined())
+  }
+
   // MARK: - getString round-trip
 
   @Test
@@ -753,6 +766,14 @@ struct JavaScriptValueTests {
     #expect(try runtime.eval("42").isThenable() == false)
     #expect(JavaScriptValue.null().isThenable() == false)
     #expect(JavaScriptValue.undefined().isThenable() == false)
+  }
+
+  @Test
+  func `isThenable is false when the then getter throws`() throws {
+    let value = try runtime.eval("({ get then() { throw new Error('then getter') } })")
+    #expect(value.isThenable() == false)
+    // The getter's error doesn't stay behind for a later call.
+    #expect(try runtime.eval("1 + 1").getInt() == 2)
   }
 }
 

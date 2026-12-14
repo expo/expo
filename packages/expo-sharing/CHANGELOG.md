@@ -1,5 +1,24 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- [Android] Migrate to the Expo Modules API 2.0. ([#53854](https://github.com/expo/expo/pull/53854) by [@barthap](https://github.com/barthap))
+- [iOS] Fix a crash on iPad when `shareAsync()` is called while an earlier share sheet is still on screen. ([#54075](https://github.com/expo/expo/pull/54075) by [@beqramo](https://github.com/beqramo))
+- [iOS] Fix Xcode 27 refusing to open the project when another extension target, such as the `expo-widgets` target, also has an `Info.plist`. ([#53205](https://github.com/expo/expo/pull/53205) by [@behenate](https://github.com/behenate))
+- Store files shared into the app in a unique directory for each file, with a safe file name. Files with the same name no longer replace each other. `clearSharedPayloads()` now deletes these files, and files older than 24 hours are deleted when new shared files are processed. On iOS, the files are now in the app group's `Library/Caches/expo-sharing` directory. `useIncomingShare()` now also clears its returned payloads when you call `clearSharedPayloads()`. ([#51839](https://github.com/expo/expo/pull/51839) by [@behenate](https://github.com/behenate))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52788](https://github.com/expo/expo/pull/52788), [#52929](https://github.com/expo/expo/pull/52929), [#54627](https://github.com/expo/expo/pull/54627), [#54179](https://github.com/expo/expo/pull/54179), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/plist@0.11.0
+  - @expo/config-types@59.0.0
+
 ## 58.0.20
 
 ### Patch Changes

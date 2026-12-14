@@ -2,8 +2,11 @@ import { vol } from 'memfs';
 
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
 import { assembleAsync, installAsync } from '../../../start/platforms/android/gradle';
+import type { DevServerManager } from '../../../start/server/DevServerManager';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
+import { resolveMetroPortAsync } from '../../../utils/port';
 import { startBundlerAsync } from '../../startBundler';
+import { waitForReusedDevServerAsync } from '../../waitForReusedDevServer';
 import { runAndroidAsync } from '../runAndroidAsync';
 
 jest.mock('../../../log');
@@ -40,14 +43,76 @@ jest.mock('../../../utils/env', () => ({
 jest.mock('../../startBundler', () => ({
   startBundlerAsync: jest.fn(() => ({
     startAsync: jest.fn(),
+    stopAsync: jest.fn(),
     getDefaultDevServer: jest.fn(() => ({
       openCustomRuntimeAsync: jest.fn(),
     })),
   })),
 }));
 
+jest.mock('../../waitForReusedDevServer', () => ({
+  waitForReusedDevServerAsync: jest.fn(async () => {}),
+}));
+
 describe(runAndroidAsync, () => {
-  afterEach(() => vol.reset());
+  afterEach(() => {
+    vol.reset();
+    jest.clearAllMocks();
+  });
+
+  function mockAndroidProject() {
+    vol.fromJSON(
+      {
+        ...rnFixture,
+        '/package.json': JSON.stringify({}),
+        'node_modules/expo/package.json': JSON.stringify({
+          version: '53.0.0',
+        }),
+      },
+      '/'
+    );
+  }
+
+  it('waits for a reused dev server between installing and opening the app', async () => {
+    mockAndroidProject();
+    jest.mocked(resolveMetroPortAsync).mockResolvedValueOnce(null);
+    const steps: string[] = [];
+    jest.mocked(installAsync).mockImplementationOnce(async () => {
+      steps.push('install');
+      return {} as Awaited<ReturnType<typeof installAsync>>;
+    });
+    jest.mocked(waitForReusedDevServerAsync).mockImplementationOnce(async () => {
+      steps.push('wait');
+    });
+    const openCustomRuntimeAsync = jest.fn(async () => steps.push('open'));
+    jest.mocked(startBundlerAsync).mockResolvedValueOnce({
+      stopAsync: jest.fn(),
+      getDefaultDevServer: () => ({ openCustomRuntimeAsync }),
+    } as unknown as DevServerManager);
+
+    await runAndroidAsync('/', {});
+
+    expect(waitForReusedDevServerAsync).toHaveBeenCalledWith(8081);
+    expect(steps).toEqual(['install', 'wait', 'open']);
+  });
+
+  it.each([
+    { options: { variant: 'release' }, isPortReused: true },
+    { options: { bundler: false }, isPortReused: false },
+    { options: {}, isPortReused: false },
+  ])(
+    'does not wait for a dev server ($options, reused: $isPortReused)',
+    async ({ options, isPortReused }) => {
+      mockAndroidProject();
+      if (isPortReused) {
+        jest.mocked(resolveMetroPortAsync).mockResolvedValueOnce(null);
+      }
+
+      await runAndroidAsync('/', options);
+
+      expect(waitForReusedDevServerAsync).not.toHaveBeenCalled();
+    }
+  );
 
   it('uses production mode for a release variant', async () => {
     vol.fromJSON(

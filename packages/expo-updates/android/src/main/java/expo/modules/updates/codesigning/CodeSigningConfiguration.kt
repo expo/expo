@@ -1,14 +1,11 @@
 package expo.modules.updates.codesigning
 
 import android.util.Base64
-import android.util.Log
-import expo.modules.structuredheaders.BooleanItem
-import expo.modules.structuredheaders.Dictionary
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.structuredDictionary
 import expo.modules.updates.codesigning.CertificateChain.Companion.expoProjectInformation
+import expo.modules.updates.logging.UpdatesLogger
+import expo.modules.updatesinterface.UpdatesLogMessage
 import java.security.Signature
-
-private const val TAG = "CodeSigning"
 
 enum class ValidationResult {
   VALID,
@@ -31,19 +28,25 @@ class CodeSigningConfiguration(
   private val includeManifestResponseCertificateChain: Boolean,
   private val allowUnsignedManifests: Boolean
 ) {
-  private val algorithmFromMetadata: CodeSigningAlgorithm by lazy {
-    CodeSigningAlgorithm.parseFromString(
-      codeSigningMetadata?.get(
-        CODE_SIGNING_METADATA_ALGORITHM_KEY
-      )
-    )
-  }
+  private val algorithmFromMetadata: CodeSigningAlgorithm = CodeSigningAlgorithm.parseFromString(
+    codeSigningMetadata?.get(CODE_SIGNING_METADATA_ALGORITHM_KEY)
+  )
 
-  private val keyIdFromMetadata: String by lazy {
+  private val keyIdFromMetadata: String =
     codeSigningMetadata?.get(CODE_SIGNING_METADATA_KEY_ID_KEY) ?: CODE_SIGNING_METADATA_DEFAULT_KEY_ID
-  }
 
-  fun validateSignature(signature: String?, bodyBytes: ByteArray, manifestResponseCertificateChain: String?): SignatureValidationResult {
+  private val acceptSignatureHeader: String = structuredDictionary {
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_SIGNATURE to true
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_KEY_ID to keyIdFromMetadata
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM to algorithmFromMetadata.algorithmName
+  }.serialize()
+
+  fun validateSignature(
+    signature: String?,
+    bodyBytes: ByteArray,
+    manifestResponseCertificateChain: String?,
+    logger: UpdatesLogger
+  ): SignatureValidationResult {
     if (signature == null) {
       if (!allowUnsignedManifests) {
         throw Exception("No expo-signature header specified")
@@ -56,11 +59,17 @@ class CodeSigningConfiguration(
     return validateSignatureInternal(
       SignatureHeaderInfo.parseSignatureHeader(signature),
       bodyBytes,
-      manifestResponseCertificateChain
+      manifestResponseCertificateChain,
+      logger
     )
   }
 
-  private fun validateSignatureInternal(info: SignatureHeaderInfo, bodyBytes: ByteArray, manifestResponseCertificateChain: String?): SignatureValidationResult {
+  private fun validateSignatureInternal(
+    info: SignatureHeaderInfo,
+    bodyBytes: ByteArray,
+    manifestResponseCertificateChain: String?,
+    logger: UpdatesLogger
+  ): SignatureValidationResult {
     val certificateChain = if (includeManifestResponseCertificateChain) {
       CertificateChain(
         separateCertificateChain(manifestResponseCertificateChain ?: "") + embeddedCertificateString
@@ -74,10 +83,7 @@ class CodeSigningConfiguration(
       // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
       // algorithm specified in the configuration
       if (info.algorithm != algorithmFromMetadata) {
-        Log.i(
-          TAG,
-          "Key with alg=${info.algorithm} from signature does not match client configuration algorithm, continuing"
-        )
+        logger.warn(UpdatesLogMessage.SystemCodeSigningAlgorithmMismatch, values = mapOf("alg" to info.algorithm.toString()))
       }
 
       CertificateChain(listOf(embeddedCertificateString))
@@ -105,15 +111,7 @@ class CodeSigningConfiguration(
     )
   }
 
-  fun getAcceptSignatureHeader(): String {
-    return Dictionary.valueOf(
-      mapOf(
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_SIGNATURE to BooleanItem.valueOf(true),
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_KEY_ID to StringItem.valueOf(keyIdFromMetadata),
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM to StringItem.valueOf(algorithmFromMetadata.algorithmName)
-      )
-    ).serialize()
-  }
+  fun getAcceptSignatureHeader(): String = acceptSignatureHeader
 
   companion object {
     fun separateCertificateChain(certificateChainInManifestResponse: String): List<String> {

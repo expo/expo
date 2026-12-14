@@ -8,11 +8,11 @@ import { BrowserHistorySync } from '../../global-state/BrowserHistorySync';
 import { RoutingQueueDrainer } from '../../global-state/RoutingQueueDrainer';
 import { createBrowserHistoryAdapter } from '../../global-state/browserHistoryAdapter';
 import {
-  areUrlObjectsEqual,
   getRouteInfoFromState,
+  getRouteInfoWithSharedFields,
 } from '../../global-state/getRouteInfoFromState';
 import { GlobalRoutesWithRemovalPreventedContext } from '../../global-state/removalPrevention';
-import { RouteInfoContext } from '../../global-state/routeInfoContext';
+import { RouteInfoContext, RouteInfoProvider } from '../../global-state/routeInfoContext';
 import { RouterConfigContext } from '../../global-state/routerConfigContext';
 import {
   RouterRegistrySettersContext,
@@ -34,6 +34,7 @@ import {
   type ParamListBase,
   type Route,
 } from '../routers';
+import { CanDismissContext, getCanDismiss } from './CanDismissContext';
 import { CanGoBackContext, getFocusedCanGoBack } from './CanGoBackContext';
 import { EnsureSingleNavigator } from './EnsureSingleNavigator';
 import { NavigationBuilderContext } from './NavigationBuilderContext';
@@ -173,6 +174,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
   const getRootState = useLatestCallback(() => state);
   // TODO(@ubax): Back router.canGoBack() with this value (ENG-28350).
   const focusedCanGoBack = getFocusedCanGoBack(state);
+  const canDismiss = getCanDismiss(state);
 
   const getCurrentRoute = useLatestCallback(() => {
     const state = getRootState();
@@ -238,10 +240,11 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
     [state, UNSTABLE_routeNode, inheritedRouteInfo]
   );
   const [routeInfo, setRouteInfo] = React.useState(nextRouteInfo);
+  const sharedRouteInfo = getRouteInfoWithSharedFields(routeInfo, nextRouteInfo);
   // React retries this component before rendering its children, preserving context identity when
   // the derived route info is unchanged. https://react.dev/reference/react/useState#storing-information-from-previous-renders
-  if (!areUrlObjectsEqual(routeInfo, nextRouteInfo)) {
-    setRouteInfo(nextRouteInfo);
+  if (sharedRouteInfo !== routeInfo) {
+    setRouteInfo(sharedRouteInfo);
   }
 
   React.useEffect(() => {
@@ -318,25 +321,24 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
     <NavigationContainerRefContext.Provider value={navigation}>
       <NavigationBuilderContext.Provider value={builderContext}>
         <NavigationStateContext.Provider value={context}>
-          <RouteInfoContext.Provider value={routeInfo}>
+          <RouteInfoProvider value={routeInfo}>
             <RootNavigationStateContext.Provider value={state}>
               <CanGoBackContext value={focusedCanGoBack}>
-                <RouterRegistrySettersContext.Provider value={registrySetters}>
-                  <EnsureSingleNavigator>
-                    <NavigationPendingContext value={isNavigationPending || isWaitingForLayouts}>
-                      <ThemeProvider value={theme}>{children}</ThemeProvider>
-                    </NavigationPendingContext>
-                  </EnsureSingleNavigator>
-                </RouterRegistrySettersContext.Provider>
+                <CanDismissContext value={canDismiss}>
+                  <RouterRegistrySettersContext.Provider value={registrySetters}>
+                    <EnsureSingleNavigator>
+                      <NavigationPendingContext value={isNavigationPending || isWaitingForLayouts}>
+                        <ThemeProvider value={theme}>{children}</ThemeProvider>
+                      </NavigationPendingContext>
+                    </EnsureSingleNavigator>
+                  </RouterRegistrySettersContext.Provider>
+                </CanDismissContext>
               </CanGoBackContext>
-              <ImperativeRoutingQueueBridge
-                enqueue={routingQueue.enqueue}
-                setTransitionMode={routingQueue.setTransitionMode}
-              />
+              <ImperativeRoutingQueueBridge queue={routingQueue} />
               <RoutingQueueDrainer processIntent={processIntent} />
               <BrowserHistorySync adapter={browserHistory} />
             </RootNavigationStateContext.Provider>
-          </RouteInfoContext.Provider>
+          </RouteInfoProvider>
         </NavigationStateContext.Provider>
       </NavigationBuilderContext.Provider>
     </NavigationContainerRefContext.Provider>

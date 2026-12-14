@@ -90,7 +90,7 @@ public class ExpoHeadModule: Module {
 
     Function("createActivity") { (value: MetadataOptions) in
       if let webpageUrl = value.webpageURL {
-        if webpageUrl.absoluteString.starts(with: "file://") == true {
+        if webpageUrl.absoluteString.hasPrefix("file://") == true {
           throw Exception(
             name: "Invalid webpageUrl",
             description:

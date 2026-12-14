@@ -66,7 +66,7 @@ const Permalink = withHeadingManager((props: Props & HeadingManagerProps) => {
         )}
         href={'#' + heading.slug}
         ref={heading.ref}
-        skipNextLink>
+        as="a">
         <PermalinkIcon className={mergeClasses('icon-sm shrink-0', isDeepNested && 'icon-xs')} />
       </Button>
     </PermalinkBase>

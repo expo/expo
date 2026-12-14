@@ -1,6 +1,6 @@
 import type { ExpoConfig } from '@expo/config';
 import { getConfig } from '@expo/config';
-import type { ModPlatform } from '@expo/config-plugins';
+import { IOSConfig, type ModPlatform } from '@expo/config-plugins';
 import { updateXcodeProject } from '@expo/inline-modules';
 import chalk from 'chalk';
 
@@ -21,7 +21,7 @@ import { configureProjectAsync } from './configureProjectAsync';
 import { ensureConfigAsync } from './ensureConfigAsync';
 import { event } from './events';
 import { assertPlatforms, ensureValidPlatforms, resolveTemplateOption } from './resolveOptions';
-import { assertNoSwiftPMMarker, isSwiftPMEnabled, setupSwiftPMAsync } from './setupSwiftPM';
+import { assertNoSwiftPMMarker, setupSwiftPMAsync } from './setupSwiftPM';
 import { updateFromTemplateAsync } from './updateFromTemplate';
 
 export type PrebuildResults = {
@@ -66,7 +66,9 @@ export async function prebuildAsync(
     };
     /** List of node modules to skip updating. */
     skipDependencyUpdate?: string[];
-  }
+  },
+  /** Runs after native configuration, before native dependency installation. */
+  onProjectReady?: () => Promise<void>
 ): Promise<PrebuildResults | null> {
   const initialExp = getConfig(projectRoot).exp;
   const { platforms } = initialExp;
@@ -109,7 +111,8 @@ export async function prebuildAsync(
   // Assert if no platforms are left over after filtering.
   assertPlatforms(options.platforms);
 
-  const useSwiftPM = options.platforms.includes('ios') && isSwiftPMEnabled(initialExp);
+  const useSwiftPM =
+    options.platforms.includes('ios') && IOSConfig.SwiftPackageManager.isSwiftPMEnabled(initialExp);
   if (options.platforms.includes('ios') && !useSwiftPM) {
     // Runs after `--clean`, which already removed the marker with the ios directory.
     assertNoSwiftPMMarker(projectRoot);
@@ -144,10 +147,15 @@ export async function prebuildAsync(
       // command. We now opt to not change dependencies unless a template
       // indicates a new dependency is required, or if the core dependencies are wrong.
       if (
-        await confirmAsync({
-          message: `Install the updated dependencies?`,
-          initial: true,
-        })
+        await confirmAsync(
+          {
+            message: `Install the updated dependencies?`,
+            initial: true,
+          },
+          {
+            nonInteractiveHelp: '--no-install: flag must be provided in non-interactive mode.',
+          }
+        )
       ) {
         const startedAt = Date.now();
         await installAsync([], {
@@ -188,6 +196,8 @@ export async function prebuildAsync(
     configSyncingStep.fail('Prebuild failed');
     throw error;
   }
+
+  await onProjectReady?.();
 
   let podsInstalled: boolean = false;
   // err towards running pod install less because it's slow and users can easily run npx pod-install afterwards.

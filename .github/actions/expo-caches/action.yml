@@ -34,6 +34,13 @@ inputs:
       build phase. The phase rebuilds a slice only when its recorded source hash changed, so
       a stale entry only means a rebuild.
     required: false
+  expo-modules-jsi-xcframework-platform:
+    description: >
+      The `apps/bare-expo` platform directory (`ios` or `macos`) whose Podfile.lock keys the
+      ExpoModulesJSI xcframework cache. Each platform keeps its own entry, so one job never
+      restores the other's slices and skips saving its own.
+    required: false
+    default: 'ios'
   gradle:
     description: 'Restore Gradle cache'
     required: false
@@ -56,6 +63,9 @@ inputs:
     required: false
   react-native-gradle-downloads:
     description: 'Restore Gradle downloads cache for React Native libraries'
+    required: false
+  robolectric-maven:
+    description: 'Restore Robolectric Maven cache (~/.m2/repository/org/robolectric)'
     required: false
 
 outputs:
@@ -210,16 +220,16 @@ runs:
       id: expo-modules-jsi-xcframework-cache
       with:
         path: packages/expo-modules-jsi/apple/Products
-        key: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ hashFiles('packages/expo-modules-jsi/apple/**', 'apps/bare-expo/ios/Podfile.lock') }}
-        restore-keys: ${{ runner.os }}-expo-modules-jsi-xcframework-
+        key: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ inputs.expo-modules-jsi-xcframework-platform }}-${{ hashFiles('packages/expo-modules-jsi/apple/**', format('apps/bare-expo/{0}/Podfile.lock', inputs.expo-modules-jsi-xcframework-platform)) }}
+        restore-keys: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ inputs.expo-modules-jsi-xcframework-platform }}-
     - name: ♻️ Restore ExpoModulesJSI xcframework from cache (read-only)
       if: inputs.expo-modules-jsi-xcframework == 'true' && steps.cache-policy.outputs.read-only == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       id: expo-modules-jsi-xcframework-cache-read-only
       with:
         path: packages/expo-modules-jsi/apple/Products
-        key: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ hashFiles('packages/expo-modules-jsi/apple/**', 'apps/bare-expo/ios/Podfile.lock') }}
-        restore-keys: ${{ runner.os }}-expo-modules-jsi-xcframework-
+        key: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ inputs.expo-modules-jsi-xcframework-platform }}-${{ hashFiles('packages/expo-modules-jsi/apple/**', format('apps/bare-expo/{0}/Podfile.lock', inputs.expo-modules-jsi-xcframework-platform)) }}
+        restore-keys: ${{ runner.os }}-expo-modules-jsi-xcframework-${{ inputs.expo-modules-jsi-xcframework-platform }}-
 
     - name: ♻️ Restore Gradle cache
       if: inputs.ndk == 'true' || inputs.gradle == 'true'
@@ -293,7 +303,7 @@ runs:
       id: ccache-android-key
       shell: bash
       env:
-        KEY_PREFIX: ${{ runner.os }}-ccache-${{ hashFiles('pnpm-lock.yaml') }}
+        KEY_PREFIX: ${{ runner.os }}-ccache${{ inputs.ccache-variant && format('-{0}', inputs.ccache-variant) || '' }}-${{ hashFiles('pnpm-lock.yaml') }}
         SOURCES_HASH: ${{ hashFiles('packages/**/*.c', 'packages/**/*.cpp', 'packages/**/*.h', 'packages/**/build.gradle', 'packages/**/build.gradle.kts', 'packages/**/settings.gradle', 'packages/**/settings.gradle.kts', 'apps/bare-expo/**/build.gradle', 'apps/bare-expo/**/settings.gradle', 'apps/bare-expo/android/app/src/main/jni/pch.h', 'packages/expo-modules-autolinking/android/expo-gradle-plugin/**/*.kt', 'packages/expo-modules-autolinking/android/expo-gradle-plugin/**/*.kts', 'packages/expo-modules-core/expo-module-gradle-plugin/**/*.kt', 'packages/expo-modules-core/expo-module-gradle-plugin/**/*.kts', 'packages/expo-updates/expo-updates-gradle-plugin/**/*.kt', 'packages/expo-updates/expo-updates-gradle-plugin/**/*.kts', 'packages/expo-dev-launcher/expo-dev-launcher-gradle-plugin/**/*.kt', 'packages/expo-dev-launcher/expo-dev-launcher-gradle-plugin/**/*.kts', 'packages/expo-network-addons/expo-network-addons-gradle-plugin/**/*.kt', 'packages/expo-network-addons/expo-network-addons-gradle-plugin/**/*.kts') }}
       run: |
         echo "restore-key=$KEY_PREFIX" >> $GITHUB_OUTPUT
@@ -325,3 +335,18 @@ runs:
         path: ${{ env.REACT_NATIVE_DOWNLOADS_DIR }}
         key: gradle-downloads-${{ hashFiles('pnpm-lock.yaml') }}
         restore-keys: gradle-downloads-
+
+    - name: ♻️ Restore Robolectric Maven cache
+      if: inputs.robolectric-maven == 'true' && steps.cache-policy.outputs.read-only != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ runner.os }}-robolectric-maven-${{ hashFiles('packages/*/android/build.gradle', 'packages/@expo/*/android/build.gradle', 'packages/*/android/src/test/resources/robolectric.properties') }}
+        restore-keys: ${{ runner.os }}-robolectric-maven-
+    - name: ♻️ Restore Robolectric Maven cache (read-only)
+      if: inputs.robolectric-maven == 'true' && steps.cache-policy.outputs.read-only == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: ${{ runner.os }}-robolectric-maven-${{ hashFiles('packages/*/android/build.gradle', 'packages/@expo/*/android/build.gradle', 'packages/*/android/src/test/resources/robolectric.properties') }}
+        restore-keys: ${{ runner.os }}-robolectric-maven-

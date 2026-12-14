@@ -1,13 +1,15 @@
 import { useMemo } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
-import { generatePrimaryColorScale, globalCss } from '../webUtils';
+import { resolveFitContents, resolveMatchContents } from '../../utils/matchContents';
+import { generatePrimaryColorScale, globalCss, type WebStyle } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
 const styles = StyleSheet.create({
-  matchContents: {
-    alignSelf: 'flex-start',
-  },
+  fitWidth: { width: 'fit-content' },
+  fitHeight: { height: 'fit-content' },
   matchViewport: {
     height: '100dvh',
     width: '100dvw',
@@ -37,6 +39,7 @@ export function Host({
   ignoreSafeArea,
   layoutDirection,
   matchContents = false,
+  fitContents = false,
   onLayout,
   onLayoutContent,
   style,
@@ -54,10 +57,8 @@ export function Host({
         ? 'rtl'
         : undefined;
 
-  const shouldMatchContents =
-    typeof matchContents === 'object'
-      ? matchContents.horizontal || matchContents.vertical
-      : matchContents;
+  const { horizontal, vertical } = resolveMatchContents(matchContents);
+  const fit = resolveFitContents(fitContents);
 
   return (
     <>
@@ -68,6 +69,7 @@ export function Host({
       <View
         dataSet={dataSet}
         dir={dir}
+        // @ts-expect-error - react-native-web passes its own LayoutEvent, not LayoutChangeEvent
         onLayout={(event: LayoutChangeEvent) => {
           onLayout?.(event);
 
@@ -82,10 +84,16 @@ export function Host({
           primaryColorScale,
           ignoreSafeArea !== 'all' &&
             (ignoreSafeArea === 'keyboard' ? styles.safeAreaWithoutKeyboard : styles.safeArea),
-          shouldMatchContents
-            ? styles.matchContents
-            : useViewportSizeMeasurement && styles.matchViewport,
-          style,
+          (horizontal || fit.horizontal) && styles.fitWidth,
+          (vertical || fit.vertical) && styles.fitHeight,
+          !horizontal &&
+            !vertical &&
+            !fit.horizontal &&
+            !fit.vertical &&
+            useViewportSizeMeasurement &&
+            styles.matchViewport,
+          fit.style as WebStyle,
+          style as WebStyle,
         ]}
         {...rest}>
         {children}

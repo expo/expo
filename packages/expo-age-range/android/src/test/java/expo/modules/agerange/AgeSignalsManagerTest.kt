@@ -63,8 +63,7 @@ class AgeSignalsManagerTest {
     requestAgeRange(
       ageSignalsManager = fakeManager,
       onSuccess = { result -> ageRangeResult = result },
-      onError = { error -> errorResult = error },
-      onCancelled = { }
+      onError = { error -> errorResult = error }
     )
 
     shadowOf(Looper.getMainLooper()).idle()
@@ -113,8 +112,7 @@ class AgeSignalsManagerTest {
       ageSignalsManager = fakeManager,
       activity = Robolectric.buildActivity(Activity::class.java).setup().get(),
       onSuccess = { throw AssertionError("Unexpected success: $it") },
-      onError = { errorResult = it },
-      onCancelled = { throw AssertionError("Unexpected cancellation") }
+      onError = { errorResult = it }
     )
     shadowOf(Looper.getMainLooper()).idle()
 
@@ -139,8 +137,7 @@ class AgeSignalsManagerTest {
         called = true
         accessStatus = it
       },
-      onError = { throw AssertionError("Unexpected error: $it") },
-      onCancelled = { throw AssertionError("Unexpected cancellation") }
+      onError = { throw AssertionError("Unexpected error: $it") }
     )
     shadowOf(Looper.getMainLooper()).idle()
 
@@ -155,8 +152,7 @@ class AgeSignalsManagerTest {
     requestAgeRange(
       ageSignalsManager = fakeManager,
       onSuccess = { ageRangeResult = it },
-      onError = { throw AssertionError("Unexpected error: $it") },
-      onCancelled = { throw AssertionError("Unexpected cancellation") }
+      onError = { throw AssertionError("Unexpected error: $it") }
     )
     shadowOf(Looper.getMainLooper()).idle()
 

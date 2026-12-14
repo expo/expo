@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [iOS] Ship an `EXStructuredHeadersHeaders.xcframework` with the iOS prebuilds. A module built from its checked-in Package.swift can depend on the `EXStructuredHeadersHeaders` product to compile against `EXStructuredHeaders`. ([#54539](https://github.com/expo/expo/pull/54539) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Rewrite `expo-structured-headers` in Kotlin with a unified RFC 8941 API (replaces the Java `Parser`/`Dictionary`/`OuterList` classes with `StructuredHeaders.parse*`/`serialize*` and Kotlin types) and fix decimal serialization/rounding, Base64 line wrapping, and parameter clearing bugs. ([#55023](https://github.com/expo/expo/pull/55023) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Rewrite `EXStructuredHeaders` in Swift as `ExpoStructuredHeaders` with full RFC 8941 parsing and serialization support (replaces the `EXStructuredHeaders` pod/module and Objective-C `EXStructuredHeadersParser` API). In `expo-updates`, `ResponseHeaderData` now drops token values and `SignatureHeaderInfo` rejects token `sig` values, matching Android. ([#55022](https://github.com/expo/expo/pull/55022) by [@alanjhughes](https://github.com/alanjhughes))
+
+### Patch Changes
+
+- [Android] Replace the unused `androidx.appcompat:appcompat` dependency with `androidx.core:core`, which the module uses. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Move the iOS tests from `ios/Tests` to `ios/<Target>Tests`. ([#54326](https://github.com/expo/expo/pull/54326) by [@chrfalch](https://github.com/chrfalch))
+- Include the MIT `LICENSE` file in the published package. ([#53717](https://github.com/expo/expo/pull/53717) by [@huntie](https://github.com/huntie))
+- [iOS] Publish the precompiled XCFrameworks, including the headers XCFramework, in the npm package. An app installed from npm and built with Swift Package Manager links them when a module compiles against their headers. ([#55010](https://github.com/expo/expo/pull/55010) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.1
 
 ### Patch Changes

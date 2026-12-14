@@ -1,11 +1,10 @@
-import { requireNativeView } from 'expo';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { type NativeSyntheticEvent } from 'react-native';
 
 import { PresentedContent } from '../../PresentedContentContext';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface BottomSheetProps extends CommonViewModifierProps {
   /**
@@ -52,24 +51,14 @@ type NativeBottomSheetProps = Omit<
   onDismiss: (event: NativeSyntheticEvent<object>) => void;
 };
 
-const BottomSheetNativeView: ComponentType<NativeBottomSheetProps> = requireNativeView(
-  'ExpoUI',
-  'BottomSheetView'
-);
+const BottomSheetNativeView = requireExpoUIView<NativeBottomSheetProps>('BottomSheetView');
 
 /**
  * `BottomSheet` presents content from the bottom of the screen.
  */
 function BottomSheet(props: BottomSheetProps) {
-  const {
-    modifiers,
-    onIsPresentedChange,
-    onDismiss,
-    anchor,
-    presentationBackground,
-    children,
-    ...restProps
-  } = props;
+  const { onIsPresentedChange, onDismiss, anchor, presentationBackground, children, ...restProps } =
+    props;
   const [isMounted, setIsMounted] = useState(props.isPresented);
 
   if (props.isPresented && !isMounted) {
@@ -80,9 +69,7 @@ function BottomSheet(props: BottomSheetProps) {
   // after dismiss.
   return (
     <BottomSheetNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
+      {...withModifiers(restProps)}
       onIsPresentedChange={({ nativeEvent: { isPresented } }) => {
         onIsPresentedChange?.(isPresented);
       }}

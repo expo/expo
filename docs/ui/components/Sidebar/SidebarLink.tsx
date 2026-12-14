@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { PlaySquareDuotoneIcon } from '@expo/styleguide-icons/duotone/PlaySquareDuotoneIcon';
 import { AlertTriangleIcon } from '@expo/styleguide-icons/outline/AlertTriangleIcon';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
@@ -57,7 +57,8 @@ export const SidebarLink = ({ info, className, children }: SidebarLinkProps) => 
   const isExternal = info.href.startsWith('http');
 
   return (
-    <LinkBase
+    <Link
+      unstyled
       href={info.href}
       ref={ref}
       className={mergeClasses(
@@ -138,6 +139,6 @@ export const SidebarLink = ({ info, className, children }: SidebarLinkProps) => 
           className="ml-auto icon-sm text-icon-secondary group-hover:text-icon-info"
         />
       )}
-    </LinkBase>
+    </Link>
   );
 };

@@ -1,5 +1,6 @@
 export { Paths } from './Paths';
 export { File } from './File';
+export { FileSlice } from './FileSlice';
 export { Directory } from './Directory';
 export { UploadTask, DownloadTask } from './NetworkTasks';
 
@@ -20,6 +21,7 @@ export {
   type DirectoryInfo,
   type DownloadOptions,
   type DownloadProgress,
+  type DownloadResponse,
   FileMode,
   EncodingType,
   UploadType,

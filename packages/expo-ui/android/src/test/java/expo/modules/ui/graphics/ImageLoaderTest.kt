@@ -1,21 +1,39 @@
 package expo.modules.ui.graphics
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.RenderNode
+import android.graphics.drawable.BitmapDrawable
 import android.util.Xml
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.vector.VectorGroup
 import androidx.compose.ui.graphics.vector.VectorPath
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -180,6 +198,66 @@ class ImageLoaderTest {
   // ========== URI Loading Tests ==========
 
   @Test
+  @Config(sdk = [29])
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `large photos can be drawn on a hardware canvas`() = runBlocking {
+    val file = File.createTempFile("photo", ".png", context.cacheDir)
+    try {
+      val photo = Bitmap.createBitmap(6000, 4800, Bitmap.Config.ARGB_8888)
+      file.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      photo.recycle()
+
+      val result = loader.loadFromUri(file.toURI().toString())
+
+      assertThat(result.error).isNull()
+      val bitmap = (result.drawable as BitmapDrawable).bitmap
+      assertThat(bitmap.width).isEqualTo(3000)
+      assertThat(bitmap.height).isEqualTo(2400)
+      assertThat(result.sourceSize).isEqualTo(Size(6000f, 4800f))
+
+      val node = RenderNode("thumbnail")
+      val canvas = node.beginRecording(96, 96)
+      try {
+        canvas.drawBitmap(bitmap, null, Rect(0, 0, 96, 96), null)
+      } finally {
+        node.endRecording()
+      }
+    } finally {
+      file.delete()
+    }
+  }
+
+  @Test
+  @Config(sdk = [29])
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `should decode the same photo for different sizes and content scales`() = runBlocking {
+    val file = File.createTempFile("photo", ".png", context.cacheDir)
+    try {
+      val photo = Bitmap.createBitmap(1024, 512, Bitmap.Config.ARGB_8888)
+      file.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+      photo.recycle()
+
+      val uri = file.toURI().toString()
+      val target = IntSize(96, 96)
+      val fit = loader.loadFromUri(uri, target)
+      val bitmap = (fit.drawable as BitmapDrawable).bitmap
+      assertThat(bitmap.width).isEqualTo(128)
+      assertThat(bitmap.height).isEqualTo(64)
+      assertThat(fit.sourceSize).isEqualTo(Size(1024f, 512f))
+
+      val crop = loader.loadFromUri(uri, target, ContentScale.Crop)
+      val cropped = (crop.drawable as BitmapDrawable).bitmap
+      assertThat(cropped.width).isEqualTo(256)
+      assertThat(cropped.height).isEqualTo(128)
+
+      val larger = loader.loadFromUri(uri, IntSize(512, 256))
+      assertThat((larger.drawable as BitmapDrawable).bitmap.width).isEqualTo(512)
+    } finally {
+      file.delete()
+    }
+  }
+
+  @Test
   fun `should return empty result for null uri`() = runBlocking {
     val result = loader.loadFromUri(null)
 
@@ -213,6 +291,53 @@ class ImageLoaderTest {
 
     assertThat(result.imageVector).isNotNull()
     assertThat(result.drawable).isNull()
+  }
+
+  @Test
+  fun `overlapping loads share a request even if the first caller leaves`() = runBlocking {
+    val uri = mockWebServer.url("/shared.xml").toString()
+    val respond = CountDownLatch(1)
+    mockWebServer.dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest): MockResponse {
+        respond.await(5, TimeUnit.SECONDS)
+        return MockResponse().setBody(
+          """<vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="24dp" android:height="24dp"
+            android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#000000" android:pathData="M0,0L24,24"/>
+          </vector>"""
+        )
+      }
+    }
+
+    val first = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    assertThat(mockWebServer.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
+    val second = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    val third = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    first.cancelAndJoin()
+    respond.countDown()
+
+    val image = second.await().imageVector
+    assertThat(image).isNotNull()
+    assertThat(third.await().imageVector).isSameInstanceAs(image)
+    assertThat(loader.loadFromUri(uri).imageVector).isSameInstanceAs(image)
+    assertThat(mockWebServer.requestCount).isEqualTo(1)
+  }
+
+  @Test
+  fun `only the last cancellation stops a shared download`() = runBlocking {
+    val uri = mockWebServer.url("/pending.png").toString()
+    mockWebServer.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+
+    val first = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+    assertThat(mockWebServer.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
+    val call = okHttpClient.dispatcher.runningCalls().single()
+    val second = async(start = CoroutineStart.UNDISPATCHED) { loader.loadFromUri(uri) }
+
+    first.cancelAndJoin()
+    assertThat(call.isCanceled()).isFalse()
+    second.cancelAndJoin()
+    assertThat(call.isCanceled()).isTrue()
   }
 
   @Test
@@ -401,6 +526,35 @@ class ImageLoaderTest {
 
     assertThat(result.imageVector).isNull()
     assertThat(result.drawable).isNull()
+  }
+
+  @Test
+  @Config(sdk = [29], qualifiers = "xxxhdpi")
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `should account for density when downsampling a bitmap resource`() = runBlocking {
+    // API 29 supplies this 32 dp icon up to xxhdpi, so decodeResource scales it to 128 px.
+    val result = loader.loadFromUri("res:/${android.R.drawable.ic_menu_gallery}", IntSize(16, 16))
+
+    val bitmap = (result.drawable as BitmapDrawable).bitmap
+    assertThat(bitmap.width).isEqualTo(16)
+    assertThat(bitmap.height).isEqualTo(16)
+    assertThat(result.sourceSize).isEqualTo(Size(128f, 128f))
+  }
+
+  @Test
+  fun `should keep group transforms of a vector drawable resource`() = runBlocking {
+    val resourceId = context.resources.getIdentifier("test_grouped_vector", "drawable", context.packageName)
+    assertThat(resourceId).isNotEqualTo(0)
+
+    val result = loader.loadFromUri("res:/$resourceId")
+
+    val root = result.imageVector!!.root
+    assertThat(root.size).isEqualTo(1)
+    assertThat(root[0]).isInstanceOf(VectorGroup::class.java)
+    val group = root[0] as VectorGroup
+    assertThat(group.translationX).isWithin(0.01f).of(4f)
+    assertThat(group.translationY).isWithin(0.01f).of(2f)
+    assertThat(group[0]).isInstanceOf(VectorPath::class.java)
   }
 
   // ========== Integration Tests ==========

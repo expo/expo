@@ -219,6 +219,9 @@ export abstract class BundlerDevServer {
     return false;
   }
 
+  /** Shows a menu pinned under the terminal logs, or removes it when `message` is `null`. */
+  public setTerminalMenu(_message: string | null): void {}
+
   public abstract startTypeScriptServices(): Promise<void>;
 
   public async watchEnvironmentVariables(): Promise<void> {
@@ -476,7 +479,7 @@ export abstract class BundlerDevServer {
 
     // If we have an active WS tunnel instance, we always need to return the tunnel location.
     if (this.tunnel && this.tunnel instanceof AsyncWsTunnel) {
-      return this.getUrlCreator().constructUrl();
+      return this.getUrlCreator().constructUrl({ scheme: 'http' });
     }
 
     const { location } = instance;

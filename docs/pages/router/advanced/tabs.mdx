@@ -170,7 +170,7 @@ The supported tab bar options are listed below:
 
 ### Hiding a tab
 
-Sometimes you want a route to exist but not show up in the tab bar. You can pass `href: null` to disable the button:
+Set `href: null` in a tab screen's options to hide its button. You can still open the screen within the tabs layout with a link, a call to `router.push`, or a deep link.
 
 ```tsx src/app/(tabs)/_layout.tsx
 import { Tabs } from 'expo-router';

@@ -2,6 +2,7 @@ import { type RefObject, use, useCallback, useEffect, useEffectEvent } from 'rea
 import { Linking } from 'react-native';
 
 import {
+  completeNavigationState,
   completeParsedState,
   createSeededRootState,
 } from '../global-state/createSeededNavigationState';
@@ -9,6 +10,7 @@ import { getRouteSegmentsFromState } from '../global-state/getRouteInfoFromState
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { withLoadedLayouts } from '../layoutAnchor';
+import { getDevReloadNavigationState } from '../link/devReload';
 import {
   type LinkingOptions,
   getStateFromPath as getStateFromPathDefault,
@@ -67,14 +69,8 @@ export function useLinking(
     }
 
     if (linkingHandlers.length) {
-      console.error(
-        [
-          'Looks like you have configured linking in multiple places. This is likely an error since deep links should only be handled in one place to avoid conflicts. Make sure that:',
-          "- You don't have multiple NavigationContainers in the app",
-          '- Only a single instance of the root component is rendered',
-        ]
-          .join('\n')
-          .trim()
+      console.warn(
+        'Your app mounted a second time while the first instance was still handling deep links. This can happen during an Android Activity relaunch when a configuration change is not listed in `android:configChanges`. Expo Router keeps working, but the app state may reset.'
       );
     }
 
@@ -106,6 +102,14 @@ export function useLinking(
   });
 
   const getInitialState = useCallback(() => {
+    const routeNode = routerConfig?.routeNode;
+    if (process.env.NODE_ENV === 'development') {
+      const devReloadState = getDevReloadNavigationState();
+      if (devReloadState && routeNode) {
+        return withLoadedLayouts(() => completeNavigationState(devReloadState, routeNode));
+      }
+    }
+
     const url = getInitialURL();
     const createInitialState = (url: string | null | undefined) => {
       const shouldParseURL = url && (!filter || filter(url));
@@ -113,7 +117,6 @@ export function useLinking(
         ? getStateFromPath(getInitialPath(prefixes, url), config)
         : undefined;
 
-      const routeNode = routerConfig?.routeNode;
       return routeNode
         ? withLoadedLayouts(() => createSeededRootState(parsedState, routeNode))
         : completeParsedState(parsedState, ROOT_CHAIN);

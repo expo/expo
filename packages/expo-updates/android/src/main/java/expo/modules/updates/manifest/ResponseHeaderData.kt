@@ -1,10 +1,9 @@
 package expo.modules.updates.manifest
 
 import android.util.Log
-import expo.modules.structuredheaders.BooleanItem
-import expo.modules.structuredheaders.NumberItem
-import expo.modules.structuredheaders.Parser
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.BareItem
+import expo.modules.structuredheaders.StructuredHeaders
+import expo.modules.structuredheaders.StructuredHeadersException
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -45,19 +44,23 @@ data class ResponseHeaderData(
     private val TAG = ResponseHeaderData::class.java.simpleName
 
     fun headerDictionaryToJSONObject(headerDictionary: String?): JSONObject? {
+      if (headerDictionary == null) {
+        return null
+      }
       val jsonObject = JSONObject()
-      val parser = Parser(headerDictionary)
       try {
-        val filtersDictionary = parser.parseDictionary()
-        val map = filtersDictionary.get()
-        for (key in map.keys) {
-          val element = map[key]!!
-          // ignore any dictionary entries whose type is not string, number, or boolean
-          if (element is StringItem || element is BooleanItem || element is NumberItem<*>) {
-            jsonObject.put(key, element.get())
+        val filtersDictionary = StructuredHeaders.parseDictionary(headerDictionary)
+        for ((key, member) in filtersDictionary) {
+          val bareItem = member.asItem()?.value ?: continue
+          when (bareItem) {
+            is BareItem.String -> jsonObject.put(key, bareItem.value)
+            is BareItem.Boolean -> jsonObject.put(key, bareItem.value)
+            is BareItem.Integer -> jsonObject.put(key, bareItem.value)
+            is BareItem.Decimal -> jsonObject.put(key, bareItem.value.toDouble())
+            is BareItem.Token, is BareItem.ByteSequence -> {}
           }
         }
-      } catch (e: expo.modules.structuredheaders.ParseException) {
+      } catch (e: StructuredHeadersException) {
         Log.e(TAG, "Failed to parse manifest header content", e)
         return null
       } catch (e: JSONException) {

@@ -1,6 +1,6 @@
 {
   "name": "expo-eas-client",
-  "version": "58.0.2",
+  "version": "59.0.0",
   "description": "Stable client identifier for EAS services",
   "keywords": [
     "EASClient",
@@ -24,16 +24,19 @@
   "types": "build/index.d.ts",
   "scripts": {
     "build": "expo-build src",
+    "precompile-ios": "et prebuild-package-for-publish",
     "clean": "expo-module clean",
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
     "test": "jest",
+    "prepack": "expo-module prepack",
     "prepublishOnly": "expo-module prepublishOnly",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@expo/internal-scripts": "workspace:*"
+    "@expo/internal-scripts": "workspace:*",
+    "react-native": "0.89.0"
   },
   "jest": {
     "preset": "@expo/internal-scripts"

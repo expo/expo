@@ -58,6 +58,7 @@ interface EnvironmentInput {
 }
 
 export interface CommonEnvironment {
+  isDevelopment: boolean;
   getRoutesManifest(): Promise<Manifest | null>;
   getHtml(request: Request, route: Route): Promise<string | ReadableStream | Response | null>;
   getApiRoute(route: Route): Promise<unknown>;
@@ -161,6 +162,7 @@ export function createEnvironment(input: EnvironmentInput): CommonEnvironment {
   }
 
   return {
+    isDevelopment: input.isDevelopment,
     getRoutesManifest,
 
     async getHtml(request, route) {
@@ -197,6 +199,8 @@ export function createEnvironment(input: EnvironmentInput): CommonEnvironment {
               ...renderOptions,
               loader: {
                 data: data ?? null,
+                // NOTE(@hassankhan): The renderers of SDK 55 to 57 exports read `loader.key`.
+                // TODO(@hassankhan): Remove `loader.key` when SDK 57 reaches end of life.
                 key: resolveLoaderContextKey(route.page, params),
               },
             };

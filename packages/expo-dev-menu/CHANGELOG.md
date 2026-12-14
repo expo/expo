@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `coordinatorlayout`, `gson`, and `soloader` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix compilation warnings. ([#47587](https://github.com/expo/expo/pull/47587) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Move the iOS sources into one folder per target and build the prebuilt frameworks from a checked-in Package.swift. ([#54655](https://github.com/expo/expo/pull/54655) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix the floating tools button leaving the app stuck in landscape after returning to a portrait-only screen. ([#50344](https://github.com/expo/expo/pull/50344) by [@evrimfeyyaz](https://github.com/evrimfeyyaz))
+- [iOS] Fix the Tools button in right-to-left apps, where it could not be tapped and blocked taps on the opposite side of the screen. ([#52943](https://github.com/expo/expo/pull/52943) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Open the dev menu sheet tall enough to show the onboarding "Continue" button on shorter displays such as the folded iPhone Duo. ([#52667](https://github.com/expo/expo/pull/52667) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Open React Native DevTools through React Native's `openDebugger`, which picks this device's app when several apps with the same bundle identifier are connected. ([#54266](https://github.com/expo/expo/pull/54266) by [@huntie](https://github.com/huntie))
+- [iOS] Attach the three-finger long press to each window instead of moving one recognizer between windows during touch handling. ([#53451](https://github.com/expo/expo/pull/53451) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Stop adding the unused `EX_DEV_MENU_ENABLED` define to the pod and app build settings. ([#53740](https://github.com/expo/expo/pull/53740) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Added a prebuild config. The prebuilt Release XCFramework is an empty stub with the same headers and modules as the Debug XCFramework, so a Release app that links it gets no `expo-dev-menu` code. The dev menu finds its images inside the prebuilt framework. ([#54323](https://github.com/expo/expo/pull/54323) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#53040](https://github.com/expo/expo/pull/53040), [#53879](https://github.com/expo/expo/pull/53879), [#55229](https://github.com/expo/expo/pull/55229), [#53103](https://github.com/expo/expo/pull/53103))
+  - expo-dev-menu-interface@59.0.0
+
 ## 58.0.11
 
 ### Patch Changes

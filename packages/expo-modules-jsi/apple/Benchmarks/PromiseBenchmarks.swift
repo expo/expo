@@ -73,8 +73,8 @@ extension JSIBenchmarks {
   @Test
   func `async host function`() async throws {
     try await benchmarkCase { runtime in
-      let fn = runtime.createAsyncFunction("asyncFn") { _, _ in
-        return { .number(42) }
+      let fn = runtime.createAsyncFunction("asyncFn") { _, _, _ in
+        return { _ in .number(42) }
       }
       runtime.global().setProperty("benchFn", value: fn)
       let driver = try runtime.eval("(function(n) { for (var i = 0; i < n; i++) benchFn(); })").getFunction()
@@ -93,6 +93,20 @@ extension JSIBenchmarks {
       try benchmark("JavaScriptPromise(runtime, object): wrap existing", runtime: runtime) { iterations in
         for _ in 0..<iterations {
           _ = try JavaScriptPromise(runtime, jsPromise.getObject())
+        }
+      }
+    }
+  }
+
+  /// Checks whether a returned value is a promise, as an async `JavaScriptCallback` call does with the result of
+  /// the JS function.
+  @Test
+  func `check a promise for then`() async throws {
+    try await benchmarkCase { runtime in
+      let jsPromise = try runtime.eval("Promise.resolve(42)")
+      try benchmark("JavaScriptValue.isThenable(): promise", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = jsPromise.isThenable()
         }
       }
     }

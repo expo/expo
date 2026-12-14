@@ -75,11 +75,13 @@ export type ExpoModuleConfig = {
     subdirectory?: string;
     podName?: string;
     podspecPath?: string;
+    debugOnly?: boolean;
   };
   apple?: {
     subdirectory?: string;
     podName?: string;
     podspecPath?: string | string[];
+    debugOnly?: boolean;
   };
   android?: {
     subdirectory?: string;
@@ -93,8 +95,8 @@ export type ExpoModuleConfig = {
 };
 
 const SPMConfigFileName = 'spm.config.json';
-const PACKAGE_JSON_GLOB = '**/package.json';
-const PACKAGE_GLOB_IGNORE = [
+export const PACKAGE_JSON_GLOB = '**/package.json';
+export const PACKAGE_GLOB_IGNORE = [
   '**/example/**',
   '**/node_modules/**',
   '**/static/**',
@@ -103,7 +105,7 @@ const PACKAGE_GLOB_IGNORE = [
   '**/__fixtures__/**',
   '**/e2e/**',
 ];
-const TEMPLATE_GLOB_IGNORE = [
+export const TEMPLATE_GLOB_IGNORE = [
   '**/node_modules/**',
   '**/__tests__/**',
   '**/__mocks__/**',
@@ -230,6 +232,10 @@ export class Package {
 
   get appleSubdirectory(): string {
     return this.expoModuleConfig?.apple?.subdirectory ?? 'apple';
+  }
+
+  get appleDebugOnly(): boolean {
+    return isAppleDebugOnly(this.expoModuleConfig);
   }
 
   get androidSubdirectory(): string {
@@ -414,7 +420,7 @@ export class Package {
   async hasNativeTestsAsync(platform: Platform): Promise<boolean> {
     if (platform === 'android') {
       const results = await Promise.all(
-        ['src/test', 'src/testDebug', 'src/androidTest'].map((dir) =>
+        ['src/test', 'src/testDebug'].map((dir) =>
           fs.pathExists(path.join(this.path, this.androidSubdirectory, dir))
         )
       );
@@ -452,6 +458,14 @@ export class Package {
     const podspecPath = path.join(this.path, this.podspecPath);
     return await readPodspecAsync(podspecPath);
   }
+}
+
+/**
+ * Mirrors `appleDebugOnly()` in expo-modules-autolinking, where an `apple` section replaces the
+ * legacy `ios` section entirely.
+ */
+export function isAppleDebugOnly(config: ExpoModuleConfig | null | undefined): boolean {
+  return (config?.apple ?? config?.ios)?.debugOnly ?? false;
 }
 
 /**

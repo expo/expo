@@ -396,6 +396,9 @@ describe(resolveReactNativeModule, () => {
   const mockPlatformResolverIos = resolveDependencyConfigImplIosAsync as jest.MockedFunction<
     typeof resolveDependencyConfigImplIosAsync
   >;
+  afterEach(() => {
+    vol.reset();
+  });
 
   itWithMemoize('should return config with platform config', async () => {
     mockPlatformResolverIos.mockResolvedValueOnce({
@@ -697,6 +700,41 @@ describe(resolveReactNativeModule, () => {
         },
         undefined
       );
+    }
+  );
+
+  itWithMemoize(
+    'should report the ios sourceDir from the project config over the library config',
+    async () => {
+      mockPlatformResolverIos.mockImplementation(
+        jest.requireActual<typeof import('../iosResolver')>('../iosResolver')
+          .resolveDependencyConfigImplIosAsync
+      );
+      vol.fromJSON({ '/app/node_modules/react-native-test/RNTest.podspec': '' });
+      mockLoadReactNativeConfigAsync.mockResolvedValueOnce({
+        dependency: { platforms: { ios: { sourceDir: 'ios/Library' } } },
+      });
+      const projectConfig: RNConfigReactNativeProjectConfig = {
+        dependencies: {
+          'react-native-test': { platforms: { ios: { sourceDir: 'ios/App' } } },
+        },
+      };
+
+      const result = await resolveReactNativeModule(
+        {
+          name: 'react-native-test',
+          version: '1.0.0',
+          path: '/app/node_modules/react-native-test',
+          originPath: '/app/node_modules/react-native-test',
+          source: DependencyResolutionSource.RECURSIVE_RESOLUTION,
+          duplicates: null,
+          depth: 0,
+        },
+        projectConfig,
+        'ios',
+        new Set()
+      );
+      expect(result?.platforms.ios?.sourceDir).toBe('/app/node_modules/react-native-test/ios/App');
     }
   );
 

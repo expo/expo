@@ -9,7 +9,6 @@ import {
 } from 'expo-router';
 import React, { use } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 type SuspenseScreenConfig = {
   href: Href;
@@ -22,31 +21,31 @@ type SuspenseScreenConfig = {
 
 export const SUSPENSE_SCREENS: SuspenseScreenConfig[] = [
   {
-    href: '/suspense/initial-5s',
+    href: '/legacy/suspense/initial-5s',
     title: 'initial: 5s, consecutive: 0',
     initial: 5000,
     consecutive: 0,
   },
   {
-    href: '/suspense/initial-200ms',
+    href: '/legacy/suspense/initial-200ms',
     title: 'initial: 200ms, consecutive: 0',
     initial: 200,
     consecutive: 0,
   },
   {
-    href: '/suspense/initial-200ms-consecutive-200ms',
+    href: '/legacy/suspense/initial-200ms-consecutive-200ms',
     title: 'initial: 200ms, consecutive: 200ms',
     initial: 200,
     consecutive: 200,
   },
   {
-    href: '/suspense/initial-5s-consecutive-5s',
+    href: '/legacy/suspense/initial-5s-consecutive-5s',
     title: 'initial: 5s, consecutive: 5s',
     initial: 5000,
     consecutive: 5000,
   },
   {
-    href: '/suspense/initial-200ms-consecutive-5s',
+    href: '/legacy/suspense/initial-200ms-consecutive-5s',
     title: 'initial: 200ms, consecutive: 5s',
     initial: 200,
     consecutive: 5000,
@@ -119,7 +118,7 @@ export function SuspenseScreen({ initial, consecutive }: { initial: number; cons
     <ScrollView
       style={{ flex: 1, backgroundColor: '#fff' }}
       contentInsetAdjustmentBehavior="automatic">
-      <SafeAreaView edges={['left', 'right']} style={{ padding: 16, gap: 12 }}>
+      <View style={{ padding: 16, gap: 12 }}>
         <Text>Current Path: {pathname}</Text>
         <Text style={{ fontSize: 28, fontWeight: 'bold' }}>Initial: {formatDelay(initial)}</Text>
         <Text style={{ fontSize: 28, fontWeight: 'bold' }}>
@@ -127,7 +126,7 @@ export function SuspenseScreen({ initial, consecutive }: { initial: number; cons
         </Text>
         <Text>Focus count: {record.focusCount}</Text>
         <SuspenseLinks />
-      </SafeAreaView>
+      </View>
     </ScrollView>
   );
 }
@@ -152,7 +151,7 @@ export function SuspenseLinks() {
       ))}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <BackButton />
-        <LinkButton href="/suspense" text="Suspense index" />
+        <LinkButton href="/legacy/suspense" text="Suspense index" />
       </View>
     </View>
   );
