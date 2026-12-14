@@ -15,7 +15,7 @@ import {
 import React from 'react';
 
 import type { JasmineInterface } from '../types';
-import { mountAndWaitFor } from './helpers';
+import { mountAndWaitFor, waitFor } from './helpers';
 
 export const name = 'Video';
 
@@ -586,13 +586,13 @@ export async function test(
     it(`player.currentTime`, async () => {
       await player.replaceAsync(localVideoSource);
       player.currentTime = 7;
-      await waitForEventTo(player, 'statusChange', (payload) => {
-        if (payload.status === 'readyToPlay') {
-          expect(player.currentTime).toBeCloseTo(7);
-          return true;
-        }
-        return false;
-      });
+      await waitForEventTo(player, 'statusChange', (payload) => payload.status === 'readyToPlay');
+
+      // On iOS, a seek requested before the item is ready can finish after `readyToPlay` is emitted.
+      for (let i = 0; i < 20 && Math.abs(player.currentTime - 7) > 0.005; i++) {
+        await waitFor(100);
+      }
+      expect(player.currentTime).toBeCloseTo(7);
     });
 
     it(`player.duration`, async () => {
