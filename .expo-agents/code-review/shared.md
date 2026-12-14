@@ -34,17 +34,10 @@ These rules apply to every reviewer and are concatenated onto your role prompt.
 
 ## About this repository
 
-`expo/expo` is the Expo SDK monorepo: pnpm workspaces + Turborepo, 155 workspace
-packages, about 19,900 tracked files. It is genuinely dual-language — roughly 7,500
-TypeScript/JavaScript files next to 4,700 Swift, Kotlin, Objective-C and C++ files,
-plus 1,500 MDX documentation pages.
+The repository uses pnpm workspaces and Turborepo.
 
-The layout you will meet in diffs:
-
-- `packages/` — the SDK. 114 top-level packages (`expo`, `expo-camera`, `expo-router`,
-  `expo-updates`, …) plus 26 under `packages/@expo/` (`cli`, `config-plugins`,
-  `metro-config`, …). A typical module package is TypeScript `src/` plus `ios/` Swift
-  plus `android/` Kotlin, and the three must agree.
+- `packages/` includes SDK modules, Node tools and utilities. For native modules, check
+  that the TypeScript, Swift and Kotlin implementations agree.
 - `docs/` — the Next.js documentation site. Not a workspace member.
 - `apps/` — 14 test and host apps (`expo-go`, `native-component-list`, `bare-expo`,
   `test-suite`, `router-e2e`). These exist to exercise the SDK.
@@ -52,22 +45,23 @@ The layout you will meet in diffs:
   tests, prebuild and SPM generation.
 - `templates/` — 5 project scaffolds. `fastlane/` — Expo Go store lanes.
 
-The 140 packages under `packages/` publish to npm independently, so a change to an exported
-symbol is a change to a public API that thousands of apps consume. The 14 apps under `apps/`
-and `tools` are private and never publish.
+Check the package's `package.json` and public entry points before treating an export
+as public API. Published packages version independently. Private workspaces can ship
+inside a published package, so check what its consumers receive.
 
 Conventions that matter when judging a change:
 
 - **Tests come first.** This repo works red/green: the failing test is written before
-  the implementation. JS/TS tests are Jest and live in `__tests__/` or `*.test.ts` next
-  to the code. Native tests live in `packages/<pkg>/ios/Tests/` and
-  `packages/<pkg>/android/src/test/`. A bug fix with no accompanying test is a real
-  observation; a missing test for a pure refactor usually is not.
+  the implementation. Check the package's test script, runner and nearby tests.
+  Some scripts run several suites or only print a message. Native SDK tests typically
+  live in `packages/<pkg>/ios/Tests/` and `packages/<pkg>/android/src/test/`.
+  A missing test matters for a bug fix. A pure refactor rarely needs a new test.
 - **Both platforms, or say why.** When a change alters behavior on one platform only,
   the other platform's implementation and the documented behavior must still be
   consistent. Silent iOS/Android divergence is a defect, not a detail.
-- **`et check-packages` is the local gate** — it runs build, typecheck, depscheck, lint
-  and test through Turborepo, the same way CI does.
+- Use [Common package scripts](../../CONTRIBUTING.md#common-package-scripts) to judge verification.
+  A filtered Turbo run covers the available package checks. Look for separate
+  integration tests when the change crosses a package boundary.
 
 ## Do not duplicate the checks this repo already runs
 
@@ -342,7 +336,8 @@ the trace plus any applicable `researchDecisions`. Emit no prose outside the JSO
 <!-- @ref .github/codemention.yml -->
 <!-- @ref .oxfmtrc.json -->
 <!-- @ref CONTRIBUTING.md -->
-<!-- @ref glob:**/*.test.ts -->
+<!-- @ref CONTRIBUTING.md#common-package-scripts -->
+<!-- @ref glob:packages/**/package.json -->
 <!-- @ref glob:.changeset/*.md -->
 <!-- @ref tools/src/code-review/reviewers/ -->
-<!-- @ref-ignore .claude/ CHANGELOG.md __tests__/ android/ apps/ docs/ fastlane/ guides/ ios/ packages/ packages/@expo/ packages/@expo/cli packages/expo-modules-jsi packages/expo-router packages/expo-ui src/ templates/ tools tools/ -->
+<!-- @ref-ignore .claude/ CHANGELOG.md package.json android/ apps/ docs/ fastlane/ guides/ ios/ packages/ packages/@expo/ packages/@expo/cli packages/expo-modules-jsi packages/expo-router packages/expo-ui src/ templates/ tools tools/ -->
