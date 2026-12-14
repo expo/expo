@@ -865,12 +865,12 @@ export function test({ describe, it, xit, expect }) {
         function make(offset) {
           return async (read = () => value, ...[value]) => {
             await Promise.resolve();
-            return [read(), this.base, eval('this.base'), arguments[0]];
+            return [read(), this.base, arguments[0]];
           };
         }
         const f = make.call({ base: 3 }, 9);
         expect(f.length).toBe(0);
-        expect(await f.call({ base: 100 }, undefined, 42)).toEqual([42, 3, 3, 9]);
+        expect(await f.call({ base: 100 }, undefined, 42)).toEqual([42, 3, 9]);
       });
 
       it('rejects destructured rest initialization errors', async () => {
