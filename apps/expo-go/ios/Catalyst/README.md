@@ -6,19 +6,20 @@ Mac Catalyst support is experimental, and only the Debug configuration supports 
 
 ## What Mac Catalyst support covers
 
-- **Home.** The four sections show in a sidebar. Home puts its sections in two columns when the window has room. The "+" button opens a project from a URL, and the folder button opens a project from a folder. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings has no tool menu gestures section and no tracking section.
+- **Window.** The window has a navigator at the left, an inspector at the right, and a toolbar in the title bar. Home or the project shows between them, with the drawer for the development server log below. See [Window](#window).
+- **Home.** The navigator shows the Home, Learn, and Diagnostics sections. Home puts its sections in two columns when the space between the panes has room. The "+" menu of the toolbar opens a project from a URL or from a folder. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings is a tab of the inspector. It has no tool menu gestures section and no tracking section.
 - **Projects.** A project opens from a development server or from a URL. The window title shows the project name.
-- **Folders.** **File** > **Open Folder…** opens a folder that holds an Expo app. Expo Go starts the development server of the folder and opens the project. Home shows the state of the development server, and a panel beside the project shows its log. You do not need a terminal, a URL, or an Expo account. Node.js must be installed. See [Folders](#folders).
+- **Folders.** **File** > **Open Folder…** opens a folder that holds an Expo app. Expo Go starts the development server of the folder and opens the project. Home shows the state of the development server, and the drawer below the project shows its log. You do not need a terminal, a URL, or an Expo account. Node.js must be installed. See [Folders](#folders).
 - **Menus.** The File, View, Project, and Window menus have commands for folders, the sections, the project, and the device size. See [Menus](#menus).
-- **Device sizes.** A project runs at the size, the size class, and the safe area of the device you choose. See [Device sizes](#device-sizes).
-- **Developer menu.** Press <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> or click the floating gear button.
+- **Device sizes.** A project runs at the size, the size class, and the safe area of the device you choose. **Zoom to Fit** makes the device as large as the window has room for, and **Device Only** makes the window the device. See [Device sizes](#device-sizes).
+- **Developer menu.** The developer menu is the Developer tab of the inspector. Press <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> or click the inspector toggle. The Mac has no floating gear button.
 
 These parts are not available on the Mac:
 
 - `expo-gl` and `@shopify/react-native-skia`. They have no Mac Catalyst build, so the Mac build does not link them.
 - `CameraView.launchScanner()` in `expo-camera` and the contact access picker in `expo-contacts`. They reject, because the system views they use are not available on Mac Catalyst.
 
-The sidebar and the two-column Home are not Mac-only. They follow the window width, so the iPad gets them too. The iPhone keeps one centred column in every orientation. That code stays in **Client/SwiftUI**.
+The two-column Home is not Mac-only. It follows the window width, so the iPad gets it too, together with a sidebar for the four sections. The iPhone keeps one centred column in every orientation. That code stays in **Client/SwiftUI**.
 
 ## Build and run
 
@@ -86,42 +87,96 @@ Two files outside this repository need a change for Mac Catalyst. The **patches*
 
 | File | What it does |
 | --- | --- |
-| **MacWindowController.swift** | Sizes what the Mac window shows: Home, or a project at a device size with the log panel below it. |
-| **DevicePreset.swift** | The device sizes, and the geometry that places a device and the log panel in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
+| **MacWindowController.swift** | The state of the Mac window and its layout: the panes, Home or a project at a device size, the zoom, and Device Only. |
+| **MacWindowLayout.swift** | The geometry of the panes, the preview, Zoom to Fit, and the Device Only window. It has no Mac-only API, so `Tests/MacWindowLayoutTests.swift` runs on the iOS Simulator. |
+| **DeviceBackdropWindow.swift** | The window behind the project's window. It is the well around a device, and it holds the panes. |
+| **MacWindowToolbar.swift** | The controls in the title bar, as an `NSToolbar`, and the background and title of the toolbar. |
+| **MacNavigator.swift** | The navigator: the sections of Home, the open folder, the recently opened projects, and the account. |
+| **MacInspector.swift** | The inspector: the Developer tab and the Settings tab. |
+| **MacHomeSections.swift** | Home between the panes: one section at a time, without a tab bar. |
+| **MacWindowController+Sheets.swift** | What the panes open over the window: the URL prompt, the account, and the source code explorer. |
+| **DevicePreset.swift** | The device sizes, and the geometry that places a device and the drawer in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
 | **AppDelegate+MacMenus.swift** | The File, View, Project, and Window menu commands. |
 | **LocalProject.swift** | The folder check, the Expo CLI and install commands, the search for Node.js, the split of command output into lines, and what Expo Go reads in the output of Expo CLI. It has no Mac-only API, so `Tests/LocalProjectTests.swift` runs on the iOS Simulator. |
 | **DevServerProcess.swift** | Runs a command, such as Expo CLI, in a process group of its own, and stops the group with Expo Go. |
 | **LocalProjectController.swift** | Opens a folder: checks it, installs its dependencies, starts Expo CLI, waits for Metro, and opens the project. Keeps the recent folders. |
-| **DevServerLogView.swift** | The log panel and the log view of the log sheet: the state of the development server, its buttons, and its log. |
+| **DevServerLogView.swift** | The drawer: the state of the development server, its buttons, and its log. |
 | **FolderSection.swift** | The Folder section of Home: the state of the development server, its buttons, and the last lines of its log. |
 
 The directory is a synchronized folder of the Expo Go target in **Exponent.xcodeproj**. A new Swift file here is part of the app. The project file excludes this README and the patches from the app bundle.
 
-### Window controller
+### Window
 
-`MacWindowController` is a singleton. The scene delegate attaches it to the app window. `EXRootViewController` tells it when a project comes to the front and when Home does. `LocalProjectController` and the Window menu tell it when the log panel shows.
+`MacWindowController` is a singleton. The scene delegate attaches it to the app window. `EXRootViewController` tells it when a project comes to the front and when Home does, and the name of the project. `LocalProjectController` tells it when a folder is open. The panes, the toolbar, and the menus read its state and change it.
 
-- Home fills the window. The minimum window width is 830 pt, so the 286 pt sidebar takes at most about a third of the window.
-- A project at a device size gets a `UIWindow` of exactly that size, in iOS points. The window is centred in the space below the title bar. A grey backdrop window, one window level lower, fills the rest of the scene. `Dimensions.get('window')` in React Native reports the device size.
-- The developer menu window and the floating button window move with the project window, so they cover the device area only.
-- The Mac window stays resizable. Its minimum size is the device size plus the title bar. When you choose a larger device, the window grows, and it moves only as far as it must to stay on the display. A device size never makes the window smaller.
-- A device that does not fit on the display is disabled in the menu. Its title says why. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
-- With the Free size, the project fills the window, and the window can be as narrow as 320 pt.
-- While a folder is open, the log panel shows at the bottom of the scene, below the project, across the whole width. Collapsed, it is a bar of 44 pt. Expanded, it is 300 pt high at first, and at least 160 pt. A drag of its top edge changes the height, as far as the project keeps its room. Expanding grows the window to hold the panel, as far as the display has room. A window that you make smaller makes the expanded panel smaller, down to 160 pt. The backdrop window holds the panel, so the panel never covers the project window. The backdrop window never becomes the key window, so React Native keeps the project window for its alerts, its error screens, and `Dimensions`.
-- With the log panel, the device is centred in the space between the title bar and the panel. The minimum height of the window adds the bar, or 160 pt when the panel is expanded, and the window grows to hold the device and the panel. A device that fits on the display only without the panel is disabled in the menu.
-- With the Free size and the log panel, the project fills the space between the title bar and the panel. The project keeps at least 320 pt of height.
-- Home never has the log panel. Without an open folder, the layout does not change.
+The scene has two windows:
+
+- **The project's window** shows Home or the project. It is the key window.
+- **The backdrop window** is one window level lower and fills the scene. It is the well around a device, and it holds the four panes as SwiftUI views: the background of the toolbar, the navigator, the inspector, and the drawer. So no pane covers the project's window.
+
+The backdrop window never becomes the key window. React Native puts its alerts and its error screens in the key window, so that window must stay the project's window. A pane gets clicks, but no key presses. Thus no pane has a text field: the URL prompt, the account, and the source code explorer open as sheets of the project's window, and the drawer has **Copy Log**.
+
+#### Regions
+
+| Region | Size | Holds |
+| --- | --- | --- |
+| Navigator | 312 pt wide, full height | The sections of Home, the open folder, the recently opened projects, and **Account** at the bottom. Its head is under the title bar, which shows the traffic lights, the navigator toggle, and the "+" menu there. |
+| Toolbar | The height of the title bar, between the side panes | The title. With a project in front: **Reload**, the **Device Size** pop-up, the **Zoom** pop-up, and **Device Only**. |
+| Preview | The rest. At least 320 x 320 pt | Home, or the project. A project with a device size shows centred in the well. |
+| Inspector | 390 pt wide, full height | The **Developer** tab and the **Settings** tab. Its head is under the title bar, which shows the two tabs and the inspector toggle there. Home has no project, so its inspector shows **Settings** only. |
+| Drawer | As wide as the preview, at its bottom | The bar of 44 pt with the state of the development server, and the log below the bar when the drawer is expanded. |
+
+- The navigator toggle and the "+" menu stay beside the traffic lights when the navigator is closed. The inspector toggle stays in the top right corner when the inspector is closed.
+- A click on **Home**, **Learn**, or **Diagnostics** with a project in front does the same as **Project** > **Go Home**, and shows that section. The project is not stopped.
+- A click on the folder row opens the project of the folder, the way **Open Folder…** does for the folder that is open already.
+- The minimum window width is the width of the open side panes plus 320 pt. When you open a pane, the window grows as far as it must.
+- The window keeps these between launches, in user defaults: whether the navigator and the inspector are open, the tab of the inspector, the height of the expanded drawer, and the zoom. The device size, Device Only, and the expanded state of the drawer start again with each launch.
+
+#### Title bar
+
+The title bar holds an `NSToolbar` in the unified style, with the system title hidden. The title bar takes every click in its area, so each control in it is a toolbar item, and AppKit places the items. UIKit content shows through the title bar. So the panes reach up into it, and the background of the toolbar draws the title at the start of the space between the panes.
+
+AppKit does not tell where it places the items. The title uses estimates of their widths to stay clear of them, and it hides when the toolbar has no room for it.
+
+The set of items follows the state: Home, a project, a project with the open inspector, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
+
+#### Project and Home
+
+- Home fills the preview. The toolbar shows the name of the section, so the navigation bar of the section is hidden. A screen that a section opens keeps its own navigation bar with the back button.
+- A project at a device size gets a `UIWindow` of exactly that size, in iOS points. `Dimensions.get('window')` in React Native reports the device size. Expo Go gives React Native its own source for `Dimensions` on the Mac: the `bounds` of the project's window. See [Hooks in shared code](#hooks-in-shared-code).
+- With the Free size, the project fills the preview.
+
+#### Zoom
+
+- **Zoom to Fit** is the default. The device keeps 26 pt (20 Mac points) free on each side of the preview and never shows larger than its size. The scale is a `transform` on the project's window, so the window keeps the device size as its `bounds`, and the project does not see the zoom. Zoom to Fit never changes the size of the Mac window, and it shows every device size.
+- **Actual Size** shows the device at its size. The Mac window grows to hold the device, the open side panes, and the drawer, and it moves only as far as it must to stay on the display. Its minimum size holds them too. A device that does not fit on the display that way is disabled in the menus, and its title says why. When the device in use stops fitting, for example after you open the inspector, it shows at Zoom to Fit until it fits again. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
+- The **Zoom** pop-up shows the scale against the size of the device: `Fit · 90%` or `100%`. The Free size has no zoom.
+- When the size of the device changes while the window has a scale, the controller sets the transform to identity, sets the frame, and sets the transform again. `frame` is not defined under a transform.
+
+#### Device Only
+
+**Device Only** hides the navigator, the inspector, and the drawer. The Mac window becomes the device at its size below a short title bar, and it cannot be resized. The title bar uses the compact toolbar style and shows the project name, **Reload**, the **Device Size** pop-up, and **Show Full Window**.
+
+- **View** > **Device Only** and **Show Full Window** end it. The window returns to the frame that it had, and the panes come back as they were.
+- Device Only needs a display with room for the device and the title bar, and it does not have the Free size.
+- Opening the inspector, for example with <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, ends Device Only. So does Home when it comes to the front.
+
+#### Drawer
+
+- With a project in front, the bar of the drawer always shows while a folder is open. Home shows the drawer only while it is expanded.
+- Collapsed, the drawer is a bar of 44 pt. Expanded, it is 300 pt high at first, and at least 160 pt. A drag of its top edge changes the height, as far as the preview keeps its room: 320 pt with Zoom to Fit, the Free size, and Home, or the height of the device with Actual Size.
+- With Actual Size, expanding the drawer grows the window to hold the device and the drawer, as far as the display has room. With Zoom to Fit, the device gets smaller in place of that.
 
 ### Folders
 
-**File** > **Open Folder…** and the folder button of Home open the same steps:
+**File** > **Open Folder…** and **Open Folder…** in the "+" menu open the same steps:
 
 1. Expo Go stops the development server of the folder that is open, if there is one.
 2. It checks the folder. The folder must have a **package.json** file that lists `expo` in `dependencies` or `devDependencies`. The `expo` package must be installed, in **node_modules** of the folder or of a parent folder, for the SDK of this Expo Go. When the **package.json** file of the installed `expo` package has no valid `version`, the installation can be damaged. Expo Go then shows an error that names the file, and asks you to delete the **node_modules** folder that holds it and to click **Install Dependencies**.
-3. When the dependencies are not installed, the Folder section of Home and the log panel show **Install Dependencies**. The button runs the install command of the package manager that the nearest lockfile names: `bun install`, `pnpm install`, `yarn install`, or `npm install`. Without a lockfile, it runs `npm install`.
+3. When the dependencies are not installed, the Folder section of Home and the drawer show **Install Dependencies**. The button runs the install command of the package manager that the nearest lockfile names: `bun install`, `pnpm install`, `yarn install`, or `npm install`. Without a lockfile, it runs `npm install`.
 4. It starts `expo start --go --localhost --port <port>` in the folder. It uses **node_modules/.bin/expo** of the folder or of a parent folder, or `npx expo` when there is none. The port is the port of the last development server that Expo Go started, when that port is free. Otherwise it is the first free port from 8081. Before Expo Go chooses the port, it waits until no process of a server that it stopped is left, for at most 4 seconds. So **Restart**, and a folder that you open again, keep the port, also when `npx expo` runs Metro in a child process. A port is free when no process listens on it at `127.0.0.1`, `0.0.0.0`, `::1`, or `::`. Only a bind that fails with `EADDRINUSE` or `EACCES` shows a listener. Any other failure does not count, for example for `::1` on a Mac without IPv6, because Expo CLI checks the port again when it starts. Connections that a stopped server left in `TIME_WAIT` do not count, because Node.js listens with `SO_REUSEADDR`. Expo CLI also checks the LAN address, and stops with `Port <port> is unavailable` when a process listens there. When another process takes the port before Metro does, Expo Go tries once more with the next free port.
 5. It asks `http://127.0.0.1:<port>/status` for the status of Metro every 0.5 seconds. Metro must answer `packager-status:running`, and its `X-React-Native-Project-Root` header must name the folder. Expo CLI must still run: an answer that arrives after it exited does not count. After 120 seconds, Expo Go stops and shows an error.
-6. After **Open Folder…**, **Open Recent**, or the folder button of Home, it opens `exp://127.0.0.1:<port>` the way the "+" button opens a URL. After **Restart**, it opens the project only when the project of the folder is in front, so that the project connects to the new server. **Restart** from Home keeps Home in front.
+6. After **Open Folder…** or **Open Recent**, it opens `exp://127.0.0.1:<port>` the way **Enter URL…** opens a URL. After **Restart**, it opens the project only when the project of the folder is in front, so that the project connects to the new server. **Restart** from Home keeps Home in front.
 
 When you open the folder that is open already, Expo Go compares the two paths after it resolves symlinks. It does not start a second development server. While the server runs, Expo Go opens its project again. While Expo Go checks the folder, installs the dependencies, or starts the server, it only shows the state. When the server is stopped, or a step failed, the steps above run.
 
@@ -139,11 +194,11 @@ A command ends when its process exits. Expo Go reads its output until the output
 
 A command does not outlive Expo Go. A watchdog shell in the group reads a pipe whose write end only Expo Go holds. When Expo Go quits, crashes, or is force quit, the system closes that end. The watchdog then sends `SIGTERM` to the group, and `SIGKILL` 3 seconds later. The watchdog ignores `SIGTERM`, so it lives to send the `SIGKILL`. When the command exits while Expo Go runs, Expo Go writes a line to the pipe, and the watchdog exits. Expo Go then ends the group itself, because the group cannot end while the watchdog waits in it. See [Known limits and risks](#known-limits-and-risks).
 
-#### Folder section and log panel
+#### Folder section and drawer
 
-Home shows the **Folder** section at the top while a folder is open. The section shows the name and the path of the folder, the state of the development server, the last 6 lines of the log that have text, and the buttons. While Expo Go checks the folder, installs the dependencies, or starts the server, the state has a spinner. While the server runs, the state is `Running at exp://127.0.0.1:<port>`. When a step fails, a message says what failed and what to do next. The buttons are **Open in Expo Go** while the server runs and its project is not in front, **Stop** while a step or the server runs, **Restart**, **Install Dependencies** when the dependencies are missing, the version of `expo` cannot be read, or the install failed, and **Show Logs**. **Restart** from Home keeps Home in front. **Show Logs** opens the whole log in a sheet. The sheet closes when Expo Go opens the project.
+Home shows the **Folder** section at the top while a folder is open. The section shows the name and the path of the folder, the state of the development server, the last 6 lines of the log that have text, and the buttons. While Expo Go checks the folder, installs the dependencies, or starts the server, the state has a spinner. While the server runs, the state is `Running at exp://127.0.0.1:<port>`. When a step fails, a message says what failed and what to do next. The buttons are **Open in Expo Go** while the server runs and its project is not in front, **Stop** while a step or the server runs, **Restart**, **Install Dependencies** when the dependencies are missing, the version of `expo` cannot be read, or the install failed, and **Show Logs**. **Restart** from Home keeps Home in front. **Show Logs** expands the drawer, which shows the whole log below Home.
 
-The bar of the log panel shows the folder name, the state of the development server on one line, the same buttons, and a chevron button that expands and collapses the panel. When a step fails, the bar shows the message in red, and the expanded panel shows it in full above the log. The expanded panel shows the whole log below the bar, and **Copy Log**. The log sheet shows the state, the buttons, and the log too. **Copy Log** copies the whole log as plain text. The log panel never becomes the key window, so **Edit** > **Copy** cannot copy text that you select in it. When you open a folder, the collapsed panel shows below the project that is in front: the project of the folder after it opens, or a project that was in front before. **Window** > **Show Dev Server Logs** and the chevron button expand the panel, and **Hide Dev Server Logs** collapses it. The choice lasts while the folder stays open. **Close Folder** removes the panel, and the next folder starts with the panel collapsed. For the layout, see [Window controller](#window-controller).
+The bar of the drawer shows the folder name, the state of the development server on one line, the same buttons, and a chevron button that expands and collapses the drawer. When a step fails, the bar shows the message in red, and the expanded drawer shows it in full above the log. The expanded drawer shows the whole log below the bar, and **Copy Log**. **Copy Log** copies the whole log as plain text. The drawer never becomes the key window, so **Edit** > **Copy** cannot copy text that you select in it. When you open a folder, the collapsed drawer shows below the project that is in front: the project of the folder after it opens, or a project that was in front before. **Window** > **Show Dev Server Logs**, **Show Logs** of Home, and the chevron button expand the drawer, and **Hide Dev Server Logs** collapses it. The choice lasts while the folder stays open. **Close Folder** removes the drawer, and the next folder starts with the drawer collapsed. For the layout, see [Window](#window).
 
 The log keeps the last 5000 lines. A line without a newline ends after 64 KiB, so that output without newlines does not fill the memory. Expo Go removes ANSI escape sequences, such as colors, from each line. The log follows new lines while it shows its end. When you scroll up, it stays where you scrolled.
 
@@ -154,6 +209,8 @@ The log keeps the last 5000 lines. A line without a newline ends after 64 KiB, s
 ### Device sizes
 
 Each device has a size, a horizontal size class, and safe area insets. The size goes on the project window. The size class (`traitOverrides`, Mac Catalyst 17 and later) and the insets (`additionalSafeAreaInsets`) go on the root view controller, which holds the project's view controller. The controller removes both when Home is in front and when the size is Free. A project opens at Phone. A different choice lasts until the app quits.
+
+The device has exactly the insets of its preset. When the system gives the project's window a safe area of its own, the controller takes that part off the insets that it adds. `EXRootViewController` tells the controller when the safe area changes.
 
 | Device | Size (pt) | Size class | Insets: top, left, bottom, right | Source |
 | --- | --- | --- | --- | --- |
@@ -174,13 +231,23 @@ The device sizes do not imitate the device idiom (the Mac reports pad), the hing
 | File | Open Folder… | <kbd>Cmd ⌘</kbd> + <kbd>O</kbd> | Always |
 | File | Open Recent: the recent folders, and Clear Menu | | Always. Clear Menu: the list has a folder |
 | File | Close Folder | | A folder is open |
-| View | Home, Learn, Diagnostics, Settings | <kbd>Cmd ⌘</kbd> + <kbd>1</kbd> to <kbd>4</kbd> | Home is in front |
+| View | Home, Learn, Diagnostics | <kbd>Cmd ⌘</kbd> + <kbd>1</kbd> to <kbd>3</kbd> | Always. With a project in front, the command also goes Home |
+| View | Settings: opens the inspector at the Settings tab | <kbd>Cmd ⌘</kbd> + <kbd>4</kbd> | Always |
+| View | Show Navigator, or Hide Navigator | <kbd>Control ⌃</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>S</kbd> | Not in Device Only |
+| View | Show Inspector, or Hide Inspector | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>I</kbd> | Not in Device Only |
+| View | Zoom to Fit | <kbd>Cmd ⌘</kbd> + <kbd>9</kbd> | A project with a device size is in front, not in Device Only |
+| View | Actual Size | <kbd>Cmd ⌘</kbd> + <kbd>0</kbd> | As Zoom to Fit, and the device fits on the display |
+| View | Device Only | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project with a device size is in front, and the device fits on the display |
 | Project | Go Home | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>H</kbd> | A project is in front |
 | Project | Reload | <kbd>Cmd ⌘</kbd> + <kbd>R</kbd> | A project is in front |
-| Project | Show Developer Menu, or Hide Developer Menu while the developer menu is open | <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project is in front |
-| Window | Device Size: Phone (402 × 874), Large Phone (440 × 956), Tablet (820 × 1180), Duo Folded (466 × 678), Duo Unfolded (669 × 951, estimated), Free | | A project is in front and the device fits on the display |
+| Project | Show Developer Menu, or Hide Developer Menu while the inspector shows the Developer tab | <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project is in front |
+| Window | Device Size: Phone (402 × 874), Large Phone (440 × 956), Tablet (820 × 1180), Duo Folded (466 × 678), Duo Unfolded (669 × 951, estimated), Free | | A project is in front. With Actual Size and in Device Only, the device must fit on the display. Device Only has no Free size |
 | Window | Fold / Unfold | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>F</kbd> | A Duo size is in use |
-| Window | Show Dev Server Logs, or Hide Dev Server Logs while the log panel is expanded | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A project is in front and a folder is open |
+| Window | Show Dev Server Logs, or Hide Dev Server Logs while the drawer is expanded | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A folder is open |
+
+The "+" menu of the toolbar has **Enter URL…** and **Open Folder…**. The **Device Size** and **Zoom** pop-ups of the toolbar have the same choices as the menus.
+
+The View menu does not have the system commands **Show Sidebar** and **Hide Toolbar**. The window has its own navigator, and its toolbar holds controls that have no other place.
 
 The Project menu owns <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> on the Mac, so `EXKernelDevKeyCommands` does not register its own key command for it there.
 
@@ -189,10 +256,13 @@ The Project menu owns <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> on the Mac, so `EXKernel
 Small changes in shared files compile for Mac Catalyst only, behind `targetEnvironment(macCatalyst)` or `TARGET_OS_MACCATALYST`:
 
 - **Client/ExpoGoSceneDelegate.swift** attaches `MacWindowController` to the window.
-- **Client/EXRootViewController.m** tells `MacWindowController` which view is in front, and sets the window title to the project name. Two new browser controller events, `appDidLoadManifest:` and `appDidShowError:`, update the title. They fire on every platform.
+- **Client/EXRootViewController.m** tells `MacWindowController` which view is in front, the name of the project, and when the safe area of its view changes. It sets the window title to the project name. Two new browser controller events, `appDidLoadManifest:` and `appDidShowError:`, update the title. They fire on every platform.
+- **Exponent/Versioned/Core/EXVersionManagerObjC.mm** builds `RCTDeviceInfo` with a dimensions provider that returns the `bounds` of the project's window. Without it, React Native measures the key window, which is another window while an alert shows. `MacWindowController` posts a notification when the size of the project's window changes, and the module then calls `interfaceFrameDidChange`, which sends `didUpdateDimensions`. That method is private in React Native. See [Known limits and risks](#known-limits-and-risks).
+- **Exponent/DevMenu/DevMenuManager.swift** opens the inspector at the Developer tab in place of the developer menu window, and never shows the floating button. Closing the menu does nothing, because the inspector covers nothing. Only <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> and the inspector toggle close the inspector. The developer menu onboarding does not show.
 - **Exponent/Kernel/DevSupport/EXKernelDevKeyCommands.m** does not register <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>.
-- **Exponent/Kernel/Views/Loading/EXAppLoadingProgressWindowController.m** places the loading bar at the bottom of the device area. It reads the bottom inset from the root view controller, where the device size puts it.
-- **Client/SwiftUI** and **Exponent/DevMenu/SwiftUI** views change the wording, show the "+" button and the folder button, show the Folder section in Home, skip the phone onboarding, hide two Settings sections, and receive the section chosen in the View menu.
+- **Exponent/Kernel/Views/Loading/EXAppLoadingProgressWindowController.m** places the loading bar at the bottom of the device area, at the scale of the project's window. It reads the bottom inset from the root view controller, where the device size puts it.
+- **Client/SwiftUI** views change the wording, show the Folder section in Home, skip the phone onboarding, and hide two Settings sections. `HomeRootView` shows `MacHomeSections` in place of the tab view, `HomeViewController` gives its view model to `MacWindowController`, and Settings has a segmented control for the theme.
+- **Exponent/DevMenu/SwiftUI** views change the wording. In the inspector, the developer menu has no close button, no **Reload** and **Go Home** row, and no **Tools button** switch, and **Source code explorer** opens in a sheet.
 - **Exponent/Kernel/AppLoader/EXAppLoaderExpoUpdates.m** skips the sign-in check for a manifest from a development server that Expo Go started for a folder and that still runs. The manifest URL must have the scheme `exp` or `http`, the host `127.0.0.1`, which is the only host that Expo Go opens for a folder, and the port of that server. The exception ends as soon as the process of the server exits. See [Known limits and risks](#known-limits-and-risks).
 
 The project file sets `SUPPORTS_MACCATALYST` on the app and the notification service extension, in the Debug configuration only. **Build-Phases/cp-bundle-resources-conditionally.sh** copies resources to `UNLOCALIZED_RESOURCES_FOLDER_PATH`, because a Mac app keeps its resources in **Contents/Resources**.
@@ -204,16 +274,21 @@ The Podfile passes `:mac_catalyst_enabled => true` to `react_native_post_install
 - **No real key press was tested.** The menus and their shortcuts are registered, but no shortcut was pressed on a keyboard.
 - **The Duo Unfolded values are estimated.** No simulator could show the inner display. The size comes from the device type. The regular size class and the insets are guesses.
 - **Presented screens get no device insets.** A React Native `Modal` or a sheet takes its size class and safe area from the window, not from the root view controller. So it gets the Mac window's size class and no insets.
-- **A regular-width project moves its tabs into the title bar.** With Tablet or Duo Unfolded, UIKit moves a native tab bar into the Mac title bar, and the title bar grows from 41 pt to 67 pt. No tab bar is left in the device area. The layout follows the title bar height, and a device fits only when it fits with the tall title bar.
-- **The developer menu is a Mac sheet.** It is 621 x 681 pt, centred on the Mac window, and wider than Phone.
-- **Device sizes rely on undocumented UIKit behaviour.** A `UIWindow` smaller than its scene keeps its frame, and the system resizes a window with its scene only while the window fills the scene. This was seen on macOS 27.2 only. If a later system resets the frame, the project fills the window again and `Dimensions` reports the window size.
+- **A regular-width project moves its tabs into the title bar.** With Tablet or Duo Unfolded, UIKit moves a native tab bar into the Mac title bar. No tab bar is left in the device area. The title bar now holds the toolbar of the Mac window too. How the two share the title bar was not checked.
+- **The panes take no key presses.** The backdrop window that holds them never becomes the key window. A control in a pane works with a click only, and **Edit** > **Copy** cannot copy text that you select in a pane.
+- **The title is placed with estimates.** AppKit does not tell where it places the toolbar items. A system that draws wider items can let an item cover the end of the title.
+- **`Dimensions` uses a private React Native method.** `interfaceFrameDidChange` of `RCTDeviceInfo` is not in a public header. If React Native renames it, Expo Go does not call it, and a change of the device size no longer sends `didUpdateDimensions`. React Native has no public way to say that the dimensions of a provider changed.
+- **Device Only shows its buttons all the time.** The design shows them only while the pointer is in the title bar, and it has a state dot beside the project name. The title bar is a compact toolbar, which is higher than a plain title bar.
+- **The loading bar does not follow the window.** It takes its place when it shows. When the device moves or changes its scale while a project loads, the bar stays where it was.
+- **The developer menu onboarding still names the floating button.** The Mac no longer shows that onboarding.
+- **Device sizes rely on undocumented UIKit behaviour.** A `UIWindow` smaller than its scene keeps its frame, and the system resizes a window with its scene only while the window fills the scene. This was seen on macOS 27.2 only. If a later system resets the frame, Home and the project fill the window and cover the panes, and `Dimensions` reports the window size.
 - **A Mac window cannot match every device size.** Catalyst draws at 77 %, and a Mac window measures whole Mac points. So the scene can be 1 pt wider than the device, and a thin strip of backdrop shows.
 - **The local network permission screen can show at launch.** Until Expo Go has local network access, a launch shows the full-window permission screen before Home.
 - **expo-gl and Skia are excluded.** The Mac build has neither module.
 - **The patches must land upstream.** The Hermes build and `react-native-screens` fail to build for Mac Catalyst without them.
-- **A folder needs Node.js.** Expo Go does not include Node.js. When it cannot find Node.js, the Folder section and the log panel say so. No setting can give Expo Go the path to Node.js.
+- **A folder needs Node.js.** Expo Go does not include Node.js. When it cannot find Node.js, the Folder section and the drawer say so. No setting can give Expo Go the path to Node.js.
 - **Old versions of Expo CLI.** Expo Go waits for the `/status` answer of Metro, so a project with an older Expo CLI starts too. Only the retry on a taken port depends on the message of Expo CLI: `Port <port> is unavailable`.
-- **The project must match the SDK of Expo Go.** A project of another SDK does not start. The Folder section and the log panel give the upgrade command.
+- **The project must match the SDK of Expo Go.** A project of another SDK does not start. The Folder section and the drawer give the upgrade command.
 - **The install runs in the project folder.** In a workspace, the lockfile of the workspace root names the package manager, but the command runs in the project folder.
 - **A process that ignores `SIGTERM` can outlive a crash of Expo Go.** After the command exits, by itself or on **Stop**, the watchdog has exited, and only Expo Go sends the `SIGKILL` 3 seconds later. When Expo Go crashes or is force quit in those 3 seconds, a process of the group that ignores `SIGTERM` keeps running. Metro exits on `SIGTERM`.
 - **The sign-in exception trusts the port, not the process.** Expo Go skips the account check for a manifest from `127.0.0.1` at the port of the development server that it started for a folder. Metro listens on all addresses. So another process on this Mac can listen on `127.0.0.1` at the same port and answer in place of Metro. Expo Go then skips the account check for that process too. Only a process on this Mac can do this.

@@ -14,8 +14,11 @@ extension AppDelegate {
       return
     }
 
+    // The window has its own navigator, and its toolbar holds controls that have no other place.
+    builder.remove(menu: .sidebar)
+    builder.remove(menu: .toolbar)
     builder.insertChild(folderMenu, atStartOfMenu: .file)
-    builder.insertChild(homeTabsMenu, atStartOfMenu: .view)
+    builder.insertChild(viewMenu, atStartOfMenu: .view)
     builder.insertSibling(projectMenu, afterMenu: .view)
     builder.insertSibling(deviceMenu, afterMenu: .minimizeAndZoom)
     builder.insertChild(devServerLogsMenu, atEndOfMenu: .window)
@@ -31,6 +34,21 @@ extension AppDelegate {
       fallthrough
     case #selector(goHome(_:)), #selector(reloadProject(_:)):
       command.attributes = window.isProjectInFront ? [] : .disabled
+    case #selector(toggleNavigatorPane(_:)):
+      command.title = window.showsNavigator ? "Hide Navigator" : "Show Navigator"
+      command.attributes = window.isDeviceOnly ? .disabled : []
+    case #selector(toggleInspectorPane(_:)):
+      command.title = window.showsInspector ? "Hide Inspector" : "Show Inspector"
+      command.attributes = window.isDeviceOnly ? .disabled : []
+    case #selector(selectZoomMode(_:)):
+      let zoomMode = zoomMode(of: command)
+      // The Free size has no zoom, and Device Only always shows the device at its size.
+      let hasZoom = window.isProjectInFront && window.devicePreset != nil && !window.isDeviceOnly
+      command.attributes = hasZoom && (zoomMode == .fit || window.canShowActualSize) ? [] : .disabled
+      command.state = zoomMode == window.effectiveZoomMode ? .on : .off
+    case #selector(toggleDeviceOnly(_:)):
+      command.attributes = window.isDeviceOnly || window.canShowDeviceOnly ? [] : .disabled
+      command.state = window.isDeviceOnly ? .on : .off
     case #selector(selectDeviceSize(_:)):
       let devicePreset = devicePreset(of: command)
       // Device Only shows a device, so it does not have the Free size.
@@ -80,6 +98,48 @@ extension AppDelegate {
     ])
   }
 
+  private var viewMenu: UIMenu {
+    let panes = UIMenu(options: .displayInline, children: [
+      UIKeyCommand(
+        title: "Show Navigator",
+        action: #selector(toggleNavigatorPane(_:)),
+        input: "s",
+        modifierFlags: [.command, .control]
+      ),
+      UIKeyCommand(
+        title: "Show Inspector",
+        action: #selector(toggleInspectorPane(_:)),
+        input: "i",
+        modifierFlags: [.command, .alternate]
+      )
+    ])
+    let zoom = UIMenu(options: .displayInline, children: [
+      UIKeyCommand(
+        title: "Zoom to Fit",
+        action: #selector(selectZoomMode(_:)),
+        input: "9",
+        modifierFlags: .command,
+        propertyList: MacWindowController.ZoomMode.fit.rawValue
+      ),
+      UIKeyCommand(
+        title: "Actual Size",
+        action: #selector(selectZoomMode(_:)),
+        input: "0",
+        modifierFlags: .command,
+        propertyList: MacWindowController.ZoomMode.actualSize.rawValue
+      )
+    ])
+    let deviceOnly = UIMenu(options: .displayInline, children: [
+      UIKeyCommand(
+        title: "Device Only",
+        action: #selector(toggleDeviceOnly(_:)),
+        input: "d",
+        modifierFlags: [.command, .shift]
+      )
+    ])
+    return UIMenu(options: .displayInline, children: [homeTabsMenu, panes, zoom, deviceOnly])
+  }
+
   private var homeTabsMenu: UIMenu {
     let tabs = Self.viewMenuTabs.enumerated().map { index, tab in
       UIKeyCommand(
@@ -126,6 +186,10 @@ extension AppDelegate {
     return (command.propertyList as? String).flatMap(DevicePreset.init(rawValue:))
   }
 
+  private func zoomMode(of command: UICommand) -> MacWindowController.ZoomMode? {
+    return (command.propertyList as? String).flatMap(MacWindowController.ZoomMode.init(rawValue:))
+  }
+
   @objc private func goHome(_ sender: Any?) {
     DevMenuManager.shared.goHome()
   }
@@ -148,6 +212,24 @@ extension AppDelegate {
     } else {
       MacWindowController.shared.showHomeTab(tab)
     }
+  }
+
+  @objc private func toggleNavigatorPane(_ sender: Any?) {
+    MacWindowController.shared.showsNavigator.toggle()
+  }
+
+  @objc private func toggleInspectorPane(_ sender: Any?) {
+    MacWindowController.shared.showsInspector.toggle()
+  }
+
+  @objc private func selectZoomMode(_ command: UICommand) {
+    if let zoomMode = zoomMode(of: command) {
+      MacWindowController.shared.select(zoomMode)
+    }
+  }
+
+  @objc private func toggleDeviceOnly(_ sender: Any?) {
+    MacWindowController.shared.toggleDeviceOnly()
   }
 
   @objc private func selectDeviceSize(_ command: UICommand) {

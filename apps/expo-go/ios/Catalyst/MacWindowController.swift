@@ -31,10 +31,20 @@ final class MacWindowController: NSObject, ObservableObject {
     case actualSize
   }
 
+  /// The user defaults that keep the layout of the window between launches.
+  private enum DefaultsKey {
+    static let showsNavigator = "EXMacWindowShowsNavigator"
+    static let showsInspector = "EXMacWindowShowsInspector"
+    static let inspectorTab = "EXMacWindowInspectorTab"
+    static let zoomMode = "EXMacWindowZoomMode"
+    static let drawerHeight = "EXMacWindowDrawerHeight"
+  }
+
   /// The size chosen in Window > Device Size. `nil` is Free.
   @Published private(set) var devicePreset: DevicePreset? = .phone
   /// The zoom chosen in the Zoom pop-up. See `effectiveZoomMode`.
-  @Published private(set) var zoomMode: ZoomMode = .fit
+  @Published private(set) var zoomMode = UserDefaults.standard.string(forKey: DefaultsKey.zoomMode)
+    .flatMap(ZoomMode.init(rawValue:)) ?? .fit
   /// The scale at which the project shows now.
   @Published private(set) var zoomScale: CGFloat = 1
   /// Whether the Mac window is the device at its size below the title bar, without the panes.
@@ -43,26 +53,30 @@ final class MacWindowController: NSObject, ObservableObject {
   /// The name of the project in front. `EXRootViewController` sets it.
   @Published private(set) var projectName: String?
 
-  @Published var showsNavigator = true {
+  @Published var showsNavigator = UserDefaults.standard.object(forKey: DefaultsKey.showsNavigator) as? Bool ?? true {
     didSet {
       if showsNavigator != oldValue {
+        UserDefaults.standard.set(showsNavigator, forKey: DefaultsKey.showsNavigator)
         update()
       }
     }
   }
 
-  @Published var showsInspector = false {
+  @Published var showsInspector = UserDefaults.standard.bool(forKey: DefaultsKey.showsInspector) {
     didSet {
       if showsInspector != oldValue {
+        UserDefaults.standard.set(showsInspector, forKey: DefaultsKey.showsInspector)
         update()
       }
     }
   }
 
   /// The tab chosen in the head of the inspector. Home has no Developer tab: see `visibleInspectorTab`.
-  @Published var inspectorTab: InspectorTab = .developer {
+  @Published var inspectorTab = UserDefaults.standard.string(forKey: DefaultsKey.inspectorTab)
+    .flatMap(InspectorTab.init(rawValue:)) ?? .developer {
     didSet {
       if inspectorTab != oldValue {
+        UserDefaults.standard.set(inspectorTab.rawValue, forKey: DefaultsKey.inspectorTab)
         toolbar.update()
       }
     }
@@ -102,7 +116,10 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// The height of the expanded drawer, as its top edge was dragged. The scene can give it less.
-  private var chosenLogPanelHeight = LogPanel.defaultExpandedHeight
+  private var chosenLogPanelHeight: CGFloat = {
+    let storedHeight = UserDefaults.standard.double(forKey: DefaultsKey.drawerHeight)
+    return storedHeight > 0 ? max(LogPanel.minimumExpandedHeight, storedHeight) : LogPanel.defaultExpandedHeight
+  }()
   /// The most height that the expanded drawer can take in the scene now.
   private var availableLogPanelHeight = LogPanel.defaultExpandedHeight
   /// Whether the next layout grows the window to hold the chosen height of the drawer. Only
@@ -190,6 +207,7 @@ final class MacWindowController: NSObject, ObservableObject {
       return
     }
     self.zoomMode = zoomMode
+    UserDefaults.standard.set(zoomMode.rawValue, forKey: DefaultsKey.zoomMode)
     update()
   }
 
@@ -303,6 +321,7 @@ final class MacWindowController: NSObject, ObservableObject {
   /// Sets the height of the expanded drawer, from a drag of its top edge.
   func setLogPanelHeight(_ height: CGFloat) {
     chosenLogPanelHeight = max(LogPanel.minimumExpandedHeight, min(height, availableLogPanelHeight)).rounded(.down)
+    UserDefaults.standard.set(Double(chosenLogPanelHeight), forKey: DefaultsKey.drawerHeight)
     update()
   }
 
@@ -313,13 +332,14 @@ final class MacWindowController: NSObject, ObservableObject {
 
   /// Whether the inspector shows the developer menu of the project in front.
   var showsDeveloperMenu: Bool {
-    return showsInspector && visibleInspectorTab == .developer
+    return showsInspectorPane && visibleInspectorTab == .developer
   }
 
-  /// Opens the inspector at a tab.
+  /// Opens the inspector at a tab. Device Only has no inspector, so this ends Device Only.
   func showInspector(at tab: InspectorTab) {
     inspectorTab = tab
     showsInspector = true
+    setDeviceOnly(false)
   }
 
   /// The title in the toolbar: the project in front, or the section of Home.
@@ -432,7 +452,12 @@ final class MacWindowController: NSObject, ObservableObject {
     }
 
     let preview = layout.previewFrame(drawerHeight: logPanelHeight)
+    // A scene that is still on its way to its minimum size can leave the preview without room. Home
+    // and a project with the Free size never get less than the minimum, so that they never lay out
+    // for an empty window.
     var projectFrame = preview
+    projectFrame.size.width = max(preview.width, MacWindowLayout.minimumPreviewSize.width)
+    projectFrame.size.height = max(preview.height, MacWindowLayout.minimumPreviewSize.height)
     var zoomScale: CGFloat = 1
     if let actualSizePreset {
       projectFrame = actualSizePreset.frame(in: layout.centerColumn, titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)

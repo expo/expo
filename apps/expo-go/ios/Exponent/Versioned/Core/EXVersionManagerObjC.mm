@@ -422,10 +422,12 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
     }];
     weakDeviceInfo = deviceInfo;
     // React Native observes `frame` only on the window that was key when this module started.
-    [[NSNotificationCenter defaultCenter] addObserver:deviceInfo
-                                             selector:@selector(interfaceFrameDidChange)
-                                                 name:EXMacWindowController.projectWindowSizeDidChangeNotification
-                                               object:nil];
+    if ([deviceInfo respondsToSelector:@selector(interfaceFrameDidChange)]) {
+      [[NSNotificationCenter defaultCenter] addObserver:deviceInfo
+                                               selector:@selector(interfaceFrameDidChange)
+                                                   name:EXMacWindowController.projectWindowSizeDidChangeNotification
+                                                 object:nil];
+    }
     return (id<RCTTurboModule>)deviceInfo;
   }
 #endif
