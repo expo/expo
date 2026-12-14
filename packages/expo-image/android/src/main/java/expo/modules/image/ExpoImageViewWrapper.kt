@@ -185,6 +185,16 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
     }
 
   internal var autoplay: Boolean = true
+    set(value) {
+      if (field == value) {
+        return
+      }
+      field = value
+      // The load callback applies autoplay to a new image; this covers one that is already displayed.
+      if (activeView.drawable is Animatable && !activeView.isPlaceholder) {
+        setIsAnimating(value)
+      }
+    }
 
   internal var lockResource: Boolean = false
 

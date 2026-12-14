@@ -116,7 +116,22 @@ public final class ImageView: ExpoView {
     }
   }
 
-  var autoplay: Bool = true
+  var autoplay: Bool = true {
+    didSet {
+      guard autoplay != oldValue, !isSFSymbolSource, !isDisplayingPlaceholder else {
+        return
+      }
+      // `setImage` applies autoplay to a new image; this covers one that is already displayed.
+      sdImageView.autoPlayAnimatedImage = autoplay
+      if autoplay {
+        sdImageView.startAnimating()
+      } else {
+        sdImageView.stopAnimating()
+      }
+    }
+  }
+
+  private var isDisplayingPlaceholder = false
 
   var sfEffect: [SFSymbolEffect]?
 
@@ -779,6 +794,7 @@ public final class ImageView: ExpoView {
 
   private func setImage(_ image: UIImage?, contentFit: ContentFit, isPlaceholder: Bool) {
     sdImageView.contentMode = contentFit.toContentMode()
+    isDisplayingPlaceholder = isPlaceholder
 
     if isPlaceholder {
       sdImageView.autoPlayAnimatedImage = true
