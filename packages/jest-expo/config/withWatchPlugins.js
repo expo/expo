@@ -1,5 +1,3 @@
-const chalk = require('chalk');
-
 function getWatchPlugins({ projects = [] } = {}) {
   const watchPlugins = [
     require.resolve('jest-watch-typeahead/filename'),
@@ -11,7 +9,7 @@ function getWatchPlugins({ projects = [] } = {}) {
       {
         key: 'X',
         prompt() {
-          return `select which PLATFORMS to run ${chalk.italic(this._getActiveProjectsText())}`;
+          return `select which PLATFORMS to run "${this._getActiveProjectsText()}"`;
         },
       },
     ]);
