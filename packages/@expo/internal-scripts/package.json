@@ -21,6 +21,7 @@
   "type": "module",
   "exports": {
     "./package.json": "./package.json",
+    "./oxlint-rules": "./oxlint-rules/index.js",
     "./oxlint.config.base": {
       "import": "./oxlint.config.base.js"
     },
