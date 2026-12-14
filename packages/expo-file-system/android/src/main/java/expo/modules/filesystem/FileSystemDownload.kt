@@ -1,6 +1,10 @@
 package expo.modules.filesystem
 
 import android.webkit.URLUtil
+import androidx.core.net.toUri
+import expo.modules.filesystem.unifiedfile.JavaFile
+import expo.modules.filesystem.unifiedfile.SAFDocumentFile
+import expo.modules.filesystem.unifiedfile.UnifiedFileInterface
 import expo.modules.kotlin.services.FilePermissionService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -12,10 +16,12 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.FileOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import java.net.URI
+import java.net.URLConnection
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -62,7 +68,30 @@ suspend fun downloadFileWithStore(
   emitProgress: (uuid: String, bytesWritten: Long, totalBytes: Long) -> Unit
 ): URI {
   to.validatePermission(FilePermissionService.Permission.WRITE)
+  return downloadFileWithStore(
+    url,
+    to.file,
+    to is FileSystemDirectory,
+    options,
+    downloadUUID,
+    downloadStore,
+    emitProgress
+  )
+}
 
+/**
+ * Downloads [url] into [to], which is a directory when [toDirectory] is true and a file otherwise.
+ * The caller checks the WRITE permission of the destination.
+ */
+internal suspend fun downloadFileWithStore(
+  url: URI,
+  to: UnifiedFileInterface,
+  toDirectory: Boolean,
+  options: DownloadOptions?,
+  downloadUUID: String?,
+  downloadStore: DownloadTaskStore,
+  emitProgress: (uuid: String, bytesWritten: Long, totalBytes: Long) -> Unit
+): URI {
   val requestBuilder = Request.Builder().url(url.toURL())
   options?.headers?.forEach { (key, value) ->
     requestBuilder.addHeader(key, value)
@@ -81,28 +110,65 @@ suspend fun downloadFileWithStore(
       val contentType = activeResponse.headers["content-type"]
       val fileName = URLUtil.guessFileName(url.toString(), contentDisposition, contentType)
 
-      val destination = if (to is FileSystemDirectory) {
-        to.javaFile.directChildOrNull(fileName)
-          ?: throw UnableToDownloadException("the response does not give a valid file name")
+      val idempotent = options?.idempotent == true
+      // Set only when this call creates the document, so a failed download can remove it.
+      var createdDocument: UnifiedFileInterface? = null
+      val destination: UnifiedFileInterface = if (toDirectory) {
+        when (to) {
+          is SAFDocumentFile -> {
+            if (!isSinglePathSegment(fileName)) {
+              throw UnableToDownloadException("the response does not give a valid file name")
+            }
+            val existing = to.findFile(fileName)
+            if (existing != null && !idempotent) {
+              throw DestinationAlreadyExistsException()
+            }
+            existing
+              ?: to.createFile(
+                URLConnection.guessContentTypeFromName(fileName) ?: "application/octet-stream",
+                fileName
+              )?.also { createdDocument = it }
+              ?: throw UnableToDownloadException("Unable to create destination file")
+          }
+          is JavaFile -> {
+            val child = to.directChildOrNull(fileName)
+              ?: throw UnableToDownloadException("the response does not give a valid file name")
+            JavaFile(child.toUri())
+          }
+          else -> throw UnableToDownloadException("Invalid destination directory type")
+        }
       } else {
-        to.javaFile
+        when (to) {
+          is SAFDocumentFile, is JavaFile -> to
+          else -> throw UnableToDownloadException("Invalid destination file type")
+        }
       }
 
-      if (options?.idempotent != true && destination.exists()) {
+      if (createdDocument == null && !idempotent && destination.exists()) {
         throw DestinationAlreadyExistsException()
       }
 
-      val body = activeResponse.body ?: throw UnableToDownloadException("response body is null")
-      body.byteStream().use { input ->
-        FileOutputStream(destination).use { output ->
-          if (downloadUUID != null) {
-            streamWithProgress(input, output, body.contentLength(), downloadUUID, emitProgress)
-          } else {
-            input.copyTo(output)
+      try {
+        val result = if (destination is File) {
+          destination.toURI()
+        } else {
+          URI.create(destination.uri.toString())
+        }
+        val body = activeResponse.body ?: throw UnableToDownloadException("response body is null")
+        body.byteStream().use { input ->
+          destination.outputStream().use { output ->
+            if (downloadUUID != null) {
+              streamWithProgress(input, output, body.contentLength(), downloadUUID, emitProgress)
+            } else {
+              input.copyTo(output)
+            }
           }
         }
+        result
+      } catch (e: Throwable) {
+        createdDocument?.delete()
+        throw e
       }
-      destination.toURI()
     }
   } finally {
     if (downloadUUID != null) {
@@ -161,7 +227,7 @@ private const val PROGRESS_THROTTLE_MS = 100L
  */
 internal suspend fun streamWithProgress(
   input: InputStream,
-  output: FileOutputStream,
+  output: OutputStream,
   contentLength: Long,
   uuid: String,
   emitProgress: (uuid: String, bytesWritten: Long, totalBytes: Long) -> Unit,
