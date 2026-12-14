@@ -287,11 +287,14 @@ export function getRouteConfigSorter(previousSegments: string[] = []) {
      *
      * NOTE(marklawlor): Is this a feature we want? I'm unsure if this is a gimmick or a feature.
      */
-    if (a.pattern.startsWith(b.pattern) && !b.isIndex) {
+    // Only layouts. A leaf such as `settings/wallets/:id` starts with the text
+    // of `settings/wallet`, and applying this rule there makes the ordering
+    // non-transitive across shared-route copies.
+    if (b.hasChildren && a.pattern.startsWith(b.pattern) && !b.isIndex) {
       return -1;
     }
 
-    if (b.pattern.startsWith(a.pattern) && !a.isIndex) {
+    if (a.hasChildren && b.pattern.startsWith(a.pattern) && !a.isIndex) {
       return 1;
     }
 
