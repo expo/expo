@@ -241,51 +241,86 @@ final class DevicePresetTests: XCTestCase {
   // MARK: - Log panel
 
   private let logPanelScene = CGRect(x: 0, y: 0, width: 1330, height: 998)
+  private let logPanelHeights = [LogPanel.barHeight, LogPanel.minimumExpandedHeight]
 
-  func testLogPanelFillsTheTrailingEdgeBelowTheTitleBar() {
+  func testLogPanelFillsTheBottomOfTheScene() {
     XCTAssertEqual(
-      LogPanel.frame(in: logPanelScene, titleBarHeight: 41),
-      CGRect(x: 910, y: 41, width: 420, height: 957)
+      LogPanel.frame(in: logPanelScene, height: LogPanel.barHeight),
+      CGRect(x: 0, y: 954, width: 1330, height: 44)
     )
   }
 
-  func testDeviceIsCentredInTheSpaceBesideTheLogPanel() {
+  func testDeviceIsCentredInTheSpaceAboveTheLogPanel() {
     XCTAssertEqual(
-      DevicePreset.phone.frame(in: logPanelScene, titleBarHeight: 41, logPanelWidth: LogPanel.width),
-      CGRect(x: 254, y: 82, width: 402, height: 874)
+      DevicePreset.phone.frame(in: logPanelScene, titleBarHeight: 41, logPanelHeight: LogPanel.barHeight),
+      CGRect(x: 464, y: 60, width: 402, height: 874)
     )
   }
 
-  func testFreeProjectFillsTheSpaceBesideTheLogPanelBelowTheTitleBar() {
+  func testFreeProjectFillsTheSpaceAboveTheLogPanelBelowTheTitleBar() {
     XCTAssertEqual(
-      LogPanel.freeProjectFrame(in: logPanelScene, titleBarHeight: 41),
-      CGRect(x: 0, y: 41, width: 910, height: 957)
+      LogPanel.freeProjectFrame(in: logPanelScene, titleBarHeight: 41, logPanelHeight: LogPanel.barHeight),
+      CGRect(x: 0, y: 41, width: 1330, height: 913)
     )
   }
 
-  func testMinimumSizesAddTheLogPanelToTheWidth() {
+  func testCollapsedLogPanelIsTheBar() {
     XCTAssertEqual(
-      DevicePreset.phone.minimumSceneSize(titleBarHeight: 67, logPanelWidth: LogPanel.width),
-      CGSize(width: 822, height: 941)
+      LogPanel.height(isExpanded: false, chosenHeight: 300, sceneHeight: 1300, titleBarHeight: 41, projectHeight: 874),
+      LogPanel.barHeight
+    )
+  }
+
+  func testExpandedLogPanelTakesTheChosenHeightWhenTheSceneHasRoom() {
+    XCTAssertEqual(
+      LogPanel.height(isExpanded: true, chosenHeight: 300, sceneHeight: 1300, titleBarHeight: 41, projectHeight: 874),
+      300
+    )
+  }
+
+  func testExpandedLogPanelLeavesTheProjectItsHeight() {
+    XCTAssertEqual(
+      LogPanel.height(isExpanded: true, chosenHeight: 500, sceneHeight: 1300, titleBarHeight: 41, projectHeight: 874),
+      385
+    )
+  }
+
+  func testExpandedLogPanelKeepsItsMinimumHeight() {
+    XCTAssertEqual(
+      LogPanel.height(isExpanded: true, chosenHeight: 300, sceneHeight: 1000, titleBarHeight: 41, projectHeight: 874),
+      LogPanel.minimumExpandedHeight
+    )
+  }
+
+  func testMinimumSizesAddTheLogPanelToTheHeight() {
+    XCTAssertEqual(
+      DevicePreset.phone.minimumSceneSize(titleBarHeight: 67, logPanelHeight: LogPanel.barHeight),
+      CGSize(width: 402, height: 985)
     )
     XCTAssertEqual(
-      DevicePreset.tablet.minimumWindowSize(titleBarHeight: 67, logPanelWidth: LogPanel.width, interfaceScale: iPadIdiomScale),
-      CGSize(width: 955, height: 961)
+      DevicePreset.tablet.minimumWindowSize(
+        titleBarHeight: 67,
+        logPanelHeight: LogPanel.minimumExpandedHeight,
+        interfaceScale: iPadIdiomScale
+      ),
+      CGSize(width: 632, height: 1084)
     )
   }
 
   func testDeviceMeetsTheLogPanelInTheSmallestScene() {
     for preset in DevicePreset.allCases {
       for titleBarHeight in titleBarHeights {
-        let scene = CGRect(
-          origin: .zero,
-          size: preset.minimumSceneSize(titleBarHeight: titleBarHeight, logPanelWidth: LogPanel.width)
-        )
-        let device = preset.frame(in: scene, titleBarHeight: titleBarHeight, logPanelWidth: LogPanel.width)
-        let logPanel = LogPanel.frame(in: scene, titleBarHeight: titleBarHeight)
-        XCTAssertEqual(device.maxX, logPanel.minX, preset.title)
-        XCTAssertEqual(logPanel.maxX, scene.maxX, preset.title)
-        XCTAssertEqual(device.minY, logPanel.minY, preset.title)
+        for logPanelHeight in logPanelHeights {
+          let scene = CGRect(
+            origin: .zero,
+            size: preset.minimumSceneSize(titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
+          )
+          let device = preset.frame(in: scene, titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
+          let logPanel = LogPanel.frame(in: scene, height: logPanelHeight)
+          XCTAssertEqual(device.maxY, logPanel.minY, preset.title)
+          XCTAssertEqual(logPanel.maxY, scene.maxY, preset.title)
+          XCTAssertEqual(logPanel.width, scene.width, preset.title)
+        }
       }
     }
   }
@@ -293,31 +328,38 @@ final class DevicePresetTests: XCTestCase {
   func testSceneOfTheMinimumWindowHoldsThePresetAndTheLogPanel() {
     for preset in DevicePreset.allCases {
       for titleBarHeight in titleBarHeights {
-        let window = preset.minimumWindowSize(
-          titleBarHeight: titleBarHeight,
-          logPanelWidth: LogPanel.width,
-          interfaceScale: iPadIdiomScale
-        )
-        let sceneWidth = (window.width / iPadIdiomScale).rounded(.up)
-        XCTAssertGreaterThanOrEqual(sceneWidth, preset.size.width + LogPanel.width, preset.title)
+        for logPanelHeight in logPanelHeights {
+          let window = preset.minimumWindowSize(
+            titleBarHeight: titleBarHeight,
+            logPanelHeight: logPanelHeight,
+            interfaceScale: iPadIdiomScale
+          )
+          let sceneHeight = (window.height / iPadIdiomScale).rounded(.up)
+          XCTAssertGreaterThanOrEqual(sceneHeight, preset.size.height + titleBarHeight + logPanelHeight, preset.title)
+        }
       }
     }
   }
 
-  func testLogPanelCanMakeAPresetTooWide() {
+  func testExpandedLogPanelCanMakeAPresetTooTall() {
     let usableSize = CGSize(width: 650, height: 900)
     XCTAssertEqual(
-      DevicePreset.largePhone.fit(inDisplayOf: usableSize, titleBarHeight: 67, interfaceScale: iPadIdiomScale),
+      DevicePreset.largePhone.fit(
+        inDisplayOf: usableSize,
+        titleBarHeight: 67,
+        logPanelHeight: LogPanel.barHeight,
+        interfaceScale: iPadIdiomScale
+      ),
       .fits
     )
     XCTAssertEqual(
       DevicePreset.largePhone.fit(
         inDisplayOf: usableSize,
         titleBarHeight: 67,
-        logPanelWidth: LogPanel.width,
+        logPanelHeight: LogPanel.minimumExpandedHeight,
         interfaceScale: iPadIdiomScale
       ),
-      .tooWide
+      .tooTall
     )
   }
 

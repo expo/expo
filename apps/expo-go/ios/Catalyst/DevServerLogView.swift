@@ -70,7 +70,7 @@ struct DevServerSummary: View {
             .fill(Color.green)
             .frame(width: 8, height: 8)
         }
-        Text(stateDescription)
+        Text(controller.stateDescription)
           .font(.subheadline)
           .textSelection(.enabled)
       }
@@ -81,10 +81,13 @@ struct DevServerSummary: View {
     }
   }
 
-  private var stateDescription: String {
-    switch controller.state {
+}
+
+extension LocalProjectController {
+  var stateDescription: String {
+    switch state {
     case .idle:
-      return controller.folder == nil ? "Open a folder that holds an Expo app." : "Stopped"
+      return folder == nil ? "Open a folder that holds an Expo app." : "Stopped"
     case .checking:
       return "Checking the project…"
     case .installing:
@@ -96,6 +99,117 @@ struct DevServerSummary: View {
     case .failed:
       return "Stopped"
     }
+  }
+}
+
+/// The log panel below a project: a bar with the state of the dev server and its buttons, and the log
+/// below the bar while the panel is expanded. Dragging the top edge of the expanded panel changes its
+/// height.
+struct DevServerLogPanel: View {
+  @ObservedObject var controller: LocalProjectController
+  @ObservedObject var window: MacWindowController = .shared
+  @State private var dragStartHeight: CGFloat?
+
+  var body: some View {
+    GeometryReader { geometry in
+      VStack(spacing: 0) {
+        if window.showsDevServerLogs {
+          resizeHandle(height: geometry.size.height)
+        } else {
+          Divider()
+        }
+        bar
+          .frame(height: LogPanel.barHeight - 1)
+        if window.showsDevServerLogs {
+          Divider()
+          if case .failed(let message, _) = controller.state {
+            ErrorBanner(message: message)
+              .textSelection(.enabled)
+              .padding(12)
+            Divider()
+          }
+          LogTextView(lines: controller.log)
+        }
+      }
+    }
+    .background(Color.expoSystemBackground)
+  }
+
+  private var bar: some View {
+    HStack(spacing: 10) {
+      Button {
+        window.showsDevServerLogs.toggle()
+      } label: {
+        Image(systemName: window.showsDevServerLogs ? "chevron.down" : "chevron.up")
+          .frame(width: 16)
+      }
+      .buttonStyle(.borderless)
+      .help(window.showsDevServerLogs ? "Hide Dev Server Logs" : "Show Dev Server Logs")
+      Text(controller.folder?.lastPathComponent ?? "No Folder")
+        .font(.headline)
+        .lineLimit(1)
+      if controller.state.isBusy {
+        ProgressView()
+          .controlSize(.small)
+      } else if controller.state.isRunning {
+        Circle()
+          .fill(Color.green)
+          .frame(width: 8, height: 8)
+      }
+      Text(failureMessage ?? controller.stateDescription)
+        .font(.subheadline)
+        .foregroundColor(failureMessage == nil ? .primary : .red)
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .textSelection(.enabled)
+      Spacer(minLength: 8)
+      HStack(spacing: 8) {
+        DevServerButtons(controller: controller)
+        if window.showsDevServerLogs {
+          // The log panel never becomes key, so Edit > Copy cannot copy a selection in it.
+          Button("Copy Log") {
+            UIPasteboard.general.string = controller.log.map(\.text).joined(separator: "\n")
+          }
+          .disabled(controller.log.isEmpty)
+        }
+      }
+      .buttonStyle(.bordered)
+      .tint(.primary)
+      .controlSize(.small)
+    }
+    .padding(.horizontal, 12)
+  }
+
+  private var failureMessage: String? {
+    if case .failed(let message, _) = controller.state {
+      return message
+    }
+    return nil
+  }
+
+  /// The top edge of the expanded panel. The drag uses global coordinates, because the panel moves
+  /// with its top edge while the window does not.
+  private func resizeHandle(height: CGFloat) -> some View {
+    ZStack {
+      Color.clear
+      Divider()
+      Capsule()
+        .fill(Color.secondary.opacity(0.5))
+        .frame(width: 36, height: 4)
+    }
+    .frame(height: 9)
+    .contentShape(Rectangle())
+    .gesture(
+      DragGesture(minimumDistance: 1, coordinateSpace: .global)
+        .onChanged { value in
+          let startHeight = dragStartHeight ?? height
+          dragStartHeight = startHeight
+          window.setLogPanelHeight(startHeight - value.translation.height)
+        }
+        .onEnded { _ in
+          dragStartHeight = nil
+        }
+    )
   }
 }
 

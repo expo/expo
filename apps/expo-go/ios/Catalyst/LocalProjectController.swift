@@ -137,7 +137,7 @@ final class LocalProjectController: NSObject, ObservableObject {
   /// again, and a dev server on its way only shows its state.
   func open(_ folder: URL) {
     addRecentFolder(folder)
-    MacWindowController.shared.showsDevServerLogs = true
+    MacWindowController.shared.hasLogPanel = true
     opensProjectOnStart = true
     if
       let openFolder = self.folder,
@@ -203,6 +203,7 @@ final class LocalProjectController: NSObject, ObservableObject {
     folder = nil
     state = .idle
     log = []
+    MacWindowController.shared.hasLogPanel = false
     MacWindowController.shared.showsDevServerLogs = false
   }
 

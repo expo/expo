@@ -86,13 +86,13 @@ Two files outside this repository need a change for Mac Catalyst. The **patches*
 
 | File | What it does |
 | --- | --- |
-| **MacWindowController.swift** | Sizes what the Mac window shows: Home, or a project at a device size with the log panel beside it. |
+| **MacWindowController.swift** | Sizes what the Mac window shows: Home, or a project at a device size with the log panel below it. |
 | **DevicePreset.swift** | The device sizes, and the geometry that places a device and the log panel in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
 | **AppDelegate+MacMenus.swift** | The File, View, Project, and Window menu commands. |
 | **LocalProject.swift** | The folder check, the Expo CLI and install commands, the search for Node.js, the split of command output into lines, and what Expo Go reads in the output of Expo CLI. It has no Mac-only API, so `Tests/LocalProjectTests.swift` runs on the iOS Simulator. |
 | **DevServerProcess.swift** | Runs a command, such as Expo CLI, in a process group of its own, and stops the group with Expo Go. |
 | **LocalProjectController.swift** | Opens a folder: checks it, installs its dependencies, starts Expo CLI, waits for Metro, and opens the project. Keeps the recent folders. |
-| **DevServerLogView.swift** | The log view of the log panel and of the log sheet: the state of the development server, its buttons, and its log. |
+| **DevServerLogView.swift** | The log panel and the log view of the log sheet: the state of the development server, its buttons, and its log. |
 | **FolderSection.swift** | The Folder section of Home: the state of the development server, its buttons, and the last lines of its log. |
 
 The directory is a synchronized folder of the Expo Go target in **Exponent.xcodeproj**. A new Swift file here is part of the app. The project file excludes this README and the patches from the app bundle.
@@ -107,9 +107,9 @@ The directory is a synchronized folder of the Expo Go target in **Exponent.xcode
 - The Mac window stays resizable. Its minimum size is the device size plus the title bar. When you choose a larger device, the window grows, and it moves only as far as it must to stay on the display. A device size never makes the window smaller.
 - A device that does not fit on the display is disabled in the menu. Its title says why. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
 - With the Free size, the project fills the window, and the window can be as narrow as 320 pt.
-- While a folder is open, the log panel can show at the trailing edge of the scene, beside the project. It is 420 pt wide and fills the height below the title bar. A 1 px line is at its leading edge. The backdrop window holds the panel, so the panel never covers the project window. The backdrop window never becomes the key window, so React Native keeps the project window for its alerts, its error screens, and `Dimensions`.
-- With the log panel, the device is centred in the space beside the panel. The minimum width of the window adds 420 pt, and the window grows to hold the device and the panel. A device that fits on the display only without the panel is disabled in the menu.
-- With the Free size and the log panel, the project fills the space beside the panel, below the title bar. The window can be as narrow as 740 pt.
+- While a folder is open, the log panel shows at the bottom of the scene, below the project, across the whole width. Collapsed, it is a bar of 44 pt. Expanded, it is 300 pt high at first, and at least 160 pt. A drag of its top edge changes the height, as far as the project keeps its room. Expanding grows the window to hold the panel, as far as the display has room. A window that you make smaller makes the expanded panel smaller, down to 160 pt. The backdrop window holds the panel, so the panel never covers the project window. The backdrop window never becomes the key window, so React Native keeps the project window for its alerts, its error screens, and `Dimensions`.
+- With the log panel, the device is centred in the space between the title bar and the panel. The minimum height of the window adds the bar, or 160 pt when the panel is expanded, and the window grows to hold the device and the panel. A device that fits on the display only without the panel is disabled in the menu.
+- With the Free size and the log panel, the project fills the space between the title bar and the panel. The project keeps at least 320 pt of height.
 - Home never has the log panel. Without an open folder, the layout does not change.
 
 ### Folders
@@ -143,7 +143,7 @@ A command does not outlive Expo Go. A watchdog shell in the group reads a pipe w
 
 Home shows the **Folder** section at the top while a folder is open. The section shows the name and the path of the folder, the state of the development server, the last 6 lines of the log that have text, and the buttons. While Expo Go checks the folder, installs the dependencies, or starts the server, the state has a spinner. While the server runs, the state is `Running at exp://127.0.0.1:<port>`. When a step fails, a message says what failed and what to do next. The buttons are **Open in Expo Go** while the server runs and its project is not in front, **Stop** while a step or the server runs, **Restart**, **Install Dependencies** when the dependencies are missing, the version of `expo` cannot be read, or the install failed, and **Show Logs**. **Restart** from Home keeps Home in front. **Show Logs** opens the whole log in a sheet. The sheet closes when Expo Go opens the project.
 
-The log panel shows the same state and buttons above the whole log, and **Copy Log**. The log sheet shows them too. **Copy Log** copies the whole log as plain text. The log panel never becomes the key window, so **Edit** > **Copy** cannot copy text that you select in it. When you open a folder, the panel shows beside the project that is in front: the project of the folder after it opens, or a project that was in front before. **Window** > **Hide Dev Server Logs** hides the panel, and **Show Dev Server Logs** shows it again. The choice lasts while the folder stays open. **Close Folder** hides the panel. For the layout, see [Window controller](#window-controller).
+The bar of the log panel shows the folder name, the state of the development server on one line, the same buttons, and a chevron button that expands and collapses the panel. When a step fails, the bar shows the message in red, and the expanded panel shows it in full above the log. The expanded panel shows the whole log below the bar, and **Copy Log**. The log sheet shows the state, the buttons, and the log too. **Copy Log** copies the whole log as plain text. The log panel never becomes the key window, so **Edit** > **Copy** cannot copy text that you select in it. When you open a folder, the collapsed panel shows below the project that is in front: the project of the folder after it opens, or a project that was in front before. **Window** > **Show Dev Server Logs** and the chevron button expand the panel, and **Hide Dev Server Logs** collapses it. The choice lasts while the folder stays open. **Close Folder** removes the panel, and the next folder starts with the panel collapsed. For the layout, see [Window controller](#window-controller).
 
 The log keeps the last 5000 lines. A line without a newline ends after 64 KiB, so that output without newlines does not fill the memory. Expo Go removes ANSI escape sequences, such as colors, from each line. The log follows new lines while it shows its end. When you scroll up, it stays where you scrolled.
 
@@ -180,7 +180,7 @@ The device sizes do not imitate the device idiom (the Mac reports pad), the hing
 | Project | Show Developer Menu, or Hide Developer Menu while the developer menu is open | <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project is in front |
 | Window | Device Size: Phone (402 × 874), Large Phone (440 × 956), Tablet (820 × 1180), Duo Folded (466 × 678), Duo Unfolded (669 × 951, estimated), Free | | A project is in front and the device fits on the display |
 | Window | Fold / Unfold | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>F</kbd> | A Duo size is in use |
-| Window | Show Dev Server Logs, or Hide Dev Server Logs while the log panel shows | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A project is in front and a folder is open |
+| Window | Show Dev Server Logs, or Hide Dev Server Logs while the log panel is expanded | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A project is in front and a folder is open |
 
 The Project menu owns <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> on the Mac, so `EXKernelDevKeyCommands` does not register its own key command for it there.
 
