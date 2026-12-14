@@ -155,7 +155,7 @@ Changes to published packages need a changeset, including internal changes. Chan
 
 Run `pnpm changeset` and select every affected public package. Exclude private packages. Prefer one changeset for a change shared across packages.
 
-Choose a [version bump for the target branch](./.changeset/README.md). Write a [summary for package users](./guides/contributing/Updating%20Changelogs.md) in the generated `.changeset/*.md` file. Do not edit `CHANGELOG.md` directly.
+Choose a [version bump for the target branch](./.changeset/README.md). Write a [summary for package users](./.changeset/README.md#write-the-summary) in the generated `.changeset/*.md` file. Do not edit `CHANGELOG.md` directly.
 
 ## ⏱ Testing Your Changes
 

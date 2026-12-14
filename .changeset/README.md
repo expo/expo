@@ -10,7 +10,29 @@ If one change affects multiple packages, prefer one changeset. In `pnpm changese
 - `minor` for backwards-compatible features
 - `major` for breaking changes. Do not use `major` on an `sdk-*` release branch.
 
-Prefix the summary with `[Internal]` for internal changes. See [Updating Changelogs](../guides/contributing/Updating%20Changelogs.md) for summary examples and [reference overrides](../guides/contributing/Updating%20Changelogs.md#reference-overrides).
+## Write the summary
+
+After the YAML frontmatter, briefly describe the change for package users who haven't read the PR. Prefix internal changes with `[Internal]`. You can use multiple paragraphs and fenced code blocks.
+
+```md
+---
+"expo-asset": patch
+---
+
+Fix asset URLs when the development server uses a custom origin.
+```
+
+Run `pnpm changeset status` to check package names and version bumps.
+
+## Reference overrides
+
+The first valid standalone `See:` line replaces the generated PR or commit link. The generator still adds the author. Use an HTTPS URL, an HTTPS Markdown link, or a GitHub reference such as `#123`.
+
+```md
+See: [migration guide](https://docs.expo.dev/example)
+```
+
+The generator ignores invalid or additional directives and leaves `See:` in paragraphs and code blocks unchanged.
 
 ## Add a missing changeset
 
