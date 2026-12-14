@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -822,12 +823,15 @@ object ModifierRegistry {
       val params = recordFromMap<SemanticsParams>(map, appContext)
       val type = params.contentType.toContentType()
       val description = params.contentDescription
-      if (type == null && description == null) {
+      if (type == null && description == null && !params.hideFromAccessibility) {
         Modifier
       } else {
         Modifier.semantics {
           type?.let { contentType = it }
           description?.let { contentDescription = it }
+          if (params.hideFromAccessibility) {
+            hideFromAccessibility()
+          }
         }
       }
     }

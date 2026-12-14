@@ -132,6 +132,12 @@ test('routes removed SDK 54 expo-av paths to the latest rename in two hops', () 
   expect(getRedirectPath(videoFirstHop)).toEqual('/versions/latest/sdk/video/');
 });
 
+test('redirects hyphenated image-picker alias to imagepicker', () => {
+  expect(getRedirectPath('/versions/latest/sdk/image-picker/')).toEqual(
+    '/versions/latest/sdk/imagepicker/'
+  );
+});
+
 test('routes removed SDK 55 paths to the latest rename in two hops', () => {
   const routerFirstHop = getRedirectPath('/versions/v55.0.0/sdk/router-ui/');
   expect(routerFirstHop).toEqual('/versions/latest/sdk/router-ui/');

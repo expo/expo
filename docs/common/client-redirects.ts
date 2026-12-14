@@ -651,4 +651,7 @@ const RENAMED_PAGES: Record<string, string> = {
   // After merging Handle platform differences into Take a screenshot
   '/tutorial/platform-differences/': '/tutorial/screenshot/#save-the-screenshot-on-the-web',
   '/ja/tutorial/platform-differences/': '/ja/tutorial/screenshot/',
+
+  // Common agent guesses for Expo ImagePicker
+  '/versions/latest/sdk/image-picker/': '/versions/latest/sdk/imagepicker/',
 };

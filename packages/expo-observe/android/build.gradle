@@ -55,6 +55,7 @@ android {
   defaultConfig {
     versionCode 1
     versionName packageJson.version
+    consumerProguardFiles("proguard-rules.pro")
 
     buildConfigField "String", "EXPO_OBSERVE_VERSION", "\"${packageJson.version}\""
     buildConfigField "String", "REACT_NATIVE_VERSION",

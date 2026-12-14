@@ -3,13 +3,22 @@ title: Turn an Expo Observe error into a proposed fix
 sidebar_title: Turn an error into a fix
 description: Start an agent job for each new Expo Observe error group, find the cause, and return a tested patch for a person to review.
 hideTOC: true
+hasVideoLink: true
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 The [`observe.new_error`](/eas/workflows/syntax/#onobservenew_error) trigger starts a workflow when [Expo Observe](/eas/observe/introduction/) detects a new error group. Use it to give an agent a bounded investigation task. The agent returns a report and a tested patch. A person reviews the patch and decides what to do with it.
 
 The trigger starts one run for each new error group in each environment, not one for each occurrence.
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={552}
+  title="The agentic guide to Expo Observe"
+  description="See how a new error triggers a workflow that reproduces the bug, proposes a fix, and verifies it on an Expo Simulator."
+/>
 
 ## Get started
 

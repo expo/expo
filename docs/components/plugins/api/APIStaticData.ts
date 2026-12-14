@@ -44,6 +44,7 @@ export const nonLinkableTypes = [
   'CommonNavigationAction',
   'ComponentClass',
   'ComponentProps',
+  'ComponentRef',
   'ComponentType',
   'ConfigurationType',
   'ContainerType',
@@ -103,6 +104,7 @@ export const nonLinkableTypes = [
   'InferEventParameter',
   'IntegrateWithRouterOptionsTuple',
   'IOSSplashConfig',
+  'JsonInput',
   'JSXElementConstructor',
   'K',
   'LeadingIconProps',
@@ -167,6 +169,7 @@ export const nonLinkableTypes = [
   'ObservableState',
   'Options',
   'P',
+  'PackageType',
   'Parameters',
   'ParamList',
   'ParamListBase',
@@ -208,6 +211,7 @@ export const nonLinkableTypes = [
   'ResolvedSharePayload',
   'ReturnType',
   'RNHostProps',
+  'Role',
   'RotateSymbolEffect',
   'RouteInputParams',
   'RouteName',
@@ -324,6 +328,13 @@ export const replaceableTypes: Partial<Record<string, string>> = {
  * Packages whose pages render type names as they are declared, skipping `replaceableTypes`.
  */
 export const packagesWithoutReplaceableTypes = ['expo-location-next'];
+
+export const replaceableTypesByPackage: Partial<Record<string, Partial<Record<string, string>>>> = {
+  'react-native': {
+    ____ColorValue_Internal: 'ColorValue',
+    ImageSource: 'ImageSourcePropType',
+  },
+};
 
 /**
  * Map of entity/type names that should be linked to user specified source, internal or external.
@@ -442,6 +453,7 @@ export const hardcodedTypeLinks: Record<string, string> = {
   Required: 'https://www.typescriptlang.org/docs/handbook/utility-types.html#requiredtype',
   ReturnKeyTypeOptions: 'https://reactnative.dev/docs/textinput#returnkeytype',
   Response: 'https://developer.mozilla.org/en-US/docs/Web/API/Response',
+  ResponseInit: 'https://developer.mozilla.org/en-US/docs/Web/API/Response/Response#options',
   RootParamList: 'https://reactnavigation.org/docs/typescript/#navigator-specific-types',
   Router: 'https://reactnavigation.org/docs/custom-routers',
   RouteProp: 'https://reactnavigation.org/docs/glossary-of-terms/#route-object',
