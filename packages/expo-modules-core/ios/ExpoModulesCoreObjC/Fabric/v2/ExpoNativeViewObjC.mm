@@ -169,6 +169,16 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
   views::dispatchViewEvent(eventEmitter, name, encodePayload);
 }
 
++ (void)performWithSynchronousEvents:(NS_NOESCAPE void (^)(void))block
+{
+  RCTAssertMainQueue();
+  struct DepthGuard {
+    DepthGuard() { views::synchronousViewEventsDepth++; }
+    ~DepthGuard() { views::synchronousViewEventsDepth--; }
+  } guard;
+  block();
+}
+
 #pragma mark - Component registration
 
 + (void)registerComponentViewClass:(nonnull Class)viewClass propsDecoder:(nonnull id<EXViewPropsDecoding>)propsDecoder
