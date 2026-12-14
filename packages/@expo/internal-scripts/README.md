@@ -21,8 +21,12 @@ The package provides:
 - [Linting guardrails](./oxlint-rules/README.md) for code patterns that have repeatedly led you or other agents down the wrong path.
 - Jest presets and helpers for internal module, Node, and config plugin tests.
 
+## Tests and source resolution
+
 For module tests, use `@expo/internal-scripts` as the Jest preset. For Node or config plugin tests, use `@expo/internal-scripts/jest-preset-cli` or `@expo/internal-scripts/jest-preset-plugin`. Packages with multiple test targets can use `@expo/internal-scripts/createCompositeJestPreset`.
 
-The internal TypeScript and module Jest presets enable the `expo-source` condition to resolve workspace source files without requiring build outputs.
+The [base TypeScript config](./tsconfig.base.json) and [module Jest preset](./createJestPreset.cjs) enable `expo-source`. This resolves a workspace import to source only if the package exposes that condition for the requested entry point. Check subpaths separately. A declaration that re-exports from `plugin/build` still needs the compiled plugin types.
+
+Some packages, including [expo-doctor](../../expo-doctor/tsconfig.json), clear `customConditions` to match their bundle's resolution. A normal root `pnpm install` runs the workspace build during `prepare`. If you skipped install scripts, build the required dependencies before diagnosing missing declarations. Running `build` and `typecheck` in the same Turbo invocation does not guarantee their order.
 
 See [Expo Module Infrastructure](../../../guides/Expo%20Module%20Infrastructure.md) for repository development conventions.
