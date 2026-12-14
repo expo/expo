@@ -69,7 +69,8 @@ class UpdatesLogger(filesDirectory: File) : IUpdatesLogger {
 
   /**
    * Logs a warning with the key and template of [message]. The template is filled from [values],
-   * and from [cause] for its `{cause}` placeholder when [values] has no `cause`.
+   * and from [cause] for its `{cause}` placeholder when [values] has no `cause`. The values of the
+   * entry also have `errorClass`, the class of the root cause of [cause].
    */
   fun warn(
     message: UpdatesLogMessage,
@@ -153,8 +154,11 @@ class UpdatesLogger(filesDirectory: File) : IUpdatesLogger {
     updateId: String?,
     assetId: String?
   ): String {
-    val filledValues = if (cause != null && !values.containsKey("cause")) {
-      values + ("cause" to cause.localizedMessageWithCauseLocalizedMessage())
+    val filledValues = if (cause != null) {
+      mapOf(
+        "cause" to cause.localizedMessageWithCauseLocalizedMessage(),
+        "errorClass" to rootCauseClassName(cause)
+      ) + values
     } else {
       values
     }
@@ -219,6 +223,21 @@ class UpdatesLogger(filesDirectory: File) : IUpdatesLogger {
      */
     fun fill(template: String, values: Map<String, String>): String =
       PLACEHOLDER.replace(template) { match -> values[match.groupValues[1]] ?: match.value }
+
+    private val PLATFORM_PACKAGES = listOf("java.", "javax.", "android.", "org.json.")
+
+    /**
+     * The class name of the root cause of [error]. A release build can rename the classes of a
+     * bundled library such as OkHttp, so a class outside the platform packages takes the name of
+     * its nearest superclass inside them.
+     */
+    fun rootCauseClassName(error: Throwable): String {
+      val seen = HashSet<Throwable>()
+      val rootCause = generateSequence(error) { it.cause }.takeWhile { seen.add(it) }.last()
+      return generateSequence<Class<*>>(rootCause.javaClass) { it.superclass }
+        .first { type -> PLATFORM_PACKAGES.any { type.name.startsWith(it) } }
+        .name
+    }
 
     private const val NO_ASSET_KEY = "(no key)"
 

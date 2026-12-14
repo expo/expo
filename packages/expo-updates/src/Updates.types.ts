@@ -207,7 +207,13 @@ export type UpdatesLogEntry = {
    */
   key?: UpdatesLogMessageKey;
   /**
-   * The values that fill the message template of the key, such as `cause` or `assetKey`.
+   * The values that fill the message template of the key, such as `cause` or `assetKey`. An entry
+   * logged for an error also names that error, because `cause` is text that can be localized. On
+   * iOS, `errorDomain` and `errorCode` are the domain and code of the system error that the failure
+   * started with, such as `NSURLErrorDomain` and `-1200`. On Android, `errorClass` is the class of
+   * the root cause, such as `javax.net.ssl.SSLPeerUnverifiedException`. A release build can rename
+   * the classes of a bundled library such as OkHttp, so a class outside the packages of the
+   * platform takes the name of its nearest superclass inside them.
    */
   values?: Record<string, string>;
 };
