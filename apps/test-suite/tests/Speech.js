@@ -37,14 +37,15 @@ export function test(t) {
 
       t.it('calls onDone', async () => {
         const onDone = t.jasmine.createSpy('onDone');
-        Speech.speak(shortTextToSpeak, { onDone });
-        await waitFor(
-          Platform.select({
-            web: 1500,
-            android: 1500,
-            default: 1000,
-          })
-        );
+        await new Promise((resolve) => {
+          Speech.speak(shortTextToSpeak, {
+            onDone: () => {
+              onDone();
+              resolve();
+            },
+          });
+          setTimeout(resolve, 4000);
+        });
         t.expect(onDone).toHaveBeenCalled();
         Speech.stop();
       });
