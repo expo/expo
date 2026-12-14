@@ -5,3 +5,6 @@ export * from './LocationTask.types';
 export * from './BackgroundSession.types';
 export * from './LocationUpdates.types';
 export * from './Geocoding.types';
+export * from './Heading.types';
+export * from './Geofencing.types';
+export * from './Watch.types';

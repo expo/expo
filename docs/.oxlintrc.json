@@ -280,7 +280,7 @@
   },
   "settings": {
     "tailwindcss": {
-      "entryPoint": ["styles/global.css", "docs/styles/global.css"],
+      "entryPoint": "styles/global.css",
       "callees": ["mergeClasses"]
     }
   },

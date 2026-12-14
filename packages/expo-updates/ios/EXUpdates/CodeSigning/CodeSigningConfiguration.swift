@@ -4,6 +4,7 @@
 
 import Foundation
 import CommonCrypto
+import ExpoStructuredHeaders
 
 internal struct CodeSigningMetadataFields {
   static let KeyIdFieldKey = "keyid"
@@ -33,6 +34,7 @@ public final class CodeSigningConfiguration: NSObject {
   private var algorithmFromMetadata: CodeSigningAlgorithm
   private var includeManifestResponseCertificateChain: Bool
   private var allowUnsignedManifests: Bool
+  private let acceptSignatureHeader: String
 
   internal required init(
     embeddedCertificateString: String,
@@ -41,21 +43,26 @@ public final class CodeSigningConfiguration: NSObject {
     allowUnsignedManifests: Bool
   ) throws {
     self.embeddedCertificateString = embeddedCertificateString
-    self.keyIdFromMetadata = metadata[CodeSigningMetadataFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId
-    self.algorithmFromMetadata = try CodeSigningAlgorithm.parseFromString(metadata[CodeSigningMetadataFields.AlgorithmFieldKey])
+    let keyId = metadata[CodeSigningMetadataFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId
+    let algorithm = try CodeSigningAlgorithm.parseFromString(metadata[CodeSigningMetadataFields.AlgorithmFieldKey])
+    self.keyIdFromMetadata = keyId
+    self.algorithmFromMetadata = algorithm
     self.includeManifestResponseCertificateChain = includeManifestResponseCertificateChain
     self.allowUnsignedManifests = allowUnsignedManifests
-  }
-
-  /**
-   * String escaping is defined by https://www.rfc-editor.org/rfc/rfc8941.html#section-3.3.3
-   */
-  private static func escapeStructuredHeaderStringItem(_ str: String) -> String {
-    return str.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    let header: StructuredDictionary = [
+      "sig": true,
+      "keyid": .string(keyId),
+      "alg": .string(algorithm.rawValue)
+    ]
+    do {
+      self.acceptSignatureHeader = try StructuredHeaders.serialize(header)
+    } catch {
+      throw CodeSigningError.AcceptSignatureHeaderSerializationError(cause: error)
+    }
   }
 
   internal func createAcceptSignatureHeader() -> String {
-    return "sig, keyid=\"\(CodeSigningConfiguration.escapeStructuredHeaderStringItem(keyIdFromMetadata))\", alg=\"\(CodeSigningConfiguration.escapeStructuredHeaderStringItem(algorithmFromMetadata.rawValue))\""
+    return acceptSignatureHeader
   }
 
   internal func validateSignature(

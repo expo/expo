@@ -1,4 +1,6 @@
+import * as osascript from '@expo/osascript';
 import spawnAsync from '@expo/spawn-async';
+import os from 'os';
 
 import { openBrowserAsync } from '../open';
 
@@ -9,11 +11,13 @@ beforeEach(() => {
   process.env = { ...originalEnv };
   delete process.env.BROWSER;
   delete process.env.BROWSER_ARGS;
+  delete process.env.WSL_DISTRO_NAME;
 });
 
 afterEach(() => {
   Object.defineProperty(process, 'platform', { value: originalPlatform });
   process.env = originalEnv;
+  jest.restoreAllMocks();
 });
 
 it.each(['win32', 'linux'])('opens URLs as literal data on %s', async (platform) => {
@@ -76,3 +80,47 @@ it.each([
 
   await expect(openBrowserAsync('https://expo.dev/login?a=1&b=2')).resolves.toBe(false);
 });
+
+it.each([
+  [undefined, ['https://expo.dev/login?a=1&b=2'], true],
+  ['Google Chrome', ['-a', 'Google Chrome', 'https://expo.dev/login?a=1&b=2'], true],
+  ['Missing Browser', ['-a', 'Missing Browser', 'https://expo.dev/login?a=1&b=2'], false],
+])(
+  'returns false when launching fails on darwin with BROWSER=%s',
+  async (browser, expectedArgs, triesChromium) => {
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    if (browser) process.env.BROWSER = browser;
+    if (triesChromium) {
+      jest.mocked(osascript.spawnAsync).mockRejectedValueOnce(new Error('osascript blocked'));
+    }
+    jest.mocked(spawnAsync).mockRejectedValueOnce(new Error('open failed'));
+
+    await expect(openBrowserAsync('https://expo.dev/login?a=1&b=2')).resolves.toBe(false);
+    if (triesChromium) {
+      expect(osascript.spawnAsync).toHaveBeenCalledTimes(1);
+    } else {
+      expect(osascript.spawnAsync).not.toHaveBeenCalled();
+    }
+    expect(spawnAsync).toHaveBeenCalledWith('open', expectedArgs, { stdio: 'ignore' });
+  }
+);
+
+it.each([
+  [undefined, undefined, 'xdg-open'],
+  ['/missing/browser', undefined, '/missing/browser'],
+  ['/missing/browser', 'Ubuntu', '/missing/browser'],
+])(
+  'returns false when launching fails on linux with BROWSER=%s and WSL=%s',
+  async (browser, wslDistro, expectedCommand) => {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    jest.spyOn(os, 'release').mockReturnValue('6.8.0-generic');
+    if (browser) process.env.BROWSER = browser;
+    if (wslDistro) process.env.WSL_DISTRO_NAME = wslDistro;
+    jest.mocked(spawnAsync).mockRejectedValueOnce(new Error('Browser launch failed'));
+
+    await expect(openBrowserAsync('https://expo.dev/login?a=1&b=2')).resolves.toBe(false);
+    expect(spawnAsync).toHaveBeenCalledWith(expectedCommand, ['https://expo.dev/login?a=1&b=2'], {
+      stdio: 'ignore',
+    });
+  }
+);

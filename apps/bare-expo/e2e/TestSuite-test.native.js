@@ -17,6 +17,8 @@ const TESTS = [
   'CryptoAES',
   // 'GLView',
   'Haptics',
+  'Image',
+  'ImageManipulator',
   'Localization',
   // 'SecureStore',
   // 'Segment',
@@ -25,6 +27,7 @@ const TESTS = [
   // 'Audio',
   'FileSystem',
   'Fetch',
+  'Worklets',
 ];
 
 module.exports = { TESTS };

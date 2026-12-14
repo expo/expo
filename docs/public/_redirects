@@ -229,8 +229,11 @@
 /versions/latest/sdk/facebook/ /guides/authentication 301
 /versions/latest/sdk/taskmanager /versions/latest/sdk/task-manager 301
 /versions/latest/sdk/taskmanager/ /versions/latest/sdk/task-manager 301
-/versions/latest/sdk/videothumbnails /versions/latest/sdk/video-thumbnails 301
-/versions/latest/sdk/videothumbnails/ /versions/latest/sdk/video-thumbnails 301
+/versions/latest/sdk/videothumbnails /versions/v58.0.0/sdk/video-thumbnails 301
+/versions/latest/sdk/videothumbnails/ /versions/v58.0.0/sdk/video-thumbnails 301
+/versions/latest/sdk/video-thumbnails /versions/v58.0.0/sdk/video-thumbnails 301
+/versions/latest/sdk/video-thumbnails/ /versions/v58.0.0/sdk/video-thumbnails 301
+/versions/latest/sdk/video-thumbnails.md /versions/v58.0.0/sdk/video-thumbnails.md 301
 /versions/latest/sdk/app-loading /versions/latest/sdk/splash-screen 301
 /versions/latest/sdk/app-loading/ /versions/latest/sdk/splash-screen 301
 /versions/latest/sdk/app-auth /guides/authentication 301
@@ -741,6 +744,9 @@
 /eas-update/continuous-deployment /eas/workflows/examples/introduction 301
 /eas-update/continuous-deployment/ /eas/workflows/examples/introduction 301
 /eas-update/continuous-deployment.md /eas/workflows/examples/introduction.md 301
+/guides/using-testerarmy /guides/using-e2e 301
+/guides/using-testerarmy/ /guides/using-e2e 301
+/guides/using-testerarmy.md /guides/using-e2e.md 301
 
 # After renaming EAS Simulator to Expo Simulators
 /preview/eas-simulator/introduction /eas/simulators/introduction 301
@@ -1021,6 +1027,9 @@
 # Agent skill files keep their own .md paths, so this rule must come before the /*.md rewrite
 /.well-known/agent-skills/* /.well-known/agent-skills/:splat 200
 
+# expo.dev owns pricing, so this rule must come before the /*.md rewrite
+/pricing.md https://expo.dev/pricing.md 301
+
 # Serve markdown at the sibling /<slug>.md path that AI agents typically request,
 # rewriting to the canonical /<slug>/index.md the build script writes.
 # The first two rules are pass-throughs that preserve canonical URLs (root /index.md
@@ -1041,16 +1050,18 @@
 /llms-sdk-v55.0.0.txt /llms.txt 301
 /llms-sdk-v56.0.0.txt /llms.txt 301
 # Agent discovery paths probed by AI-readiness checkers
-/api /versions/latest 301
-/api/ /versions/latest 301
-/developers / 301
-/developers/ / 301
+/api https://api.expo.dev/v2/sdks/58.0.0/native-modules 302
+/api/ https://api.expo.dev/v2/sdks/58.0.0/native-modules 302
+/developers /accounts/programmatic-access/ 301
+/developers/ /accounts/programmatic-access/ 301
 /contact https://expo.dev/contact 301
 /contact/ https://expo.dev/contact 301
 /privacy https://expo.dev/privacy 301
 /privacy/ https://expo.dev/privacy 301
 /about https://expo.dev/about 301
 /about/ https://expo.dev/about 301
+/pricing https://expo.dev/pricing 301
+/pricing/ https://expo.dev/pricing 301
 
 # ARD reads the catalog at ard.json; MCP Server Card discovery reads it at ai-catalog.json
 /.well-known/ard.json /.well-known/ai-catalog.json 200

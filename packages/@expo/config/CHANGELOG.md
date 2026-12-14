@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Prevent prototype pollution for config modifications. ([#52602](https://github.com/expo/expo/pull/52602) by [@kitten](https://github.com/kitten))
+- [Internal] Drop and replace `deepmerge` dependency. ([#52602](https://github.com/expo/expo/pull/52602) by [@kitten](https://github.com/kitten))
+- Avoid duplicate entries in `updates` arrays, such as `updates.assetPatternsToBeBundled`, when `modifyConfigAsync` merges modifications. ([#50575](https://github.com/expo/expo/pull/50575) by [@douglowder](https://github.com/douglowder))
+- Replace glob with a native project file crawler. ([#52781](https://github.com/expo/expo/pull/52781) by [@kitten](https://github.com/kitten))
+- Remove the already deprecated EXPO_USE_METRO_WORKSPACE_ROOT environment variable. ([#52932](https://github.com/expo/expo/pull/52932) by [@kitten](https://github.com/kitten))
+- Drop the getenv dependency. ([#52932](https://github.com/expo/expo/pull/52932) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#52102](https://github.com/expo/expo/pull/52102), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52788](https://github.com/expo/expo/pull/52788), [#54179](https://github.com/expo/expo/pull/54179), [#52831](https://github.com/expo/expo/pull/52831), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/require-utils@59.0.0
+  - @expo/config-types@59.0.0
+  - @expo/platforms@59.0.0
+  - @expo/json-file@11.3.0
+
 ## 58.0.8
 
 ### Patch Changes

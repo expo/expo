@@ -11,14 +11,14 @@ import {
   type NavigatorScreenParams,
 } from '@react-navigation/native';
 import { act, fireEvent, render } from '@testing-library/react-native';
-import AppMetrics from 'expo-app-metrics';
 import { createRef } from 'react';
 import { Pressable, Text } from 'react-native';
 
+import AppMetrics from '../../../app-metrics';
 import { ObserveNavigationContainer } from '../ObserveNavigationContainer';
 import { useObserveForReactNavigation } from '../useObserveForReactNavigation';
 
-jest.mock('expo-app-metrics', () => {
+jest.mock('../../../app-metrics', () => {
   const mainSession = {
     id: 'session-1',
     type: 'main',
@@ -243,6 +243,29 @@ describe('react-navigation integration (real navigation tree)', () => {
       expect(metric.name).toBe('warm_ttr');
       expect(metric.routeName).toBe('/Home');
       expect(metric.params).toEqual({ isAppLaunch: false, routeParams: { from: 'launch' } });
+    });
+
+    it('does not report a change of route names as a navigation action', async () => {
+      const { ref, rerender } = await app();
+      const actions: string[] = [];
+      ref.current!.addListener('__unsafe_action__', (e) => actions.push(e.data.action.type));
+
+      await act(async () => {
+        await rerender(
+          <ObserveNavigationContainer ref={ref as never} linking={linking}>
+            <Stack.Navigator>
+              <Stack.Screen name="Home" component={HomeScreen} />
+              <Stack.Screen name="Details" component={DetailsScreen} />
+              <Stack.Screen name="Tabs" component={FeedScreen} />
+            </Stack.Navigator>
+          </ObserveNavigationContainer>
+        );
+        await flushAsync();
+      });
+      await navigate(ref, 'Details', { id: 'abc' });
+
+      expect(ref.current!.getRootState().routeNames).toContain('Tabs');
+      expect(actions).toEqual(['NAVIGATE']);
     });
   });
 

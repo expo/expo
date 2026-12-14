@@ -1,7 +1,9 @@
 import type {
+  ExportedAccess,
   ExportedEnum,
   ExportedEvent,
   ExportedFunction,
+  ExportedJSClass,
   ExportedModule,
   ExportedParameter,
   ExportedProperty,
@@ -9,6 +11,7 @@ import type {
   ExportedSharedObject,
   ExportedSurface,
   ExportedUnion,
+  ExportedView,
 } from 'expo-modules-macros';
 
 import { isIdentifier, memberName, parameterName, stripBackticks } from './identifiers';
@@ -28,6 +31,17 @@ export type RenderWarning = {
   message: string;
 };
 
+/** The `package.json` of the scanned package. */
+export type PackageManifest = {
+  /** Absolute path of the file. */
+  path: string;
+  /**
+   * The `name` field: the key of the package in `expo.packages`. `null` when the file or the field
+   * is missing.
+   */
+  name: string | null;
+};
+
 export type RenderedSurface = {
   /** The declaration file contents, or `null` when the surface exports nothing. */
   source: string | null;
@@ -39,10 +53,11 @@ export type RenderedSurface = {
 };
 
 export type RenderedDeclaration = {
-  kind: 'enum' | 'record' | 'union' | 'shared object' | 'module';
+  kind: 'enum' | 'record' | 'union' | 'shared object' | 'class' | 'module' | 'view';
   /**
-   * The TypeScript name: the JS name for modules and shared objects, the native name without the
-   * types it is nested in otherwise.
+   * The TypeScript name: the JS name for modules, shared objects, classes and views, the native
+   * name without the types it is nested in otherwise. A view also declares `<name>Props` and
+   * `<name>Ref`.
    */
   name: string;
   /** The name of the declaration in the native source. */
@@ -54,9 +69,11 @@ export type RenderedDeclaration = {
 export type DeclarationCounts = {
   modules: number;
   sharedObjects: number;
+  classes: number;
   records: number;
   enums: number;
   unions: number;
+  views: number;
 };
 
 type ContextFactory = (file: string, location: string) => RenderContext;
@@ -87,8 +104,9 @@ class MemberNames {
   }
 }
 
-function memberTakenWarning(name: string): string {
-  return `another member already uses the JS name '${name}', so this one was skipped`;
+/** The warning for a member whose key is taken. `label` names the key, such as `JS name 'value'`. */
+function memberTakenWarning(label: string): string {
+  return `another member already uses the ${label}, so this one was skipped`;
 }
 
 /**
@@ -143,44 +161,113 @@ const SHARED_OBJECT_BASE = { name: 'SharedObject', from: EXPO_PACKAGE };
 const BASE_CLASS_NAMES = new Set([NATIVE_MODULE_BASE.name, SHARED_OBJECT_BASE.name]);
 
 /**
- * Renders a scanned surface as one TypeScript declaration file: enums first, then records, unions,
- * shared objects, and modules, so every declaration precedes the ones that reference it. References to
- * types the `expo` package provides become type-only imports.
+ * The types of the `ref` prop and of the component of a view. `React` is the global namespace of
+ * `@types/react`, so the file doesn't import it, like the hand-written type files of Expo packages.
  */
-export function renderSurface(scanned: ExportedSurface): RenderedSurface {
+const REF_TYPE = 'React.Ref';
+const COMPONENT_TYPE = 'React.ComponentType';
+
+/** The props that every view accepts, such as `style`, which the props of a view extend. */
+const VIEW_PROPS_BASE = { name: 'ViewProps', from: 'react-native' };
+
+/**
+ * The type of the instance that the ref of a view gets. The `@JS` members of the view are in its
+ * prototype chain, so the ref type of a view extends it.
+ */
+const HOST_INSTANCE = { name: 'HostInstance', from: 'react-native' };
+
+/** The event that the handler of a view event gets, with the payload in `nativeEvent`. */
+const NATIVE_SYNTHETIC_EVENT = { name: 'NativeSyntheticEvent', from: 'react-native' };
+
+/** The name of the type of the object that `requireNative` returns for the package. */
+const PACKAGE_TYPE_NAME = 'NativePackage';
+
+/**
+ * The function that returns the native package, which is the default export of the file. It returns
+ * `null` on the platforms where the package has no native package, so importing the file doesn't
+ * throw there.
+ */
+const REQUIRE_OPTIONAL_NATIVE = { name: 'requireOptionalNative', from: EXPO_PACKAGE };
+
+/** The types that the declarations of views import, so a scanned declaration can't take their names. */
+const VIEW_IMPORTS = [VIEW_PROPS_BASE, HOST_INSTANCE, NATIVE_SYNTHETIC_EVENT];
+
+/**
+ * Renders a scanned surface as one TypeScript file: enums first, then records, unions, shared
+ * objects, `@JSClass` classes, modules, and views, so every declaration precedes the ones that
+ * reference it. References to types the `expo` and `react-native` packages provide become type-only
+ * imports. The file ends with the type of the native package and, when `manifest` has a name, the
+ * default export of the package from `requireOptionalNative`.
+ */
+export function renderSurface(
+  scanned: ExportedSurface,
+  manifest: PackageManifest
+): RenderedSurface {
   const surface = withoutBackticks(scanned);
   const warnings: RenderWarning[] = [];
 
-  // A declaration whose TS name is not an identifier, names a base class this file imports, or
-  // repeats one already declared in this file, cannot be emitted; it is reported and left out, so
+  // A declaration whose TS name is not an identifier, names a type this file imports, or repeats
+  // one already declared in this file, cannot be emitted; it is reported and left out, so
   // references to it resolve as unknown rather than to an invalid or ambiguous declaration.
   const declaredNames = new Set<string>();
+  const viewImportNames = new Map(
+    surface.views.length > 0 ? VIEW_IMPORTS.map((type) => [type.name, type.from]) : []
+  );
+  const nameProblem = (name: string): string | null => {
+    if (!isIdentifier(name)) {
+      return `'${name}' is not a valid TypeScript identifier, so its declaration was skipped`;
+    }
+    if (BASE_CLASS_NAMES.has(name)) {
+      return (
+        `the TypeScript name '${name}' belongs to the base class imported from '${EXPO_PACKAGE}', ` +
+        'so this declaration was skipped'
+      );
+    }
+    if (name === REQUIRE_OPTIONAL_NATIVE.name) {
+      return (
+        `the TypeScript name '${name}' belongs to the function imported from '${EXPO_PACKAGE}', ` +
+        'so this declaration was skipped'
+      );
+    }
+    const importedFrom = viewImportNames.get(name);
+    if (importedFrom) {
+      return (
+        `the TypeScript name '${name}' belongs to a type imported from '${importedFrom}', ` +
+        'so this declaration was skipped'
+      );
+    }
+    if (declaredNames.has(name)) {
+      return `another declaration already uses the TypeScript name '${name}', so this one was skipped`;
+    }
+    return null;
+  };
   const declarable = <T extends { name: string; file: string }>(
     items: T[],
-    tsName: (item: T) => string
+    tsNames: (item: T) => string[]
   ) =>
     items.filter((item) => {
-      const name = tsName(item);
-      const problem = !isIdentifier(name)
-        ? `'${name}' is not a valid TypeScript identifier, so its declaration was skipped`
-        : BASE_CLASS_NAMES.has(name)
-          ? `the TypeScript name '${name}' belongs to the base class imported from '${EXPO_PACKAGE}', ` +
-            'so this declaration was skipped'
-          : declaredNames.has(name)
-            ? `another declaration already uses the TypeScript name '${name}', so this one was skipped`
-            : null;
+      const names = tsNames(item);
+      const problem = names.map(nameProblem).find((message) => message !== null);
       if (problem) {
         warnings.push({ kind: 'skipped', file: item.file, location: item.name, message: problem });
         return false;
       }
-      declaredNames.add(name);
+      for (const name of names) {
+        declaredNames.add(name);
+      }
       return true;
     });
-  const enums = declarable(surface.enums, (enumeration) => typeName(enumeration.name));
-  const records = declarable(surface.records, (record) => typeName(record.name));
-  const unions = declarable(surface.unions, (union) => typeName(union.name));
-  const sharedObjects = declarable(surface.sharedObjects, (sharedObject) => sharedObject.jsName);
-  const modules = declarable(surface.modules, (module) => module.jsName);
+  const enums = declarable(surface.enums, (enumeration) => [typeName(enumeration.name)]);
+  const records = declarable(surface.records, (record) => [typeName(record.name)]);
+  const unions = declarable(surface.unions, (union) => [typeName(union.name)]);
+  const sharedObjects = declarable(surface.sharedObjects, (sharedObject) => [sharedObject.jsName]);
+  const classes = declarable(surface.classes, (jsClass) => [jsClass.jsName]);
+  const modules = declarable(surface.modules, (module) => [module.jsName]);
+  const views = declarable(surface.views, (view) => [
+    view.jsName,
+    viewRefName(view),
+    viewPropsName(view),
+  ]);
 
   // Qualified Swift type name -> the TS name it is declared under in this file. The scanner reports
   // a resolved ref under the qualified name of its declaration.
@@ -197,6 +284,9 @@ export function renderSurface(scanned: ExportedSurface): RenderedSurface {
   for (const sharedObject of sharedObjects) {
     refs.set(sharedObject.name, sharedObject.jsName);
   }
+  for (const jsClass of classes) {
+    refs.set(jsClass.name, jsClass.jsName);
+  }
   for (const module of modules) {
     refs.set(module.name, module.jsName);
   }
@@ -208,6 +298,8 @@ export function renderSurface(scanned: ExportedSurface): RenderedSurface {
     names.add(name);
     imports.set(from, names);
   };
+  // Module specifier -> value names to import from it.
+  const valueImports = new Map<string, Set<string>>();
   const resolveRef = (name: string): string | undefined => {
     const local = refs.get(name);
     if (local) {
@@ -250,14 +342,18 @@ export function renderSurface(scanned: ExportedSurface): RenderedSurface {
     ...sharedObjects.flatMap((sharedObject) =>
       renderSharedObject(sharedObject, makeContext, claimTypeName)
     ),
+    ...classes.map((jsClass) => renderJSClass(jsClass, makeContext)),
     ...modules.flatMap((module) => renderModule(module, makeContext, claimTypeName)),
+    ...views.flatMap((view) => renderView(view, makeContext, addImport)),
   ];
   const counts: DeclarationCounts = {
     modules: modules.length,
     sharedObjects: sharedObjects.length,
+    classes: classes.length,
     records: records.length,
     enums: enums.length,
     unions: unions.length,
+    views: views.length,
   };
   const rendered: RenderedDeclaration[] = [
     ...enums.map((e) => ({
@@ -284,18 +380,66 @@ export function renderSurface(scanned: ExportedSurface): RenderedSurface {
       nativeName: so.name,
       file: so.file,
     })),
+    ...classes.map((c) => ({
+      kind: 'class' as const,
+      name: c.jsName,
+      nativeName: c.name,
+      file: c.file,
+    })),
     ...modules.map((m) => ({
       kind: 'module' as const,
       name: m.jsName,
       nativeName: m.name,
       file: m.file,
     })),
+    ...views.map((v) => ({
+      kind: 'view' as const,
+      name: v.jsName,
+      nativeName: v.name,
+      file: v.file,
+    })),
   ];
+  const packageType = renderPackage(modules, sharedObjects, views);
+  if (packageType && claimTypeName(PACKAGE_TYPE_NAME)) {
+    declarations.push(packageType);
+    if (manifest.name) {
+      valueImports.set(REQUIRE_OPTIONAL_NATIVE.from, new Set([REQUIRE_OPTIONAL_NATIVE.name]));
+      declarations.push(
+        `export default ${REQUIRE_OPTIONAL_NATIVE.name}<${PACKAGE_TYPE_NAME}>(${stringLiteral(manifest.name)});\n`
+      );
+    } else {
+      warnings.push({
+        kind: 'skipped',
+        file: manifest.path,
+        location: 'name',
+        message:
+          'the package has no name, so the file does not export its native package. Add the npm ' +
+          'name of the package',
+      });
+    }
+  } else if (packageType) {
+    const owner = rendered.find((declaration) => declaration.name === PACKAGE_TYPE_NAME);
+    warnings.push({
+      kind: 'skipped',
+      file: owner?.file ?? '',
+      location: PACKAGE_TYPE_NAME,
+      message: `another declaration already uses the TypeScript name '${PACKAGE_TYPE_NAME}', so the package type was skipped`,
+    });
+  }
   if (declarations.length === 0) {
     return { source: null, warnings, counts, declarations: rendered };
   }
-  const importBlock = [...imports.entries()]
-    .map(([from, names]) => `import type { ${[...names].sort().join(', ')} } from '${from}';\n`)
+  const importBlock = [...new Set([...imports.keys(), ...valueImports.keys()])]
+    .sort((a, b) => a.localeCompare(b))
+    .map((from) => {
+      const values = [...(valueImports.get(from) ?? [])].sort();
+      const types = [...(imports.get(from) ?? [])].sort();
+      if (values.length === 0) {
+        return `import type { ${types.join(', ')} } from '${from}';\n`;
+      }
+      const names = [...values, ...types.map((name) => `type ${name}`)];
+      return `import { ${names.join(', ')} } from '${from}';\n`;
+    })
     .join('');
   const sections = importBlock ? [HEADER, importBlock, ...declarations] : [HEADER, ...declarations];
   return { source: sections.join('\n'), warnings, counts, declarations: rendered };
@@ -428,7 +572,7 @@ function renderRecord(record: ExportedRecord, makeContext: ContextFactory): stri
   for (const property of record.properties) {
     const ctx = makeContext(record.file, `${record.name}.${property.name}`);
     if (!names.claimProperty(property.name)) {
-      ctx.warn('skipped', memberTakenWarning(property.name));
+      ctx.warn('skipped', memberTakenWarning(`JS name '${property.name}'`));
       continue;
     }
     const type = renderType(property.type, ctx);
@@ -443,35 +587,7 @@ function renderSharedObject(
   makeContext: ContextFactory,
   claimTypeName: (name: string) => boolean
 ): string[] {
-  const members: string[] = [];
-  const names = new MemberNames();
-  if (sharedObject.initializer) {
-    const parameters = renderParameters(
-      sharedObject.initializer.parameters,
-      sharedObject.file,
-      `${sharedObject.name}.init`,
-      makeContext
-    );
-    members.push(`constructor(${parameters});`);
-  } else {
-    // Without a `@JS init`, JS cannot construct the object; only native code hands out instances. A
-    // private constructor tells TypeScript the same, instead of the implied public no-argument one.
-    members.push('private constructor();');
-  }
-  for (const property of sharedObject.properties) {
-    const rendered = renderProperty(property, sharedObject, makeContext, names, {
-      includeStatic: true,
-    });
-    if (rendered) {
-      members.push(rendered);
-    }
-  }
-  for (const fn of sharedObject.functions) {
-    const rendered = renderFunction(fn, sharedObject, makeContext, names, { includeStatic: true });
-    if (rendered) {
-      members.push(rendered);
-    }
-  }
+  const members = renderClassMembers(sharedObject, makeContext);
   const events = renderEvents(sharedObject, sharedObject.jsName, makeContext, claimTypeName);
   const base = `${SHARED_OBJECT_BASE.name}${events.typeArgument}`;
   const declaration = block(
@@ -480,6 +596,52 @@ function renderSharedObject(
     '}'
   );
   return events.declaration ? [events.declaration, declaration] : [declaration];
+}
+
+/**
+ * A `@JSClass` class has the members of a shared object, but no events and no base class. The
+ * members that it inherits from a `@JSClass` superclass are among its own, as for a shared object.
+ */
+function renderJSClass(jsClass: ExportedJSClass, makeContext: ContextFactory): string {
+  return block(
+    `export declare class ${jsClass.jsName} {`,
+    renderClassMembers(jsClass, makeContext),
+    '}'
+  );
+}
+
+/** The constructor, properties, and functions of a shared object or `@JSClass` class. */
+function renderClassMembers(jsClass: ExportedJSClass, makeContext: ContextFactory): string[] {
+  const members: string[] = [];
+  const names = new MemberNames();
+  if (jsClass.initializer) {
+    const parameters = renderParameters(
+      jsClass.initializer.parameters,
+      jsClass.file,
+      `${jsClass.name}.init`,
+      makeContext
+    );
+    members.push(`constructor(${parameters});`);
+  } else {
+    // Without a `@JS init`, JS cannot construct the object. A private constructor tells TypeScript
+    // the same, instead of the implied public no-argument one.
+    members.push('private constructor();');
+  }
+  for (const property of jsClass.properties) {
+    const rendered = renderProperty(property, jsClass, makeContext, names, {
+      includeStatic: true,
+    });
+    if (rendered) {
+      members.push(rendered);
+    }
+  }
+  for (const fn of jsClass.functions) {
+    const rendered = renderFunction(fn, jsClass, makeContext, names, { includeStatic: true });
+    if (rendered) {
+      members.push(rendered);
+    }
+  }
+  return members;
 }
 
 /** The events type (when it got its own declaration) and the class, in that order. */
@@ -507,6 +669,119 @@ function renderModule(
     '}'
   );
   return events.declaration ? [events.declaration, declaration] : [declaration];
+}
+
+/** The name of the type of the ref of a view: `<JsName>Ref`. */
+function viewRefName(view: ExportedView): string {
+  return `${view.jsName}Ref`;
+}
+
+/** The name of the props type of a view: `<JsName>Props`. */
+function viewPropsName(view: ExportedView): string {
+  return `${view.jsName}Props`;
+}
+
+/**
+ * The ref type, the props type, and the component type of a view, in that order. The ref gets the
+ * host instance of the view with the `@JS` properties and functions of the view in its prototype
+ * chain. The props are the props of `ViewProps`, then the value props and the events of the
+ * `@ViewProps` struct, then `ref`. JS can omit every prop, because native code resets a prop that
+ * React leaves out to its default. An event handler gets the payload in the `nativeEvent` of the
+ * event, and an event without a payload gets an empty object. The component type, under the JS
+ * name of the view, is the type of the component that JS reads from the module or package.
+ */
+function renderView(
+  view: ExportedView,
+  makeContext: ContextFactory,
+  addImport: (type: { name: string; from: string }) => void
+): string[] {
+  addImport(HOST_INSTANCE);
+  addImport(VIEW_PROPS_BASE);
+  const refName = viewRefName(view);
+
+  const names = new MemberNames();
+  const refMembers = [
+    ...view.properties.map((property) =>
+      renderProperty(property, view, makeContext, names, { includeStatic: false })
+    ),
+    ...view.functions.map((fn) =>
+      renderFunction(fn, view, makeContext, names, { includeStatic: false })
+    ),
+  ].filter((member): member is string => member !== null);
+  const ref =
+    refMembers.length > 0
+      ? block(`export type ${refName} = ${HOST_INSTANCE.name} & {`, refMembers, '};')
+      : `export type ${refName} = ${HOST_INSTANCE.name};\n`;
+
+  const propNames = new MemberNames();
+  propNames.claimProperty('ref');
+  const props: string[] = [];
+  if (!view.props) {
+    makeContext(view.file, view.name).warn(
+      'unknown',
+      `the scan declares no @ViewProps struct named '${view.propsType}', so every prop of the view ` +
+        'was rendered as unknown'
+    );
+    props.push('[prop: string]: unknown;');
+  }
+  for (const prop of view.props ?? []) {
+    const ctx = makeContext(view.file, `${view.name}.${prop.name}`);
+    if (!propNames.claimProperty(prop.name)) {
+      ctx.warn('skipped', memberTakenWarning(`prop name '${prop.name}'`));
+      continue;
+    }
+    props.push(`${memberName(prop.name)}?: ${renderType(prop.type, ctx)};`);
+  }
+  for (const event of view.events ?? []) {
+    const ctx = makeContext(view.file, `${view.name}.${event.name}`);
+    if (!propNames.claimProperty(event.name)) {
+      ctx.warn('skipped', memberTakenWarning(`prop name '${event.name}'`));
+      continue;
+    }
+    addImport(NATIVE_SYNTHETIC_EVENT);
+    const payload = event.payload ? renderType(event.payload, ctx) : 'Record<string, never>';
+    props.push(
+      `${memberName(event.name)}?: (event: ${NATIVE_SYNTHETIC_EVENT.name}<${payload}>) => void;`
+    );
+  }
+  props.push(`ref?: ${REF_TYPE}<${refName}>;`);
+  const propsName = viewPropsName(view);
+  const propsDeclaration = block(
+    `export type ${propsName} = ${VIEW_PROPS_BASE.name} & {`,
+    props,
+    '};'
+  );
+  const component = `export type ${view.jsName} = ${COMPONENT_TYPE}<${propsName}>;\n`;
+  return [ref, propsDeclaration, component];
+}
+
+/**
+ * The type of the object that `requireNative` returns for the package: its modules, its top-level
+ * shared object classes, and its views, under their JS names. Autolinking registers only the ones
+ * that are `public` or `open`, because the modules provider in the app target references them, and
+ * only top-level shared objects, because `scan-packages` reports no nested ones. `null` when the
+ * package has none.
+ */
+function renderPackage(
+  modules: ExportedModule[],
+  sharedObjects: ExportedSharedObject[],
+  views: ExportedView[]
+): string | null {
+  const members = [
+    ...modules.filter(isPublic).map((module) => `${module.jsName}: ${module.jsName};`),
+    ...sharedObjects
+      .filter((sharedObject) => isPublic(sharedObject) && !sharedObject.name.includes('.'))
+      .map((sharedObject) => `${sharedObject.jsName}: typeof ${sharedObject.jsName};`),
+    ...views.filter(isPublic).map((view) => `${view.jsName}: ${view.jsName};`),
+  ];
+  if (members.length === 0) {
+    return null;
+  }
+  return block(`export type ${PACKAGE_TYPE_NAME} = {`, members, '};');
+}
+
+function isPublic({ accessLevel }: ExportedAccess): boolean {
+  return accessLevel === 'public' || accessLevel === 'open';
 }
 
 type Owner = { name: string; file: string };
@@ -575,8 +850,12 @@ function renderProperty(
   { includeStatic }: MemberOptions
 ): string | null {
   const ctx = makeContext(owner.file, `${owner.name}.${property.name}`);
-  if (!names.claimProperty(memberKey(property.jsName, includeStatic && property.static))) {
-    ctx.warn('skipped', memberTakenWarning(property.jsName));
+  const name = memberKeyName(property, ctx);
+  if (name === null) {
+    return null;
+  }
+  if (!names.claimProperty(memberKey(name.key, includeStatic && property.static))) {
+    ctx.warn('skipped', memberTakenWarning(name.label));
     return null;
   }
   let type: string;
@@ -587,7 +866,7 @@ function renderProperty(
     type = 'unknown';
   }
   const modifiers = `${includeStatic && property.static ? 'static ' : ''}${property.readonly ? 'readonly ' : ''}`;
-  return `${modifiers}${memberName(property.jsName)}: ${type};`;
+  return `${modifiers}${name.declared}: ${type};`;
 }
 
 /** Renders one function, or `null` when a property already owns its name in the body. */
@@ -599,13 +878,90 @@ function renderFunction(
   { includeStatic }: MemberOptions
 ): string | null {
   const location = `${owner.name}.${fn.name}`;
-  if (!names.claimFunction(memberKey(fn.jsName, includeStatic && fn.static))) {
-    makeContext(owner.file, location).warn('skipped', memberTakenWarning(fn.jsName));
+  const name = memberKeyName(fn, makeContext(owner.file, location));
+  if (name === null) {
+    return null;
+  }
+  if (!names.claimFunction(memberKey(name.key, includeStatic && fn.static))) {
+    makeContext(owner.file, location).warn('skipped', memberTakenWarning(name.label));
     return null;
   }
   const parameters = renderParameters(fn.parameters, owner.file, location, makeContext);
-  const returns = renderReturnType(fn.returns, fn.async, makeContext(owner.file, `${location}()`));
-  return `${includeStatic && fn.static ? 'static ' : ''}${memberName(fn.jsName)}(${parameters}): ${returns};`;
+  const returns =
+    iteratorReturnType(fn) ??
+    renderReturnType(fn.returns, fn.async, makeContext(owner.file, `${location}()`));
+  return `${includeStatic && fn.static ? 'static ' : ''}${name.declared}(${parameters}): ${returns};`;
+}
+
+/**
+ * The JavaScript value types that a native function returns unconverted. `renderType` can't resolve
+ * them, so they render as `unknown`.
+ */
+const JAVASCRIPT_VALUE_TYPES = new Set(['JavaScriptValue', 'JavaScriptObject']);
+
+/**
+ * The return type of a synchronous `[Symbol.iterator]` or `[Symbol.asyncIterator]` method that
+ * returns a JavaScript value: `Iterator<unknown>` or `AsyncIterator<unknown>`, so that TypeScript
+ * accepts the class in `for...of`, spread and `for await...of`. The element type isn't known. `null`
+ * for any other function.
+ */
+function iteratorReturnType(fn: ExportedFunction): string | null {
+  if (
+    fn.symbol?.kind !== 'wellKnown' ||
+    fn.async ||
+    fn.returns?.kind !== 'ref' ||
+    !JAVASCRIPT_VALUE_TYPES.has(fn.returns.name)
+  ) {
+    return null;
+  }
+  switch (fn.symbol.name) {
+    case 'iterator':
+      return 'Iterator<unknown>';
+    case 'asyncIterator':
+      return 'AsyncIterator<unknown>';
+    default:
+      return null;
+  }
+}
+
+/** How a function or property is declared, and the key it claims in its body. */
+type MemberKeyName = {
+  /** The member name as declared: the JS name, or a computed name such as `[Symbol.iterator]`. */
+  declared: string;
+  /** The key the member claims, which a JS name and a symbol never share. */
+  key: string;
+  /** How a warning names the key. */
+  label: string;
+};
+
+/**
+ * The declared name and the key of a function or property: its JS name, or for a member bound
+ * under a well-known symbol, the computed name `[Symbol.iterator]`. `null` for a member bound under
+ * a registered symbol, which TypeScript can't declare in a class: a computed member name needs a
+ * `unique symbol` type, and `Symbol.for()` returns `symbol`.
+ */
+function memberKeyName(
+  member: ExportedFunction | ExportedProperty,
+  ctx: RenderContext
+): MemberKeyName | null {
+  const { jsName, symbol } = member;
+  if (jsName !== undefined) {
+    return { declared: memberName(jsName), key: `name ${jsName}`, label: `JS name '${jsName}'` };
+  }
+  if (symbol?.kind === 'wellKnown') {
+    const expression = `Symbol.${symbol.name}`;
+    return {
+      declared: `[${expression}]`,
+      key: `symbol ${expression}`,
+      label: `symbol '${expression}'`,
+    };
+  }
+  const expression = symbol ? `Symbol.for(${JSON.stringify(symbol.name)})` : 'an unknown key';
+  ctx.warn(
+    'skipped',
+    `TypeScript can't declare a class member under '${expression}', so this one was skipped`
+  );
+  return null;
 }
 
 function renderParameters(
@@ -664,18 +1020,30 @@ function withoutBackticks(surface: ExportedSurface): ExportedSurface {
   const fn = (f: ExportedFunction): ExportedFunction => ({
     ...f,
     name: stripBackticks(f.name),
-    jsName: stripBackticks(f.jsName),
+    jsName: f.jsName && stripBackticks(f.jsName),
     parameters: f.parameters.map(parameter),
   });
   const property = (p: ExportedProperty): ExportedProperty => ({
     ...p,
     name: stripBackticks(p.name),
-    jsName: stripBackticks(p.jsName),
+    jsName: p.jsName && stripBackticks(p.jsName),
   });
   const event = (e: ExportedEvent): ExportedEvent => ({
     ...e,
     name: stripBackticks(e.name),
     jsName: stripBackticks(e.jsName),
+  });
+  const jsClass = (c: ExportedJSClass): ExportedJSClass => ({
+    ...c,
+    name: stripBackticks(c.name),
+    jsName: stripBackticks(c.jsName),
+    initializer: c.initializer && {
+      ...c.initializer,
+      parameters: c.initializer.parameters.map(parameter),
+    },
+    functions: c.functions.map(fn),
+    properties: c.properties.map(property),
+    events: c.events.map(event),
   });
   return {
     ...surface,
@@ -694,18 +1062,8 @@ function withoutBackticks(surface: ExportedSurface): ExportedSurface {
       name: stripBackticks(u.name),
       members: u.members.map((m) => ({ ...m, name: stripBackticks(m.name) })),
     })),
-    sharedObjects: surface.sharedObjects.map((so) => ({
-      ...so,
-      name: stripBackticks(so.name),
-      jsName: stripBackticks(so.jsName),
-      initializer: so.initializer && {
-        ...so.initializer,
-        parameters: so.initializer.parameters.map(parameter),
-      },
-      functions: so.functions.map(fn),
-      properties: so.properties.map(property),
-      events: so.events.map(event),
-    })),
+    sharedObjects: surface.sharedObjects.map(jsClass),
+    classes: surface.classes.map(jsClass),
     modules: surface.modules.map((m) => ({
       ...m,
       name: stripBackticks(m.name),
@@ -713,6 +1071,15 @@ function withoutBackticks(surface: ExportedSurface): ExportedSurface {
       functions: m.functions.map(fn),
       properties: m.properties.map(property),
       events: m.events.map(event),
+    })),
+    views: surface.views.map((v) => ({
+      ...v,
+      name: stripBackticks(v.name),
+      jsName: stripBackticks(v.jsName),
+      props: v.props?.map((p) => ({ ...p, name: stripBackticks(p.name) })),
+      events: v.events?.map((e) => ({ ...e, name: stripBackticks(e.name) })),
+      functions: v.functions.map(fn),
+      properties: v.properties.map(property),
     })),
   };
 }

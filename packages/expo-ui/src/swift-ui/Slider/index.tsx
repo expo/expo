@@ -1,9 +1,9 @@
-import { requireNativeView } from 'expo';
 import { useRef } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { Slot } from '../SlotView';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface SliderProps extends CommonViewModifierProps {
   /**
@@ -64,10 +64,7 @@ type NativeSliderProps = Omit<
   children?: React.ReactNode;
 };
 
-const SliderNativeView: React.ComponentType<NativeSliderProps> = requireNativeView(
-  'ExpoUI',
-  'SliderView'
-);
+const SliderNativeView = requireExpoUIView<NativeSliderProps>('SliderView');
 
 function transformSliderProps(
   props: SliderProps,
@@ -82,7 +79,7 @@ function transformSliderProps(
     ...restProps
   } = props;
   return {
-    ...restProps,
+    ...withModifiers(restProps),
     mostRecentEventCount: eventCount.current,
     onValueChanged: ({ nativeEvent: { value, eventCount: nativeEventCount } }) => {
       eventCount.current = nativeEventCount;

@@ -3,27 +3,43 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class PickerProps: UIBaseViewProps {
-  @Field var label: String?
-  @Field var systemImage: String?
-  @Field var selection: Either<String, Double>?
-  var onSelectionChange = EventDispatcher()
+@Union
+internal enum PickerSelection: Equatable {
+  case string(String)
+  case number(Double)
+
+  var hashableValue: AnyHashable {
+    switch self {
+    case .string(let value):
+      return value
+    case .number(let value):
+      return value
+    }
+  }
 }
 
-internal struct PickerView: ExpoSwiftUI.View {
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct PickerProps {
+  var label: String?
+  var systemImage: String?
+  var selection: PickerSelection?
+  var onSelectionChange: (PickerSelectionChangeEvent) -> Void
+}
+
+@Record
+struct PickerSelectionChangeEvent {
+  var selection: PickerSelection?
+}
+
+@ExpoView<PickerProps>
+public struct PickerView: View {
   @State var selection: AnyHashable?
   @State private var previousSelection: AnyHashable?
-  @ObservedObject var props: PickerProps
-  
-  init(props: PickerProps) {
-    self.props = props
-  }
 
   @ViewBuilder
   private func makePicker() -> some View {
-    let content = props.children?.slot("content")
-
-    let labelContent = props.children?.slot("label")
+    let content = children.slot("content")
+    let labelContent = children.slot("label")
 
     if let systemImage = props.systemImage, let label = props.label {
       Picker(label, systemImage: systemImage, selection: $selection) { content }
@@ -34,43 +50,27 @@ internal struct PickerView: ExpoSwiftUI.View {
     }
   }
 
-  var body: some View {
-    let picker = makePicker()
-
-    picker
-    .onChange(of: selection) { newValue in
-      guard let newValue, newValue != previousSelection else { return }
-      previousSelection = newValue
-      let payload: [String: Any]
-      if let stringValue = newValue as? String {
-        payload = ["selection": stringValue]
-      } else if let doubleValue = newValue as? Double {
-        payload = ["selection": doubleValue]
-      } else {
-        return
+  public var body: some View {
+    makePicker()
+      .onChange(of: selection) { newValue in
+        guard let newValue, newValue != previousSelection else { return }
+        previousSelection = newValue
+        if let stringValue = newValue as? String {
+          props.onSelectionChange(PickerSelectionChangeEvent(selection: .string(stringValue)))
+        } else if let doubleValue = newValue as? Double {
+          props.onSelectionChange(PickerSelectionChangeEvent(selection: .number(doubleValue)))
+        }
       }
-      props.onSelectionChange(payload)
-    }
-    .onChange(of: props.selection) { newValue in
-      let newSelection = Self.getHashableFromEither(newValue)
-      previousSelection = newSelection
-      selection = newSelection
-    }
-    .onAppear {
-      let initialSelection = Self.getHashableFromEither(props.selection)
-      previousSelection = initialSelection
-      selection = initialSelection
-    }
-  }
-
-  private static func getHashableFromEither(_ either: Either<String, Double>?) -> AnyHashable? {
-    guard let either else { return nil }
-    if let stringValue: String = either.get() {
-      return stringValue
-    }
-    if let doubleValue: Double = either.get() {
-      return doubleValue
-    }
-    return nil
+      .onChange(of: props.selection) { newValue in
+        let newSelection = newValue?.hashableValue
+        previousSelection = newSelection
+        selection = newSelection
+      }
+      .onAppear {
+        let initialSelection = props.selection?.hashableValue
+        previousSelection = initialSelection
+        selection = initialSelection
+      }
+      .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 }

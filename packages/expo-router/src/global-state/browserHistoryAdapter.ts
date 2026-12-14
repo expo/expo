@@ -3,7 +3,7 @@
 import type {
   BrowserHistoryAdapter,
   BrowserHistoryChange,
-  BrowserHistoryEvent,
+  BrowserHistoryCommand,
 } from './browserHistory.types';
 
 function readChange(): BrowserHistoryChange {
@@ -79,17 +79,48 @@ export function createBrowserHistoryAdapter(): BrowserHistoryAdapter {
 
   // Commands run one after another because `go` is asynchronous.
   let queue = Promise.resolve();
-  const apply = (event: BrowserHistoryEvent) => {
+  let replacementInBatch: { leavesDocument: boolean } | undefined;
+  const apply = (command: BrowserHistoryCommand) => {
+    if (command.op === 'replace-location' && !replacementInBatch) {
+      replacementInBatch = { leavesDocument: false };
+      Promise.resolve().then(() => {
+        replacementInBatch = undefined;
+      });
+    }
+
+    const replacement = replacementInBatch;
     queue = queue.then(() => {
-      switch (event.op) {
+      // Keep the source entry current until the document navigation replaces it. An in-place
+      // update can still attach the router's entry ID during startup.
+      if (replacement?.leavesDocument && (command.op === 'push' || command.op === 'go')) {
+        return;
+      }
+
+      switch (command.op) {
         case 'push':
-          push(event.entryId, event.path);
+          push(command.entryId, command.path);
           return undefined;
         case 'replace':
-          replace(event.entryId, event.path);
+          replace(command.entryId, command.path);
           return undefined;
         case 'go':
-          return go(event.delta);
+          return go(command.delta);
+        case 'replace-location':
+          try {
+            const source = window.location.href.split('#', 1)[0];
+            window.location.replace(command.href);
+            const destination = new URL(command.href, document.baseURI);
+            if (
+              replacement &&
+              (destination.protocol === 'http:' || destination.protocol === 'https:') &&
+              (!destination.href.includes('#') || destination.href.split('#', 1)[0] !== source)
+            ) {
+              replacement.leavesDocument = true;
+            }
+          } catch (error) {
+            console.error(error);
+          }
+          return undefined;
       }
     });
   };

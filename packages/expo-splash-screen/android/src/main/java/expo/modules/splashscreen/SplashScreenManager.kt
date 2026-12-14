@@ -41,6 +41,18 @@ object SplashScreenManager {
       }
     })
 
+    val useSystemExitAnimation =
+      when (mainActivity.getString(R.string.splashscreen_exit_animation)) {
+        "system" -> true
+        "system-on-android-12-13" ->
+          Build.VERSION.SDK_INT in Build.VERSION_CODES.S..Build.VERSION_CODES.TIRAMISU
+        else -> false
+      }
+
+    if (useSystemExitAnimation) {
+      return
+    }
+
     splashScreen.setOnExitAnimationListener { splashScreenViewProvider ->
       val splashScreenView = splashScreenViewProvider.view
       splashScreenView

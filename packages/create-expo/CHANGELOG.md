@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.2.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Preserve empty values, repeated spaces, and XML-forbidden characters in Android template display names. Discard NUL characters while preserving the surrounding text. ([#54140](https://github.com/expo/expo/pull/54140) by [@kitten](https://github.com/kitten))
+- Drop prompt to initialize git inside existing git repository. ([#51680](https://github.com/expo/expo/pull/51680) by [@byCedric](https://github.com/byCedric))
+- Treat non-boolean `CI` values, like `CI=yes`, as false instead of failing. ([#53019](https://github.com/expo/expo/pull/53019) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Replace glob with tinyglobby. ([#52785](https://github.com/expo/expo/pull/52785) by [@kitten](https://github.com/kitten))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Fix the CLI failing to start with `Cannot find module '@expo/env'`. ([#53326](https://github.com/expo/expo/pull/53326) by [@alanjhughes](https://github.com/alanjhughes))
+- Drop Expo SDK version prompt when creating new project. ([#51387](https://github.com/expo/expo/pull/51387) by [@byCedric](https://github.com/byCedric))
+
 ## 5.1.5
 
 ### Patch Changes

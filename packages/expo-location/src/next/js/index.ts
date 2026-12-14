@@ -5,6 +5,7 @@ export {
   useLocationServices,
 } from './locationServices';
 export { PositionWatchHandle, watchPosition } from './PositionWatchHandle';
+export { HeadingWatchHandle, watchHeading } from './HeadingWatchHandle';
 export {
   LocationProvider,
   setLocationProvider,
@@ -22,6 +23,7 @@ export {
   useNotificationPermissions,
 } from './Permissions';
 export { LocationUpdatesHandle, defineLocationTask } from './LocationUpdatesHandle';
+export { GeofencingHandle, defineGeofencingTask } from './GeofencingHandle';
 export {
   ensureBackgroundSessionStarted,
   stopBackgroundSession,

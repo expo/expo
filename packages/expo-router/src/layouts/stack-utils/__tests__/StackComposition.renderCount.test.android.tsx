@@ -106,16 +106,12 @@ describe('Stack composition components render count', () => {
     // Detail screen renders once
     expect(detailRender).toHaveBeenCalledTimes(1);
 
-    // ScreenStackItem calls after push:
-    // [0] index (nav state change), [1] detail (initial), [2] index (rerender), [3] detail (composition)
-    // TODO(@ubax): [2] is an extra ScreenStackItem call for index caused by the centralized
-    // composition registry — detail's registration triggers a navigator-level state update
-    // which re-renders ScreenStackItem for all routes, even though index's merged options are unchanged.
-    // This should not cause performance issues in practice, because the screen content is memoized,
-    // but we can optimize this in the future
-    expect(ScreenStackItem).toHaveBeenCalledTimes(4);
-    // Last call should have detail's composition options
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.title).toBe('Detail');
+    // Detail first renders with its route name, then with its composition title.
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Home',
+      'detail',
+      'Detail',
+    ]);
 
     jest.clearAllMocks();
 
@@ -127,14 +123,9 @@ describe('Stack composition components render count', () => {
     expect(indexRender).not.toHaveBeenCalled();
     expect(detailRender).not.toHaveBeenCalled();
 
-    // ScreenStackItem called for navigation state update, but no composition re-registration
-    // [0] index (nav state update), [1] detail (nav state update)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(2);
-    // Index screen retains its previously merged composition options
-    const homeCall = ScreenStackItem.mock.calls.find(
-      (call) => call[0].headerConfig?.title === 'Home'
-    );
-    expect(homeCall).toBeDefined();
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Home',
+    ]);
   });
 
   it('multiple composition components on same screen do not trigger extra renders', async () => {
@@ -212,12 +203,13 @@ describe('Stack composition components render count', () => {
     expect(screenARender).not.toHaveBeenCalled();
     expect(screenBRender).toHaveBeenCalledTimes(1);
 
-    // TODO(@ubax): Same todo as before - reduce number of renders
-    // ScreenStackItem calls after A -> B:
-    // [0] screen A (nav state), [1] screen B (initial), [2] screen A (rerender), [3] screen B (composition)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(4);
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.title).toBe('Screen B');
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.backTitle).toBe('Back to A');
+    // Screen B first renders with its route name, then with its composition title.
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Screen A',
+      'screen-b',
+      'Screen B',
+    ]);
+    expect(ScreenStackItem.mock.lastCall![0].headerConfig?.backTitle).toBe('Back to A');
 
     // Navigate B -> C
     jest.clearAllMocks();
@@ -229,15 +221,10 @@ describe('Stack composition components render count', () => {
     expect(screenBRender).not.toHaveBeenCalled();
     expect(screenCRender).toHaveBeenCalledTimes(1);
 
-    // ScreenStackItem calls after B -> C:
-    // Screen C has no composition components, so no composition registration call
-    // [0] screen B (nav state), [1] screen C (initial), [2] screen B (rerender)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(3);
-    // Find the screen C call — it should use the default route name as title
-    const screenCCall = ScreenStackItem.mock.calls.find(
-      (call) => call[0].headerConfig?.title === 'screen-c'
-    );
-    expect(screenCCall).toBeDefined();
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Screen B',
+      'screen-c',
+    ]);
   });
 
   it('local state changes do not trigger composition re-registration', async () => {

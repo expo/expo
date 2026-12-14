@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Updated dependencies. ([#52102](https://github.com/expo/expo/pull/52102), [#52688](https://github.com/expo/expo/pull/52688), [#52831](https://github.com/expo/expo/pull/52831), [#52934](https://github.com/expo/expo/pull/52934), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/require-utils@59.0.0
+  - @expo/env@2.7.0
+
 ## 58.0.13
 
 ### Patch Changes

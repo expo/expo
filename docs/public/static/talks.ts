@@ -352,6 +352,12 @@ export const PODCASTS = [
 
 export const LIVE_STREAMS = [
   {
+    title: 'How to build mobile apps with Expo Simulators',
+    event: 'Expo Live Stream',
+    videoId: 'vbdGfqeq0Dc',
+    uploadDate: '2026-11-16',
+  },
+  {
     title: 'Expo SDK 58: iOS 27, iPhone Duo, App Intents & @expo/agent-cli',
     event: 'Expo Live Stream',
     videoId: '45YfqOL56FI',
@@ -546,6 +552,30 @@ export const LIVE_STREAMS = [
 ] as Talk[];
 
 export const YOUTUBE_VIDEOS = [
+  {
+    title: 'The agentic guide to Expo Observe',
+    event: 'Expo Tutorials',
+    videoId: 'HjXhj14U0Iw',
+    uploadDate: '2026-12-10',
+  },
+  {
+    title: "You don't need a laptop to ship anymore",
+    event: 'Expo Tutorials',
+    videoId: 'Hd5Cl1qTGbA',
+    uploadDate: '2026-11-26',
+  },
+  {
+    title: 'TestFlight feedback to open PR: Bug triage on Expo',
+    event: 'Expo Tutorials',
+    videoId: 'tjFAbLKUVKs',
+    uploadDate: '2026-11-17',
+  },
+  {
+    title: 'How to set up agentic workflows in 4 steps',
+    event: 'Expo Tutorials',
+    videoId: 'XAEQcd2a4oo',
+    uploadDate: '2026-11-13',
+  },
   {
     title: 'Apple Developer account: free vs paid explained',
     event: 'Expo Tutorials',

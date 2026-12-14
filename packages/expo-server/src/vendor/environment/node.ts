@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { type CommonEnvironment, createEnvironment } from './common';
@@ -14,6 +15,7 @@ interface NodeEnvParams {
 
 export function createNodeEnv(params: NodeEnvParams): CommonEnvironment {
   assertRuntimeFetchAPISupport();
+  const requireModule = createRequire(path.resolve(params.build, 'package.json'));
 
   async function readText(request: string) {
     const filePath = path.join(params.build, request);
@@ -37,7 +39,7 @@ export function createNodeEnv(params: NodeEnvParams): CommonEnvironment {
     if (!fs.existsSync(filePath)) {
       return null;
     } else if (/\.c?js$/.test(filePath)) {
-      return require(filePath);
+      return requireModule(path.resolve(filePath));
     } else {
       return await import(filePath);
     }

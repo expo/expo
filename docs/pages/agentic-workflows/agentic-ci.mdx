@@ -76,6 +76,10 @@ on:
     types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
     if: ${{ !github.event.pull_request.draft }}
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   fingerprint:
     type: fingerprint
@@ -133,7 +137,7 @@ jobs:
             cat agent-output/device.md
           } > agent-output/prompt.md
 
-          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+          env -u EXPO_TOKEN -u GITHUB_TOKEN \
             timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
           set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"
@@ -183,6 +187,10 @@ on:
     branches: ['main']
     types: ['opened', 'reopened', 'synchronize', 'ready_for_review']
     if: ${{ !github.event.pull_request.draft }}
+
+permissions:
+  account:
+    role: developer
 
 jobs:
   fingerprint:
@@ -242,7 +250,7 @@ jobs:
             cat agent-output/device.md
           } > agent-output/prompt.md
 
-          env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+          env -u EXPO_TOKEN -u GITHUB_TOKEN \
             timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
           set-output verdict "$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || echo 'FAIL: The agent did not write a verdict.')"

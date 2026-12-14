@@ -1,13 +1,13 @@
 import type { ComponentProps, ElementType } from 'react';
 import {
   processColor,
-  unstable_createElement,
   type ColorValue,
   type ImageStyle,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { unstable_createElement } from 'react-native-web';
 
 type Simplify<T> = { [K in keyof T]: T[K] };
 type Merge<A, B> = Simplify<Omit<A, keyof B> & B>;
@@ -21,6 +21,8 @@ type WebComponentProps<T extends ElementType> = Merge<
     testID?: string;
   }
 >;
+
+export type { ViewStyle as WebStyle } from 'react-native-web/dist/exports/View/types.js';
 
 export const createWebComponent =
   <T extends ElementType>(type: T) =>

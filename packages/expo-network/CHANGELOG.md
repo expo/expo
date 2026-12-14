@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Emit a network state event when the OS blocks or unblocks the app's network access (`onBlockedStatusChanged`). On Android 15 and newer, a backgrounded app now receives `isConnected: false` while the OS blocks it and `isConnected: true` when the app returns to the foreground. ([#52815](https://github.com/expo/expo/pull/52815) by [@Subhash-Dhandhukiya](https://github.com/Subhash-Dhandhukiya))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53061](https://github.com/expo/expo/pull/53061) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.4
 
 ### Patch Changes

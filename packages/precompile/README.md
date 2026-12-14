@@ -152,16 +152,14 @@ Each of these has an `spm.config.json` in its package root:
 | `expo-sms` | `ExpoSMS` |
 | `expo-speech` | `ExpoSpeech` |
 | `expo-splash-screen` | `ExpoSplashScreen` |
-| `expo-sqlite` | `ExpoSQLite` |
 | `expo-store-review` | `ExpoStoreReview` |
-| `expo-structured-headers` | `EXStructuredHeaders` |
+| `expo-structured-headers` | `ExpoStructuredHeaders` |
 | `expo-symbols` | `ExpoSymbols` |
 | `expo-system-ui` | `ExpoSystemUI` |
 | `expo-tracking-transparency` | `ExpoTrackingTransparency` |
 | `expo-ui` | `ExpoUI` |
 | `expo-updates-interface` | `EXUpdatesInterface` |
 | `expo-video` | `ExpoVideo` |
-| `expo-video-thumbnails` | `ExpoVideoThumbnails` |
 | `expo-web-browser` | `ExpoWebBrowser` |
 | `expo-widgets` | `ExpoWidgets` |
 | `unimodules-app-loader` | `UMAppLoader` |

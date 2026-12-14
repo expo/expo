@@ -13,6 +13,10 @@ export interface NativeTabsTriggerLabelProps {
   selectedStyle?: StyleProp<NativeTabsLabelStyle>;
   /**
    * If true, the label will be hidden.
+   *
+   * Expo Router uses the hidden label text as the tab's accessibility label unless the trigger sets
+   * `accessibilityLabel`.
+   *
    * @default false
    */
   hidden?: boolean;

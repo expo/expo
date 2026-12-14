@@ -26,7 +26,7 @@ import { getPackageLocalBuildPath, usesPackageLocalBuildPath } from './PackageLo
 import { BuildFlavor } from './Prebuilder.types';
 import { ObjcTarget, SwiftTarget, CppTarget, SPMProduct } from './SPMConfig.types';
 import { derivePackageNameFromUrl } from './SPMGitUrl';
-import { parseLinkedFrameworks } from './SPMIdentifier';
+import { parseLinkedFrameworks, swiftPMPackageName } from './SPMIdentifier';
 import {
   ExternalDependencyConfig,
   PackageSwiftContext,
@@ -1799,7 +1799,7 @@ async function buildPackageSwiftContext(
   // Inject transitive external deps into source target deps so Swift can resolve
   // module imports from the sibling's .swiftinterface files.
   if (transitiveExternalDeps.length > 0) {
-    for (const target of product.targets) {
+    for (const target of checkedInTargets == null ? product.targets : []) {
       if (target.type === 'framework') continue;
       const deps = target.dependencies || [];
       if (deps.some((d) => siblingDeps.includes(d))) {
@@ -1882,7 +1882,7 @@ async function buildPackageSwiftContext(
     : product;
 
   return {
-    packageName: pkg.packageName,
+    packageName: swiftPMPackageName(pkg.packageName),
     packageVersion: pkg.packageVersion,
     packageRootPath: pkg.path,
     platforms: product.platforms,

@@ -9,7 +9,7 @@ import {
 import * as Utilities from '~/common/utilities';
 import { stripVersionFromPath } from '~/common/utilities';
 import { PageApiVersionContextType } from '~/providers/page-api-version';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 import { NavigationRoute, NavigationRouteWithSection } from '~/types/common';
 
 if (import.meta.webpackHot) {
@@ -158,6 +158,19 @@ export const isRouteActive = (
   return linkUrl === stripVersionFromPath(pathname) || linkUrl === stripVersionFromPath(asPath);
 };
 
+export const listsActivePage = (route: NavigationRoute, asPath?: string, pathname?: string) =>
+  (route.children ?? []).some(
+    child => child.type === 'page' && isRouteActive(child, asPath, pathname)
+  );
+
+export const containsActiveRoute = (
+  route: NavigationRoute,
+  asPath?: string,
+  pathname?: string
+): boolean =>
+  listsActivePage(route, asPath, pathname) ||
+  (route.children ?? []).some(child => containsActiveRoute(child, asPath, pathname));
+
 const DOCS_ROOT = 'https://docs.expo.dev';
 
 function getPageUrl(href: string) {
@@ -172,13 +185,13 @@ function collectVisiblePages(nodes: NavigationRoute[] = [], pages: NavigationRou
     if (node.type === 'page' && node.href) {
       pages.push(node);
     }
-    collectVisiblePages(node.children as NavigationRoute[], pages);
+    collectVisiblePages(node.children, pages);
   }
   return pages;
 }
 
 function getAncestorUrl(node: NavigationRoute): string {
-  const pages = collectVisiblePages(node.children as NavigationRoute[]);
+  const pages = collectVisiblePages(node.children);
   const page = pages.find(child => child.isIndex) ?? pages[0];
   return page ? getPageUrl(page.href) : DOCS_ROOT;
 }

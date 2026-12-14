@@ -125,6 +125,55 @@ test('stages and validates every product, dependency, and flavor', () => {
   );
 });
 
+test('stages each SPM dependency variant in its own directory, under the product name', () => {
+  const root = fixture([
+    {
+      name: 'ExpoOne',
+      spmPackages: [{ productName: 'libavif', variants: [{ name: 'core' }] }],
+    },
+  ]);
+  for (const flavor of ['debug', 'release']) {
+    framework(root, 'ExpoOne', flavor);
+    framework(root, 'libavif', flavor);
+  }
+  assert.throws(
+    () => validateRawIosPrebuilds(root),
+    /libavif core debug SPM dependency XCFramework is missing/
+  );
+  for (const flavor of ['debug', 'release']) framework(root, 'libavif-core/libavif', flavor);
+  assert.equal(stageIosPrebuilds(root), true);
+  assert.equal(
+    fs.existsSync(
+      path.join(root, 'prebuilds/spm-deps/libavif-core/release/libavif.xcframework/Info.plist')
+    ),
+    true
+  );
+  fs.rmSync(path.join(root, 'prebuilds/spm-deps/libavif-core/debug'), { recursive: true });
+  assert.throws(
+    () => validatePublishedIosPrebuilds(root),
+    /libavif core debug published SPM dependency XCFramework is missing/
+  );
+});
+
+test('refuses a variant name that is not one directory name before it builds a path from it', () => {
+  for (const name of ['../../escaped', 'core/nested', 'core..v2', '', 'c'.repeat(129)]) {
+    const root = fixture([
+      { name: 'ExpoOne', spmPackages: [{ productName: 'libavif', variants: [{ name }] }] },
+    ]);
+    for (const flavor of ['debug', 'release']) {
+      framework(root, 'ExpoOne', flavor);
+      framework(root, 'libavif', flavor);
+    }
+    const refusesName = (error) =>
+      error.message.includes(
+        `libavif SPM dependency declares the variant name ${JSON.stringify(name)}`
+      );
+    assert.throws(() => validateRawIosPrebuilds(root), refusesName);
+    assert.throws(() => stageIosPrebuilds(root), refusesName);
+    assert.equal(fs.existsSync(path.join(root, 'prebuilds')), false);
+  }
+});
+
 test('raw validation rejects an incomplete or missing headers XCFramework', () => {
   const root = flaggedFixture();
   const headers = path.join(

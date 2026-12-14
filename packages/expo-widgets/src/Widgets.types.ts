@@ -34,6 +34,7 @@ export type ActivityFamily = 'small' | 'medium';
  * - `systemMedium` - Medium widget (4x2 grid).
  * - `systemLarge` - Large widget (4x4 grid).
  * - `systemExtraLarge` - Extra large widget (iPad only, 6x4 grid).
+ * - `systemExtraLargePortrait` - Extra large portrait widget (iOS 27+).
  * - `accessoryCircular` - Circular accessory widget for the Lock Screen.
  * - `accessoryRectangular` - Rectangular accessory widget for the Lock Screen.
  * - `accessoryInline` - Inline accessory widget for the Lock Screen.
@@ -44,14 +45,14 @@ export type WidgetFamily =
   | 'systemMedium'
   | 'systemLarge'
   | 'systemExtraLarge'
+  | 'systemExtraLargePortrait'
   | 'accessoryCircular'
   | 'accessoryRectangular'
   | 'accessoryInline';
 
 export type WidgetEnvironment<T extends object | undefined = undefined> = {
   /**
-   * The date of this timeline entry.
-   * @platform iOS
+   * The date when the widget was rendered.
    */
   date?: Date;
   /**
@@ -59,6 +60,14 @@ export type WidgetEnvironment<T extends object | undefined = undefined> = {
    * @platform iOS
    */
   widgetFamily?: WidgetFamily;
+  /**
+   * The size of the widget in density-independent pixels (dp).
+   * @platform android
+   */
+  widgetSize?: {
+    width: number;
+    height: number;
+  };
   /**
    * The color scheme of the widget's environment.
    */
@@ -354,6 +363,21 @@ export type PushTokenEvent = {
 };
 
 /**
+ * Event emitted when the state of a Live Activity changes.
+ * @platform ios
+ */
+export type LiveActivityStateEvent = {
+  /**
+   * The ID of the Live Activity.
+   */
+  activityId: string;
+  /**
+   * The new state of the Live Activity.
+   */
+  state: LiveActivityState;
+};
+
+/**
  * Event emitted when a push-to-start token is received.
  * @platform ios
  */
@@ -400,6 +424,12 @@ export type ExpoWidgetsEvents = {
    * @platform ios
    */
   onExpoWidgetsPushToStartTokenReceived: (event: PushToStartTokenEvent) => void;
+  /**
+   * Function that is invoked when a Live Activity of any type starts.
+   * @param event The ID of the Live Activity and its name.
+   * @platform ios
+   */
+  onExpoWidgetsLiveActivityStarted: (event: { activityId: string; name: string }) => void;
 };
 
 /**
@@ -411,6 +441,11 @@ export type LiveActivityEvents = {
    * @param event Token event details.
    */
   onExpoWidgetsTokenReceived: (event: PushTokenEvent) => void;
+  /**
+   * Function that is invoked when the state of a Live Activity changes.
+   * @param event State event details.
+   */
+  onExpoWidgetsLiveActivityStateChanged: (event: LiveActivityStateEvent) => void;
 };
 
 export declare class NativeWidgetObject extends SharedObject {
@@ -447,6 +482,7 @@ export type NativeLiveActivityUpdateOptions = Omit<
 export declare class NativeLiveActivity extends SharedObject<LiveActivityEvents> {
   getId(): string;
   getState(): LiveActivityState;
+  getProps(): Record<string, any>;
   update(props: string, options: NativeLiveActivityUpdateOptions): Promise<void>;
   end(
     dismissalPolicy?: string,

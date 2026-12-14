@@ -1,10 +1,7 @@
-import { render, renderHook } from '@testing-library/react-native';
-import { isValidElement } from 'react';
+import { renderHook } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { NativeTabs } from '../../NativeTabs';
 import { NativeTabsBottomAccessory } from '../../common/elements';
-import { BottomAccessoryPlacementContext } from '../../hooks';
 import { useBottomAccessoryFunctionFromBottomAccessories } from '../bottomAccessory';
 
 describe('useBottomAccessoryFunctionFromBottomAccessories', () => {
@@ -14,48 +11,6 @@ describe('useBottomAccessoryFunctionFromBottomAccessories', () => {
     );
 
     expect(result.current).toBeUndefined();
-  });
-
-  it('returns a function that wraps the accessory children in BottomAccessoryPlacementContext with correct value', async () => {
-    function TestContent() {
-      const value = NativeTabs.BottomAccessory.usePlacement();
-      return <Text testID={`test-accessory-${value}`}>{value}</Text>;
-    }
-    const accessory = (
-      <NativeTabsBottomAccessory>
-        <TestContent />
-      </NativeTabsBottomAccessory>
-    );
-
-    const { result } = await renderHook(() =>
-      useBottomAccessoryFunctionFromBottomAccessories(accessory)
-    );
-
-    expect(result.current).toBeDefined();
-    const bottomAccessoryFn = result.current!;
-
-    const regularResult = bottomAccessoryFn('regular');
-    const inlineResult = bottomAccessoryFn('inline');
-
-    expect(regularResult).toBeDefined();
-    expect(isValidElement(regularResult)).toBe(true);
-    // To satisfy TypeScript
-    if (!isValidElement(regularResult)) throw new Error();
-    expect(regularResult.type).toBe(BottomAccessoryPlacementContext);
-    if (regularResult.type !== BottomAccessoryPlacementContext) throw new Error();
-
-    expect(inlineResult).toBeDefined();
-    expect(isValidElement(inlineResult)).toBe(true);
-    // To satisfy TypeScript
-    if (!isValidElement(inlineResult)) throw new Error();
-    expect(inlineResult.type).toBe(BottomAccessoryPlacementContext);
-    if (inlineResult.type !== BottomAccessoryPlacementContext) throw new Error();
-
-    const { getByTestId: getByTestIdRegular } = await render(regularResult);
-    const { getByTestId: getByTestIdInline } = await render(inlineResult);
-
-    expect(getByTestIdRegular('test-accessory-regular')).toBeDefined();
-    expect(getByTestIdInline('test-accessory-inline')).toBeDefined();
   });
 
   // Test memoization

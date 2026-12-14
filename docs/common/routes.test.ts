@@ -1,6 +1,7 @@
 import type { NavigationRoute } from '~/types/common';
 
 import {
+  containsActiveRoute,
   getBreadcrumbTrail,
   getCanonicalUrl,
   getLatestVersionPath,
@@ -289,5 +290,74 @@ describe(getBreadcrumbTrail, () => {
       name: 'Environment variables',
       url: 'https://docs.expo.dev/eas/environment-variables/',
     });
+  });
+});
+
+describe(containsActiveRoute, () => {
+  const section: NavigationRoute = {
+    type: 'section',
+    name: 'Integrations',
+    href: '',
+    children: [
+      { type: 'page', name: 'Overview', href: '/guides/integrations' },
+      {
+        type: 'group',
+        name: 'Analytics and error reports',
+        href: '',
+        children: [
+          {
+            type: 'group',
+            name: 'Using PostHog',
+            href: '',
+            children: [
+              {
+                type: 'group',
+                name: 'Advanced',
+                href: '',
+                children: [
+                  { type: 'page', name: 'Recipes', href: '/guides/using-posthog/recipes' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it('matches a direct child page and rejects unrelated paths', () => {
+    expect(containsActiveRoute(section, '/guides/integrations/', '/guides/integrations')).toBe(
+      true
+    );
+    expect(containsActiveRoute(section, '/router/introduction/', '/router/introduction')).toBe(
+      false
+    );
+  });
+
+  it('matches a page inside nested groups at any depth', () => {
+    expect(
+      containsActiveRoute(
+        section,
+        '/guides/using-posthog/recipes/',
+        '/guides/using-posthog/recipes'
+      )
+    ).toBe(true);
+  });
+
+  it('matches versioned paths against latest routes', () => {
+    const sdkSection: NavigationRoute = {
+      type: 'section',
+      name: 'Expo SDK',
+      href: '',
+      children: [{ type: 'page', name: 'Camera', href: '/versions/latest/sdk/camera' }],
+    };
+
+    expect(
+      containsActiveRoute(
+        sdkSection,
+        '/versions/v57.0.0/sdk/camera/',
+        '/versions/v57.0.0/sdk/camera'
+      )
+    ).toBe(true);
   });
 });

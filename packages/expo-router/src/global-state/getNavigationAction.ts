@@ -1,6 +1,6 @@
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
-import { applyRedirects } from '../getRoutesRedirects';
+import { resolveRedirects } from '../getRoutesRedirects';
 import { resolveHrefStringWithSegments } from '../link/href';
 import {
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
@@ -16,7 +16,10 @@ import type { LinkToOptions, StoreRedirects } from './types';
 
 export type NavigationResolution =
   | { status: 'action'; action: NavigationAction }
-  | { status: 'invalid'; href: string };
+  | { status: 'external'; href: string }
+  | { status: 'invalid'; href: string }
+  // A mounted navigator rejects the navigation to a blocked route.
+  | { status: 'rejected' };
 
 export type NavigateActionConfig = {
   registry: RouterRegistry;
@@ -40,10 +43,13 @@ export function getNavigateAction(
   }
 
   const routeInfo = getRouteInfoFromState(navigationState);
-  const href = applyRedirects(
+  const href = resolveRedirects(
     resolveHrefStringWithSegments(baseHref, routeInfo, options),
     config.redirects
-  )!;
+  );
+  if (typeof href !== 'string') {
+    return { status: 'external', href: href.externalHref };
+  }
 
   const state = config.linking.getStateFromPath!(href, config.linking.config, routeInfo.segments);
   if (!state || state.routes.length === 0) {
@@ -74,5 +80,5 @@ export function getNavigateAction(
     internalParams,
   });
 
-  return { status: 'action', action };
+  return action ? { status: 'action', action } : { status: 'rejected' };
 }

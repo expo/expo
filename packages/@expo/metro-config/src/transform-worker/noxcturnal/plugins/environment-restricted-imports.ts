@@ -1,6 +1,13 @@
-import type { DefinedNativePlugin, NativeNodePath } from 'noxcturnal';
+import type { DefinedNativePlugin, NativeNodePath, NodePathView } from 'noxcturnal';
 
 import type { Noxcturnal } from '../noxcturnal-transformer';
+
+// Keep these in sync with babel-preset-expo's environment-restricted-imports plugin.
+const MESSAGES = {
+  'server-only': "Importing 'server-only' module is not allowed in a client component.",
+  'client-only':
+    'Importing \'client-only\' module is not allowed in a React server bundle. Add the "use client" directive to this file or one of the parent modules to allow importing this module.',
+};
 
 export function createEnvironmentRestrictedImportsPlugin(
   nox: Noxcturnal,
@@ -8,14 +15,11 @@ export function createEnvironmentRestrictedImportsPlugin(
   skip: (context: { pluginData: unknown }) => boolean = () => false
 ): DefinedNativePlugin {
   const reject = (
-    path: Pick<NativeNodePath, 'unsupported'> & {
-      context: { pluginData: unknown };
-    },
+    path: NodePathView & Pick<NativeNodePath, 'buildCodeFrameError'>,
     source: unknown
   ) => {
-    if (skip(path.context)) return;
-    if (source === forbidden) {
-      path.unsupported(`environment-restricted-import:${forbidden}`);
+    if (source === forbidden && !skip(path.context)) {
+      throw path.buildCodeFrameError(MESSAGES[forbidden]);
     }
   };
   return nox.defineNativePlugin({
@@ -40,7 +44,7 @@ export function createEnvironmentRestrictedImportsPlugin(
         },
         (call) => {
           if (call.node.argumentCount < 1 || call.node.staticArgument !== forbidden) return;
-          const calleePath = call.getChild('callee');
+          const calleePath = call.getChild('callee', { filter: true });
           const callee = String(
             call.node.calleeName ?? calleePath?.node.memberPath ?? calleePath?.node.name ?? ''
           );
@@ -60,7 +64,8 @@ export function createEnvironmentRestrictedImportsPlugin(
             source: { route: 'StringLiteral', fields: ['value'] },
           },
         },
-        (importPath) => reject(importPath, importPath.getChild('source')?.node.value)
+        (importPath) =>
+          reject(importPath, importPath.getChild('source', { filter: true })?.node.value)
       ),
     ],
   });

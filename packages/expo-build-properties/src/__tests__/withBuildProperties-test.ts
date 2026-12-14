@@ -1,7 +1,13 @@
-import type { AndroidConfig } from 'expo/config-plugins';
+import type {
+  AndroidConfig,
+  ExportedConfig,
+  ExportedConfigWithProps,
+  InfoPlist,
+} from 'expo/config-plugins';
 import {
   WarningAggregator,
   withGradleProperties,
+  withInfoPlist,
   withPodfileProperties,
 } from 'expo/config-plugins';
 
@@ -14,6 +20,7 @@ jest.mock('expo/config-plugins', () => {
   return {
     ...plugins,
     withDangerousMod: jest.fn().mockImplementation((config) => config),
+    withInfoPlist: jest.fn().mockImplementation((config) => config),
     WarningAggregator: { addWarningIOS: jest.fn() },
   };
 });
@@ -251,6 +258,129 @@ describe(withBuildProperties, () => {
       EX_DEV_CLIENT_NETWORK_INSPECTOR: 'true',
       'ios.forceStaticLinking': '["Test"]',
     });
+  });
+
+  it('generates the apple.swiftPackages property', async () => {
+    const swiftPackages = [
+      {
+        url: 'https://github.com/apple/swift-collections.git',
+        version: '1.1.4',
+        products: ['Collections'],
+      },
+    ];
+    const { modResults } = await compileMockModWithResultsAsync(
+      {},
+      {
+        plugin: withBuildProperties,
+        pluginProps: { ios: { swiftPackages } },
+        mod: withPodfileProperties,
+        modResults: {},
+      }
+    );
+    expect(modResults).toMatchObject({
+      'apple.swiftPackages': JSON.stringify(swiftPackages),
+    });
+  });
+
+  const collections = [
+    {
+      url: 'https://github.com/apple/swift-collections.git',
+      version: '1.1.4',
+      products: ['Collections'],
+    },
+  ];
+
+  it('removes an existing apple.swiftPackages property when ios.swiftPackages is empty', async () => {
+    const podfileProperties: Record<string, string> = {
+      'apple.swiftPackages': JSON.stringify(collections),
+    };
+    const { modResults } = await compileMockModWithResultsAsync(
+      {},
+      {
+        plugin: withBuildProperties,
+        pluginProps: { ios: { swiftPackages: [] } },
+        mod: withPodfileProperties,
+        modResults: podfileProperties,
+      }
+    );
+    expect(modResults).not.toHaveProperty(['apple.swiftPackages']);
+  });
+
+  // expo-brownfield applies this plugin a second time, with options of its own.
+  describe('with a second call that omits ios.swiftPackages', () => {
+    const { withPodfileProperties: registerPodfilePropertiesMod } = jest.requireActual<{
+      withPodfileProperties: typeof withPodfileProperties;
+    }>('@expo/config-plugins/build/plugins/ios-plugins');
+    const secondCall: PluginConfigType = { ios: { buildReactNativeFromSource: true } };
+
+    beforeEach(() => {
+      jest.mocked(withPodfileProperties).mockImplementation(registerPodfilePropertiesMod);
+    });
+    afterEach(() => {
+      jest.mocked(withPodfileProperties).mockImplementation((config) => config);
+    });
+
+    /**
+     * Applies the second call `order` the app's call to one config, then runs the
+     * podfileProperties mod that both register, once, over `podfileProperties`.
+     */
+    async function podfilePropertiesAfter(
+      appCall: PluginConfigType,
+      order: 'before' | 'after',
+      podfileProperties: Record<string, string>
+    ) {
+      const calls = order === 'before' ? [secondCall, appCall] : [appCall, secondCall];
+      const config = calls.reduce<ExportedConfig>(
+        (config, props) => withBuildProperties(config, props),
+        { name: 'app', slug: 'app' }
+      );
+      const mod = config.mods?.ios?.podfileProperties;
+      if (mod == null) {
+        throw new Error('Expected the podfileProperties mod to be registered');
+      }
+      const { modResults } = await mod({
+        ...config,
+        modResults: podfileProperties,
+        modRequest: {
+          projectRoot: '/app',
+          platformProjectRoot: '/app/ios',
+          modName: 'podfileProperties',
+          platform: 'ios',
+          introspect: false,
+        },
+        modRawConfig: config,
+      });
+      return modResults;
+    }
+
+    it.each(['before', 'after'] as const)(
+      "keeps the app's apple.swiftPackages when the second call is applied %s the app's",
+      async (order) => {
+        const podfileProperties = await podfilePropertiesAfter(
+          { ios: { swiftPackages: collections } },
+          order,
+          {}
+        );
+        expect(podfileProperties).toHaveProperty(
+          ['apple.swiftPackages'],
+          JSON.stringify(collections)
+        );
+      }
+    );
+
+    it.each(['before', 'after'] as const)(
+      "removes apple.swiftPackages for an app's [] when the second call is applied %s the app's",
+      async (order) => {
+        const podfileProperties = await podfilePropertiesAfter(
+          { ios: { swiftPackages: [] } },
+          order,
+          {
+            'apple.swiftPackages': JSON.stringify(collections),
+          }
+        );
+        expect(podfileProperties).not.toHaveProperty(['apple.swiftPackages']);
+      }
+    );
   });
 
   it('generates the android.buildArchs property', async () => {
@@ -539,5 +669,45 @@ describe('ios.enableSceneSupport', () => {
       'ios.enableSceneSupport',
       expect.stringContaining('no longer required')
     );
+  });
+});
+
+describe('ios.networkInspector', () => {
+  async function compileInfoPlistAsync(pluginProps: PluginConfigType, infoPlist: InfoPlist = {}) {
+    const { modResults } = await compileMockModWithResultsAsync<InfoPlist, PluginConfigType>(
+      {},
+      { plugin: withBuildProperties, pluginProps, mod: withInfoPlist, modResults: infoPlist }
+    );
+    return modResults;
+  }
+
+  it('sets EXDevClientNetworkInspector to false when disabled', async () => {
+    const infoPlist = await compileInfoPlistAsync({ ios: { networkInspector: false } });
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
+  });
+
+  it('removes an existing EXDevClientNetworkInspector when enabled', async () => {
+    const infoPlist = await compileInfoPlistAsync(
+      { ios: { networkInspector: true } },
+      { EXDevClientNetworkInspector: false }
+    );
+    expect(infoPlist).not.toHaveProperty('EXDevClientNetworkInspector');
+  });
+
+  it('keeps an EXDevClientNetworkInspector set through ios.infoPlist when unset', () => {
+    const infoPlist: InfoPlist = { EXDevClientNetworkInspector: false };
+    jest.mocked(withInfoPlist).mockImplementation(
+      (config, action) =>
+        action({
+          ...config,
+          modResults: infoPlist,
+        } as ExportedConfigWithProps<InfoPlist>) as ExportedConfig
+    );
+    try {
+      withBuildProperties({ name: 'app', slug: 'app' }, {});
+    } finally {
+      jest.mocked(withInfoPlist).mockImplementation((config) => config);
+    }
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
   });
 });

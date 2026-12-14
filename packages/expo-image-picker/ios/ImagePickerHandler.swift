@@ -26,26 +26,20 @@ internal class ImagePickerHandler: NSObject,
                                    UIImagePickerControllerDelegate,
                                    UIAdaptivePresentationControllerDelegate {
   private let onMediaPickingResultHandler: OnMediaPickingResultHandler
-  private let hideStatusBarWhenPresented: Bool
-  private var statusBarVisibilityController = StatusBarVisibilityController()
 
-  init(onMediaPickingResultHandler: OnMediaPickingResultHandler, hideStatusBarWhenPresented: Bool) {
+  init(onMediaPickingResultHandler: OnMediaPickingResultHandler) {
     self.onMediaPickingResultHandler = onMediaPickingResultHandler
-    self.hideStatusBarWhenPresented = hideStatusBarWhenPresented
   }
 
   private func handlePickedMedia(mediaInfo: MediaInfo) {
-    statusBarVisibilityController.maybeRestoreStatusBarVisibility()
     onMediaPickingResultHandler.didPickMedia(mediaInfo: mediaInfo)
   }
 
   private func handlePickedMedia(selection: [PHPickerResult]) {
-    statusBarVisibilityController.maybeRestoreStatusBarVisibility()
     onMediaPickingResultHandler.didPickMultipleMedia(selection: selection)
   }
 
   private func handlePickingCancellation() {
-    statusBarVisibilityController.maybeRestoreStatusBarVisibility()
     onMediaPickingResultHandler.didCancelPicking()
   }
 
@@ -77,12 +71,6 @@ internal class ImagePickerHandler: NSObject,
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
     handlePickingCancellation()
-  }
-
-  // MARK: - UINavigationControllerDelegate
-
-  func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
-    statusBarVisibilityController.maybePreserveVisibilityAndHideStatusBar(hideStatusBarWhenPresented)
   }
 }
 
