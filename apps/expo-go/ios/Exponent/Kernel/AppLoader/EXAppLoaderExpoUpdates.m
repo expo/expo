@@ -237,6 +237,10 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   // expoGo.username and are validated server-side.
 #if !TARGET_OS_SIMULATOR
   BOOL isDevServer = update.manifest.isUsingDeveloperTool;
+#if TARGET_OS_MACCATALYST
+  // Expo Go started this dev server for a folder on this Mac, so no Expo account connects the two.
+  isDevServer = isDevServer && ![EXLocalProjectController ownsDevServerAtURL:_manifestUrl];
+#endif
   NSString *manifestUsername = [update.manifest expoGoUsername];
   NSString *expoGoUsername = [[ExpoGoHomeBridge shared] authenticatedUsername];
   if (isDevServer && (manifestUsername == nil || [manifestUsername length] == 0)) {

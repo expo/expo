@@ -32,6 +32,11 @@ private struct HomeToolbar: ToolbarContent {
       EnterURLButton(action: onEnterURL)
     }
 #endif
+#if targetEnvironment(macCatalyst)
+    ToolbarItem(placement: .navigationBarTrailing) {
+      OpenFolderButton()
+    }
+#endif
     ToolbarItem(placement: .navigationBarTrailing) {
       AccountButton()
     }
@@ -47,6 +52,12 @@ private struct VerticalBarHomeToolbar: ToolbarContent {
 #if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
     ToolbarItem(placement: .navigationBarTrailing) {
       EnterURLButton(action: onEnterURL)
+    }
+    .axisBehavior(.verticalPreferred)
+#endif
+#if targetEnvironment(macCatalyst)
+    ToolbarItem(placement: .navigationBarTrailing) {
+      OpenFolderButton()
     }
     .axisBehavior(.verticalPreferred)
 #endif
@@ -68,6 +79,20 @@ private struct EnterURLButton: View {
     .accessibilityLabel("Enter URL")
   }
 }
+
+#if targetEnvironment(macCatalyst)
+private struct OpenFolderButton: View {
+  var body: some View {
+    Button {
+      LocalProjectController.shared.chooseFolder()
+    } label: {
+      Image(systemName: "folder")
+    }
+    .accessibilityLabel("Open Folder…")
+    .help("Open Folder…")
+  }
+}
+#endif
 
 private struct AccountButton: View {
   @EnvironmentObject var viewModel: HomeViewModel

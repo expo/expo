@@ -24,6 +24,10 @@ struct HomeTabView: View {
           EmptyView()
         }
 
+#if targetEnvironment(macCatalyst)
+        FolderSection()
+#endif
+
         if reviewManager.shouldShowReviewSection {
           UserReviewSection(reviewManager: reviewManager) {
             viewModel.showFeedbackForm()

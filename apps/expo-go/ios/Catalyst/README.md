@@ -1,14 +1,15 @@
 # Expo Go on Mac Catalyst
 
-This directory holds the Mac-only code of Expo Go. With it, Expo Go runs on the Mac through Mac Catalyst and works as a development host: you open a project from a development server, and the project runs at the size of a phone, a tablet, or an iPhone Duo.
+This directory holds the Mac-only code of Expo Go. With it, Expo Go runs on the Mac through Mac Catalyst and works as a development host: you open a project from a folder or from a development server, and the project runs at the size of a phone, a tablet, or an iPhone Duo.
 
 Mac Catalyst support is experimental, and only the Debug configuration supports it for now. Two fixes outside this repository must land upstream before it can merge. See [Patches outside this repository](#patches-outside-this-repository).
 
 ## What Mac Catalyst support covers
 
-- **Home.** The four sections show in a sidebar. Home puts its sections in two columns when the window has room. The "+" button opens a project from a URL. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings has no tool menu gestures section and no tracking section.
+- **Home.** The four sections show in a sidebar. Home puts its sections in two columns when the window has room. The "+" button opens a project from a URL, and the folder button opens a project from a folder. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings has no tool menu gestures section and no tracking section.
 - **Projects.** A project opens from a development server or from a URL. The window title shows the project name.
-- **Menus.** The View, Project, and Window menus have commands for the sections, the project, and the device size. See [Menus](#menus).
+- **Folders.** **File** > **Open Folder…** opens a folder that holds an Expo app. Expo Go starts the development server of the folder and opens the project. Home shows the state of the development server, and a panel beside the project shows its log. You do not need a terminal, a URL, or an Expo account. Node.js must be installed. See [Folders](#folders).
+- **Menus.** The File, View, Project, and Window menus have commands for folders, the sections, the project, and the device size. See [Menus](#menus).
 - **Device sizes.** A project runs at the size, the size class, and the safe area of the device you choose. See [Device sizes](#device-sizes).
 - **Developer menu.** Press <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> or click the floating gear button.
 
@@ -68,6 +69,8 @@ Do not build for iOS and for the Mac at the same time. The Hermes patch copies t
 
 To open a project from a development server, sign in to the same Expo account in Expo Go and in Expo CLI. The Mac has the same rule as a physical device. Only the iOS Simulator skips it.
 
+A folder that you open in Expo Go needs no sign-in. Expo Go started its development server, so no Expo account connects the two. Other development servers on the Mac still need the sign-in, also when they run on `localhost`.
+
 ## Patches outside this repository
 
 Two files outside this repository need a change for Mac Catalyst. The **patches** directory holds them, made with `git diff`. Each must land upstream before Mac Catalyst support can merge.
@@ -83,15 +86,20 @@ Two files outside this repository need a change for Mac Catalyst. The **patches*
 
 | File | What it does |
 | --- | --- |
-| **MacWindowController.swift** | Sizes what the Mac window shows: Home, or a project at a device size. |
-| **DevicePreset.swift** | The device sizes, and the geometry that places a device in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
-| **AppDelegate+MacMenus.swift** | The View, Project, and Window menu commands. |
+| **MacWindowController.swift** | Sizes what the Mac window shows: Home, or a project at a device size with the log panel below it. |
+| **DevicePreset.swift** | The device sizes, and the geometry that places a device and the log panel in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
+| **AppDelegate+MacMenus.swift** | The File, View, Project, and Window menu commands. |
+| **LocalProject.swift** | The folder check, the Expo CLI and install commands, the search for Node.js, the split of command output into lines, and what Expo Go reads in the output of Expo CLI. It has no Mac-only API, so `Tests/LocalProjectTests.swift` runs on the iOS Simulator. |
+| **DevServerProcess.swift** | Runs a command, such as Expo CLI, in a process group of its own, and stops the group with Expo Go. |
+| **LocalProjectController.swift** | Opens a folder: checks it, installs its dependencies, starts Expo CLI, waits for Metro, and opens the project. Keeps the recent folders. |
+| **DevServerLogView.swift** | The log panel and the log view of the log sheet: the state of the development server, its buttons, and its log. |
+| **FolderSection.swift** | The Folder section of Home: the state of the development server, its buttons, and the last lines of its log. |
 
 The directory is a synchronized folder of the Expo Go target in **Exponent.xcodeproj**. A new Swift file here is part of the app. The project file excludes this README and the patches from the app bundle.
 
 ### Window controller
 
-`MacWindowController` is a singleton. The scene delegate attaches it to the app window. `EXRootViewController` tells it when a project comes to the front and when Home does.
+`MacWindowController` is a singleton. The scene delegate attaches it to the app window. `EXRootViewController` tells it when a project comes to the front and when Home does. `LocalProjectController` and the Window menu tell it when the log panel shows.
 
 - Home fills the window. The minimum window width is 830 pt, so the 286 pt sidebar takes at most about a third of the window.
 - A project at a device size gets a `UIWindow` of exactly that size, in iOS points. The window is centred in the space below the title bar. A grey backdrop window, one window level lower, fills the rest of the scene. `Dimensions.get('window')` in React Native reports the device size.
@@ -99,6 +107,49 @@ The directory is a synchronized folder of the Expo Go target in **Exponent.xcode
 - The Mac window stays resizable. Its minimum size is the device size plus the title bar. When you choose a larger device, the window grows, and it moves only as far as it must to stay on the display. A device size never makes the window smaller.
 - A device that does not fit on the display is disabled in the menu. Its title says why. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
 - With the Free size, the project fills the window, and the window can be as narrow as 320 pt.
+- While a folder is open, the log panel shows at the bottom of the scene, below the project, across the whole width. Collapsed, it is a bar of 44 pt. Expanded, it is 300 pt high at first, and at least 160 pt. A drag of its top edge changes the height, as far as the project keeps its room. Expanding grows the window to hold the panel, as far as the display has room. A window that you make smaller makes the expanded panel smaller, down to 160 pt. The backdrop window holds the panel, so the panel never covers the project window. The backdrop window never becomes the key window, so React Native keeps the project window for its alerts, its error screens, and `Dimensions`.
+- With the log panel, the device is centred in the space between the title bar and the panel. The minimum height of the window adds the bar, or 160 pt when the panel is expanded, and the window grows to hold the device and the panel. A device that fits on the display only without the panel is disabled in the menu.
+- With the Free size and the log panel, the project fills the space between the title bar and the panel. The project keeps at least 320 pt of height.
+- Home never has the log panel. Without an open folder, the layout does not change.
+
+### Folders
+
+**File** > **Open Folder…** and the folder button of Home open the same steps:
+
+1. Expo Go stops the development server of the folder that is open, if there is one.
+2. It checks the folder. The folder must have a **package.json** file that lists `expo` in `dependencies` or `devDependencies`. The `expo` package must be installed, in **node_modules** of the folder or of a parent folder, for the SDK of this Expo Go. When the **package.json** file of the installed `expo` package has no valid `version`, the installation can be damaged. Expo Go then shows an error that names the file, and asks you to delete the **node_modules** folder that holds it and to click **Install Dependencies**.
+3. When the dependencies are not installed, the Folder section of Home and the log panel show **Install Dependencies**. The button runs the install command of the package manager that the nearest lockfile names: `bun install`, `pnpm install`, `yarn install`, or `npm install`. Without a lockfile, it runs `npm install`.
+4. It starts `expo start --go --localhost --port <port>` in the folder. It uses **node_modules/.bin/expo** of the folder or of a parent folder, or `npx expo` when there is none. The port is the port of the last development server that Expo Go started, when that port is free. Otherwise it is the first free port from 8081. Before Expo Go chooses the port, it waits until no process of a server that it stopped is left, for at most 4 seconds. So **Restart**, and a folder that you open again, keep the port, also when `npx expo` runs Metro in a child process. A port is free when no process listens on it at `127.0.0.1`, `0.0.0.0`, `::1`, or `::`. Only a bind that fails with `EADDRINUSE` or `EACCES` shows a listener. Any other failure does not count, for example for `::1` on a Mac without IPv6, because Expo CLI checks the port again when it starts. Connections that a stopped server left in `TIME_WAIT` do not count, because Node.js listens with `SO_REUSEADDR`. Expo CLI also checks the LAN address, and stops with `Port <port> is unavailable` when a process listens there. When another process takes the port before Metro does, Expo Go tries once more with the next free port.
+5. It asks `http://127.0.0.1:<port>/status` for the status of Metro every 0.5 seconds. Metro must answer `packager-status:running`, and its `X-React-Native-Project-Root` header must name the folder. Expo CLI must still run: an answer that arrives after it exited does not count. After 120 seconds, Expo Go stops and shows an error.
+6. After **Open Folder…**, **Open Recent**, or the folder button of Home, it opens `exp://127.0.0.1:<port>` the way the "+" button opens a URL. After **Restart**, it opens the project only when the project of the folder is in front, so that the project connects to the new server. **Restart** from Home keeps Home in front.
+
+When you open the folder that is open already, Expo Go compares the two paths after it resolves symlinks. It does not start a second development server. While the server runs, Expo Go opens its project again. While Expo Go checks the folder, installs the dependencies, or starts the server, it only shows the state. When the server is stopped, or a step failed, the steps above run.
+
+**Go Home** does not stop the development server. **Close Folder**, a second folder, and quitting Expo Go stop it. When Metro stops by itself, the error message shows the last lines of the log.
+
+#### How Expo Go finds Node.js
+
+An app that starts from the Finder or the Dock gets a short `PATH` that does not have Node.js. So Expo Go runs `$SHELL -ilc` once and reads the `PATH` that the login shell prints between two markers. Text that the shell startup files print does not change the result. When the shell does not finish in 5 seconds, Expo Go stops it with `SIGKILL`, because an interactive shell can ignore `SIGTERM`. After that `PATH`, Expo Go adds the folders of Homebrew, Volta, mise, asdf, and fnm, the newest Node.js of nvm, and the system folders. Expo CLI and the install command run with this `PATH`, with `FORCE_COLOR=0`, and without `CI`, because `CI` stops Metro from watching files. They also run without the `DYLD_` and `__XPC_` variables, which Xcode sets to load its debugging libraries into Expo Go.
+
+#### Process lifetime
+
+Foundation's `Process` is not available on Mac Catalyst, so `DevServerProcess` starts commands with `posix_spawn`. A command runs in a new process group, so a stop reaches Metro's workers too. A stop sends `SIGTERM` to the group, and `SIGKILL` after 3 seconds to what still runs. The stop is complete when no process of the group is left, so that the server no longer holds its port. Expo Go checks the group every 0.05 seconds. It waits at most 1 second after the `SIGKILL`.
+
+A command ends when its process exits. Expo Go reads its output until the output pipes close, for at most 0.5 seconds after the exit. It does not wait longer, because a process outside the group can keep the pipes open forever. A daemon that a shell startup file starts with `setsid` is an example. After the exit, Expo Go sends `SIGTERM` to what the command left in the group, and `SIGKILL` 3 seconds later. Expo Go reaps the exited process when no process of the group is left, or at most 1 second after that `SIGKILL`. Until then, no other process can get its process ID, which is also the ID of the group. When another part of Expo Go reaps the process first, Expo Go sends no more signals to the group, and the watchdog ends it.
+
+A command does not outlive Expo Go. A watchdog shell in the group reads a pipe whose write end only Expo Go holds. When Expo Go quits, crashes, or is force quit, the system closes that end. The watchdog then sends `SIGTERM` to the group, and `SIGKILL` 3 seconds later. The watchdog ignores `SIGTERM`, so it lives to send the `SIGKILL`. When the command exits while Expo Go runs, Expo Go writes a line to the pipe, and the watchdog exits. Expo Go then ends the group itself, because the group cannot end while the watchdog waits in it. See [Known limits and risks](#known-limits-and-risks).
+
+#### Folder section and log panel
+
+Home shows the **Folder** section at the top while a folder is open. The section shows the name and the path of the folder, the state of the development server, the last 6 lines of the log that have text, and the buttons. While Expo Go checks the folder, installs the dependencies, or starts the server, the state has a spinner. While the server runs, the state is `Running at exp://127.0.0.1:<port>`. When a step fails, a message says what failed and what to do next. The buttons are **Open in Expo Go** while the server runs and its project is not in front, **Stop** while a step or the server runs, **Restart**, **Install Dependencies** when the dependencies are missing, the version of `expo` cannot be read, or the install failed, and **Show Logs**. **Restart** from Home keeps Home in front. **Show Logs** opens the whole log in a sheet. The sheet closes when Expo Go opens the project.
+
+The bar of the log panel shows the folder name, the state of the development server on one line, the same buttons, and a chevron button that expands and collapses the panel. When a step fails, the bar shows the message in red, and the expanded panel shows it in full above the log. The expanded panel shows the whole log below the bar, and **Copy Log**. The log sheet shows the state, the buttons, and the log too. **Copy Log** copies the whole log as plain text. The log panel never becomes the key window, so **Edit** > **Copy** cannot copy text that you select in it. When you open a folder, the collapsed panel shows below the project that is in front: the project of the folder after it opens, or a project that was in front before. **Window** > **Show Dev Server Logs** and the chevron button expand the panel, and **Hide Dev Server Logs** collapses it. The choice lasts while the folder stays open. **Close Folder** removes the panel, and the next folder starts with the panel collapsed. For the layout, see [Window controller](#window-controller).
+
+The log keeps the last 5000 lines. A line without a newline ends after 64 KiB, so that output without newlines does not fill the memory. Expo Go removes ANSI escape sequences, such as colors, from each line. The log follows new lines while it shows its end. When you scroll up, it stays where you scrolled.
+
+**Open Recent** keeps up to 10 folders as bookmarks in user defaults. A bookmark follows a folder that moves. A folder that no longer exists, or that is in the Trash, leaves the list.
+
+**Recently Opened** in Home opens a folder too. When Expo Go adds the project of a folder to that list, it saves the path of the folder with the entry. A click on the entry opens the folder the way **Open Recent** does, so Expo Go starts the development server again when it is stopped.
 
 ### Device sizes
 
@@ -120,12 +171,16 @@ The device sizes do not imitate the device idiom (the Mac reports pad), the hing
 
 | Menu | Command | Shortcut | Enabled when |
 | --- | --- | --- | --- |
+| File | Open Folder… | <kbd>Cmd ⌘</kbd> + <kbd>O</kbd> | Always |
+| File | Open Recent: the recent folders, and Clear Menu | | Always. Clear Menu: the list has a folder |
+| File | Close Folder | | A folder is open |
 | View | Home, Learn, Diagnostics, Settings | <kbd>Cmd ⌘</kbd> + <kbd>1</kbd> to <kbd>4</kbd> | Home is in front |
 | Project | Go Home | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>H</kbd> | A project is in front |
 | Project | Reload | <kbd>Cmd ⌘</kbd> + <kbd>R</kbd> | A project is in front |
 | Project | Show Developer Menu, or Hide Developer Menu while the developer menu is open | <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project is in front |
 | Window | Device Size: Phone (402 × 874), Large Phone (440 × 956), Tablet (820 × 1180), Duo Folded (466 × 678), Duo Unfolded (669 × 951, estimated), Free | | A project is in front and the device fits on the display |
 | Window | Fold / Unfold | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>F</kbd> | A Duo size is in use |
+| Window | Show Dev Server Logs, or Hide Dev Server Logs while the log panel is expanded | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A project is in front and a folder is open |
 
 The Project menu owns <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> on the Mac, so `EXKernelDevKeyCommands` does not register its own key command for it there.
 
@@ -137,7 +192,8 @@ Small changes in shared files compile for Mac Catalyst only, behind `targetEnvir
 - **Client/EXRootViewController.m** tells `MacWindowController` which view is in front, and sets the window title to the project name. Two new browser controller events, `appDidLoadManifest:` and `appDidShowError:`, update the title. They fire on every platform.
 - **Exponent/Kernel/DevSupport/EXKernelDevKeyCommands.m** does not register <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>.
 - **Exponent/Kernel/Views/Loading/EXAppLoadingProgressWindowController.m** places the loading bar at the bottom of the device area. It reads the bottom inset from the root view controller, where the device size puts it.
-- **Client/SwiftUI** and **Exponent/DevMenu/SwiftUI** views change the wording, show the "+" button, skip the phone onboarding, hide two Settings sections, and receive the section chosen in the View menu.
+- **Client/SwiftUI** and **Exponent/DevMenu/SwiftUI** views change the wording, show the "+" button and the folder button, show the Folder section in Home, skip the phone onboarding, hide two Settings sections, and receive the section chosen in the View menu.
+- **Exponent/Kernel/AppLoader/EXAppLoaderExpoUpdates.m** skips the sign-in check for a manifest from a development server that Expo Go started for a folder and that still runs. The manifest URL must have the scheme `exp` or `http`, the host `127.0.0.1`, which is the only host that Expo Go opens for a folder, and the port of that server. The exception ends as soon as the process of the server exits. See [Known limits and risks](#known-limits-and-risks).
 
 The project file sets `SUPPORTS_MACCATALYST` on the app and the notification service extension, in the Debug configuration only. **Build-Phases/cp-bundle-resources-conditionally.sh** copies resources to `UNLOCALIZED_RESOURCES_FOLDER_PATH`, because a Mac app keeps its resources in **Contents/Resources**.
 
@@ -155,3 +211,9 @@ The Podfile passes `:mac_catalyst_enabled => true` to `react_native_post_install
 - **The local network permission screen can show at launch.** Until Expo Go has local network access, a launch shows the full-window permission screen before Home.
 - **expo-gl and Skia are excluded.** The Mac build has neither module.
 - **The patches must land upstream.** The Hermes build and `react-native-screens` fail to build for Mac Catalyst without them.
+- **A folder needs Node.js.** Expo Go does not include Node.js. When it cannot find Node.js, the Folder section and the log panel say so. No setting can give Expo Go the path to Node.js.
+- **Old versions of Expo CLI.** Expo Go waits for the `/status` answer of Metro, so a project with an older Expo CLI starts too. Only the retry on a taken port depends on the message of Expo CLI: `Port <port> is unavailable`.
+- **The project must match the SDK of Expo Go.** A project of another SDK does not start. The Folder section and the log panel give the upgrade command.
+- **The install runs in the project folder.** In a workspace, the lockfile of the workspace root names the package manager, but the command runs in the project folder.
+- **A process that ignores `SIGTERM` can outlive a crash of Expo Go.** After the command exits, by itself or on **Stop**, the watchdog has exited, and only Expo Go sends the `SIGKILL` 3 seconds later. When Expo Go crashes or is force quit in those 3 seconds, a process of the group that ignores `SIGTERM` keeps running. Metro exits on `SIGTERM`.
+- **The sign-in exception trusts the port, not the process.** Expo Go skips the account check for a manifest from `127.0.0.1` at the port of the development server that it started for a folder. Metro listens on all addresses. So another process on this Mac can listen on `127.0.0.1` at the same port and answer in place of Metro. Expo Go then skips the account check for that process too. Only a process on this Mac can do this.
