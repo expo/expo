@@ -96,7 +96,9 @@ export function getTestModules() {
     modules.push(require('./tests/AppMetrics'));
     modules.push(require('./tests/Blob'));
     modules.push(require('./tests/FileSystem'));
-    modules.push(require('./tests/Calendar'));
+    if (!isRunningInExpoGo()) {
+      modules.push(require('./tests/Calendar'));
+    }
   }
 
   if (Platform.OS === 'android') {
