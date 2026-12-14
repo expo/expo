@@ -128,6 +128,8 @@ From the root, pass the changed package names to `et check-packages`, for exampl
 
 Run `pnpm run <script>` in a package for a single check. At the root, these scripts run across the workspace.
 
+A private workspace can ship inside a published package. Check the parent's build and changeset requirements, as in the [SQLite inspector](./packages/expo-sqlite/README.md#sqlite-inspector).
+
 | Script | What it checks or changes |
 | --- | --- |
 | `build` | Compiles the package. See [build output and caching](./guides/Expo%20Module%20Infrastructure.md#builds-and-tests). |
