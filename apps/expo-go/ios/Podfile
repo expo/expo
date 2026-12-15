@@ -144,14 +144,6 @@ target 'Expo Go' do
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
       end
 
-      # React Native 0.89 defines `fromRawValue(ImageSource)` in React-FabricImage, but
-      # `install_modules_dependencies` does not link it. Dynamic frameworks need the explicit link.
-      if pod_name == 'react-native-maps'
-        target_installation_result.native_target.build_configurations.each do |config|
-          config.build_settings['OTHER_LDFLAGS'] = '$(inherited) -framework "React_FabricImage"'
-        end
-      end
-
       if pod_name.end_with?('EXUpdates')
         target_installation_result.native_target.build_configurations.each do |config|
           config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
