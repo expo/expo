@@ -71,6 +71,7 @@ static UIWindowScene *EXForegroundActiveWindowScene(void)
       self.window.transform = hostWindow.transform;
       self.window.center = CGPointMake(hostWindow.center.x,
                                        hostWindow.center.y + scale * (windowSize.height - barHeight) / 2);
+      [EXMacWindowController.shared clipToDisplayCorners:self.window];
 #endif
       self.window.windowLevel = UIWindowLevelStatusBar + 1;
       self.window.rootViewController = [EXAppLoadingProgressWindowViewController new];

@@ -771,6 +771,31 @@ final class MacWindowController: NSObject, ObservableObject {
     }
   }
 
+  /// Clips a window that covers the bottom edge of the project's window, such as the loading bar, to
+  /// the corners that the project's window has now. `overlay` is as wide as that window, and both end
+  /// at the same bottom edge.
+  @objc func clipToDisplayCorners(_ overlay: UIWindow) {
+    guard let layer = window?.layer else {
+      return
+    }
+    var displayFrame = layer.bounds
+    displayFrame.origin.y = overlay.bounds.height - displayFrame.height
+    if let outline = layer.mask as? CAShapeLayer {
+      let mask = CAShapeLayer()
+      mask.path = outline.path
+      mask.frame = displayFrame
+      overlay.layer.mask = mask
+    } else if layer.cornerRadius > 0 {
+      // A layer of the size of the display draws the curve of its corners as the project's window does.
+      let mask = CALayer()
+      mask.backgroundColor = UIColor.black.cgColor
+      mask.cornerCurve = layer.cornerCurve
+      mask.cornerRadius = layer.cornerRadius
+      mask.frame = displayFrame
+      overlay.layer.mask = mask
+    }
+  }
+
   private func showBackdrop(in windowScene: UIWindowScene) -> DeviceBackdropWindow {
     let backdrop = self.backdrop ?? DeviceBackdropWindow(windowScene: windowScene) { [weak self] in
       self?.update()
