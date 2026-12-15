@@ -9,7 +9,7 @@ import {
   AudioStatus,
   PitchCorrectionQuality,
 } from 'expo-audio';
-import { isMatch } from 'lodash';
+import isMatch from 'lodash/isMatch';
 import { Platform } from 'react-native';
 
 export const name = 'Audio';
