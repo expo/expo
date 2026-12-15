@@ -301,6 +301,7 @@ public struct NotificationContentRecord: Record {
   var interruptionLevel: InterruptionLevelEnum?
   @Field
   var image: String?
+  var onImageCopy: ((URL) -> Void)?
 
   /// Identifies the attachment made from `image`, so it's reported as `image` rather than in `attachments`.
   private static let imageAttachmentIdentifier = "expo.notifications.image"
@@ -408,7 +409,7 @@ public struct NotificationContentRecord: Record {
   /// Attaches a copy of the image file, because the system moves an attachment's file into its own store.
   private func imageAttachment(from uri: String) -> UNNotificationAttachment? {
     guard let url = URL(string: uri), url.isFileURL else {
-      NSLog("[expo-notifications] The notification image must be a file URI: \(uri)")
+      NSLog("[expo-notifications] The notification image must be a file URI: %@", uri)
       return nil
     }
     let fileManager = FileManager.default
@@ -417,10 +418,12 @@ public struct NotificationContentRecord: Record {
     do {
       try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
       try fileManager.copyItem(at: url, to: copy)
-      return try UNNotificationAttachment(identifier: Self.imageAttachmentIdentifier, url: copy)
+      let attachment = try UNNotificationAttachment(identifier: Self.imageAttachmentIdentifier, url: copy)
+      onImageCopy?(copy)
+      return attachment
     } catch {
       try? fileManager.removeItem(at: copy)
-      NSLog("[expo-notifications] Could not attach the notification image at \(uri): \(error.localizedDescription)")
+      NSLog("[expo-notifications] Could not attach the notification image at %@: %@", uri, error.localizedDescription)
       return nil
     }
   }
