@@ -8,13 +8,11 @@ struct DevMenuMainView: View {
   var body: some View {
     ScrollView {
       VStack(spacing: 32) {
-#if !targetEnvironment(macCatalyst)
         DevMenuActions(
           canNavigateHome: true,
           onReload: viewModel.reload,
           onGoHome: viewModel.goHome
         )
-#endif
 
         DevMenuDeveloperTools()
 
