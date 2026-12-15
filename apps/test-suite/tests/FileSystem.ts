@@ -292,7 +292,7 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
 
         try {
           file.delete();
-          await delay(300);
+          await waitUntil(() => events.some((event) => event.type === 'deleted'));
 
           expect(events.some((event) => event.type === 'deleted')).toBe(true);
         } finally {
