@@ -117,19 +117,13 @@ extension MacWindowController {
     guard isProjectInFront, let projectWindow else {
       return false
     }
-    // The window clips the project to the corners of the display. A screenshot has the whole display.
-    let layer = projectWindow.layer
-    let cornerRadius = layer.cornerRadius
-    let mask = layer.mask
-    layer.cornerRadius = 0
-    layer.mask = nil
-    defer {
-      layer.cornerRadius = cornerRadius
-      layer.mask = mask
-    }
+    // The window clips the project to the corners of the display, and a screenshot has the whole
+    // display. The subviews of the window carry no clip, so they are drawn one by one.
     let bounds = projectWindow.bounds
     UIPasteboard.general.image = UIGraphicsImageRenderer(bounds: bounds).image { _ in
-      projectWindow.drawHierarchy(in: bounds, afterScreenUpdates: true)
+      for view in projectWindow.subviews where !view.isHidden {
+        view.drawHierarchy(in: view.frame, afterScreenUpdates: false)
+      }
     }
     return true
   }

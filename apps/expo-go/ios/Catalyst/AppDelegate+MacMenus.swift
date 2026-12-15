@@ -128,6 +128,19 @@ extension AppDelegate {
         modifierFlags: .command
       ),
       UIKeyCommand(title: "Zoom In", action: #selector(zoomDeviceIn(_:)), input: "+", modifierFlags: .command),
+      // "+" needs Shift on many layouts, so ⌘= zooms in too, as in other Mac apps.
+      UIKeyCommand(
+        title: "Zoom In",
+        image: nil,
+        action: #selector(zoomDeviceIn(_:)),
+        input: "=",
+        modifierFlags: .command,
+        propertyList: nil,
+        alternates: [],
+        discoverabilityTitle: nil,
+        attributes: .hidden,
+        state: .off
+      ),
       UIKeyCommand(title: "Zoom Out", action: #selector(zoomDeviceOut(_:)), input: "-", modifierFlags: .command)
     ])
     let deviceOnly = UIMenu(options: .displayInline, children: [
