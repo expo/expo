@@ -20,7 +20,6 @@ import type { TransformProfile } from '@expo/metro/metro-babel-transformer';
 import type { CustomResolverOptions } from '@expo/metro/metro-resolver';
 import baseJSBundle from '@expo/metro/metro/DeltaBundler/Serializers/baseJSBundle';
 import type {
-  DeltaResult,
   SerializerOptions as MetroSerializerOptions,
   TransformInputOptions,
 } from '@expo/metro/metro/DeltaBundler/types';
@@ -147,9 +146,6 @@ type MetroModuleOptions = Pick<MetroSerializerOptions, 'sourceMapUrl' | 'getSour
 };
 
 interface BundleDirectResult {
-  numModifiedFiles: number;
-  lastModifiedDate: Date;
-  nextRevId: string;
   bundle: string;
   map: string;
   /** Defined for single-bundle output; artifacts carry these references in their own metadata. */
@@ -1722,6 +1718,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           break;
         case 'update':
           {
+            // Each SSR client watches one entry. Metro appends its new revision ID on every edit.
+            client.revisionIds = [data.body.revisionId];
             const update = data.body;
             const {
               isInitialUpdate,
@@ -2245,11 +2243,21 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       });
     };
 
-    const revPromise = this.getMetroRevision(resolvedEntryFilePath, {
-      graphOptions,
-      transformOptions,
-      resolverOptions,
-    });
+    const getRevision = () =>
+      this.getMetroRevision(resolvedEntryFilePath, {
+        graphOptions,
+        transformOptions,
+        resolverOptions,
+      });
+    let revPromise = getRevision();
+    if (environment === 'react-server' && revPromise) {
+      try {
+        await revPromise;
+      } catch {
+        // Metro removes a failed initialization. One waiting request must register a replacement.
+        revPromise = getRevision();
+      }
+    }
 
     bundlePerfLogger?.point('resolvingAndTransformingDependencies_start');
     bundlePerfLogger?.annotate({
@@ -2272,60 +2280,59 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       type: 'bundle_build_started',
     });
 
+    const bundler = this.metro.getBundler();
+    let temporaryGraph: GraphRevision['graph'] | undefined;
     try {
-      let delta: DeltaResult;
-      let revision: GraphRevision;
-
+      let revision: Pick<GraphRevision, 'graph' | 'prepend'> | undefined;
+      const buildOptions = { ...graphOptions, onProgress };
       try {
-        if (environment === 'react-server') {
-          // TODO(@kitten): Reusing the RSC graph breaks import changes, but each rebuild leaks the previous
-          // revision and its DeltaCalculator. Release obsolete graphs while preserving the one HMR watches.
-          const props = await this.metro.getBundler().initializeGraph(
-            // NOTE: Using absolute path instead of relative input path is a breaking change.
-            // entryFile,
+        if (environment === 'react-server' && revPromise != null) {
+          // HMR owns the registered revision. Updating it here consumes pending import changes
+          // before HMR can report them. Reinitializing it leaks the previous graph and listener.
+          revision = await bundler.buildGraph(
             resolvedEntryFilePath,
-
             transformOptions,
             resolverOptions,
-            {
-              onProgress,
-              shallow: graphOptions.shallow,
-              lazy: graphOptions.lazy,
-            }
+            buildOptions
           );
-          delta = props.delta;
-          revision = props.revision;
+          temporaryGraph = revision.graph;
         } else {
-          const props = await (revPromise != null
-            ? this.metro.getBundler().updateGraph(await revPromise, false)
-            : this.metro.getBundler().initializeGraph(
-                // NOTE: Using absolute path instead of relative input path is a breaking change.
-                // entryFile,
-                resolvedEntryFilePath,
-
-                transformOptions,
-                resolverOptions,
-                {
-                  onProgress,
-                  shallow: graphOptions.shallow,
-                  lazy: graphOptions.lazy,
-                }
-              ));
-          delta = props.delta;
-          revision = props.revision;
+          const result =
+            revPromise != null
+              ? await bundler.updateGraph(await revPromise, false)
+              : await bundler.initializeGraph(
+                  resolvedEntryFilePath,
+                  transformOptions,
+                  resolverOptions,
+                  buildOptions
+                );
+          revision = result.revision;
+          if (
+            !this.instanceMetroOptions.isExporting &&
+            transformOptions.dev !== false &&
+            transformOptions.customTransformOptions?.isLoaderBundle === 'true'
+          ) {
+            this.setupLoaderGraphListener(
+              result.revision.graphId,
+              resolvedEntryFilePath,
+              revision.graph
+            );
+          }
         }
       } catch (error) {
+        if (environment === 'react-server' && !revision) {
+          // Metro registers a calculator before running serializer hooks and building the prelude.
+          // The graph retains this request's transform options by identity, even if buildGraph throws.
+          for (const graph of bundler.getDeltaBundler()._deltaCalculators.keys()) {
+            if (graph.transformOptions === transformOptions) {
+              temporaryGraph = graph;
+              break;
+            }
+          }
+        }
         attachImportStackToRootMessage(error);
         dropStackIfContainsCodeFrame(error);
         throw error;
-      }
-
-      if (
-        !this.instanceMetroOptions.isExporting &&
-        transformOptions.dev !== false &&
-        transformOptions.customTransformOptions?.isLoaderBundle === 'true'
-      ) {
-        this.setupLoaderGraphListener(revision.graphId, resolvedEntryFilePath, revision.graph);
       }
 
       bundlePerfLogger?.annotate({
@@ -2468,11 +2475,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       }
 
       const result = {
-        numModifiedFiles: delta.reset
-          ? delta.added.size + revision.prepend.length
-          : delta.added.size + delta.modified.size + delta.deleted.size,
-        lastModifiedDate: revision.date,
-        nextRevId: revision.id,
         bundle: bundleCode,
         map: bundleMap,
         metadata,
@@ -2496,6 +2498,14 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       this.metro._reporter.update({ type: 'bundling_error', error });
 
       throw error;
+    } finally {
+      if (temporaryGraph) {
+        const deltaBundler = bundler.getDeltaBundler();
+        // Server shutdown may have already ended all graphs.
+        if (deltaBundler._deltaCalculators.has(temporaryGraph)) {
+          deltaBundler.endGraph(temporaryGraph);
+        }
+      }
     }
   }
 

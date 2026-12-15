@@ -112,6 +112,148 @@ function createDevServerForStaticPageTests() {
   return devServer;
 }
 
+it('keeps only the latest revision for a single-entry SSR HMR client', async () => {
+  const server = createDevServerForStaticPageTests();
+  const client = { revisionIds: ['first'] };
+  server['hmrServer'] = {
+    onClientConnect: async () => client,
+    _registerEntryPoint: async (
+      _client: unknown,
+      _url: string,
+      send: (message: string) => void
+    ) => {
+      client.revisionIds.push('second');
+      send(
+        JSON.stringify({
+          type: 'update',
+          body: {
+            revisionId: 'second',
+            isInitialUpdate: true,
+            added: [],
+            modified: [],
+            deleted: [],
+          },
+        })
+      );
+    },
+  } as any;
+  await server['registerSsrHmrAsync']('http://localhost/index.bundle', jest.fn());
+  expect(client.revisionIds).toEqual(['second']);
+});
+
+describe('RSC graph lifetime', () => {
+  function setup() {
+    const server = createDevServerForStaticPageTests();
+    const watched = { graph: { dependencies: new Map() }, prepend: [] };
+    const rebuild = { graph: { dependencies: new Map() }, prepend: [] };
+    const calculators = new Map<object, unknown>([[watched.graph, {}]]);
+    const endGraph = jest.fn((graph) => {
+      if (!calculators.delete(graph)) throw new Error('Graph not found');
+    });
+    const prelude = jest.fn();
+    const buildGraph = async (_entry: string, transformOptions: object) => {
+      Object.assign(rebuild.graph, { transformOptions });
+      calculators.set(rebuild.graph, {});
+      prelude();
+      return rebuild;
+    };
+    const bundler = {
+      getRevisionByGraphId: jest.fn().mockResolvedValue(watched),
+      initializeGraph: jest.fn(async (entry: string, options: object) => ({
+        revision: await buildGraph(entry, options),
+      })),
+      buildGraph,
+      getDeltaBundler: () => ({ endGraph, _deltaCalculators: calculators }),
+    };
+    server['metro'] = {
+      getBundler: () => bundler,
+      getNewBuildNumber: () => 1,
+      _config: {
+        transformer: {},
+        serializer: { getModulesRunBeforeMainModule: () => [] },
+        server: {},
+      },
+      _reporter: { update: jest.fn() },
+      _resolveRelativePath: async () => '/asyncRequire.js',
+      _shouldAddModuleToIgnoreList: () => false,
+      _createModuleId: () => 0,
+    } as any;
+    const serialize = jest.fn(() => ({ code: 'module.exports = {};', map: '' }));
+    server['getMetroSerializer'] = jest.fn(
+      () =>
+        async (...[_entry, _prepend, graph]: SerializerParameters) => {
+          expect(graph).toBe(rebuild.graph);
+          expect(endGraph).not.toHaveBeenCalled();
+          return serialize();
+        }
+    );
+    const bundle = () =>
+      server['_bundleDirectAsync']('/index.js', {
+        transformOptions: {
+          type: 'module',
+          platform: 'web',
+          dev: true,
+          minify: false,
+          customTransformOptions: { environment: 'react-server' },
+          unstable_transformProfile: 'default',
+        },
+        graphOptions: { lazy: false, shallow: false },
+        resolverOptions: { customResolverOptions: {}, dev: true },
+        serializerOptions: {} as any,
+      });
+    return { bundle, bundler, calculators, endGraph, prelude, rebuild, serialize, watched };
+  }
+
+  it.each([false, true])(
+    'ends the rebuild graph after serialization (throws: %s)',
+    async (throws) => {
+      const { bundle, serialize, endGraph, rebuild } = setup();
+      if (throws) {
+        serialize.mockImplementation(() => {
+          throw new Error('serialization failed');
+        });
+        await expect(bundle()).rejects.toThrow('serialization failed');
+      } else {
+        await expect(bundle()).resolves.toMatchObject({ bundle: 'module.exports = {};' });
+      }
+      expect(endGraph).toHaveBeenCalledTimes(1);
+      expect(endGraph.mock.calls[0]?.[0]).toBe(rebuild.graph);
+    }
+  );
+
+  it('registers a replacement after another request fails to initialize', async () => {
+    const { bundle, bundler, endGraph } = setup();
+    bundler.getRevisionByGraphId
+      .mockRejectedValueOnce(new Error('initialization failed'))
+      .mockReturnValueOnce(null);
+    await bundle();
+    expect(bundler.initializeGraph).toHaveBeenCalledTimes(1);
+    expect(endGraph).not.toHaveBeenCalled();
+  });
+
+  it('preserves the serializer error when shutdown has ended all graphs', async () => {
+    const { bundle, calculators, serialize } = setup();
+    serialize.mockImplementation(() => {
+      calculators.clear();
+      throw new Error('serialization failed');
+    });
+    await expect(bundle()).rejects.toThrow('serialization failed');
+  });
+
+  it.each([false, true])(
+    'ends only the failed graph on prelude errors (initial: %s)',
+    async (initial) => {
+      const { bundle, bundler, calculators, prelude, watched } = setup();
+      if (initial) bundler.getRevisionByGraphId.mockReturnValueOnce(null);
+      prelude.mockImplementation(() => {
+        throw new Error('prelude failed');
+      });
+      await expect(bundle()).rejects.toThrow('prelude failed');
+      expect([...calculators.keys()]).toEqual([watched.graph]);
+    }
+  );
+});
+
 describe('Metro error reporting', () => {
   const formats = [
     'artifacts',
