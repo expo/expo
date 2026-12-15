@@ -103,24 +103,25 @@ private struct TabContentLayout: ViewModifier {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   func body(content: Content) -> some View {
+#if targetEnvironment(macCatalyst)
+    // The toolbar of the Mac window has the title, so a section has no large title to line up with.
+    // It is centred in the preview, as Home is. A narrow Mac window is compact width, and a section
+    // keeps its margin there.
+    let alignment = Alignment.center
+    let margin: CGFloat? = ContentLayout.macPreviewMargin
+#else
     let isRegularWidth = ContentLayout.usesRegularWidthLayout(
       horizontalSizeClass: horizontalSizeClass,
       idiom: UIDevice.current.userInterfaceIdiom
     )
-#if targetEnvironment(macCatalyst)
-    // The toolbar of the Mac window has the title, so a section has no large title to line up with.
-    // It is centred in the preview, as Home is.
-    let alignment = Alignment.center
-    let margin = ContentLayout.macPreviewMargin
-#else
     let alignment = isRegularWidth ? Alignment.leading : .center
-    let margin = ContentLayout.regularWidthMargin
+    let margin: CGFloat? = isRegularWidth ? ContentLayout.regularWidthMargin : nil
 #endif
     content
       .frame(maxWidth: maxWidth)
       .frame(maxWidth: .infinity, alignment: alignment)
       .padding(.vertical)
-      .padding(.horizontal, isRegularWidth ? margin : nil)
+      .padding(.horizontal, margin)
   }
 }
 
