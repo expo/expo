@@ -8,6 +8,8 @@ jest.mock('../interactive', () => ({
   isInteractive: () => true,
 }));
 
+const exitListeners = process.listeners('exit');
+
 describe(promptAsync, () => {
   let write: jest.SpyInstance;
 
@@ -44,11 +46,10 @@ describe(promptAsync, () => {
   });
 
   it(`clears the status if the process exits while prompting`, async () => {
-    const listeners = process.listeners('exit');
     let writesWhilePrompting: unknown[][] = [];
     jest.mocked(prompts).mockImplementationOnce(async () => {
       for (const listener of process.listeners('exit')) {
-        if (!listeners.includes(listener)) listener(0);
+        if (!exitListeners.includes(listener)) listener(0);
       }
       writesWhilePrompting = [...write.mock.calls];
       return { value: true };

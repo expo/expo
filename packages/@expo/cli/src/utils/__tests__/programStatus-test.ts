@@ -1,5 +1,5 @@
 import { isInteractive } from '../interactive';
-import { withProgramStatus } from '../programStatus';
+import { startProgramStatus, withProgramStatus } from '../programStatus';
 
 jest.mock('../interactive', () => ({
   isInteractive: jest.fn(),
@@ -79,6 +79,49 @@ describe(withProgramStatus, () => {
     const title = /:title=([^:\x1b]+)/.exec(String(write.mock.calls[0]![0]))?.[1];
     expect(title && Buffer.from(title, 'base64').toString()).toBe('é'.repeat(96));
 
+    write.mockRestore();
+  });
+});
+
+describe(startProgramStatus, () => {
+  it('updates the progress of its status until it is cleared', () => {
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+    const status = startProgramStatus({ state: 'working', progress: 0 });
+    status.update({ state: 'working', progress: 42.7 });
+    status.update({ state: 'working', progress: 42.2 });
+    status.clear();
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]![0]))?.[1];
+    expect(write.mock.calls.map(([data]) => data)).toEqual([
+      `\x1b]7501;state=working:app=expo:progress=0:id=${id}\x1b\\`,
+      `\x1b]7501;state=working:app=expo:progress=42:id=${id}\x1b\\`,
+      `\x1b]7501;state=clear:id=${id}\x1b\\`,
+    ]);
+
+    write.mockRestore();
+  });
+
+  it('does not throw when reporting the status throws', () => {
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+    expect(() => startProgramStatus({ state: 'working', msg: 1 as any }).clear()).not.toThrow();
+
+    write.mockRestore();
+  });
+
+  it('adds one exit listener for any number of statuses', () => {
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+
+    const first = startProgramStatus({ state: 'working' });
+    const listeners = process.listenerCount('exit');
+    const statuses = Array.from({ length: 20 }, () => startProgramStatus({ state: 'working' }));
+    expect(process.listenerCount('exit')).toBe(listeners);
+
+    first.clear();
+    statuses.forEach((status) => status.clear());
     write.mockRestore();
   });
 });
