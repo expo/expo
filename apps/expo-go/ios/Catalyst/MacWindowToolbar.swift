@@ -28,7 +28,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private enum Metrics {
     /// The traffic lights, the navigator toggle and the "+" menu.
     static let leadingControlsWidth: CGFloat = 236
-    /// The controls of a project until the window has measured them.
+    /// The controls of a project while the window has no measured width for them.
     static let projectControlsWidth: CGFloat = 400
     /// The three tabs of the inspector with a project in front, and the two tabs of Home.
     static let inspectorTabsWidth: CGFloat = 190
@@ -53,7 +53,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private var itemStates: [NSToolbarItem.Identifier: String] = [:]
   private var isChangeScheduled = false
   /// The room that the controls of a project take, in Mac points: from the leading edge of Reload to
-  /// the trailing edge of Device Only, and a space at each side. `nil` until AppKit has shown all of them.
+  /// the trailing edge of Device Only, and a space at each side. `nil` until AppKit has shown all of them, and again when one is in the overflow menu at that width.
   private var measuredProjectControlsMacWidth: CGFloat?
   private var isMeasurementScheduled = false
   private var visibilityObservations: [NSKeyValueObservation] = []
@@ -534,7 +534,6 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     return sceneBounds.width.rounded(.up) >= minimumSceneWidth(in: layout).rounded(.down)
   }
 
-  /// The AppKit window that shows the toolbar.
   private var appKitWindow: NSObject? {
     let application = MacWindowController.appKitValue("sharedApplication", of: NSClassFromString("NSApplication"))
     let appKitWindows = MacWindowController.appKitValue("windows", of: application as AnyObject?) as? [NSObject]
