@@ -233,7 +233,8 @@ describe(groupScannedModules, () => {
     expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'SharedModule', file }] });
   });
 
-  it('ignores modules outside of every package root', () => {
+  it('leaves out a module outside of every package root, with a warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation();
     const output = scannerOutput({
       modules: [
         {
@@ -247,6 +248,10 @@ describe(groupScannedModules, () => {
     });
 
     expect(groupScannedModules(output, packageRoots, 'ios')).toEqual({});
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/StrayModule.+\/somewhere\/else\/StrayModule\.swift.+won't be linked/)
+    );
   });
 
   it('skips a class that does not compile for the platform being linked', () => {
