@@ -19,6 +19,7 @@ export type Options = {
   install?: boolean;
   buildCache?: boolean;
   allArch?: boolean;
+  arch?: string;
   binary?: string;
   appId?: string;
 };

@@ -1,6 +1,7 @@
 import { vol } from 'memfs';
 
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { DeviceABI, getDeviceABIsAsync } from '../../../start/platforms/android/adb';
 import { assembleAsync, installAsync } from '../../../start/platforms/android/gradle';
 import type { DevServerManager } from '../../../start/server/DevServerManager';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
@@ -23,6 +24,11 @@ jest.mock('../../../start/platforms/android/gradle', () => ({
   assembleAsync: jest.fn(async () => {}),
   installAsync: jest.fn(async () => {}),
 }));
+
+jest.mock('../../../start/platforms/android/adb', () => {
+  const actual = jest.requireActual('../../../start/platforms/android/adb');
+  return { ...actual, getDeviceABIsAsync: jest.fn(actual.getDeviceABIsAsync) };
+});
 
 jest.mock('../resolveDevice', () => ({
   resolveDeviceAsync: jest.fn(async () => ({
@@ -113,6 +119,20 @@ describe(runAndroidAsync, () => {
       expect(waitForReusedDevServerAsync).not.toHaveBeenCalled();
     }
   );
+
+  it('builds but skips install when the device cannot run the --arch build', async () => {
+    mockAndroidProject();
+    jest.mocked(getDeviceABIsAsync).mockResolvedValueOnce([DeviceABI.arm64v8a]);
+
+    await runAndroidAsync('/', { arch: 'x86_64' });
+
+    expect(assembleAsync).toHaveBeenCalledWith(
+      '/android',
+      expect.objectContaining({ architectures: 'x86_64' })
+    );
+    expect(startBundlerAsync).not.toHaveBeenCalled();
+    expect(installAsync).not.toHaveBeenCalled();
+  });
 
   it('uses production mode for a release variant', async () => {
     vol.fromJSON(

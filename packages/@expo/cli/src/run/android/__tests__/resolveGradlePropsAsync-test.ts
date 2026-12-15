@@ -118,4 +118,55 @@ describe(resolveGradlePropsAsync, () => {
       architectures: 'arm64-v8a',
     });
   });
+
+  it(`uses the architectures passed with --arch`, async () => {
+    jest.mocked(getDeviceABIsAsync).mockResolvedValueOnce([DeviceABI.x8664, DeviceABI.x86]);
+
+    expect(
+      await resolveGradlePropsAsync('/', { arch: 'x86_64, arm64-v8a,x86_64' }, testDevice)
+    ).toEqual({
+      apkVariantDirectory: '/android/app/build/outputs/apk/debug',
+      appName: 'app',
+      buildType: 'debug',
+      flavors: [],
+      architectures: 'x86_64,arm64-v8a',
+      isDeviceArchitectureSupported: true,
+    });
+  });
+
+  it(`applies --arch to non-debug variants`, async () => {
+    jest.mocked(getDeviceABIsAsync).mockResolvedValueOnce([DeviceABI.arm64v8a]);
+
+    expect(
+      await resolveGradlePropsAsync('/', { variant: 'release', arch: 'arm64-v8a' }, testDevice)
+    ).toMatchObject({
+      buildType: 'release',
+      architectures: 'arm64-v8a',
+      isDeviceArchitectureSupported: true,
+    });
+  });
+
+  it(`flags --arch values the device cannot run`, async () => {
+    jest.mocked(getDeviceABIsAsync).mockResolvedValueOnce([DeviceABI.arm64v8a]);
+
+    expect(await resolveGradlePropsAsync('/', { arch: 'x86_64' }, testDevice)).toMatchObject({
+      architectures: 'x86_64',
+      isDeviceArchitectureSupported: false,
+    });
+  });
+
+  it(`throws on unsupported --arch values`, async () => {
+    await expect(resolveGradlePropsAsync('/', { arch: 'x86_64,mips' }, testDevice)).rejects.toThrow(
+      /Received unsupported value: mips/
+    );
+    await expect(resolveGradlePropsAsync('/', { arch: ',' }, testDevice)).rejects.toThrow(
+      CommandError
+    );
+  });
+
+  it(`throws when --arch is combined with --all-arch`, async () => {
+    await expect(
+      resolveGradlePropsAsync('/', { arch: 'x86_64', allArch: true }, testDevice)
+    ).rejects.toThrow(/cannot be used together/);
+  });
 });

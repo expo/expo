@@ -21,6 +21,7 @@ export const expoRunAndroid: Command = async (argv) => {
     // Unstable, temporary fallback to disable active archs only behavior
     // TODO: replace with better fallback option, like free-form passing gradle props
     '--all-arch': Boolean,
+    '--arch': String,
 
     '--port': Number,
     // Aliases
@@ -51,6 +52,7 @@ export const expoRunAndroid: Command = async (argv) => {
     --no-bundler           Skip starting the bundler
     --app-id <appId>       Custom Android application ID to launch.
     --variant <name>       Build variant or product flavor and build variant. {dim Default: debug}
+    --arch <archs>         Comma-separated ABIs to build for, e.g. arm64-v8a,x86_64. {dim Default: ABI of the device for debug builds}
     --binary <path>        Path to existing .apk or .aab to install.
     -d, --device [device]  Device name to run the app on
     -p, --port <port>      Port to start the dev server on. {dim Default: 8081}
@@ -76,6 +78,7 @@ export const expoRunAndroid: Command = async (argv) => {
     port: args['--port'],
     variant: args['--variant'],
     allArch: args['--all-arch'],
+    arch: args['--arch'],
     binary: args['--binary'],
     appId: args['--app-id'],
     // Custom parsed args

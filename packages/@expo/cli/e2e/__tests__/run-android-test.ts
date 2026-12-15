@@ -46,6 +46,7 @@ it('runs `npx expo run:android --help`', async () => {
         --no-bundler           Skip starting the bundler
         --app-id <appId>       Custom Android application ID to launch.
         --variant <name>       Build variant or product flavor and build variant. Default: debug
+        --arch <archs>         Comma-separated ABIs to build for, e.g. arm64-v8a,x86_64. Default: ABI of the device for debug builds
         --binary <path>        Path to existing .apk or .aab to install.
         -d, --device [device]  Device name to run the app on
         -p, --port <port>      Port to start the dev server on. Default: 8081

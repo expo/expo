@@ -93,6 +93,15 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
     });
     shouldUpdateBuildCache = true;
 
+    if (props.isDeviceArchitectureSupported === false) {
+      // The build can't run on the selected device, e.g. building x86_64 with an arm64-v8a emulator.
+      Log.warn(
+        chalk.yellow`\u203A Skipping install: ${props.device.device.name} does not support the requested architectures (${props.architectures}).`
+      );
+      Log.log(chalk.gray`\u203A Build output: ${props.apkVariantDirectory}`);
+      return;
+    }
+
     // Ensure the port hasn't become busy during the build.
     if (props.shouldStartBundler && !(await ensurePortAvailabilityAsync(projectRoot, props))) {
       props.shouldStartBundler = false;

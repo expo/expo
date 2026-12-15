@@ -18,6 +18,8 @@ export type GradleProps = {
   flavors?: string[];
   /** Architectures to build for. */
   architectures?: string;
+  /** Set to `false` when the requested `--arch` values can't run on the selected device. */
+  isDeviceArchitectureSupported?: boolean;
 };
 
 function assertVariant(variant?: string) {
@@ -27,12 +29,40 @@ function assertVariant(variant?: string) {
   return variant ?? 'debug';
 }
 
+function assertArchitectures(arch: unknown): string[] {
+  if (typeof arch !== 'string') {
+    throw new CommandError('BAD_ARGS', '--arch must be a string');
+  }
+  const architectures = [
+    ...new Set(
+      arch
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ),
+  ];
+  const invalid = architectures.filter((value) => !VALID_ARCHITECTURES.includes(value));
+  if (!architectures.length || invalid.length) {
+    throw new CommandError(
+      'BAD_ARGS',
+      `--arch must be a comma-separated list of: ${VALID_ARCHITECTURES.join(', ')}` +
+        (invalid.length ? `. Received unsupported value: ${invalid.join(', ')}` : '')
+    );
+  }
+  return architectures;
+}
+
 export async function resolveGradlePropsAsync(
   projectRoot: string,
-  options: { variant?: string; allArch?: boolean },
+  options: { variant?: string; allArch?: boolean; arch?: string },
   device: Device
 ): Promise<GradleProps> {
   const variant = assertVariant(options.variant);
+  if (options.arch != null && options.allArch) {
+    throw new CommandError('BAD_ARGS', '--arch and --all-arch cannot be used together');
+  }
+  const requestedArchitectures =
+    options.arch != null ? assertArchitectures(options.arch) : undefined;
   // NOTE(EvanBacon): Why would this be different? Can we get the different name?
   const appName = 'app';
 
@@ -60,11 +90,26 @@ export async function resolveGradlePropsAsync(
     apkVariantDirectory = path.join(apkDirectory, buildType);
   }
 
-  return {
+  const gradleProps = {
     appName,
     buildType,
     flavors: parts.map((v) => v.toLowerCase()),
     apkVariantDirectory,
+  };
+
+  if (requestedArchitectures) {
+    const deviceAbis: string[] = await getDeviceABIsAsync(device);
+    return {
+      ...gradleProps,
+      architectures: requestedArchitectures.join(','),
+      isDeviceArchitectureSupported: requestedArchitectures.some((arch) =>
+        deviceAbis.includes(arch)
+      ),
+    };
+  }
+
+  return {
+    ...gradleProps,
     architectures: await getConnectedDeviceABI(buildType, device, options.allArch),
   };
 }
