@@ -109,9 +109,17 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     return TitleSpan(minX: minX - toolbarFrame.minX, width: width)
   }
 
-  /// The least width of the scene of `layout` whose toolbar has room for the controls of a project.
-  /// A narrower window puts the last items of the toolbar into a menu.
+  /// The least width of the scene of `layout` whose toolbar has room for all its items. A narrower
+  /// window puts the last items of the toolbar into a menu.
   func minimumSceneWidth(in layout: MacWindowLayout) -> CGFloat {
+    guard window.isProjectInFront else {
+      return layout.minimumSceneWidth(
+        projectControlsMacWidth: 0,
+        leadingControlsWidth: Metrics.leadingControlsWidth,
+        trailingControlsWidth: Metrics.homeInspectorTabsWidth,
+        interfaceScale: window.interfaceScale
+      )
+    }
     return layout.minimumSceneWidth(
       projectControlsMacWidth: projectControlsMacWidth,
       leadingControlsWidth: Metrics.leadingControlsWidth,

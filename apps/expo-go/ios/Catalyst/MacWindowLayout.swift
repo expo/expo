@@ -178,9 +178,10 @@ struct MacWindowLayout: Equatable {
   // MARK: - Toolbar
 
   /// The least width of a scene whose toolbar holds the controls of a project, `projectControlsMacWidth`
-  /// wide in Mac points, between the side panes. A closed pane leaves the controls of its edge of the
-  /// title bar in the toolbar, so the controls of a project need their room beside those. The items
-  /// over an open pane end on the whole Mac point after its edge: see `toolbarGapWidth`.
+  /// wide in Mac points, between the side panes. Home has no such controls. A closed pane leaves the
+  /// controls of its edge of the title bar in the toolbar, so the controls of a project need their room
+  /// beside those. The items over an open pane end on the whole Mac point after its edge: see
+  /// `toolbarGapWidth`.
   func minimumSceneWidth(
     projectControlsMacWidth: CGFloat,
     leadingControlsWidth: CGFloat,

@@ -627,10 +627,8 @@ final class MacWindowController: NSObject, ObservableObject {
     // Device Only is exactly the device. A small zoom step keeps the least height of every other window.
     if !isDeviceOnly {
       minimumSceneSize.height = max(minimumSceneSize.height, systemMinimumSize.height)
-      // In a narrower window, AppKit moves the last items of the toolbar of a project into a menu.
-      if isProjectInFront {
-        minimumSceneSize.width = max(minimumSceneSize.width, toolbar.minimumSceneWidth(in: layout))
-      }
+      // In a narrower window, AppKit moves the last items of the toolbar into a menu.
+      minimumSceneSize.width = max(minimumSceneSize.width, toolbar.minimumSceneWidth(in: layout))
     }
     var heldSceneSize = minimumSceneSize
     if growsToHoldLogPanel && showsLogPanel && heldScale != nil,
