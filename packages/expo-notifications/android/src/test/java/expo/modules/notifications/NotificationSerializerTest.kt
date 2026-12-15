@@ -1,11 +1,13 @@
 package expo.modules.notifications
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.core.os.bundleOf
 import expo.modules.notifications.notifications.NotificationSerializer
 import expo.modules.notifications.notifications.model.NotificationContent
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,5 +76,26 @@ class NotificationSerializerTest {
     val content = serializedContent(bundleOf("title" to "t"))
     assertTrue(content.containsKey("image"))
     assertNull(content.getString("image"))
+  }
+
+  @Test
+  fun `content conversation is serialized`() {
+    val content = NotificationContent.Builder().setConversation(sampleConversation).build()
+    val conversation = NotificationSerializer.toBundle(content).getBundle("conversation")!!
+
+    assertEquals("You", conversation.getBundle("user")?.getString("name"))
+    assertEquals("Design team", conversation.getString("title"))
+    val messages = conversation.getParcelableArrayList<Bundle>("messages")!!
+    assertEquals(2, messages.size)
+    assertEquals("Is the build ready?", messages[0].getString("text"))
+    assertEquals(1796220000000L, messages[0].getLong("date"))
+    assertEquals("file:///data/kofi.jpg", messages[0].getBundle("sender")?.getString("image"))
+    assertFalse(messages[1].containsKey("sender"))
+  }
+
+  @Test
+  fun `content without a conversation has no conversation key`() {
+    val content = NotificationContent.Builder().setTitle("t").build()
+    assertFalse(NotificationSerializer.toBundle(content).containsKey("conversation"))
   }
 }
