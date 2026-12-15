@@ -476,14 +476,30 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
 
   private func measureProjectControls() {
     let controls = projectControls.filter { $0 != .space }.compactMap { items[$0] }
-    let frames = itemFrames
+    guard controls.count > 1, let appKitWindow else {
+      return
+    }
+    // AppKit lays out the toolbar for a new icon in its next layout of the window, which can come
+    // after this measurement.
+    if appKitWindow.responds(to: NSSelectorFromString("layoutIfNeeded")) {
+      appKitWindow.perform(NSSelectorFromString("layoutIfNeeded"))
+    }
+    guard controls.allSatisfy(\.isVisible) else {
+      // A control in the overflow menu of a window as wide as the measured controls ask for means
+      // that they grew, and the toolbar has no room to measure them. The estimate makes the room.
+      if measuredProjectControlsMacWidth != nil && isAtLeastItsMinimumWidth {
+        measuredProjectControlsMacWidth = nil
+        window.projectControlsDidResize()
+      }
+      return
+    }
+    let frames = itemFrames(in: appKitWindow)
     guard
-      controls.count > 1,
-      controls.allSatisfy(\.isVisible),
       let firstFrame = frames[controls[0].label],
       let secondFrame = frames[controls[1].label],
       let lastFrame = frames[controls[controls.count - 1].label]
     else {
+      logFallback("no frame for a control of a project")
       return
     }
     // A space parts the first control from the second. The flexible spaces at the two sides of the
@@ -496,20 +512,41 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
   }
 
-  /// The frames of the items in the toolbar, by their labels, in Mac points. AppKit does not tell
-  /// where it places an item, but the accessibility element of the item has the frame of the item.
-  private var itemFrames: [String: CGRect] {
+  /// Whether the scene is as wide as the toolbar asks for. A scene on its way to a larger size is not.
+  private var isAtLeastItsMinimumWidth: Bool {
+    guard let sceneBounds = windowScene?.coordinateSpace.bounds else {
+      return false
+    }
+    let layout = MacWindowLayout(
+      sceneBounds: sceneBounds,
+      titleBarHeight: 0,
+      showsNavigator: window.showsNavigator,
+      showsInspector: window.showsInspector
+    )
+    return sceneBounds.width.rounded(.up) >= minimumSceneWidth(in: layout).rounded(.down)
+  }
+
+  /// The AppKit window that shows the toolbar.
+  private var appKitWindow: NSObject? {
     let application = MacWindowController.appKitValue("sharedApplication", of: NSClassFromString("NSApplication"))
     let appKitWindows = MacWindowController.appKitValue("windows", of: application as AnyObject?) as? [NSObject]
-    guard
-      let toolbar,
-      let appKitWindow = appKitWindows?.first(where: {
-        MacWindowController.appKitValue("toolbar", of: $0) as AnyObject? === toolbar
-      }),
-      let toolbarElement = Self.accessibilityChildren(of: appKitWindow).first(where: {
-        MacWindowController.appKitValue("accessibilityRole", of: $0) as? String == "AXToolbar"
-      })
-    else {
+    let appKitWindow = appKitWindows?.first {
+      MacWindowController.appKitValue("toolbar", of: $0) as AnyObject? === toolbar
+    }
+    if appKitWindow == nil {
+      logFallback("no AppKit window with the toolbar")
+    }
+    return appKitWindow
+  }
+
+  /// The frames of the items in the toolbar, by their labels, in Mac points. AppKit does not tell
+  /// where it places an item, but the accessibility element of the item has the frame of the item.
+  private func itemFrames(in appKitWindow: NSObject) -> [String: CGRect] {
+    let toolbarElement = Self.accessibilityChildren(of: appKitWindow).first {
+      MacWindowController.appKitValue("accessibilityRole", of: $0) as? String == "AXToolbar"
+    }
+    guard let toolbarElement else {
+      logFallback("no accessibility element for the toolbar")
       return [:]
     }
     var frames: [String: CGRect] = [:]
@@ -520,6 +557,14 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       }
     }
     return frames
+  }
+
+  /// A failed measurement keeps the last width of the controls. A new macOS can change what the
+  /// measurement reads, so a debug build tells.
+  private func logFallback(_ reason: String) {
+#if DEBUG
+    NSLog("MacWindowToolbar: the controls of a project keep their last width: %@.", reason)
+#endif
   }
 
   private static func accessibilityChildren(of element: NSObject) -> [NSObject] {
