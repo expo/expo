@@ -147,6 +147,71 @@ final class DevicePresetTests: XCTestCase {
     }
   }
 
+  // MARK: - Display corners
+
+  func testDisplayCornersAreThoseOfTheDevice() {
+    XCTAssertEqual(DevicePreset.phone.displayCorners, DevicePreset.DisplayCorners(radius: 62))
+    XCTAssertEqual(DevicePreset.largePhone.displayCorners, DevicePreset.DisplayCorners(radius: 62))
+    XCTAssertEqual(DevicePreset.tablet.displayCorners, DevicePreset.DisplayCorners(radius: 18))
+    XCTAssertEqual(DevicePreset.duoUnfolded.displayCorners, DevicePreset.DisplayCorners(radius: 54))
+  }
+
+  func testFoldedDuoHasAlmostSquareCornersAtItsHinge() {
+    XCTAssertEqual(DevicePreset.duoFolded.displayCorners, DevicePreset.DisplayCorners(left: 8, right: 59))
+    XCTAssertFalse(DevicePreset.duoFolded.displayCorners.isUniform)
+    XCTAssertTrue(DevicePreset.phone.displayCorners.isUniform)
+  }
+
+  func testEveryDisplayCornerFitsItsDisplay() {
+    for corners in DevicePreset.allCases.map(\.displayCorners) + [DevicePreset.freeDisplayCorners] {
+      XCTAssertGreaterThan(corners.left, 0)
+      XCTAssertGreaterThan(corners.right, 0)
+    }
+    for preset in DevicePreset.allCases {
+      let corners = preset.displayCorners
+      XCTAssertLessThanOrEqual(corners.left + corners.right, preset.size.width / 2, preset.title)
+    }
+  }
+
+  func testFitOfASizeIsTheFitOfThePresetOfThatSize() {
+    let usableSize = CGSize(width: 1512, height: 920)
+    for preset in DevicePreset.allCases {
+      for titleBarHeight in titleBarHeights {
+        XCTAssertEqual(
+          DevicePreset.fit(
+            of: preset.size,
+            inDisplayOf: usableSize,
+            titleBarHeight: titleBarHeight,
+            logPanelHeight: 44,
+            interfaceScale: iPadIdiomScale
+          ),
+          preset.fit(inDisplayOf: usableSize, titleBarHeight: titleBarHeight, logPanelHeight: 44, interfaceScale: iPadIdiomScale),
+          preset.title
+        )
+      }
+    }
+  }
+
+  func testFrameAroundADeviceCanMakeItTooTallForADisplay() {
+    // The phone and the tall title bar are 725 Mac points high.
+    let usableSize = CGSize(width: 1512, height: 730)
+
+    XCTAssertEqual(
+      DevicePreset.fit(of: DevicePreset.phone.size, inDisplayOf: usableSize, titleBarHeight: 67, logPanelHeight: 0, interfaceScale: iPadIdiomScale),
+      .fits
+    )
+    XCTAssertEqual(
+      DevicePreset.fit(
+        of: MacWindowLayout.room(ofDevice: DevicePreset.phone.size, scale: 1),
+        inDisplayOf: usableSize,
+        titleBarHeight: 67,
+        logPanelHeight: 0,
+        interfaceScale: iPadIdiomScale
+      ),
+      .tooTall
+    )
+  }
+
   // MARK: - Fit on a display
 
   func testEveryPresetFitsALargeDisplay() {

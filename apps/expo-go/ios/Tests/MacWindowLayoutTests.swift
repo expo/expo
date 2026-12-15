@@ -220,4 +220,112 @@ final class MacWindowLayoutTests: XCTestCase {
       XCTAssertEqual(height, 300)
     }
   }
+
+  // MARK: - Device frame
+
+  private func bezel(of deviceSize: CGSize, scale: CGFloat, in area: CGRect) -> CGRect {
+    let deviceFrame = MacWindowLayout.deviceFrame(of: deviceSize, scale: scale, in: area)
+    return MacWindowLayout.bezelFrame(around: deviceFrame, scale: scale)
+  }
+
+  func testFramedDeviceHasTheFrameOnEachSide() {
+    let frameWidth = MacWindowLayout.deviceFrameWidth
+
+    XCTAssertEqual(
+      MacWindowLayout.framedSize(of: phone),
+      CGSize(width: 402 + 2 * frameWidth, height: 874 + 2 * frameWidth)
+    )
+  }
+
+  func testRoomOfADeviceIsItsFramedSizeAtTheScaleAndTheMargin() {
+    let framedSize = MacWindowLayout.framedSize(of: phone)
+    let margin = MacWindowLayout.deviceMargin
+
+    XCTAssertEqual(
+      MacWindowLayout.room(ofDevice: phone, scale: 1),
+      CGSize(width: framedSize.width + 2 * margin, height: framedSize.height + 2 * margin)
+    )
+    XCTAssertEqual(
+      MacWindowLayout.room(ofDevice: phone, scale: 0.5),
+      CGSize(width: framedSize.width / 2 + 2 * margin, height: framedSize.height / 2 + 2 * margin)
+    )
+  }
+
+  func testRoomOfADeviceIsInWholePoints() {
+    let room = MacWindowLayout.room(ofDevice: phone, scale: 0.33)
+
+    XCTAssertEqual(room.width, room.width.rounded())
+    XCTAssertEqual(room.height, room.height.rounded())
+    XCTAssertGreaterThanOrEqual(room.width, MacWindowLayout.framedSize(of: phone).width * 0.33 + 2 * MacWindowLayout.deviceMargin)
+  }
+
+  func testDeviceKeepsItsSizeAndIsCentredInItsAreaOnWholePoints() {
+    let area = CGRect(x: 312, y: 67, width: 699, height: 1001)
+
+    for scale in [1, 0.5] as [CGFloat] {
+      let frame = MacWindowLayout.deviceFrame(of: phone, scale: scale, in: area)
+
+      XCTAssertEqual(frame.size, phone)
+      XCTAssertEqual(frame.midX, area.midX, accuracy: 1)
+      XCTAssertEqual(frame.midY, area.midY, accuracy: 1)
+      XCTAssertEqual(frame.minX, frame.minX.rounded())
+      XCTAssertEqual(frame.minY, frame.minY.rounded())
+    }
+  }
+
+  func testBezelIsTheDeviceAtItsScaleAndTheFrameAroundIt() {
+    let deviceFrame = CGRect(x: 100, y: 100, width: 402, height: 874)
+    let frameWidth = MacWindowLayout.deviceFrameWidth
+
+    XCTAssertEqual(
+      MacWindowLayout.bezelFrame(around: deviceFrame, scale: 1),
+      deviceFrame.insetBy(dx: -frameWidth, dy: -frameWidth)
+    )
+    // The device scales about its centre, and its frame scales with it.
+    XCTAssertEqual(
+      MacWindowLayout.bezelFrame(around: deviceFrame, scale: 0.5),
+      CGRect(x: 200.5, y: 318.5, width: 201, height: 437).insetBy(dx: -frameWidth / 2, dy: -frameWidth / 2)
+    )
+  }
+
+  func testFramedDeviceKeepsThePreviewMarginWithZoomToFit() {
+    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
+    let scale = MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: phone), in: preview)
+    let bezel = bezel(of: phone, scale: scale, in: preview)
+
+    XCTAssertTrue(preview.contains(bezel))
+    XCTAssertEqual(bezel.minY - preview.minY, MacWindowLayout.previewMargin, accuracy: 1)
+    XCTAssertEqual(preview.maxY - bezel.maxY, MacWindowLayout.previewMargin, accuracy: 1)
+  }
+
+  func testAreaWithTheRoomOfADeviceShowsItsWholeFrame() {
+    for scale in [1, 0.75, 0.33] as [CGFloat] {
+      let area = CGRect(origin: CGPoint(x: 312, y: 67), size: MacWindowLayout.room(ofDevice: phone, scale: scale))
+
+      XCTAssertTrue(area.contains(bezel(of: phone, scale: scale, in: area)), "\(scale)")
+    }
+  }
+
+  func testDeviceInAnAreaWithoutRoomKeepsItsFrameAtTheLeadingAndTheTopEdge() {
+    let area = CGRect(x: 312, y: 67, width: 200, height: 300)
+    let bezel = bezel(of: phone, scale: 1, in: area)
+
+    XCTAssertEqual(bezel.minX, area.minX + MacWindowLayout.deviceMargin, accuracy: 1)
+    XCTAssertEqual(bezel.minY, area.minY + MacWindowLayout.deviceMargin, accuracy: 1)
+  }
+
+  func testProjectWithTheFreeSizeFillsItsAreaInsideTheMarginAndTheFrame() {
+    let area = CGRect(x: 312, y: 67, width: 698, height: 600)
+    let inset = MacWindowLayout.previewMargin + MacWindowLayout.deviceFrameWidth
+
+    XCTAssertEqual(MacWindowLayout.freeDeviceFrame(in: area), area.insetBy(dx: inset, dy: inset))
+  }
+
+  func testProjectWithTheFreeSizeNeverGetsAnEmptyFrame() {
+    let inset = MacWindowLayout.previewMargin + MacWindowLayout.deviceFrameWidth
+    let frame = MacWindowLayout.freeDeviceFrame(in: CGRect(x: 312, y: 67, width: 40, height: 20))
+
+    XCTAssertEqual(frame.origin, CGPoint(x: 312 + inset, y: 67 + inset))
+    XCTAssertEqual(frame.size, MacWindowLayout.minimumFreeDeviceSize)
+  }
 }

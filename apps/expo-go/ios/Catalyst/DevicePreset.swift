@@ -41,6 +41,40 @@ enum DevicePreset: String, CaseIterable {
     }
   }
 
+  /// The corner radii of a display, in iOS points.
+  struct DisplayCorners: Equatable {
+    let left: CGFloat
+    let right: CGFloat
+
+    init(left: CGFloat, right: CGFloat) {
+      self.left = left
+      self.right = right
+    }
+
+    init(radius: CGFloat) {
+      self.init(left: radius, right: radius)
+    }
+
+    var isUniform: Bool {
+      return left == right
+    }
+  }
+
+  /// The corners of the display, measured from the display masks of the simulators of Xcode 27.2.
+  var displayCorners: DisplayCorners {
+    switch self {
+    case .phone, .largePhone: return DisplayCorners(radius: 62)
+    case .tablet: return DisplayCorners(radius: 18)
+    // The folded Duo has its hinge at the left edge.
+    case .duoFolded: return DisplayCorners(left: 8, right: 59)
+    // The mask of the unfolded display, at the estimated size of this preset.
+    case .duoUnfolded: return DisplayCorners(radius: 54)
+    }
+  }
+
+  /// The corners of a project with the Free size, which is no device. Those of the tablet.
+  static let freeDisplayCorners = DisplayCorners(radius: 18)
+
   /// No simulator could show the unfolded Duo, so its size class and its safe area are guesses.
   private var isEstimated: Bool {
     return self == .duoUnfolded
@@ -193,12 +227,30 @@ extension DevicePreset {
     logPanelHeight: CGFloat = 0,
     interfaceScale: CGFloat
   ) -> Fit {
-    let tallTitleBarHeight = (Self.tallTitleBarHeight / interfaceScale).rounded(.down)
-    let windowSize = minimumWindowSize(
-      titleBarHeight: max(titleBarHeight, tallTitleBarHeight),
+    return Self.fit(
+      of: size,
+      inDisplayOf: usableSize,
+      titleBarHeight: titleBarHeight,
       logPanelHeight: logPanelHeight,
       interfaceScale: interfaceScale
     )
+  }
+
+  /// The same for any size that the window holds below the title bar, such as the room of a device
+  /// with its frame.
+  static func fit(
+    of size: CGSize,
+    inDisplayOf usableSize: CGSize,
+    titleBarHeight: CGFloat,
+    logPanelHeight: CGFloat,
+    interfaceScale: CGFloat
+  ) -> Fit {
+    let tallTitleBarHeight = (Self.tallTitleBarHeight / interfaceScale).rounded(.down)
+    let sceneSize = CGSize(
+      width: size.width,
+      height: size.height + max(titleBarHeight, tallTitleBarHeight) + logPanelHeight
+    )
+    let windowSize = sceneSize.macWindowSize(interfaceScale: interfaceScale)
     switch (windowSize.width <= usableSize.width, windowSize.height <= usableSize.height) {
     case (true, true): return .fits
     case (false, true): return .tooWide

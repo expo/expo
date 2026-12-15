@@ -93,6 +93,66 @@ struct MacWindowLayout: Equatable {
     )
   }
 
+  // MARK: - Device frame
+
+  /// The width of the frame that the window draws around a device, in the points of the device.
+  static let deviceFrameWidth: CGFloat = 16
+  /// The space that a device keeps free on each side of its frame while the window holds the device
+  /// at a scale.
+  static let deviceMargin: CGFloat = 10
+  /// The least size of a project with the Free size.
+  static let minimumFreeDeviceSize = CGSize(width: 160, height: 160)
+
+  /// The size of a device with the frame around it.
+  static func framedSize(of deviceSize: CGSize) -> CGSize {
+    return CGSize(width: deviceSize.width + 2 * deviceFrameWidth, height: deviceSize.height + 2 * deviceFrameWidth)
+  }
+
+  /// The room that the window keeps for a device that it holds at `scale`: the device with its frame
+  /// at that scale, and `deviceMargin` on each side. In whole points.
+  static func room(ofDevice deviceSize: CGSize, scale: CGFloat) -> CGSize {
+    let framedSize = framedSize(of: deviceSize)
+    return CGSize(
+      width: (framedSize.width * scale).rounded(.up) + 2 * deviceMargin,
+      height: (framedSize.height * scale).rounded(.up) + 2 * deviceMargin
+    )
+  }
+
+  /// Where a device goes to show at `scale` in `area`, before it scales about its centre: centred,
+  /// on whole points. An area without the room of the device keeps the frame of the device at its
+  /// leading and its top edge.
+  static func deviceFrame(of deviceSize: CGSize, scale: CGFloat, in area: CGRect) -> CGRect {
+    let room = room(ofDevice: deviceSize, scale: scale)
+    let centerX = max(area.midX, area.minX + room.width / 2)
+    let centerY = max(area.midY, area.minY + room.height / 2)
+    return CGRect(
+      x: (centerX - deviceSize.width / 2).rounded(.down),
+      y: (centerY - deviceSize.height / 2).rounded(.down),
+      width: deviceSize.width,
+      height: deviceSize.height
+    )
+  }
+
+  /// The outer edge of the frame around a device that shows in `deviceFrame` at `scale`. The device
+  /// scales about its centre, and its frame scales with it.
+  static func bezelFrame(around deviceFrame: CGRect, scale: CGFloat) -> CGRect {
+    let width = (deviceFrame.width + 2 * deviceFrameWidth) * scale
+    let height = (deviceFrame.height + 2 * deviceFrameWidth) * scale
+    return CGRect(x: deviceFrame.midX - width / 2, y: deviceFrame.midY - height / 2, width: width, height: height)
+  }
+
+  /// Where a project with the Free size goes: it fills `area` inside `previewMargin` and its frame,
+  /// and never gets less than `minimumFreeDeviceSize`.
+  static func freeDeviceFrame(in area: CGRect) -> CGRect {
+    let inset = previewMargin + deviceFrameWidth
+    return CGRect(
+      x: (area.minX + inset).rounded(.down),
+      y: (area.minY + inset).rounded(.down),
+      width: max(minimumFreeDeviceSize.width, (area.width - 2 * inset).rounded(.down)),
+      height: max(minimumFreeDeviceSize.height, (area.height - 2 * inset).rounded(.down))
+    )
+  }
+
   /// The size that a project has for React Native. Home shows in the project's window at the size of
   /// the preview. A project that keeps running behind Home keeps the size that it had in front.
   static func projectSize(windowSize: CGSize, isProjectInFront: Bool, lastProjectSize: CGSize) -> CGSize {

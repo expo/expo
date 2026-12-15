@@ -256,8 +256,8 @@ final class MacWindowController: NSObject, ObservableObject {
     setDeviceOnly(!isDeviceOnly)
   }
 
-  /// Device Only shows a device at its size, so the display must have room for the device and the
-  /// title bar. The Free size has no device.
+  /// Device Only shows a device at its size, so the display must have room for the device, its frame
+  /// and the title bar. The Free size has no device.
   var canShowDeviceOnly: Bool {
     guard isProjectInFront, let devicePreset else {
       return false
@@ -308,8 +308,8 @@ final class MacWindowController: NSObject, ObservableObject {
     return MacWindowLayout.zoomTitle(scale: zoomScale, isFit: devicePreset != nil && effectiveZoomMode == .fit)
   }
 
-  /// Whether the display has room for a window that shows the whole preset at its size between the
-  /// open side panes, and the drawer when it shows.
+  /// Whether the display has room for a window that shows the whole preset at its size with its frame
+  /// between the open side panes, and the drawer when it shows.
   ///
   /// The expanded drawer counts with its smallest height, because it gives up height before the
   /// project does.
@@ -323,7 +323,8 @@ final class MacWindowController: NSObject, ObservableObject {
     }
     var usableSize = usableDisplayFrame.size
     usableSize.width -= (sidePanesWidth * interfaceScale).rounded(.up)
-    return devicePreset.fit(
+    return DevicePreset.fit(
+      of: MacWindowLayout.room(ofDevice: devicePreset.size, scale: 1),
       inDisplayOf: usableSize,
       titleBarHeight: titleBarHeight,
       logPanelHeight: logPanelHeight,
@@ -424,7 +425,8 @@ final class MacWindowController: NSObject, ObservableObject {
 
     // Zoom to Fit makes the device fit the preview, so only Actual Size keeps room for the device.
     let actualSizePreset = effectiveZoomMode == .actualSize ? devicePreset : nil
-    let previewSize = actualSizePreset?.size ?? MacWindowLayout.minimumPreviewSize
+    let previewSize = actualSizePreset.map { MacWindowLayout.room(ofDevice: $0.size, scale: 1) }
+      ?? MacWindowLayout.minimumPreviewSize
     var logPanelHeight: CGFloat = 0
     if showsLogPanel {
       logPanelHeight = LogPanel.height(
@@ -437,7 +439,7 @@ final class MacWindowController: NSObject, ObservableObject {
       availableLogPanelHeight = MacWindowLayout.maximumDrawerHeight(
         sceneHeight: sceneBounds.height,
         titleBarHeight: titleBarHeight,
-        actualSizeDeviceHeight: actualSizePreset?.size.height,
+        actualSizeDeviceHeight: actualSizePreset == nil ? nil : previewSize.height,
         tallestSceneHeight: actualSizePreset == nil ? sceneBounds.height : tallestSceneHeight(of: windowScene)
       )
     }
@@ -479,13 +481,27 @@ final class MacWindowController: NSObject, ObservableObject {
     projectFrame.size.width = max(preview.width, MacWindowLayout.minimumPreviewSize.width)
     projectFrame.size.height = max(preview.height, MacWindowLayout.minimumPreviewSize.height)
     var zoomScale: CGFloat = 1
-    if let actualSizePreset {
-      projectFrame = actualSizePreset.frame(in: layout.centerColumn, titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
-    } else if let devicePreset {
-      projectFrame = MacWindowLayout.fitFrame(of: devicePreset.size, in: preview)
-      zoomScale = MacWindowLayout.fitScale(of: devicePreset.size, in: preview)
+    // A project shows as a device: its window has the corners of the display, and the backdrop draws
+    // the frame around it. Home fills the preview.
+    var displayCorners: DevicePreset.DisplayCorners?
+    if let devicePreset {
+      if actualSizePreset == nil {
+        zoomScale = MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: devicePreset.size), in: preview)
+      }
+      projectFrame = MacWindowLayout.deviceFrame(of: devicePreset.size, scale: zoomScale, in: preview)
+      displayCorners = devicePreset.displayCorners
+    } else if isProjectInFront {
+      projectFrame = MacWindowLayout.freeDeviceFrame(in: preview)
+      displayCorners = DevicePreset.freeDisplayCorners
     }
     setFrame(projectFrame, scale: zoomScale, of: window)
+    Self.setDisplayCorners(displayCorners, of: window)
+    if let displayCorners {
+      let bezelFrame = MacWindowLayout.bezelFrame(around: projectFrame, scale: zoomScale)
+      backdrop.showDeviceFrame(at: bezelFrame, corners: displayCorners, scale: zoomScale)
+    } else {
+      backdrop.hideDeviceFrame()
+    }
     let projectSize = MacWindowLayout.projectSize(
       windowSize: projectFrame.size,
       isProjectInFront: isProjectInFront,
@@ -561,6 +577,33 @@ final class MacWindowController: NSObject, ObservableObject {
     }
     if window.transform != transform {
       window.transform = transform
+    }
+  }
+
+  /// Gives the project's window the corners of a display, or square corners. The window clips the
+  /// project to them.
+  private static func setDisplayCorners(_ corners: DevicePreset.DisplayCorners?, of window: UIWindow) {
+    let layer = window.layer
+    guard let corners, !corners.isUniform else {
+      let radius = corners?.left ?? 0
+      if layer.mask != nil {
+        layer.mask = nil
+      }
+      if layer.cornerRadius != radius {
+        layer.cornerCurve = .continuous
+        layer.cornerRadius = radius
+      }
+      return
+    }
+    // A layer has one corner radius, so a display with two has a mask.
+    let outline = UIBezierPath.displayOutline(in: window.bounds, leftRadius: corners.left, rightRadius: corners.right)
+    let mask = layer.mask as? CAShapeLayer ?? CAShapeLayer()
+    if mask.path != outline.cgPath {
+      mask.path = outline.cgPath
+    }
+    if layer.mask !== mask {
+      layer.cornerRadius = 0
+      layer.mask = mask
     }
   }
 
