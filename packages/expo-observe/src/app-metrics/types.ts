@@ -112,7 +112,8 @@ export type MetricAttributes = {
    */
   routeName?: string | null;
   /**
-   * Custom parameters to attach to the metric.
+   * Custom parameters to attach to the metric. The SDK reserves keys that start with `expo.` and
+   * drops them.
    */
   params?: Record<string, unknown>;
 };
