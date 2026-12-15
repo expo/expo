@@ -40,12 +40,17 @@ interface PbxObject {
 }
 type PbxSection = Record<string, PbxObject>;
 
-function applyPlugin(xcodeProject: XcodeProject, experiments?: Record<string, unknown>) {
+function applyPlugin(
+  xcodeProject: XcodeProject,
+  experiments?: Record<string, unknown>,
+  ios?: Record<string, unknown>
+) {
   mockModWithResults(withXcodeProject, xcodeProject);
   const config = {
     name: 'test',
     slug: 'test',
     experiments,
+    ios,
     modRequest: { platformProjectRoot: '/app/ios', projectName: 'HelloWorld' },
   } as unknown as ExpoConfig;
   withTargetXcodeProject(config, {
@@ -124,9 +129,9 @@ describe(withTargetXcodeProject, () => {
     xcodeProject = IOSConfig.XcodeUtils.getPbxproj(templateRoot);
   });
 
-  describe('with experiments.swiftPackageManager enabled', () => {
+  describe('with the default Swift Package Manager setup', () => {
     beforeEach(() => {
-      applyPlugin(xcodeProject, { swiftPackageManager: true });
+      applyPlugin(xcodeProject);
     });
 
     it('references the expo-widgets Swift package from the project', () => {
@@ -262,7 +267,7 @@ describe(withTargetXcodeProject, () => {
 
     it('adds nothing twice when it runs again', () => {
       const before = xcodeProject.writeSync();
-      applyPlugin(xcodeProject, { swiftPackageManager: true });
+      applyPlugin(xcodeProject);
 
       expect(xcodeProject.writeSync()).toBe(before);
       expect(widgetsPackageReferences(xcodeProject)).toHaveLength(1);
@@ -271,19 +276,30 @@ describe(withTargetXcodeProject, () => {
     });
   });
 
+  it('adds the SwiftPM entries when the app config sets neither experiments nor ios.useCocoaPods', () => {
+    applyPlugin(xcodeProject);
+
+    expect(widgetsPackageReferences(xcodeProject)).toHaveLength(1);
+    expect(widgetsProductDependencies(xcodeProject)).toHaveLength(1);
+    expect(targetPhases(xcodeProject)).toHaveLength(4);
+  });
+
   it.each([
     ['is not set', undefined],
     ['is false', { swiftPackageManager: false }],
-  ])('adds no SwiftPM entries when experiments.swiftPackageManager %s', (_, experiments) => {
-    applyPlugin(xcodeProject, experiments);
+  ])(
+    'adds no SwiftPM entries when ios.useCocoaPods is true and experiments.swiftPackageManager %s',
+    (_, experiments) => {
+      applyPlugin(xcodeProject, experiments, { useCocoaPods: true });
 
-    expect(section(xcodeProject, 'XCLocalSwiftPackageReference')).toHaveLength(0);
-    expect(section(xcodeProject, 'XCSwiftPackageProductDependency')).toHaveLength(0);
-    expect(widgetsTarget(xcodeProject).packageProductDependencies).toBeUndefined();
-    expect(targetPhases(xcodeProject).map(({ name }) => name)).toEqual(['Sources', 'Frameworks']);
-    for (const configuration of targetConfigurations(xcodeProject)) {
-      expect(configuration.baseConfigurationReference).toBeUndefined();
-      expect(configuration.buildSettings.LD_RUNPATH_SEARCH_PATHS).toBeUndefined();
+      expect(section(xcodeProject, 'XCLocalSwiftPackageReference')).toHaveLength(0);
+      expect(section(xcodeProject, 'XCSwiftPackageProductDependency')).toHaveLength(0);
+      expect(widgetsTarget(xcodeProject).packageProductDependencies).toBeUndefined();
+      expect(targetPhases(xcodeProject).map(({ name }) => name)).toEqual(['Sources', 'Frameworks']);
+      for (const configuration of targetConfigurations(xcodeProject)) {
+        expect(configuration.baseConfigurationReference).toBeUndefined();
+        expect(configuration.buildSettings.LD_RUNPATH_SEARCH_PATHS).toBeUndefined();
+      }
     }
-  });
+  );
 });

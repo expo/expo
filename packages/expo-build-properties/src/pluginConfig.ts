@@ -456,8 +456,8 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Add Swift packages to the app target.
    *
-   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. To build
-   * with Swift Package Manager, set `experiments.swiftPackageManager` to `true` in the app config.
+   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. Apps
+   * build with Swift Package Manager unless the app config sets `ios.useCocoaPods` to `true`.
    * The app depends on each package at its exact `version` and links each product in `products`.
    *
    * If you remove this option, `npx expo prebuild` without `--clean` keeps the packages that it

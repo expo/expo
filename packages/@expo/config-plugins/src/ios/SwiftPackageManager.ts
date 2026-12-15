@@ -4,12 +4,12 @@ import path from 'path';
 
 const MARKER_FILE_NAME = '.spm-injected.json';
 
-/** Returns whether the app config enables Swift Package Manager for iOS. */
+/**
+ * Returns whether the app config allows Swift Package Manager for iOS: it does unless
+ * `ios.useCocoaPods` is `true`.
+ */
 export function isSwiftPMEnabled(config: Pick<ExpoConfig, 'experiments' | 'ios'>): boolean {
-  // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema yet.
-  const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
-    config.experiments;
-  return experiments?.swiftPackageManager === true;
+  return config.ios?.useCocoaPods !== true;
 }
 
 /**
