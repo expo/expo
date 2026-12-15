@@ -67,9 +67,9 @@ function StyleExample() {
       <BodyText>
         Button colors require three-button navigation and enforceContrast set to false.
       </BodyText>
-      <Text>
+      <BodyText>
         Current: <Text style={styles.currentValue}>{style}</Text>
-      </Text>
+      </BodyText>
 
       <View style={styles.buttonsRow}>
         <Text>Toggle:</Text>
@@ -99,9 +99,9 @@ function HiddenExample() {
 
   return (
     <View style={styles.section}>
-      <Text>
+      <BodyText>
         Current: <Text style={styles.currentValue}>{hidden ? 'Hidden' : 'Visible'}</Text>
-      </Text>
+      </BodyText>
 
       <View style={styles.buttonsRow}>
         <Text>Toggle:</Text>
