@@ -5,7 +5,8 @@ import Foundation
 
 /// On the Mac, Home is a section of the window, and a project that runs keeps running behind it with
 /// its JavaScript state. `EXKernel` keeps the app record of that project when Home comes to the
-/// front. The project stops when another project opens, or when its dev server goes.
+/// front. The project stops when another project opens, when its folder closes, or when a new dev
+/// server starts for its folder. Stop and a crash of the dev server do not stop it.
 extension EXKernel {
   /// The project that keeps running behind Home. `nil` while a project is in front.
   var projectBehindHome: EXKernelAppRecord? {

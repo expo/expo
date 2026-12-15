@@ -462,6 +462,12 @@ NS_ASSUME_NONNULL_BEGIN
     if (isShowingApp && appRecord.appManager.reactHost) {
       [[DevMenuManager shared] notifyManifestChanged];
     }
+#if TARGET_OS_MACCATALYST
+    // A project that comes back from behind Home shows again what it presented when it left.
+    if (isShowingApp && [viewController isKindOfClass:[EXAppViewController class]]) {
+      [(EXAppViewController *)viewController foregroundControllers];
+    }
+#endif
   }
 
   if (isShowingApp) {

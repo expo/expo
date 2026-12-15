@@ -197,10 +197,12 @@ final class LocalProjectController: NSObject, ObservableObject {
   /// stops.
   @MainActor
   func closeFolder() {
-    if isVisibleApp(onPort: port) {
+    // After Stop, only `previousPort` names the server that the project loaded from.
+    let projectPort = port ?? previousPort
+    if isVisibleApp(onPort: projectPort) {
       DevMenuManager.shared.goHome()
     }
-    stopProjectBehindHome(onPort: port)
+    stopProjectBehindHome(onPort: projectPort)
     stopProcess()
     folder = nil
     state = .idle
