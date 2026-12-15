@@ -2,6 +2,7 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { isInteractive } from '../../../utils/interactive';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
 import { resolveMetroPortAsync } from '../../../utils/port';
 import { logProjectLogsLocation } from '../../hints';
@@ -18,6 +19,8 @@ jest.mock('../../hints', () => ({
 }));
 
 jest.mock('../../../log');
+
+jest.mock('../../../utils/interactive');
 
 jest.mock('../../../utils/port');
 
@@ -343,5 +346,53 @@ describe(runIosAsync, () => {
     );
 
     expect(logProjectLogsLocation).toHaveBeenCalled();
+  });
+
+  it('reports prebuild, build and install, and done after opening without a dev server', async () => {
+    mockPlatform('darwin');
+    mockIosProject(true);
+    jest.mocked(startBundlerAsync).mockReturnValueOnce({ stopAsync: jest.fn() } as any);
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    try {
+      await runIosAsync('/', { bundler: false });
+
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        '\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=working:app=expo:msg=SW5zdGFsbGluZyBvbiBtb2Nr\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=done:app=expo:msg=T3BlbmVkIG9uIG1vY2s=\x1b\\',
+      ]);
+    } finally {
+      write.mockRestore();
+      jest.mocked(isInteractive).mockReturnValue(false);
+    }
+  });
+
+  it('reports done after a generic build', async () => {
+    mockPlatform('darwin');
+    mockIosProject();
+    jest.mocked(resolveDeviceAsync).mockResolvedValueOnce(null as any);
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    try {
+      await runIosAsync('/', { device: 'generic', configuration: 'Release' });
+
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        '\x1b]7501;state=working:app=expo:msg=QnVuZGxpbmcgSmF2YVNjcmlwdA==\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=done:app=expo:msg=QnVpbGQgY29tcGxldGU=\x1b\\',
+      ]);
+    } finally {
+      write.mockRestore();
+      jest.mocked(isInteractive).mockReturnValue(false);
+    }
   });
 });
