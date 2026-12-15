@@ -1,0 +1,5 @@
+---
+"expo-calendar": minor
+---
+
+Enable the class-based Calendar API in Expo Go on Android and iOS.
