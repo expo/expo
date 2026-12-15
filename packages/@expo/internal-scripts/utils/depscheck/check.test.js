@@ -13,6 +13,7 @@ test('accepts workspace protocols and broad internal peers', () => {
         packageName: 'consumer',
         workspacePackageNames,
         packageJson: {
+          name: 'consumer',
           dependencies: { expo: 'workspace:~' },
           devDependencies: { 'expo-constants': 'workspace:^' },
           peerDependencies: { expo: '*' },
@@ -32,6 +33,7 @@ test('rejects non-workspace ranges for every internal dependency kind', () => {
           packageName: 'consumer',
           workspacePackageNames,
           packageJson: {
+            name: 'consumer',
             dependencies: { expo: '^56.0.0' },
             devDependencies: { 'expo-constants': '~56.0.0' },
             peerDependencies: { expo: '^56.0.0' },
@@ -51,7 +53,7 @@ test('only permits a broad non-workspace range for peer dependencies', () => {
         {
           packageName: 'consumer',
           workspacePackageNames,
-          packageJson: { dependencies: { expo: '*' } },
+          packageJson: { name: 'consumer', dependencies: { expo: '*' } },
         },
         logger
       ),
@@ -65,13 +67,14 @@ test('does not apply workspace rules to external dependencies', () => {
       {
         packageName: 'consumer',
         workspacePackageNames,
-        packageJson: { dependencies: { react: '19.2.0' } },
+        packageJson: { name: 'consumer', dependencies: { react: '19.2.0' } },
       },
       logger
     )
   );
 });
 
+/** @param {unknown} exports */
 const pluginPackage = (exports) => ({
   packageName: 'expo-example',
   packageJson: { name: 'expo-example', ...(exports !== undefined ? { exports } : {}) },

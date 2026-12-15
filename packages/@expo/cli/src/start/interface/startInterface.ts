@@ -99,7 +99,6 @@ export async function startInterfaceAsync(
           spinner.fail('Failed to stop server');
           throw error;
         }
-        break;
       }
       case CTRL_L:
         return Log.clear();
