@@ -51,7 +51,7 @@ describe('plugin list snapshots', () => {
     const keys = getPluginKeys({ name: 'metro', platform: 'ios', isDev: true });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -107,7 +107,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -156,7 +156,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -201,7 +201,7 @@ describe('plugin list snapshots', () => {
     const keys = getPluginKeys({ name: 'metro', platform: 'web', isDev: true });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -246,7 +246,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -293,7 +293,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -337,7 +337,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -383,7 +383,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
