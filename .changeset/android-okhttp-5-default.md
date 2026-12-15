@@ -1,6 +1,6 @@
 ---
 "expo": patch
-"expo-build-properties": minor
+"expo-build-properties": patch
 ---
 
 [Android] Apps now use OkHttp 5 by default. The `expo` package adds `com.squareup.okhttp3:okhttp` and `com.squareup.okhttp3:okhttp-urlconnection` 5.5.1, and Gradle uses that version in place of the OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default.
