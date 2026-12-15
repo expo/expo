@@ -16,6 +16,9 @@
 #import "Expo_Go-Swift.h"
 
 #import <React/RCTBridge+Private.h>
+#if TARGET_OS_MACCATALYST
+#import <React/RCTUtils.h>
+#endif
 
 @import ExpoScreenOrientation;
 
@@ -59,6 +62,7 @@ NS_ASSUME_NONNULL_BEGIN
   if (self.view.window) {
     [[DevMenuManager shared] attachGestureRecognizerToWindow:self.view.window];
   }
+  [self _updateWindowTitle];
 }
 
 - (void)viewWillDisappear:(BOOL)animated
@@ -251,6 +255,16 @@ NS_ASSUME_NONNULL_BEGIN
   [self _applySupportedInterfaceOrientations];
 }
 
+- (void)appDidLoadManifest:(EXKernelAppRecord *)appRecord
+{
+  [self _updateWindowTitle];
+}
+
+- (void)appDidShowError:(EXKernelAppRecord *)appRecord
+{
+  [self _updateWindowTitle];
+}
+
 - (void)showAppLoadingOverlayWithStatusText:(nullable NSString *)statusText
 {
   [self showAppLoadingOverlayWithStatusText:statusText iconImage:nil dismissDelay:0 fixedDismissDelay:0];
@@ -365,6 +379,9 @@ NS_ASSUME_NONNULL_BEGIN
   if (isShowingApp) {
     _transitioningToViewController = viewControllerToShow;
   }
+#if TARGET_OS_MACCATALYST
+  [EXMacWindowController.shared setProjectInFront:isShowingApp];
+#endif
 
   _isAnimatingAppTransition = YES;
 
@@ -443,6 +460,7 @@ NS_ASSUME_NONNULL_BEGIN
   }
 
   [self _applySupportedInterfaceOrientations];
+  [self _updateWindowTitle];
 }
 
 - (void)_animateTransitionFromViewController:(UIViewController *)fromViewController
@@ -483,6 +501,16 @@ NS_ASSUME_NONNULL_BEGIN
     [self setIsNuxFinished:YES];
     [[NSUserDefaults standardUserDefaults] removeObjectForKey:kEXHomeDisableNuxDefaultsKey];
   }
+}
+
+- (void)_updateWindowTitle
+{
+#if TARGET_OS_MACCATALYST
+  RCTExecuteOnMainQueue(^{
+    NSString *projectName = [[EXKernel sharedInstance].visibleApp.appLoader.manifest name];
+    self.view.window.windowScene.title = projectName.length ? projectName : @"Expo Go";
+  });
+#endif
 }
 
 - (void)_applySupportedInterfaceOrientations

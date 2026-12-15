@@ -109,6 +109,8 @@ struct DevServersSection: View {
     let baseMessage = "Make sure you are signed in to the same Expo account on your computer and this app. Also verify that your computer is connected to the internet, and ideally to the same Wi-Fi network as your mobile device. Lastly, ensure that you are using the latest version of Expo CLI. Pull to refresh to update."
     #if targetEnvironment(simulator)
     let message = baseMessage + " Alternatively, tap the + button to enter a URL manually."
+    #elseif targetEnvironment(macCatalyst)
+    let message = baseMessage + " Alternatively, click the + button to enter a URL manually."
     #else
     let message = baseMessage
     #endif

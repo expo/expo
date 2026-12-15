@@ -15,6 +15,9 @@ internal struct ContactAccessPickerNext: View {
   internal var completion: (([String]) -> Void)?
 
   var body: some View {
+    #if targetEnvironment(macCatalyst)
+    EmptyView()
+    #else
     EmptyView()
       .contactAccessPicker(isPresented: $isPickerPresented) { contactIds in
         isPickerPresented = false
@@ -23,6 +26,7 @@ internal struct ContactAccessPickerNext: View {
       .onAppear {
         isPickerPresented = true
       }
+    #endif
   }
 
   // MARK: - Statics
@@ -36,6 +40,9 @@ internal struct ContactAccessPickerNext: View {
     contactFactory: ContactFactory,
     promise: Promise
   ) {
+    #if targetEnvironment(macCatalyst)
+    promise.reject(ContactAccessPickerUnavailableException())
+    #else
     if presentedHostingController != nil {
       promise.reject(AccessPickerAlreadyPresentedException())
       return
@@ -67,5 +74,6 @@ internal struct ContactAccessPickerNext: View {
     viewController.view.addSubview(hostingController.view)
     hostingController.didMove(toParent: viewController)
     presentedHostingController = hostingController
+    #endif
   }
 }

@@ -54,6 +54,7 @@ struct SettingsTabView: View {
             .foregroundColor(.secondary)
         }
 
+#if !targetEnvironment(macCatalyst)
         VStack(alignment: .leading, spacing: 16) {
           Text("Tool Menu Gestures")
             .font(.headline)
@@ -123,6 +124,7 @@ struct SettingsTabView: View {
             }
           }
         }
+#endif
         VStack(alignment: .leading, spacing: 16) {
           Text("App Info")
             .font(.headline)
@@ -202,8 +204,7 @@ struct SettingsTabView: View {
           }
         }
       }
-      .maxContentWidth()
-      .padding()
+      .tabContentLayout()
     }
     .background(Color.expoSystemBackground)
     .navigationTitle(HomeTab.settings.title)

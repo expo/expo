@@ -108,6 +108,12 @@ internal final class MissingViewControllerException: Exception {
   }
 }
 
+internal final class ContactAccessPickerUnavailableException: Exception {
+  override var reason: String {
+    "Contact access picker is not available on Mac Catalyst"
+  }
+}
+
 internal final class AccessPickerAlreadyPresentedException: Exception {
   override var reason: String {
     "Contact access picker is already presented"

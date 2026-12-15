@@ -20,6 +20,9 @@ class ExpoGoSceneDelegate: UIResponder, UIWindowSceneDelegate {
     ExpoKit.sharedInstance().prepare()
 
     let window = UIWindow(windowScene: windowScene)
+#if targetEnvironment(macCatalyst)
+    MacWindowController.shared.attach(to: window)
+#endif
     window.backgroundColor = .white
     let rootViewController = ExpoKit.sharedInstance().rootViewController() as! EXRootViewController
     window.rootViewController = rootViewController

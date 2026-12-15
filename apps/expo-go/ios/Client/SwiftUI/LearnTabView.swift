@@ -71,8 +71,7 @@ struct LearnTabView: View {
 
         Spacer()
       }
-      .maxContentWidth()
-      .padding()
+      .tabContentLayout()
     }
     .navigationTitle(HomeTab.learn.title)
     .navigationBarTitleDisplayMode(.large)

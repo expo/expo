@@ -11,7 +11,7 @@ struct OnboardingTopicsView: View {
       Spacer()
       
       Text("What do you want to learn?")
-        .frame(width: SceneGeometry.bounds().width * 0.65)
+        .frame(width: ContentLayout.contentWidth(for: SceneGeometry.bounds().width) * 0.65)
         .font(.system(size: 32, weight: .bold))
         .multilineTextAlignment(.center)
         .padding(.bottom, 20)

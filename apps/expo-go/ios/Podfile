@@ -25,6 +25,9 @@ $expo_updates_create_updates_resources = false
 # Keep stripe-ios on CocoaPods instead of Swift Package Manager
 $StripeDisableSPM = true
 
+# expo-gl and @shopify/react-native-skia have no Mac Catalyst build. See Catalyst/README.md.
+mac_catalyst = ENV['EXPO_GO_MAC_CATALYST'] == '1'
+
 prepare_react_native_project!
 
 target 'Expo Go' do
@@ -69,7 +72,7 @@ target 'Expo Go' do
       'expo-brownfield',
       'expo-widgets',
       'expo-observe'
-    ],
+    ] + (mac_catalyst ? ['expo-gl'] : []),
     # Module unit tests are hosted by bare-expo (BareExpoTests); the Tests
     # target here is for Expo Go app unit tests only and links no pods.
     includeTests: false,
@@ -91,7 +94,7 @@ target 'Expo Go' do
     '--json',
     '--platform',
     'ios'
-  ]
+  ] + (mac_catalyst ? ['--exclude', '@shopify/react-native-skia'] : [])
   config = use_native_modules!(config_command)
 
   react_native_path = '../../../react-native-lab/react-native/packages/react-native'
@@ -107,7 +110,7 @@ target 'Expo Go' do
       react_native_post_install(
         installer,
         react_native_path,
-        :mac_catalyst_enabled => false,
+        :mac_catalyst_enabled => true,
         :ccache_enabled => false
       )
     end

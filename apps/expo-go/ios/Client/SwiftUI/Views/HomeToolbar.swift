@@ -27,7 +27,7 @@ private struct HomeToolbar: ToolbarContent {
   let onEnterURL: () -> Void
 
   var body: some ToolbarContent {
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
     ToolbarItem(placement: .navigationBarTrailing) {
       EnterURLButton(action: onEnterURL)
     }
@@ -44,7 +44,7 @@ private struct VerticalBarHomeToolbar: ToolbarContent {
   let onEnterURL: () -> Void
 
   var body: some ToolbarContent {
-#if targetEnvironment(simulator)
+#if targetEnvironment(simulator) || targetEnvironment(macCatalyst)
     ToolbarItem(placement: .navigationBarTrailing) {
       EnterURLButton(action: onEnterURL)
     }

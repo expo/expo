@@ -14,6 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)isNuxFinished;
 - (void)setIsNuxFinished:(BOOL)isFinished;
 - (void)appDidFinishLoadingSuccessfully:(EXKernelAppRecord *)appRecord;
+/// Called for the optimistic manifest and again for the final one, on any thread.
+- (void)appDidLoadManifest:(EXKernelAppRecord *)appRecord;
+/// Called when the app's error screen appears, for a load failure or a runtime exception.
+- (void)appDidShowError:(EXKernelAppRecord *)appRecord;
 
 /// Show loading overlay immediately when opening an app
 /// @param statusText Optional custom status text (e.g., "Opening lesson..."). Pass nil for default "Opening project..."

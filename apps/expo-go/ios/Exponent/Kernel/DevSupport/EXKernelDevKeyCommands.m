@@ -229,11 +229,14 @@ static BOOL EXIsWebContentView(UIResponder *responder)
 - (void)registerDevCommands
 {
   __weak typeof(self) weakSelf = self;
+  // On the Mac the Project menu owns ⌘D. A second key command with the same keys could fire with it.
+#if !TARGET_OS_MACCATALYST
   [self registerKeyCommandWithInput:@"d"
                       modifierFlags:UIKeyModifierCommand
                              action:^(__unused UIKeyCommand *_) {
                                [weakSelf _handleMenuCommand];
                              }];
+#endif
   [self registerKeyCommandWithInput:@"d"
                       modifierFlags:UIKeyModifierControl
                              action:^(__unused UIKeyCommand *_) {

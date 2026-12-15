@@ -4,13 +4,22 @@ import SwiftUI
 
 struct HomeTabView: View {
   @EnvironmentObject var viewModel: HomeViewModel
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   @StateObject private var reviewManager = UserReviewManager()
   @State private var showingURLInput = false
   @State private var urlText = ""
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 20) {
+      HomeSectionsLayout(
+        spacing: 20,
+        dynamicTypeSize: dynamicTypeSize,
+        allowsColumns: ContentLayout.usesRegularWidthLayout(
+          horizontalSizeClass: horizontalSizeClass,
+          idiom: UIDevice.current.userInterfaceIdiom
+        )
+      ) {
         NavigationLink(destination: FeedbackFormView(), isActive: $viewModel.showingFeedbackForm) {
           EmptyView()
         }
@@ -26,17 +35,19 @@ struct HomeTabView: View {
         NetworkPermissionBanner(serverService: viewModel.serverService)
 
         DevServersSection()
+          .homeSection(.leading)
 
         if !viewModel.recentlyOpenedApps.isEmpty {
           RecentlyOpenedSection()
+            .homeSection(.trailing)
         }
 
         if viewModel.isLoggedIn {
           ProjectsAndSnacksSection()
+            .homeSection(.trailing)
         }
       }
-      .maxContentWidth()
-      .padding()
+      .tabContentLayout(maxWidth: .infinity)
     }
     .background(Color.expoSystemBackground)
     .refreshable {

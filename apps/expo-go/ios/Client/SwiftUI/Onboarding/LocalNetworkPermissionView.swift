@@ -48,6 +48,7 @@ struct LocalNetworkPermissionView: View {
           }
         }
       }
+      .maxContentWidth()
       .padding()
     }
     .alert("Permission Not Granted", isPresented: $showTryAgainFailedAlert) {
@@ -85,12 +86,20 @@ struct LocalNetworkPermissionView: View {
       .foregroundColor(.white)
       .cornerRadius(12)
 
-      Text("When the system prompt pops up, tap \"Allow\" to continue.")
+      Text(allowPromptHint)
         .font(.footnote)
         .foregroundColor(.secondary)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  private var allowPromptHint: LocalizedStringKey {
+#if targetEnvironment(macCatalyst)
+    "When the system prompt pops up, click \"Allow\" to continue."
+#else
+    "When the system prompt pops up, tap \"Allow\" to continue."
+#endif
   }
 
   private var postRequestButtons: some View {

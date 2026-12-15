@@ -51,6 +51,10 @@ static UIWindowScene *EXForegroundActiveWindowScene(void)
       UIWindow *hostWindow = windowScene.keyWindow ?: windowScene.windows.firstObject;
       CGSize windowSize = hostWindow.bounds.size;
       CGFloat bottomInsets = hostWindow.safeAreaInsets.bottom;
+#if TARGET_OS_MACCATALYST
+      // On the Mac a device size gives its safe area to the root view controller, not to the window.
+      bottomInsets = hostWindow.rootViewController.view.safeAreaInsets.bottom;
+#endif
 
       self.window = windowScene ? [[UIWindow alloc] initWithWindowScene:windowScene]
                                 : [[UIWindow alloc] initWithFrame:CGRectZero];
@@ -58,6 +62,10 @@ static UIWindowScene *EXForegroundActiveWindowScene(void)
                                      windowSize.height - 36 - bottomInsets,
                                      windowSize.width,
                                      36 + bottomInsets);
+#if TARGET_OS_MACCATALYST
+      // On the Mac a project with a device size has a window that does not start at the scene's origin.
+      self.window.frame = CGRectOffset(self.window.frame, hostWindow.frame.origin.x, hostWindow.frame.origin.y);
+#endif
       self.window.windowLevel = UIWindowLevelStatusBar + 1;
       self.window.rootViewController = [EXAppLoadingProgressWindowViewController new];
       self.window.backgroundColor = [EXUtil colorWithRGB:0xfafafa];

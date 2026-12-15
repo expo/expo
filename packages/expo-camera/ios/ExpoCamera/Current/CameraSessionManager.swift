@@ -392,7 +392,9 @@ class CameraSessionManager: NSObject, DeviceDiscoveryDelegate {
     if photoOutput.isFastCapturePrioritizationSupported {
       photoOutput.isFastCapturePrioritizationEnabled = true
     }
+#if !targetEnvironment(macCatalyst)
     photoOutput.isAutoDeferredPhotoDeliveryEnabled = false
+#endif
   }
 
   private func startSession() {

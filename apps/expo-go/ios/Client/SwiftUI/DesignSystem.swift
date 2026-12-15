@@ -46,9 +46,37 @@ extension View {
 
 enum ContentLayout {
   static let maxContentWidth: CGFloat = 600
+  static let minColumnWidth: CGFloat = 420
+  static let columnSpacing: CGFloat = 32
+  // UIKit insets the large navigation title by this much in a regular-width window.
+  static let regularWidthMargin: CGFloat = 20
 
   static func contentWidth(for available: CGFloat) -> CGFloat {
     min(available, maxContentWidth)
+  }
+
+  /// Whether a window lines its content up with the large title, which UIKit keeps at the leading edge
+  /// in a regular-width window, and puts Home in two columns where they fit. The iPhone keeps the
+  /// centred single column in every orientation, although a large iPhone is regular width in landscape.
+  static func usesRegularWidthLayout(
+    horizontalSizeClass: UserInterfaceSizeClass?,
+    idiom: UIUserInterfaceIdiom
+  ) -> Bool {
+    horizontalSizeClass == .regular && idiom != .phone
+  }
+
+  static func columnCount(for available: CGFloat, dynamicTypeSize: DynamicTypeSize = .large) -> Int {
+    guard !dynamicTypeSize.isAccessibilitySize else {
+      return 1
+    }
+    return available >= 2 * minColumnWidth + columnSpacing ? 2 : 1
+  }
+
+  static func columnWidth(for available: CGFloat, dynamicTypeSize: DynamicTypeSize = .large) -> CGFloat {
+    guard columnCount(for: available, dynamicTypeSize: dynamicTypeSize) == 2 else {
+      return contentWidth(for: available)
+    }
+    return contentWidth(for: (available - columnSpacing) / 2)
   }
 }
 
@@ -56,6 +84,30 @@ extension View {
   func maxContentWidth() -> some View {
     frame(maxWidth: ContentLayout.maxContentWidth)
       .frame(maxWidth: .infinity)
+  }
+
+  /// Lays out the scrolling content of a tab: at most `maxWidth` wide and centred, or in line with
+  /// the large title in the regular-width layout. Home passes `.infinity` because its layout caps
+  /// each column.
+  func tabContentLayout(maxWidth: CGFloat = ContentLayout.maxContentWidth) -> some View {
+    modifier(TabContentLayout(maxWidth: maxWidth))
+  }
+}
+
+private struct TabContentLayout: ViewModifier {
+  let maxWidth: CGFloat
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+  func body(content: Content) -> some View {
+    let isRegularWidth = ContentLayout.usesRegularWidthLayout(
+      horizontalSizeClass: horizontalSizeClass,
+      idiom: UIDevice.current.userInterfaceIdiom
+    )
+    content
+      .frame(maxWidth: maxWidth)
+      .frame(maxWidth: .infinity, alignment: isRegularWidth ? .leading : .center)
+      .padding(.vertical)
+      .padding(.horizontal, isRegularWidth ? ContentLayout.regularWidthMargin : nil)
   }
 }
 

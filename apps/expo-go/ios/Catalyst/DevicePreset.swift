@@ -1,0 +1,186 @@
+// Copyright 2015-present 650 Industries. All rights reserved.
+
+import UIKit
+
+/// A device that a project takes the place of in the Mac window: its size, its size class and its
+/// safe area. A device that folds has one preset for each posture.
+enum DevicePreset: String, CaseIterable {
+  case phone
+  case largePhone
+  case tablet
+  case duoFolded
+  case duoUnfolded
+
+  /// The size of the project's window, in iOS points.
+  var size: CGSize {
+    switch self {
+    case .phone: return CGSize(width: 402, height: 874)
+    case .largePhone: return CGSize(width: 440, height: 956)
+    case .tablet: return CGSize(width: 820, height: 1180)
+    case .duoFolded: return CGSize(width: 466, height: 678)
+    case .duoUnfolded: return CGSize(width: 669, height: 951)
+    }
+  }
+
+  var horizontalSizeClass: UIUserInterfaceSizeClass {
+    switch self {
+    case .phone, .largePhone, .duoFolded: return .compact
+    case .tablet, .duoUnfolded: return .regular
+    }
+  }
+
+  /// The safe area of the device in portrait.
+  var safeAreaInsets: UIEdgeInsets {
+    switch self {
+    case .phone: return UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
+    case .largePhone: return UIEdgeInsets(top: 62, left: 0, bottom: 34, right: 0)
+    case .tablet: return UIEdgeInsets(top: 32, left: 0, bottom: 20, right: 0)
+    // The folded Duo has its status bar and camera in a rail at the trailing edge.
+    case .duoFolded: return UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)
+    case .duoUnfolded: return UIEdgeInsets(top: 32, left: 0, bottom: 34, right: 0)
+    }
+  }
+
+  /// No simulator could show the unfolded Duo, so its size class and its safe area are guesses.
+  private var isEstimated: Bool {
+    return self == .duoUnfolded
+  }
+
+  /// The posture that a device that folds takes when it folds or unfolds.
+  var otherPosture: DevicePreset? {
+    switch self {
+    case .duoFolded: return .duoUnfolded
+    case .duoUnfolded: return .duoFolded
+    case .phone, .largePhone, .tablet: return nil
+    }
+  }
+
+  var title: String {
+    let dimensions = "\(Int(size.width)) × \(Int(size.height))"
+    return isEstimated ? "\(name) (\(dimensions), estimated)" : "\(name) (\(dimensions))"
+  }
+
+  private var name: String {
+    switch self {
+    case .phone: return "Phone"
+    case .largePhone: return "Large Phone"
+    case .tablet: return "Tablet"
+    case .duoFolded: return "Duo Folded"
+    case .duoUnfolded: return "Duo Unfolded"
+    }
+  }
+}
+
+// MARK: - Place in the Mac window
+
+extension DevicePreset {
+  /// Where the project's window goes in a scene: centred in the space below the title bar.
+  /// A scene that is too small leaves the frame at the leading edge, right below the title bar.
+  func frame(in sceneBounds: CGRect, titleBarHeight: CGFloat) -> CGRect {
+    let spareWidth = sceneBounds.width - size.width
+    let spareHeight = sceneBounds.height - titleBarHeight - size.height
+    return CGRect(
+      x: sceneBounds.minX + max(0, (spareWidth / 2).rounded(.down)),
+      y: sceneBounds.minY + titleBarHeight + max(0, (spareHeight / 2).rounded(.down)),
+      width: size.width,
+      height: size.height
+    )
+  }
+
+  /// The smallest scene, in iOS points, that shows the whole preset below the title bar.
+  func minimumSceneSize(titleBarHeight: CGFloat) -> CGSize {
+    return CGSize(width: size.width, height: size.height + titleBarHeight)
+  }
+
+  /// The smallest Mac window, in Mac points, whose scene is at least `minimumSceneSize`.
+  /// `interfaceScale` is the number of Mac points per iOS point.
+  ///
+  /// A window measures whole Mac points, and the system rounds a minimum size up to them.
+  func minimumWindowSize(titleBarHeight: CGFloat, interfaceScale: CGFloat) -> CGSize {
+    let sceneSize = minimumSceneSize(titleBarHeight: titleBarHeight)
+    return CGSize(
+      width: (sceneSize.width * interfaceScale).rounded(.up),
+      height: (sceneSize.height * interfaceScale).rounded(.up)
+    )
+  }
+}
+
+// MARK: - Fit on a display
+
+extension DevicePreset {
+  enum Fit: Equatable {
+    case fits
+    case tooWide
+    case tooTall
+    case tooLarge
+
+    fileprivate var reason: String? {
+      switch self {
+      case .fits: return nil
+      case .tooWide: return "too wide for this display"
+      case .tooTall: return "too tall for this display"
+      case .tooLarge: return "too large for this display"
+      }
+    }
+  }
+
+  /// The tallest title bar seen on macOS 27.2, in Mac points. The title bar starts shorter when a
+  /// project opens at launch, and grows to this height when the project is regular width.
+  static let tallTitleBarHeight: CGFloat = 52
+
+  /// Whether the smallest window for this preset fits the space a display has for windows.
+  /// `usableSize` is that space in Mac points.
+  ///
+  /// A title bar shorter than `tallTitleBarHeight` counts as that height. A preset that fits only
+  /// under the shorter title bar would lose its room when the title bar grows.
+  func fit(inDisplayOf usableSize: CGSize, titleBarHeight: CGFloat, interfaceScale: CGFloat) -> Fit {
+    let tallTitleBarHeight = (Self.tallTitleBarHeight / interfaceScale).rounded(.down)
+    let windowSize = minimumWindowSize(
+      titleBarHeight: max(titleBarHeight, tallTitleBarHeight),
+      interfaceScale: interfaceScale
+    )
+    switch (windowSize.width <= usableSize.width, windowSize.height <= usableSize.height) {
+    case (true, true): return .fits
+    case (false, true): return .tooWide
+    case (true, false): return .tooTall
+    case (false, false): return .tooLarge
+    }
+  }
+
+  func menuTitle(for fit: Fit) -> String {
+    guard let reason = fit.reason else {
+      return title
+    }
+    return "\(title) – \(reason)"
+  }
+}
+
+extension CGRect {
+  /// This window frame, grown to hold `size`. A window that grows along an axis moves along that
+  /// axis only as far as it needs to stay inside `container`. Both frames have a top-left origin.
+  func grown(toHold size: CGSize, inside container: CGRect) -> CGRect {
+    var frame = self
+    if width < size.width {
+      frame.size.width = size.width
+      frame.origin.x = max(container.minX, min(minX, container.maxX - size.width))
+    }
+    if height < size.height {
+      frame.size.height = size.height
+      frame.origin.y = max(container.minY, min(minY, container.maxY - size.height))
+    }
+    return frame
+  }
+
+  /// The index of the display that shows the largest part of this window frame, or `nil` when no
+  /// display shows any of it.
+  func indexOfDisplay(among displayFrames: [CGRect]) -> Int? {
+    let shownAreas = displayFrames.map { displayFrame -> CGFloat in
+      let shownFrame = intersection(displayFrame)
+      return shownFrame.isNull ? 0 : shownFrame.width * shownFrame.height
+    }
+    guard let largestArea = shownAreas.max(), largestArea > 0 else {
+      return nil
+    }
+    return shownAreas.firstIndex(of: largestArea)
+  }
+}
