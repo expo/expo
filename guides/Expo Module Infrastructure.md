@@ -61,6 +61,8 @@ The `expo-module` program is provided by `@expo/internal-scripts`. You can run `
 
 Run `pnpm expo-module configure` manually from the package directory to generate shared configuration files. It creates missing files and refreshes files marked `@generated`; optional templates are refreshed only when the file already exists and is marked `@generated`. Commit the generated files to Git.
 
+To customize Oxlint for a package, replace the generated re-export in `oxlint.config.mjs` with a configuration that extends the shared preset and preserves its `ignorePatterns`. Remove the `@generated` marker so `expo-module configure` preserves your changes. See [linting guardrails](../packages/@expo/internal-scripts/oxlint-rules/README.md#where-to-enable-a-rule) for an example and guidance on scoping rules to specific files.
+
 ## Directory Structure
 
 `@expo/internal-scripts` expects modules to be written in TypeScript under a directory named `src` and will compile the modules to a directory named `build`. **The `build` directory is not committed to Git** — it is in `.gitignore`. [Turborepo](https://turborepo.com/) compiles packages on demand and caches the output (locally and via a shared remote cache), so contributors don't need to rebuild every package whenever their local Git repository changes.
