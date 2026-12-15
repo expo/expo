@@ -39,7 +39,7 @@ The repository uses pnpm workspaces and Turborepo.
 - `packages/` includes SDK modules, Node tools and utilities. For native modules, check
   that the TypeScript, Swift and Kotlin implementations agree.
 - `docs/` — the Next.js documentation site. Not a workspace member.
-- `apps/` — 14 test and host apps (`expo-go`, `native-component-list`, `bare-expo`,
+- `apps/` — test and host apps (`expo-go`, `native-component-list`, `bare-expo`,
   `test-suite`, `router-e2e`). These exist to exercise the SDK.
 - `tools/` — the `expotools` CLI (`et`), which runs release automation, native unit
   tests, prebuild and SPM generation.
