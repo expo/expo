@@ -36,7 +36,7 @@ Observe.reportFeedback({
 | `scale`      | The lowest and the highest rating that your UI allows, as whole numbers from 0 to 10, for example, `{ min: 1, max: 5 }`. The default is `{ min: 0, max: 10 }`. Sent as `expo.feedback.scale.min` and `expo.feedback.scale.max`. |
 | `attributes` | Extra context. The same rules as [`logEvent` attributes](/eas/observe/events/#attach-attributes) apply. If the event has more than 128 attributes in total, `expo-observe` keeps the `expo.*` attributes first.                 |
 
-The dashboard uses the scale to compare ratings from different scales. Set `scale` to match your UI, and send the value that the user selected as the `rating`.
+The dashboard groups ratings by scale. Set `scale` to match your UI, and send the value that the user selected as the `rating`.
 
 ## Sampling and configuration
 
