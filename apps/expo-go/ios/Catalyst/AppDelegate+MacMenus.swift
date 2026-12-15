@@ -18,6 +18,9 @@ extension AppDelegate {
     // The window has its own navigator, and its toolbar holds controls that have no other place.
     builder.remove(menu: .sidebar)
     builder.remove(menu: .toolbar)
+    // Bigger and Smaller have ⌘+ and ⌘-, the shortcuts of Zoom In and Zoom Out. With a shortcut
+    // twice in the main menu, UIKit leaves out the whole View menu.
+    builder.remove(menu: .textSize)
     builder.insertChild(folderMenu, atStartOfMenu: .file)
     builder.insertChild(viewMenu, atStartOfMenu: .view)
     builder.insertSibling(projectMenu, afterMenu: .view)
@@ -128,20 +131,6 @@ extension AppDelegate {
         modifierFlags: .command
       ),
       UIKeyCommand(title: "Zoom In", action: #selector(zoomDeviceIn(_:)), input: "+", modifierFlags: .command),
-      // "+" needs Shift on many layouts, so ⌘= zooms in too, as in other Mac apps.
-      UIKeyCommand(
-        title: "Zoom In",
-        image: nil,
-        action: #selector(zoomDeviceIn(_:)),
-        input: "=",
-        modifierFlags: .command,
-        // UIKit refuses two commands with one action unless their property lists differ.
-        propertyList: "=",
-        alternates: [],
-        discoverabilityTitle: nil,
-        attributes: .hidden,
-        state: .off
-      ),
       UIKeyCommand(title: "Zoom Out", action: #selector(zoomDeviceOut(_:)), input: "-", modifierFlags: .command)
     ])
     let deviceOnly = UIMenu(options: .displayInline, children: [
