@@ -14,6 +14,7 @@ import type { JsOutput } from '@expo/metro/metro-transform-worker';
 import type { MixedOutput, Module } from '@expo/metro/metro/DeltaBundler';
 import type { SerializerOptions } from '@expo/metro/metro/DeltaBundler/types';
 import { isResolvedDependency } from '@expo/metro/metro/lib/isResolvedDependency';
+import { RESERVED_STRING } from '@expo/metro/metro/lib/reservedString';
 import assert from 'assert';
 import jscSafeUrl from 'jsc-safe-url';
 import path from 'path';
@@ -21,6 +22,8 @@ import path from 'path';
 import type { AsyncDependencyType } from '../../transform-worker/collect-dependencies';
 import { toPosixPath as normalizePathSeparatorsToPosix } from '../../utils/filePath';
 import type { AsyncModulePaths } from '../serializerAssets';
+
+const MODULE_ID_PLACEHOLDER = `${RESERVED_STRING}MODULE_ID`;
 
 export type Options = Pick<SerializerOptions, 'unstable_getAsyncDependencyPath'> & {
   createModuleId: (module: string) => number | string;
@@ -44,8 +47,43 @@ export function wrapModule(
   }
 
   const { params, paths } = getModuleParams(module, options);
-  const src = addParamsToDefineCall(output.data.code, ...params);
+  const code = inlineModuleIdPlaceholder(output.data.code, options.createModuleId(module.path));
+  const src = addParamsToDefineCall(code, ...params);
   return { src, paths };
+}
+
+/**
+ * Replaces the module ID placeholder, which the transformer emits in
+ * `$SHBuiltin.moduleFactory(<placeholder>, factory)` under
+ * `unstable_staticHermesOptimizedRequire`, with the module's ID, right-padded to the placeholder's
+ * length so that the code after it keeps its columns and the module's source map stays valid. For
+ * module ID 42:
+ *
+ *   __d($SHBuiltin.moduleFactory(_$$_METRO_MODULE_ID, function (...) {...}));
+ *   __d($SHBuiltin.moduleFactory(42                 , function (...) {...}));
+ *
+ * Minified code puts the whole module on one line, so without the padding the entire module's
+ * mappings would be wrong.
+ *
+ * TODO: Import Metro's `inlineModuleIdPlaceholder` (https://github.com/react/metro/pull/2421,
+ * exported in https://github.com/react/metro/pull/2436) once `@expo/metro` includes both.
+ */
+function inlineModuleIdPlaceholder(code: string, moduleId: number | string): string {
+  const index = code.indexOf(MODULE_ID_PLACEHOLDER);
+  if (index === -1) {
+    return code;
+  }
+  const idStr = JSON.stringify(moduleId);
+  if (idStr.length > MODULE_ID_PLACEHOLDER.length) {
+    throw new Error(
+      `The module ID ${idStr} is longer than ${MODULE_ID_PLACEHOLDER}, so the bundler cannot write it into the Static Hermes module factory without breaking the source map. Use a createModuleIdFactory that returns shorter IDs, or turn off unstable_staticHermesOptimizedRequire.`
+    );
+  }
+  return (
+    code.slice(0, index) +
+    idStr.padEnd(MODULE_ID_PLACEHOLDER.length) +
+    code.slice(index + MODULE_ID_PLACEHOLDER.length)
+  );
 }
 
 export function getModuleParams(
