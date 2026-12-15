@@ -95,7 +95,9 @@ if (!isCommandInspection) {
       version: process.env.__EXPO_VERSION,
     },
   });
-  reportProgramStartup();
+  if (!commandArgs.includes('--json')) {
+    reportProgramStartup();
+  }
 }
 
 if (args['--version']) {
