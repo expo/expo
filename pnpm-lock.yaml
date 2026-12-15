@@ -3524,9 +3524,6 @@ importers:
       babel-plugin-react-native-web:
         specifier: ~0.22.0
         version: 0.22.0
-      babel-plugin-syntax-hermes-parser:
-        specifier: ^0.36.0
-        version: 0.36.1
       babel-plugin-transform-flow-enums:
         specifier: ^0.0.2
         version: 0.0.2(@babel/core@7.29.7)
@@ -3539,6 +3536,9 @@ importers:
       expo-widgets:
         specifier: workspace:^
         version: link:../expo-widgets
+      flow-parser:
+        specifier: ^0.340.0
+        version: 0.340.0
     devDependencies:
       '@babel/code-frame':
         specifier: ^7.20.0
