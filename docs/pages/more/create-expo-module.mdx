@@ -124,7 +124,7 @@ Creates the module at the provided path. If omitted, the command uses the name f
 
 ### `--local`
 
-Creates a local module inside the current Expo project. Local modules skip installing module dependencies and do not create an example app.
+Creates a local module inside the current Expo project. Local modules use the app's dependencies and do not include an example app. This version of the command requires SDK 56 or later for local modules by default.
 
 ### `--platform`
 
@@ -160,7 +160,7 @@ For example:
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features Function AsyncFunction']} />
 
-Use `all` to include every example except the SwiftUI and Jetpack Compose examples. To include any of those four examples, specify them by name.
+Use `all` to include every example except the SwiftUI and Jetpack Compose examples. To include any of those four examples, list the features by name and omit `all`. For a local module, install `@expo/ui` in your app with `npx expo install @expo/ui` before using those examples.
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features all']} />
 
@@ -182,7 +182,9 @@ The Expo Modules API 2.0 does not yet support the following feature examples. If
 - Android: `ViewEvent`, `ComposeView`, and `ComposeModifier`
 - Apple platforms: `SwiftUIView`
 
-The Expo Modules API 2.0 templates require Expo SDK 59 or later. When you create a local module in a project with an earlier SDK, the command uses `v1` and prints a warning. The same fallback applies if the module template lacks the 2.0 files. If you explicitly pass `--modules-api v2` in either case, the command fails.
+For example, `--features all` includes `ViewEvent`. With the default API on SDK 59, this generates `v1` code for Android and `v2` code for Apple platforms.
+
+The Expo Modules API 2.0 templates require Expo SDK 59 or later. For local modules on SDK 56 through 58, the command prints a warning and defaults to `v1`. The same fallback applies when the template lacks the 2.0 files. In either case, the command fails if you pass `--modules-api v2` explicitly. The API version does not affect web code.
 
 For example, to create a module with the Module DSL:
 
@@ -326,11 +328,11 @@ If no features are detected or provided, the command generates a minimal scaffol
 
 ### `add-platform-support --modules-api`
 
-Selects the version of the Expo Modules API that the new native code uses. Available values are `v2` and `v1`.
+Selects `v2` or `v1` for the new native platform. The command leaves the existing native implementation unchanged.
 
 By default, the command matches the existing native code. It uses `v2` if a class has the `@ExpoModule` attribute and `v1` if the module has only a `ModuleDefinition`.
 
-If the existing code uses `v2` but the project's Expo SDK or the template does not support it, the command fails. Pass `--modules-api v1` to use the Module DSL on the new platform. If the module has no native code, the command defaults to `v2` and falls back to `v1` when the SDK or template lacks support.
+If the command detects `v2` but the installed Expo SDK or the template lacks support for it, the command fails when you add a native platform. Pass `--modules-api v1` to use the Module DSL on the new platform. If the module has no native code, the command defaults to `v2` and falls back to `v1` when the SDK or template lacks support.
 
 When the Expo Modules API 2.0 does not support a feature example on the new platform yet, the new native code uses the Module DSL, as with [`--modules-api`](#--modules-api).
 
@@ -338,6 +340,12 @@ For example, to add Android code that uses the Expo Modules API 2.0 to a module 
 
 <Terminal
   cmd={['$ npx create-expo-module@latest add-platform-support --platform android --modules-api v2']}
+/>
+
+To add Apple support with the Module DSL to an Android module that uses the Expo Modules API 2.0, run this command from the module root.
+
+<Terminal
+  cmd={['$ npx create-expo-module@latest add-platform-support --platform apple --modules-api v1']}
 />
 
 ### `add-platform-support --source`
@@ -348,7 +356,7 @@ Uses a local template directory instead of downloading **expo-module-template** 
 
 By default, `create-expo-module` downloads **expo-module-template** from npm.
 
-Standalone modules use the latest template. Local modules try to use the template version that matches the Expo SDK version installed in the current project, and fall back to the latest template when the SDK version cannot be detected.
+For standalone modules, the template version matches the major version of `create-expo-module`. For local modules, it matches the installed Expo SDK. For example, SDK 59 uses the `sdk-59` tag. The command falls back to `latest` if it cannot determine the version or download the selected template.
 
 To test beta releases, set `EXPO_BETA=1` before running the command:
 

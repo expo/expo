@@ -43,7 +43,7 @@ Create a local Expo module with the `ComposeView` feature example in your projec
 
 <Terminal
   cmd={[
-    '$ npx create-expo-module@latest --local my-ui --features ComposeView',
+    '$ npx create-expo-module@latest --local my-ui --platform android --features ComposeView',
   ]}
 />
 
@@ -188,7 +188,7 @@ export {
 
 ### Using your custom component
 
-Your custom component now works with all built-in Expo UI modifiers:
+Rebuild the Android app with `npx expo run:android` to include the new native view. You can then use Expo UI modifiers with the component.
 
 ```tsx src/app/index.tsx
 import { Host, Text } from '@expo/ui/jetpack-compose';
@@ -335,6 +335,8 @@ export { customBorder } from './src/modifiers';
 </Step>
 
 ### Using custom modifiers
+
+Rebuild the Android app after registering the native modifier.
 
 Your custom modifier works with any Expo UI component:
 

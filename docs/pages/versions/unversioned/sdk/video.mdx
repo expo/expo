@@ -409,8 +409,8 @@ The main customization points are the fields on `VideoAssetTransportProvider` an
 
 A typical setup looks as follows:
 
-1. Create an Expo module with [`create-expo-module`](/modules/get-started/).
-2. Add a class that conforms to `VideoAssetTransportProvider`.
+1. Create an Expo module with [`create-expo-module`](/modules/get-started/). The example uses the [Expo Modules API 2.0](/more/create-expo-module/#--modules-api) and a module named `CustomVideoTransport`.
+2. Add `s.dependency 'ExpoVideo'` to the module's podspec and define a class that conforms to `VideoAssetTransportProvider`.
 3. Register the provider in the module's `didCreate()` method.
 4. Build the app so the native module is compiled into your project.
 
@@ -423,12 +423,13 @@ If you want to reuse the provider across multiple apps, use the [standalone Expo
 1. Define the provider and load plan. After creating the module, add a class that conforms to `VideoAssetTransportProvider`. In `makeLoadPlan(for:)`, inspect the `VideoAssetSourceDescriptor` and return `nil` for sources you do not want to handle.
 
 ```swift
+import Foundation
 import ExpoVideo
 
 final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
   static let providerIdentifier = "com.example.video-transport"
 
-  let identifier = Self.providerIdentifier
+  let identifier = ExampleVideoTransportProvider.providerIdentifier
   let priority = 500
 
   func makeLoadPlan(for source: VideoAssetSourceDescriptor) -> VideoAssetLoadPlan? {
@@ -436,6 +437,7 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
       return nil
     }
 
+    // Replace this example URL with the HLS playlist for the source.
     let transformedURL = URL(string: "http://127.0.0.1:8080/master.m3u8")!
 
     return VideoAssetLoadPlan(
@@ -446,7 +448,7 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
 }
 ```
 
-2. Register the provider in an Expo module's `didCreate()` method. This ensures the provider is available before videos start loading.
+2. Register the provider in `didCreate()` when Expo creates the module. Remove it in `willDestroy()` when Expo destroys the module.
 
 ```swift
 import ExpoModulesCore

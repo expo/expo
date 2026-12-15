@@ -30,14 +30,14 @@ First, create a new module. For this tutorial, the module is named `expo-setting
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-settings'],
-    yarn: ['$ yarn create expo-module expo-settings'],
-    pnpm: ['$ pnpm create expo-module expo-settings'],
-    bun: ['$ bun create expo-module expo-settings'],
+    npm: ['$ npx create-expo-module expo-settings --modules-api v2'],
+    yarn: ['$ yarn create expo-module expo-settings --modules-api v2'],
+    pnpm: ['$ pnpm create expo-module expo-settings --modules-api v2'],
+    bun: ['$ bun create expo-module expo-settings --modules-api v2'],
   }}
 />
 
-> **info** Since you aren't going to actually ship this library, you can hit <kbd>Return</kbd> for all the prompts to accept the default values.
+This tutorial uses the [Expo Modules API 2.0](/more/create-expo-module/#--modules-api) templates, which require Expo SDK 59 or later. Accept the default values at the prompts and leave the feature selection empty.
 
 </Step>
 
@@ -212,12 +212,12 @@ import io.github.expo.modules.v2.react.androidContext
 class ExpoSettingsModule : Module() {
   @JS
   fun setTheme(theme: String) {
-    getPreferences().edit().putString("theme", theme).commit()
+    getPreferences().edit().putString("theme", theme).apply()
   }
 
   @JS
-  fun getTheme(): String? {
-    return getPreferences().getString("theme", "system")
+  fun getTheme(): String {
+    return getPreferences().getString("theme", null) ?: "system"
   }
 
   private fun getPreferences(): SharedPreferences {
@@ -296,14 +296,14 @@ export default function App() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>Theme: {Settings.getTheme()}</Text>
+      <Text>Theme: {theme}</Text>
       <Button title={`Set theme to ${nextTheme}`} onPress={() => Settings.setTheme(nextTheme)} />
     </View>
   );
 }
 ```
 
-When you rebuild and run the app, the "system" theme is still set. Pressing the button does nothing, but when you reload the app, the theme changes. This happens because the app does not fetch the new theme value or re-render. You will fix this in the next step.
+When you rebuild and run the app, the "system" theme is still set. Pressing the button saves the new theme. The screen still shows the previous value until you reload the app because the component does not re-render. You will fix this in the next step.
 
 </Step>
 
@@ -334,13 +334,13 @@ class ExpoSettingsModule : Module() {
 
   @JS
   fun setTheme(theme: String) {
-    getPreferences().edit().putString("theme", theme).commit()
+    getPreferences().edit().putString("theme", theme).apply()
     onChangeTheme(ThemeChangeEvent(theme))
   }
 
   @JS
-  fun getTheme(): String? {
-    return getPreferences().getString("theme", "system")
+  fun getTheme(): String {
+    return getPreferences().getString("theme", null) ?: "system"
   }
 
   private fun getPreferences(): SharedPreferences {
@@ -393,7 +393,7 @@ export type ExpoSettingsModuleEvents = {
 ```
 
 ```ts src/index.ts
-import { EventSubscription } from 'expo-modules-core';
+import type { EventSubscription } from 'expo';
 import ExpoSettingsModule from './ExpoSettingsModule';
 import { ThemeChangeEvent } from './ExpoSettings.types';
 
@@ -418,7 +418,7 @@ import { useEffect, useState } from 'react';
 import { Button, Text, View } from 'react-native';
 
 export default function App() {
-  const [theme, setTheme] = useState<string>(Settings.getTheme());
+  const [theme, setTheme] = useState(Settings.getTheme);
 
   useEffect(() => {
     const subscription = Settings.addThemeListener(({ theme: newTheme }) => {
@@ -433,7 +433,7 @@ export default function App() {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>Theme: {Settings.getTheme()}</Text>
+      <Text>Theme: {theme}</Text>
       <Button title={`Set theme to ${nextTheme}`} onPress={() => Settings.setTheme(nextTheme)} />
     </View>
   );
@@ -470,13 +470,13 @@ class ExpoSettingsModule : Module() {
 
   @JS
   fun setTheme(theme: Theme) {
-    getPreferences().edit().putString("theme", theme.value).commit()
+    getPreferences().edit().putString("theme", theme.value).apply()
     onChangeTheme(ThemeChangeEvent(theme.value))
   }
 
   @JS
-  fun getTheme(): String? {
-    return getPreferences().getString("theme", Theme.SYSTEM.value)
+  fun getTheme(): String {
+    return getPreferences().getString("theme", null) ?: Theme.SYSTEM.value
   }
 
   private fun getPreferences(): SharedPreferences {
@@ -557,7 +557,7 @@ export default requireNativeModule<ExpoSettingsModule>('ExpoSettings');
 ```
 
 ```ts src/index.ts
-import { EventSubscription } from 'expo-modules-core';
+import type { EventSubscription } from 'expo';
 
 import ExpoSettingsModule from './ExpoSettingsModule';
 
