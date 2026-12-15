@@ -99,9 +99,13 @@ function AgentPromptButton() {
         'hocus:bg-element',
         copied && 'border-palette-green7 bg-palette-green3 hocus:bg-palette-green3'
       )}>
-      <span className="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+      <span className="flex shrink-0 items-center -space-x-1.5 max-sm:hidden">
         {AGENT_LOGOS.map(({ Logo, className }, index) => (
-          <Logo key={index} className={mergeClasses('icon-sm overflow-visible', className)} />
+          <span
+            key={index}
+            className="flex size-6 items-center justify-center rounded-full border-[0.5px] border-default bg-default">
+            <Logo className={mergeClasses('icon-xs overflow-visible', className)} />
+          </span>
         ))}
       </span>
       <span className="relative min-w-0 text-sm leading-tight font-medium">
