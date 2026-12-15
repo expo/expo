@@ -162,9 +162,9 @@ export default class FileSystemScreen extends React.Component<object, State> {
 
   _upload = async () => {
     try {
-      const fileUri = FileSystem.documentDirectory + 'sample-4.zip';
-      const downloadUrl = 'https://getsamplefiles.com/download/zip/sample-4.zip';
-      await FileSystem.downloadAsync(downloadUrl, fileUri);
+      // httpbin.org answers 413 to request bodies over 1 MiB.
+      const fileUri = FileSystem.cacheDirectory + 'upload-512kb.txt';
+      await FileSystem.writeAsStringAsync(fileUri, 'x'.repeat(512 * 1024));
 
       const callback: FileSystemNetworkTaskProgressCallback<UploadProgressData> = (
         uploadProgress
@@ -177,9 +177,11 @@ export default class FileSystemScreen extends React.Component<object, State> {
       const uploadUrl = 'https://httpbin.org/post';
       this.upload = FileSystem.createUploadTask(uploadUrl, fileUri, {}, callback);
 
-      await this.upload.uploadAsync();
-    } catch (e) {
+      const result = await this.upload.uploadAsync();
+      alert(`Upload finished with status ${result?.status}`);
+    } catch (e: any) {
       console.log(e);
+      alert(`Upload failed: ${e.message}`);
     }
   };
 
@@ -357,7 +359,7 @@ export default class FileSystemScreen extends React.Component<object, State> {
         <ListButton onPress={this._pause} title="Pause Download" />
         <ListButton onPress={this._resume} title="Resume Download" />
         <ListButton onPress={this._cancel} title="Cancel Download" />
-        <ListButton onPress={this._upload} title="Download & Upload file (2.8MB)" />
+        <ListButton onPress={this._upload} title="Upload file (512KB)" />
         {this.state.uploadProgress ? (
           <Text style={{ paddingVertical: 15 }}>
             Upload progress: {this.state.uploadProgress * 100}%
