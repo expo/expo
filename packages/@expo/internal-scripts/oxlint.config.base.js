@@ -13,6 +13,7 @@ export function restrictImports(patterns = []) {
 // Both allow rule-specific inline suppressions or local package overrides
 export default defineConfig({
   plugins: ['oxc', 'react', 'typescript'],
+  jsPlugins: ['@expo/internal-scripts/oxlint-rules'],
   categories: { correctness: 'off' },
 
   // NOTE: oxlint does not inherit `ignorePatterns` through `extends` (see https://github.com/oxc-project/oxc/issues/10223),
