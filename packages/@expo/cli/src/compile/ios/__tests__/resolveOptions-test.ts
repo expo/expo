@@ -72,7 +72,7 @@ describe(resolveOptionsAsync, () => {
     vol.fromJSON({ ...rnFixture, 'ios/Podfile': '' }, '/app');
 
     await expect(
-      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app', buildCache: true })
     ).rejects.toThrow(
       'The ios project has no installed CocoaPods. Run `npx pod-install` to install them.'
     );

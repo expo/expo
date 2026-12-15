@@ -1,8 +1,8 @@
+import { IOSConfig } from '@expo/config-plugins';
 import fs from 'fs';
 import path from 'path';
 
 import { hasRequiredIOSFilesAsync } from '../../prebuild/clearNativeFolder';
-import { getSwiftPMMarkerPath } from '../../prebuild/setupSwiftPM';
 import type { ProjectInfo, XcodeConfiguration } from '../../run/ios/XcodeBuild.types';
 import { resolveNativeSchemePropsAsync } from '../../run/ios/options/resolveNativeScheme';
 import { resolveXcodeProject } from '../../run/ios/options/resolveXcodeProject';
@@ -34,7 +34,7 @@ export async function resolveOptionsAsync(
   if (
     fs.existsSync(path.join(projectRoot, 'ios', 'Podfile')) &&
     !fs.existsSync(path.join(projectRoot, 'ios', 'Pods')) &&
-    !getSwiftPMMarkerPath(projectRoot)
+    !IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)
   ) {
     throw new CommandError(
       'PODS_NOT_INSTALLED',
