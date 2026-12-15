@@ -1,5 +1,5 @@
 ---
-"expo": major
+"expo": patch
 "expo-build-properties": minor
 ---
 
