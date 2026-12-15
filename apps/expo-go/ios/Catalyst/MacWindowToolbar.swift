@@ -46,7 +46,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private var identifiers: [NSToolbarItem.Identifier] = []
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   private var itemStates: [NSToolbarItem.Identifier: String] = [:]
-  private var isInstallScheduled = false
+  private var isChangeScheduled = false
 
   init(window: MacWindowController) {
     self.window = window
@@ -61,8 +61,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   /// Shows the items that the state of the window asks for, with their titles and their menus.
   func update() {
     guard neededIdentifiers == identifiers else {
-      scheduleInstall()
+      scheduleChange()
       return
+    }
+    if toolbar?.items.map(\.itemIdentifier) != identifiers.filter(shows) {
+      scheduleChange()
     }
     items.values.forEach(refresh)
   }
@@ -111,35 +114,71 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     guard !window.isDeviceOnly else {
       return [.flexibleSpace, .reload, .deviceSize, .fullWindow]
     }
-    var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add]
+    guard window.isProjectInFront else {
+      return [.navigator, .add, .flexibleSpace, .homeInspectorTabs]
+    }
     // AppKit centres the controls of a project between the items at their two sides. A gap fills
     // the head of an open pane, so those items end where the pane ends.
-    if window.isProjectInFront && window.showsNavigator {
-      identifiers.append(.navigatorGap)
-    }
-    identifiers.append(.flexibleSpace)
-    if window.isProjectInFront {
-      // Buttons that follow each other share one capsule, so a space parts the groups.
-      identifiers += [.reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly, .flexibleSpace]
-      if window.showsInspector {
-        identifiers.append(.inspectorGap)
-      }
-    }
-    identifiers.append(window.isProjectInFront ? .inspectorTabs : .homeInspectorTabs)
-    return identifiers
+    // Buttons that follow each other share one capsule, so a space parts the groups.
+    return [
+      .navigator, .add, .navigatorGap, .flexibleSpace,
+      .reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly,
+      .flexibleSpace, .inspectorGap, .inspectorTabs
+    ]
   }
 
-  /// Replaces the toolbar after the current event. A click on an item can change the set of items,
-  /// and AppKit still uses the clicked item while its action runs.
-  private func scheduleInstall() {
-    guard !isInstallScheduled else {
+  /// Whether the toolbar shows an item of `identifiers` now. The gap of a pane shows while the pane
+  /// is open.
+  private func shows(_ identifier: NSToolbarItem.Identifier) -> Bool {
+    switch identifier {
+    case .navigatorGap:
+      return window.showsNavigator
+    case .inspectorGap:
+      return window.showsInspector
+    default:
+      return true
+    }
+  }
+
+  /// Adds the gap of a pane that opened and removes the gap of a pane that closed, in place. A gap
+  /// without width would still take room in the title bar.
+  private func showGapsOfOpenPanes() {
+    guard let toolbar else {
       return
     }
-    isInstallScheduled = true
+    var shownIdentifiers = toolbar.items.map(\.itemIdentifier)
+    var position = 0
+    for identifier in identifiers {
+      let isShown = position < shownIdentifiers.count && shownIdentifiers[position] == identifier
+      if shows(identifier) && !isShown {
+        toolbar.insertItem(withItemIdentifier: identifier, at: position)
+        shownIdentifiers.insert(identifier, at: position)
+      } else if !shows(identifier) && isShown {
+        toolbar.removeItem(at: position)
+        shownIdentifiers.remove(at: position)
+        items[identifier] = nil
+      }
+      if shows(identifier) {
+        position += 1
+      }
+    }
+  }
+
+  /// Replaces the toolbar, or shows the gaps of the open panes, after the current event. A click on
+  /// an item can change the set of items, and AppKit still uses the clicked item while its action
+  /// runs. A gap inserted during a layout leaves the item beside it 4 pt narrower until AppKit lays
+  /// out the toolbar again.
+  private func scheduleChange() {
+    guard !isChangeScheduled else {
+      return
+    }
+    isChangeScheduled = true
     DispatchQueue.main.async { [self] in
-      isInstallScheduled = false
+      isChangeScheduled = false
       if neededIdentifiers != identifiers {
         installToolbar()
+      } else {
+        showGapsOfOpenPanes()
       }
     }
   }
@@ -170,7 +209,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   // MARK: - NSToolbarDelegate
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    return identifiers
+    return identifiers.filter(shows)
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

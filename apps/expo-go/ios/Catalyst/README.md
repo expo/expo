@@ -169,7 +169,7 @@ The title bar holds an `NSToolbar` in the unified style, with the system title h
 
 AppKit does not tell where it places the items. The title uses estimates of their widths to stay clear of them, and it hides when the toolbar has no room for it. The empty items use the widths that the leading controls and the inspector tabs have on macOS 27.2, in Mac points: the title bar does not scale the view of an item.
 
-The set of items follows the state: Home, a project with its open panes, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
+The set of items follows the state: Home, a project, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event. When a pane opens or closes, the toolbar of a project stays, and the controller adds or removes the empty item of that pane after the current event.
 
 #### Inspector
 
