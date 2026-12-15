@@ -253,6 +253,10 @@ NS_ASSUME_NONNULL_BEGIN
 {
   // Re-apply the default orientation after the app has been loaded (eq. after a reload)
   [self _applySupportedInterfaceOrientations];
+#if TARGET_OS_MACCATALYST
+  // The title bar of the Mac window shows that the project runs.
+  [self _updateWindowTitle];
+#endif
 }
 
 - (void)appDidLoadManifest:(EXKernelAppRecord *)appRecord
@@ -294,6 +298,10 @@ NS_ASSUME_NONNULL_BEGIN
   _appLoadingOverlay = [[EXAppLoadingCancelView alloc] init];
   _appLoadingOverlay.delegate = self;
   _appLoadingOverlay.frame = self.view.bounds;
+#if TARGET_OS_MACCATALYST
+  // The window changes from the size of the preview to the size of the device while the overlay shows.
+  _appLoadingOverlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+#endif
   _appLoadingOverlay.backgroundColor = [UIColor whiteColor];
   _appLoadingOverlay.shownAt = CFAbsoluteTimeGetCurrent();
   _appLoadingOverlay.minimumDisplayDuration = minimumDisplayDuration;
@@ -379,14 +387,22 @@ NS_ASSUME_NONNULL_BEGIN
   if (isShowingApp) {
     _transitioningToViewController = viewControllerToShow;
   }
-#if TARGET_OS_MACCATALYST
-  [EXMacWindowController.shared setProjectInFront:isShowingApp];
-#endif
 
   _isAnimatingAppTransition = YES;
 
   UIViewController *viewControllerToHide = self.contentViewController;
   BOOL isHidingHome = (viewControllerToHide == _homeViewController);
+
+#if TARGET_OS_MACCATALYST
+  if (!isShowingApp) {
+    // The window takes the size of the preview for Home. A project keeps running behind Home at the
+    // size of its device, so its view leaves the window before the window changes its size.
+    [self _detachChildViewController:viewControllerToHide isHidingHome:isHidingHome];
+    self.contentViewController = nil;
+    viewControllerToHide = nil;
+  }
+  [EXMacWindowController.shared setProjectInFront:isShowingApp];
+#endif
 
   [self _insertChildViewController:viewControllerToShow];
   [self _applySupportedInterfaceOrientations];
@@ -408,6 +424,11 @@ NS_ASSUME_NONNULL_BEGIN
   if (!viewController) {
     return;
   }
+#if TARGET_OS_MACCATALYST
+  // A new view has the size of the display until the next layout, which comes after the transition.
+  // The project's window is smaller than the Mac window, so that view would cover the panes.
+  viewController.view.frame = self.view.bounds;
+#endif
   [self.view addSubview:viewController.view];
   [self addChildViewController:viewController];
   // Keep loading overlay on top of child view controllers
@@ -445,6 +466,12 @@ NS_ASSUME_NONNULL_BEGIN
     if (isShowingApp && appRecord.appManager.reactHost) {
       [[DevMenuManager shared] notifyManifestChanged];
     }
+#if TARGET_OS_MACCATALYST
+    // A project that comes back from behind Home shows again what it presented when it left.
+    if (isShowingApp && [viewController isKindOfClass:[EXAppViewController class]]) {
+      [(EXAppViewController *)viewController foregroundControllers];
+    }
+#endif
   }
 
   if (isShowingApp) {
@@ -503,12 +530,22 @@ NS_ASSUME_NONNULL_BEGIN
   }
 }
 
+#if TARGET_OS_MACCATALYST
+- (void)viewSafeAreaInsetsDidChange
+{
+  [super viewSafeAreaInsetsDidChange];
+  [EXMacWindowController.shared projectSafeAreaDidChange];
+}
+#endif
+
 - (void)_updateWindowTitle
 {
 #if TARGET_OS_MACCATALYST
   RCTExecuteOnMainQueue(^{
     NSString *projectName = [[EXKernel sharedInstance].visibleApp.appLoader.manifest name];
     self.view.window.windowScene.title = projectName.length ? projectName : @"Expo Go";
+    [EXMacWindowController.shared setProjectName:projectName.length ? projectName : nil];
+    [EXMacWindowController.shared projectStatusDidChange];
   });
 #endif
 }

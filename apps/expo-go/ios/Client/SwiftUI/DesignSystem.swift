@@ -50,6 +50,10 @@ enum ContentLayout {
   static let columnSpacing: CGFloat = 32
   // UIKit insets the large navigation title by this much in a regular-width window.
   static let regularWidthMargin: CGFloat = 20
+#if targetEnvironment(macCatalyst)
+  /// The space at each side of a section in the preview of the Mac window. About 32 Mac points.
+  static let macPreviewMargin: CGFloat = 40
+#endif
 
   static func contentWidth(for available: CGFloat) -> CGFloat {
     min(available, maxContentWidth)
@@ -99,15 +103,25 @@ private struct TabContentLayout: ViewModifier {
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
   func body(content: Content) -> some View {
+#if targetEnvironment(macCatalyst)
+    // The toolbar of the Mac window has the title, so a section has no large title to line up with.
+    // It is centred in the preview, as Home is. A narrow Mac window is compact width, and a section
+    // keeps its margin there.
+    let alignment = Alignment.center
+    let margin: CGFloat? = ContentLayout.macPreviewMargin
+#else
     let isRegularWidth = ContentLayout.usesRegularWidthLayout(
       horizontalSizeClass: horizontalSizeClass,
       idiom: UIDevice.current.userInterfaceIdiom
     )
+    let alignment = isRegularWidth ? Alignment.leading : .center
+    let margin: CGFloat? = isRegularWidth ? ContentLayout.regularWidthMargin : nil
+#endif
     content
       .frame(maxWidth: maxWidth)
-      .frame(maxWidth: .infinity, alignment: isRegularWidth ? .leading : .center)
+      .frame(maxWidth: .infinity, alignment: alignment)
       .padding(.vertical)
-      .padding(.horizontal, isRegularWidth ? ContentLayout.regularWidthMargin : nil)
+      .padding(.horizontal, margin)
   }
 }
 

@@ -206,9 +206,17 @@ NSString * const kEXReloadActiveAppRequest = @"EXReloadActiveAppRequest";
       [self _unregisterUnusedAppRecords];
     } else {
       _visibleApp = nil;
+#if TARGET_OS_MACCATALYST
+      // On the Mac, Home is a section of the window, and a project that runs keeps running behind
+      // it. `_unregisterUnusedAppRecords` stops it when another project opens.
+      if (appRecordPreviouslyVisible && appRecordPreviouslyVisible.status != kEXKernelAppRecordStatusRunning) {
+        [_appRegistry unregisterAppWithRecord:appRecordPreviouslyVisible];
+      }
+#else
       if (appRecordPreviouslyVisible) {
         [_appRegistry unregisterAppWithRecord:appRecordPreviouslyVisible];
       }
+#endif
     }
   }
 }

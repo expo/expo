@@ -68,47 +68,7 @@ struct HomeRootView: View {
 
   public var body: some View {
     ZStack {
-      TabView(selection: $selectedTab) {
-        NavigationView {
-          HomeTabView()
-        }
-        .navigationViewStyle(.stack)
-        .tabItem {
-          Label(HomeTab.home.title, systemImage: HomeTab.home.systemImage)
-        }
-        .tag(HomeTab.home)
-
-        NavigationView {
-          LearnTabView()
-        }
-        .navigationViewStyle(.stack)
-        .tabItem {
-          Label(HomeTab.learn.title, systemImage: HomeTab.learn.systemImage)
-        }
-        .tag(HomeTab.learn)
-
-        NavigationView {
-          DiagnosticsTabView()
-        }
-        .navigationViewStyle(.stack)
-        .tabItem {
-          Label(HomeTab.diagnostics.title, systemImage: HomeTab.diagnostics.systemImage)
-        }
-        .tag(HomeTab.diagnostics)
-
-        NavigationView {
-          SettingsTabView(selectedTab: $selectedTab)
-        }
-        .navigationViewStyle(.stack)
-        .tabItem {
-          Label(HomeTab.settings.title, systemImage: HomeTab.settings.systemImage)
-        }
-        .tag(HomeTab.settings)
-      }
-      .sidebarAdaptableTabs()
-#if targetEnvironment(macCatalyst)
-      .onReceive(HomeTab.menuSelection) { selectedTab = $0 }
-#endif
+      sections
       .environmentObject(viewModel)
       .environmentObject(ExpoGoNavigation(showingUserProfile: $showingUserProfile))
       .sheet(isPresented: $showingUserProfile) {
@@ -162,6 +122,52 @@ struct HomeRootView: View {
         .transition(.opacity)
       }
     }
+  }
+
+  @ViewBuilder
+  private var sections: some View {
+#if targetEnvironment(macCatalyst)
+    MacHomeSections()
+#else
+    TabView(selection: $selectedTab) {
+      NavigationView {
+        HomeTabView()
+      }
+      .navigationViewStyle(.stack)
+      .tabItem {
+        Label(HomeTab.home.title, systemImage: HomeTab.home.systemImage)
+      }
+      .tag(HomeTab.home)
+
+      NavigationView {
+        LearnTabView()
+      }
+      .navigationViewStyle(.stack)
+      .tabItem {
+        Label(HomeTab.learn.title, systemImage: HomeTab.learn.systemImage)
+      }
+      .tag(HomeTab.learn)
+
+      NavigationView {
+        DiagnosticsTabView()
+      }
+      .navigationViewStyle(.stack)
+      .tabItem {
+        Label(HomeTab.diagnostics.title, systemImage: HomeTab.diagnostics.systemImage)
+      }
+      .tag(HomeTab.diagnostics)
+
+      NavigationView {
+        SettingsTabView(selectedTab: $selectedTab)
+      }
+      .navigationViewStyle(.stack)
+      .tabItem {
+        Label(HomeTab.settings.title, systemImage: HomeTab.settings.systemImage)
+      }
+      .tag(HomeTab.settings)
+    }
+    .sidebarAdaptableTabs()
+#endif
   }
 }
 

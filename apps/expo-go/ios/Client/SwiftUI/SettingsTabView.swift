@@ -11,10 +11,6 @@ struct SettingsTabView: View {
   @EnvironmentObject var viewModel: HomeViewModel
   @State private var shouldShowTrackingSection = false
   @State private var isTrackingRequestInFlight = false
-  @State private var isDeleting = false
-  @State private var deletionError: String?
-  @State private var authSession: ASWebAuthenticationSession?
-  private let context = AuthPresentationContextProvider()
 
   var body: some View {
     ScrollView {
@@ -54,7 +50,6 @@ struct SettingsTabView: View {
             .foregroundColor(.secondary)
         }
 
-#if !targetEnvironment(macCatalyst)
         VStack(alignment: .leading, spacing: 16) {
           Text("Tool Menu Gestures")
             .font(.headline)
@@ -124,14 +119,13 @@ struct SettingsTabView: View {
             }
           }
         }
-#endif
         VStack(alignment: .leading, spacing: 16) {
           Text("App Info")
             .font(.headline)
             .foregroundColor(.primary)
 
           VStack(spacing: 0) {
-            AppInfoRow(label: "Client Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
+            AppInfoRow(label: "Client Version", value: BuildInfo.clientVersion)
             Divider()
             AppInfoRow(label: "Supported SDK", value: getExpoSDKVersion())
             if let expiration = appExpirationValue() {
@@ -153,58 +147,11 @@ struct SettingsTabView: View {
         }
 
         if viewModel.isAuthenticated {
-          VStack(alignment: .leading, spacing: 16) {
-            Text("Delete Account")
-              .font(.headline)
-              .foregroundColor(.primary)
-
-            VStack(alignment: .leading, spacing: 12) {
-              HStack(spacing: 12) {
-                Image(systemName: "trash")
-                  .font(.title2)
-                  .foregroundColor(.red)
-
-                Text("Delete your account")
-                  .font(.headline)
-                  .foregroundColor(.primary)
-              }
-
-              Text("This action is irreversible. It will delete your personal account, projects, and activity.")
-                .font(.body)
-                .foregroundColor(.secondary)
-
-              if let error = deletionError {
-                Text(error)
-                  .font(.body)
-                  .foregroundColor(.white)
-                  .padding()
-                  .frame(maxWidth: .infinity)
-                  .background(Color.red)
-                  .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
-              }
-
-              Button {
-                handleDeleteAccount()
-              } label: {
-                Text(isDeleting ? "Deleting..." : "Delete Account")
-                  .font(.body)
-                  .fontWeight(.medium)
-                  .foregroundColor(.red)
-                  .frame(maxWidth: .infinity)
-                  .padding()
-                  .background(Color.red.opacity(0.1))
-                  .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
-              }
-              .buttonStyle(PlainButtonStyle())
-              .disabled(isDeleting)
-            }
-            .padding()
-            .background(Color.expoSecondarySystemBackground)
-            .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
-          }
+          DeleteAccountSection(selectedTab: $selectedTab)
         }
       }
-      .tabContentLayout()
+      .maxContentWidth()
+      .padding()
     }
     .background(Color.expoSystemBackground)
     .navigationTitle(HomeTab.settings.title)
@@ -219,6 +166,41 @@ struct SettingsTabView: View {
   }
 
   private func appExpirationValue() -> String? {
+    return BuildInfo.expiresIn
+  }
+
+  private func copyBuildInfoToClipboard() {
+    BuildInfo.copyToClipboard()
+  }
+
+  private func refreshTrackingStatus() async {
+    let status = ATTrackingManager.trackingAuthorizationStatus
+    await MainActor.run {
+      shouldShowTrackingSection = (status == .notDetermined)
+    }
+  }
+
+  private func requestTrackingPermission() {
+    guard !isTrackingRequestInFlight else { return }
+    isTrackingRequestInFlight = true
+
+    ATTrackingManager.requestTrackingAuthorization { status in
+      DispatchQueue.main.async {
+        isTrackingRequestInFlight = false
+        shouldShowTrackingSection = (status == .notDetermined)
+      }
+    }
+  }
+}
+
+/// The versions of Expo Go that Settings shows and copies.
+enum BuildInfo {
+  static var clientVersion: String {
+    return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
+  }
+
+  /// The time until the provisioning profile of this build expires. `nil` when it has none.
+  static var expiresIn: String? {
     guard let expiration = EXProvisioningProfile.main().expirationDate() else {
       return nil
     }
@@ -236,13 +218,74 @@ struct SettingsTabView: View {
     return "\(days) days"
   }
 
-  private func copyBuildInfoToClipboard() {
+  static func copyToClipboard() {
     let buildInfo = """
-    Client Version: \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
-    Supported SDK: \(getExpoSDKVersion())
+    Client Version: \(clientVersion)
+    Supported SDK: \(getSupportedSDKVersion())
     """
 
     UIPasteboard.general.string = buildInfo
+  }
+}
+
+struct DeleteAccountSection: View {
+  @Binding var selectedTab: HomeTab
+  @EnvironmentObject var viewModel: HomeViewModel
+  @State private var isDeleting = false
+  @State private var deletionError: String?
+  @State private var authSession: ASWebAuthenticationSession?
+  private let context = AuthPresentationContextProvider()
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Delete Account")
+        .font(.headline)
+        .foregroundColor(.primary)
+
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(spacing: 12) {
+          Image(systemName: "trash")
+            .font(.title2)
+            .foregroundColor(.red)
+
+          Text("Delete your account")
+            .font(.headline)
+            .foregroundColor(.primary)
+        }
+
+        Text("This action is irreversible. It will delete your personal account, projects, and activity.")
+          .font(.body)
+          .foregroundColor(.secondary)
+
+        if let error = deletionError {
+          Text(error)
+            .font(.body)
+            .foregroundColor(.white)
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(Color.red)
+            .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
+        }
+
+        Button {
+          handleDeleteAccount()
+        } label: {
+          Text(isDeleting ? "Deleting..." : "Delete Account")
+            .font(.body)
+            .fontWeight(.medium)
+            .foregroundColor(.red)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(Color.red.opacity(0.1))
+            .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
+        }
+        .buttonStyle(PlainButtonStyle())
+        .disabled(isDeleting)
+      }
+      .padding()
+      .background(Color.expoSecondarySystemBackground)
+      .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
+    }
   }
 
   private func handleDeleteAccount() {
@@ -282,25 +325,6 @@ struct SettingsTabView: View {
     session.prefersEphemeralWebBrowserSession = false
     authSession = session
     session.start()
-  }
-
-  private func refreshTrackingStatus() async {
-    let status = ATTrackingManager.trackingAuthorizationStatus
-    await MainActor.run {
-      shouldShowTrackingSection = (status == .notDetermined)
-    }
-  }
-
-  private func requestTrackingPermission() {
-    guard !isTrackingRequestInFlight else { return }
-    isTrackingRequestInFlight = true
-
-    ATTrackingManager.requestTrackingAuthorization { status in
-      DispatchQueue.main.async {
-        isTrackingRequestInFlight = false
-        shouldShowTrackingSection = (status == .notDetermined)
-      }
-    }
   }
 }
 

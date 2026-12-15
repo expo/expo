@@ -41,6 +41,37 @@ enum DevicePreset: String, CaseIterable {
     }
   }
 
+  /// The corner radii of a display, in iOS points.
+  struct DisplayCorners: Equatable {
+    let left: CGFloat
+    let right: CGFloat
+
+    init(left: CGFloat, right: CGFloat) {
+      self.left = left
+      self.right = right
+    }
+
+    init(radius: CGFloat) {
+      self.init(left: radius, right: radius)
+    }
+
+    var isUniform: Bool {
+      return left == right
+    }
+  }
+
+  /// The corners of the display, measured from the display masks of the simulators of Xcode 27.2.
+  var displayCorners: DisplayCorners {
+    switch self {
+    case .phone, .largePhone: return DisplayCorners(radius: 62)
+    case .tablet: return DisplayCorners(radius: 18)
+    // The folded Duo has its hinge at the left edge.
+    case .duoFolded: return DisplayCorners(left: 8, right: 59)
+    // The mask of the unfolded display, at the estimated size of this preset.
+    case .duoUnfolded: return DisplayCorners(radius: 54)
+    }
+  }
+
   /// No simulator could show the unfolded Duo, so its size class and its safe area are guesses.
   private var isEstimated: Bool {
     return self == .duoUnfolded
@@ -60,7 +91,8 @@ enum DevicePreset: String, CaseIterable {
     return isEstimated ? "\(name) (\(dimensions), estimated)" : "\(name) (\(dimensions))"
   }
 
-  private var name: String {
+  /// The name without the size, for the title bar of the Mac window.
+  var name: String {
     switch self {
     case .phone: return "Phone"
     case .largePhone: return "Large Phone"
@@ -68,36 +100,6 @@ enum DevicePreset: String, CaseIterable {
     case .duoFolded: return "Duo Folded"
     case .duoUnfolded: return "Duo Unfolded"
     }
-  }
-}
-
-// MARK: - Place in the Mac window
-
-extension DevicePreset {
-  /// Where the project's window goes in a scene: centred in the space between the title bar and the
-  /// log panel. A scene that is too small leaves the frame at the leading edge, right below the
-  /// title bar.
-  func frame(in sceneBounds: CGRect, titleBarHeight: CGFloat, logPanelHeight: CGFloat = 0) -> CGRect {
-    let spareWidth = sceneBounds.width - size.width
-    let spareHeight = sceneBounds.height - titleBarHeight - logPanelHeight - size.height
-    return CGRect(
-      x: sceneBounds.minX + max(0, (spareWidth / 2).rounded(.down)),
-      y: sceneBounds.minY + titleBarHeight + max(0, (spareHeight / 2).rounded(.down)),
-      width: size.width,
-      height: size.height
-    )
-  }
-
-  /// The smallest scene, in iOS points, that shows the whole preset below the title bar, and the log
-  /// panel below it.
-  func minimumSceneSize(titleBarHeight: CGFloat, logPanelHeight: CGFloat = 0) -> CGSize {
-    return CGSize(width: size.width, height: size.height + titleBarHeight + logPanelHeight)
-  }
-
-  /// The smallest Mac window, in Mac points, whose scene is at least `minimumSceneSize`.
-  func minimumWindowSize(titleBarHeight: CGFloat, logPanelHeight: CGFloat = 0, interfaceScale: CGFloat) -> CGSize {
-    return minimumSceneSize(titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
-      .macWindowSize(interfaceScale: interfaceScale)
   }
 }
 
@@ -181,23 +183,25 @@ extension DevicePreset {
   /// project opens at launch, and grows to this height when the project is regular width.
   static let tallTitleBarHeight: CGFloat = 52
 
-  /// Whether the smallest window for this preset, and the log panel below it, fits the space a
-  /// display has for windows. `usableSize` is that space in Mac points.
+  /// Whether the smallest window that holds `size` below the title bar, and the log panel below it,
+  /// fits the space a display has for windows. `usableSize` is that space in Mac points. `size` can
+  /// be the room of a device with its frame.
   ///
-  /// A title bar shorter than `tallTitleBarHeight` counts as that height. A preset that fits only
-  /// under the shorter title bar would lose its room when the title bar grows.
-  func fit(
+  /// A title bar shorter than `tallTitleBarHeight` counts as that height. A size that fits only under
+  /// the shorter title bar would lose its room when the title bar grows.
+  static func fit(
+    of size: CGSize,
     inDisplayOf usableSize: CGSize,
     titleBarHeight: CGFloat,
-    logPanelHeight: CGFloat = 0,
+    logPanelHeight: CGFloat,
     interfaceScale: CGFloat
   ) -> Fit {
     let tallTitleBarHeight = (Self.tallTitleBarHeight / interfaceScale).rounded(.down)
-    let windowSize = minimumWindowSize(
-      titleBarHeight: max(titleBarHeight, tallTitleBarHeight),
-      logPanelHeight: logPanelHeight,
-      interfaceScale: interfaceScale
+    let sceneSize = CGSize(
+      width: size.width,
+      height: size.height + max(titleBarHeight, tallTitleBarHeight) + logPanelHeight
     )
+    let windowSize = sceneSize.macWindowSize(interfaceScale: interfaceScale)
     switch (windowSize.width <= usableSize.width, windowSize.height <= usableSize.height) {
     case (true, true): return .fits
     case (false, true): return .tooWide

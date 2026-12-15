@@ -57,6 +57,43 @@
 
 #import "Expo_Go-Swift.h"
 
+#if TARGET_OS_MACCATALYST
+#import <React/RCTAccessibilityManager.h>
+#import <React/RCTDeviceInfo.h>
+
+@interface RCTDeviceInfo (EXMacWindow)
+// Private in React Native. It reads the dimensions again and sends `didUpdateDimensions` when they
+// changed. React Native has no public way to say that the dimensions of a provider changed.
+- (void)interfaceFrameDidChange;
+@end
+
+// `Dimensions` of a project on the Mac: the size that the Mac window gives the project. React Native
+// measures the key window, which is another window while an alert shows, and as large as the Mac
+// window then. The project's window is not that size either while Home shows in it.
+static NSDictionary *EXMacProjectWindowDimensions(RCTDeviceInfo *deviceInfo)
+{
+  UIWindow *window = EXMacWindowController.shared.projectWindow;
+  if (window == nil) {
+    return nil;
+  }
+  RCTAccessibilityManager *accessibilityManager =
+      (RCTAccessibilityManager *)[deviceInfo.moduleRegistry moduleForName:"AccessibilityManager"];
+  NSNumber *fontScale = @(accessibilityManager ? accessibilityManager.multiplier : 1.0);
+  UIScreen *screen = window.screen;
+  NSNumber *scale = @(screen.scale);
+  CGSize windowSize = EXMacWindowController.shared.projectSize;
+  if (CGSizeEqualToSize(windowSize, CGSizeZero)) {
+    // The Mac window has not laid out a project yet.
+    windowSize = window.bounds.size;
+  }
+  CGSize screenSize = screen.bounds.size;
+  return @{
+    @"window" : @{@"width" : @(windowSize.width), @"height" : @(windowSize.height), @"scale" : scale, @"fontScale" : fontScale},
+    @"screen" : @{@"width" : @(screenSize.width), @"height" : @(screenSize.height), @"scale" : scale, @"fontScale" : fontScale},
+  };
+}
+#endif
+
 RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(void);
 RCT_EXTERN void EXRegisterScopedModule(Class, ...);
 
@@ -381,6 +418,24 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
       ];
     }];
   }
+
+#if TARGET_OS_MACCATALYST
+  if (moduleClass == RCTDeviceInfo.class) {
+    __block __weak RCTDeviceInfo *weakDeviceInfo = nil;
+    RCTDeviceInfo *deviceInfo = [[RCTDeviceInfo alloc] initWithDimensionsProvider:^NSDictionary * {
+      return EXMacProjectWindowDimensions(weakDeviceInfo);
+    }];
+    weakDeviceInfo = deviceInfo;
+    // React Native observes `frame` only on the window that was key when this module started.
+    if ([deviceInfo respondsToSelector:@selector(interfaceFrameDidChange)]) {
+      [[NSNotificationCenter defaultCenter] addObserver:deviceInfo
+                                               selector:@selector(interfaceFrameDidChange)
+                                                   name:EXMacWindowController.projectSizeDidChangeNotification
+                                                 object:nil];
+    }
+    return (id<RCTTurboModule>)deviceInfo;
+  }
+#endif
 
   // Expo-specific
   if (moduleClass == EXDevSettings.class) {

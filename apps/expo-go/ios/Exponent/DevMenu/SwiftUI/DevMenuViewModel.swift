@@ -93,7 +93,12 @@ class DevMenuViewModel: ObservableObject {
       showPerformanceMonitor = true
       showElementInspector = true
       showRuntimeVersion = true
+#if targetEnvironment(macCatalyst)
+      // The Developer tab of the Mac inspector has the URL of the development server.
+      showHostUrl = true
+#else
       showHostUrl = false
+#endif
       showSystemSection = true
     }
   }

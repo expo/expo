@@ -4,10 +4,10 @@
 import SwiftUI
 
 /// The open folder at the top of Home: the state of its dev server, its buttons, and the last lines
-/// of its log. Show Logs opens the whole log in a sheet. Without an open folder, Home has no section.
+/// of its log. Show Logs opens the drawer with the whole log. Without an open folder, Home has no
+/// section.
 struct FolderSection: View {
   @ObservedObject private var controller = LocalProjectController.shared
-  @State private var isShowingLog = false
 
   private static let recentLineCount = 6
 
@@ -18,18 +18,6 @@ struct FolderSection: View {
           .font(.caption)
           .foregroundColor(.primary.opacity(0.6))
         card
-      }
-      .sheet(isPresented: $isShowingLog) {
-        DevServerLogView(controller: controller) {
-          isShowingLog = false
-        }
-        .logSheetSize()
-      }
-      .onChange(of: controller.state) { state in
-        // The project opens, and the log panel shows the log beside it.
-        if state.isRunning && controller.opensProjectOnStart {
-          isShowingLog = false
-        }
       }
     }
   }
@@ -52,13 +40,17 @@ struct FolderSection: View {
         .background(Color.expoSystemBackground)
         .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
       }
-      HStack(spacing: 8) {
-        DevServerButtons(controller: controller)
-        Spacer(minLength: 0)
-        Button("Show Logs") {
-          isShowingLog = true
+      // A label of a button must not wrap. A narrow Home has no room for all the buttons on one line.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          DevServerButtons(controller: controller)
+          Spacer(minLength: 0)
+          showLogsButton
         }
-        .disabled(controller.log.isEmpty)
+        VStack(alignment: .leading, spacing: 8) {
+          DevServerButtons(controller: controller)
+          showLogsButton
+        }
       }
       .buttonStyle(.bordered)
       .tint(.primary)
@@ -69,23 +61,17 @@ struct FolderSection: View {
     .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
   }
 
+  private var showLogsButton: some View {
+    Button("Show Logs") {
+      MacWindowController.shared.showsDevServerLogs = true
+    }
+    .disabled(controller.log.isEmpty)
+  }
+
   /// The last lines of the log that have text, oldest first.
   private var recentLines: [LocalProjectController.LogLine] {
     let lines = controller.log.reversed().lazy.filter { !$0.text.allSatisfy(\.isWhitespace) }
     return Array(lines.prefix(Self.recentLineCount).reversed())
-  }
-}
-
-private extension View {
-  /// Room for about 100 characters of a log line. The default form sheet is too narrow for the log.
-  @ViewBuilder
-  func logSheetSize() -> some View {
-    if #available(iOS 18.0, *) {
-      frame(idealWidth: 760, idealHeight: 560)
-        .presentationSizing(.fitted)
-    } else {
-      self
-    }
   }
 }
 #endif
