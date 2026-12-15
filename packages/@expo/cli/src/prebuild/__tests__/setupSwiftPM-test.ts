@@ -301,6 +301,15 @@ describe(setupSwiftPMAsync, () => {
     expect(spinner.succeed).toHaveBeenCalledTimes(1);
   });
 
+  it(`wires the framework targets with --no-install`, async () => {
+    vol.writeFileSync(pbxprojPath, frameworkTargetsPbxproj);
+
+    await setupSwiftPMAsync(projectRoot, { install: false });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj.split('/* Build ExpoModulesJSI */ = {')).toHaveLength(3);
+  });
+
   it(`fails the spinner and throws when a framework target cannot be wired`, async () => {
     vol.writeFileSync(
       pbxprojPath,
@@ -331,6 +340,7 @@ describe(setupSwiftPMAsync, () => {
   });
 
   it(`mentions EXPO_SPM_INHERIT_APP_WIRING with --no-install only when a target sets it`, async () => {
+    mockReactNativeAt(null);
     await setupSwiftPMAsync(projectRoot, { install: false });
     expect(loggedOutput()).not.toContain('EXPO_SPM_INHERIT_APP_WIRING');
 
