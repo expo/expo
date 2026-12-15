@@ -341,29 +341,40 @@ fun resolveDownloadDestination(to: FileSystemPath, url: URI): UnifiedFileInterfa
   return when (to) {
     is FileSystemDirectory -> {
       val filename = url.filename
-      when (val directory = to.file) {
-        is SAFDocumentFile -> {
-          if (!isSinglePathSegment(filename)) {
-            throw UnableToDownloadException("the URL does not give a valid file name")
-          }
-          directory.findFile(filename)
-            ?: directory.createFile(
-              URLConnection.guessContentTypeFromName(filename) ?: "application/octet-stream",
-              filename
-            )
-            ?: throw UnableToDownloadException("Unable to create destination file")
-        }
-        is JavaFile -> {
-          val destination = directory.directChildOrNull(filename)
-            ?: throw UnableToDownloadException("the URL does not give a valid file name")
-          JavaFile(destination.toUri())
-        }
-        else -> throw UnableToDownloadException("Invalid destination directory type")
-      }
+      resolveChildDestination(to.file, filename)?.first
+        ?: throw UnableToDownloadException("the URL does not give a valid file name")
     }
     is FileSystemFile -> {
       to.file
     }
     else -> throw UnableToDownloadException("Invalid destination type")
   }
+}
+
+/**
+ * Returns the file named [fileName] directly in [directory], and true when this call created it.
+ * A SAF directory has no path to build the child from, so a missing document is created here.
+ * A local file is never created here, so its flag is always false.
+ * Returns null when [fileName] is not a valid name of a direct child.
+ * @throws UnableToDownloadException when the document cannot be created, or [directory] is not a
+ * local or SAF directory.
+ */
+internal fun resolveChildDestination(
+  directory: UnifiedFileInterface,
+  fileName: String
+): Pair<UnifiedFileInterface, Boolean>? = when (directory) {
+  is SAFDocumentFile -> {
+    if (!isSinglePathSegment(fileName)) {
+      null
+    } else {
+      directory.findFile(fileName)?.let { it to false }
+        ?: directory.createFile(
+          URLConnection.guessContentTypeFromName(fileName) ?: "application/octet-stream",
+          fileName
+        )?.let { it to true }
+        ?: throw UnableToDownloadException("Unable to create destination file")
+    }
+  }
+  is JavaFile -> directory.directChildOrNull(fileName)?.let { JavaFile(it.toUri()) to false }
+  else -> throw UnableToDownloadException("Invalid destination directory type")
 }

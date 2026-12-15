@@ -17,6 +17,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 import java.io.File
+import java.io.IOException
 import java.net.URI
 
 /**
@@ -27,6 +28,7 @@ import java.net.URI
 class FileSystemDownloadSAFTest {
   private val context = InstrumentationRegistry.getInstrumentation().targetContext
   private val server = MockWebServer()
+  private val localDirectory = File(context.cacheDir, "download-test")
   private lateinit var root: DocumentFile
 
   @Before
@@ -38,12 +40,22 @@ class FileSystemDownloadSAFTest {
     root = DocumentFile.fromTreeUri(context, rootUri)!!.apply {
       listFiles().forEach { it.delete() }
     }
+    localDirectory.deleteRecursively()
+    localDirectory.mkdirs()
     server.start()
   }
 
   @After
   fun tearDown() {
     server.shutdown()
+    localDirectory.deleteRecursively()
+  }
+
+  // The request must reach the server and fail while the body is read. A request that fails earlier
+  // never creates or opens the destination, so it would say nothing about the cleanup.
+  private fun assertFailsInTheBody(download: () -> Unit) {
+    assertThrows(IOException::class.java) { download() }
+    assertEquals(1, server.requestCount)
   }
 
   private fun download(
@@ -107,7 +119,7 @@ class FileSystemDownloadSAFTest {
   }
 
   @Test
-  fun reportsProgressDownloadsIntoADirectoryToo() {
+  fun reportsProgressForADownloadIntoADirectory() {
     enqueue("downloaded")
     val events = mutableListOf<Triple<String, Long, Long>>()
 
@@ -148,40 +160,62 @@ class FileSystemDownloadSAFTest {
   fun removesTheDocumentItCreatedWhenTheDownloadFails() {
     enqueueBrokenBody()
 
-    assertThrows(Exception::class.java) {
+    assertFailsInTheBody {
       download(root, toDirectory = true)
     }
 
     assertEquals(emptyList<String>(), root.listFiles().map { it.name })
   }
 
-  // The user's document was there before the download, so a failed overwrite must not remove it.
+  // The user's document was there before the download, so a failed overwrite must keep its content.
   @Test
   fun keepsAnExistingDocumentWhenAnIdempotentDownloadFails() {
     root.createFile("text/plain", "report.txt")!!.writeText("original")
     enqueueBrokenBody()
 
-    assertThrows(Exception::class.java) {
+    assertFailsInTheBody {
       download(root, toDirectory = true, idempotent = true)
     }
 
     assertEquals(listOf("report.txt"), root.listFiles().map { it.name })
+    assertEquals("original", root.findFile("report.txt")!!.readText())
+  }
+
+  @Test
+  fun keepsAnExistingLocalFileWhenAnIdempotentDownloadFails() {
+    val file = File(localDirectory, "target.txt").apply { writeText("original") }
+    enqueueBrokenBody()
+
+    assertFailsInTheBody {
+      download(JavaFile(Uri.fromFile(file)), toDirectory = false, idempotent = true)
+    }
+
+    assertEquals("original", file.readText())
+    // The temporary file of the failed download is gone too.
+    assertEquals(listOf("target.txt"), localDirectory.list()!!.toList())
+  }
+
+  @Test
+  fun replacesAnExistingLocalFileWhenIdempotent() {
+    val file = File(localDirectory, "target.txt").apply { writeText("a much longer original content") }
+    enqueue("short")
+
+    download(JavaFile(Uri.fromFile(file)), toDirectory = false, idempotent = true)
+
+    assertEquals("short", file.readText())
+    assertEquals(listOf("target.txt"), localDirectory.list()!!.toList())
   }
 
   // Same rule as for SAF: without it, a retry fails with "destination already exists".
   @Test
   fun removesTheLocalFileItCreatedWhenTheDownloadFails() {
-    val directory = File(context.cacheDir, "download-test").apply {
-      deleteRecursively()
-      mkdirs()
-    }
     enqueueBrokenBody()
 
-    assertThrows(Exception::class.java) {
-      download(JavaFile(Uri.fromFile(directory)), toDirectory = true)
+    assertFailsInTheBody {
+      download(JavaFile(Uri.fromFile(localDirectory)), toDirectory = true)
     }
 
-    assertEquals(emptyList<String>(), directory.list()!!.toList())
+    assertEquals(emptyList<String>(), localDirectory.list()!!.toList())
   }
 
   @Test

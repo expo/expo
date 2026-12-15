@@ -1,7 +1,6 @@
 package expo.modules.filesystem
 
 import android.webkit.URLUtil
-import androidx.core.net.toUri
 import expo.modules.filesystem.unifiedfile.JavaFile
 import expo.modules.filesystem.unifiedfile.SAFDocumentFile
 import expo.modules.filesystem.unifiedfile.UnifiedFileInterface
@@ -21,7 +20,6 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.URI
-import java.net.URLConnection
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -111,32 +109,13 @@ internal suspend fun downloadFileWithStore(
       val fileName = URLUtil.guessFileName(url.toString(), contentDisposition, contentType)
 
       val idempotent = options?.idempotent == true
-      // True when this call creates the destination, so a failed download can remove it.
+      // True when the destination did not exist before this call, so a failed download can remove it.
       var createdHere = false
       val destination: UnifiedFileInterface = if (toDirectory) {
-        when (to) {
-          is SAFDocumentFile -> {
-            if (!isSinglePathSegment(fileName)) {
-              throw UnableToDownloadException("the response does not give a valid file name")
-            }
-            val existing = to.findFile(fileName)
-            if (existing != null && !idempotent) {
-              throw DestinationAlreadyExistsException()
-            }
-            existing
-              ?: to.createFile(
-                URLConnection.guessContentTypeFromName(fileName) ?: "application/octet-stream",
-                fileName
-              )?.also { createdHere = true }
-              ?: throw UnableToDownloadException("Unable to create destination file")
-          }
-          is JavaFile -> {
-            val child = to.directChildOrNull(fileName)
-              ?: throw UnableToDownloadException("the response does not give a valid file name")
-            JavaFile(child.toUri())
-          }
-          else -> throw UnableToDownloadException("Invalid destination directory type")
-        }
+        val (child, created) = resolveChildDestination(to, fileName)
+          ?: throw UnableToDownloadException("the response does not give a valid file name")
+        createdHere = created
+        child
       } else {
         when (to) {
           is SAFDocumentFile, is JavaFile -> to
@@ -152,6 +131,14 @@ internal suspend fun downloadFileWithStore(
         }
       }
 
+      // An existing destination gets the body only after the download is complete, so a failed
+      // download keeps the old content. The temporary file is in the app cache directory, so a
+      // process kill does not leave it next to the user's files.
+      val tempFile = if (createdHere) {
+        null
+      } else {
+        File.createTempFile("expo-download", null)
+      }
       try {
         val result = if (destination is File) {
           destination.toURI()
@@ -160,12 +147,19 @@ internal suspend fun downloadFileWithStore(
         }
         val body = activeResponse.body ?: throw UnableToDownloadException("response body is null")
         body.byteStream().use { input ->
-          destination.outputStream().use { output ->
+          (tempFile?.outputStream() ?: destination.outputStream()).use { output ->
             if (downloadUUID != null) {
               streamWithProgress(input, output, body.contentLength(), downloadUUID, emitProgress)
             } else {
               input.copyTo(output)
             }
+          }
+        }
+        // A rename replaces a local file in one step. It works only on the same volume as the app
+        // cache, and SAF has no such operation, so the other destinations are overwritten in place.
+        if (tempFile != null && !(destination is File && tempFile.renameTo(destination))) {
+          tempFile.inputStream().use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
           }
         }
         result
@@ -174,6 +168,8 @@ internal suspend fun downloadFileWithStore(
           destination.delete()
         }
         throw e
+      } finally {
+        tempFile?.delete()
       }
     }
   } finally {
