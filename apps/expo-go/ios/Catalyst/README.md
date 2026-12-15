@@ -6,13 +6,13 @@ Mac Catalyst support is experimental, and only the Debug configuration supports 
 
 ## What Mac Catalyst support covers
 
-- **Window.** The window has a navigator at the left, an inspector at the right, and a toolbar in the title bar. Home or the project shows between them, with the drawer for the development server log below. See [Window](#window).
-- **Home.** The navigator shows the Home, Learn, and Diagnostics sections. Home puts its sections in two columns when the space between the panes has room. The "+" menu of the toolbar opens a project from a URL or from a folder. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings is a tab of the inspector. It has no tool menu gestures section and no tracking section.
-- **Projects.** A project opens from a development server or from a URL. The window title shows the project name.
+- **Window.** The window has a navigator at the left, an inspector at the right, and a toolbar in the title bar. Home or the project shows between them, with the drawer for the development server log below. A project shows as a device: it has the corners of the display, a frame around it, and a control bar below it. See [Window](#window).
+- **Home.** The navigator shows the Home, Learn, and Diagnostics sections, the development servers on the network, and the Account section. Home puts its sections in two columns when the space between the panes has room. The "+" menu of the toolbar opens a project from a URL or from a folder. The phone onboarding flow does not show, and texts say "click" instead of "tap". Settings is a tab of the inspector. It has no tool menu gestures section and no tracking section.
+- **Projects.** A project opens from a development server or from a URL. The title in the toolbar shows the project name, and a line below it shows the device size, the SDK, and the state of the project.
 - **Folders.** **File** > **Open Folder…** opens a folder that holds an Expo app. Expo Go starts the development server of the folder and opens the project. Home shows the state of the development server, and the drawer below the project shows its log. You do not need a terminal, a URL, or an Expo account. Node.js must be installed. See [Folders](#folders).
 - **Menus.** The File, View, Project, and Window menus have commands for folders, the sections, the project, and the device size. See [Menus](#menus).
-- **Device sizes.** A project runs at the size, the size class, and the safe area of the device you choose. **Zoom to Fit** makes the device as large as the window has room for, and **Device Only** makes the window the device. See [Device sizes](#device-sizes).
-- **Developer menu.** The developer menu is the Developer tab of the inspector. Press <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> or click the inspector toggle. The Mac has no floating gear button.
+- **Device sizes.** A project runs at the size, the size class, and the safe area of the device you choose. **Zoom to Fit** makes the device as large as the window has room for, **Zoom In** and **Zoom Out** change the scale in steps, and **Device Only** makes the window the device. See [Device sizes](#device-sizes).
+- **Developer menu.** The developer menu is the Developer tab of the inspector. Press <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, or click the wrench icon in the toolbar or in the control bar. The Mac has no floating gear button.
 
 These parts are not available on the Mac:
 
@@ -88,15 +88,19 @@ Two files outside this repository need a change for Mac Catalyst. The **patches*
 | File | What it does |
 | --- | --- |
 | **MacWindowController.swift** | The state of the Mac window and its layout: the panes, Home or a project at a device size, the zoom, and Device Only. |
-| **MacWindowLayout.swift** | The geometry of the panes, the preview, Zoom to Fit, and the Device Only window. It has no Mac-only API, so `Tests/MacWindowLayoutTests.swift` runs on the iOS Simulator. |
-| **DeviceBackdropWindow.swift** | The window behind the project's window. It is the well around a device, and it holds the panes. |
-| **MacWindowToolbar.swift** | The controls in the title bar, as an `NSToolbar`, and the background and title of the toolbar. |
-| **MacNavigator.swift** | The navigator: the sections of Home, the open folder, the recently opened projects, and the account. |
-| **MacInspector.swift** | The inspector: the Developer tab and the Settings tab. |
-| **MacHomeSections.swift** | Home between the panes: one section at a time, without a tab bar. |
-| **MacWindowController+Sheets.swift** | What the panes open over the window: the URL prompt, the account, and the source code explorer. |
+| **MacWindowLayout.swift** | The geometry of the panes, the preview, the frame of the device, the control bar, the zoom, and the Device Only window, and the text of the line under the title. It has no Mac-only API, so `Tests/MacWindowLayoutTests.swift` runs on the iOS Simulator. |
+| **DeviceBackdropWindow.swift** | The window behind the project's window. It is the well around a device, it draws the frame of the device, and it holds the panes. |
+| **MacWindowToolbar.swift** | The controls in the title bar, as an `NSToolbar`, and the background of the toolbar with the title and the line under it. |
+| **MacFont.swift** | The fonts of the panes, in Mac points. |
+| **MacNavigator.swift** | The navigator: the sections of Home, the open folder, the development servers, the recently opened projects, and the account. |
+| **MacInspector.swift** | The inspector: the Developer tab, the Settings tab, and the Info tab. |
+| **MacInspectorRows.swift** | The parts of an inspector tab: a section with its header, and the rows of a section. |
+| **MacInspectorTabs.swift** | The tabs of the inspector, and what a click on the icon of a tab does. It has no Mac-only API, so `Tests/MacInspectorTabsTests.swift` runs on the iOS Simulator. |
+| **DeviceControlBar.swift** | The control bar below the device: **Reload**, the developer menu, **Copy Screenshot**, and **Fold** or **Unfold**. |
+| **MacHomeSections.swift** | Home between the panes: one section at a time, without a tab bar, and the Account section. |
+| **MacWindowController+Sheets.swift** | What the panes show in the preview and open over the window: a section of Home, the account, the URL prompt, and the source code explorer. |
 | **EXKernel+ProjectBehindHome.swift** | The project that keeps running behind Home: how Home shows it again, and how it stops. |
-| **DevicePreset.swift** | The device sizes, and the geometry that places a device and the drawer in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
+| **DevicePreset.swift** | The device sizes with the corners of their displays, and the geometry that places a device and the drawer in the Mac window. It has no Mac-only API, so `Tests/DevicePresetTests.swift` runs on the iOS Simulator. |
 | **AppDelegate+MacMenus.swift** | The File, View, Project, and Window menu commands. |
 | **LocalProject.swift** | The folder check, the Expo CLI and install commands, the search for Node.js, the split of command output into lines, and what Expo Go reads in the output of Expo CLI. It has no Mac-only API, so `Tests/LocalProjectTests.swift` runs on the iOS Simulator. |
 | **DevServerProcess.swift** | Runs a command, such as Expo CLI, in a process group of its own, and stops the group with Expo Go. |
@@ -113,41 +117,80 @@ The directory is a synchronized folder of the Expo Go target in **Exponent.xcode
 The scene has two windows:
 
 - **The project's window** shows Home or the project. It is the key window.
-- **The backdrop window** is one window level lower and fills the scene. It is the well around a device, and it holds the four panes as SwiftUI views: the background of the toolbar, the navigator, the inspector, and the drawer. So no pane covers the project's window.
+- **The backdrop window** is one window level lower and fills the scene. It is the well around a device, it draws the frame of the device, and it holds the five panes as SwiftUI views: the background of the toolbar, the navigator, the inspector, the drawer, and the control bar. So no pane covers the project's window.
 
-The backdrop window never becomes the key window. React Native puts its alerts and its error screens in the key window, so that window must stay the project's window. A pane gets clicks, but no key presses. Thus no pane has a text field: the URL prompt, the account, and the source code explorer open as sheets of the project's window, and the drawer has **Copy Log**.
+The backdrop window never becomes the key window. React Native puts its alerts and its error screens in the key window, so that window must stay the project's window. A pane gets clicks, but no key presses. Thus no pane has a text field: the URL prompt and the source code explorer open as sheets of the project's window, the account shows in the preview, the navigator has no search field, and the drawer has **Copy Log**.
 
 #### Regions
 
 | Region | Size | Holds |
 | --- | --- | --- |
-| Navigator | 312 pt wide, full height | The sections of Home, the open folder, the recently opened projects, and **Account** at the bottom. Its head is under the title bar, which shows the traffic lights, the navigator toggle, and the "+" menu there. |
-| Toolbar | The height of the title bar, between the side panes | The title. With a project in front: **Reload**, the **Device Size** pop-up, the **Zoom** pop-up, and **Device Only**. |
-| Preview | The rest. At least 320 x 320 pt | Home, or the project. A project with a device size shows centred in the well. |
-| Inspector | 390 pt wide, full height | The **Developer** tab and the **Settings** tab. Its head is under the title bar, which shows the two tabs and the inspector toggle there. Home has no project, so its inspector shows **Settings** only. |
+| Navigator | 312 pt wide, full height | From the top: the sections of Home, **Folder** with the open folder, **Development Servers**, **Recently Opened**, and **Account** at the bottom. Its head is under the title bar, which shows the traffic lights, the navigator toggle, and the "+" menu there. |
+| Toolbar | The height of the title bar, between the side panes | The title. With a project in front: the line under the title, and four groups of icons: **Reload**, the **Device Size** menu, the zoom controls, and **Device Only**. |
+| Preview | The rest. At least 320 x 320 pt | Home, or the project. A project shows as a device, centred in the well, with the control bar below it. |
+| Inspector | 390 pt wide, full height | The **Developer** tab, the **Settings** tab, or the **Info** tab. Its head is under the title bar and names the tab. The title bar shows an icon for each tab there. Home has no project, so it has no **Developer** tab. |
 | Drawer | As wide as the preview, at its bottom | The bar of 44 pt with the state of the development server, and the log below the bar when the drawer is expanded. |
 
-- The navigator toggle and the "+" menu stay beside the traffic lights when the navigator is closed. The inspector toggle stays in the top right corner when the inspector is closed.
-- A click on **Home**, **Learn**, or **Diagnostics** with a project in front does the same as **Project** > **Go Home**, and shows that section. The project keeps running behind Home. See [Project and Home](#project-and-home).
+- The navigator toggle and the "+" menu stay beside the traffic lights when the navigator is closed. The icons of the inspector tabs stay in the top right corner when the inspector is closed.
+- A click on **Home**, **Learn**, **Diagnostics**, or **Account** with a project in front does the same as **Project** > **Go Home**, and shows that section. The project keeps running behind Home. See [Project and Home](#project-and-home).
 - A click on the folder row opens the project of the folder, the way **Open Folder…** does for the folder that is open already.
 - The minimum window width is the width of the open side panes plus 320 pt. When you open a pane, the window grows as far as it must. The Mac window that UIKit makes for the scene also has a minimum size of its own, which does not follow `UISceneSizeRestrictions.minimumSize`: 375 x 246 Mac points on macOS 27.2. So the window with both panes closed does not get narrower than 375 Mac points, although Expo Go asks for 247.
 - The window keeps these between launches, in user defaults: whether the navigator and the inspector are open, the tab of the inspector, the height of the expanded drawer, and the zoom. The device size, Device Only, and the expanded state of the drawer start again with each launch.
+
+#### Text of the panes
+
+Mac Catalyst draws the iPad idiom at 77 % of its size, so a font of 13 pt shows at 10 Mac points. The panes, the title in the toolbar, and the control bar set their fonts in Mac points with `Font.mac`: 13 for a row, and 11 for a second line and a section header. These are the sizes of other Mac apps. The panes keep the scale of the window. A pane at 100 % would need a transform of its own, and the drawer measures its drag against the window.
+
+Every other size in this document is in iOS points, as in the code. Home and the project keep the fonts of iOS.
+
+#### Navigator
+
+A row has an icon in a rounded square, a title, a second line, and a detail at its trailing edge. A section header names each group. The selected row has the accent color.
+
+| Row | Second line | Detail |
+| --- | --- | --- |
+| **Home**, **Learn**, **Diagnostics** | | |
+| The open folder, under **Folder** | The path of the folder | The SDK of its project while the project is in front. A spinner while Expo Go checks the folder, installs the dependencies, or starts the server, and a green dot while the server runs. |
+| A development server, under **Development Servers** | The host and the port | A green dot while the server runs, a grey dot when it does not. |
+| A project, under **Recently Opened** | The path of its folder, or the host and the port | |
+| **Account** | The name of the account, or `Not signed in` | |
+
+- The development servers are the servers that Home found on the network. A click opens the project the way a click in Home does. The server of the open folder shows in the folder row only.
+- Home looks for development servers only while it is in front. With a project in front, the rows show the servers that Home found last.
+- The navigator has no search field, because a pane gets no key presses.
 
 #### Title bar
 
 The title bar holds an `NSToolbar` in the unified style, with the system title hidden. The title bar takes every click in its area, so each control in it is a toolbar item, and AppKit places the items. UIKit content shows through the title bar. So the panes reach up into it, and the background of the toolbar draws the title at the start of the space between the panes.
 
+- **Title.** With a project in front, the title has two lines: the project name, and a smaller line with the device size, the SDK, and the state of the project, such as `Phone · SDK 59 · Running`. The state is `Loading`, `Running`, or `Error`. The line leaves out a part that is not known yet. Home has one line with the name of the section.
+- **Controls of a project.** Each control is an icon, and its tooltip gives the text: `Device Size: Phone`, or `Zoom: Fit · 93%`. The icon of the **Device Size** menu follows the size in use. macOS 26 and later draw toolbar buttons that follow each other in one capsule, so a fixed space parts the four groups.
+- **Inspector tabs.** The icons of the tabs are one item at the trailing edge: **Developer** (a wrench), **Settings** (sliders), and **Info**. Home has **Settings** and **Info**. A click on an icon opens the inspector at that tab. A click on the icon of the tab that shows closes the inspector. The icon of the tab that shows is selected.
+
 AppKit does not tell where it places the items. The title uses estimates of their widths to stay clear of them, and it hides when the toolbar has no room for it.
 
-The set of items follows the state: Home, a project, a project with the open inspector, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
+The set of items follows the state: Home, a project, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
+
+#### Inspector
+
+A tab is a list of sections. A section has a small header and rows without a card: a label with its value, a button, or a switch.
+
+| Tab | Shows | Opens with |
+| --- | --- | --- |
+| **Developer** | **Tools**: **Source Code Explorer…**, the performance monitor, the element inspector, **Open DevTools**, and **Fast Refresh**. **Host**: the URL of the development server, and **Copy URL**. | Its icon, <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, and the wrench button of the control bar. Only with a project in front. |
+| **Settings** | **Appearance**: the theme, as a small segmented control. | Its icon, and <kbd>Cmd ⌘</kbd> + <kbd>4</kbd>. |
+| **Info** | The project in front: its icon, its name, and its versions, with **Copy System Info**. **Expo Go**: the client version, the supported SDK, and **Copy Build Info**. | Its icon. |
+
+**View** > **Show Inspector** opens the inspector at the tab that it showed last. When that tab is **Developer** and Home is in front, the inspector shows **Settings**, and the project gets **Developer** back.
 
 #### Project and Home
 
 - Home fills the preview. The toolbar shows the name of the section, so the navigation bar of the section is hidden. A screen that a section opens keeps its own navigation bar with the back button.
 - The content of a section is centred in the preview, with a margin of 40 pt at each side. The sections hide the scroll edge effect at their top. The preview is below the title bar, but the system draws that effect as if the title bar covered the top of the preview.
 - A project at a device size gets a `UIWindow` of exactly that size, in iOS points. `Dimensions.get('window')` in React Native reports the device size. Expo Go gives React Native its own source for `Dimensions` on the Mac: `projectSize` of `MacWindowController`, which is the size of the project's window while the project is in front. See [Hooks in shared code](#hooks-in-shared-code).
-- With the Free size, the project fills the preview.
-- The project's window clips its content, so that nothing of a project shows outside its device.
+- With the Free size, the project fills the preview inside its frame and a margin of 26 pt. It is at least 160 x 160 pt.
+- The project's window clips its content to the corners of the display, so that nothing of a project shows outside its device.
+- **Account** in the navigator and **View** > **Account** show the account in the preview: the accounts that are signed in, or the sign-in. **Delete Account** shows below them while an account is signed in. The sign-in has text fields, and only the project's window gets key presses, so the account is a section and not a tab of the inspector. The account starts again each time it shows.
 
 A project that runs keeps running behind Home, with its JavaScript state:
 
@@ -157,30 +200,41 @@ A project that runs keeps running behind Home, with its JavaScript state:
 - **Reload** loads the project again, as before.
 - A project that is still loading, or that shows an error, stops when Home comes to the front, as on iOS.
 
+#### Device frame and control bar
+
+A project shows as a device. The project's window keeps the size of the device, and the frame is in the backdrop window. So the frame and the corners do not change the size, the safe area, or the `Dimensions` of the project, and a click goes to the project as before.
+
+- **Corners.** The project's window has the corner radius of the display of its device. See [Device sizes](#device-sizes). The folded Duo has small corners at its hinge and large corners at the other side, so its window uses a mask in place of a corner radius.
+- **Frame.** The backdrop window draws a black frame of 16 pt around the device, with a grey rim. The frame scales with the device. Every device has the same frame, without buttons, a camera, or a status bar.
+- **Control bar.** A capsule of 44 pt floats 14 pt below the frame: **Reload**, the developer menu, and **Copy Screenshot**. A Duo has a round **Fold** or **Unfold** button beside the capsule. The preview keeps 58 pt below the device for the bar, so the bar never covers the device. The bar shows only with a project in front.
+- **Copy Screenshot** copies a picture of the project to the clipboard, at the size of the device, with square corners and without the frame. The button shows a check mark for 1.5 seconds. **Project** > **Copy Screenshot** does the same. The picture goes to the clipboard and not to a file, so Expo Go asks for no access to a folder and leaves no files behind.
+
 #### Zoom
 
-- **Zoom to Fit** is the default. The device keeps 26 pt (20 Mac points) free on each side of the preview and never shows larger than its size. The scale is a `transform` on the project's window, so the window keeps the device size as its `bounds`, and the project does not see the zoom. Zoom to Fit never changes the size of the Mac window, and it shows every device size.
-- **Actual Size** shows the device at its size. The Mac window grows to hold the device, the open side panes, and the drawer, and it moves only as far as it must to stay on the display. Its minimum size holds them too. A device that does not fit on the display that way is disabled in the menus, and its title says why. When the device in use stops fitting, for example after you open the inspector, it shows at Zoom to Fit until it fits again. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
-- The **Zoom** pop-up shows the scale against the size of the device: `Fit · 90%` or `100%`. The Free size has no zoom.
+- **Zoom to Fit** is the default. The device with its frame keeps 26 pt (20 Mac points) free on each side of the preview and never shows larger than its size. The scale is a `transform` on the project's window, so the window keeps the device size as its `bounds`, and the project does not see the zoom. Zoom to Fit never changes the size of the Mac window, and it shows every device size.
+- **Actual Size** shows the device at its size. The Mac window grows to hold the device with its frame, the control bar, the open side panes, and the drawer, and it moves only as far as it must to stay on the display. Its minimum size holds them too. A device that does not fit on the display that way is disabled in the menus, and its title says why. When the device in use stops fitting, for example after you open the inspector, it shows at Zoom to Fit until it fits again. To find the usable area of the display, the controller reads `NSScreen` through the Objective-C runtime, because UIKit has no API for it.
+- **Zoom In** and **Zoom Out** go through the steps 10 %, 25 %, 33 %, 50 %, 67 %, 75 %, 90 %, and 100 %. Each goes to the next step from the scale that the device shows at, also from Zoom to Fit. The window then holds the device at that step, as it does for Actual Size: it grows when it must, and it never gets smaller. **Zoom In** stops at the largest step that the display has room for. **Zoom Out** stops at 10 %, which is the least scale of Zoom to Fit.
+- The **Zoom** menu of the toolbar has **Zoom to Fit**, **Actual Size**, and the steps below 100 %. A step that the display has no room for is disabled. The tooltip of the menu shows the scale against the size of the device: `Zoom: Fit · 90%` or `Zoom: 100%`. The Free size has no zoom.
 - When the size of the device changes while the window has a scale, the controller sets the transform to identity, sets the frame, and sets the transform again. `frame` is not defined under a transform.
 
 #### Device Only
 
-**Device Only** hides the navigator, the inspector, and the drawer. The Mac window becomes the device at its size below a short title bar, and it cannot be resized. The title bar uses the compact toolbar style and shows the project name, **Reload**, the **Device Size** pop-up, and **Show Full Window**.
+**Device Only** hides the navigator, the inspector, and the drawer. The Mac window becomes the device at its size, with its frame, below a short title bar, and it cannot be resized. The title bar uses the compact toolbar style and shows the project name, **Reload**, the **Device Size** menu, and **Show Full Window**.
 
-- The three controls show an icon only, so that they fit beside the traffic lights in the width of a phone, which is 310 Mac points. The tooltip of the **Device Size** pop-up names the size.
-- The toolbar background draws the project name between the traffic lights and the controls, in a smaller font, and cuts it short when the room is short. A title of the title bar itself takes its room first, and AppKit then moves the controls into the overflow menu.
+- The three controls are icons, so that they fit beside the traffic lights in the width of a phone with its frame, which is 350 Mac points. The tooltip of the **Device Size** menu names the size.
+- The toolbar background draws the project name between the traffic lights and the controls, on one line and in a smaller font, and cuts it short when the room is short. A title of the title bar itself takes its room first, and AppKit then moves the controls into the overflow menu.
+- The control bar shows below the device when the display has room for the device and the bar. Without that room, the window has no control bar.
 - The **View** menu shows **Show Navigator** and **Show Inspector**, both disabled, and keeps the check at the zoom that was chosen for the full window.
 - **View** > **Device Only** and **Show Full Window** end it. The window returns to the frame that it had, and the panes come back as they were.
-- Device Only needs a display with room for the device and the title bar, and it does not have the Free size.
-- Opening the inspector, for example with <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, ends Device Only. So does Home when it comes to the front.
+- Device Only needs a display with room for the device, its frame, and the title bar, and it does not have the Free size.
+- Opening the inspector, for example with <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> or the wrench button of the control bar, ends Device Only. So does Home when it comes to the front.
 
 #### Drawer
 
 - With a project in front, the bar of the drawer always shows while a folder is open. Home shows the drawer only while it is expanded.
 - Collapsed, the drawer is a bar of 44 pt. Expanded, it is 300 pt high at first, and at least 160 pt. A drag of its top edge changes the height.
 - With Zoom to Fit, the Free size, and Home, the drawer grows as far as the preview keeps 320 pt. The device gets smaller, and the window keeps its size.
-- With Actual Size, the preview keeps the height of the device. Expanding the drawer grows the window to hold the device and the drawer, as far as the display has room. A drag up grows the window at its bottom edge, as far as the display has room below the window. The window does not move during a drag, because the drag is measured against the window. To get more room, move the window up, then drag again.
+- With Actual Size or a zoom step, the preview keeps the height of the device, its frame, and the control bar. Expanding the drawer grows the window to hold them and the drawer, as far as the display has room. A drag up grows the window at its bottom edge, as far as the display has room below the window. The window does not move during a drag, because the drag is measured against the window. To get more room, move the window up, then drag again.
 
 ### Folders
 
@@ -227,15 +281,17 @@ Each device has a size, a horizontal size class, and safe area insets. The size 
 
 The device has exactly the insets of its preset. When the system gives the project's window a safe area of its own, the controller takes that part off the insets that it adds. `EXRootViewController` tells the controller when the safe area changes.
 
-| Device | Size (pt) | Size class | Insets: top, left, bottom, right | Source |
-| --- | --- | --- | --- | --- |
-| Phone | 402 x 874 | compact | 62, 0, 34, 0 | Measured on the iPhone 17 simulator. |
-| Large Phone | 440 x 956 | compact | 62, 0, 34, 0 | Insets of the iPhone 17 simulator. |
-| Tablet | 820 x 1180 | regular | 32, 0, 20, 0 | Insets of the iPad Pro 13-inch simulator. |
-| Duo Folded | 466 x 678 | compact | 0, 0, 34, 84 | Measured on the iPhone Duo simulator, cover display. |
-| Duo Unfolded (estimated) | 669 x 951 | regular | 32, 0, 34, 0 | Only the size is known. See [Known limits and risks](#known-limits-and-risks). |
+| Device | Size (pt) | Size class | Insets: top, left, bottom, right | Display corners (pt) | Source |
+| --- | --- | --- | --- | --- | --- |
+| Phone | 402 x 874 | compact | 62, 0, 34, 0 | 62 | Measured on the iPhone 17 simulator. |
+| Large Phone | 440 x 956 | compact | 62, 0, 34, 0 | 62 | Insets of the iPhone 17 simulator. |
+| Tablet | 820 x 1180 | regular | 32, 0, 20, 0 | 18 | Insets of the iPad Pro 13-inch simulator. |
+| Duo Folded | 466 x 678 | compact | 0, 0, 34, 84 | 8 at the left, 59 at the right | Measured on the iPhone Duo simulator, cover display. |
+| Duo Unfolded (estimated) | 669 x 951 | regular | 32, 0, 34, 0 | 54 | Only the size is known. See [Known limits and risks](#known-limits-and-risks). |
 
-The iPhone Duo is two entries, one for each posture. **Window** > **Fold / Unfold** switches between them. The project keeps running: React Native gets a `Dimensions` change event and new insets, and JavaScript state stays.
+The corners come from the files of the simulator device types: the device frame of the iPhone 17 Pro and the iPhone 17 Pro Max, and the display masks of the iPad Air 11-inch and the iPhone Duo. The Free size has corners of 18 pt.
+
+The iPhone Duo is two entries, one for each posture. **Window** > **Fold / Unfold**, the same command in the **Device Size** menu of the toolbar, and the button beside the control bar switch between them. The project keeps running: React Native gets a `Dimensions` change event and new insets, and JavaScript state stays.
 
 The device sizes do not imitate the device idiom (the Mac reports pad), the hinge and posture APIs, the status bar, the Dynamic Island, or the side rail of the folded Duo. The inset areas show the project's own background.
 
@@ -248,19 +304,23 @@ The device sizes do not imitate the device idiom (the Mac reports pad), the hing
 | File | Close Folder | | A folder is open |
 | View | Home, Learn, Diagnostics | <kbd>Cmd ⌘</kbd> + <kbd>1</kbd> to <kbd>3</kbd> | Always. With a project in front, the command also goes Home |
 | View | Settings: opens the inspector at the Settings tab | <kbd>Cmd ⌘</kbd> + <kbd>4</kbd> | Always |
+| View | Account: shows the Account section | <kbd>Cmd ⌘</kbd> + <kbd>5</kbd> | Always. With a project in front, the command also goes Home |
 | View | Show Navigator, or Hide Navigator | <kbd>Control ⌃</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>S</kbd> | Not in Device Only |
 | View | Show Inspector, or Hide Inspector | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>I</kbd> | Not in Device Only |
 | View | Zoom to Fit | <kbd>Cmd ⌘</kbd> + <kbd>9</kbd> | A project with a device size is in front, not in Device Only |
 | View | Actual Size | <kbd>Cmd ⌘</kbd> + <kbd>0</kbd> | As Zoom to Fit, and the device fits on the display |
+| View | Zoom In | <kbd>Cmd ⌘</kbd> + <kbd>+</kbd> | As Zoom to Fit, and the display has room for the next step |
+| View | Zoom Out | <kbd>Cmd ⌘</kbd> + <kbd>-</kbd> | As Zoom to Fit, and the device shows larger than 10 % |
 | View | Device Only | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project with a device size is in front, and the device fits on the display |
 | Project | Go Home | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>H</kbd> | A project is in front |
 | Project | Reload | <kbd>Cmd ⌘</kbd> + <kbd>R</kbd> | A project is in front |
 | Project | Show Developer Menu, or Hide Developer Menu while the inspector shows the Developer tab | <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> | A project is in front |
+| Project | Copy Screenshot | <kbd>Control ⌃</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>C</kbd> | A project is in front |
 | Window | Device Size: Phone (402 × 874), Large Phone (440 × 956), Tablet (820 × 1180), Duo Folded (466 × 678), Duo Unfolded (669 × 951, estimated), Free | | A project is in front. With Actual Size and in Device Only, the device must fit on the display. Device Only has no Free size |
 | Window | Fold / Unfold | <kbd>Shift</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>F</kbd> | A Duo size is in use |
 | Window | Show Dev Server Logs, or Hide Dev Server Logs while the drawer is expanded | <kbd>Option ⌥</kbd> + <kbd>Cmd ⌘</kbd> + <kbd>L</kbd> | A folder is open |
 
-The "+" menu of the toolbar has **Enter URL…** and **Open Folder…**. The **Device Size** and **Zoom** pop-ups of the toolbar have the same choices as the menus.
+The "+" menu of the toolbar has **Enter URL…** and **Open Folder…**. The **Device Size** menu of the toolbar has the same choices as **Window** > **Device Size**, and **Fold / Unfold** for a Duo. The **Zoom** menu of the toolbar also has the zoom steps. **Show Inspector** opens the inspector at the tab that it showed last, and the icons of the toolbar open it at a tab.
 
 The View menu does not have the system commands **Show Sidebar** and **Hide Toolbar**. The window has its own navigator, and its toolbar holds controls that have no other place.
 
@@ -271,15 +331,17 @@ The Project menu owns <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> on the Mac, so `EXKernel
 Small changes in shared files compile for Mac Catalyst only, behind `targetEnvironment(macCatalyst)` or `TARGET_OS_MACCATALYST`:
 
 - **Client/ExpoGoSceneDelegate.swift** attaches `MacWindowController` to the window.
-- **Client/EXRootViewController.m** tells `MacWindowController` which view is in front, the name of the project, and when the safe area of its view changes. It sets the window title to the project name. Two new browser controller events, `appDidLoadManifest:` and `appDidShowError:`, update the title. They fire on every platform. When Home comes to the front, it removes the view of the project before the window changes its size. It gives a view the size of the root view when it adds the view, and the loading overlay follows the size of the window. On iOS, the window fills the display, so a view that has the size of the display until its first layout shows nothing wrong.
+- **Client/EXRootViewController.m** tells `MacWindowController` which view is in front, the name of the project, when the project has its manifest, runs, or fails, and when the safe area of its view changes. It sets the window title to the project name. Two new browser controller events, `appDidLoadManifest:` and `appDidShowError:`, update the title. They fire on every platform. When Home comes to the front, it removes the view of the project before the window changes its size. It gives a view the size of the root view when it adds the view, and the loading overlay follows the size of the window. On iOS, the window fills the display, so a view that has the size of the display until its first layout shows nothing wrong.
 - **Exponent/Kernel/Core/EXKernel.m** keeps the app record of a project that runs when Home comes to the front. On iOS, it removes the record.
 - **Client/SwiftUI/ExpoGoHomeBridge.swift** shows the project behind Home again when its URL opens, in place of a new load.
 - **Exponent/Versioned/Core/EXVersionManagerObjC.mm** builds `RCTDeviceInfo` with a dimensions provider that returns `projectSize` of `MacWindowController`. Without it, React Native measures the key window, which is another window while an alert shows. `MacWindowController` posts a notification when that size changes, and the module then calls `interfaceFrameDidChange`, which sends `didUpdateDimensions`. That method is private in React Native. See [Known limits and risks](#known-limits-and-risks).
-- **Exponent/DevMenu/DevMenuManager.swift** opens the inspector at the Developer tab in place of the developer menu window, and never shows the floating button. Closing the menu does nothing, because the inspector covers nothing. Only <kbd>Cmd ⌘</kbd> + <kbd>D</kbd> and the inspector toggle close the inspector. The developer menu onboarding does not show. **Go Home** keeps the source session of a project that keeps running.
+- **Exponent/DevMenu/DevMenuManager.swift** opens the inspector at the Developer tab in place of the developer menu window, and never shows the floating button. Closing the menu does nothing, because the inspector covers nothing. Only <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, the wrench button of the control bar, the icon of the tab in the toolbar, and **Hide Inspector** close the inspector. The developer menu onboarding does not show. **Go Home** keeps the source session of a project that keeps running.
 - **Exponent/Kernel/DevSupport/EXKernelDevKeyCommands.m** does not register <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>.
 - **Exponent/Kernel/Views/Loading/EXAppLoadingProgressWindowController.m** places the loading bar at the bottom of the device area, at the scale of the project's window. It reads the bottom inset from the root view controller, where the device size puts it.
-- **Client/SwiftUI** views change the wording, show the Folder section in Home, skip the phone onboarding, and hide two Settings sections. `HomeRootView` shows `MacHomeSections` in place of the tab view, `HomeViewController` gives its view model to `MacWindowController`, and Settings has a segmented control for the theme. `TabContentLayout` in **DesignSystem.swift** centres the content of a section and gives it the margin of the Mac window.
-- **Exponent/DevMenu/SwiftUI** views change the wording. In the inspector, the developer menu has no close button, no **Reload** and **Go Home** row, and no **Tools button** switch, and **Source code explorer** opens in a sheet.
+- **Client/SwiftUI** views change the wording, show the Folder section in Home, and skip the phone onboarding. `HomeRootView` shows `MacHomeSections` in place of the tab view, and `HomeViewController` gives its view model to `MacWindowController`. `TabContentLayout` in **DesignSystem.swift** centres the content of a section and gives it the margin of the Mac window.
+- **Client/SwiftUI/SettingsTabView.swift** has `BuildInfo` and `DeleteAccountSection` as types of their own, so that the inspector and the Account section can show them. They are not Mac-only: iOS shows the same rows in Settings as before. The Mac does not show `SettingsTabView`.
+- **Client/SwiftUI/Account/DeviceAccountView.swift** hides its navigation bar while it is the Account section of the Mac window, which shows the title and has nothing to close. The bar shows for the sign-in for one more account, where its button goes back to the accounts, and for the sign-in after an account mismatch, which is a sheet.
+- **Exponent/DevMenu/SwiftUI/DevMenuOnboardingView.swift** has a text for the Mac. The Mac does not show the other views of the developer menu: the Developer tab of the inspector has its own rows.
 - **Exponent/Kernel/AppLoader/EXAppLoaderExpoUpdates.m** skips the sign-in check for a manifest from a development server that Expo Go started for a folder and that still runs. The manifest URL must have the scheme `exp` or `http`, the host `127.0.0.1`, which is the only host that Expo Go opens for a folder, and the port of that server. The exception ends as soon as the process of the server exits. See [Known limits and risks](#known-limits-and-risks).
 
 The project file sets `SUPPORTS_MACCATALYST` on the app and the notification service extension, in the Debug configuration only. **Build-Phases/cp-bundle-resources-conditionally.sh** copies resources to `UNLOCALIZED_RESOURCES_FOLDER_PATH`, because a Mac app keeps its resources in **Contents/Resources**.
@@ -293,11 +355,15 @@ The Podfile passes `:mac_catalyst_enabled => true` to `react_native_post_install
 - **Presented screens get no device insets.** A React Native `Modal` or a sheet takes its size class and safe area from the window, not from the root view controller. So it gets the Mac window's size class and no insets.
 - **A regular-width project moves its tabs into the title bar.** With Tablet or Duo Unfolded, UIKit moves a native tab bar into the Mac title bar. No tab bar is left in the device area. The title bar now holds the toolbar of the Mac window too. How the two share the title bar was not checked.
 - **The panes take no key presses.** The backdrop window that holds them never becomes the key window. A control in a pane works with a click only, and **Edit** > **Copy** cannot copy text that you select in a pane.
-- **The title is placed with estimates.** AppKit does not tell where it places the toolbar items. A system that draws wider items can let an item cover the end of the title.
+- **The title is placed with estimates.** AppKit does not tell where it places the toolbar items. The widths of the icon groups are estimates. A system that draws wider items can let an item cover the end of the title.
 - **`Dimensions` uses a private React Native method.** `interfaceFrameDidChange` of `RCTDeviceInfo` is not in a public header. If React Native renames it, Expo Go does not call it, and a change of the device size no longer sends `didUpdateDimensions`. React Native has no public way to say that the dimensions of a provider changed.
 - **Device Only shows its buttons all the time.** The design shows them only while the pointer is in the title bar, and it has a state dot beside the project name. The title bar is a compact toolbar, which is higher than a plain title bar. The widths of the three controls are estimates too, so a system that draws wider items can move a control into the overflow menu.
 - **A project behind Home is in the background for JavaScript.** `AppState` reports `background` while Home is in front, and `active` when the project comes back. A screen that the project presented, such as a React Native `Modal`, closes when Home comes to the front, and it does not open again when the project comes back.
-- **The account and the source code explorer open in a window of their own.** UIKit shows a view controller that Expo Go presents as a panel over the Mac window. Only the alerts and the panels of the system, such as the URL prompt and the folder panel, attach to the title bar as a sheet. UIKit has no API that changes this.
+- **The source code explorer opens in a window of its own.** UIKit shows a view controller that Expo Go presents as a panel over the Mac window. A sheet of Home, such as the sign-in after an account mismatch, opens the same way. Only the alerts and the panels of the system, such as the URL prompt and the folder panel, attach to the title bar as a sheet. UIKit has no API that changes this.
+- **The navigator is not see-through.** Mac Catalyst gives the sidebar material, which shows the desktop behind the window, only to the primary column of a `UISplitViewController`. The navigator is a view in the backdrop window, where a blur or a glass effect shows only what Expo Go draws below it. A see-through navigator needs a split view controller as the root of the window, or an AppKit view below the scene.
+- **The frame is a drawing, not a device.** Every device has the same frame, without buttons, a camera, or a status bar. The corners of the unfolded Duo are the corners of its display mask at the estimated size.
+- **The development server rows can be out of date.** Home looks for development servers only while it is in front. With a project in front, the navigator shows the servers that Home found last.
+- **The screenshot shows what UIKit draws.** **Copy Screenshot** draws the view hierarchy of the project's window. No project with video or a GPU view was tested.
 - **The system keeps a minimum window size of its own.** With both panes closed, the window stops at 375 Mac points wide, although the preview needs only 320 pt, which is 247 Mac points. The `NSWindow` of the scene has that minimum, and UIKit has no API for it.
 - **The loading bar does not follow the window.** It takes its place when it shows. When the device moves or changes its scale while a project loads, the bar stays where it was.
 - **The developer menu onboarding still names the floating button.** The Mac no longer shows that onboarding.
