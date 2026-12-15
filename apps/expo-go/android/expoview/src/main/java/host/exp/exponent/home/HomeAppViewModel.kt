@@ -247,6 +247,7 @@ class HomeAppViewModel(
         if (sessionStore.updateProfile(sessionId, profile)) {
           Toast.makeText(getApplication<Application>(), "You're already signed in as ${profile.username}.", Toast.LENGTH_SHORT).show()
         }
+        syncRestoreCredential()
       }
       response.isRevokedSession() -> removeSessionAndRestoreCredential(sessionId)
     }
@@ -437,7 +438,10 @@ class HomeAppViewModel(
   init {
     viewModelScope.launch {
       if (sessions.value.sessions.isEmpty()) {
-        restoreCredentialService.restore()?.let { sessionStore.add(it) }
+        val sessionSecret = restoreCredentialService.restore()
+        if (sessionSecret != null && sessions.value.sessions.isEmpty()) {
+          sessionStore.add(sessionSecret)
+        }
       }
       restoreCredentialService.sync(sessionStore.activeSession, knownSessions = sessions.value.sessions)
     }

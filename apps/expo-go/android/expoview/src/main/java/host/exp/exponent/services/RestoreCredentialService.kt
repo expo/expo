@@ -40,15 +40,21 @@ class RestoreCredentialService(context: Context) {
   private val keyOwnerFile = File(this.context.noBackupFilesDir, "restore_credential_owner")
   private val restoreAttemptedFile = File(this.context.noBackupFilesDir, "restore_credential_attempted")
 
+  private class HttpException(val statusCode: Int, url: String) : IOException("Unexpected code $statusCode from $url")
+
+  private suspend fun <T> withCredentialLock(block: suspend () -> T): T = mutex.withLock {
+    withContext(Dispatchers.IO) { block() }
+  }
+
   private data class KeyOwner(val sessionId: String, val restoreKeyId: String)
 
   /**
    * Returns a new session secret when this device has a restore key from a previous device.
    * The service tries this one time for each installation.
    */
-  suspend fun restore(): String? = mutex.withLock {
+  suspend fun restore(): String? = withCredentialLock {
     if (!isSupported || restoreAttemptedFile.exists()) {
-      return@withLock null
+      return@withCredentialLock null
     }
     try {
       val options = post("login/options").toString()
@@ -66,12 +72,13 @@ class RestoreCredentialService(context: Context) {
       sessionSecret
     } catch (e: CancellationException) {
       throw e
-    } catch (e: IOException) {
-      Log.w(TAG, "Could not restore the session, will try again on the next launch", e)
-      null
     } catch (e: Exception) {
-      Log.w(TAG, "Could not restore the session", e)
-      restoreAttemptedFile.createNewFile()
+      if (e is IOException && (e !is HttpException || e.statusCode in 500..599)) {
+        Log.w(TAG, "Could not restore the session, will try again on the next launch", e)
+      } else {
+        Log.w(TAG, "Could not restore the session", e)
+        restoreAttemptedFile.createNewFile()
+      }
       null
     }
   }
@@ -84,22 +91,23 @@ class RestoreCredentialService(context: Context) {
     active: StoredSession?,
     removed: StoredSession? = null,
     knownSessions: List<StoredSession> = emptyList()
-  ) = mutex.withLock {
+  ) = withCredentialLock {
     if (!isSupported) {
-      return@withLock
+      return@withCredentialLock
     }
     try {
       if (active != null) {
         // A device that had a session must not restore an old session after a sign-out.
         restoreAttemptedFile.createNewFile()
       }
+      val user = active?.takeIf { it.userId != null && it.actorType == ActorType.User }
       val owner = readKeyOwner()
-      if (owner != null && (owner.sessionId != active?.id || isKeyDueForRefresh())) {
+      if (owner != null && (owner.sessionId != user?.id || isKeyDueForRefresh())) {
         val ownerSession = (knownSessions + listOfNotNull(removed)).firstOrNull { it.id == owner.sessionId }
         delete(owner, ownerSession)
       }
-      if (active != null && active.actorType == ActorType.User && readKeyOwner() == null) {
-        create(active)
+      if (user != null && readKeyOwner() == null) {
+        create(user)
       }
     } catch (e: CancellationException) {
       throw e
@@ -151,27 +159,24 @@ class RestoreCredentialService(context: Context) {
 
   private fun credentialBody(responseJson: String) = JSONObject().put("credential", JSONObject(responseJson))
 
-  private suspend fun post(route: String, sessionSecret: String? = null, body: JSONObject = JSONObject()): JSONObject {
+  private fun post(route: String, sessionSecret: String? = null, body: JSONObject = JSONObject()): JSONObject {
     val responseBody = request(route, sessionSecret) {
       post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
     }
     return JSONObject(responseBody).getJSONObject("data")
   }
 
-  private suspend fun request(route: String, sessionSecret: String?, method: Request.Builder.() -> Request.Builder): String {
+  private fun request(route: String, sessionSecret: String?, method: Request.Builder.() -> Request.Builder): String {
     val request = Request.Builder()
       .url("${RESTApiClient.API_V2_BASE_URL}auth/passkey/restore/$route")
       .apply { sessionSecret?.let { addHeader("Expo-Session", it) } }
       .method()
       .build()
-    return withContext(Dispatchers.IO) {
-      client.newCall(request).execute().use { response ->
-        val responseBody = response.body?.string().orEmpty()
-        if (!response.isSuccessful) {
-          throw IOException("Unexpected code ${response.code} from ${response.request.url}. Body: $responseBody")
-        }
-        responseBody
+    return client.newCall(request).execute().use { response ->
+      if (!response.isSuccessful) {
+        throw HttpException(response.code, response.request.url.toString())
       }
+      response.body?.string().orEmpty()
     }
   }
 
