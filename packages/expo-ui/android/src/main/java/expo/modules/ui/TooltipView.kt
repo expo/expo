@@ -50,13 +50,12 @@ class PlainTooltipView(context: Context, appContext: AppContext) :
 // --- RichTooltipView ---
 
 enum class TooltipCaretShape(val value: String) : Enumerable {
-  DEFAULT("default"),
-  NONE("none")
+  DEFAULT("default")
 }
 
 @OptimizedComposeProps
 data class RichTooltipViewProps(
-  val caretShape: MutableState<TooltipCaretShape> = mutableStateOf(TooltipCaretShape.NONE),
+  val caretShape: MutableState<TooltipCaretShape?> = mutableStateOf(null),
   val containerColor: MutableState<Color?> = mutableStateOf(null),
   val contentColor: MutableState<Color?> = mutableStateOf(null),
   val titleContentColor: MutableState<Color?> = mutableStateOf(null),

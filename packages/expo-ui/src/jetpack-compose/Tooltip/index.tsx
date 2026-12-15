@@ -111,10 +111,10 @@ function PlainTooltipComponent(props: PlainTooltipProps) {
 
 export interface RichTooltipProps {
   /**
-   * Use `'default'` to show the Material caret pointing to the anchor.
-   * @default 'none'
+   * Set to `'default'` to show the Material caret and center the tooltip above its anchor.
+   * Omit this prop to keep the default placement without a caret.
    */
-  caretShape?: 'default' | 'none';
+  caretShape?: 'default';
   containerColor?: ColorValue;
   contentColor?: ColorValue;
   titleContentColor?: ColorValue;
