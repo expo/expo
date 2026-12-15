@@ -43,17 +43,17 @@
   },
   "dependencies": {
     "@expo/plist": "workspace:^",
-    "@expo/ui": "workspace:~"
+    "@expo/spawn-async": "^1.8.0",
+    "@expo/ui": "workspace:~",
+    "resolve-workspace-root": "^2.0.0"
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
-    "@expo/spawn-async": "^1.8.0",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
-    "react-native": "0.89.0",
-    "resolve-workspace-root": "^2.0.0"
+    "react-native": "0.89.0"
   },
   "peerDependencies": {
     "expo": "*",
