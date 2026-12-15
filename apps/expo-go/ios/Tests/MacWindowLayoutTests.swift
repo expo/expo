@@ -179,4 +179,45 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(MacWindowLayout.projectSize(windowSize: phone, isProjectInFront: true, lastProjectSize: phone), phone)
     XCTAssertEqual(MacWindowLayout.projectSize(windowSize: largePhone, isProjectInFront: true, lastProjectSize: phone), largePhone)
   }
+
+  func testDrawerCanTakeTheSceneDownToTheLeastPreviewWithZoomToFit() {
+    let height = MacWindowLayout.maximumDrawerHeight(
+      sceneHeight: 1000,
+      titleBarHeight: titleBarHeight,
+      actualSizeDeviceHeight: nil,
+      tallestSceneHeight: 1700
+    )
+
+    XCTAssertEqual(height, 1000 - 67 - 320)
+  }
+
+  func testDrawerCanGrowWithTheWindowWithActualSize() {
+    // The scene holds the title bar, the phone and a drawer of 300 pt, as after the drawer expands.
+    let sceneHeight = titleBarHeight + phone.height + 300
+
+    let height = MacWindowLayout.maximumDrawerHeight(
+      sceneHeight: sceneHeight,
+      titleBarHeight: titleBarHeight,
+      actualSizeDeviceHeight: phone.height,
+      tallestSceneHeight: 1700
+    )
+
+    XCTAssertEqual(height, 1700 - 67 - 874)
+    XCTAssertGreaterThan(height, 300)
+  }
+
+  func testDrawerKeepsItsRoomWithActualSizeWhenTheDisplayHasNoRoomBelowTheWindow() {
+    let sceneHeight = titleBarHeight + phone.height + 300
+
+    for tallestSceneHeight in [sceneHeight, sceneHeight - 100] {
+      let height = MacWindowLayout.maximumDrawerHeight(
+        sceneHeight: sceneHeight,
+        titleBarHeight: titleBarHeight,
+        actualSizeDeviceHeight: phone.height,
+        tallestSceneHeight: tallestSceneHeight
+      )
+
+      XCTAssertEqual(height, 300)
+    }
+  }
 }

@@ -120,10 +120,11 @@ final class MacWindowController: NSObject, ObservableObject {
     let storedHeight = UserDefaults.standard.double(forKey: DefaultsKey.drawerHeight)
     return storedHeight > 0 ? max(LogPanel.minimumExpandedHeight, storedHeight) : LogPanel.defaultExpandedHeight
   }()
-  /// The most height that the expanded drawer can take in the scene now.
+  /// The most height that a drag of its top edge gives the expanded drawer now.
   private var availableLogPanelHeight = LogPanel.defaultExpandedHeight
   /// Whether the next layout grows the window to hold the chosen height of the drawer. Only
-  /// expanding the drawer grows the window, so that a window made smaller by the user stays small.
+  /// expanding the drawer and a drag of its top edge grow the window, so that a window made smaller
+  /// by the user stays small.
   private var growsToHoldLogPanel = false
 
   /// Posted when `projectSize` changes. React Native then reads `Dimensions` again.
@@ -330,10 +331,12 @@ final class MacWindowController: NSObject, ObservableObject {
     )
   }
 
-  /// Sets the height of the expanded drawer, from a drag of its top edge.
+  /// Sets the height of the expanded drawer, from a drag of its top edge. With Actual Size, the
+  /// window grows to hold that height.
   func setLogPanelHeight(_ height: CGFloat) {
     chosenLogPanelHeight = max(LogPanel.minimumExpandedHeight, min(height, availableLogPanelHeight)).rounded(.down)
     UserDefaults.standard.set(Double(chosenLogPanelHeight), forKey: DefaultsKey.drawerHeight)
+    growsToHoldLogPanel = true
     update()
   }
 
@@ -431,7 +434,12 @@ final class MacWindowController: NSObject, ObservableObject {
         titleBarHeight: titleBarHeight,
         projectHeight: previewSize.height
       )
-      availableLogPanelHeight = sceneBounds.height - titleBarHeight - previewSize.height
+      availableLogPanelHeight = MacWindowLayout.maximumDrawerHeight(
+        sceneHeight: sceneBounds.height,
+        titleBarHeight: titleBarHeight,
+        actualSizeDeviceHeight: actualSizePreset?.size.height,
+        tallestSceneHeight: actualSizePreset == nil ? sceneBounds.height : tallestSceneHeight(of: windowScene)
+      )
     }
 
     let titleSpan = toolbar.titleSpan(in: layout)
@@ -605,6 +613,19 @@ final class MacWindowController: NSObject, ObservableObject {
     if grownFrame != frame {
       windowScene.requestGeometryUpdate(.Mac(systemFrame: grownFrame))
     }
+  }
+
+  /// The height of the scene, in iOS points, when the Mac window keeps its top edge and its bottom
+  /// edge is at the bottom of the space for windows on its display.
+  ///
+  /// A drag of the top edge of the drawer measures itself against the window. So the window must not
+  /// move during the drag, and it grows at its bottom edge only.
+  private func tallestSceneHeight(of windowScene: UIWindowScene) -> CGFloat {
+    guard let usableDisplayFrame else {
+      return windowScene.coordinateSpace.bounds.height
+    }
+    let roomBelowTopEdge = (usableDisplayFrame.maxY - windowScene.effectiveGeometry.systemFrame.minY).rounded(.down)
+    return (roomBelowTopEdge / interfaceScale).rounded(.down)
   }
 
   /// The number of Mac points per iOS point. Mac Catalyst draws the iPad idiom at 77 % of its size.

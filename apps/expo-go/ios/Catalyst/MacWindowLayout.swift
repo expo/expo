@@ -99,6 +99,24 @@ struct MacWindowLayout: Equatable {
     return isProjectInFront ? windowSize : lastProjectSize
   }
 
+  /// The most height that a drag of its top edge gives the expanded drawer.
+  ///
+  /// With Zoom to Fit, the Free size and Home, the preview gets smaller, down to its least height.
+  /// With Actual Size, the preview keeps the height of the device, `actualSizeDeviceHeight`, and the
+  /// Mac window grows at its bottom edge to hold the drawer. `tallestSceneHeight` is the height of
+  /// the scene when that edge is at the bottom of the display.
+  static func maximumDrawerHeight(
+    sceneHeight: CGFloat,
+    titleBarHeight: CGFloat,
+    actualSizeDeviceHeight: CGFloat?,
+    tallestSceneHeight: CGFloat
+  ) -> CGFloat {
+    guard let actualSizeDeviceHeight else {
+      return sceneHeight - titleBarHeight - minimumPreviewSize.height
+    }
+    return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
+  }
+
   /// The title of the Zoom pop-up: the scale against the size of the device.
   static func zoomTitle(scale: CGFloat, isFit: Bool) -> String {
     let percent = "\(Int((scale * 100).rounded()))%"
