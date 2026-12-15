@@ -1,12 +1,13 @@
 import { AppleMaps } from 'expo-maps';
 import { useRef } from 'react';
 import { Button, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function MapsCameraPositionScreen() {
   const ref = useRef<AppleMaps.MapView>(null);
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.container}>
         <AppleMaps.View
           ref={ref}
@@ -42,7 +43,7 @@ export default function MapsCameraPositionScreen() {
           }
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 
