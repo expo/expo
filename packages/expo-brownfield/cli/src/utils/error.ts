@@ -15,6 +15,7 @@ type ErrorType =
   | 'ios-scheme-name-collision'
   | 'ios-scheme-not-found'
   | 'ios-swiftpm-host-provided-unsupported'
+  | 'ios-swiftpm-manifest-invalid'
   | 'ios-swiftpm-manifest-version-unsupported'
   | 'ios-swiftpm-not-set-up'
   | 'ios-swiftpm-xcframeworks-not-found'
@@ -52,6 +53,8 @@ class CLIError {
     'ios-scheme-not-found': 'Could not find brownfield iOS scheme',
     'ios-swiftpm-host-provided-unsupported':
       'Could not exclude the host-provided frameworks from the brownfield framework. The project uses Swift Package Manager, and host-provided frameworks are not supported for Swift Package Manager projects yet. Remove `--host-provided` and ios.hostProvidedFrameworks from the expo-brownfield plugin config, or build from a CocoaPods project: remove experiments.swiftPackageManager from the app config and run `npx expo prebuild --clean`.',
+    'ios-swiftpm-manifest-invalid':
+      "Could not read the list of React Native xcframeworks to ship with the brownfield framework. The `flavored-frameworks.json` manifest in `ios/build/xcframeworks` is not valid JSON or has no list of frameworks. React Native's Swift Package Manager setup writes this file, so the setup probably stopped before it finished, or the file was edited. Run `npx expo prebuild --platform ios` on macOS to set up Swift Package Manager again, then build again. Manifest",
     'ios-swiftpm-manifest-version-unsupported':
       'Could not read the list of React Native xcframeworks to ship with the brownfield framework. React Native wrote the `flavored-frameworks.json` manifest in a format that this version of expo-brownfield does not support. This version supports only format version 1. Upgrade expo-brownfield with `npx expo install expo-brownfield`, then build again. Manifest',
     'ios-swiftpm-not-set-up':

@@ -162,6 +162,30 @@ describe('readSwiftPMXCFrameworks', () => {
     expect(message).toContain(manifestPath);
   });
 
+  it.each([
+    ['is not valid JSON', '{"version": 1, "frameworks": ['],
+    ['has no frameworks list', JSON.stringify({ version: 1 })],
+    ['is null', 'null'],
+    ['is an empty object', '{}'],
+    [
+      'has a framework without a path',
+      JSON.stringify({ version: 1, frameworks: [{ frameworkName: 'React' }] }),
+    ],
+    ['has a framework that is not an object', JSON.stringify({ version: 1, frameworks: [null] })],
+  ])('fails with the next step when the manifest %s', (_, contents) => {
+    fs.mkdirSync(xcframeworksDir(), { recursive: true });
+    const manifestPath = path.join(xcframeworksDir(), 'flavored-frameworks.json');
+    fs.writeFileSync(manifestPath, contents);
+    const { error, exit } = exitSpies;
+
+    expect(() => readSwiftPMXCFrameworks(tmpDir, 'Release')).toThrow('process.exit');
+
+    expect(exit).toHaveBeenCalledWith(1);
+    const message = error.mock.calls.flat().join('\n');
+    expect(message).toContain(manifestPath);
+    expect(message).toContain('npx expo prebuild --platform ios');
+  });
+
   it('fails when an xcframework of the flavor is missing', () => {
     writeFlavoredFrameworks();
     fs.rmSync(path.join(xcframeworksDir(), 'release/React.xcframework'), { recursive: true });

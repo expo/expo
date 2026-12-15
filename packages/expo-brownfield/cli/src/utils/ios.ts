@@ -12,7 +12,7 @@ import {
   resolvedFixedXCFrameworks,
 } from './precompiled';
 import { withSpinner } from './spinner';
-import { getSwiftPMManifestPath, readSwiftPMXCFrameworks } from './swiftpm';
+import { getSwiftPMManifestPath, getSwiftPMXCFrameworks } from './swiftpm';
 import type { IosConfig } from './types';
 
 /**
@@ -215,7 +215,7 @@ export const copyXCFrameworks = async (config: IosConfig, dest: string) => {
   }
 
   if (config.swiftPM) {
-    for (const xcframework of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
+    for (const xcframework of getSwiftPMXCFrameworks(config)) {
       await withSpinner({
         // The flavor folder links into React Native's artifact cache. Copy the files the link
         // points to, and keep the relative symlinks inside the framework bundles as they are.
@@ -316,7 +316,7 @@ export const copyXCFrameworks = async (config: IosConfig, dest: string) => {
 const collectCoveredFrameworkNames = (config: IosConfig): Set<string> => {
   const covered = new Set<string>([config.scheme, ...resolvedFixedXCFrameworks()]);
   if (config.swiftPM) {
-    for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
+    for (const { name } of getSwiftPMXCFrameworks(config)) {
       covered.add(name);
     }
   }
@@ -485,7 +485,7 @@ export const generatePackageMetadataFile = async (config: IosConfig, packagePath
   const baseFrameworks = [
     { name: config.scheme, targets: [config.scheme] },
     ...(config.swiftPM
-      ? readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration).map(({ name }) => ({
+      ? getSwiftPMXCFrameworks(config).map(({ name }) => ({
           name,
           targets: [name],
         }))
@@ -649,7 +649,7 @@ export const validateSchemeCollision = (config: IosConfig): void => {
   const bundled = new Set(resolvedFixedXCFrameworks());
   // A dry run can run before the Swift Package Manager setup wrote the manifest.
   if (config.swiftPM && (!config.dryRun || fs.existsSync(getSwiftPMManifestPath(process.cwd())))) {
-    for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
+    for (const { name } of getSwiftPMXCFrameworks(config)) {
       bundled.add(name);
     }
   }
