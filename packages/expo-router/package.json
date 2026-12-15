@@ -28,7 +28,9 @@
     "internal",
     "vendor",
     "_ctx",
+    "_ctx-html.d.ts",
     "_ctx-html.js",
+    "_ctx-shared.d.ts",
     "_ctx-shared.js",
     "_error.js",
     "app.plugin.js",
@@ -244,7 +246,11 @@
       "default": "./build/rsc/router/host.js"
     },
     "./link": {
-      "types": "./link/index.d.ts",
+      "types": {
+        "expo-source": "./src/link/Link.tsx",
+        "default": "./link/index.d.ts"
+      },
+      "expo-source": "./src/link/Link.tsx",
       "default": "./link/index.js"
     },
     "./rsc/headers": {

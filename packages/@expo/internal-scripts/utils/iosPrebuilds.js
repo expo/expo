@@ -2,16 +2,28 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * @typedef {object} IosProduct
+ * @property {string} name
+ * @property {boolean} [sourceOnly]
+ * @property {boolean} [headersXCFramework]
+ * @property {boolean} [publishAbiDescriptor]
+ * @property {{ script: string, output: string }} [customBuild]
+ * @property {{ productName: string }[]} [spmPackages]
+ */
+
 const FLAVORS = ['debug', 'release'];
 
 export function readPublishedIosProducts(packageRoot = process.cwd()) {
   const configPath = path.join(packageRoot, 'spm.config.json');
   if (!fs.existsSync(configPath)) return null;
+  /** @type {{ publishPrebuilds?: boolean, products?: IosProduct[] }} */
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   if (config.publishPrebuilds !== true) return null;
   return (config.products ?? []).filter((product) => product.sourceOnly !== true);
 }
 
+/** @param {IosProduct[]} products */
 function getSpmDependencyNames(products) {
   return [
     ...new Set(
@@ -24,6 +36,7 @@ function getSpmDependencyNames(products) {
   ];
 }
 
+/** @param {IosProduct} product */
 function getFlavors(product) {
   const headers = product.headersXCFramework === true ? ['headers'] : [];
   if (!product.customBuild) return [...FLAVORS, ...headers];
@@ -40,6 +53,12 @@ function getFlavors(product) {
   return headers;
 }
 
+/**
+ * @param {string} packageRoot
+ * @param {IosProduct} product
+ * @param {string} flavor
+ * @param {string} root
+ */
 function expectedPaths(packageRoot, product, flavor, root) {
   const directory = path.join(packageRoot, root, flavor, 'xcframeworks');
   const name = flavor === 'headers' ? `${product.name}Headers` : product.name;
@@ -53,6 +72,10 @@ function expectedPaths(packageRoot, product, flavor, root) {
 
 const ABI_FILE = 'arm64-apple-ios-simulator.abi.json';
 
+/**
+ * @param {string} packageRoot
+ * @param {IosProduct} product
+ */
 function abiPaths(packageRoot, product) {
   const { framework } = expectedPaths(packageRoot, product, 'release', '.expo-prebuild/output');
   return {
@@ -68,6 +91,10 @@ function abiPaths(packageRoot, product) {
   };
 }
 
+/**
+ * @param {string} directory
+ * @param {string} description
+ */
 function requireDirectory(directory, description) {
   let stat;
   try {
@@ -79,10 +106,15 @@ function requireDirectory(directory, description) {
   }
 }
 
+/**
+ * @param {string} directory
+ * @param {string} description
+ */
 function requireRawXCFramework(directory, description) {
   try {
     requireDirectory(directory, description);
   } catch (error) {
+    if (!(error instanceof Error)) throw error;
     throw new Error(
       `${error.message}\nRun \`et prebuild-package-for-publish\` in this package to rebuild the prebuilds.`
     );
@@ -165,6 +197,10 @@ export function validatePublishedIosPrebuilds(packageRoot = process.cwd()) {
   return true;
 }
 
+/**
+ * @param {string} [packageRoot]
+ * @param {(command: string, args: string[], options: { encoding: 'utf8' }) => { status: number | null, stderr: string }} [runTar]
+ */
 export function stageIosPrebuilds(packageRoot = process.cwd(), runTar = spawnSync) {
   const stagingRoot = path.join(packageRoot, 'prebuilds');
   const products = readPublishedIosProducts(packageRoot);

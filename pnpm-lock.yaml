@@ -2811,6 +2811,9 @@ importers:
       '@babel/core':
         specifier: ^7.26.0
         version: 7.29.7
+      jest:
+        specifier: ^30.0.0
+        version: 30.5.2(@types/node@22.20.1)(ts-node@10.9.2(@swc/core@1.15.18)(@types/node@22.20.1)(typescript@6.0.3))
 
   packages/@expo/json-file:
     dependencies:
@@ -6805,6 +6808,9 @@ importers:
       '@react-native/jest-preset':
         specifier: 0.88.2
         version: 0.88.2(@babel/core@7.29.7)(react@19.3.0)
+      '@types/lodash':
+        specifier: ^4.17.24
+        version: 4.17.24
       '@types/node':
         specifier: ^22.14.0
         version: 22.20.1

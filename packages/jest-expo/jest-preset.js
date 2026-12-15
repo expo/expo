@@ -6,19 +6,20 @@ const path = require('node:path');
 
 let jestPreset;
 try {
-  jestPreset = require('@react-native/jest-preset');
+  jestPreset = require(require.resolve('@react-native/jest-preset'));
 } catch (error) {
-  if (error.code === 'MODULE_NOT_FOUND') {
-    try {
-      // NOTE(@kitten): We can still try the old import to see if it
-      // works, in case there's some kind of version mismatch
-      jestPreset = require('react-native/jest-preset');
-    } catch {
-      throw new Error(
-        'The React Native Jest preset that jest-expo relies on has moved to a separate package.\n' +
-          'To migrate, please install "@react-native/jest-preset" to fulfill jest-expo\'s peer dependency.'
-      );
-    }
+  if (!(error instanceof Error && 'code' in error && error.code === 'MODULE_NOT_FOUND')) {
+    throw error;
+  }
+  try {
+    // NOTE(@kitten): We can still try the old import to see if it
+    // works, in case there's some kind of version mismatch
+    jestPreset = require(require.resolve('react-native/jest-preset'));
+  } catch {
+    throw new Error(
+      'The React Native Jest preset that jest-expo relies on has moved to a separate package.\n' +
+        'To migrate, please install "@react-native/jest-preset" to fulfill jest-expo\'s peer dependency.'
+    );
   }
 }
 
