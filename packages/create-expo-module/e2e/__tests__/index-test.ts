@@ -77,7 +77,7 @@ describe('--platform option', () => {
     expectFileExists(projectName, 'expo-module.config.json');
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
 
     // Platform directories should reflect the selected platforms
@@ -110,7 +110,7 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
@@ -140,7 +140,7 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
@@ -237,7 +237,7 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
   });
 
@@ -259,7 +259,7 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
   });
 
