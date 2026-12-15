@@ -116,6 +116,10 @@ export async function withProgramStatus<T>(
   }
 }
 
+export function reportProgramStartup() {
+  writeProgramStatus({ state: 'idle' });
+}
+
 export function reportProgramIdle(msg?: string) {
   isReportingIdle = true;
   clearOnExit();
