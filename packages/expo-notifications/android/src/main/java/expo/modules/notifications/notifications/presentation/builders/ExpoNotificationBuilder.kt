@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
@@ -381,5 +382,38 @@ open class ExpoNotificationBuilder(
       }
       return null
     }
+
+    /**
+     * Decodes the image at [uri] (`file://` or `content://`) for use as the large icon.
+     * Aim for 256px on the shorter edge (64dp at xxxhdpi), but cap the longer edge
+     * at 1024px to bound memory use for panoramic images.
+     */
+    @JvmStatic
+    fun largeIconFromUri(context: Context, uri: Uri): Bitmap? {
+      return try {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+          Log.e("expo-notifications", "Could not decode the notification image at $uri.")
+          return null
+        }
+        val shortEdge = min(bounds.outWidth, bounds.outHeight)
+        val longEdge = max(bounds.outWidth, bounds.outHeight)
+        val shortEdgeSample = Integer.highestOneBit(shortEdge / LARGE_ICON_MIN_SIZE)
+        // Round up to a power of two without doubling the sample at an exact boundary.
+        val longEdgeSample = Integer.highestOneBit((longEdge - 1) / LARGE_ICON_MAX_SIZE) * 2
+        val options = BitmapFactory.Options().apply {
+          inSampleSize = maxOf(1, shortEdgeSample, longEdgeSample)
+        }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+      } catch (e: Exception) {
+        Log.e("expo-notifications", "Could not read the notification image at $uri.", e)
+        null
+      }
+    }
+
+    private const val LARGE_ICON_MIN_SIZE = 256
+    private const val LARGE_ICON_MAX_SIZE = 1024
   }
 }
