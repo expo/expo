@@ -41,14 +41,16 @@ extension AppDelegate {
     case #selector(toggleInspectorPane(_:)):
       command.title = window.showsInspector && !window.isDeviceOnly ? "Hide Inspector" : "Show Inspector"
       command.attributes = window.isDeviceOnly ? .disabled : []
-    case #selector(selectZoomMode(_:)):
-      let zoomMode = zoomMode(of: command)
-      // The Free size has no zoom, and Device Only always shows the device at its size.
-      let hasZoom = window.isProjectInFront && window.devicePreset != nil && !window.isDeviceOnly
-      command.attributes = hasZoom && (zoomMode == .fit || window.canShowActualSize) ? [] : .disabled
+    case #selector(zoomDeviceToFit(_:)), #selector(showDeviceAtActualSize(_:)):
+      let isActualSize = command.action == #selector(showDeviceAtActualSize(_:))
+      command.attributes = window.hasZoom && (!isActualSize || window.largestZoomStep == 1) ? [] : .disabled
       // In Device Only, the check stays at the zoom chosen for the full window.
-      let shownZoomMode = window.isDeviceOnly ? window.zoomMode : window.effectiveZoomMode
-      command.state = zoomMode == shownZoomMode ? .on : .off
+      let shownZoomScale = window.isDeviceOnly ? window.chosenZoomScale : window.heldZoomScale
+      command.state = shownZoomScale == (isActualSize ? 1 : nil) ? .on : .off
+    case #selector(zoomDeviceIn(_:)):
+      command.attributes = window.canZoomIn ? [] : .disabled
+    case #selector(zoomDeviceOut(_:)):
+      command.attributes = window.canZoomOut ? [] : .disabled
     case #selector(toggleDeviceOnly(_:)):
       command.attributes = window.isDeviceOnly || window.canShowDeviceOnly ? [] : .disabled
       command.state = window.isDeviceOnly ? .on : .off
@@ -117,20 +119,15 @@ extension AppDelegate {
       )
     ])
     let zoom = UIMenu(options: .displayInline, children: [
-      UIKeyCommand(
-        title: "Zoom to Fit",
-        action: #selector(selectZoomMode(_:)),
-        input: "9",
-        modifierFlags: .command,
-        propertyList: MacWindowController.ZoomMode.fit.rawValue
-      ),
+      UIKeyCommand(title: "Zoom to Fit", action: #selector(zoomDeviceToFit(_:)), input: "9", modifierFlags: .command),
       UIKeyCommand(
         title: "Actual Size",
-        action: #selector(selectZoomMode(_:)),
+        action: #selector(showDeviceAtActualSize(_:)),
         input: "0",
-        modifierFlags: .command,
-        propertyList: MacWindowController.ZoomMode.actualSize.rawValue
-      )
+        modifierFlags: .command
+      ),
+      UIKeyCommand(title: "Zoom In", action: #selector(zoomDeviceIn(_:)), input: "+", modifierFlags: .command),
+      UIKeyCommand(title: "Zoom Out", action: #selector(zoomDeviceOut(_:)), input: "-", modifierFlags: .command)
     ])
     let deviceOnly = UIMenu(options: .displayInline, children: [
       UIKeyCommand(
@@ -189,10 +186,6 @@ extension AppDelegate {
     return (command.propertyList as? String).flatMap(DevicePreset.init(rawValue:))
   }
 
-  private func zoomMode(of command: UICommand) -> MacWindowController.ZoomMode? {
-    return (command.propertyList as? String).flatMap(MacWindowController.ZoomMode.init(rawValue:))
-  }
-
   @objc private func goHome(_ sender: Any?) {
     DevMenuManager.shared.goHome()
   }
@@ -225,10 +218,20 @@ extension AppDelegate {
     MacWindowController.shared.showsInspector.toggle()
   }
 
-  @objc private func selectZoomMode(_ command: UICommand) {
-    if let zoomMode = zoomMode(of: command) {
-      MacWindowController.shared.select(zoomMode)
-    }
+  @objc private func zoomDeviceToFit(_ sender: Any?) {
+    MacWindowController.shared.select(zoomScale: nil)
+  }
+
+  @objc private func showDeviceAtActualSize(_ sender: Any?) {
+    MacWindowController.shared.select(zoomScale: 1)
+  }
+
+  @objc private func zoomDeviceIn(_ sender: Any?) {
+    MacWindowController.shared.zoomIn()
+  }
+
+  @objc private func zoomDeviceOut(_ sender: Any?) {
+    MacWindowController.shared.zoomOut()
   }
 
   @objc private func toggleDeviceOnly(_ sender: Any?) {

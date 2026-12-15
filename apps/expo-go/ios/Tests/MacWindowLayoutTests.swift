@@ -328,4 +328,39 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(frame.origin, CGPoint(x: 312 + inset, y: 67 + inset))
     XCTAssertEqual(frame.size, MacWindowLayout.minimumFreeDeviceSize)
   }
+
+  // MARK: - Zoom steps
+
+  func testZoomStepsGoFromTheLeastFitScaleToTheSizeOfTheDevice() {
+    let steps = MacWindowLayout.zoomSteps
+
+    XCTAssertEqual(steps.first, MacWindowLayout.minimumFitScale)
+    XCTAssertEqual(steps.last, 1)
+    XCTAssertEqual(steps, steps.sorted())
+    XCTAssertEqual(Set(steps).count, steps.count)
+  }
+
+  func testZoomInGoesToTheNextStepAboveTheScale() {
+    XCTAssertEqual(MacWindowLayout.zoomStep(above: 0.5), 0.67)
+    // Zoom to Fit shows a device at any scale.
+    XCTAssertEqual(MacWindowLayout.zoomStep(above: 0.93), 1)
+    XCTAssertEqual(MacWindowLayout.zoomStep(above: 0.05), MacWindowLayout.minimumFitScale)
+  }
+
+  func testZoomOutGoesToTheNextStepBelowTheScale() {
+    XCTAssertEqual(MacWindowLayout.zoomStep(below: 1), 0.9)
+    XCTAssertEqual(MacWindowLayout.zoomStep(below: 0.93), 0.9)
+    XCTAssertEqual(MacWindowLayout.zoomStep(below: 0.5), 0.33)
+  }
+
+  func testZoomHasNoStepPastItsEnds() {
+    XCTAssertNil(MacWindowLayout.zoomStep(above: 1))
+    XCTAssertNil(MacWindowLayout.zoomStep(below: MacWindowLayout.minimumFitScale))
+  }
+
+  func testZoomStepLeavesAScaleThatShowsAsThatStep() {
+    // Zoom to Fit can show a device a hair off a step. The title then names the step already.
+    XCTAssertEqual(MacWindowLayout.zoomStep(above: 0.499), 0.67)
+    XCTAssertEqual(MacWindowLayout.zoomStep(below: 0.501), 0.33)
+  }
 }

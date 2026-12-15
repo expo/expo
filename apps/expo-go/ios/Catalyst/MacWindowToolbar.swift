@@ -6,8 +6,10 @@ import UIKit
 
 /// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
 /// traffic lights, and the inspector toggle is in the top right corner. A project in front adds its
-/// controls between them, and the tabs of the open inspector. Device Only has a short title bar with
-/// the title and three controls that show an icon only, so that they fit in the width of a phone.
+/// controls between them, in groups: Reload, the Device Size menu, the zoom, and Device Only. The
+/// tabs of the open inspector follow. Each control shows an icon, and its tooltip gives its value.
+/// Device Only has a short title bar with the title and three controls, so that they fit in the
+/// width of a phone.
 ///
 /// The title bar takes every click, so each control in it is a toolbar item. AppKit places the items.
 final class MacWindowToolbar: NSObject, NSToolbarDelegate {
@@ -22,7 +24,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private enum Metrics {
     /// The traffic lights, the navigator toggle and the "+" menu.
     static let leadingControlsWidth: CGFloat = 236
-    static let projectControlsWidth: CGFloat = 380
+    static let projectControlsWidth: CGFloat = 400
     static let inspectorTabsWidth: CGFloat = 240
     static let inspectorToggleWidth: CGFloat = 60
     static let trafficLightsWidth: CGFloat = 104
@@ -37,7 +39,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private var toolbar: NSToolbar?
   private var identifiers: [NSToolbarItem.Identifier] = []
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
-  private var menuStates: [NSToolbarItem.Identifier: String] = [:]
+  private var itemStates: [NSToolbarItem.Identifier: String] = [:]
   private var isInstallScheduled = false
 
   init(window: MacWindowController) {
@@ -91,11 +93,12 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
 
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
     guard !window.isDeviceOnly else {
-      return [.flexibleSpace, .reload, .deviceSizeIcon, .fullWindow]
+      return [.flexibleSpace, .reload, .deviceSize, .fullWindow]
     }
     var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add, .flexibleSpace]
     if window.isProjectInFront {
-      identifiers += [.reload, .deviceSize, .zoom, .deviceOnly, .flexibleSpace]
+      // Buttons that follow each other share one capsule, so a space parts the groups.
+      identifiers += [.reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly, .flexibleSpace]
       if window.showsInspector {
         identifiers.append(.inspectorTabs)
       }
@@ -125,7 +128,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
     identifiers = neededIdentifiers
     items = [:]
-    menuStates = [:]
+    itemStates = [:]
     // AppKit keeps toolbars that share an identifier in step, so each set of items has its own.
     let toolbar = NSToolbar(identifier: "EXMacWindow." + identifiers.map(\.rawValue).joined(separator: "."))
     toolbar.delegate = self
@@ -162,7 +165,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
     if flag && toolbar === self.toolbar {
       items[itemIdentifier] = item
-      menuStates[itemIdentifier] = nil
+      itemStates[itemIdentifier] = nil
     }
     refresh(item)
     return item
@@ -195,14 +198,22 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     case .reload:
       return button(identifier, label: "Reload", image: "arrow.clockwise", action: #selector(reload(_:)))
     case .deviceSize:
-      return menuButton(identifier, label: "Device Size")
-    case .deviceSizeIcon:
       let item = menuButton(identifier, label: "Device Size")
-      item.image = UIImage(systemName: "iphone")
-      item.showsIndicator = false
+      // The short title bar of Device Only has no room for the arrow of the menu.
+      item.showsIndicator = !window.isDeviceOnly
+      return item
+    case .zoomOut:
+      let item = button(identifier, label: "Zoom Out", image: "minus.magnifyingglass", action: #selector(zoomOut(_:)))
+      // The zoom has a first and a last step, so the state of the window enables the item.
+      item.autovalidates = false
+      return item
+    case .zoomIn:
+      let item = button(identifier, label: "Zoom In", image: "plus.magnifyingglass", action: #selector(zoomIn(_:)))
+      item.autovalidates = false
       return item
     case .zoom:
       let item = menuButton(identifier, label: "Zoom")
+      item.image = UIImage(systemName: "arrow.up.left.and.down.right.magnifyingglass")
       // The Free size has no zoom, so the state of the window enables the item.
       item.autovalidates = false
       return item
@@ -267,23 +278,28 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     switch item.itemIdentifier {
     case .navigator:
       item.toolTip = window.showsNavigator ? "Hide Navigator" : "Show Navigator"
-    case .deviceSize, .deviceSizeIcon:
+    case .deviceSize:
       let name = window.devicePreset?.name ?? "Free"
-      if item.itemIdentifier == .deviceSize {
-        item.title = name
-      } else {
-        item.toolTip = "Device Size: \(name)"
-      }
       let titles = DevicePreset.allCases.map(window.menuTitle(for:))
-      setMenu(of: item, state: "\(name) \(titles) \(window.otherPosture != nil) \(window.isDeviceOnly)") {
-        deviceSizeMenu(titles: titles)
+      refresh(item, state: "\(name) \(titles) \(window.otherPosture != nil) \(window.isDeviceOnly)") {
+        item.image = UIImage(systemName: window.devicePreset?.symbolName ?? DevicePreset.freeSymbolName)
+        item.toolTip = "Device Size: \(name)"
+        (item as? NSMenuToolbarItem)?.itemMenu = deviceSizeMenu(titles: titles)
       }
+    case .zoomOut:
+      item.isEnabled = window.canZoomOut
+    case .zoomIn:
+      item.isEnabled = window.canZoomIn
     case .zoom:
-      item.title = window.zoomTitle
       item.isEnabled = window.devicePreset != nil
-      let zoomMode = window.effectiveZoomMode
-      setMenu(of: item, state: "\(zoomMode) \(window.canShowActualSize)") {
-        zoomMenu(zoomMode: zoomMode)
+      let toolTip = "Zoom: \(window.zoomTitle)"
+      if item.toolTip != toolTip {
+        item.toolTip = toolTip
+      }
+      let heldScale = window.heldZoomScale
+      let largestStep = window.largestZoomStep
+      refresh(item, state: "\(String(describing: heldScale)) \(String(describing: largestStep))") {
+        (item as? NSMenuToolbarItem)?.itemMenu = zoomMenu(heldScale: heldScale, largestStep: largestStep)
       }
     case .deviceOnly:
       item.isEnabled = window.canShowDeviceOnly
@@ -297,15 +313,15 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
   }
 
-  /// Gives a pop-up its menu again only after `state`, which names all that the menu shows, changed.
-  /// A layout refreshes the items many times a second while the window changes its size.
-  private func setMenu(of item: NSToolbarItem, state: String, _ menu: () -> UIMenu) {
-    guard let item = item as? NSMenuToolbarItem, menuStates[item.itemIdentifier] != state else {
+  /// Runs `apply` for an item only after `state`, which names all that `apply` shows, changed. A
+  /// layout refreshes the items many times a second while the window changes its size.
+  private func refresh(_ item: NSToolbarItem, state: String, _ apply: () -> Void) {
+    guard itemStates[item.itemIdentifier] != state else {
       return
     }
-    item.itemMenu = menu()
+    apply()
     if items[item.itemIdentifier] === item {
-      menuStates[item.itemIdentifier] = state
+      itemStates[item.itemIdentifier] = state
     }
   }
 
@@ -340,18 +356,25 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     return UIMenu(children: sections)
   }
 
-  private func zoomMenu(zoomMode: MacWindowController.ZoomMode) -> UIMenu {
-    return UIMenu(children: [
-      UIAction(title: "Zoom to Fit", state: zoomMode == .fit ? .on : .off) { [window] _ in
-        window.select(MacWindowController.ZoomMode.fit)
-      },
-      UIAction(
-        title: "Actual Size",
-        attributes: window.canShowActualSize ? [] : .disabled,
-        state: zoomMode == .actualSize ? .on : .off
+  /// Zoom to Fit and Actual Size, then the zoom steps below the size of the device. A scale that the
+  /// display has no room for is not available.
+  private func zoomMenu(heldScale: CGFloat?, largestStep: CGFloat?) -> UIMenu {
+    func action(_ title: String, scale: CGFloat?) -> UIAction {
+      let isAvailable = scale.map { $0 <= (largestStep ?? 0) } ?? true
+      return UIAction(
+        title: title,
+        attributes: isAvailable ? [] : .disabled,
+        state: scale == heldScale ? .on : .off
       ) { [window] _ in
-        window.select(MacWindowController.ZoomMode.actualSize)
+        window.select(zoomScale: scale)
       }
+    }
+    let steps = MacWindowLayout.zoomSteps.filter { $0 < 1 }.map {
+      action(MacWindowLayout.zoomTitle(scale: $0, isFit: false), scale: $0)
+    }
+    return UIMenu(children: [
+      UIMenu(options: .displayInline, children: [action("Zoom to Fit", scale: nil), action("Actual Size", scale: 1)]),
+      UIMenu(options: .displayInline, children: steps)
     ])
   }
 
@@ -376,6 +399,14 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     window.toggleDeviceOnly()
   }
 
+  @objc private func zoomOut(_ sender: Any?) {
+    window.zoomOut()
+  }
+
+  @objc private func zoomIn(_ sender: Any?) {
+    window.zoomIn()
+  }
+
   @objc private func reload(_ sender: Any?) {
     EXKernel.sharedInstance().reloadVisibleApp()
   }
@@ -386,13 +417,27 @@ private extension NSToolbarItem.Identifier {
   static let add = NSToolbarItem.Identifier("EXAdd")
   static let reload = NSToolbarItem.Identifier("EXReload")
   static let deviceSize = NSToolbarItem.Identifier("EXDeviceSize")
-  /// The Device Size pop-up of Device Only, which shows an icon in place of the name of the size.
-  static let deviceSizeIcon = NSToolbarItem.Identifier("EXDeviceSizeIcon")
+  static let zoomOut = NSToolbarItem.Identifier("EXZoomOut")
+  static let zoomIn = NSToolbarItem.Identifier("EXZoomIn")
   static let zoom = NSToolbarItem.Identifier("EXZoom")
   static let deviceOnly = NSToolbarItem.Identifier("EXDeviceOnly")
   static let fullWindow = NSToolbarItem.Identifier("EXFullWindow")
   static let inspectorTabs = NSToolbarItem.Identifier("EXInspectorTabs")
   static let inspector = NSToolbarItem.Identifier("EXInspector")
+}
+
+private extension DevicePreset {
+  /// The icon of the Device Size menu while this size is in use.
+  var symbolName: String {
+    switch self {
+    case .phone, .largePhone: return "iphone"
+    case .tablet: return "ipad"
+    case .duoFolded: return "rectangle.portrait"
+    case .duoUnfolded: return "rectangle.portrait.split.2x1"
+    }
+  }
+
+  static let freeSymbolName = "rectangle.dashed"
 }
 
 /// The part of the toolbar below its controls: the background, the title, and the line under it.

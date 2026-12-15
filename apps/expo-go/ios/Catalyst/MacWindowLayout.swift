@@ -177,7 +177,25 @@ struct MacWindowLayout: Equatable {
     return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
   }
 
-  /// The title of the Zoom pop-up: the scale against the size of the device.
+  // MARK: - Zoom
+
+  /// The scales that Zoom In and Zoom Out go through, from the least scale of Zoom to Fit to the
+  /// size of the device.
+  static let zoomSteps: [CGFloat] = [minimumFitScale, 0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1]
+  /// A scale this close to a step shows as that step, because the title names whole percents.
+  private static let zoomStepTolerance: CGFloat = 0.005
+
+  /// The step that Zoom In goes to from `scale`. `nil` at the size of the device.
+  static func zoomStep(above scale: CGFloat) -> CGFloat? {
+    return zoomSteps.first { $0 > scale + zoomStepTolerance }
+  }
+
+  /// The step that Zoom Out goes to from `scale`. `nil` at the least scale.
+  static func zoomStep(below scale: CGFloat) -> CGFloat? {
+    return zoomSteps.last { $0 < scale - zoomStepTolerance }
+  }
+
+  /// The scale against the size of the device, as the Zoom menu and its tooltip name it.
   static func zoomTitle(scale: CGFloat, isFit: Bool) -> String {
     let percent = "\(Int((scale * 100).rounded()))%"
     return isFit ? "Fit · \(percent)" : percent
