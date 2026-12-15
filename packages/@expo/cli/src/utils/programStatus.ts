@@ -117,8 +117,10 @@ export async function withProgramStatus<T>(
 }
 
 export function reportProgramIdle(msg?: string) {
-  isReportingIdle = true;
-  clearOnExit();
+  if (msg !== undefined || hasReportedWorking) {
+    isReportingIdle = true;
+    clearOnExit();
+  }
   writeProgramStatus({ state: 'idle', msg });
 }
 
