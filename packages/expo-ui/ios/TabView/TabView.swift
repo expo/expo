@@ -51,17 +51,23 @@ internal struct TabView: ExpoSwiftUI.View {
       ForEach(tabs, id: \.props.value) { tab in
         // Render children directly (not tab.childView) to avoid double-
         // decorating with the iOS 17 fallback .tabItem.
-        SwiftUI.Tab(
-          tab.props.label ?? "",
-          systemImage: tab.props.systemImage ?? "",
-          value: tab.props.value
-        ) {
-          // The tab's own body does not run here, so publish its zero content origin on its content.
-          Self.tabContent(for: tab.props.children ?? [])
-            .publishZeroContentOrigin(tab.props.shadowNodeProxy)
+        let label = tab.props.label ?? ""
+        // The tab's own body does not run here, so publish its zero content origin on its content.
+        let item = if let assetName = tab.props.assetName {
+          SwiftUI.Tab(label, image: assetName, value: tab.props.value) {
+            Self.tabContent(for: tab.props.children ?? [])
+              .publishZeroContentOrigin(tab.props.shadowNodeProxy)
+          }
+        } else {
+          SwiftUI.Tab(label, systemImage: tab.props.systemImage ?? "", value: tab.props.value) {
+            Self.tabContent(for: tab.props.children ?? [])
+              .publishZeroContentOrigin(tab.props.shadowNodeProxy)
+          }
         }
+
+        item
 #if !os(tvOS)
-        .badge(Self.badgeText(from: tab.props.modifiers))
+          .badge(Self.badgeText(from: tab.props.modifiers))
 #endif
       }
     }

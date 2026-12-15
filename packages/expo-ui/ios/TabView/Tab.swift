@@ -7,6 +7,7 @@ internal final class TabProps: UIBaseViewProps {
   @Field var value: String
   @Field var label: String?
   @Field var systemImage: String?
+  @Field var assetName: String?
 }
 
 // Marker view whose props are read by the enclosing TabView to build
@@ -22,7 +23,13 @@ internal struct Tab: ExpoSwiftUI.View {
   var body: some View {
     Children()
       .tabItem {
-        if let label = props.label, let systemImage = props.systemImage {
+        if let assetName = props.assetName {
+          if let label = props.label {
+            Label(label, image: assetName)
+          } else {
+            Image(assetName)
+          }
+        } else if let label = props.label, let systemImage = props.systemImage {
           Label(label, systemImage: systemImage)
         } else if let label = props.label {
           Text(label)
