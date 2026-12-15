@@ -1,6 +1,7 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
 import ExpoModulesCore
+import UIKit
 
 internal final class PermissionsModuleNotFoundException: Exception {
   override var reason: String {
@@ -26,9 +27,10 @@ internal final class MissingMicrophonePermissionException: Exception {
   }
 }
 
-internal final class CameraUnavailableException: Exception {
+internal final class SourceTypeUnavailableException: GenericException<UIImagePickerController.SourceType> {
   override var reason: String {
-    "The camera is not available on this device. A simulator can have no camera, and a device restriction can disable the camera"
+    let source = param == .camera ? "camera" : "photo library"
+    return "The \(source) is not available on this device. A simulator or a device restriction can make it unavailable"
   }
 }
 

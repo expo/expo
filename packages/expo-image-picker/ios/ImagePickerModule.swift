@@ -101,6 +101,11 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
   private func launchLegacyImagePicker(sourceType: UIImagePickerController.SourceType, pickingContext: PickingContext) {
     let options = pickingContext.options
 
+    // Setting a source type that is not available throws an Objective-C exception.
+    guard UIImagePickerController.isSourceTypeAvailable(sourceType) else {
+      return pickingContext.promise.reject(SourceTypeUnavailableException(sourceType))
+    }
+
     let picker = UIImagePickerController()
 
     // Only the camera flow's edit screen needs this workaround. The library
@@ -111,10 +116,6 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
     }
 
     if sourceType == .camera {
-      // Setting `.camera` as the source type throws an Objective-C exception when the camera is not available.
-      guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
-        return pickingContext.promise.reject(CameraUnavailableException())
-      }
       picker.sourceType = .camera
       picker.cameraDevice = options.cameraType == .front ? .front : .rear
     }
