@@ -424,13 +424,13 @@ open class ExpoNotificationBuilder(
           Log.e("expo-notifications", "Could not decode the notification image at $uri.")
           return null
         }
-        val scale = min(bounds.outWidth, bounds.outHeight) / LARGE_ICON_MIN_SIZE
+        val shortEdge = min(bounds.outWidth, bounds.outHeight)
         val longEdge = max(bounds.outWidth, bounds.outHeight)
+        val shortEdgeSample = Integer.highestOneBit(shortEdge / LARGE_ICON_MIN_SIZE)
+        // Round up to a power of two without doubling the sample at an exact boundary.
+        val longEdgeSample = Integer.highestOneBit((longEdge - 1) / LARGE_ICON_MAX_SIZE) * 2
         val options = BitmapFactory.Options().apply {
-          inSampleSize = Integer.highestOneBit(max(scale, 1))
-          while (longEdge > LARGE_ICON_MAX_SIZE.toLong() * inSampleSize) {
-            inSampleSize *= 2
-          }
+          inSampleSize = maxOf(1, shortEdgeSample, longEdgeSample)
         }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
       } catch (e: Exception) {
