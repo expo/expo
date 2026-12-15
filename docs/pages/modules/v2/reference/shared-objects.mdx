@@ -1,0 +1,184 @@
+---
+title: 'Expo Modules API 2.0: Shared objects'
+sidebar_title: Shared objects
+description: Learn how to share native objects with JavaScript as class instances with Expo Modules API 2.0.
+---
+
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
+
+A shared object is a native object that JavaScript uses as an instance of a JavaScript class.
+
+## Declare a shared object
+
+<LanguageSupport feature="shared-objects" />
+
+A shared object is a subclass of `SharedObject`, directly or not, for example a subclass of `SharedRef<T>`. Add `@ExpoSharedObject` to the class in Kotlin, or `@SharedObject` in Swift, and add `@JS` to the members that JavaScript can use. A module exports the class in the `classes` argument of `@ExpoModule`:
+
+<CodeBlocksTable tabs={['Cache.kt', 'Cache.swift']}>
+
+```kotlin
+@ExpoSharedObject
+class Cache @JS constructor(name: String) : SharedObject() {
+  private val values = mutableMapOf<String, String>()
+
+  @JS
+  fun get(key: String): String? = values[key]
+}
+
+@ExpoModule("MyModule", classes = [Cache::class])
+class MyModule : Module()
+```
+
+```swift
+@SharedObject
+public final class Cache: SharedObject {
+  private var values: [String: String] = [:]
+
+  @JS
+  init(name: String) {
+    // ...
+  }
+
+  @JS
+  func get(_ key: String) -> String? {
+    values[key]
+  }
+}
+
+@ExpoModule("MyModule", classes: [Cache.self])
+public final class MyModule: Module {
+  // ...
+}
+```
+
+</CodeBlocksTable>
+
+In Swift, make the class `public`, the same as a [module class](/modules/v2/reference/modules/#declare-a-module). A Swift class without a superclass is a build error, and the macro shows a fix that adds `: SharedObject`.
+
+The JavaScript class is a property of the module object. Its name is the name of the native class. To use another name, pass it to the annotation or the macro, for example `@ExpoSharedObject("NativeCache")` or `@SharedObject("NativeCache")`.
+
+```ts
+const MyModule = requireNativeModule('MyModule');
+
+const cache = new MyModule.Cache('images');
+cache.get('logo');
+```
+
+A shared object can be an argument or a result of a `@JS` function, so JavaScript can pass it back to native code.
+
+## Constructor
+
+A `@JS constructor` in Kotlin or a `@JS init` in Swift is the constructor of the JavaScript class. A class can have one constructor for JavaScript.
+
+In Kotlin, when no constructor has `@JS`, the only public constructor of the class is the constructor for JavaScript. A class in the `classes` argument must have a constructor for JavaScript. In Swift, a class without a `@JS init` can't be created from JavaScript, but native functions can still return its instances.
+
+In Swift, a `@JS init` can throw, and then `new` throws the error in JavaScript. JavaScript can leave out the trailing arguments whose parameters have a default value or an optional type. A failable initializer (`init?`) and an `async` initializer are build errors. To create an object asynchronously, use a `static` `async` function. For more information, see [Static members](#static-members).
+
+## Subclasses
+
+In Swift, the JavaScript class of a `@SharedObject` class extends the JavaScript class of its nearest superclass with `@SharedObject`. So, an instance is `instanceof` each class in the chain, and the subclass inherits the `@JS` members of its superclass. A member of the subclass hides an inherited member with the same JavaScript name.
+
+JavaScript always gets the class of the native type of the object. For example, when a function declares a superclass as its result type and returns an instance of a subclass, JavaScript gets an instance of the subclass.
+
+JavaScript can't create a subclass with the `@JS init` of its superclass. So, give each subclass that JavaScript creates its own `@JS init`.
+
+## Release
+
+When JavaScript no longer uses a shared object, or calls its `release()` method, the native object is released. To free native resources at that time, override `sharedObjectDidRelease()`. In Swift, `sharedObjectWillRelease()` is also called, before the object is removed.
+
+<CodeBlocksTable tabs={['Database.kt', 'Database.swift']}>
+
+```kotlin
+override fun sharedObjectDidRelease() {
+  super.sharedObjectDidRelease()
+  connection.close()
+}
+```
+
+```swift
+override public func sharedObjectDidRelease() {
+  connection.close()
+}
+```
+
+</CodeBlocksTable>
+
+## Static members
+
+<LanguageSupport feature="shared-object-static-members" />
+
+In Swift, `@JS` on a `static` or `class` member binds it to the JavaScript class, not to its instances:
+
+```swift
+@SharedObject
+public final class EncryptionKey: SharedObject {
+  @JS
+  static func generate(size: KeySize?) async -> EncryptionKey {
+    // ...
+  }
+}
+```
+
+```ts
+const key = await MyModule.EncryptionKey.generate(256);
+```
+
+Static members and instance members bind to different JavaScript objects, so they can have the same name.
+
+## Main actor
+
+In Swift, a `@JS` function of a shared object can run on the main actor. Add `@MainActor` to the function:
+
+```swift
+@SharedObject
+public final class Player: SharedObject {
+  @JS
+  @MainActor
+  func play() {
+    // Runs on the main thread.
+  }
+}
+```
+
+A `@MainActor` function returns a promise in JavaScript, also when it's synchronous. Its arguments convert on the JavaScript thread, the function runs on the main thread, and its result converts on the JavaScript thread. So, the argument and result types must be `Sendable`, and a closure argument must be `@Sendable`.
+
+You can also add `@MainActor` to the class. Then each of its `@JS` functions runs on the main actor, and its `@JS` properties stay synchronous on the JavaScript thread. Its `@JS init` must be `nonisolated`, because JavaScript creates the object synchronously.
+
+A `@MainActor` property, a `@MainActor` initializer, and `.withAsync` on a `@MainActor` function are build errors. A `@MainActor` function also can't take the JavaScript runtime or a JavaScript value.
+
+## JavaScript classes without a shared object
+
+<LanguageSupport feature="js-classes" />
+
+In Swift, `@JSClass` gives a class a JavaScript class, but doesn't make it a shared object. The class doesn't need a superclass, and its instances have no events. A module exports it in the `classes` argument of `@ExpoModule`, the same as a shared object:
+
+```swift
+@JSClass
+public final class Point {
+  let x: Double
+  let y: Double
+
+  @JS
+  init(x: Double, y: Double) {
+    self.x = x
+    self.y = y
+  }
+
+  @JS
+  func distance(to other: Point) -> Double {
+    ((x - other.x) * (x - other.x) + (y - other.y) * (y - other.y)).squareRoot()
+  }
+}
+
+@ExpoModule("MyModule", classes: [Point.self])
+public final class MyModule: Module {
+  // ...
+}
+```
+
+JavaScript gets an instance only from the constructor. A `@JS` function can take an instance as an argument, but native code can't return an instance to JavaScript, so a `@JS` member that returns the class is a build error. The JavaScript class of a subclass of another `@JSClass` class extends the JavaScript class of its superclass. A subclass of `SharedObject` can't have `@JSClass`. Use `@SharedObject` for it.
+
+## Thread safety
+
+Native code can use a shared object from more than one thread, so keep state that more than one thread uses behind a lock or an actor. In Swift, `@SharedObject` and `@JSClass` add an `@unchecked Sendable` conformance, the same as `@ExpoModule`. For the details, see [Thread safety of modules and shared objects in Swift](/modules/v2/reference/concurrency/#thread-safety-of-modules-and-shared-objects-in-swift).

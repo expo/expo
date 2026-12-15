@@ -26,6 +26,7 @@ export const modulesV2Features: ModulesV2Feature[] = [
   },
   { id: 'properties', name: 'Properties', swift: 'supported', kotlin: 'supported' },
   { id: 'constants', name: 'Constants', swift: 'supported', kotlin: 'supported' },
+  { id: 'symbol-keys', name: 'Symbol keys', swift: 'supported', kotlin: 'not-supported' },
   {
     id: 'concurrent-functions',
     name: 'Functions that run off the JavaScript thread',
@@ -45,6 +46,12 @@ export const modulesV2Features: ModulesV2Feature[] = [
     swift: 'supported',
     kotlin: 'not-supported',
   },
+  {
+    id: 'app-lifecycle-hooks',
+    name: 'App lifecycle hooks',
+    swift: 'supported',
+    kotlin: 'not-supported',
+  },
   { id: 'shared-objects', name: 'Shared objects', swift: 'supported', kotlin: 'supported' },
   {
     id: 'shared-object-static-members',
@@ -52,9 +59,24 @@ export const modulesV2Features: ModulesV2Feature[] = [
     swift: 'supported',
     kotlin: 'not-supported',
   },
+  {
+    id: 'js-classes',
+    name: 'JavaScript classes without a shared object',
+    swift: 'supported',
+    kotlin: 'not-supported',
+  },
   { id: 'records', name: 'Records', swift: 'supported', kotlin: 'supported' },
   { id: 'enums', name: 'Enums', swift: 'supported', kotlin: 'supported' },
   { id: 'unions', name: 'Unions', swift: 'supported', kotlin: 'supported' },
+  { id: 'byte-arrays', name: 'Byte arrays', swift: 'supported', kotlin: 'supported' },
+  {
+    id: 'array-buffers',
+    name: 'Array buffers',
+    swift: 'supported',
+    kotlin: 'not-supported',
+    note: 'in Kotlin, use a byte array',
+  },
+  { id: 'typed-arrays', name: 'Typed arrays', swift: 'supported', kotlin: 'supported' },
   {
     id: 'tuples',
     name: 'Tuples',
@@ -84,4 +106,12 @@ const STATUS_LABELS: Record<LanguageStatus, string> = {
 /** Returns the label of a language status, for example "Not supported yet". */
 export function getLanguageStatusLabel(status: LanguageStatus): string {
   return STATUS_LABELS[status];
+}
+
+export function getModulesV2Feature(id: string): ModulesV2Feature {
+  const feature = modulesV2Features.find(feature => feature.id === id);
+  if (!feature) {
+    throw new Error(`Unknown Expo Modules API 2.0 feature: "${id}"`);
+  }
+  return feature;
 }
