@@ -240,3 +240,41 @@ describe('validateSchemeCollision', () => {
     expect(() => (iosUtils as any).validateSchemeCollision(config)).not.toThrow();
   });
 });
+
+describe('copyXCFrameworks', () => {
+  it('keeps the relative symlinks of a versioned framework bundle', async () => {
+    const frameworkDir = path.join(
+      tmpDir,
+      'ios/Pods/React-Core-prebuilt/React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework'
+    );
+    fs.mkdirSync(path.join(frameworkDir, 'Versions/A'), { recursive: true });
+    fs.writeFileSync(path.join(frameworkDir, 'Versions/A/React'), '');
+    fs.symlinkSync('A', path.join(frameworkDir, 'Versions/Current'));
+    fs.symlinkSync('Versions/Current/React', path.join(frameworkDir, 'React'));
+    fs.mkdirSync(
+      path.join(
+        tmpDir,
+        'ios/Pods/hermes-engine/destroot/Library/Frameworks/universal/hermesvm.xcframework'
+      ),
+      { recursive: true }
+    );
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const dest = path.join(tmpDir, 'artifacts');
+    const cwd = process.cwd();
+    process.chdir(tmpDir);
+
+    try {
+      await iosUtils.copyXCFrameworks(makeConfig(), dest);
+    } finally {
+      process.chdir(cwd);
+    }
+
+    const copied = path.join(
+      dest,
+      'React.xcframework/ios-arm64_x86_64-maccatalyst/React.framework'
+    );
+    expect(fs.readlinkSync(path.join(copied, 'React'))).toBe('Versions/Current/React');
+    expect(fs.readlinkSync(path.join(copied, 'Versions/Current'))).toBe('A');
+  });
+});
