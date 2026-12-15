@@ -220,7 +220,15 @@ class StartupProcedure(
     this.procedureContext = procedureContext
     procedureContext.processStateEvent(UpdatesStateEvent.StartStartup())
     if (!updatesConfiguration.hasUpdatesOverride) {
-      BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database)
+      // A disk that can't grow SQLite's WAL file throws here (SQLITE_IOERR_SHMSIZE). Skipping
+      // the check only skips a stale-cache clear; failing would crash every cold start.
+      try {
+        BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        logger.error("Could not verify build data", e, UpdatesErrorCode.Unknown)
+      }
     }
     initializeErrorRecovery()
     loaderTask.start()
