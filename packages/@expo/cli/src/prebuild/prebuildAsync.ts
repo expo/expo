@@ -94,7 +94,7 @@ export async function prebuildAsync(
   const validPlatforms = ensureValidPlatforms(options.platforms);
   if (options.clean && validPlatforms.includes('ios')) {
     // `--clean` deletes the Swift Package Manager marker, so stop before any native folder is deleted.
-    assertCanSetUpSwiftPM(projectRoot, initialExp);
+    assertCanSetUpSwiftPM(projectRoot, initialExp, { install: !!options.install });
   }
   if (options.clean) {
     // Only run the destructive-path guards when there are native folders to delete, so a
@@ -122,7 +122,11 @@ export async function prebuildAsync(
   // Assert if no platforms are left over after filtering.
   assertPlatforms(options.platforms);
 
-  const useSwiftPM = options.platforms.includes('ios') && shouldUseSwiftPM(projectRoot, initialExp);
+  const useSwiftPM =
+    options.platforms.includes('ios') &&
+    shouldUseSwiftPM(projectRoot, initialExp, {
+      install: !!options.install,
+    });
   // Runs after `--clean`, which already removed the ios directory.
   if (useSwiftPM) {
     assertNoCocoaPodsProject(projectRoot);

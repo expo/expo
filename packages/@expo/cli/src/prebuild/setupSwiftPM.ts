@@ -47,7 +47,11 @@ const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
  * not opt into CocoaPods, the iOS project does not use Swift Package Manager yet, and the project's
  * React Native cannot set it up.
  */
-export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean {
+export function shouldUseSwiftPM(
+  projectRoot: string,
+  exp: ExpoConfig,
+  { install }: { install: boolean }
+): boolean {
   // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema.
   const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
     exp.experiments;
@@ -63,23 +67,36 @@ export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean 
     return false;
   }
   if (!IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)) {
-    assertCanSetUpSwiftPM(projectRoot, exp);
+    assertCanSetUpSwiftPM(projectRoot, exp, { install });
   }
   return true;
 }
 
 /**
  * Throws when the app config does not opt into CocoaPods and the installed React Native cannot set
- * up Swift Package Manager. Ignores the marker, so it can run before `--clean` deletes it. When
- * react-native cannot be resolved, `setupSwiftPMAsync` decides, because with `--no-install` the
+ * up Swift Package Manager. Ignores the marker, so it can run before `--clean` deletes it. With
+ * `--no-install`, a react-native that cannot be resolved is left to `setupSwiftPMAsync`, because the
  * packages may not be installed yet.
  */
-export function assertCanSetUpSwiftPM(projectRoot: string, exp: ExpoConfig): void {
+export function assertCanSetUpSwiftPM(
+  projectRoot: string,
+  exp: ExpoConfig,
+  { install }: { install: boolean }
+): void {
   if (!IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp)) {
     return;
   }
   const reactNativeDir = resolveReactNativeDir(projectRoot);
-  if (reactNativeDir && !resolveSetupAppleSpmScript(reactNativeDir)) {
+  if (!reactNativeDir) {
+    if (install) {
+      throw new CommandError(
+        'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
+        'Prebuild stopped because it could not set up Swift Package Manager for iOS: react-native is not installed. Install dependencies (for example, `npm install`), then run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'
+      );
+    }
+    return;
+  }
+  if (!resolveSetupAppleSpmScript(reactNativeDir)) {
     throw new CommandError(
       'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
       'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'

@@ -150,6 +150,22 @@ describe('Swift Package Manager', () => {
       expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: false });
     });
 
+    it(`stops before --clean and asks to install dependencies when react-native cannot be resolved`, async () => {
+      createRequire.mockReturnValue({
+        resolve: (id: string) => {
+          throw new Error(`Cannot find module '${id}'`);
+        },
+      } as unknown as NodeJS.Require);
+
+      const result = prebuildAsync(projectRoot, { platforms: ['ios'], install: true, clean: true });
+
+      await expect(result).rejects.toMatchObject({ code: 'SWIFTPM_UNSUPPORTED_REACT_NATIVE' });
+      await expect(result).rejects.toThrow(/react-native is not installed/);
+      await expect(result).rejects.not.toThrow(/Upgrade react-native/);
+      expect(clearNativeFolder).not.toHaveBeenCalled();
+      expect(setupSwiftPMAsync).not.toHaveBeenCalled();
+    });
+
     it(`keeps using Swift Package Manager when the project has the marker`, async () => {
       vol.writeFileSync(marker, '{}');
 
