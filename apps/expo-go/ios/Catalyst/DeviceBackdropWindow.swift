@@ -103,7 +103,12 @@ private final class DeviceBackdropViewController: UIViewController {
 private extension DeviceBackdropWindow.Pane {
   func makeViewController() -> UIViewController {
     switch self {
-    case .toolbar: return UIHostingController(rootView: MacToolbarBackground())
+    case .toolbar:
+      let viewController = UIHostingController(rootView: MacToolbarBackground())
+      // The whole pane is under the title bar, so its safe area stays empty when the title bar changes
+      // its height, and the content does not follow that height. Without a safe area, it fills the pane.
+      viewController.safeAreaRegions = []
+      return viewController
     case .navigator: return UIHostingController(rootView: MacNavigator())
     case .inspector: return UIHostingController(rootView: MacInspector())
     case .drawer: return UIHostingController(rootView: DevServerLogPanel(controller: .shared))

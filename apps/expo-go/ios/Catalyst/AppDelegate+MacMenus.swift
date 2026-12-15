@@ -34,18 +34,21 @@ extension AppDelegate {
       fallthrough
     case #selector(goHome(_:)), #selector(reloadProject(_:)):
       command.attributes = window.isProjectInFront ? [] : .disabled
+    // Device Only hides the panes, so the titles do not offer to hide them.
     case #selector(toggleNavigatorPane(_:)):
-      command.title = window.showsNavigator ? "Hide Navigator" : "Show Navigator"
+      command.title = window.showsNavigator && !window.isDeviceOnly ? "Hide Navigator" : "Show Navigator"
       command.attributes = window.isDeviceOnly ? .disabled : []
     case #selector(toggleInspectorPane(_:)):
-      command.title = window.showsInspector ? "Hide Inspector" : "Show Inspector"
+      command.title = window.showsInspector && !window.isDeviceOnly ? "Hide Inspector" : "Show Inspector"
       command.attributes = window.isDeviceOnly ? .disabled : []
     case #selector(selectZoomMode(_:)):
       let zoomMode = zoomMode(of: command)
       // The Free size has no zoom, and Device Only always shows the device at its size.
       let hasZoom = window.isProjectInFront && window.devicePreset != nil && !window.isDeviceOnly
       command.attributes = hasZoom && (zoomMode == .fit || window.canShowActualSize) ? [] : .disabled
-      command.state = zoomMode == window.effectiveZoomMode ? .on : .off
+      // In Device Only, the check stays at the zoom chosen for the full window.
+      let shownZoomMode = window.isDeviceOnly ? window.zoomMode : window.effectiveZoomMode
+      command.state = zoomMode == shownZoomMode ? .on : .off
     case #selector(toggleDeviceOnly(_:)):
       command.attributes = window.isDeviceOnly || window.canShowDeviceOnly ? [] : .disabled
       command.state = window.isDeviceOnly ? .on : .off

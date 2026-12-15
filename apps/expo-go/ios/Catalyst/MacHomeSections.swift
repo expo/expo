@@ -17,6 +17,7 @@ struct MacHomeSections: View {
             section(tab)
               // The toolbar of the Mac window has the title of the section and the "+" menu.
               .navigationBarHidden(true)
+              .modifier(TopScrollEdgeEffectHidden())
           }
           .navigationViewStyle(.stack)
           .opacity(tab == window.homeTab ? 1 : 0)
@@ -42,6 +43,23 @@ struct MacHomeSections: View {
     // Settings is a tab of the inspector.
     case .settings: EmptyView()
     }
+  }
+}
+
+/// Hides the effect that the system draws at the top of a scroll view under a bar. The preview is
+/// below the title bar, and the system still fades the first lines of a section as if the title bar
+/// covered them.
+private struct TopScrollEdgeEffectHidden: ViewModifier {
+  func body(content: Content) -> some View {
+#if compiler(>=6.2)
+    if #available(iOS 26.0, *) {
+      content.scrollEdgeEffectHidden(true, for: .top)
+    } else {
+      content
+    }
+#else
+    content
+#endif
   }
 }
 #endif

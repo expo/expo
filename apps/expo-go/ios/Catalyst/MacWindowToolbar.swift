@@ -415,7 +415,6 @@ struct MacToolbarBackground: View {
     .overlay(alignment: .bottom) {
       Divider()
     }
-    .ignoresSafeArea()
   }
 }
 #endif
