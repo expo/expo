@@ -1,4 +1,5 @@
 const { channel } = require('node:diagnostics_channel');
+const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const { isMainThread, parentPort, workerData, Worker } = require('node:worker_threads');
@@ -39,6 +40,26 @@ function installDiagnostics() {
 
   global.__expoCiDiagnostic = record;
   channel('expo:ci-diagnostic').subscribe(record);
+  const emit = EventEmitter.prototype.emit;
+  EventEmitter.prototype.emit = function diagnosticEmit(name, ...args) {
+    const change = args[0];
+    if (
+      name === 'change' &&
+      typeof change?.rootDir === 'string' &&
+      typeof change.changes?.addedFiles?.[Symbol.iterator] === 'function' &&
+      typeof change.changes.modifiedFiles?.[Symbol.iterator] === 'function' &&
+      typeof change.changes.removedFiles?.[Symbol.iterator] === 'function'
+    ) {
+      record({
+        phase: 'files:change',
+        rootDir: change.rootDir,
+        added: Array.from(change.changes.addedFiles, ([filename]) => filename),
+        modified: Array.from(change.changes.modifiedFiles, ([filename]) => filename),
+        removed: Array.from(change.changes.removedFiles, ([filename]) => filename),
+      });
+    }
+    return Reflect.apply(emit, this, [name, ...args]);
+  };
   worker.on('error', (error) => record({ phase: 'probe:error', error: error.stack }));
   worker.on('message', (event) => {
     if (event.phase === 'probe:quiet') {
