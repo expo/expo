@@ -1,51 +1,40 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 package versioned.host.exp.exponent.modules.internal
 
-import com.facebook.react.bridge.*
-import com.reactnativecommunity.asyncstorage.AsyncStorageModule
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReadableArray
 import host.exp.exponent.kernel.KernelProvider
+import org.asyncstorage.AsyncStorageModule
+import org.asyncstorage.NativeAsyncStorageSpec
 
 class ExponentUnsignedAsyncStorageModule(reactContext: ReactApplicationContext) :
-  ReactContextBaseJavaModule(reactContext) {
-  override fun getName(): String {
-    return AsyncStorageModule.NAME
-  }
+  NativeAsyncStorageSpec(reactContext) {
+  override fun getName() = AsyncStorageModule.NAME
 
-  override fun canOverrideExistingModule(): Boolean {
-    return true
-  }
+  override fun canOverrideExistingModule() = true
 
-  @ReactMethod
-  fun multiGet(keys: ReadableArray?, callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  private fun fail() = KernelProvider.instance.handleError("Can't use AsyncStorage in unsigned Experience.")
 
-  @ReactMethod
-  fun multiSet(keyValueArray: ReadableArray?, callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  override fun getValues(db: String, keys: ReadableArray, promise: Promise) = fail()
 
-  @ReactMethod
-  fun multiRemove(keys: ReadableArray?, callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  override fun setValues(db: String, values: ReadableArray, promise: Promise) = fail()
 
-  @ReactMethod
-  fun multiMerge(keyValueArray: ReadableArray?, callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  override fun removeValues(db: String, keys: ReadableArray, promise: Promise) = fail()
 
-  @ReactMethod
-  fun clear(callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  override fun getKeys(db: String, promise: Promise) = fail()
 
-  @ReactMethod
-  fun getAllKeys(callback: Callback?) {
-    KernelProvider.instance.handleError(ERROR_MESSAGE)
-  }
+  override fun clearStorage(db: String, promise: Promise) = fail()
 
-  companion object {
-    private const val ERROR_MESSAGE = "Can't use AsyncStorage in unsigned Experience."
-  }
+  override fun legacy_multiGet(keys: ReadableArray, promise: Promise) = fail()
+
+  override fun legacy_multiSet(kvPairs: ReadableArray, promise: Promise) = fail()
+
+  override fun legacy_multiRemove(keys: ReadableArray, promise: Promise) = fail()
+
+  override fun legacy_multiMerge(kvPairs: ReadableArray, promise: Promise) = fail()
+
+  override fun legacy_getAllKeys(promise: Promise) = fail()
+
+  override fun legacy_clear(promise: Promise) = fail()
 }
