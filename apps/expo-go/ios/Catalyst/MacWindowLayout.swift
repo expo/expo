@@ -196,6 +196,46 @@ struct MacWindowLayout: Equatable {
     return (leadingMacWidth + projectControlsMacWidth + trailingMacWidth) / interfaceScale
   }
 
+  /// A change of the items of a toolbar, by their identifiers.
+  enum ToolbarChange<Identifier: Hashable>: Equatable {
+    case insert(Identifier, at: Int)
+    case remove(at: Int)
+  }
+
+  /// The changes that turn the items that a toolbar shows, `shownIdentifiers`, into `neededIdentifiers`
+  /// by inserting and removing `gaps` only. None while the other items differ: the toolbar is then on
+  /// its way to other items.
+  static func toolbarGapChanges<Identifier: Hashable>(
+    from shownIdentifiers: [Identifier],
+    to neededIdentifiers: [Identifier],
+    gaps: Set<Identifier>
+  ) -> [ToolbarChange<Identifier>] {
+    let isItem = { (identifier: Identifier) in !gaps.contains(identifier) }
+    guard shownIdentifiers.filter(isItem) == neededIdentifiers.filter(isItem) else {
+      return []
+    }
+    var shownIdentifiers = shownIdentifiers
+    var changes: [ToolbarChange<Identifier>] = []
+    var position = 0
+    for identifier in neededIdentifiers {
+      while position < shownIdentifiers.count && shownIdentifiers[position] != identifier
+        && gaps.contains(shownIdentifiers[position]) {
+        changes.append(.remove(at: position))
+        shownIdentifiers.remove(at: position)
+      }
+      if position == shownIdentifiers.count || shownIdentifiers[position] != identifier {
+        changes.append(.insert(identifier, at: position))
+        shownIdentifiers.insert(identifier, at: position)
+      }
+      position += 1
+    }
+    while position < shownIdentifiers.count {
+      changes.append(.remove(at: position))
+      shownIdentifiers.remove(at: position)
+    }
+    return changes
+  }
+
   /// The width of the gap that keeps the controls of a project out of the head of a side pane: the
   /// part of the pane beside the controls that the title bar shows at that edge. In whole Mac points,
   /// which the title bar measures its items in, as it does `controlsMacWidth`.

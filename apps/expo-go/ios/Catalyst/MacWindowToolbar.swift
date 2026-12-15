@@ -73,7 +73,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       scheduleChange()
       return
     }
-    if toolbar?.items.map(\.itemIdentifier) != identifiers.filter(shows) {
+    if !gapChanges.isEmpty {
       scheduleChange()
     }
     items.values.forEach(refresh)
@@ -162,22 +162,23 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     guard let toolbar else {
       return
     }
-    var shownIdentifiers = toolbar.items.map(\.itemIdentifier)
-    var position = 0
-    for identifier in identifiers {
-      let isShown = position < shownIdentifiers.count && shownIdentifiers[position] == identifier
-      if shows(identifier) && !isShown {
+    for change in gapChanges {
+      switch change {
+      case let .insert(identifier, position):
         toolbar.insertItem(withItemIdentifier: identifier, at: position)
-        shownIdentifiers.insert(identifier, at: position)
-      } else if !shows(identifier) && isShown {
+      case let .remove(position):
+        items[toolbar.items[position].itemIdentifier] = nil
         toolbar.removeItem(at: position)
-        shownIdentifiers.remove(at: position)
-        items[identifier] = nil
-      }
-      if shows(identifier) {
-        position += 1
       }
     }
+  }
+
+  private var gapChanges: [MacWindowLayout.ToolbarChange<NSToolbarItem.Identifier>] {
+    return MacWindowLayout.toolbarGapChanges(
+      from: toolbar?.items.map(\.itemIdentifier) ?? [],
+      to: identifiers.filter(shows),
+      gaps: [.navigatorGap, .inspectorGap]
+    )
   }
 
   /// Replaces the toolbar, or shows the gaps of the open panes, after the current event. A click on

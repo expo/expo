@@ -489,4 +489,18 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertNil(MacWindowLayout.sdkTitle(nil))
     XCTAssertNil(MacWindowLayout.sdkTitle(""))
   }
+
+  // MARK: - Toolbar
+
+  func testToolbarGapChangesLeaveAToolbarOnItsWayToOtherItems() {
+    let gaps: Set = ["navigatorGap", "inspectorGap"]
+    let project = ["navigatorGap", "navigator", "add", "flexibleSpace", "reload", "flexibleSpace", "inspectorGap", "tabs"]
+    // AppKit has not added the items of a new toolbar yet.
+    XCTAssertEqual(MacWindowLayout.toolbarGapChanges(from: [], to: project, gaps: gaps), [])
+    // The toolbar of Home, before the toolbar of a project replaces it.
+    XCTAssertEqual(
+      MacWindowLayout.toolbarGapChanges(from: ["navigator", "add", "flexibleSpace", "homeTabs"], to: project, gaps: gaps),
+      []
+    )
+  }
 }
