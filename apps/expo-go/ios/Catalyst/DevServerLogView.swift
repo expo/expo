@@ -137,6 +137,8 @@ struct DevServerLogPanel: View {
       .tint(.primary)
       .controlSize(.small)
       .font(.macBody)
+      // In a narrow bar, the name and the state get shorter before a button does.
+      .layoutPriority(1)
     }
     .padding(.horizontal, 12)
   }

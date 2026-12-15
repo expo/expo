@@ -7,7 +7,8 @@ import UIKit
 /// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
 /// traffic lights, and the tabs of the inspector are in the top right corner. A project in front adds
 /// its controls between them, in groups: Reload, the Device Size menu, the zoom, and Device Only.
-/// Each control shows an icon, and its tooltip gives its value.
+/// Each control shows an icon, and its tooltip gives its value. An empty item fills the head of each
+/// open pane, so that the controls of the project stay between the panes.
 /// Device Only has a short title bar with the title and three controls, so that they fit in the
 /// width of a phone.
 ///
@@ -33,6 +34,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     static let deviceOnlyControlsWidth: CGFloat = 170
     static let titleMargin: CGFloat = 20
     static let minimumTitleWidth: CGFloat = 60
+    /// What the leading controls and the three tabs of the inspector take beside a gap, in Mac
+    /// points. Measured on macOS 27.2, not estimated: the gap is the rest of the head of a pane.
+    static let leadingControlsMacWidth: CGFloat = 177
+    static let inspectorTabsMacWidth: CGFloat = 131
   }
 
   private unowned let window: MacWindowController
@@ -79,8 +84,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       minX = max(toolbarFrame.minX + Metrics.titleMargin, leadingControlsMaxX)
       maxX = min(toolbarFrame.maxX, trailingControlsMinX)
       if window.isProjectInFront {
-        // Flexible spaces centre the controls of the project between the controls at the two edges.
-        maxX = min(maxX, (leadingControlsMaxX + trailingControlsMinX - Metrics.projectControlsWidth) / 2)
+        // Flexible spaces centre the controls of the project in the room that the open panes and
+        // the controls at the two edges leave.
+        let controlsMinX = max(toolbarFrame.minX, leadingControlsMaxX)
+        maxX = min(maxX, (controlsMinX + maxX - Metrics.projectControlsWidth) / 2)
       }
     }
     let width = maxX - Metrics.titleMargin - minX
@@ -90,14 +97,33 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     return TitleSpan(minX: minX - toolbarFrame.minX, width: width)
   }
 
+  /// The least width of the scene of `layout` whose toolbar has room for the controls of a project.
+  /// A narrower window puts the last items of the toolbar into a menu.
+  func minimumSceneWidth(in layout: MacWindowLayout) -> CGFloat {
+    return layout.minimumSceneWidth(
+      projectControlsWidth: Metrics.projectControlsWidth,
+      leadingControlsWidth: Metrics.leadingControlsWidth,
+      trailingControlsWidth: Metrics.inspectorTabsWidth
+    )
+  }
+
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
     guard !window.isDeviceOnly else {
       return [.flexibleSpace, .reload, .deviceSize, .fullWindow]
     }
-    var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add, .flexibleSpace]
+    var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add]
+    // AppKit centres the controls of a project between the items at their two sides. A gap fills
+    // the head of an open pane, so those items end where the pane ends.
+    if window.isProjectInFront && window.showsNavigator {
+      identifiers.append(.navigatorGap)
+    }
+    identifiers.append(.flexibleSpace)
     if window.isProjectInFront {
       // Buttons that follow each other share one capsule, so a space parts the groups.
       identifiers += [.reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly, .flexibleSpace]
+      if window.showsInspector {
+        identifiers.append(.inspectorGap)
+      }
     }
     identifiers.append(window.isProjectInFront ? .inspectorTabs : .homeInspectorTabs)
     return identifiers
@@ -247,9 +273,40 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
         subitem.toolTip = "\(tab.title) Inspector"
       }
       return item
+    case .navigatorGap:
+      return gap(identifier, paneWidth: MacWindowLayout.navigatorWidth, controlsMacWidth: Metrics.leadingControlsMacWidth)
+    case .inspectorGap:
+      return gap(identifier, paneWidth: MacWindowLayout.inspectorWidth, controlsMacWidth: Metrics.inspectorTabsMacWidth)
     default:
       return nil
     }
+  }
+
+  /// An empty item that fills the head of a pane beside the controls that the title bar shows there.
+  private func gap(
+    _ identifier: NSToolbarItem.Identifier,
+    paneWidth: CGFloat,
+    controlsMacWidth: CGFloat
+  ) -> NSToolbarItem {
+    let view = UIView()
+    view.isUserInteractionEnabled = false
+    view.translatesAutoresizingMaskIntoConstraints = false
+    let width = MacWindowLayout.toolbarGapWidth(
+      paneWidth: paneWidth,
+      controlsMacWidth: controlsMacWidth,
+      interfaceScale: window.interfaceScale
+    )
+    // The title bar does not scale the view of an item, so the constraint is in Mac points.
+    NSLayoutConstraint.activate([
+      view.widthAnchor.constraint(equalToConstant: width),
+      view.heightAnchor.constraint(equalToConstant: 1)
+    ])
+    let item = NSUIViewToolbarItem(itemIdentifier: identifier, uiView: view)
+    // With a border, the gap shows as an empty capsule and is wider than its view.
+    item.isBordered = false
+    // The menu of the items that the toolbar has no room for gets no entry for the gap.
+    item.itemMenuFormRepresentation = nil
+    return item
   }
 
   private func button(
@@ -430,6 +487,8 @@ private extension NSToolbarItem.Identifier {
   static let zoom = NSToolbarItem.Identifier("EXZoom")
   static let deviceOnly = NSToolbarItem.Identifier("EXDeviceOnly")
   static let fullWindow = NSToolbarItem.Identifier("EXFullWindow")
+  static let navigatorGap = NSToolbarItem.Identifier("EXNavigatorGap")
+  static let inspectorGap = NSToolbarItem.Identifier("EXInspectorGap")
   static let inspectorTabs = NSToolbarItem.Identifier("EXInspectorTabs")
   /// The tabs of the inspector on Home, which has no Developer tab.
   static let homeInspectorTabs = NSToolbarItem.Identifier("EXHomeInspectorTabs")

@@ -134,7 +134,7 @@ The backdrop window never becomes the key window. React Native puts its alerts a
 - The navigator toggle and the "+" menu stay beside the traffic lights when the navigator is closed. The icons of the inspector tabs stay in the top right corner when the inspector is closed.
 - A click on **Home**, **Learn**, **Diagnostics**, or **Account** with a project in front does the same as **Project** > **Go Home**, and shows that section. The project keeps running behind Home. See [Project and Home](#project-and-home).
 - A click on the folder row opens the project of the folder, the way **Open Folder…** does for the folder that is open already.
-- The minimum window width is the width of the open side panes plus 320 pt. When you open a pane, the window grows as far as it must. The Mac window that UIKit makes for the scene also has a minimum size of its own, which does not follow `UISceneSizeRestrictions.minimumSize`: 375 x 246 Mac points on macOS 27.2. So the window with both panes closed does not get narrower than 375 Mac points, although Expo Go asks for 247.
+- The minimum window width is the width of the open side panes plus 320 pt. With a project in front, the window is also at least as wide as its toolbar: the open side panes plus 400 pt for the controls of the project. A closed pane counts with the width of the controls that the title bar shows at its edge. When you open a pane, the window grows as far as it must. The Mac window that UIKit makes for the scene also has a minimum size of its own, which does not follow `UISceneSizeRestrictions.minimumSize`: 375 x 246 Mac points on macOS 27.2. So the window with both panes closed does not get narrower than 375 Mac points, although Expo Go asks for 247.
 - The window keeps these between launches, in user defaults: whether the navigator and the inspector are open, the tab of the inspector, the height of the expanded drawer, and the zoom. The device size, Device Only, and the expanded state of the drawer start again with each launch.
 
 #### Text of the panes
@@ -164,12 +164,12 @@ A row has an icon in a rounded square, a title, a second line, and a detail at i
 The title bar holds an `NSToolbar` in the unified style, with the system title hidden. The title bar takes every click in its area, so each control in it is a toolbar item, and AppKit places the items. UIKit content shows through the title bar. So the panes reach up into it, and the background of the toolbar draws the title at the start of the space between the panes.
 
 - **Title.** With a project in front, the title has two lines: the project name, and a smaller line with the device size, the SDK, and the state of the project, such as `Phone · SDK 59 · Running`. The state is `Loading`, `Running`, or `Error`. The line leaves out a part that is not known yet. Home has one line with the name of the section.
-- **Controls of a project.** Each control is an icon, and its tooltip gives the text: `Device Size: Phone`, or `Zoom: Fit · 93%`. The icon of the **Device Size** menu follows the size in use. macOS 26 and later draw toolbar buttons that follow each other in one capsule, so a fixed space parts the four groups.
+- **Controls of a project.** Each control is an icon, and its tooltip gives the text: `Device Size: Phone`, or `Zoom: Fit · 93%`. The icon of the **Device Size** menu follows the size in use. macOS 26 and later draw toolbar buttons that follow each other in one capsule, so a fixed space parts the four groups. AppKit centres the controls between the items at their two sides. An empty item fills the head of each open pane beside the controls that the title bar shows there, so the controls of a project are centred between the panes and never cover the head of a pane.
 - **Inspector tabs.** The icons of the tabs are one item at the trailing edge: **Developer** (a wrench), **Settings** (sliders), and **Info**. Home has **Settings** and **Info**. A click on an icon opens the inspector at that tab. A click on the icon of the tab that shows closes the inspector. The icon of the tab that shows is selected.
 
-AppKit does not tell where it places the items. The title uses estimates of their widths to stay clear of them, and it hides when the toolbar has no room for it.
+AppKit does not tell where it places the items. The title uses estimates of their widths to stay clear of them, and it hides when the toolbar has no room for it. The empty items use the widths that the leading controls and the inspector tabs have on macOS 27.2, in Mac points: the title bar does not scale the view of an item.
 
-The set of items follows the state: Home, a project, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
+The set of items follows the state: Home, a project with its open panes, or Device Only. Each set has its own `NSToolbar`, and the controller installs the new toolbar after the current event.
 
 #### Inspector
 

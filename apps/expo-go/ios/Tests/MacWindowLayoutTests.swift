@@ -489,4 +489,28 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertNil(MacWindowLayout.sdkTitle(nil))
     XCTAssertNil(MacWindowLayout.sdkTitle(""))
   }
+
+  // MARK: - Toolbar
+
+  private func minimumSceneWidth(of layout: MacWindowLayout) -> CGFloat {
+    return layout.minimumSceneWidth(projectControlsWidth: 400, leadingControlsWidth: 236, trailingControlsWidth: 190)
+  }
+
+  func testSceneOfAProjectHoldsItsControlsBetweenTheOpenSidePanes() {
+    XCTAssertEqual(minimumSceneWidth(of: layout()), 312 + 400 + 390)
+  }
+
+  func testClosedSidePaneLeavesTheControlsOfItsEdgeBesideTheControlsOfAProject() {
+    XCTAssertEqual(minimumSceneWidth(of: layout(showsInspector: false)), 312 + 400 + 190)
+    XCTAssertEqual(minimumSceneWidth(of: layout(showsNavigator: false)), 236 + 400 + 390)
+    XCTAssertEqual(minimumSceneWidth(of: layout(showsNavigator: false, showsInspector: false)), 236 + 400 + 190)
+  }
+
+  func testToolbarGapIsThePartOfAPaneBesideItsControlsInWholeMacPoints() {
+    XCTAssertEqual(MacWindowLayout.toolbarGapWidth(paneWidth: 312, controlsMacWidth: 177, interfaceScale: 0.77), 64)
+    XCTAssertEqual(MacWindowLayout.toolbarGapWidth(paneWidth: 390, controlsMacWidth: 131, interfaceScale: 0.77), 170)
+    XCTAssertEqual(MacWindowLayout.toolbarGapWidth(paneWidth: 390, controlsMacWidth: 131, interfaceScale: 1), 259)
+    // A pane narrower than its controls has no room for a gap.
+    XCTAssertEqual(MacWindowLayout.toolbarGapWidth(paneWidth: 200, controlsMacWidth: 177, interfaceScale: 0.77), 0)
+  }
 }

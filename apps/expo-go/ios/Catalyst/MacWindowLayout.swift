@@ -175,6 +175,28 @@ struct MacWindowLayout: Equatable {
     return height > sceneBounds.height ? height : nil
   }
 
+  // MARK: - Toolbar
+
+  /// The least width of a scene whose toolbar holds the controls of a project, `projectControlsWidth`
+  /// wide, between the side panes. A closed pane leaves the controls of its edge of the title bar in
+  /// the toolbar, so the controls of a project need their room beside those.
+  func minimumSceneWidth(
+    projectControlsWidth: CGFloat,
+    leadingControlsWidth: CGFloat,
+    trailingControlsWidth: CGFloat
+  ) -> CGFloat {
+    return (showsNavigator ? Self.navigatorWidth : leadingControlsWidth)
+      + projectControlsWidth
+      + (showsInspector ? Self.inspectorWidth : trailingControlsWidth)
+  }
+
+  /// The width of the gap that keeps the controls of a project out of the head of a side pane: the
+  /// part of the pane beside the controls that the title bar shows at that edge. In whole Mac points,
+  /// which the title bar measures its items in, as it does `controlsMacWidth`.
+  static func toolbarGapWidth(paneWidth: CGFloat, controlsMacWidth: CGFloat, interfaceScale: CGFloat) -> CGFloat {
+    return max(0, (paneWidth * interfaceScale - controlsMacWidth).rounded(.up))
+  }
+
   // MARK: - Control bar
 
   /// The control bar that floats below a device.

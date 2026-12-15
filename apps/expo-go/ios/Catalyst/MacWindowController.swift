@@ -622,6 +622,10 @@ final class MacWindowController: NSObject, ObservableObject {
     // Device Only is exactly the device. A small zoom step keeps the least height of every other window.
     if !isDeviceOnly {
       minimumSceneSize.height = max(minimumSceneSize.height, systemMinimumSize.height)
+      // In a narrower window, AppKit moves the last items of the toolbar of a project into a menu.
+      if isProjectInFront {
+        minimumSceneSize.width = max(minimumSceneSize.width, toolbar.minimumSceneWidth(in: layout))
+      }
     }
     var heldSceneSize = minimumSceneSize
     if growsToHoldLogPanel && showsLogPanel && heldScale != nil,
@@ -868,7 +872,7 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// The number of Mac points per iOS point. Mac Catalyst draws the iPad idiom at 77 % of its size.
-  private var interfaceScale: CGFloat {
+  var interfaceScale: CGFloat {
     return window?.traitCollection.userInterfaceIdiom == .mac ? 1 : 0.77
   }
 
