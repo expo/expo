@@ -2,4 +2,4 @@
 "@expo/ui": minor
 ---
 
-[iOS] Added an optional `limitBehavior` argument to `scrollTargetBehavior` for view-aligned scrolling.
+[iOS] Add a `limitBehavior` option to `scrollTargetBehavior` for view-aligned scrolling.

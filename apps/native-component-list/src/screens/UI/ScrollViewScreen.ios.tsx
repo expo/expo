@@ -41,7 +41,7 @@ function HorizontalExample() {
     <Host style={{ height: 120 }}>
       <ScrollView
         axes="horizontal"
-        modifiers={[scrollTargetBehavior('viewAligned', 'alwaysByOne')]}>
+        modifiers={[scrollTargetBehavior('viewAligned', { limitBehavior: 'alwaysByOne' })]}>
         <HStack spacing={8} modifiers={[scrollTargetLayout()]}>
           {Array.from({ length: 20 }, (_, i) => (
             <RoundedRectangle

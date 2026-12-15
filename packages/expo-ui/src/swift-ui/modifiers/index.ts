@@ -928,23 +928,33 @@ export const defaultScrollAnchorForRole = (
   role: 'initialOffset' | 'sizeChanges' | 'alignment'
 ) => createModifier('defaultScrollAnchorForRole', { anchor, role });
 
+export type ViewAlignedScrollOptions = {
+  /**
+   * Limits how far a swipe travels. Defaults to `'automatic'`.
+   * On iOS 17, `'alwaysByOne'` and `'alwaysByFew'` use `'always'`.
+   */
+  limitBehavior?: 'automatic' | 'always' | 'alwaysByFew' | 'alwaysByOne' | 'never';
+};
+
 /**
  * Sets the scroll snapping behavior for scrollable views.
  * Use with `scrollTargetLayout` on the content container.
  * @param behavior - `'paging'` for container-aligned snapping, `'viewAligned'` for view-aligned snapping.
- * @param limitBehavior - Limits how far a swipe travels with `'viewAligned'`. Defaults to `'automatic'`.
- * On iOS 17, `'alwaysByOne'` and `'alwaysByFew'` use `'always'`.
+ * @param options - Options for view-aligned snapping.
  * @platform ios 17.0+
  * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/scrolltargetbehavior(_:)).
  */
-export const scrollTargetBehavior = (
+export function scrollTargetBehavior(
+  behavior: 'viewAligned',
+  options?: ViewAlignedScrollOptions
+): ModifierConfig;
+export function scrollTargetBehavior(behavior: 'paging' | 'viewAligned'): ModifierConfig;
+export function scrollTargetBehavior(
   behavior: 'paging' | 'viewAligned',
-  limitBehavior?: 'automatic' | 'always' | 'alwaysByFew' | 'alwaysByOne' | 'never'
-) =>
-  createModifier(
-    'scrollTargetBehavior',
-    limitBehavior ? { behavior, limitBehavior } : { behavior }
-  );
+  options?: ViewAlignedScrollOptions
+): ModifierConfig {
+  return createModifier('scrollTargetBehavior', { behavior, ...options });
+}
 
 /**
  * Configures a layout container as a scroll target layout for view-aligned snapping.

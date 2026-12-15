@@ -57,7 +57,7 @@ export default function ScrollViewVerticalExample() {
 
 Use `axes="horizontal"` to scroll horizontally. Apply `scrollTargetLayout()` to the stack so the scroll view snaps to individual items.
 
-The optional second argument to `scrollTargetBehavior` controls how SwiftUI chooses the next target. Use `'alwaysByOne'` to limit the target to one neighboring item, or `'never'` to allow longer jumps. On iOS 17, `'alwaysByOne'` and `'alwaysByFew'` fall back to `'always'`.
+For `'viewAligned'` scrolling, set `limitBehavior` in the options object to control how SwiftUI chooses the next target. Use `'alwaysByOne'` to limit the target to one neighboring item, or `'never'` to allow longer jumps. On iOS 17, `'alwaysByOne'` and `'alwaysByFew'` fall back to `'always'`.
 
 <ComponentExample
   title="ScrollViewHorizontalExample.tsx"
@@ -85,7 +85,9 @@ export default function ScrollViewHorizontalExample() {
       <ScrollView
         axes="horizontal"
         modifiers={[
-          scrollTargetBehavior('viewAligned', 'alwaysByOne'),
+          scrollTargetBehavior('viewAligned', {
+            limitBehavior: 'alwaysByOne',
+          }),
         ]}>
         <HStack spacing={8} modifiers={[scrollTargetLayout()]}>
           {Array.from({ length: 20 }, (_, i) => (
