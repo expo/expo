@@ -4,11 +4,13 @@
 import SwiftUI
 import UIKit
 
-/// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
-/// traffic lights, and the tabs of the inspector are in the top right corner. A project in front adds
-/// its controls between them, in groups: Reload, the Device Size menu, the zoom, and Device Only.
-/// Each control shows an icon, and its tooltip gives its value. An empty item fills the head of each
-/// open pane, so that the controls of the project stay between the panes.
+/// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu are at the
+/// trailing edge of the head of the open navigator, or follow the traffic lights, and the tabs of the
+/// inspector are in the top right corner. A project in front adds its controls between them, in
+/// groups: Reload, the Device Size menu, the zoom, and Device Only. Each control shows an icon, and
+/// its tooltip gives its value. An empty item fills the head of each open pane beside its controls,
+/// so that those controls end where the pane ends, and the controls of the project stay between the
+/// panes.
 /// Device Only has a short title bar with the title and three controls, so that they fit in the
 /// width of a phone.
 ///
@@ -35,8 +37,9 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     static let deviceOnlyControlsWidth: CGFloat = 170
     static let titleMargin: CGFloat = 20
     static let minimumTitleWidth: CGFloat = 60
-    /// What the leading controls and the three tabs of the inspector take beside a gap, in Mac
-    /// points. Measured on macOS 27.2, not estimated: the gap is the rest of the head of a pane.
+    /// What the leading controls and the three tabs of the inspector take beside a gap, with the
+    /// margin at the edge of the pane, in Mac points. Measured on macOS 27.2, not estimated: the gap
+    /// is the rest of the head of a pane.
     static let leadingControlsMacWidth: CGFloat = 177
     static let inspectorTabsMacWidth: CGFloat = 131
   }
@@ -125,14 +128,16 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     guard !window.isDeviceOnly else {
       return [.flexibleSpace, .reload, .deviceSize, .fullWindow]
     }
+    // A gap fills the head of an open pane, so that the navigator toggle and the "+" menu end where
+    // the navigator ends.
     guard window.isProjectInFront else {
-      return [.navigator, .add, .flexibleSpace, .homeInspectorTabs]
+      return [.navigatorGap, .navigator, .add, .flexibleSpace, .homeInspectorTabs]
     }
-    // AppKit centres the controls of a project between the items at their two sides. A gap fills
-    // the head of an open pane, so those items end where the pane ends.
+    // AppKit centres the controls of a project between the items at their two sides, which end
+    // where the open panes end.
     // Buttons that follow each other share one capsule, so a space parts the groups.
     return [
-      .navigator, .add, .navigatorGap, .flexibleSpace,
+      .navigatorGap, .navigator, .add, .flexibleSpace,
       .reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly,
       .flexibleSpace, .inspectorGap, .inspectorTabs
     ]
@@ -331,7 +336,10 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       }
       return item
     case .navigatorGap:
-      return gap(identifier, paneWidth: MacWindowLayout.navigatorWidth, controlsMacWidth: Metrics.leadingControlsMacWidth)
+      let item = gap(identifier, paneWidth: MacWindowLayout.navigatorWidth, controlsMacWidth: Metrics.leadingControlsMacWidth)
+      // AppKit puts the navigational items first, so the gap must be one to come before them.
+      item.isNavigational = true
+      return item
     case .inspectorGap:
       return gap(identifier, paneWidth: MacWindowLayout.inspectorWidth, controlsMacWidth: Metrics.inspectorTabsMacWidth)
     default:
