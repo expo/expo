@@ -6,7 +6,6 @@ import expo.modules.notifications.notifications.NotificationSerializer
 import expo.modules.notifications.notifications.model.NotificationContent
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,8 +62,17 @@ class NotificationSerializerTest {
   }
 
   @Test
-  fun `content without an image has no image key`() {
+  fun `content without an image has a null image`() {
     val content = NotificationContent.Builder().setTitle("t").build()
-    assertFalse(NotificationSerializer.toBundle(content).containsKey("image"))
+    val bundle = NotificationSerializer.toBundle(content)
+    assertTrue(bundle.containsKey("image"))
+    assertNull(bundle.getString("image"))
+  }
+
+  @Test
+  fun `toResponseBundleFromExtras returns a null image`() {
+    val content = serializedContent(bundleOf("title" to "t"))
+    assertTrue(content.containsKey("image"))
+    assertNull(content.getString("image"))
   }
 }
