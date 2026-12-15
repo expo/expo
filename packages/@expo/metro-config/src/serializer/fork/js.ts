@@ -55,8 +55,18 @@ export function wrapModule(
 /**
  * Replaces the module ID placeholder, which the transformer emits in
  * `$SHBuiltin.moduleFactory(<placeholder>, factory)` under
- * `unstable_staticHermesOptimizedRequire`, with the module's ID. The ID is right-padded to the
- * placeholder's length, so the code after it keeps its columns and the source map stays valid.
+ * `unstable_staticHermesOptimizedRequire`, with the module's ID, right-padded to the placeholder's
+ * length so that the code after it keeps its columns and the module's source map stays valid. For
+ * module ID 42:
+ *
+ *   __d($SHBuiltin.moduleFactory(_$$_METRO_MODULE_ID, function (...) {...}));
+ *   __d($SHBuiltin.moduleFactory(42                 , function (...) {...}));
+ *
+ * Minified code puts the whole module on one line, so without the padding the entire module's
+ * mappings would be wrong.
+ *
+ * TODO: Adopt Metro's implementation from https://github.com/react/metro/pull/2421 once it lands in
+ * `@expo/metro`.
  */
 function inlineModuleIdPlaceholder(code: string, moduleId: number | string): string {
   const index = code.indexOf(MODULE_ID_PLACEHOLDER);
