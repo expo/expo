@@ -230,6 +230,11 @@ final class MacWindowController: NSObject, ObservableObject {
     update()
   }
 
+  /// The toolbar tells when it measured another width for the controls of a project.
+  func projectControlsDidResize() {
+    update()
+  }
+
   func select(_ devicePreset: DevicePreset?) {
     guard devicePreset != self.devicePreset else {
       return
@@ -903,14 +908,14 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// A property of an AppKit object, or `nil` when the object does not have that property.
-  private static func appKitValue(_ key: String, of object: AnyObject?) -> Any? {
+  static func appKitValue(_ key: String, of object: AnyObject?) -> Any? {
     guard let object, object.responds(to: NSSelectorFromString(key)) else {
       return nil
     }
     return object.value(forKey: key)
   }
 
-  private static func appKitFrame(_ key: String, of object: AnyObject?) -> CGRect? {
+  static func appKitFrame(_ key: String, of object: AnyObject?) -> CGRect? {
     return (appKitValue(key, of: object) as? NSValue)?.cgRectValue
   }
 }

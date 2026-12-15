@@ -177,17 +177,23 @@ struct MacWindowLayout: Equatable {
 
   // MARK: - Toolbar
 
-  /// The least width of a scene whose toolbar holds the controls of a project, `projectControlsWidth`
-  /// wide, between the side panes. A closed pane leaves the controls of its edge of the title bar in
-  /// the toolbar, so the controls of a project need their room beside those.
+  /// The least width of a scene whose toolbar holds the controls of a project, `projectControlsMacWidth`
+  /// wide in Mac points, between the side panes. A closed pane leaves the controls of its edge of the
+  /// title bar in the toolbar, so the controls of a project need their room beside those. The items
+  /// over an open pane end on the whole Mac point after its edge: see `toolbarGapWidth`.
   func minimumSceneWidth(
-    projectControlsWidth: CGFloat,
+    projectControlsMacWidth: CGFloat,
     leadingControlsWidth: CGFloat,
-    trailingControlsWidth: CGFloat
+    trailingControlsWidth: CGFloat,
+    interfaceScale: CGFloat
   ) -> CGFloat {
-    return (showsNavigator ? Self.navigatorWidth : leadingControlsWidth)
-      + projectControlsWidth
-      + (showsInspector ? Self.inspectorWidth : trailingControlsWidth)
+    let leadingMacWidth = showsNavigator
+      ? (Self.navigatorWidth * interfaceScale).rounded(.up)
+      : leadingControlsWidth * interfaceScale
+    let trailingMacWidth = showsInspector
+      ? (Self.inspectorWidth * interfaceScale).rounded(.up)
+      : trailingControlsWidth * interfaceScale
+    return (leadingMacWidth + projectControlsMacWidth + trailingMacWidth) / interfaceScale
   }
 
   /// The width of the gap that keeps the controls of a project out of the head of a side pane: the

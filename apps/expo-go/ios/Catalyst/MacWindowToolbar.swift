@@ -25,6 +25,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private enum Metrics {
     /// The traffic lights, the navigator toggle and the "+" menu.
     static let leadingControlsWidth: CGFloat = 236
+    /// The controls of a project until the window has measured them.
     static let projectControlsWidth: CGFloat = 400
     /// The three tabs of the inspector with a project in front, and the two tabs of Home.
     static let inspectorTabsWidth: CGFloat = 190
@@ -47,6 +48,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private var items: [NSToolbarItem.Identifier: NSToolbarItem] = [:]
   private var itemStates: [NSToolbarItem.Identifier: String] = [:]
   private var isChangeScheduled = false
+  /// The room that the controls of a project take, in Mac points: from the leading edge of Reload to
+  /// the trailing edge of Device Only, and a space at each side. `nil` until AppKit has shown all of them.
+  private var measuredProjectControlsMacWidth: CGFloat?
+  private var isMeasurementScheduled = false
+  private var visibilityObservations: [NSKeyValueObservation] = []
 
   init(window: MacWindowController) {
     self.window = window
@@ -90,7 +96,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
         // Flexible spaces centre the controls of the project in the room that the open panes and
         // the controls at the two edges leave.
         let controlsMinX = max(toolbarFrame.minX, leadingControlsMaxX)
-        maxX = min(maxX, (controlsMinX + maxX - Metrics.projectControlsWidth) / 2)
+        maxX = min(maxX, (controlsMinX + maxX - projectControlsMacWidth / window.interfaceScale) / 2)
       }
     }
     let width = maxX - Metrics.titleMargin - minX
@@ -104,10 +110,15 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   /// A narrower window puts the last items of the toolbar into a menu.
   func minimumSceneWidth(in layout: MacWindowLayout) -> CGFloat {
     return layout.minimumSceneWidth(
-      projectControlsWidth: Metrics.projectControlsWidth,
+      projectControlsMacWidth: projectControlsMacWidth,
       leadingControlsWidth: Metrics.leadingControlsWidth,
-      trailingControlsWidth: Metrics.inspectorTabsWidth
+      trailingControlsWidth: Metrics.inspectorTabsWidth,
+      interfaceScale: window.interfaceScale
     )
+  }
+
+  private var projectControlsMacWidth: CGFloat {
+    return measuredProjectControlsMacWidth ?? Metrics.projectControlsWidth * window.interfaceScale
   }
 
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
@@ -190,6 +201,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     identifiers = neededIdentifiers
     items = [:]
     itemStates = [:]
+    visibilityObservations = []
     // AppKit keeps toolbars that share an identifier in step, so each set of items has its own.
     let toolbar = NSToolbar(identifier: "EXMacWindow." + identifiers.map(\.rawValue).joined(separator: "."))
     toolbar.delegate = self
@@ -227,6 +239,12 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     if flag && toolbar === self.toolbar {
       items[itemIdentifier] = item
       itemStates[itemIdentifier] = nil
+      if projectControls.contains(itemIdentifier) {
+        // An item shows once AppKit has placed it in the toolbar and not in the overflow menu.
+        visibilityObservations.append(item.observe(\.isVisible) { [weak self] _, _ in
+          self?.scheduleMeasurement()
+        })
+      }
     }
     refresh(item)
     return item
@@ -381,6 +399,8 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
         item.image = UIImage(systemName: window.devicePreset?.symbolName ?? DevicePreset.freeSymbolName)
         item.toolTip = "Device Size: \(name)"
         (item as? NSMenuToolbarItem)?.itemMenu = deviceSizeMenu(titles: titles)
+        // The icons of the sizes have different widths.
+        scheduleMeasurement()
       }
     case .zoomOut:
       item.isEnabled = window.canZoomOut
@@ -423,6 +443,80 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     if items[item.itemIdentifier] === item {
       itemStates[item.itemIdentifier] = state
     }
+  }
+
+  // MARK: - Measuring
+
+  /// The controls of a project, from the first to the last.
+  private var projectControls: ArraySlice<NSToolbarItem.Identifier> {
+    guard let first = identifiers.firstIndex(of: .reload), let last = identifiers.firstIndex(of: .deviceOnly) else {
+      return []
+    }
+    return identifiers[first...last]
+  }
+
+  /// Measures the controls of a project after AppKit has placed them.
+  private func scheduleMeasurement() {
+    guard !isMeasurementScheduled else {
+      return
+    }
+    isMeasurementScheduled = true
+    DispatchQueue.main.async { [self] in
+      isMeasurementScheduled = false
+      measureProjectControls()
+    }
+  }
+
+  private func measureProjectControls() {
+    let controls = projectControls.filter { $0 != .space }.compactMap { items[$0] }
+    let frames = itemFrames
+    guard
+      controls.count > 1,
+      controls.allSatisfy(\.isVisible),
+      let firstFrame = frames[controls[0].label],
+      let secondFrame = frames[controls[1].label],
+      let lastFrame = frames[controls[controls.count - 1].label]
+    else {
+      return
+    }
+    // A space parts the first control from the second. The flexible spaces at the two sides of the
+    // controls keep at least that width.
+    let spaceWidth = secondFrame.minX - firstFrame.maxX
+    let width = lastFrame.maxX - firstFrame.minX + 2 * spaceWidth
+    if width != measuredProjectControlsMacWidth {
+      measuredProjectControlsMacWidth = width
+      window.projectControlsDidResize()
+    }
+  }
+
+  /// The frames of the items in the toolbar, by their labels, in Mac points. AppKit does not tell
+  /// where it places an item, but the accessibility element of the item has the frame of the item.
+  private var itemFrames: [String: CGRect] {
+    let application = MacWindowController.appKitValue("sharedApplication", of: NSClassFromString("NSApplication"))
+    let appKitWindows = MacWindowController.appKitValue("windows", of: application as AnyObject?) as? [NSObject]
+    guard
+      let toolbar,
+      let appKitWindow = appKitWindows?.first(where: {
+        MacWindowController.appKitValue("toolbar", of: $0) as AnyObject? === toolbar
+      }),
+      let toolbarElement = Self.accessibilityChildren(of: appKitWindow).first(where: {
+        MacWindowController.appKitValue("accessibilityRole", of: $0) as? String == "AXToolbar"
+      })
+    else {
+      return [:]
+    }
+    var frames: [String: CGRect] = [:]
+    for element in Self.accessibilityChildren(of: toolbarElement) {
+      if let label = MacWindowController.appKitValue("accessibilityLabel", of: element) as? String,
+        let frame = MacWindowController.appKitFrame("accessibilityFrame", of: element) {
+        frames[label] = frame
+      }
+    }
+    return frames
+  }
+
+  private static func accessibilityChildren(of element: NSObject) -> [NSObject] {
+    return MacWindowController.appKitValue("accessibilityChildren", of: element) as? [NSObject] ?? []
   }
 
   private func deviceSizeMenu(titles: [String]) -> UIMenu {
