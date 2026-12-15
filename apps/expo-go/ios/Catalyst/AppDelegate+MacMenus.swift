@@ -135,7 +135,8 @@ extension AppDelegate {
         action: #selector(zoomDeviceIn(_:)),
         input: "=",
         modifierFlags: .command,
-        propertyList: nil,
+        // UIKit refuses two commands with one action unless their property lists differ.
+        propertyList: "=",
         alternates: [],
         discoverabilityTitle: nil,
         attributes: .hidden,
