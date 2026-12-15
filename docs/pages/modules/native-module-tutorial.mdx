@@ -311,7 +311,7 @@ When you rebuild and run the app, the "system" theme is still set. Pressing the 
 
 ## Emit change events for the theme value
 
-Ensure developers using your API can react to theme value changes by emitting a change event whenever the value updates. Use the `@Event` attribute to declare the event that your module emits, call the event property to emit the event from native code, and use the [EventEmitter](/modules/module-api/#sending-events) API to subscribe to events in JavaScript. The event payload is `{ theme: string }`. In native code, the payload is a type with the `@Record` attribute.
+Emit an event whenever the theme changes so that JavaScript can respond to the new value. Use `@Event` to declare the event. Call `onChangeTheme` to emit it from native code. In JavaScript, use the [EventEmitter](/modules/module-api/#sending-events) API to subscribe to the event. The event payload is `{ theme: string }`. In native code, declare the payload type with `@Record`.
 
 ### Android native module
 
@@ -593,8 +593,8 @@ Congratulations! You have created your first Expo Module for Android and iOS.
 ## Next steps
 
 <BoxLink
-  title="Expo Modules API Reference"
-  description="Create native modules using Kotlin and Swift."
+  title="Module DSL reference"
+  description="Explore the Expo Modules API 1.0 syntax for defining modules in Kotlin and Swift."
   href="/modules/module-api/"
   Icon={CpuChip01Icon}
 />

@@ -47,7 +47,7 @@ Create a local Expo module with the `SwiftUIView` feature example in your projec
   ]}
 />
 
-The `SwiftUIView` feature adds `ExpoUI` as a dependency in the module's podspec file. The Expo Modules API 2.0 doesn't support SwiftUI views that apply Expo UI modifiers yet, so the command generates the native code for Apple platforms with the Module DSL and prints a warning.
+The `SwiftUIView` feature adds `ExpoUI` as a dependency in the module's podspec file. The Expo Modules API 2.0 doesn't support SwiftUI views that apply Expo UI modifiers yet. The command generates the native code for Apple platforms with the Module DSL and prints a warning.
 
 </Step>
 
@@ -154,7 +154,7 @@ export function MyCustomView({
 
 <Step label="6">
 
-Export the component from your module's entry point:
+Create **modules/my-ui/index.ts** as the entry point for your module and export the component.
 
 ```ts modules/my-ui/index.ts
 export {

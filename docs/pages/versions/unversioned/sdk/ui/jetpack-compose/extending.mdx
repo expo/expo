@@ -47,7 +47,7 @@ Create a local Expo module with the `ComposeView` feature example in your projec
   ]}
 />
 
-The `ComposeView` feature enables Jetpack Compose in the module's **android/build.gradle** and adds `expo-ui` and the Compose libraries as dependencies. The Expo Modules API 2.0 doesn't support Compose views yet, so the command generates the native code for Android with the Module DSL and prints a warning.
+The `ComposeView` feature enables Jetpack Compose in the module's **android/build.gradle** and adds `expo-ui` and the Compose libraries as dependencies. The Expo Modules API 2.0 doesn't support Compose views yet. The command generates the native code for Android with the Module DSL and prints a warning.
 
 </Step>
 
@@ -175,7 +175,7 @@ export function MyCustomView({
 
 <Step label="6">
 
-Export the component from your module's entry point:
+Create **modules/my-ui/index.ts** as the entry point for your module and export the component.
 
 ```ts modules/my-ui/index.ts
 export {

@@ -37,13 +37,13 @@ The iOS library is inspired by the Android library, so they both have similar AP
 
 ## Create a new module
 
-The following steps assume that the new module is created inside a new Expo project. However, you can create a new module inside an existing project by following the alternative instructions. The `--features View` option adds an example native view. The `--modules-api v1` option makes the native code use the Module DSL, because this tutorial defines the view with the Module DSL.
+You can create a standalone module with an example app or add a local module to an existing Expo project. The [`--features View`](/more/create-expo-module/#--features) option adds an example native view. The [`--modules-api v1`](/more/create-expo-module/#--modules-api) option generates the Module DSL code used in this tutorial.
 
 <Tabs>
 
 <Tab label="In an existing Expo project">
 
-Alternatively, you can use the new module as a view inside the existing Expo project directory. Run the following command in your project's directory:
+The [`--barrel`](/more/create-expo-module/#--barrel) option generates an **index.ts** file so you can import the module from its directory. Run the following command in your project's directory.
 
 <Terminal
   cmd={{

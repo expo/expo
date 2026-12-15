@@ -142,21 +142,25 @@ Selects which feature examples to include in the generated module. Feature examp
 
 Available feature examples are:
 
-| Feature         | Description                                                                        |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `Constant`      | Adds a native constant exported by the module.                                     |
-| `Function`      | Adds a synchronous native function.                                                |
-| `AsyncFunction` | Adds an asynchronous native function.                                              |
-| `Event`         | Adds a module-level event emitter example.                                         |
-| `View`          | Adds a native view component example.                                              |
-| `ViewEvent`     | Adds an event emitted from the native view. This also includes the `View` example. |
-| `SharedObject`  | Adds an example of a native object shared with JavaScript.                         |
+| Feature           | Description                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------- |
+| `Constant`        | Adds a native constant exported by the module.                                     |
+| `Function`        | Adds a synchronous native function.                                                |
+| `AsyncFunction`   | Adds an asynchronous native function.                                              |
+| `Event`           | Adds a module-level event emitter example.                                         |
+| `View`            | Adds a native view component example.                                              |
+| `ViewEvent`       | Adds an event emitted from the native view. This also includes the `View` example. |
+| `SharedObject`    | Adds an example of a native object shared with JavaScript.                         |
+| `SwiftUIView`     | Adds a SwiftUI view that supports Expo UI modifiers on Apple platforms.            |
+| `SwiftUIModifier` | Adds a custom SwiftUI modifier for Expo UI on Apple platforms.                     |
+| `ComposeView`     | Adds a Jetpack Compose view for Expo UI on Android.                                |
+| `ComposeModifier` | Adds a custom Jetpack Compose modifier for Expo UI on Android.                     |
 
 For example:
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features Function AsyncFunction']} />
 
-Use `all` to include every feature example:
+Use `all` to include every example except the SwiftUI and Jetpack Compose examples. To include any of those four examples, specify them by name.
 
 <Terminal cmd={['$ npx create-expo-module@latest my-module --features all']} />
 
@@ -164,7 +168,7 @@ If you do not select any feature examples, the command creates a minimal module.
 
 ### `--full-example`
 
-Includes all available feature examples. This is equivalent to passing `--features all`.
+Equivalent to `--features all`. This option excludes the SwiftUI and Jetpack Compose examples.
 
 ### `--modules-api`
 
@@ -173,12 +177,12 @@ Selects the version of the Expo Modules API that the generated native code uses.
 - `v2` uses the Expo Modules API 2.0. The native module is a class with the `@ExpoModule` attribute, and its functions, properties, and events have attributes such as `@JS` and `@Event`. A native view is a class with the `@ExpoView` attribute.
 - `v1` uses the Expo Modules API 1.0 (the Module DSL). The native module returns a `ModuleDefinition` that declares its functions, properties, events, and views.
 
-The Expo Modules API 2.0 does not support some feature examples yet. When you select one of these feature examples, the native code of its platform uses the Module DSL, and the command prints a warning. This also applies when you pass `--modules-api v2`. The fallback applies only to that platform. These feature examples are:
+The Expo Modules API 2.0 does not yet support the following feature examples. If you select one, the command prints a warning and uses the Module DSL only on the affected platform. This also applies when you pass `--modules-api v2`.
 
 - Android: `ViewEvent`, `ComposeView`, and `ComposeModifier`
 - Apple platforms: `SwiftUIView`
 
-The Expo Modules API 2.0 requires Expo SDK 58 or later. On Android, the module also requires `expo-modules-autolinking` 58.0.2 or later. For a local module in a project with an older Expo SDK, the command uses `v1` and prints a warning. When the module template does not include the Expo Modules API 2.0, the command also uses `v1` and prints a warning. If you pass `--modules-api v2` in these cases, the command fails.
+The Expo Modules API 2.0 templates require Expo SDK 59 or later. When you create a local module in a project with an earlier SDK, the command uses `v1` and prints a warning. The same fallback applies if the module template lacks the 2.0 files. If you explicitly pass `--modules-api v2` in either case, the command fails.
 
 For example, to create a module with the Module DSL:
 
@@ -324,7 +328,9 @@ If no features are detected or provided, the command generates a minimal scaffol
 
 Selects the version of the Expo Modules API that the new native code uses. Available values are `v2` and `v1`.
 
-By default, the command uses the version of the existing native code. It uses `v2` when the module has a class with the `@ExpoModule` attribute, and `v1` when the module has only a `ModuleDefinition`. When the module has no native code, the command uses `v2`, which falls back to `v1` when the template or the Expo SDK of the project does not support it. A version that comes from the existing native code does not fall back for these reasons. The command fails instead.
+By default, the command matches the existing native code. It uses `v2` if a class has the `@ExpoModule` attribute and `v1` if the module has only a `ModuleDefinition`.
+
+If the existing code uses `v2` but the project's Expo SDK or the template does not support it, the command fails. Pass `--modules-api v1` to use the Module DSL on the new platform. If the module has no native code, the command defaults to `v2` and falls back to `v1` when the SDK or template lacks support.
 
 When the Expo Modules API 2.0 does not support a feature example on the new platform yet, the new native code uses the Module DSL, as with [`--modules-api`](#--modules-api).
 
