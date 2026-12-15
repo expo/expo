@@ -123,3 +123,16 @@ Due to some limitations with `npm pack`, some files are handled differently.
 - `gitignore` → Renamed to `.gitignore` due to `npm pack` skipping `.gitignore` files, see [npm/npm#1862](https://github.com/npm/npm/issues/1862)
 
 The directories `.vscode`, `.eas`, `.github`, `.cursor` can be included in templates if they use an underscore instead of a dot, e.g. `_vscode` instead of `.vscode`.
+
+## Contributing
+
+Run `bun --version` to check that Bun is available for tests that install dependencies.
+
+Reserve `prepublishOnly` for releases. Its [sync script](./scripts/sync-agent-templates.js) downloads `expo-app/AGENTS.md` from `expo/llm-configs` and overwrites `template/agent-files/AGENTS.md`.
+
+The [end-to-end test helper](./e2e/__tests__/utils.ts) runs `build/index.js` directly. After changing the CLI, run these commands in `packages/create-expo`.
+
+```sh
+pnpm build
+pnpm test:e2e
+```

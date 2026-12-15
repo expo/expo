@@ -23,7 +23,7 @@ These rules apply to every reviewer and are concatenated onto your role prompt.
   you need from them is inlined below. Never report that such a file is missing, and
   never ask for it.
 - Files you CAN read for convention questions: `CONTRIBUTING.md`, and the `guides/`
-  directory — `guides/Expo JavaScript Style Guide.md`, `guides/Swift Style Guide.md`,
+  directory — `guides/Swift Style Guide.md`,
   `guides/Git and Code Reviews.md`, `guides/API Design (SDK Audit).md`,
   `guides/Expo Documentation Writing Style Guide.md`. Read one before asserting a
   convention it covers.
@@ -76,8 +76,7 @@ and makes this reviewer look careless. Never emit a finding for:
 
 - Formatting, indentation, quote style, import order or grouping. `.oxfmtrc.json` sets
   `printWidth`, `tabWidth`, `singleQuote`, `trailingComma` and a `sortImports` group order,
-  so oxfmt rewrites all of it mechanically. `guides/Expo JavaScript Style Guide.md` also
-  states plainly that import order is "not for code reviewers to spend much attention on".
+  so oxfmt rewrites all of it mechanically.
 - Unused variables, unused imports, type errors, or anything else strict `tsc` catches.
   This repo enables `strict`, `noUncheckedIndexedAccess`, `noImplicitReturns`,
   `noFallthroughCasesInSwitch` and `verbatimModuleSyntax`.

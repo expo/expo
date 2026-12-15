@@ -284,106 +284,42 @@ Since the navbar is automatically generated from the directory structure, the de
 
 ### Update API reference docs
 
-The API reference docs are generated from the TypeScript source code.
-
-This section walks through the process of updating documentation for an Expo package. Throughout this document, we will assume we want to update TypeDoc definitions of property inside `expo-constants` as an example.
-
-> For more information on how TypeDoc/JSDoc parses comments, see [**Doc comments in TypeDoc documentation**](https://typedoc.org/documents/Doc_Comments.html).
-
 #### Which data to update and when
 
-The `et generate-docs-api-data` command (alias `et gdad`) reads the **src** directory of a package from the branch that you have checked out. It writes one JSON file for each package to **public/static/data**.
+When a public type or [TSDoc comment](https://typedoc.org/documents/Doc_Comments.html) changes, regenerate the references that display it. If no reference uses it, update the package documentation instead. Check prose and examples for behavior changes even when the JSON stays the same.
 
-| Reference                          | Data directory                     | How the data updates                                                                                                                       |
-| ---------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Next SDK (`unversioned`)           | **public/static/data/unversioned** | The deploy workflow regenerates this data when it deploys from `main`. It does not commit the result. PR previews use the committed files. |
-| Released SDK (for example, SDK 58) | **public/static/data/v58.0.0**     | No workflow regenerates this data. It changes only when a PR commits a new JSON file.                                                      |
+1. Find the page's `APISection` in [pages](./pages/). Match each name in the `packageName` string or array to a key in [`PACKAGES_MAPPING`](../tools/src/commands/GenerateDocsAPIData.ts). Each key produces one JSON file. Pages outside the SDK reference can also use this data, as in the [type generation reference](./pages/modules/type-generation-reference.mdx).
+2. Follow the mapped source files and their re-exports. For example, [Expo](../packages/expo/src/Expo.ts) re-exports types from `expo-modules-core`. Named exports from `plugin/src/index.ts` appear only on the main entry where the key matches the package directory and `plugin/tsconfig.json` exists.
+3. Select the affected keys. For example, [Accelerometer](./pages/versions/unversioned/sdk/accelerometer.mdx) uses `expo-accelerometer`. The `-p` option also matches exact values in the mapping entry. A shared source directory like `expo-sensors` selects all its pages. For Expo UI, see the [component and modifier checklist](../packages/expo-ui/CONTRIBUTING.md#before-opening-a-pr).
 
-Keep these rules in mind:
+#### Update the next SDK reference
 
-- If your PR changes the TSDoc comments or the public types of a package, run `et gdad` and commit the JSON file in the same PR. The docs team regenerates the data for all packages only during an SDK release.
-- The docs site deploys only from the `main` branch. A JSON file that you commit only to an `sdk-NN` branch does not appear on the site.
-- The `--sdk` option selects the output directory. It does not select the source. The source is always the branch that you have checked out.
-- The same split applies to MDX pages. Edit **pages/versions/unversioned** for the next SDK and **pages/versions/vNN.0.0** for a released SDK.
+[Set up Expotools](../CONTRIBUTING.md#set-up-for-development) and run `et generate-docs-api-data -p <key>` from the repository root. This example uses the `et gdad` alias after editing the comment on `expoConfig` in [Constants.types.ts](../packages/expo-constants/src/Constants.types.ts).
 
-#### Prerequisites
-
-Before proceeding, make sure you:
-
-- Have [**expo/**](https://github.com/expo/expo) repo cloned on your machine
-- Make sure to [install `direnv`](https://direnv.net/docs/installation.html) and run `direnv allow` at the root of the **expo/** repo.
-- Have gone through the steps mentioned in [**"Download and Setup" in the contribution guideline**](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-download-and-setup).
-- Can run **expo/docs** app **[locally](https://github.com/expo/expo/tree/main/docs#to-run-locally-in-development-mode)**.
-- Can run [`et` (Expotools)](https://github.com/expo/expo/blob/main/tools/README.md) command locally.
-
-Once you have made sure the development setup is ready, proceed to the next section:
-
-#### Step 1: Update the package's TypeDoc
-
-- After you have identified which package docs you want to update, open a terminal window and navigate to that packages directory. For example:
-
-```shell
-# Navigate to expo-constants package directory inside expo/ repo
-cd expo/packages/expo-constants
+```sh
+et gdad -p expo-constants
 ```
 
-- Then, open **.ts** file in your code editor/IDE where you want to make changes/updates.
-- Make the update. For example, to update the TypeDoc description of the [`expoConfig` property](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants):
-  - Inside the **src/** directory, open **Constants.types.ts** file.
-  - Search for the `expoConfig` property.
-  - Edit the TSDoc comment above the property. The API reference shows the text of this comment:
+The generator reads source from your checkout. If generation fails after an install with `--ignore-scripts`, check for missing build outputs and build only the dependencies you need. The [deployment workflow](../.github/workflows/docs.yml) builds expotools and, on an API data cache miss, `expo-task-manager`.
 
-  ```ts
-  /**
-   * The description of the property.
-   */
-  expoConfig: ...
-  ```
+An unknown selector only prints a warning. Verify the generated filenames and review the diff in [public/static/data/unversioned](./public/static/data/unversioned/). [Preview the page locally](#to-run-locally-in-development-mode) with the unversioned SDK selected.
 
-- You do not have to build the package. The `et generate-docs-api-data` command reads the **src** directory.
+Commit the relevant JSON with the source change. [PR previews](../.github/workflows/docs-pr.yml) use committed data. Most package-only pushes do not trigger deployment. Qualifying builds on `main` regenerate unversioned data on a cache miss without committing it.
 
-#### Step 2: Apply TypeDoc updates to expo/docs repo
-
-In the terminal window, run the following command to generate the JSON data file for the package:
-
-```shell
-# Next SDK: writes docs/public/static/data/unversioned/expo-constants.json
-et generate-docs-api-data --packageName expo-constants
-
-# Released SDK: writes docs/public/static/data/v58.0.0/expo-constants.json
-et gdad -p expo-constants --sdk 58
-
-# For more information about et command, run: et gdad --help
-```
-
-If the change is new, update only `unversioned`. The change then ships with the next SDK version. To update the reference of a released SDK, see [Update the reference of a released SDK](#update-the-reference-of-a-released-sdk).
-
-#### Step 3: See the changes in the docs repo
-
-Now, in the terminal window, navigate to **expo/docs** repo and run the command `pnpm dev` to see the changes applied
-
-- Open [http://localhost:3002/](http://localhost:3002/) in the browser and go to the API doc to see the changes you have made. Make sure to select the right SDK version to see the changes in the left sidebar.
+Changes limited to TSDoc and generated JSON [do not need a changeset](../CONTRIBUTING.md#-recording-package-changes).
 
 #### Update the reference of a released SDK
 
-Use these steps when a change is cherry-picked to an `sdk-NN` branch after the release, and the `vNN.0.0` reference must show it. The SDK team decides which changes to cherry-pick.
+For changes the SDK team cherry-picks to `sdk-NN`, generate the released reference from that branch. `--sdk` selects the output directory. The checked-out branch supplies the source. No workflow regenerates released SDK data. The site uses the JSON committed to `main`.
 
 1. Make sure that the code change is on the `main` branch and on the `sdk-NN` branch.
-2. Check out the `sdk-NN` branch and run `et gdad -p expo-library --sdk NN`. For example, run `et gdad -p expo-font --sdk 58` on the `sdk-58` branch.
-3. Store the generated **docs/public/static/data/vNN.0.0/expo-library.json** file with `git stash`.
-4. Create a branch from `main` and apply the stored file with `git stash pop`.
-5. If the `unversioned` reference is also out of date, run `et gdad -p expo-library` on this branch.
+2. Check out the `sdk-NN` branch and run `et gdad -p <key> --sdk NN`. For example, run `et gdad -p expo-font --sdk 58` on the `sdk-58` branch.
+3. Review the diff and any new files under `docs/public/static/data/vNN.0.0/`. If there are changes, stash only the affected files with `git stash push -u -- <paths>`.
+4. Create a branch from `main`. Run `git stash pop` only if the previous step created a stash.
+5. If the `unversioned` reference is also out of date, run `et gdad -p <key>` on this branch.
 6. Open the pull request against `main`, not against the `sdk-NN` branch.
 
-#### Tips
-
-##### Changesets
-
-If your PR only updates TSDoc comments and the generated JSON data, it does not need a changeset. Changes that only affect documentation do not need one. See [Recording Package Changes](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-recording-package-changes).
-
-##### Use the correct package name
-
-Some of the packages have documentation spread over multiple pages. For example, `expo-sensors` package has a separate overview page in Expo Sensors reference, and rest of the information is separated into components such as, `Accelerometer`, `Gyroscope`, `Magnetometer`, and more. For such packages, always make sure to check the name of the package in [`PACKAGES_MAPPING`](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts) for the `et` command.
+Edit released MDX pages under `pages/versions/vNN.0.0/` and copy applicable changes to `pages/versions/unversioned/`.
 
 ### Sync app config with the schema
 
