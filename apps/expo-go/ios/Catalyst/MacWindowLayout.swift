@@ -189,6 +189,13 @@ struct MacWindowLayout: Equatable {
   /// has the same space below it as the device has around its frame.
   static let controlBarRoom = controlBarSpacing + controlBarHeight
 
+  /// The height that a window keeps below the room of a device to show the whole device: the
+  /// control bar and the drawer. Device Only has no drawer, and it gives up the control bar before
+  /// it gives up a device.
+  static func heightBelowDevice(isDeviceOnly: Bool, drawerHeight: CGFloat) -> CGFloat {
+    return isDeviceOnly ? 0 : controlBarRoom + drawerHeight
+  }
+
   /// Where the control bar goes: below the frame of the device and centred on it, inside `preview`.
   /// `nil` when the preview has no room for the bar below the device, so that the bar never covers
   /// the device.

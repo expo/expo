@@ -342,7 +342,12 @@ final class MacWindowController: NSObject, ObservableObject {
     guard isProjectInFront, let devicePreset else {
       return false
     }
-    return fit(of: devicePreset, scale: 1, sidePanesWidth: 0, heightBelowDevice: 0) == .fits
+    return fit(
+      of: devicePreset,
+      scale: 1,
+      sidePanesWidth: 0,
+      heightBelowDevice: MacWindowLayout.heightBelowDevice(isDeviceOnly: true, drawerHeight: 0)
+    ) == .fits
   }
 
   /// Whether the control bar shows below the device. A project in front has it. Device Only has it
@@ -423,7 +428,10 @@ final class MacWindowController: NSObject, ObservableObject {
       of: devicePreset,
       scale: scale,
       sidePanesWidth: sidePanesWidth,
-      heightBelowDevice: MacWindowLayout.controlBarRoom + minimumLogPanelHeight
+      heightBelowDevice: MacWindowLayout.heightBelowDevice(
+        isDeviceOnly: isDeviceOnly,
+        drawerHeight: minimumLogPanelHeight
+      )
     )
   }
 

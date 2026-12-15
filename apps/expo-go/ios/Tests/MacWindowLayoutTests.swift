@@ -455,6 +455,21 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(preview.maxY - (controlBarFrame?.maxY ?? 0), MacWindowLayout.previewMargin, accuracy: 1)
   }
 
+  func testWindowKeepsRoomForTheControlBarAndTheDrawerBelowADevice() {
+    XCTAssertEqual(
+      MacWindowLayout.heightBelowDevice(isDeviceOnly: false, drawerHeight: 44),
+      MacWindowLayout.controlBarRoom + 44
+    )
+    XCTAssertEqual(
+      MacWindowLayout.heightBelowDevice(isDeviceOnly: false, drawerHeight: 0),
+      MacWindowLayout.controlBarRoom
+    )
+  }
+
+  func testDeviceOnlyNeedsNoRoomBelowTheDevice() {
+    XCTAssertEqual(MacWindowLayout.heightBelowDevice(isDeviceOnly: true, drawerHeight: 0), 0)
+  }
+
   func testSDKTitleNamesTheMajorVersion() {
     XCTAssertEqual(MacWindowLayout.sdkTitle("59.0.0"), "SDK 59")
     XCTAssertEqual(MacWindowLayout.sdkTitle("UNVERSIONED"), "SDK UNVERSIONED")
