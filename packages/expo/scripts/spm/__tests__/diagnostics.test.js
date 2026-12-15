@@ -525,6 +525,14 @@ describe('unmappedPodDependencies', () => {
       )
     ).toEqual(['ZXingObjC/OneD']);
   });
+
+  it('drops a dependency named after a package the manifest declares, ignoring case and punctuation', () => {
+    expect(
+      unmappedPodDependencies(['ReachabilitySwift', 'SDWebImage'], new Set(), [
+        'reachability.swift',
+      ])
+    ).toEqual(['SDWebImage']);
+  });
 });
 
 describe('renderUnsupportedReport', () => {
