@@ -6,6 +6,7 @@ import { EventEmitter, EventSubscription } from 'fbemitter';
 import * as React from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
 import Colors from '../../constants/Colors';
 import usePermissions from '../../utilities/usePermissions';
@@ -27,11 +28,11 @@ export default function BackgroundMotionActivityScreen() {
 
   if (!permission) {
     return (
-      <Text style={styles.errorText}>
+      <BodyText style={styles.errorText}>
         {Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'} permission is
         required in order to use this feature. You can manually enable it at any time in the
         Settings app.
-      </Text>
+      </BodyText>
     );
   }
 
@@ -209,7 +210,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 15,
-    color: 'rgba(0,0,0,0.7)',
     margin: 20,
   },
 });

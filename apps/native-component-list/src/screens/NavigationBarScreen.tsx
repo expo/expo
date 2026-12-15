@@ -64,9 +64,9 @@ function StyleExample() {
 
   return (
     <View style={styles.section}>
-      <Text>
+      <BodyText>
         Current: <Text style={styles.currentValue}>{style}</Text>
-      </Text>
+      </BodyText>
 
       <View style={styles.buttonsRow}>
         <Text>Toggle:</Text>
@@ -96,9 +96,9 @@ function HiddenExample() {
 
   return (
     <View style={styles.section}>
-      <Text>
+      <BodyText>
         Current: <Text style={styles.currentValue}>{String(hidden)}</Text>
-      </Text>
+      </BodyText>
 
       <View style={styles.buttonsRow}>
         <Text>Toggle:</Text>
