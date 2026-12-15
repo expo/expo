@@ -36,6 +36,14 @@ import UIKit
       return
     }
 
+    #if targetEnvironment(macCatalyst)
+    // On the Mac, a project keeps running behind Home. Opening it again shows it as it is.
+    if snackParams == nil, EXKernel.sharedInstance().showProjectBehindHome(loadedFrom: appUrl) {
+      completion(true, nil)
+      return
+    }
+    #endif
+
     // First, so a new session replaces an expired one before the expiry check below.
     if signInFromLaunchURLIfPending(url: url, snackParams: snackParams, completion: completion) {
       return

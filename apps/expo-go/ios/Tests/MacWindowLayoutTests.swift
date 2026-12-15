@@ -166,4 +166,17 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 0.8964, isFit: true), "Fit · 90%")
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 1, isFit: true), "Fit · 100%")
   }
+
+  func testProjectBehindHomeKeepsTheSizeOfItsDevice() {
+    let preview = CGSize(width: 844, height: 1230)
+
+    XCTAssertEqual(MacWindowLayout.projectSize(windowSize: preview, isProjectInFront: false, lastProjectSize: phone), phone)
+  }
+
+  func testProjectInFrontHasTheSizeOfItsWindow() {
+    let largePhone = CGSize(width: 440, height: 956)
+
+    XCTAssertEqual(MacWindowLayout.projectSize(windowSize: phone, isProjectInFront: true, lastProjectSize: phone), phone)
+    XCTAssertEqual(MacWindowLayout.projectSize(windowSize: largePhone, isProjectInFront: true, lastProjectSize: phone), largePhone)
+  }
 }

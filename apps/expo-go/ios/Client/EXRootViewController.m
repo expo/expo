@@ -379,14 +379,22 @@ NS_ASSUME_NONNULL_BEGIN
   if (isShowingApp) {
     _transitioningToViewController = viewControllerToShow;
   }
-#if TARGET_OS_MACCATALYST
-  [EXMacWindowController.shared setProjectInFront:isShowingApp];
-#endif
 
   _isAnimatingAppTransition = YES;
 
   UIViewController *viewControllerToHide = self.contentViewController;
   BOOL isHidingHome = (viewControllerToHide == _homeViewController);
+
+#if TARGET_OS_MACCATALYST
+  if (!isShowingApp) {
+    // The window takes the size of the preview for Home. A project keeps running behind Home at the
+    // size of its device, so its view leaves the window before the window changes its size.
+    [self _detachChildViewController:viewControllerToHide isHidingHome:isHidingHome];
+    self.contentViewController = nil;
+    viewControllerToHide = nil;
+  }
+  [EXMacWindowController.shared setProjectInFront:isShowingApp];
+#endif
 
   [self _insertChildViewController:viewControllerToShow];
   [self _applySupportedInterfaceOrientations];

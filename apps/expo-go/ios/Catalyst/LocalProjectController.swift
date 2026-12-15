@@ -193,12 +193,14 @@ final class LocalProjectController: NSObject, ObservableObject {
     removeRecentFolders { _ in true }
   }
 
-  /// Stops the dev server and leaves the folder. A project of the folder in front goes Home.
+  /// Stops the dev server and leaves the folder. A project of the folder in front goes Home, and it
+  /// stops.
   @MainActor
   func closeFolder() {
     if isVisibleApp(onPort: port) {
       DevMenuManager.shared.goHome()
     }
+    stopProjectBehindHome(onPort: port)
     stopProcess()
     folder = nil
     state = .idle
@@ -357,6 +359,10 @@ final class LocalProjectController: NSObject, ObservableObject {
         canInstall: false
       )
       return
+    }
+    // A project behind Home loaded from the server that ran before this one.
+    MainActor.assumeIsolated {
+      stopProjectBehindHome(onPort: previousPort)
     }
     state = .starting
     self.port = port
@@ -517,6 +523,19 @@ final class LocalProjectController: NSObject, ObservableObject {
       return false
     }
     return LocalDevServer.isOwnedLocalServer(manifestURL, runningPort: port)
+  }
+
+  /// Stops the project that keeps running behind Home when it loaded from a dev server that Expo Go
+  /// started at the port. Without that server, it can show again but it cannot load again.
+  @MainActor
+  private func stopProjectBehindHome(onPort port: Int?) {
+    let kernel = EXKernel.sharedInstance()
+    if
+      let manifestURL = kernel.projectBehindHome?.appLoader.manifestUrl,
+      LocalDevServer.isOwnedLocalServer(manifestURL, runningPort: port)
+    {
+      kernel.stopProjectBehindHome()
+    }
   }
 
   private func updateIsFolderProjectInFront() {

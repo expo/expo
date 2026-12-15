@@ -93,6 +93,12 @@ struct MacWindowLayout: Equatable {
     )
   }
 
+  /// The size that a project has for React Native. Home shows in the project's window at the size of
+  /// the preview. A project that keeps running behind Home keeps the size that it had in front.
+  static func projectSize(windowSize: CGSize, isProjectInFront: Bool, lastProjectSize: CGSize) -> CGSize {
+    return isProjectInFront ? windowSize : lastProjectSize
+  }
+
   /// The title of the Zoom pop-up: the scale against the size of the device.
   static func zoomTitle(scale: CGFloat, isFit: Bool) -> String {
     let percent = "\(Int((scale * 100).rounded()))%"

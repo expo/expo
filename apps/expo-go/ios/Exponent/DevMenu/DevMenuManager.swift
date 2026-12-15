@@ -194,7 +194,15 @@ public class DevMenuManager: NSObject {
   @objc func goHome() {
     isNavigatingHome = true
     isLessonLikeSession = false
+#if targetEnvironment(macCatalyst)
+    // On the Mac, a project that runs keeps running behind Home, and its source session stays with it.
+    let visibleApp: EXKernelAppRecord? = EXKernel.sharedInstance().visibleApp
+    if visibleApp?.status != kEXKernelAppRecordStatusRunning {
+      ProjectSourceSession.end()
+    }
+#else
     ProjectSourceSession.end()
+#endif
     fabWindow?.setVisible(false, animated: false)
     EXKernel.sharedInstance().switchTasks()
   }

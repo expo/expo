@@ -126,13 +126,17 @@ final class MacWindowController: NSObject, ObservableObject {
   /// expanding the drawer grows the window, so that a window made smaller by the user stays small.
   private var growsToHoldLogPanel = false
 
-  /// Posted when the size of `projectWindow` changes. React Native then reads `Dimensions` again.
-  @objc static let projectWindowSizeDidChangeNotification = Notification.Name("EXMacProjectWindowSizeDidChange")
+  /// Posted when `projectSize` changes. React Native then reads `Dimensions` again.
+  @objc static let projectSizeDidChangeNotification = Notification.Name("EXMacProjectSizeDidChange")
 
-  /// The window that shows Home and the project. Its size is the project's `Dimensions`.
+  /// The window that shows Home and the project.
   @objc var projectWindow: UIWindow? {
     return window
   }
+
+  /// The size of the project, which is its `Dimensions` in React Native: the size of its device, or of
+  /// the preview with the Free size. A project behind Home keeps the size that it had in front.
+  @objc private(set) var projectSize = CGSize.zero
 
   private weak var window: UIWindow?
   private var backdrop: DeviceBackdropWindow?
@@ -471,6 +475,15 @@ final class MacWindowController: NSObject, ObservableObject {
       zoomScale = MacWindowLayout.fitScale(of: devicePreset.size, in: preview)
     }
     setFrame(projectFrame, scale: zoomScale, of: window)
+    let projectSize = MacWindowLayout.projectSize(
+      windowSize: projectFrame.size,
+      isProjectInFront: isProjectInFront,
+      lastProjectSize: self.projectSize
+    )
+    if projectSize != self.projectSize {
+      self.projectSize = projectSize
+      NotificationCenter.default.post(name: Self.projectSizeDidChangeNotification, object: self)
+    }
     if zoomScale != self.zoomScale {
       self.zoomScale = zoomScale
     }
@@ -518,7 +531,7 @@ final class MacWindowController: NSObject, ObservableObject {
   /// Places the project's window at `frame`, then scales it about its centre.
   ///
   /// The scale is a transform, so the window keeps the size of `frame` as its `bounds`: the project
-  /// lays out for the device, and `Dimensions` in React Native reports the device.
+  /// lays out for the device.
   ///
   /// The system resizes a window with its scene only while the window fills the scene. The project's
   /// window never does, so it keeps the frame that it gets here.
@@ -530,7 +543,6 @@ final class MacWindowController: NSObject, ObservableObject {
       window.transform = .identity
       window.frame = frame
       window.transform = transform
-      NotificationCenter.default.post(name: Self.projectWindowSizeDidChangeNotification, object: self)
       return
     }
     if window.center != center {

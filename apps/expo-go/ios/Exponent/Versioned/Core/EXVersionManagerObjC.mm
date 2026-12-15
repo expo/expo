@@ -67,8 +67,9 @@
 - (void)interfaceFrameDidChange;
 @end
 
-// `Dimensions` of a project on the Mac: the size of the project's window. React Native measures the
-// key window, which is another window while an alert shows, and as large as the Mac window then.
+// `Dimensions` of a project on the Mac: the size that the Mac window gives the project. React Native
+// measures the key window, which is another window while an alert shows, and as large as the Mac
+// window then. The project's window is not that size either while Home shows in it.
 static NSDictionary *EXMacProjectWindowDimensions(RCTDeviceInfo *deviceInfo)
 {
   UIWindow *window = EXMacWindowController.shared.projectWindow;
@@ -80,7 +81,11 @@ static NSDictionary *EXMacProjectWindowDimensions(RCTDeviceInfo *deviceInfo)
   NSNumber *fontScale = @(accessibilityManager ? accessibilityManager.multiplier : 1.0);
   UIScreen *screen = window.screen;
   NSNumber *scale = @(screen.scale);
-  CGSize windowSize = window.bounds.size;
+  CGSize windowSize = EXMacWindowController.shared.projectSize;
+  if (CGSizeEqualToSize(windowSize, CGSizeZero)) {
+    // The Mac window has not laid out a project yet.
+    windowSize = window.bounds.size;
+  }
   CGSize screenSize = screen.bounds.size;
   return @{
     @"window" : @{@"width" : @(windowSize.width), @"height" : @(windowSize.height), @"scale" : scale, @"fontScale" : fontScale},
@@ -425,7 +430,7 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
     if ([deviceInfo respondsToSelector:@selector(interfaceFrameDidChange)]) {
       [[NSNotificationCenter defaultCenter] addObserver:deviceInfo
                                                selector:@selector(interfaceFrameDidChange)
-                                                   name:EXMacWindowController.projectWindowSizeDidChangeNotification
+                                                   name:EXMacWindowController.projectSizeDidChangeNotification
                                                  object:nil];
     }
     return (id<RCTTurboModule>)deviceInfo;
