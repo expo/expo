@@ -61,6 +61,29 @@ it('propagates the selected callback through bundle and module processing', asyn
   );
 });
 
+it('inlines dependency IDs with serializer.unstable_inlineDependencyMap', async () => {
+  const dependencyMapReservedName = '__metroDependencyMap';
+  const [entry, preModules, graph, options] = await microBundle({
+    fs: { 'index.js': `require('./a');`, 'a.js': '' },
+    options: { dev: false, platform: 'ios', dependencyMapReservedName },
+  });
+  const ids = new Map<string, number>();
+  const createModuleId = (modulePath: string) => {
+    if (!ids.has(modulePath)) ids.set(modulePath, ids.size);
+    return ids.get(modulePath)!;
+  };
+  const result = baseJSBundle(entry, preModules, graph, {
+    ...options,
+    createModuleId,
+    dependencyMapReservedName,
+    unstable_inlineDependencyMap: true,
+  });
+  const code = result.modules.find(([id]) => id === createModuleId(entry))![1];
+  const ref = `${dependencyMapReservedName}[0]`;
+  expect(code).toContain(`require(${String(createModuleId('/app/a.js')).padEnd(ref.length)})`);
+  expect(code).not.toContain(ref);
+});
+
 describe(getBaseUrlOption, () => {
   it(`returns the expected base url from dev server options`, () => {
     [

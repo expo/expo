@@ -147,6 +147,8 @@ export function baseJSBundleWithDependencies(
     splitChunks: options.splitChunks,
     computedAsyncModulePaths: options.computedAsyncModulePaths,
     unstable_getAsyncDependencyPath: options.unstable_getAsyncDependencyPath,
+    dependencyMapReservedName: options.dependencyMapReservedName,
+    unstable_inlineDependencyMap: options.unstable_inlineDependencyMap,
   };
 
   // Do not prepend polyfills or the require runtime when only modules are requested
