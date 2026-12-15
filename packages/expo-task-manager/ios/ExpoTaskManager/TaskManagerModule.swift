@@ -25,8 +25,8 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
     }
 
     OnStartObserving(EXECUTE_TASK_EVENT_NAME) {
-      // Register here and not in `OnCreate`. Expo Go can create this module in a replaced app instance
-      // whose JavaScript never runs. Registering from that module takes the app ID from the running app.
+      // Register here and not in `OnCreate`. A module whose JavaScript never runs must not take the app ID
+      // from the module of the running app.
       EXTaskService.shared.setTaskManager(self, forAppId: appId, withUrl: findAppUrl())
 
       // When `OnStartObserving` is called, the app is ready to execute new tasks.
