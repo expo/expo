@@ -28,43 +28,55 @@ class ExpoGoCalendarNextStub {
     }
   };
 
-  getDefaultCalendarSync(): void {
+  static getDefaultCalendarSync(): void {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  createCalendar(): void {
+  static createCalendar(): void {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async getCalendars(): Promise<void> {
+  static async getCalendars(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async listEvents(): Promise<void> {
+  static async getCalendarById(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async presentPicker(): Promise<void> {
+  static async getEventById(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async requestCalendarPermissions(writeOnly?: boolean): Promise<PermissionResponse> {
+  static async getReminderById(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async getCalendarPermissions(writeOnly?: boolean): Promise<PermissionResponse> {
+  static async listEvents(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async requestRemindersPermissions(): Promise<PermissionResponse> {
+  static async presentPicker(): Promise<void> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  async getRemindersPermissions(): Promise<PermissionResponse> {
+  static async requestCalendarPermissions(writeOnly?: boolean): Promise<PermissionResponse> {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 
-  getSourcesSync(): void {
+  static async getCalendarPermissions(writeOnly?: boolean): Promise<PermissionResponse> {
+    throw new Error('Calendar@next functionality is not available in Expo Go');
+  }
+
+  static async requestRemindersPermissions(): Promise<PermissionResponse> {
+    throw new Error('Calendar@next functionality is not available in Expo Go');
+  }
+
+  static async getRemindersPermissions(): Promise<PermissionResponse> {
+    throw new Error('Calendar@next functionality is not available in Expo Go');
+  }
+
+  static getSourcesSync(): void {
     throw new Error('Calendar@next functionality is not available in Expo Go');
   }
 }
