@@ -48,6 +48,12 @@ dependencies { dependencyHandler ->
   implementation 'com.squareup.zstd:zstd-kmp-okio:0.4.0'
   implementation 'org.brotli:dec:0.1.2'
 
+  if (findProperty('expo.useOkHttp5') != 'false') {
+    api 'com.squareup.okhttp3:okhttp:5.5.1'
+    // `okhttp-urlconnection` must match the OkHttp version. `ExpoFetchModule` uses its `JavaNetCookieJar`.
+    api 'com.squareup.okhttp3:okhttp-urlconnection:5.5.1'
+  }
+
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'io.mockk:mockk:1.13.5'
   testImplementation 'androidx.test:core:1.7.0'
