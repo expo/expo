@@ -7,7 +7,7 @@ import UIKit
 /// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
 /// traffic lights, and the inspector toggle is in the top right corner. A project in front adds its
 /// controls between them, and the tabs of the open inspector. Device Only has a short title bar with
-/// the title and three controls.
+/// the title and three controls that show an icon only, so that they fit in the width of a phone.
 ///
 /// The title bar takes every click, so each control in it is a toolbar item. AppKit places the items.
 final class MacWindowToolbar: NSObject, NSToolbarDelegate {
@@ -25,6 +25,9 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     static let projectControlsWidth: CGFloat = 380
     static let inspectorTabsWidth: CGFloat = 240
     static let inspectorToggleWidth: CGFloat = 60
+    static let trafficLightsWidth: CGFloat = 104
+    /// The three controls of Device Only.
+    static let deviceOnlyControlsWidth: CGFloat = 170
     static let titleMargin: CGFloat = 20
     static let minimumTitleWidth: CGFloat = 60
   }
@@ -57,23 +60,27 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   }
 
   /// Where the toolbar of `layout` has room for the title: after the leading controls or the
-  /// navigator, and before the controls of the project or the trailing controls.
+  /// navigator, and before the controls of the project or the trailing controls. In Device Only, it
+  /// is between the traffic lights and the three controls.
   func titleSpan(in layout: MacWindowLayout) -> TitleSpan? {
-    guard !window.isDeviceOnly else {
-      // The title bar shows the title itself.
-      return nil
-    }
     let toolbarFrame = layout.toolbarFrame
-    let leadingControlsMaxX = layout.sceneBounds.minX + Metrics.leadingControlsWidth
-    var trailingControlsMinX = layout.sceneBounds.maxX - Metrics.inspectorToggleWidth
-    if neededIdentifiers.contains(.inspectorTabs) {
-      trailingControlsMinX -= Metrics.inspectorTabsWidth
-    }
-    let minX = max(toolbarFrame.minX + Metrics.titleMargin, leadingControlsMaxX)
-    var maxX = min(toolbarFrame.maxX, trailingControlsMinX)
-    if window.isProjectInFront {
-      // Flexible spaces centre the controls of the project between the controls at the two edges.
-      maxX = min(maxX, (leadingControlsMaxX + trailingControlsMinX - Metrics.projectControlsWidth) / 2)
+    let minX: CGFloat
+    var maxX: CGFloat
+    if window.isDeviceOnly {
+      minX = layout.sceneBounds.minX + Metrics.trafficLightsWidth
+      maxX = layout.sceneBounds.maxX - Metrics.deviceOnlyControlsWidth
+    } else {
+      let leadingControlsMaxX = layout.sceneBounds.minX + Metrics.leadingControlsWidth
+      var trailingControlsMinX = layout.sceneBounds.maxX - Metrics.inspectorToggleWidth
+      if neededIdentifiers.contains(.inspectorTabs) {
+        trailingControlsMinX -= Metrics.inspectorTabsWidth
+      }
+      minX = max(toolbarFrame.minX + Metrics.titleMargin, leadingControlsMaxX)
+      maxX = min(toolbarFrame.maxX, trailingControlsMinX)
+      if window.isProjectInFront {
+        // Flexible spaces centre the controls of the project between the controls at the two edges.
+        maxX = min(maxX, (leadingControlsMaxX + trailingControlsMinX - Metrics.projectControlsWidth) / 2)
+      }
     }
     let width = maxX - Metrics.titleMargin - minX
     guard width >= Metrics.minimumTitleWidth else {
@@ -84,7 +91,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
 
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
     guard !window.isDeviceOnly else {
-      return [.reload, .deviceSize, .flexibleSpace, .fullWindow]
+      return [.flexibleSpace, .reload, .deviceSizeIcon, .fullWindow]
     }
     var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add, .flexibleSpace]
     if window.isProjectInFront {
@@ -125,9 +132,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     toolbar.displayMode = .iconOnly
     toolbar.allowsUserCustomization = false
     self.toolbar = toolbar
-    // The toolbar background of the backdrop draws the title where the centre column starts. Device
-    // Only has no panes, so the title bar shows the title, at the least height that holds controls.
-    titlebar.titleVisibility = window.isDeviceOnly ? .visible : .hidden
+    // The toolbar background of the backdrop draws the title, where the centre column starts and in
+    // the room that the controls leave. A title of the title bar takes its room first, and the
+    // controls of Device Only then go into the overflow menu. Device Only has the least height that
+    // holds controls.
+    titlebar.titleVisibility = .hidden
     titlebar.toolbarStyle = window.isDeviceOnly ? .unifiedCompact : .unified
     titlebar.separatorStyle = .none
     titlebar.toolbar = toolbar
@@ -187,6 +196,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       return button(identifier, label: "Reload", image: "arrow.clockwise", action: #selector(reload(_:)))
     case .deviceSize:
       return menuButton(identifier, label: "Device Size")
+    case .deviceSizeIcon:
+      let item = menuButton(identifier, label: "Device Size")
+      item.image = UIImage(systemName: "iphone")
+      item.showsIndicator = false
+      return item
     case .zoom:
       let item = menuButton(identifier, label: "Zoom")
       // The Free size has no zoom, so the state of the window enables the item.
@@ -253,10 +267,15 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     switch item.itemIdentifier {
     case .navigator:
       item.toolTip = window.showsNavigator ? "Hide Navigator" : "Show Navigator"
-    case .deviceSize:
-      item.title = window.devicePreset?.name ?? "Free"
+    case .deviceSize, .deviceSizeIcon:
+      let name = window.devicePreset?.name ?? "Free"
+      if item.itemIdentifier == .deviceSize {
+        item.title = name
+      } else {
+        item.toolTip = "Device Size: \(name)"
+      }
       let titles = DevicePreset.allCases.map(window.menuTitle(for:))
-      setMenu(of: item, state: "\(item.title) \(titles) \(window.otherPosture != nil) \(window.isDeviceOnly)") {
+      setMenu(of: item, state: "\(name) \(titles) \(window.otherPosture != nil) \(window.isDeviceOnly)") {
         deviceSizeMenu(titles: titles)
       }
     case .zoom:
@@ -367,6 +386,8 @@ private extension NSToolbarItem.Identifier {
   static let add = NSToolbarItem.Identifier("EXAdd")
   static let reload = NSToolbarItem.Identifier("EXReload")
   static let deviceSize = NSToolbarItem.Identifier("EXDeviceSize")
+  /// The Device Size pop-up of Device Only, which shows an icon in place of the name of the size.
+  static let deviceSizeIcon = NSToolbarItem.Identifier("EXDeviceSizeIcon")
   static let zoom = NSToolbarItem.Identifier("EXZoom")
   static let deviceOnly = NSToolbarItem.Identifier("EXDeviceOnly")
   static let fullWindow = NSToolbarItem.Identifier("EXFullWindow")
@@ -383,7 +404,8 @@ struct MacToolbarBackground: View {
       Color.expoSystemBackground
       if let titleSpan = window.titleSpan {
         Text(window.title)
-          .font(.headline)
+          // The short title bar of Device Only has little room, at the width of a phone.
+          .font(window.isDeviceOnly ? .subheadline.weight(.semibold) : .headline)
           .lineLimit(1)
           .truncationMode(.tail)
           .frame(width: titleSpan.width, alignment: .leading)
