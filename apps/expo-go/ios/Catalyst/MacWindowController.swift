@@ -230,7 +230,6 @@ final class MacWindowController: NSObject, ObservableObject {
     update()
   }
 
-  /// The toolbar tells when it measured another width for the controls of a project.
   func projectControlsDidResize() {
     update()
   }

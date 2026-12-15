@@ -22,8 +22,9 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     let width: CGFloat
   }
 
-  /// The room that the controls take in the title bar, in iOS points. AppKit places the controls and
-  /// does not tell where, so these are estimates that err on the wide side. The title stays clear of them.
+  /// The room that the controls take in the title bar. AppKit places the controls and does not tell
+  /// where. The widths in iOS points are estimates that err on the wide side; the title stays clear of
+  /// them. The widths in Mac points are measured.
   private enum Metrics {
     /// The traffic lights, the navigator toggle and the "+" menu.
     static let leadingControlsWidth: CGFloat = 236
@@ -141,9 +142,8 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     guard window.isProjectInFront else {
       return [.navigatorGap, .navigator, .add, .flexibleSpace, .homeInspectorTabs]
     }
-    // AppKit centres the controls of a project between the items at their two sides, which end
-    // where the open panes end.
-    // Buttons that follow each other share one capsule, so a space parts the groups.
+    // AppKit centres the controls of a project between the items beside them, which end where the
+    // open panes end, and draws buttons that follow each other in one capsule, so spaces part the groups.
     return [
       .navigatorGap, .navigator, .add, .flexibleSpace,
       .reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly,
