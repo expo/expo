@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Add an `attributes` option to `Observe.reportError`. ([#55169](https://github.com/expo/expo/pull/55169) by [@Ubax](https://github.com/Ubax))
+- [Android] Exclude background SIGKILL exits from the crash rate. Foreground and visible SIGKILL exits still count. ([#55379](https://github.com/expo/expo/pull/55379) by [@Ubax](https://github.com/Ubax))
+
 ## 59.0.0
 
 ### Major Changes

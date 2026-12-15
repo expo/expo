@@ -217,6 +217,8 @@ dependencies {
   api 'net.openid:appauth:0.7.1'
   compileOnly 'io.branch.sdk.android:library:4.1.0'
   api "androidx.browser:browser:1.9.0"
+  implementation "androidx.credentials:credentials:1.6.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
 
   api 'com.google.firebase:firebase-messaging:22.0.0'
 

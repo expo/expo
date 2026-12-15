@@ -289,11 +289,15 @@ export default function TabLayout() {
 }
 ```
 
+For JavaScript tabs, declare screens with `href: null` to keep them in the tabs layout while hiding their buttons. Links, programmatic navigation, and deep links still open these screens in SDK 58. See [Hiding a tab](/router/advanced/tabs/#hiding-a-tab).
+
 ### Update protected routes
 
 Most apps that use protected routes do not need to make changes. Protected routes remain registered in their navigator in SDK 58. A route whose guard fails renders a redirect instead of being removed from the route tree.
 
-Set `redirectTo` on the navigator's `Protected` component only when you want to control the redirect destination. Without it, a navigation to the protected route does nothing. A protected screen that shows falls back to the navigator's accessible anchor or initial route, then its first accessible route.
+Without `redirectTo`, a navigation to a protected route does nothing if its navigator is already mounted. When Expo Router needs to choose a fallback for a protected screen, it uses the navigator's anchor if it is accessible. Otherwise, it chooses another accessible route.
+
+> **warning** If your app relied on `Screen` declaration order to choose a fallback in SDK 57, it can open a different screen in SDK 58. To specify the destination, set `redirectTo` on the `Protected` component to the name of an accessible route in the same navigator.
 
 See [Protected routes](/router/advanced/protected/) for guard patterns.
 

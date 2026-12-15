@@ -51,7 +51,9 @@ export * from './ToggleButton';
 export * from './Shape';
 export * from './ModalBottomSheet';
 export * from './NavigationBar';
+export * from './NavigationDrawer';
 export * from './Carousel';
+export * from './ListDetailPaneScaffold';
 export {
   HorizontalPager,
   type HorizontalPagerHandle,

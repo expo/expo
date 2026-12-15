@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Fix a crash when a worklet was scheduled with arguments (`Worklet.schedule(runtime, ...arguments)`). A worklet call when its worklet runtime is gone now logs a warning instead of a crash. ([#55198](https://github.com/expo/expo/pull/55198) by [@tsapeta](https://github.com/tsapeta))
+- Fixed `ModuleRegistryEncoder` encoding modules written with the `@ExpoModule` macro with an empty name. ([#55261](https://github.com/expo/expo/pull/55261) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Web] Correctly resolve `expo-modules-core/src/uuid` to its web implementation. ([#54737](https://github.com/expo/expo/pull/54737) by [@hassankhan](https://github.com/hassankhan))
+- Keep the current route when the app reloads in development on Android and iOS. ([#54584](https://github.com/expo/expo/pull/54584) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55384](https://github.com/expo/expo/pull/55384))
+  - expo-modules-jsi@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

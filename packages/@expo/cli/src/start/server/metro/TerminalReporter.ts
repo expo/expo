@@ -57,20 +57,6 @@ export class TerminalReporter extends XTerminalReporter implements TerminalRepor
   /** Keep track of bundle processes that should not be logged. */
   _hiddenBundleEvents: Set<string> = new Set();
 
-  /**
-   * Override Metro's update() to clear the status before _log() runs.
-   *
-   * While a status is set, Metro's Terminal.log() writes the last written status again below
-   * each log line, which is often a stale progress bar. Clearing the status first writes the
-   * log line on its own. The correct status is then restored by terminal.status() at the end.
-   */
-  update(event: TerminalReportableEvent): void {
-    if (event.type !== 'bundle_transform_progressed') {
-      this.terminal.status('');
-    }
-    super.update(event);
-  }
-
   _log(event: TerminalReportableEvent): void {
     switch (event.type) {
       case 'transform_cache_reset':

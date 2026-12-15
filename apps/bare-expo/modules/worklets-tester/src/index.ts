@@ -1,5 +1,10 @@
 import { installOnUIRuntime } from 'expo';
-import { createSerializable, getUIRuntimeHolder, scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import {
+  createSerializable,
+  getUIRuntimeHolder,
+  scheduleOnRN,
+  scheduleOnUI,
+} from 'react-native-worklets';
 
 import WorkletsTesterModule from './WorkletsTesterModule';
 
@@ -40,6 +45,19 @@ export const WorkletsTester = {
       scheduleOnUI(() => {
         'worklet';
         scheduleOnRN(resolve, value);
+      });
+    });
+  },
+
+  /**
+   * Schedules a new worklet with the arguments of `scheduleWorkletWithArgs`. Resolves with the arguments that the
+   * worklet gets on the UI runtime.
+   */
+  getArgumentsOfScheduledWorklet(): Promise<[number, string, boolean]> {
+    return new Promise((resolve) => {
+      WorkletsTester.scheduleWorkletWithArgs((num, str, bool) => {
+        'worklet';
+        scheduleOnRN(resolve, [num, str, bool]);
       });
     });
   },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Fix `partialRouteTypes` so enabling it generates types for paths that omit individual route groups. The type generator no longer reads the undocumented `partialTypedGroups` option. Use `partialRouteTypes` instead. ([#55322](https://github.com/expo/expo/pull/55322) by [@jakub-agent](https://github.com/jakub-agent))
+- Preserve partial route types when route files change during `expo start`. ([#55323](https://github.com/expo/expo/pull/55323) by [@jakub-agent](https://github.com/jakub-agent))
+
 ## 59.0.0
 
 ### Major Changes

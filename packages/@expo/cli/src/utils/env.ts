@@ -327,7 +327,7 @@ class Env {
    * no logs.
    */
   get EXPO_UNSTABLE_CDP_LOGS(): boolean {
-    return boolish('EXPO_UNSTABLE_CDP_LOGS', false);
+    return boolish('EXPO_UNSTABLE_CDP_LOGS', true);
   }
 
   /**

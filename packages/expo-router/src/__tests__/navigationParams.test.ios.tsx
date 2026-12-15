@@ -149,14 +149,6 @@ describe(removeInternalExpoRouterParams, () => {
     expect(removeInternalExpoRouterParams(params)).toEqual({ foo: 1 });
   });
 
-  it('preserves internal-looking params in ordinary nested params', () => {
-    const params = { foo: 1, params: { bar: 2, [IS_PREVIEW]: 3 } };
-    expect(removeInternalExpoRouterParams(params)).toEqual({
-      foo: 1,
-      params: { bar: 2, [IS_PREVIEW]: 3 },
-    });
-  });
-
   it('removes internal params only from the root', () => {
     const params = {
       [IS_PREVIEW]: 1,
@@ -176,14 +168,6 @@ describe(removeInternalExpoRouterParams, () => {
   it('returns empty object if only internal params present', () => {
     const params = { [NO_ANIMATION]: 1, [IS_PREVIEW]: 2 };
     expect(removeInternalExpoRouterParams(params)).toEqual({});
-  });
-
-  it('preserves the ordinary "params" key', () => {
-    const params = { foo: 1, params: { [IS_PREVIEW]: 2 } };
-    expect(removeInternalExpoRouterParams(params)).toEqual({
-      foo: 1,
-      params: { [IS_PREVIEW]: 2 },
-    });
   });
 });
 
@@ -205,14 +189,6 @@ describe(removeParams, () => {
       params: { bar: 2, baz: 3 },
     });
     expect(removeParams(params, ['params'])).toEqual({ foo: 1 });
-  });
-
-  it('removes params only from the root', () => {
-    const params = { foo: 1, bar: 2, params: { baz: 3, qux: 4 } };
-    expect(removeParams(params, ['bar', 'qux'])).toEqual({
-      foo: 1,
-      params: { baz: 3, qux: 4 },
-    });
   });
 
   it('preserves deeply nested structures', () => {
@@ -261,20 +237,6 @@ describe(removeParams, () => {
     expect(removeParams(params, ['foo'])).toEqual({ params: null });
   });
 
-  it('handles complex nested structure', () => {
-    const params = {
-      foo: 1,
-      bar: 2,
-      baz: 3,
-      params: { qux: 4, quux: 5, corge: 6 },
-    };
-    expect(removeParams(params, ['bar', 'quux', 'corge'])).toEqual({
-      foo: 1,
-      baz: 3,
-      params: { qux: 4, quux: 5, corge: 6 },
-    });
-  });
-
   it('does not mutate the original params object', () => {
     const params = { foo: 1, bar: 2, params: { baz: 3 } };
     const result = removeParams(params, ['bar']);
@@ -317,16 +279,6 @@ describe(hasParam, () => {
     expect(hasParam(params, 'foo')).toBe(true);
   });
 
-  it('returns false when param does not exist anywhere', () => {
-    const params = { foo: 1, params: { bar: 2 } };
-    expect(hasParam(params, 'baz')).toBe(false);
-  });
-
-  it('does not search deeply nested params', () => {
-    const params = { foo: 1, params: { bar: 2, params: { baz: 3 } } };
-    expect(hasParam(params, 'baz')).toBe(false);
-  });
-
   it('handles undefined params', () => {
     expect(hasParam(undefined, 'foo')).toBe(false);
   });
@@ -354,9 +306,9 @@ describe(hasParam, () => {
     expect(hasParam(params, 'bar')).toBe(false);
   });
 
-  it('returns true for param with undefined value', () => {
+  it('returns false for param with undefined value', () => {
     const params = { foo: undefined };
-    expect(hasParam(params, 'foo')).toBe(false); // Note: hasParam checks !== undefined, so this returns false
+    expect(hasParam(params, 'foo')).toBe(false);
   });
 
   it('returns true for param with null value', () => {

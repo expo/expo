@@ -236,7 +236,7 @@ it('keeps the redirect entry current when a push follows an external replacement
 
 it('applies a push in the same batch after a replacement with an invalid external URL', async () => {
   window.history.replaceState(null, '', '/');
-  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
@@ -251,12 +251,9 @@ it('applies a push in the same batch after a replacement with an invalid externa
     router.push('/details');
   });
 
-  expect(consoleError).toHaveBeenCalledTimes(1);
-  expect(consoleError).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message:
-        'Could not resolve the given string "https://exa mple.com:xx/help" relative to the base URL "http://localhost/"',
-    })
+  expect(consoleWarn).toHaveBeenCalledTimes(1);
+  expect(consoleWarn).toHaveBeenCalledWith(
+    'Expo Router blocked "https://exa mple.com:xx/help" because it is not a valid URL. Use a valid URL.'
   );
   expect(window.location.pathname).toBe('/details');
 

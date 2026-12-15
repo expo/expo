@@ -54,60 +54,56 @@ test.describe('dev console errors', () => {
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: unhandled-throw]
-
-Code: index.tsx
-  41 |         title="throw new Error()"
-  42 |         onPress={() => {
-> 43 |           throw new Error('unhandled-throw');
-     |                 ^
-  44 |         }}
-  45 |       />
-  46 |       <BigButton
-Call Stack
-  BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:43:17)
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
-  App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:40:7)
+Web  ERR  [Error: unhandled-throw]
+          Code: index.tsx
+            41 |         title="throw new Error()"
+            42 |         onPress={() => {
+          > 43 |           throw new Error('unhandled-throw');
+               |                 ^
+            44 |         }}
+            45 |       />
+            46 |       <BigButton
+          Call Stack
+            BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:43:17)
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
+            App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:40:7)
         `.trim()
       );
     } else {
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: unhandled-throw]
-
-Code: index.tsx
-  41 |         title="throw new Error()"
-  42 |         onPress={() => {
-> 43 |           throw new Error('unhandled-throw');
-     |                 ^
-  44 |         }}
-  45 |       />
-  46 |       <BigButton
-Call Stack
-  BigButton.props.onPress (apps/router-e2e/__e2e__/06-errors/app/index.tsx:43:17)
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
-  App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:40:7)
+Web  ERR  [Error: unhandled-throw]
+          Code: index.tsx
+            41 |         title="throw new Error()"
+            42 |         onPress={() => {
+          > 43 |           throw new Error('unhandled-throw');
+               |                 ^
+            44 |         }}
+            45 |       />
+            46 |       <BigButton
+          Call Stack
+            BigButton.props.onPress (apps/router-e2e/__e2e__/06-errors/app/index.tsx:43:17)
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
+            App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:40:7)
         `.trim()
       );
     }
@@ -123,37 +119,35 @@ Call Stack
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: unhandled-async-throw]
-
-Code: index.tsx
-  48 |         onPress={() => {
-  49 |           async function throwAsyncError() {
-> 50 |             throw new Error('unhandled-async-throw');
-     |                   ^
-  51 |           }
-  52 |           throwAsyncError();
-  53 |         }}
-Call Stack
-  throwAsyncError (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:50:19)
-  BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:52:11)
+Web  ERR  [Error: unhandled-async-throw]
+          Code: index.tsx
+            48 |         onPress={() => {
+            49 |           async function throwAsyncError() {
+          > 50 |             throw new Error('unhandled-async-throw');
+               |                   ^
+            51 |           }
+            52 |           throwAsyncError();
+            53 |         }}
+          Call Stack
+            throwAsyncError (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:50:19)
+            BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:52:11)
         `.trim()
       );
     } else {
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: unhandled-async-throw]
-
-Code: index.tsx
-  48 |         onPress={() => {
-  49 |           async function throwAsyncError() {
-> 50 |             throw new Error('unhandled-async-throw');
-     |                   ^
-  51 |           }
-  52 |           throwAsyncError();
-  53 |         }}
-Call Stack
-  throwAsyncError (apps/router-e2e/__e2e__/06-errors/app/index.tsx:50:19)
+Web  ERR  [Error: unhandled-async-throw]
+          Code: index.tsx
+            48 |         onPress={() => {
+            49 |           async function throwAsyncError() {
+          > 50 |             throw new Error('unhandled-async-throw');
+               |                   ^
+            51 |           }
+            52 |           throwAsyncError();
+            53 |         }}
+          Call Stack
+            throwAsyncError (apps/router-e2e/__e2e__/06-errors/app/index.tsx:50:19)
         `.trim()
       );
     }
@@ -171,38 +165,36 @@ Call Stack
       await expectOutput(
         output,
         `
-Web  ERROR  unhandled-throw-string
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
-  App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:55:7)
+Web  ERR  unhandled-throw-string
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
+            App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:55:7)
         `.trim()
       );
     } else {
       await expectOutput(
         output,
         `
-Web  ERROR  unhandled-throw-string
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
-  App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:55:7)
+Web  ERR  unhandled-throw-string
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
+            App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:55:7)
         `.trim()
       );
     }
@@ -214,7 +206,7 @@ Call Stack
     await openPageAndEagerlyLoadJS(expoStart, page);
     await page.getByText('Promise.reject(string)').click();
 
-    await expectOutput(output, 'Web  ERROR  unhandled-rejection-string');
+    await expectOutput(output, 'Web  ERR  unhandled-rejection-string');
     expectNoStackTrace(output);
   });
 
@@ -228,60 +220,56 @@ Call Stack
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: console-error-object]
-
-Code: index.tsx
-  90 |         title="console.error(new Error())"
-  91 |         onPress={() => {
-> 92 |           console.error(new Error('console-error-object'));
-     |                         ^
-  93 |         }}
-  94 |       />
-  95 |       <BigButton
-Call Stack
-  BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:92:25)
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
-  App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:89:7)
+Web  ERR  [Error: console-error-object]
+          Code: index.tsx
+            90 |         title="console.error(new Error())"
+            91 |         onPress={() => {
+          > 92 |           console.error(new Error('console-error-object'));
+               |                         ^
+            93 |         }}
+            94 |       />
+            95 |       <BigButton
+          Call Stack
+            BigButton.props.onPress (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:92:25)
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:141:5)
+            App (apps\\router-e2e\\__e2e__\\06-errors\\app\\index.tsx:89:7)
         `.trim()
       );
     } else {
       await expectOutput(
         output,
         `
-Web  ERROR  [Error: console-error-object]
-
-Code: index.tsx
-  90 |         title="console.error(new Error())"
-  91 |         onPress={() => {
-> 92 |           console.error(new Error('console-error-object'));
-     |                         ^
-  93 |         }}
-  94 |       />
-  95 |       <BigButton
-Call Stack
-  BigButton.props.onPress (apps/router-e2e/__e2e__/06-errors/app/index.tsx:92:25)
-
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
-  App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:89:7)
+Web  ERR  [Error: console-error-object]
+          Code: index.tsx
+            90 |         title="console.error(new Error())"
+            91 |         onPress={() => {
+          > 92 |           console.error(new Error('console-error-object'));
+               |                         ^
+            93 |         }}
+            94 |       />
+            95 |       <BigButton
+          Call Stack
+            BigButton.props.onPress (apps/router-e2e/__e2e__/06-errors/app/index.tsx:92:25)
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
+            App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:89:7)
         `.trim()
       );
     }
@@ -298,7 +286,7 @@ Call Stack
     // `expo` and `@expo/log-box` are in `packages/` here, not `node_modules/`, so the collapse
     // patterns miss them and those frames show up. In a real app both are installed under
     // `node_modules` and get collapsed.
-    await expectOutputAnySeparator(output, 'Web  ERROR  console-error-string');
+    await expectOutputAnySeparator(output, 'Web  ERR  console-error-string');
     await expectOutputAnySeparator(output, 'Code: setupHMR.js');
     // These line numbers come from built output, so don't match on them.
     await expectOutputAnySeparator(
@@ -317,18 +305,18 @@ Call Stack
     await expectOutputAnySeparator(
       output,
       `
-Code: index.tsx
-  139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
-  140 |   return (
-> 141 |     <Text
-      |     ^
-  142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
-  143 |       onPress={onPress}>
-  144 |       {title}
-Call Stack
-  BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
-  App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:95:7)
-      `.trim()
+          Code: index.tsx
+            139 | function BigButton({ title, onPress }: { title: string; onPress: () => void }) {
+            140 |   return (
+          > 141 |     <Text
+                |     ^
+            142 |       style={{ fontSize: 24, backgroundColor: 'darkcyan', color: 'white', padding: 16 }}
+            143 |       onPress={onPress}>
+            144 |       {title}
+          Call Stack
+            BigButton (apps/router-e2e/__e2e__/06-errors/app/index.tsx:141:5)
+            App (apps/router-e2e/__e2e__/06-errors/app/index.tsx:95:7)
+        `.trim()
     );
   });
 
@@ -338,7 +326,7 @@ Call Stack
     await openPageAndEagerlyLoadJS(expoStart, page);
     await page.getByText('console.warn(string)').click();
 
-    await expectOutput(output, 'Web  WARN  console-warn-string');
+    await expectOutput(output, 'Web  WRN  console-warn-string');
     expectNoStackTrace(output);
   });
 });

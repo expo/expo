@@ -10,6 +10,11 @@ import { Log } from '../log';
 import { env } from '../utils/env';
 import { CommandError } from '../utils/errors';
 import { logNewSection } from '../utils/ora';
+import { getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
+import {
+  mentionsInheritAppWiring,
+  wireSwiftPMFrameworkTargets,
+} from './wireSwiftPMFrameworkTargets';
 
 // The command the template Podfile passes to `use_native_modules!`. Without it, React Native
 // falls back to `@react-native-community/cli config`, which Expo projects do not install.
@@ -25,6 +30,8 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
   'ios',
 ]);
 
+const FRAMEWORK_TARGETS_FOLLOW_UP =
+  'Then run `npx expo prebuild --platform ios` again to wire the framework targets that set EXPO_SPM_INHERIT_APP_WIRING, such as the expo-brownfield target. The command above wires only the app target.';
 const CONFIGURE_PROJECT_PHASE_NAME = '[Expo] Configure project';
 const MODULES_PROVIDERS_GROUP_NAME = 'ExpoModulesProviders';
 // CocoaPods writes no Swift files to `Pods/Target Support Files`, so any `.swift` file there is
@@ -35,31 +42,11 @@ const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
 );
 
 /**
- * Returns the marker React Native writes to `ios/<name>.xcodeproj` when it sets up Swift Package
- * Manager, or `null` when the iOS project does not use Swift Package Manager.
- */
-export function getSwiftPMMarkerPath(projectRoot: string): string | null {
-  const iosDir = path.join(projectRoot, 'ios');
-  let entries: string[];
-  try {
-    entries = fs.readdirSync(iosDir);
-  } catch {
-    return null;
-  }
-  return (
-    entries
-      .filter((entry) => entry.endsWith('.xcodeproj'))
-      .map((entry) => path.join(iosDir, entry, '.spm-injected.json'))
-      .find((marker) => fs.existsSync(marker)) ?? null
-  );
-}
-
-/**
  * Throws when the iOS project uses Swift Package Manager although the app config does not enable
  * it, so CocoaPods never runs against a Swift Package Manager project.
  */
 export function assertNoSwiftPMMarker(projectRoot: string): void {
-  const marker = getSwiftPMMarkerPath(projectRoot);
+  const marker = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot);
   if (marker) {
     throw new CommandError(
       'SWIFTPM_NOT_ENABLED',
@@ -76,9 +63,12 @@ export async function setupSwiftPMAsync(
   projectRoot: string,
   { install }: { install: boolean }
 ): Promise<void> {
-  const script = resolveSetupAppleSpmScript(projectRoot);
+  const reactNativeDir = resolveReactNativeDir(projectRoot);
+  const script = reactNativeDir && resolveSetupAppleSpmScript(reactNativeDir);
   const args = [
-    ...(getSwiftPMMarkerPath(projectRoot) ? ['update'] : ['add', '--deintegrate']),
+    ...(IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)
+      ? ['update']
+      : ['add', '--deintegrate']),
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,
@@ -90,17 +80,23 @@ export async function setupSwiftPMAsync(
       : 'node_modules/react-native/scripts/setup-apple-spm.js',
     ...args,
   ]);
+  const hasFrameworkTargetsToWire = mentionsInheritAppWiring(getSwiftPMPbxprojPath(projectRoot));
 
-  if (!install || process.platform !== 'darwin') {
+  const isMacOS = process.platform === 'darwin';
+  // With `--no-install`, the packages may not be installed yet, so a missing react-native is not an error.
+  if (!isMacOS || (!install && !reactNativeDir)) {
     // Removing these items does not need macOS, and a later `pod install` adds them back if the
     // project stays on CocoaPods.
     removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
-      install
+      !isMacOS
         ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
-        : chalk`Skipped setting up Swift Package Manager for iOS because of {bold --no-install}. To finish, run this command in the project directory:`
+        : 'Skipped setting up Swift Package Manager for iOS because react-native was not found. Install the packages, then run this command in the project directory:'
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
+    if (hasFrameworkTargetsToWire) {
+      Log.log(FRAMEWORK_TARGETS_FOLLOW_UP);
+    }
     return;
   }
 
@@ -129,10 +125,25 @@ export async function setupSwiftPMAsync(
         '',
         `Fix the error above, then run this command in the project directory to finish the setup:`,
         `  ${retryCommand}`,
+        ...(hasFrameworkTargetsToWire ? [FRAMEWORK_TARGETS_FOLLOW_UP] : []),
       ].join('\n')
     );
   }
   removeExpoCocoaPodsIntegrationOrThrow(projectRoot, step);
+  try {
+    wireSwiftPMFrameworkTargets(projectRoot);
+  } catch (error) {
+    step.fail('Failed to wire Swift Package Manager into the framework targets');
+    throw new CommandError(
+      'SWIFTPM_FRAMEWORK_WIRING_FAILED',
+      [
+        `Swift Package Manager is set up for the iOS app target, but its dependencies could not be copied to the framework targets that set EXPO_SPM_INHERIT_APP_WIRING:`,
+        (error as Error).message,
+        '',
+        `Fix the error above, then run \`npx expo prebuild --platform ios\` again.`,
+      ].join('\n')
+    );
+  }
   step.succeed('Set up Swift Package Manager for iOS');
 }
 
@@ -163,11 +174,11 @@ function removeExpoCocoaPodsIntegrationOrThrow(
  * React Native's `setup-apple-spm.js` deletes `Pods/` but does not know about these items.
  */
 function removeExpoCocoaPodsIntegration(projectRoot: string): void {
-  const pbxprojText = fs.readFileSync(IOSConfig.Paths.getPBXProjectPath(projectRoot), 'utf8');
-  if (!COCOAPODS_LEFTOVER_PATTERN.test(pbxprojText)) {
+  const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
+  if (!COCOAPODS_LEFTOVER_PATTERN.test(fs.readFileSync(pbxprojPath, 'utf8'))) {
     return;
   }
-  const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
+  const project = parseSwiftPMPbxproj(projectRoot, pbxprojPath);
   const objects: Record<string, Record<string, any>> = project.hash.project.objects;
   const unquote = (value: unknown) => String(value).replace(/^"(.*)"$/, '$1');
   // Sections pair each uuid with a `<uuid>_comment` string, which is not an object.
@@ -236,16 +247,21 @@ function removeExpoCocoaPodsIntegration(projectRoot: string): void {
   }
 }
 
-function resolveSetupAppleSpmScript(projectRoot: string): string | null {
+function resolveReactNativeDir(projectRoot: string): string | null {
   try {
-    const reactNativePackageJson = Module.createRequire(
-      path.join(projectRoot, 'package.json')
-    ).resolve('react-native/package.json');
-    const script = path.join(path.dirname(reactNativePackageJson), 'scripts', 'setup-apple-spm.js');
-    return fs.existsSync(script) ? script : null;
+    return path.dirname(
+      Module.createRequire(path.join(projectRoot, 'package.json')).resolve(
+        'react-native/package.json'
+      )
+    );
   } catch {
     return null;
   }
+}
+
+function resolveSetupAppleSpmScript(reactNativeDir: string): string | null {
+  const script = path.join(reactNativeDir, 'scripts', 'setup-apple-spm.js');
+  return fs.existsSync(script) ? script : null;
 }
 
 function formatShellCommand(argv: string[]): string {

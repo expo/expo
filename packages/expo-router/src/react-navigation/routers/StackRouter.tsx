@@ -30,6 +30,7 @@ export type StackActionType =
         name: string;
         params?: object;
         state?: RouteState;
+        path?: string;
         /** @hidden */
         preloadTarget?: PartialState<NavigationState>;
       };
@@ -42,6 +43,7 @@ export type StackActionType =
         name: string;
         params?: object;
         state?: RouteState;
+        path?: string;
         /** @hidden */
         preloadTarget?: PartialState<NavigationState>;
       };

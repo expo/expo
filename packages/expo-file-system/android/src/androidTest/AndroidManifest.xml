@@ -16,6 +16,10 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
+        <provider
+            android:name="expo.modules.filesystem.TestContentProvider"
+            android:authorities="expo.modules.filesystem.test.content"
+            android:exported="false" />
     </application>
 
 </manifest>

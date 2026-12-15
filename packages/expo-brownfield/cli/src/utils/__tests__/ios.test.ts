@@ -12,7 +12,9 @@ const mockSpawn = spawnAsync as jest.MockedFunction<typeof spawnAsync>;
 
 let tmpDir: string;
 
-const makeConfig = (overrides: Partial<IosConfig> = {}): IosConfig => ({
+const makeConfig = (
+  overrides: Partial<Omit<IosConfig, 'project' | 'workspace'>> = {}
+): IosConfig => ({
   artifacts: path.join(tmpDir, 'artifacts'),
   buildConfiguration: 'Release',
   derivedDataPath: path.join(tmpDir, 'ios/build'),
@@ -23,6 +25,7 @@ const makeConfig = (overrides: Partial<IosConfig> = {}): IosConfig => ({
   output: 'frameworks',
   scheme: 'MyKit',
   simulator: path.join(tmpDir, 'ios/build/Build/Products/release-iphonesimulator'),
+  swiftPM: false,
   usePrebuilds: false,
   verbose: false,
   workspace: path.join(tmpDir, 'ios/App.xcworkspace'),
@@ -92,6 +95,75 @@ describe('createXCframework', () => {
       'process.exit'
     );
     expect(exit).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('the nested frameworks check', () => {
+  const nestFrameworks = (config: IosConfig) => {
+    for (const slice of [config.device, config.simulator]) {
+      fs.mkdirSync(path.join(slice, 'MyKit.framework', 'Frameworks', 'ExpoModulesJSI.framework'), {
+        recursive: true,
+      });
+    }
+  };
+
+  const expectNestedFrameworksError = async (ship: () => Promise<void>) => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    await expect(ship()).rejects.toThrow('process.exit');
+    expect(exit).toHaveBeenCalledWith(1);
+    const message = error.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(message).toContain('ExpoModulesJSI.framework');
+    expect(message).toContain(path.join(config.device, 'MyKit.framework', 'Frameworks'));
+    expect(mockSpawn).not.toHaveBeenCalled();
+  };
+
+  let config: IosConfig;
+  let previousArtifact: string;
+
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    previousArtifact = path.join(tmpDir, 'artifacts', 'MyKit.xcframework');
+    fs.mkdirSync(previousArtifact, { recursive: true });
+  });
+
+  it('fails before shipFrameworks deletes the previous artifacts', async () => {
+    config = makeConfig({ verbose: true });
+    nestFrameworks(config);
+
+    await expectNestedFrameworksError(() => iosUtils.shipFrameworks(config));
+    expect(fs.existsSync(previousArtifact)).toBe(true);
+  });
+
+  it('fails before shipSwiftPackage deletes the previous artifacts or writes Package.swift', async () => {
+    config = makeConfig({ verbose: true, output: { packageName: 'MyKitPackage' } });
+    nestFrameworks(config);
+
+    await expectNestedFrameworksError(() => iosUtils.shipSwiftPackage(config));
+    expect(fs.existsSync(previousArtifact)).toBe(true);
+    expect(fs.existsSync(path.join(config.artifacts, 'MyKitPackage', 'Package.swift'))).toBe(false);
+  });
+});
+
+describe('printFrameworksToEmbed', () => {
+  it('lists every xcframework written to the artifacts folder', () => {
+    const config = makeConfig();
+    for (const name of ['MyKit', 'hermesvm', 'ExpoModulesJSI']) {
+      fs.mkdirSync(path.join(config.artifacts, `${name}.xcframework`), { recursive: true });
+    }
+    fs.writeFileSync(path.join(config.artifacts, 'notes.txt'), '');
+
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    iosUtils.printFrameworksToEmbed(config);
+
+    const output = log.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(output).toContain('Embed & Sign');
+    for (const name of ['MyKit', 'hermesvm', 'ExpoModulesJSI']) {
+      expect(output).toContain(`${name}.xcframework`);
+    }
+    expect(output).not.toContain('notes.txt');
   });
 });
 

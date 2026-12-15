@@ -1,5 +1,12 @@
 # expo-template-blank
 
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#55252](https://github.com/expo/expo/pull/55252), [#55249](https://github.com/expo/expo/pull/55249), [#55250](https://github.com/expo/expo/pull/55250), [#55255](https://github.com/expo/expo/pull/55255), [#55256](https://github.com/expo/expo/pull/55256), [#55257](https://github.com/expo/expo/pull/55257), [#55259](https://github.com/expo/expo/pull/55259), [#55258](https://github.com/expo/expo/pull/55258), [#55254](https://github.com/expo/expo/pull/55254), [#55219](https://github.com/expo/expo/pull/55219), [#54315](https://github.com/expo/expo/pull/54315), [#55274](https://github.com/expo/expo/pull/55274), [#55009](https://github.com/expo/expo/pull/55009))
+  - expo@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

@@ -1,5 +1,17 @@
 # expo-template-default
 
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `react-native-reanimated` to 4.8.1. ([#55259](https://github.com/expo/expo/pull/55259) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-worklets` to 0.14.1. ([#55259](https://github.com/expo/expo/pull/55259) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+- Updated dependencies. ([#54522](https://github.com/expo/expo/pull/54522), [#54523](https://github.com/expo/expo/pull/54523), [#55252](https://github.com/expo/expo/pull/55252), [#55249](https://github.com/expo/expo/pull/55249), [#55250](https://github.com/expo/expo/pull/55250), [#55255](https://github.com/expo/expo/pull/55255), [#55256](https://github.com/expo/expo/pull/55256), [#55257](https://github.com/expo/expo/pull/55257), [#55259](https://github.com/expo/expo/pull/55259), [#55258](https://github.com/expo/expo/pull/55258), [#55254](https://github.com/expo/expo/pull/55254), [#55219](https://github.com/expo/expo/pull/55219), [#55240](https://github.com/expo/expo/pull/55240), [#55360](https://github.com/expo/expo/pull/55360), [#55146](https://github.com/expo/expo/pull/55146), [#55148](https://github.com/expo/expo/pull/55148), [#54315](https://github.com/expo/expo/pull/54315), [#55336](https://github.com/expo/expo/pull/55336), [#55322](https://github.com/expo/expo/pull/55322), [#55274](https://github.com/expo/expo/pull/55274), [#55369](https://github.com/expo/expo/pull/55369), [#55317](https://github.com/expo/expo/pull/55317), [#55329](https://github.com/expo/expo/pull/55329), [#54584](https://github.com/expo/expo/pull/54584), [#55267](https://github.com/expo/expo/pull/55267), [#55362](https://github.com/expo/expo/pull/55362), [#54851](https://github.com/expo/expo/pull/54851), [#54848](https://github.com/expo/expo/pull/54848), [#55316](https://github.com/expo/expo/pull/55316), [#55211](https://github.com/expo/expo/pull/55211), [#54559](https://github.com/expo/expo/pull/54559), [#55314](https://github.com/expo/expo/pull/55314), [#55324](https://github.com/expo/expo/pull/55324), [#55325](https://github.com/expo/expo/pull/55325), [#55326](https://github.com/expo/expo/pull/55326), [#55328](https://github.com/expo/expo/pull/55328), [#55009](https://github.com/expo/expo/pull/55009))
+  - @expo/ui@59.0.1
+  - expo@59.0.1
+  - expo-router@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

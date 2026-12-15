@@ -346,10 +346,10 @@ export class MetroTerminalReporter extends TerminalReporter {
     return this.#labelSource(key, name);
   }
 
-  /** Prints a full-width divider that marks an event in an app, such as a reload. */
-  logDeviceDivider(device: string, message: string): void {
+  /** Prints a full-width divider that marks an event, such as a reload, in one app or in all. */
+  logDivider(message: string, device?: string): void {
     this.#repeatedLog = null;
-    this.terminal.log('%s', formatDivider(device, message));
+    this.terminal.log('%s', formatDivider(message, device));
   }
 
   #consoleDeviceNames: () => string[] = () => [];
@@ -889,14 +889,15 @@ function wrapLines(message: string, width: number): string {
     .join('\n');
 }
 
-function formatDivider(device: string, message: string): string {
+function formatDivider(message: string, device?: string): string {
   const width = Math.min(process.stdout.columns ?? 80, DIVIDER_MAX_WIDTH);
-  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(device)}: ${message} `.length);
+  const prefix = device ? `${device}: ` : '';
+  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(prefix)}${message} `.length);
   const left = Math.floor(dashes / 2);
   return chalk.bgAnsi256(DIM_BACKGROUND)(
     chalk.dim('-'.repeat(left) + ' ') +
-      chalk.bold(device) +
-      chalk.dim(`: ${message} ` + '-'.repeat(dashes - left))
+      (device ? chalk.bold(device) + chalk.dim(': ') : '') +
+      chalk.dim(`${message} ` + '-'.repeat(dashes - left))
   );
 }
 

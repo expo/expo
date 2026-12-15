@@ -108,7 +108,11 @@ export function forModalPresentationIOS({
   layouts: { screen },
   insets,
 }: StackCardInterpolationProps): StackCardInterpolatedStyle {
-  const hasNotchIos = Platform.OS === 'ios' && !Platform.isPad && !Platform.isTV && insets.top > 20;
+  const hasNotchIos =
+    process.env.EXPO_OS === 'ios' &&
+    !('isPad' in Platform && Platform.isPad) &&
+    !Platform.isTV &&
+    insets.top > 20;
   const isLandscape = screen.width > screen.height;
   const topOffset = isLandscape ? 0 : 10;
   const statusBarHeight = insets.top;

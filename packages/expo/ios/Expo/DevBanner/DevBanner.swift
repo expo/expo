@@ -40,6 +40,7 @@ private final class DevBannerWindow: UIWindow {
 /// development. It ports React Native's dev loading banner (`RCTDevBanner`), without its handling of stacked banners.
 @objc(EXDevBanner)
 @MainActor
+@available(iOSApplicationExtension, unavailable)
 public final class DevBanner: NSObject {
   private var window: DevBannerWindow?
   private var container: UIView?

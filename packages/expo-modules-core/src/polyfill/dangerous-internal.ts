@@ -1,4 +1,4 @@
-import uuid from '../uuid/index.web';
+import uuid from '../uuid/uuid.web';
 import { EventEmitter, NativeModule, SharedObject, SharedRef } from './CoreModule';
 
 // jest-expo imports to this file directly without going through the global types

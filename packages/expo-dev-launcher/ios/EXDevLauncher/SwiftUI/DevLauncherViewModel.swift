@@ -660,10 +660,13 @@ class DevLauncherViewModel: ObservableObject {
             UserDefaults.standard.set(firstAccount.id, forKey: selectedAccountKey)
           }
         }
-      } catch {
+      } catch UserProfileError.sessionRejected {
         await MainActor.run {
           self.clearInvalidSession()
         }
+      } catch {
+        // A network or server error, for example with no network: keep the session. The next
+        // `loadUserInfo()` tries again.
       }
     }
   }

@@ -112,6 +112,9 @@
   "packages/expo-maps/Package.swift": {
     "ExpoMaps": "Target files are in ios, not ios/ExpoMaps"
   },
+  "packages/expo-media-library/ios/ImageLoader/Package.swift": {
+    "ExpoMediaLibraryImageLoader": "Target files are in ios/ImageLoader beside this manifest, which React Native builds as its own package, so the target uses path ."
+  },
   "packages/expo-media-session/Package.swift": {
     "ExpoMediaSession": "Target files are in ios, not ios/ExpoMediaSession"
   },
