@@ -163,6 +163,18 @@ struct MacWindowLayout: Equatable {
     return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
   }
 
+  /// The height that the scene needs below the title bar for a preview of `previewHeight` above a
+  /// drawer of `drawerHeight`. `nil` when the scene has that height now, so that the Mac window does
+  /// not grow.
+  ///
+  /// UIKit rounds the size of a scene up to whole points, and the Mac window for a size of the scene
+  /// rounds up again. So a window that grows to hold the height that its scene has gets one Mac point
+  /// higher each time, and at the bottom of the display it moves up by that point.
+  func sceneHeightToGrowTo(previewHeight: CGFloat, drawerHeight: CGFloat) -> CGFloat? {
+    let height = titleBarHeight + previewHeight + drawerHeight
+    return height > sceneBounds.height ? height : nil
+  }
+
   // MARK: - Control bar
 
   /// The control bar that floats below a device.

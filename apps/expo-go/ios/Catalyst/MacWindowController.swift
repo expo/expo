@@ -624,8 +624,9 @@ final class MacWindowController: NSObject, ObservableObject {
       minimumSceneSize.height = max(minimumSceneSize.height, systemMinimumSize.height)
     }
     var heldSceneSize = minimumSceneSize
-    if growsToHoldLogPanel && showsLogPanel && heldScale != nil {
-      heldSceneSize.height = max(heldSceneSize.height, titleBarHeight + previewSize.height + chosenLogPanelHeight)
+    if growsToHoldLogPanel && showsLogPanel && heldScale != nil,
+      let height = layout.sceneHeightToGrowTo(previewHeight: previewSize.height, drawerHeight: chosenLogPanelHeight) {
+      heldSceneSize.height = max(heldSceneSize.height, height)
     }
     growsToHoldLogPanel = false
     if isDeviceOnly && heldScale != nil {

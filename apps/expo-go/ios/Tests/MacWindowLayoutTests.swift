@@ -221,6 +221,34 @@ final class MacWindowLayoutTests: XCTestCase {
     }
   }
 
+  func testWindowGrowsOnlyForADrawerThatItsSceneHasNoRoomFor() {
+    let sceneHeight = titleBarHeight + phone.height + 300
+    let layout = layout(in: CGRect(x: 0, y: 0, width: 1400, height: sceneHeight))
+
+    XCTAssertEqual(layout.sceneHeightToGrowTo(previewHeight: phone.height, drawerHeight: 380), sceneHeight + 80)
+    XCTAssertNil(layout.sceneHeightToGrowTo(previewHeight: phone.height, drawerHeight: 300))
+    XCTAssertNil(layout.sceneHeightToGrowTo(previewHeight: phone.height, drawerHeight: 160))
+  }
+
+  func testWindowAtTheBottomOfTheDisplayDoesNotGrowForTheTallestDrawer() {
+    // A Mac window of 1160 points ends at the bottom of the display. UIKit rounds its scene up, to
+    // 1507 pt. The tallest scene is rounded down, to 1506 pt. The Mac window for a scene of 1507 pt
+    // is rounded up again, to 1161 points, which the display has no room for.
+    let sceneHeight: CGFloat = 1507
+    let previewHeight: CGFloat = 984
+    let layout = layout(in: CGRect(x: 0, y: 0, width: 1689, height: sceneHeight))
+
+    let drawerHeight = MacWindowLayout.maximumDrawerHeight(
+      sceneHeight: sceneHeight,
+      titleBarHeight: titleBarHeight,
+      actualSizeDeviceHeight: previewHeight,
+      tallestSceneHeight: 1506
+    )
+
+    XCTAssertEqual(drawerHeight, 456)
+    XCTAssertNil(layout.sceneHeightToGrowTo(previewHeight: previewHeight, drawerHeight: drawerHeight))
+  }
+
   // MARK: - Device frame
 
   private func bezel(of deviceSize: CGSize, scale: CGFloat, in area: CGRect) -> CGRect {
