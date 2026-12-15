@@ -1,6 +1,5 @@
-<%# Expo Modules API 2.0 modules need no config entry on Android since `expo-modules-autolinking` 58.0.2, and on Apple platforms since 58.0.12. The Apple module is listed for older SDK 58 projects. -%>
 {
-  "platforms": [<%- project.platforms.map(p => JSON.stringify(p)).join(', ') %>]<% if (project.platforms.includes('apple')) { %>,
+  "platforms": [<%- project.platforms.map(p => JSON.stringify(p)).join(', ') %>]<% if (project.platforms.includes('apple') && project.modulesApi?.apple !== 'v2') { %>,
   "apple": {
     "modules": ["<%- project.moduleName %>"]
   }<% } -%>

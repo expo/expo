@@ -2,4 +2,4 @@
 'expo-module-template': patch
 ---
 
-Add Expo Modules API 2.0 versions of the native module and view files. The data selects the Expo Modules API version for each platform.
+Add Expo Modules API 2.0 templates for native modules and views. Autolinking discovers the generated 2.0 modules on Apple platforms and Android.
