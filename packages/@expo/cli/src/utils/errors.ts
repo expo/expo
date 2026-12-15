@@ -65,12 +65,15 @@ export async function logCmdError(error: any): Promise<never> {
   if (!(error instanceof Error)) {
     throw error;
   }
+  const { reportProgramResult } = require('./programStatus') as typeof import('./programStatus');
   if (error instanceof AbortCommandError || error instanceof SilentError) {
+    if (error instanceof SilentError) {
+      reportProgramResult({ state: 'error' });
+    }
     // Do nothing, this is used for prompts or other cases that were custom logged.
     await flushEventLogger();
     process.exit(1);
   }
-  const { reportProgramResult } = require('./programStatus') as typeof import('./programStatus');
   reportProgramResult({ state: 'error', msg: error.message });
   event('error', { error: event.error(error) });
   await flushEventLogger();
