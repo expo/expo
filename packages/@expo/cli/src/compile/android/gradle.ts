@@ -8,7 +8,9 @@ import { CommandError } from '../../utils/errors';
 import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
-export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>): string[] {
+export function getGradleArgs(
+  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache'>
+): string[] {
   const task = props.variant.charAt(0).toUpperCase() + props.variant.slice(1);
   return [
     `app:${props.outputType === 'aab' ? 'bundle' : 'assemble'}${task}`,
@@ -17,13 +19,13 @@ export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>)
     '-x',
     'test',
     '--configure-on-demand',
-    '--build-cache',
+    props.buildCache ? '--build-cache' : '--no-build-cache',
   ];
 }
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'variant' | 'outputType'>
+  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache'>
 ): Promise<void> {
   const androidProjectRoot = path.join(projectRoot, 'android');
   const failurePath = createTempFilePath('build-failure.txt');

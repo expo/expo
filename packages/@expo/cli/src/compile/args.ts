@@ -13,6 +13,7 @@ export function parseCompileArgs(argv: string[] = []) {
         device: { type: 'string' },
         'output-dir': { type: 'string' },
         'output-type': { type: 'string' },
+        'no-build-cache': { type: 'boolean' },
       },
     });
   } catch (error: any) {
