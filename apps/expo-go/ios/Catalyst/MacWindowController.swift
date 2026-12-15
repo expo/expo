@@ -834,6 +834,37 @@ final class MacWindowController: NSObject, ObservableObject {
     if let maximumSize, sizeRestrictions.maximumSize != maximumSize {
       sizeRestrictions.maximumSize = maximumSize
     }
+    if let minimumSize {
+      setAppKitMinimumSize(minimumSize.macWindowSize(interfaceScale: interfaceScale))
+    }
+  }
+
+  /// UIKit gives the AppKit window a minimum size only when it makes the window, and it scales that
+  /// size to Mac points twice. A drag stops at that size and at the minimum of the scene, whichever
+  /// is larger, so a window that opened with a larger minimum could not shrink to a smaller one.
+  ///
+  /// The scene fills the window, title bar included, so its minimum is the minimum of the content.
+  private func setAppKitMinimumSize(_ size: CGSize) {
+    let key = "contentMinSize"
+    guard
+      let appKitWindow,
+      let currentSize = (Self.appKitValue(key, of: appKitWindow) as? NSValue)?.cgSizeValue,
+      currentSize != size
+    else {
+      return
+    }
+    appKitWindow.setValue(NSValue(cgSize: size), forKey: key)
+  }
+
+  /// The AppKit window of the scene, found by the toolbar that they share. `nil` until AppKit has
+  /// made it.
+  private var appKitWindow: NSObject? {
+    guard let toolbar = window?.windowScene?.titlebar?.toolbar else {
+      return nil
+    }
+    let application = Self.appKitValue("sharedApplication", of: NSClassFromString("NSApplication"))
+    let appKitWindows = Self.appKitValue("windows", of: application as AnyObject?) as? [NSObject]
+    return appKitWindows?.first { Self.appKitValue("toolbar", of: $0) as AnyObject? === toolbar }
   }
 
   /// Makes the Mac window `size`, in Mac points, for Device Only. Unlike `grow`, this also makes the
