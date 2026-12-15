@@ -17,14 +17,13 @@ const PRODUCTS: {
   href: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   openInNewTab?: boolean;
-  wide?: boolean;
+  badge?: string;
 }[] = [
   {
     title: 'Expo Framework',
     description: 'The React Native framework for building universal Android, iOS, and web apps.',
     href: '/versions/latest/',
     Icon: SdkIcon,
-    wide: true,
   },
   {
     title: 'Exact',
@@ -33,7 +32,7 @@ const PRODUCTS: {
     href: 'https://exact.expo.dev',
     Icon: ExactIcon,
     openInNewTab: true,
-    wide: true,
+    badge: 'New',
   },
   {
     title: 'Connectors',
@@ -91,16 +90,16 @@ export function Ecosystem() {
   return (
     <>
       <SectionHeader
-        title="Expo Ecosystem"
+        title="Ecosystem"
         description="Build with the Expo Framework, Exact, or your own React Native setup."
       />
-      <div className="grid auto-rows-fr grid-cols-4 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, wide }) => (
+      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, badge }) => (
           <HomeCard
             key={title}
             href={href}
             openInNewTab={openInNewTab}
-            className={wide ? 'col-span-2 max-sm:col-span-1' : undefined}
+            badge={badge}
             title={title}
             description={description}
             icon={<Icon aria-hidden className="icon-lg text-icon-default" />}
