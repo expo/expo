@@ -56,5 +56,5 @@ if (Platform.OS === 'android' && Platform.Version >= 33) {
 
 export default function MediaLibraryScreen() {
   const apis = apiScreensToListElements(MediaLibraryScreens);
-  return <ComponentListScreen apis={apis} sort={false} withBottomSafeArea />;
+  return <ComponentListScreen apis={apis} sort={false} />;
 }

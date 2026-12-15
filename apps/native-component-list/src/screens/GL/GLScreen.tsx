@@ -136,5 +136,5 @@ export const GLScreens = [
 
 export default function GLScreen() {
   const apis = componentScreensToListElements(GLScreens);
-  return <ComponentListScreen apis={apis} withBottomSafeArea />;
+  return <ComponentListScreen apis={apis} />;
 }
