@@ -87,24 +87,38 @@ export function evalMetroNoHandling(
     sourceMap: sourceMap && toFlatSourceMap(sourceMap),
   };
   const evaluate = profile(evalModule, 'eval-metro-bundle');
+
   // RSC chunks register modules in the runtime installed by an earlier bundle.
   if (globalPrefix === null) return evaluate(src, filename, options);
 
   // Lazy imports must use this bundle's require after we restore the globals.
   src += '\nfunction $$require_external(id) { return require(id); }';
+  return withIsolatedMetroGlobals(globalPrefix, () => evaluate(src, filename, options));
+}
 
+function getMetroGlobalKeys(prefix: string) {
   // NOTE(@kitten): Keep these globals in sync with Expo's fork in metro-require/require.ts.
-  const keys = ['__c', '__r', '__d', '__registerSegment', '__accept'].map(
-    (key) => globalPrefix + key
-  );
-  keys.push('$RefreshReg$', '$RefreshSig$', 'ErrorUtils', '$$require_external');
-  const previous = keys.map(
+  return [
+    prefix + '__c',
+    prefix + '__r',
+    prefix + '__d',
+    prefix + '__registerSegment',
+    prefix + '__accept',
+    '$RefreshReg$',
+    '$RefreshSig$',
+    'ErrorUtils',
+    '$$require_external',
+  ];
+}
+
+function withIsolatedMetroGlobals<T>(prefix: string, evaluate: () => T): T {
+  const previous = getMetroGlobalKeys(prefix).map(
     (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
   );
   try {
     // In production the require polyfill reuses an existing registry if __d is present.
-    Reflect.deleteProperty(globalThis, globalPrefix + '__d');
-    return evaluate(src, filename, options);
+    Reflect.deleteProperty(globalThis, prefix + '__d');
+    return evaluate();
   } finally {
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
