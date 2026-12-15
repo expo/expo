@@ -405,6 +405,24 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   });
 };
 
+const assertNoNestedFrameworks = (config: IosConfig): void => {
+  if (config.dryRun) {
+    return;
+  }
+  for (const slicePath of [config.device, config.simulator]) {
+    // createXCframework reports a missing framework.
+    const framework = findSourceBuiltFramework(slicePath, config.scheme);
+    const nestedDir = framework && path.join(framework, 'Frameworks');
+    if (nestedDir && fs.existsSync(nestedDir)) {
+      const nested = fs.readdirSync(nestedDir);
+      CLIError.handle(
+        'ios-framework-nested-frameworks',
+        nested.length > 0 ? `${nested.join(', ')} in ${nestedDir}` : nestedDir
+      );
+    }
+  }
+};
+
 export const findScheme = (): string | undefined => {
   try {
     const iosPath = path.join(process.cwd(), 'ios');
@@ -767,6 +785,8 @@ const readXcframeworkShortVersion = (xcframeworkPath: string): string | null => 
 };
 
 export const shipFrameworks = async (config: IosConfig) => {
+  assertNoNestedFrameworks(config);
+
   // Create artifacts directory
   await cleanUpArtifacts(config);
   makeArtifactsDirectory(config);
@@ -774,9 +794,30 @@ export const shipFrameworks = async (config: IosConfig) => {
   // Copy/create XCFrameworks into the package
   await createXCframework(config, config.artifacts);
   await copyXCFrameworks(config, config.artifacts);
+  printFrameworksToEmbed(config);
+};
+
+export const printFrameworksToEmbed = (config: IosConfig) => {
+  if (config.dryRun) {
+    return;
+  }
+
+  const xcframeworks = fs
+    .readdirSync(config.artifacts)
+    .filter((name) => name.endsWith('.xcframework'))
+    .sort();
+  console.log();
+  console.log(
+    chalk.bold(`Add every XCFramework in ${config.artifacts} to the host app with Embed & Sign:`)
+  );
+  for (const name of xcframeworks) {
+    console.log(` - ${chalk.blue(name)}`);
+  }
 };
 
 export const shipSwiftPackage = async (config: IosConfig) => {
+  assertNoNestedFrameworks(config);
+
   // Create artifacts directory and swift package
   await cleanUpArtifacts(config);
   makeArtifactsDirectory(config);
