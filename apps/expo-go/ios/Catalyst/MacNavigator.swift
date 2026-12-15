@@ -27,7 +27,8 @@ extension HomeTab {
 }
 
 /// The navigator at the leading edge of the Mac window: the sections of Home, the open folder, the
-/// dev servers found on the network, the projects opened recently, and the account at the bottom.
+/// dev servers found on the network, the projects opened recently, and the Account section at the
+/// bottom.
 /// Its head is under the title bar, which shows the traffic lights, the navigator toggle and the "+"
 /// menu there.
 ///
@@ -41,7 +42,7 @@ struct MacNavigator: View {
       ScrollView {
         VStack(alignment: .leading, spacing: NavigatorMetrics.rowSpacing) {
           ForEach(HomeTab.navigatorOrder, id: \.self) { tab in
-            NavigatorRow(title: tab.title, isSelected: !window.isProjectInFront && window.homeTab == tab) {
+            NavigatorRow(title: tab.title, isSelected: isSelected(tab)) {
               window.showHomeTab(tab)
             } icon: {
               NavigatorSymbol(name: tab.navigatorImage, color: tab.navigatorColor)
@@ -74,6 +75,12 @@ struct MacNavigator: View {
       PaneEdge()
     }
     .ignoresSafeArea()
+  }
+}
+
+private extension MacNavigator {
+  func isSelected(_ tab: HomeTab) -> Bool {
+    return !window.isProjectInFront && !window.showsAccount && window.homeTab == tab
   }
 }
 
@@ -303,7 +310,11 @@ private struct AccountRow: View {
 
   var body: some View {
     let account = viewModel.isLoggedIn ? viewModel.selectedAccount : nil
-    NavigatorRow(title: "Account", subtitle: account?.name ?? "Not signed in", isSelected: false) {
+    NavigatorRow(
+      title: "Account",
+      subtitle: account?.name ?? "Not signed in",
+      isSelected: window.showsAccount && !window.isProjectInFront
+    ) {
       window.showAccount()
     } icon: {
       if let account {

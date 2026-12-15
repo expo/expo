@@ -155,11 +155,10 @@ private struct ProjectInfoInspectorSection: View {
   }
 }
 
-/// The settings of Expo Go. The Mac has no gestures for the developer menu and no tracking prompt,
-/// and the Info tab has the versions.
+/// The settings of Expo Go. The Mac has no gestures for the developer menu and no tracking prompt.
+/// The Info tab has the versions, and the Account section has Delete Account.
 private struct SettingsInspector: View {
   @ObservedObject var viewModel: HomeViewModel
-  @ObservedObject private var window = MacWindowController.shared
 
   var body: some View {
     VStack(spacing: 0) {
@@ -176,11 +175,6 @@ private struct SettingsInspector: View {
           .fixedSize()
         }
         InspectorNote(text: "Automatic follows the appearance of your Mac.")
-      }
-      if viewModel.isAuthenticated {
-        DeleteAccountSection(selectedTab: $window.homeTab)
-          .environmentObject(viewModel)
-          .padding(InspectorMetrics.horizontalPadding)
       }
     }
   }

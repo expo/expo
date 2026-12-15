@@ -24,6 +24,17 @@ struct DeviceAccountView: View {
     !viewModel.hasStoredSessions || isAddingAccount
   }
 
+  private var canClose: Bool {
+#if targetEnvironment(macCatalyst)
+    // The account is a section of the Mac window, which shows the title and has nothing to dismiss.
+    // There the bar only goes back from the sign-in for one more account. The sign-in after an
+    // account mismatch is still a sheet.
+    return isAddingAccount || onSignedIn != nil
+#else
+    return true
+#endif
+  }
+
   var body: some View {
     NavigationStack {
       ZStack {
@@ -54,7 +65,7 @@ struct DeviceAccountView: View {
       }
       .navigationTitle("Account")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar(showsLogin ? .visible : .hidden, for: .navigationBar)
+      .toolbar(showsLogin && canClose ? .visible : .hidden, for: .navigationBar)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
           Button(action: close) {

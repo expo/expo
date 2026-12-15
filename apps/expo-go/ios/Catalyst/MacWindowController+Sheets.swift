@@ -4,13 +4,24 @@
 import SwiftUI
 import UIKit
 
-/// What the panes open over the Mac window. A pane cannot take the keyboard, so each of these opens
-/// from the project's window, which is the key window.
+/// What the panes show in the preview and open over the Mac window. A pane cannot take the keyboard,
+/// so each of these shows in the project's window, which is the key window.
 extension MacWindowController {
   /// Shows a section of Home. A project in front goes to the background, as with Project > Go Home.
   @MainActor
   func showHomeTab(_ tab: HomeTab) {
     homeTab = tab
+    showsAccount = false
+    if isProjectInFront {
+      DevMenuManager.shared.goHome()
+    }
+  }
+
+  /// Shows the account in the preview, or the sign-in when no account is signed in. A project in
+  /// front goes to the background.
+  @MainActor
+  func showAccount() {
+    showsAccount = true
     if isProjectInFront {
       DevMenuManager.shared.goHome()
     }
@@ -44,16 +55,6 @@ extension MacWindowController {
     alert.addAction(connect)
     alert.preferredAction = connect
     topViewController?.present(alert, animated: true)
-  }
-
-  /// Shows the account, or the sign-in when no account is signed in.
-  @MainActor
-  func showAccount() {
-    guard let homeViewModel else {
-      return
-    }
-    let sheet = UIHostingController(rootView: AccountSheet().environmentObject(homeViewModel))
-    topViewController?.present(sheet, animated: true)
   }
 
   /// Shows the source code explorer of the developer menu. It has a search field and an editor, which

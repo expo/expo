@@ -89,6 +89,9 @@ final class MacWindowController: NSObject, ObservableObject {
 
   /// The section of Home that the preview shows. Settings is a tab of the inspector, not a section.
   @Published var homeTab: HomeTab = .home
+  /// Whether the preview shows the account in place of that section. The account is a section of
+  /// the navigator too.
+  @Published var showsAccount = false
 
   /// The view model of Home. The navigator and the inspector show its data.
   @Published private(set) var homeViewModel: HomeViewModel?
@@ -491,7 +494,10 @@ final class MacWindowController: NSObject, ObservableObject {
 
   /// The title in the toolbar: the project in front, or the section of Home.
   var title: String {
-    return isProjectInFront ? projectName ?? "Expo Go" : homeTab.title
+    if isProjectInFront {
+      return projectName ?? "Expo Go"
+    }
+    return showsAccount ? "Account" : homeTab.title
   }
 
   /// The line under the title of a project: its device size, its SDK and its state. Home has none.

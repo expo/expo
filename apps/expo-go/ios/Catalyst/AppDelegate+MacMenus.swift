@@ -5,7 +5,8 @@ import UIKit
 
 extension AppDelegate {
   private static let freeDeviceSize = "free"
-  /// The sections of Home, then Settings of the inspector. ⌘1 to ⌘4 follow this order.
+  /// The sections of Home, then Settings of the inspector. ⌘1 to ⌘4 follow this order, and the
+  /// Account section has ⌘5.
   private static let viewMenuTabs = HomeTab.navigatorOrder + [.settings]
 
   override func buildMenu(with builder: UIMenuBuilder) {
@@ -150,7 +151,13 @@ extension AppDelegate {
         propertyList: index
       )
     }
-    return UIMenu(options: .displayInline, children: tabs)
+    let account = UIKeyCommand(
+      title: "Account",
+      action: #selector(showAccountSection(_:)),
+      input: "\(tabs.count + 1)",
+      modifierFlags: .command
+    )
+    return UIMenu(options: .displayInline, children: tabs + [account])
   }
 
   private var projectMenu: UIMenu {
@@ -218,6 +225,10 @@ extension AppDelegate {
     } else {
       MacWindowController.shared.showHomeTab(tab)
     }
+  }
+
+  @objc private func showAccountSection(_ sender: Any?) {
+    MacWindowController.shared.showAccount()
   }
 
   @objc private func toggleNavigatorPane(_ sender: Any?) {
