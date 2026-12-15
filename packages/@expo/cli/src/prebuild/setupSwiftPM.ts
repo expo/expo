@@ -1,3 +1,4 @@
+import type { ExpoConfig } from '@expo/config';
 import { IOSConfig } from '@expo/config-plugins';
 import type { SpawnResult } from '@expo/spawn-async';
 import spawnAsync from '@expo/spawn-async';
@@ -42,15 +43,77 @@ const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
 );
 
 /**
- * Throws when the iOS project uses Swift Package Manager although the app config does not enable
- * it, so CocoaPods never runs against a Swift Package Manager project.
+ * Returns whether prebuild sets up iOS with Swift Package Manager. Throws when the app config does
+ * not opt into CocoaPods, the iOS project does not use Swift Package Manager yet, and the project's
+ * React Native cannot set it up.
+ */
+export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean {
+  // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema.
+  const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
+    exp.experiments;
+  const swiftPMEnabled = IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp);
+  if (experiments?.swiftPackageManager !== undefined) {
+    Log.warn(
+      swiftPMEnabled
+        ? 'The app config sets experiments.swiftPackageManager, which was removed and has no effect. Swift Package Manager is the default for iOS. Remove experiments.swiftPackageManager from the app config. To use CocoaPods, add "ios": { "useCocoaPods": true } to the app config.'
+        : 'The app config sets experiments.swiftPackageManager, which was removed. Remove experiments.swiftPackageManager from the app config. ios.useCocoaPods keeps this project on CocoaPods.'
+    );
+  }
+  if (!swiftPMEnabled) {
+    return false;
+  }
+  if (!IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)) {
+    assertCanSetUpSwiftPM(projectRoot, exp);
+  }
+  return true;
+}
+
+/**
+ * Throws when the app config does not opt into CocoaPods and the installed React Native cannot set
+ * up Swift Package Manager. Ignores the marker, so it can run before `--clean` deletes it. When
+ * react-native cannot be resolved, `setupSwiftPMAsync` decides, because with `--no-install` the
+ * packages may not be installed yet.
+ */
+export function assertCanSetUpSwiftPM(projectRoot: string, exp: ExpoConfig): void {
+  if (!IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp)) {
+    return;
+  }
+  const reactNativeDir = resolveReactNativeDir(projectRoot);
+  if (reactNativeDir && !resolveSetupAppleSpmScript(reactNativeDir)) {
+    throw new CommandError(
+      'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
+      'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'
+    );
+  }
+}
+
+/**
+ * Throws when CocoaPods is installed in the iOS project and it has no Swift Package Manager marker,
+ * so prebuild never converts an installed CocoaPods project without `--clean`. A Podfile alone, as
+ * in a fresh template, is converted: `create-expo` relies on that.
+ */
+export function assertNoCocoaPodsProject(projectRoot: string): void {
+  const iosDir = path.join(projectRoot, 'ios');
+  const hasCocoaPodsInstalled =
+    fs.existsSync(path.join(iosDir, 'Podfile.lock')) || fs.existsSync(path.join(iosDir, 'Pods'));
+  if (hasCocoaPodsInstalled && !IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)) {
+    throw new CommandError(
+      'SWIFTPM_DEFAULT_COCOAPODS_PROJECT',
+      'Prebuild stopped because CocoaPods is installed in the iOS project (ios/Podfile.lock or ios/Pods exists), and prebuild sets up iOS with Swift Package Manager unless the app config sets ios.useCocoaPods. Prebuild does not convert an installed CocoaPods project in place. To switch to Swift Package Manager, run `npx expo prebuild --clean` to regenerate the iOS project. To keep CocoaPods, add "ios": { "useCocoaPods": true } to the app config.'
+    );
+  }
+}
+
+/**
+ * Throws when the iOS project uses Swift Package Manager although the app config opts into
+ * CocoaPods, so CocoaPods never runs against a Swift Package Manager project.
  */
 export function assertNoSwiftPMMarker(projectRoot: string): void {
   const marker = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot);
   if (marker) {
     throw new CommandError(
-      'SWIFTPM_NOT_ENABLED',
-      `The iOS project uses Swift Package Manager (${path.relative(projectRoot, marker)} exists), but experiments.swiftPackageManager is not enabled in the app config. To keep Swift Package Manager, add "experiments": { "swiftPackageManager": true } to the app config. To switch back to CocoaPods, run \`npx expo prebuild --clean\` to regenerate the iOS project.`
+      'COCOAPODS_CONFIG_SWIFTPM_PROJECT',
+      `The iOS project uses Swift Package Manager (${path.relative(projectRoot, marker)} exists), but the app config sets "ios": { "useCocoaPods": true }. To keep Swift Package Manager, remove ios.useCocoaPods from the app config. To switch to CocoaPods, run \`npx expo prebuild --clean\` to regenerate the iOS project.`
     );
   }
 }
@@ -65,10 +128,22 @@ export async function setupSwiftPMAsync(
 ): Promise<void> {
   const reactNativeDir = resolveReactNativeDir(projectRoot);
   const script = reactNativeDir && resolveSetupAppleSpmScript(reactNativeDir);
+  const isSync = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot) !== null;
+  const words = isSync
+    ? {
+        do: 'sync the Swift Package Manager packages for iOS',
+        doing: 'Syncing the Swift Package Manager packages for iOS',
+        done: 'Synced the Swift Package Manager packages for iOS',
+        skipped: 'Skipped syncing the Swift Package Manager packages for iOS',
+      }
+    : {
+        do: 'set up Swift Package Manager for iOS',
+        doing: 'Setting up Swift Package Manager for iOS',
+        done: 'Set up Swift Package Manager for iOS',
+        skipped: 'Skipped setting up Swift Package Manager for iOS',
+      };
   const args = [
-    ...(IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)
-      ? ['update']
-      : ['add', '--deintegrate']),
+    ...(isSync ? ['update'] : ['add', '--deintegrate']),
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,
@@ -90,8 +165,8 @@ export async function setupSwiftPMAsync(
     removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
       !isMacOS
-        ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
-        : 'Skipped setting up Swift Package Manager for iOS because react-native was not found. Install the packages, then run this command in the project directory:'
+        ? `${words.skipped} because it requires macOS. On a Mac, run this command in the project directory:`
+        : `${words.skipped} because react-native was not found. Install the packages, then run this command in the project directory:`
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
     if (hasFrameworkTargetsToWire) {
@@ -103,27 +178,29 @@ export async function setupSwiftPMAsync(
   if (!script) {
     throw new CommandError(
       'SWIFTPM_UNSUPPORTED',
-      `Could not set up Swift Package Manager for iOS because this project's React Native version does not include react-native/scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later. Upgrade react-native, or remove experiments.swiftPackageManager from the app config and run \`npx expo prebuild --clean\` to use CocoaPods.`
+      isSync
+        ? `Could not ${words.do} because react-native/scripts/setup-apple-spm.js is missing. The iOS project already uses Swift Package Manager. Install dependencies (for example, \`npm install\`), then run the command again. If you changed react-native to a version older than 0.88, change it back.`
+        : `Could not ${words.do} because this project's React Native version does not include react-native/scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later. Upgrade react-native, or add "ios": { "useCocoaPods": true } to the app config and run \`npx expo prebuild --clean\` to use CocoaPods.`
     );
   }
 
-  const step = logNewSection('Setting up Swift Package Manager for iOS');
+  const step = logNewSection(words.doing);
   try {
     await spawnAsync(process.execPath, [script, ...args], {
       cwd: projectRoot,
       stdio: env.EXPO_DEBUG ? 'inherit' : 'pipe',
     });
   } catch (error) {
-    step.fail('Failed to set up Swift Package Manager for iOS');
+    step.fail(`Failed to ${words.do}`);
     const { stderr, stdout } = error as Partial<SpawnResult>;
     const output = (stderr || stdout || (error as Error).message).trim();
     throw new CommandError(
       'SWIFTPM_SETUP_FAILED',
       [
-        `Could not set up Swift Package Manager for iOS because React Native's setup-apple-spm.js failed:`,
+        `Could not ${words.do} because React Native's setup-apple-spm.js failed:`,
         output,
         '',
-        `Fix the error above, then run this command in the project directory to finish the setup:`,
+        `Fix the error above, then run this command in the project directory:`,
         `  ${retryCommand}`,
         ...(hasFrameworkTargetsToWire ? [FRAMEWORK_TARGETS_FOLLOW_UP] : []),
       ].join('\n')
@@ -144,7 +221,7 @@ export async function setupSwiftPMAsync(
       ].join('\n')
     );
   }
-  step.succeed('Set up Swift Package Manager for iOS');
+  step.succeed(words.done);
 }
 
 function removeExpoCocoaPodsIntegrationOrThrow(

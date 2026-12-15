@@ -115,6 +115,7 @@ describe(runIosAsync, () => {
       {
         ...(prebuild ? {} : { ...rnFixture, '/ios/Podfile': '' }),
         '/package.json': '{}',
+        '/app.json': JSON.stringify({ expo: { ios: { useCocoaPods: true } } }),
         '/node_modules/expo/package.json': JSON.stringify({ version: '53.0.0' }),
       },
       '/'

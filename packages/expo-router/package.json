@@ -39,6 +39,7 @@
     "index.d.ts",
     "ios",
     "node",
+    "Package.swift",
     "plugin",
     "rsc",
     "_async-server-import.js"

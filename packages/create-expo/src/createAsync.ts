@@ -14,7 +14,6 @@ import {
 } from './Examples';
 import * as Template from './Template';
 import { configureWorkspacesAsync } from './configureWorkspaces';
-import { SwiftPMUnsupportedError } from './error';
 import { generateAgentFiles } from './generateAgentFiles';
 import { promptTemplateAsync } from './legacyTemplates';
 import { Log } from './log';
@@ -43,8 +42,8 @@ export type Options = {
   example?: string | true;
   yes: boolean;
   agentsMd: boolean;
-  /** Set up iOS with Swift Package Manager instead of CocoaPods (preview). */
-  swiftpm?: boolean;
+  /** Set up iOS with CocoaPods instead of Swift Package Manager. */
+  cocoapods?: boolean;
 };
 
 const SWIFTPM_PREBUILD_ARGS = ['expo', 'prebuild', '--platform', 'ios'];
@@ -68,7 +67,7 @@ async function resolveProjectRootArgAsync(
 
 export async function setupDependenciesAsync(
   projectRoot: string,
-  props: Pick<Options, 'install' | 'swiftpm'>
+  props: Pick<Options, 'install'> & { useCocoaPods: boolean }
 ) {
   const shouldInstall = props.install;
   const packageManager = resolvePackageManager();
@@ -84,16 +83,28 @@ export async function setupDependenciesAsync(
   // Install dependencies
   let podsInstalled: boolean = false;
   let nodeModulesInstalled: boolean = false;
-  const needsPodsInstalled = !props.swiftpm && fs.existsSync(path.join(projectRoot, 'ios'));
+  const hasIosProject = fs.existsSync(path.join(projectRoot, 'ios'));
+  const needsPodsInstalled = hasIosProject && props.useCocoaPods;
+  const needsSwiftPMSetup = hasIosProject && !props.useCocoaPods;
   let swiftPMSetUp = false;
+  let swiftPMUnsupported = false;
   if (shouldInstall) {
     nodeModulesInstalled = await installNodeDependenciesAsync(projectRoot, packageManager);
     if (needsPodsInstalled) {
       podsInstalled = await installCocoaPodsAsync(projectRoot);
     }
+    // The template step cannot read every react-native version (a tag or a URL), so check the
+    // installed package for the script that prebuild needs.
+    swiftPMUnsupported =
+      needsSwiftPMSetup && nodeModulesInstalled && !hasSwiftPMSetupScript(projectRoot);
     // Prebuild runs from the project's node modules, and SwiftPM needs Xcode, so like
     // CocoaPods this is skipped outside macOS.
-    if (props.swiftpm && nodeModulesInstalled && process.platform === 'darwin') {
+    if (
+      needsSwiftPMSetup &&
+      nodeModulesInstalled &&
+      !swiftPMUnsupported &&
+      process.platform === 'darwin'
+    ) {
       swiftPMSetUp = await runSwiftPMSetupAsync(projectRoot);
     }
   }
@@ -104,8 +115,26 @@ export async function setupDependenciesAsync(
   if (!nodeModulesInstalled) {
     logNodeInstallWarning(cdPath, packageManager, needsPodsInstalled && !podsInstalled);
   }
-  if (props.swiftpm) {
-    logSwiftPMWarning(cdPath, swiftPMSetUp);
+  if (swiftPMUnsupported) {
+    logSwiftPMUnsupportedNote(cdPath);
+  } else if (needsSwiftPMSetup) {
+    logSwiftPMNote(cdPath, swiftPMSetUp);
+  }
+}
+
+/**
+ * Returns false only when react-native is installed and has no `scripts/setup-apple-spm.js`
+ * (React Native older than 0.88). Prebuild then stops with an error.
+ */
+function hasSwiftPMSetupScript(projectRoot: string): boolean {
+  for (let dir = projectRoot; ; dir = path.dirname(dir)) {
+    const reactNativeDir = path.join(dir, 'node_modules', 'react-native');
+    if (fs.existsSync(path.join(reactNativeDir, 'package.json'))) {
+      return fs.existsSync(path.join(reactNativeDir, 'scripts', 'setup-apple-spm.js'));
+    }
+    if (path.dirname(dir) === dir) {
+      return true;
+    }
   }
 }
 
@@ -174,13 +203,12 @@ async function createTemplateAsync(inputPath: string, props: Options): Promise<v
     properties: { phase: AnalyticsEventPhases.ATTEMPT, template: resolvedTemplate },
   });
 
-  await withSectionLog(
-    async () => {
-      await Template.extractAndPrepareTemplateAppAsync(projectRoot, {
+  const { useCocoaPods } = await withSectionLog(
+    () =>
+      Template.extractAndPrepareTemplateAppAsync(projectRoot, {
         npmPackage: resolvedTemplate,
-        swiftpm: props.swiftpm,
-      });
-    },
+        cocoapods: props.cocoapods,
+      }),
     {
       pending: chalk.bold('Locating project files.'),
       success: 'Downloaded and extracted project files.',
@@ -188,7 +216,7 @@ async function createTemplateAsync(inputPath: string, props: Options): Promise<v
     }
   );
 
-  await setupDependenciesAsync(projectRoot, props);
+  await setupDependenciesAsync(projectRoot, { install: props.install, useCocoaPods });
 
   if (props.agentsMd) {
     await generateAgentFiles(projectRoot);
@@ -270,12 +298,11 @@ async function createExampleAsync(inputPath: string, props: Options): Promise<vo
     properties: { phase: AnalyticsEventPhases.ATTEMPT, example: resolvedExample },
   });
 
-  await withSectionLog(
-    async () => {
-      await downloadAndExtractExampleAsync(projectRoot, resolvedExample, {
-        swiftpm: props.swiftpm,
-      });
-    },
+  const { useCocoaPods } = await withSectionLog(
+    () =>
+      downloadAndExtractExampleAsync(projectRoot, resolvedExample, {
+        cocoapods: props.cocoapods,
+      }),
     {
       pending: chalk.bold('Locating example files...'),
       success: 'Downloaded and extracted example files.',
@@ -283,7 +310,7 @@ async function createExampleAsync(inputPath: string, props: Options): Promise<vo
     }
   );
 
-  await setupDependenciesAsync(projectRoot, props);
+  await setupDependenciesAsync(projectRoot, { install: props.install, useCocoaPods });
 
   if (props.agentsMd) {
     await generateAgentFiles(projectRoot);
@@ -304,9 +331,6 @@ async function createExampleAsync(inputPath: string, props: Options): Promise<vo
 }
 
 function formatExtractionError(error: Error, files: 'project' | 'example'): string {
-  if (error instanceof SwiftPMUnsupportedError) {
-    return error.message;
-  }
   return `Something went wrong in downloading and extracting the ${files} files: ${error.message}`;
 }
 
@@ -376,9 +400,9 @@ export function logNodeInstallWarning(
   console.log();
 }
 
-function logSwiftPMWarning(cdPath: string, isSetUp: boolean): void {
+function logSwiftPMNote(cdPath: string, isSetUp: boolean): void {
   console.log(
-    `\n⚠️  This project uses Swift Package Manager for iOS instead of CocoaPods. This is a preview, enabled by \`experiments.swiftPackageManager\` in app.json. Do not run \`pod install\` in this project.\n`
+    `\nThis project uses Swift Package Manager for iOS instead of CocoaPods. Do not run \`pod install\` in this project. To use CocoaPods, add "ios": { "useCocoaPods": true } to app.json, then run \`npx expo prebuild --clean\`.\n`
   );
   if (!isSetUp) {
     console.log(`To finish setting up iOS, run:\n`);
@@ -386,6 +410,15 @@ function logSwiftPMWarning(cdPath: string, isSetUp: boolean): void {
     console.log(`  npx ${SWIFTPM_PREBUILD_ARGS.join(' ')}`);
     console.log();
   }
+}
+
+function logSwiftPMUnsupportedNote(cdPath: string): void {
+  console.log(
+    `\nSwift Package Manager is the default for iOS and requires React Native 0.88 or later. The installed react-native is older, so \`npx expo prebuild\` stops with an error. To use CocoaPods, add "ios": { "useCocoaPods": true } to app.json. To use Swift Package Manager, upgrade react-native to 0.88 or later. Then run:\n`
+  );
+  console.log(`  cd ${cdPath || '.'}${path.sep}`);
+  console.log(`  npx ${SWIFTPM_PREBUILD_ARGS.join(' ')}`);
+  console.log();
 }
 
 function getDeprecatedExampleErrorMessage(example: string, metadata: ExamplesMetadata) {

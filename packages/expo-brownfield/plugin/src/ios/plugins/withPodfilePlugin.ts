@@ -31,7 +31,7 @@ const withMultipleFrameworksUnsupported: ConfigPlugin = (config) =>
     'ios',
     async () => {
       throw new Error(
-        'expo-brownfield: multipleFrameworks is not supported with Swift Package Manager, because it mangles symbols through a CocoaPods post_install hook. Set multipleFrameworks to false, or remove `experiments.swiftPackageManager` from the app config and run `npx expo prebuild --clean --platform ios`.'
+        'expo-brownfield: multipleFrameworks is not supported with Swift Package Manager, because it mangles symbols through a CocoaPods post_install hook. Set multipleFrameworks to false, or add `"ios": { "useCocoaPods": true }` to the app config and run `npx expo prebuild --clean --platform ios`.'
       );
     },
   ]);
