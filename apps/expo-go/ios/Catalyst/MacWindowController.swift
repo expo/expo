@@ -162,6 +162,9 @@ final class MacWindowController: NSObject, ObservableObject {
       backdrop = nil
     }
     self.window = window
+    // The window is the device. A view that is larger than its window for a moment, such as the view
+    // of a project before its first layout, must not show over the well and the panes.
+    window.clipsToBounds = true
     systemMinimumSize = window.windowScene?.sizeRestrictions?.minimumSize
     systemMaximumSize = window.windowScene?.sizeRestrictions?.maximumSize
     if let windowScene = window.windowScene {

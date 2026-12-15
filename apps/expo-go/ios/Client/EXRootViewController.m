@@ -294,6 +294,10 @@ NS_ASSUME_NONNULL_BEGIN
   _appLoadingOverlay = [[EXAppLoadingCancelView alloc] init];
   _appLoadingOverlay.delegate = self;
   _appLoadingOverlay.frame = self.view.bounds;
+#if TARGET_OS_MACCATALYST
+  // The window changes from the size of the preview to the size of the device while the overlay shows.
+  _appLoadingOverlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+#endif
   _appLoadingOverlay.backgroundColor = [UIColor whiteColor];
   _appLoadingOverlay.shownAt = CFAbsoluteTimeGetCurrent();
   _appLoadingOverlay.minimumDisplayDuration = minimumDisplayDuration;
@@ -416,6 +420,11 @@ NS_ASSUME_NONNULL_BEGIN
   if (!viewController) {
     return;
   }
+#if TARGET_OS_MACCATALYST
+  // A new view has the size of the display until the next layout, which comes after the transition.
+  // The project's window is smaller than the Mac window, so that view would cover the panes.
+  viewController.view.frame = self.view.bounds;
+#endif
   [self.view addSubview:viewController.view];
   [self addChildViewController:viewController];
   // Keep loading overlay on top of child view controllers
