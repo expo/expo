@@ -69,7 +69,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "expo": "workspace:*",
-    "react-native": "0.89.0"
+    "react-native": "0.89.1"
   },
   "peerDependencies": {
     "expo": "*",
