@@ -30,6 +30,9 @@ import kotlin.coroutines.Continuation;
  * Refactoring this class may require a migration strategy for the data stored in SharedPreferences.
  */
 public class NotificationContent implements Parcelable, Serializable, INotificationContent {
+  // Legacy parcels have a sticky byte (0 or 1) in place of the version.
+  private static final byte PARCEL_VERSION_WITH_IMAGE = 2;
+
   private String mTitle;
   private String mText;
   private String mSubtitle;
@@ -182,9 +185,13 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     mColor = (Number) in.readSerializable();
     mAutoDismiss = in.readByte() == 1;
     mCategoryId = in.readString();
-    mSticky = in.readByte() == 1;
+    byte versionOrSticky = in.readByte();
+    boolean hasImageField = versionOrSticky == PARCEL_VERSION_WITH_IMAGE;
+    mSticky = (hasImageField ? in.readByte() : versionOrSticky) == 1;
     mGroup = in.readString();
-    mImage = in.readParcelable(getClass().getClassLoader());
+    if (hasImageField) {
+      mImage = in.readParcelable(getClass().getClassLoader());
+    }
   }
 
   @Override
@@ -202,6 +209,7 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     dest.writeSerializable(mColor);
     dest.writeByte((byte) (mAutoDismiss ? 1 : 0));
     dest.writeString(mCategoryId);
+    dest.writeByte(PARCEL_VERSION_WITH_IMAGE);
     dest.writeByte((byte) (mSticky ? 1 : 0));
     dest.writeString(mGroup);
     dest.writeParcelable(mImage, 0);

@@ -479,7 +479,8 @@ export type NotificationContent = {
   // @docsMissing
   sound: 'default' | 'defaultCritical' | 'custom' | 'defaultRingtone' | null;
   /**
-   * The image the notification was scheduled with, or `null` if none was provided (see `image` in [`NotificationContentInput`](#notificationcontentinput)).
+   * The local image specified in [`NotificationContentInput`](#notificationcontentinput), or `null` if none was provided.
+   * This field does not include remote notification images.
    *
    * On Android: the URI that was passed in.
    *
