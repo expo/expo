@@ -119,7 +119,7 @@ describe('Swift Package Manager', () => {
       expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
     });
 
-    it(`passes --no-install through so the command is printed instead of run`, async () => {
+    it(`passes --no-install through to the Swift Package Manager setup`, async () => {
       await prebuildAsync(projectRoot, { platforms: ['ios'], install: false });
 
       expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: false });

@@ -16,7 +16,6 @@ import {
   installCocoaPodsAsync,
   prebuildAppAsync,
   setupGradleForNightlyAsync,
-  setupSwiftPMAsync,
 } from './Project.js';
 import { checkRequiredToolsAsync } from './SanityChecks.js';
 
@@ -38,7 +37,7 @@ const program = new Command(packageJSON.name)
     'dev.expo.testnightlies'
   )
   .option('--swiftpm', 'Use Swift Package Manager instead of CocoaPods for iOS.')
-  .option('--no-install', 'Skip installing CocoaPods or setting up Swift Package Manager.')
+  .option('--no-install', 'Skip installing CocoaPods.')
   .parse(process.argv);
 
 async function runAsync(programName: string) {
@@ -90,30 +89,27 @@ async function runAsync(programName: string) {
     expoRepoPath,
     path.join(projectRoot, '.expo')
   );
+  // `expo prebuild` sets up Swift Package Manager on macOS, and that setup needs the precompiled
+  // ExpoModulesJSI headers.
+  if (projectProps.useSwiftPM && process.platform === 'darwin') {
+    console.log(`Precompiling Expo modules for Swift Package Manager`);
+    console.time('Precompiled Expo modules');
+    await precompileExpoModulesAsync(expoRepoPath, nightlyVersion);
+    console.timeEnd('Precompiled Expo modules');
+  }
+
   console.log(chalk.cyan(`Running prebuild`));
   await prebuildAppAsync(projectRoot, tarballPath);
 
   console.log(chalk.cyan(`Setting up Gradle for nightly`));
   await setupGradleForNightlyAsync(projectRoot, expoRepoPath);
 
-  if (programOpts.install && process.platform === 'darwin') {
-    if (projectProps.useSwiftPM) {
-      console.log(`Precompiling Expo modules for Swift Package Manager`);
-      console.time('Precompiled Expo modules');
-      await precompileExpoModulesAsync(expoRepoPath, nightlyVersion);
-      console.timeEnd('Precompiled Expo modules');
-
-      console.log(`Setting up Swift Package Manager`);
-      console.time('Set up Swift Package Manager');
-      await setupSwiftPMAsync(projectRoot);
-      console.timeEnd('Set up Swift Package Manager');
-    } else {
-      await checkRequiredToolsAsync(['pod']);
-      console.log(`Installing CocoaPods dependencies`);
-      console.time('Installed CocoaPods dependencies');
-      await installCocoaPodsAsync(projectRoot);
-      console.timeEnd('Installed CocoaPods dependencies');
-    }
+  if (programOpts.install && process.platform === 'darwin' && !projectProps.useSwiftPM) {
+    await checkRequiredToolsAsync(['pod']);
+    console.log(`Installing CocoaPods dependencies`);
+    console.time('Installed CocoaPods dependencies');
+    await installCocoaPodsAsync(projectRoot);
+    console.timeEnd('Installed CocoaPods dependencies');
   }
 }
 
