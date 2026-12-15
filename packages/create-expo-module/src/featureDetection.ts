@@ -19,7 +19,7 @@ const composeModifierPattern = /\bModifierRegistry\s*\.\s*register\s*\(/;
 const jsAttributePattern = /@JS\b(\s*\()?/g;
 // Match the declaration immediately after the `@JS` arguments, up to its body or the next member.
 const jsMemberPattern =
-  /^(?:\s+(?:@\w+(?:\([^)]*\))?|[a-z]+))*?\s+(suspend\s+fun|func|fun|let|val|var)\b((?:(?!@JS\b)[^{])*)/;
+  /^(?:\s+(?:@(?:\w+:)?\w+(?:\([^)]*\))?|[a-z]+))*?\s+(suspend\s+fun|func|fun|let|val|var)\b((?:(?!@JS\b)[^{])*)/;
 // The `async` effect after the parameters of a Swift function.
 const swiftAsyncPattern = /\)\s*async\b/;
 const eventPropertyPattern = /@Event\b/;
@@ -34,8 +34,8 @@ const nativeModuleNamePattern = /\bName\s*\(\s*["']([^"']+)["']\s*\)/;
 const moduleClassesPattern = /\bclasses\s*[:=]\s*(?:\[|arrayOf\s*\()\s*(\w+)(?:\.self|::class)/;
 // In the `@ExpoModule` arguments: the `views` list, or Kotlin `arrayOf()`.
 const moduleViewsPattern = /\bviews\s*[:=]\s*(?:\[|arrayOf\s*\()\s*\w/;
-// The declaration of a `@ViewProps` type up to the opening brace of its body.
-const viewPropsPattern = /@ViewProps\b[^{]*?\b(?:struct|class)\s+\w+(?:\s*:[^{]*)?\s*\{/g;
+// Stop at the type name because a Kotlin props class can have no body.
+const viewPropsPattern = /@ViewProps\b[^{]*?\b(?:struct|class)\s+\w+/g;
 // A property with a closure type, which is a view event in a `@ViewProps` type.
 const closurePropertyPattern =
   /\b(?:var|val|let)\s+\w+\s*:\s*(?:@\w+\s+)*\([^()]*\)\s*(?:async\s+)?(?:throws\s+)?->/;
@@ -162,14 +162,20 @@ export function detectV2FeaturesFromContent(
   for (const attribute of code.matchAll(jsAttributePattern)) {
     const start = attribute.index + attribute[0].length;
     const end = attribute[1] ? findClosingBracket(code, start, '(', ')') : start;
-    const member = code.slice(attribute[1] ? end + 1 : end).match(jsMemberPattern);
+    const memberStart = attribute[1] ? end + 1 : end;
+    const member = code.slice(memberStart).match(jsMemberPattern);
     if (!member) continue;
-    const [, keyword, declaration] = member;
-    if (keyword === 'let' || keyword === 'val') {
+    const [, keyword, declaration = ''] = member;
+    if (
+      keyword === 'let' ||
+      keyword === 'val' ||
+      (keyword === 'var' &&
+        isReadOnlySwiftProperty(code, declaration, memberStart + member[0].length))
+    ) {
       features.add('Constant');
     } else if (
       keyword?.startsWith('suspend') ||
-      (keyword === 'func' && swiftAsyncPattern.test(declaration ?? ''))
+      (keyword === 'func' && swiftAsyncPattern.test(declaration))
     ) {
       features.add('AsyncFunction');
     } else if (keyword === 'func' || keyword === 'fun') {
@@ -199,13 +205,29 @@ export function detectV2FeaturesFromContent(
   return { features: Array.from(features), sharedObjectName };
 }
 
-/**
- * Whether a `@ViewProps` type in the content has a view event.
- */
+// Swift uses `var` even for a computed property with only a getter.
+function isReadOnlySwiftProperty(code: string, declaration: string, open: number): boolean {
+  if (code[open] !== '{' || !/^\s+\w+\s*:\s*[^=\n{}]+\s*$/.test(declaration)) {
+    return false;
+  }
+  const body = code.slice(open + 1, findClosingBracket(code, open + 1, '{', '}'));
+  return !/\b(?:set|willSet|didSet|_modify)\s*(?:\(\w+\))?\s*\{/.test(body);
+}
+
 function hasViewEvent(content: string): boolean {
   const code = stripComments(content);
   return [...code.matchAll(viewPropsPattern)].some((match) => {
-    const bodyStart = match.index + match[0].length;
+    const nameEnd = match.index + match[0].length;
+    const open = code.indexOf('{', nameEnd);
+    if (open < 0) return false;
+    const suffix = code.slice(nameEnd, open).trim();
+    if (
+      suffix &&
+      (!suffix.startsWith(':') || /\b(?:class|struct|object|interface|fun|val|var)\b/.test(suffix))
+    ) {
+      return false;
+    }
+    const bodyStart = open + 1;
     return closurePropertyPattern.test(
       code.slice(bodyStart, findClosingBracket(code, bodyStart, '{', '}'))
     );
@@ -333,10 +355,13 @@ export async function findNativeModuleSources(
         }
         await visit(file);
       } else if (entry.name.endsWith(ext)) {
-        const source = await fs.promises.readFile(file, 'utf8');
+        const source = stripComments(await fs.promises.readFile(file, 'utf8'));
         if (source.includes('@ViewProps')) sources.viewSources.push(source);
 
-        const module = !sources.expoModule && detectExpoModuleFromContent(source);
+        const module =
+          !sources.expoModule &&
+          source.includes('@ExpoModule') &&
+          detectExpoModuleFromContent(source);
         const definition = !sources.moduleDefinition && source.includes('ModuleDefinition');
         if (module) sources.expoModule = { ...module, source };
         if (definition) sources.moduleDefinition = source;

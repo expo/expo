@@ -54,15 +54,16 @@ export function resolveModulesApi(
 
 /**
  * Throws when the Expo Modules API 2.0 is requested and the project's Expo SDK doesn't support it.
- * This runs before the prompts, so the command fails before it asks for anything.
+ * Run this before loading the template, once the target platforms are known.
  */
 export function assertModulesApiSupportedBySdk(
   requested: ModulesApi | undefined,
-  sdkVersion: number | null
+  sdkVersion: number | null,
+  v2NextStep?: string
 ): void {
   const reason = getSdkUnsupportedReason(sdkVersion);
   if (requested === 'v2' && reason) {
-    throw createModulesApiV2Error(reason);
+    throw createModulesApiV2Error(reason, v2NextStep);
   }
 }
 

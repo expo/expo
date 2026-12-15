@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   detectExpoModuleFromContent,
   detectFeaturesFromContent,
+  detectPublicModuleNameFromNativeContent,
   detectV2FeaturesFromContent,
   findNativeModuleSources,
 } from '../featureDetection';
@@ -221,6 +222,24 @@ describe('native module file search', () => {
     expect(result.files).toEqual([path.join(iosDir, 'MyModule.swift')]);
   });
 
+  it('ignores comments when locating and naming the module definition', async () => {
+    const iosDir = path.join(tmpDir, 'ios');
+    await fs.promises.mkdir(iosDir);
+    await fs.promises.writeFile(
+      path.join(iosDir, 'Helper.swift'),
+      '// Migrated from ModuleDefinition'
+    );
+    const moduleFile = path.join(iosDir, 'MyModule.swift');
+    await fs.promises.writeFile(
+      moduleFile,
+      'public func definition() -> ModuleDefinition { /* Name("Old") */ Name("MyModule") }'
+    );
+
+    const sources = await findNativeModuleSources(tmpDir, 'apple');
+    expect(sources.files).toEqual([moduleFile]);
+    expect(detectPublicModuleNameFromNativeContent(sources.moduleDefinition!)).toBe('MyModule');
+  });
+
   it('finds ModuleDefinition file nested in android/src/ for android platform', async () => {
     const srcDir = path.join(tmpDir, 'android', 'src', 'main', 'java', 'expo', 'modules', 'mymod');
     await fs.promises.mkdir(srcDir, { recursive: true });
@@ -372,12 +391,25 @@ describe('detectV2FeaturesFromContent', () => {
     expect(features.sort()).toEqual(['Constant', 'Event', 'Function']);
   });
 
+  it('treats only read-only Swift computed properties as constants', () => {
+    const readOnly = detectV2FeaturesFromContent(
+      '@JS var name: String? { info["Name"] as? String }'
+    );
+    const writable = detectV2FeaturesFromContent(`
+      @JS var count: Int = 0
+      @JS var name: String { get { value } set { value = newValue } }
+    `);
+    expect(readOnly.features).toEqual(['Constant']);
+    expect(writable.features).toEqual([]);
+  });
+
   it('detects Kotlin constants, functions, suspend functions and events', () => {
     const { features } = detectV2FeaturesFromContent(`
       @JS
       @Constant
-      val isSupported: Boolean
-        get() = true
+      @get:SuppressLint("HardwareIds")
+      val androidId: String?
+        get() = readId()
 
       @JS
       fun hello() = "Hello"
@@ -471,6 +503,20 @@ describe('detectV2FeaturesFromContent', () => {
     );
     expect(features).toEqual(['View']);
   });
+
+  it.each(['class Props', 'class Props : Base()'])(
+    'does not scan the next class after a bodyless @ViewProps %s',
+    (declaration) => {
+      const { features } = detectV2FeaturesFromContent(
+        '@ExpoModule("Foo", views = [FooView::class]) class FooModule : Module()',
+        [
+          `@ViewProps ${declaration}
+          class Helper { val callback: () -> Unit = {} }`,
+        ]
+      );
+      expect(features).toEqual(['View']);
+    }
+  );
 
   it('detects the view events of view props types with conformances on several lines', () => {
     const { features } = detectV2FeaturesFromContent(

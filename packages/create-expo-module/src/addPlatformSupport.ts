@@ -14,6 +14,7 @@ import {
 import { filterFeaturesByPlatforms, resolveFeatures, type Feature } from './features';
 import { assertSupportedLocalSdk, getLocalSdkMajorVersion } from './localSdk';
 import {
+  assertModulesApiSupportedBySdk,
   resolveModulesApi,
   resolveModulesApiByPlatform,
   type ModulesApi,
@@ -617,6 +618,12 @@ export async function addPlatformSupport(
   const newNativePlatforms = platformsToAdd.filter(isNativePlatform);
   const newCodeModulesApi =
     newNativePlatforms.length > 0 ? getNewCodeModulesApi(nativeSources, options.modulesApi) : null;
+  const nativeSdkVersion =
+    newCodeModulesApi && !moduleInfo.isLocal ? getLocalSdkMajorVersion(moduleRoot) : sdkVersion;
+  const v2NextStep = newCodeModulesApi?.matchesExistingCode
+    ? MATCH_EXISTING_CODE_NEXT_STEP
+    : undefined;
+  assertModulesApiSupportedBySdk(newCodeModulesApi?.modulesApi, nativeSdkVersion, v2NextStep);
 
   const data = buildSubstitutionData(
     moduleInfo,
@@ -636,8 +643,8 @@ export async function addPlatformSupport(
             resolveModulesApi(
               newCodeModulesApi.modulesApi,
               templatePath,
-              moduleInfo.isLocal ? sdkVersion : getLocalSdkMajorVersion(moduleRoot),
-              newCodeModulesApi.matchesExistingCode ? MATCH_EXISTING_CODE_NEXT_STEP : undefined
+              nativeSdkVersion,
+              v2NextStep
             ),
             detectedFeatures,
             newNativePlatforms

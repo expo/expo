@@ -91,19 +91,46 @@ describe('--modules-api', () => {
 
 describe('add-platform-support with the Expo Modules API 2.0', () => {
   it('uses the installed SDK of a standalone module when adding native code', async () => {
-    const moduleDir = createFakeApp('standalone-sdk-57', 57);
+    const moduleDir = createFakeApp('standalone-sdk-58', 58);
     fs.writeFileSync(path.join(moduleDir, 'expo-module.config.json'), '{"platforms":["web"]}');
     const args = addPlatformArgs(moduleDir, ['--platform', 'android']);
 
-    await expect(execute([...args, '--modules-api', 'v2'])).rejects.toMatchObject({
+    const missingTemplate = path.join(projectRoot, 'missing-template');
+    await expect(
+      execute(
+        addPlatformArgs(
+          moduleDir,
+          ['--platform', 'android', '--modules-api', 'v2'],
+          missingTemplate
+        )
+      )
+    ).rejects.toMatchObject({
       status: 1,
-      stderr: expect.stringContaining('Expo SDK 57'),
+      stderr: expect.stringContaining('Expo SDK 58'),
     });
     expect(fs.existsSync(path.join(moduleDir, 'android'))).toBe(false);
 
     await executePassing(args);
     expect(read(moduleDir, 'android', 'build.gradle')).not.toContain('v2 true');
     expect(JSON.parse(read(moduleDir, 'expo-module.config.json')).android.modules).toHaveLength(1);
+  });
+
+  it('checks the SDK before loading the template when matching an existing v2 module', async () => {
+    const app = createFakeApp('match-v2-sdk-58', 58);
+    const moduleDir = path.join(app, 'modules', 'probe');
+    fs.mkdirSync(path.join(moduleDir, 'ios'), { recursive: true });
+    fs.writeFileSync(path.join(moduleDir, 'expo-module.config.json'), '{"platforms":["apple"]}');
+    fs.writeFileSync(
+      path.join(moduleDir, 'ios', 'Probe.swift'),
+      '@ExpoModule("Probe") class Probe: Module {}'
+    );
+
+    await expect(
+      execute(addPlatformArgs(moduleDir, ['--platform', 'android'], path.join(app, 'missing')))
+    ).rejects.toMatchObject({
+      status: 1,
+      stderr: expect.stringMatching(/Expo SDK 58.*to match the existing code.*--modules-api v1/s),
+    });
   });
 
   it('adds Android with the features and views of the iOS module', async () => {
@@ -131,7 +158,6 @@ describe('add-platform-support with the Expo Modules API 2.0', () => {
     expect(read(moduleDir, 'android', 'build.gradle')).toContain('v2 true');
     expect(JSON.parse(read(moduleDir, 'expo-module.config.json'))).toEqual({
       platforms: ['apple', 'android'],
-      apple: { modules: ['ProbeModule'] },
     });
   });
 
@@ -156,7 +182,6 @@ describe('add-platform-support with the Expo Modules API 2.0', () => {
     expect(read(moduleDir, 'android', 'build.gradle')).not.toContain('v2 true');
     expect(JSON.parse(read(moduleDir, 'expo-module.config.json'))).toEqual({
       platforms: ['apple', 'android'],
-      apple: { modules: ['ProbeModule'] },
       android: { modules: ['expo.modules.probe.ProbeModule'] },
     });
   });
@@ -179,7 +204,6 @@ describe('add-platform-support with the Expo Modules API 2.0', () => {
     expect(read(moduleDir, 'ios', 'ProbeView.swift')).toContain('@ExpoView<ProbeViewProps>');
     expect(JSON.parse(read(moduleDir, 'expo-module.config.json'))).toEqual({
       platforms: ['android', 'apple'],
-      apple: { modules: ['ProbeModule'] },
     });
   });
 
