@@ -5,6 +5,34 @@ jest.mock('../interactive', () => ({
   isInteractive: jest.fn(),
 }));
 
+it('clears the idle record on exit before any work has started', () => {
+  jest.isolateModules(() => {
+    const { isInteractive } = require('../interactive') as typeof import('../interactive');
+    const { reportProgramIdle, reportProgramStartup } =
+      require('../programStatus') as typeof import('../programStatus');
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const before = new Set(process.listeners('exit'));
+
+    reportProgramStartup();
+    expect(process.listenerCount('exit')).toBe(before.size);
+    reportProgramIdle();
+    for (const listener of process.listeners('exit')) {
+      if (!before.has(listener)) {
+        process.off('exit', listener);
+        listener(0);
+      }
+    }
+    const calls = write.mock.calls;
+    write.mockRestore();
+    expect(calls).toEqual([
+      ['\x1b]7501;state=idle:app=expo\x1b\\'],
+      ['\x1b]7501;state=idle:app=expo\x1b\\'],
+      ['\x1b]7501;state=clear\x1b\\'],
+    ]);
+  });
+});
+
 describe(withProgramStatus, () => {
   it('clears only its own status when another is still active', async () => {
     jest.mocked(isInteractive).mockReturnValue(true);
