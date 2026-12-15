@@ -8,6 +8,9 @@ import CoreGraphics
 struct MacWindowLayout: Equatable {
   static let navigatorWidth: CGFloat = 312
   static let inspectorWidth: CGFloat = 390
+  /// The least width of the Mac window with Home in front, in Mac points. The sections of Home are laid
+  /// out for it.
+  static let minimumHomeMacWidth: CGFloat = 375
   /// The least room that the preview keeps for Home or for a project.
   static let minimumPreviewSize = CGSize(width: 320, height: 320)
   /// The space that Zoom to Fit keeps free on each side of a device. 20 Mac points.

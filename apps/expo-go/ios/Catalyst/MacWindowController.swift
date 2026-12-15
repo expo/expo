@@ -628,6 +628,9 @@ final class MacWindowController: NSObject, ObservableObject {
       minimumSceneSize.height = max(minimumSceneSize.height, systemMinimumSize.height)
       // In a narrower window, AppKit moves the last items of the toolbar into a menu.
       minimumSceneSize.width = max(minimumSceneSize.width, toolbar.minimumSceneWidth(in: layout))
+      if !isProjectInFront {
+        minimumSceneSize.width = max(minimumSceneSize.width, MacWindowLayout.minimumHomeMacWidth / interfaceScale)
+      }
     }
     var heldSceneSize = minimumSceneSize
     if growsToHoldLogPanel && showsLogPanel && heldScale != nil,
