@@ -12,17 +12,7 @@ import UIKit
 final class MacWindowController: NSObject, ObservableObject {
   @objc static let shared = MacWindowController()
 
-  enum InspectorTab: String, CaseIterable {
-    case developer
-    case settings
-
-    var title: String {
-      switch self {
-      case .developer: return "Developer"
-      case .settings: return "Settings"
-      }
-    }
-  }
+  typealias InspectorTab = MacInspectorTab
 
   /// What the project in front does, for the line under its name in the toolbar.
   enum ProjectState {
@@ -86,7 +76,7 @@ final class MacWindowController: NSObject, ObservableObject {
     }
   }
 
-  /// The tab chosen in the head of the inspector. Home has no Developer tab: see `visibleInspectorTab`.
+  /// The tab chosen with its icon in the toolbar. Home has no Developer tab: see `visibleInspectorTab`.
   @Published var inspectorTab = UserDefaults.standard.string(forKey: DefaultsKey.inspectorTab)
     .flatMap(InspectorTab.init(rawValue:)) ?? .developer {
     didSet {
@@ -441,9 +431,28 @@ final class MacWindowController: NSObject, ObservableObject {
     update()
   }
 
-  /// The tab that the inspector shows. Home has no project to develop, so it shows Settings.
+  private var inspectorTabs: MacInspectorTabs {
+    return MacInspectorTabs(isShown: showsInspectorPane, chosenTab: inspectorTab)
+  }
+
+  /// The tab that the inspector shows. Home has no project to develop, so it shows Settings in place
+  /// of Developer.
   var visibleInspectorTab: InspectorTab {
-    return isProjectInFront ? inspectorTab : .settings
+    return inspectorTabs.visibleTab(isProjectInFront: isProjectInFront)
+  }
+
+  /// The tab whose icon is selected in the toolbar. `nil` while the inspector is closed.
+  var selectedInspectorTab: InspectorTab? {
+    return inspectorTabs.selectedTab(isProjectInFront: isProjectInFront)
+  }
+
+  /// A click on the icon of a tab in the toolbar: opens the inspector at the tab, or closes the
+  /// inspector when it shows that tab.
+  func clickInspectorTab(_ tab: InspectorTab) {
+    var tabs = inspectorTabs
+    tabs.click(tab, isProjectInFront: isProjectInFront)
+    inspectorTab = tabs.chosenTab
+    showsInspector = tabs.isShown
   }
 
   /// Whether the inspector shows the developer menu of the project in front.

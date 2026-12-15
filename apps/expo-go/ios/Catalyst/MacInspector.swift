@@ -4,9 +4,9 @@
 import SwiftUI
 
 /// The inspector at the trailing edge of the Mac window. Its Developer tab has the tools of the
-/// developer menu for the project in front, and its Settings tab has the settings of Expo Go. Its
-/// head is under the title bar, which shows the tabs and the inspector toggle there. Home has no
-/// Developer tab, so its head names Settings.
+/// developer menu for the project in front, its Settings tab has the settings of Expo Go, and its
+/// Info tab has the versions of the project and of Expo Go. Its head names the tab. The head is
+/// under the title bar, which shows the icons of the tabs there. Home has no Developer tab.
 struct MacInspector: View {
   @ObservedObject private var window = MacWindowController.shared
 
@@ -27,16 +27,11 @@ struct MacInspector: View {
     .ignoresSafeArea()
   }
 
-  @ViewBuilder
   private var head: some View {
-    if window.isProjectInFront {
-      Color.clear
-    } else {
-      Text(MacWindowController.InspectorTab.settings.title)
-        .font(.macHeadline)
-        .padding(.leading, InspectorMetrics.horizontalPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    Text(window.visibleInspectorTab.title)
+      .font(.macHeadline)
+      .padding(.leading, InspectorMetrics.horizontalPadding)
+      .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   @ViewBuilder
@@ -48,18 +43,24 @@ struct MacInspector: View {
       if let homeViewModel = window.homeViewModel {
         SettingsInspector(viewModel: homeViewModel)
       }
+    case .info:
+      VStack(spacing: 0) {
+        if window.isProjectInFront {
+          ProjectInfoInspectorSection()
+        }
+        AppInfoInspectorSection()
+      }
     }
   }
 }
 
-/// The developer menu of the project in front. The toolbar has Reload and the navigator has Home, so
-/// the tab shows the project and its tools only.
+/// The developer menu of the project in front. The toolbar has Reload, the navigator has Home and
+/// the Info tab has the versions, so the tab shows the tools only.
 private struct DeveloperInspector: View {
   @StateObject private var viewModel = DevMenuViewModel(manager: DevMenuManager.shared)
 
   var body: some View {
     VStack(spacing: 0) {
-      project
       InspectorSection(title: "Tools") {
         // The explorer needs the keyboard, which the inspector cannot take, so it opens in a sheet.
         InspectorButtonRow(title: "Source Code Explorer…", symbol: "map") {
@@ -109,8 +110,30 @@ private struct DeveloperInspector: View {
           }
         }
       }
+    }
+  }
+}
+
+/// The project in front: its icon and its name, then its versions.
+private struct ProjectInfoInspectorSection: View {
+  @StateObject private var viewModel = DevMenuViewModel(manager: DevMenuManager.shared)
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: CGFloat(10).macPoints) {
+        RecentlyOpenedIconView(iconUrl: viewModel.appInfo?.appIcon, size: CGFloat(32).macPoints)
+          // The icon view loads its image once.
+          .id(viewModel.appInfo?.appIcon)
+        Text(viewModel.appInfo?.appName ?? "")
+          .font(.macHeadline)
+          .lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, InspectorMetrics.horizontalPadding)
+      .padding(.vertical, CGFloat(12).macPoints)
+      // A Snack has no versions of its own.
       if viewModel.showSystemSection {
-        InspectorSection(title: "System") {
+        InspectorSection(title: "Project") {
           InspectorValueRow(label: "Version", value: viewModel.appInfo?.appVersion ?? "Unknown")
           if let runtimeVersion = viewModel.appInfo?.runtimeVersion {
             InspectorValueRow(label: "Runtime Version", value: runtimeVersion)
@@ -118,41 +141,22 @@ private struct DeveloperInspector: View {
             InspectorValueRow(label: "SDK Version", value: sdkVersion)
           }
           InspectorButtonRow(
-            title: viewModel.clipboardMessage ?? "Copy System Info",
-            symbol: "doc.on.doc",
+            title: viewModel.clipboardMessage == nil ? "Copy System Info" : "Copied",
+            symbol: viewModel.clipboardMessage == nil ? "doc.on.doc" : "checkmark",
             action: viewModel.copyAppInfo
           )
           .disabled(viewModel.clipboardMessage != nil)
         }
+      } else {
+        Divider()
+          .padding(.leading, InspectorMetrics.horizontalPadding)
       }
-    }
-  }
-
-  private var project: some View {
-    HStack(spacing: CGFloat(10).macPoints) {
-      RecentlyOpenedIconView(iconUrl: viewModel.appInfo?.appIcon, size: CGFloat(32).macPoints)
-      VStack(alignment: .leading, spacing: CGFloat(1).macPoints) {
-        Text(viewModel.appInfo?.appName ?? "")
-          .font(.macHeadline)
-          .lineLimit(1)
-        if let sdkVersion = viewModel.appInfo?.sdkVersion {
-          Text("SDK \(sdkVersion)")
-            .font(.macSubheadline)
-            .foregroundColor(.secondary)
-        }
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(.horizontal, InspectorMetrics.horizontalPadding)
-    .padding(.vertical, CGFloat(12).macPoints)
-    .overlay(alignment: .bottom) {
-      Divider()
-        .padding(.leading, InspectorMetrics.horizontalPadding)
     }
   }
 }
 
-/// The settings of Expo Go. The Mac has no gestures for the developer menu and no tracking prompt.
+/// The settings of Expo Go. The Mac has no gestures for the developer menu and no tracking prompt,
+/// and the Info tab has the versions.
 private struct SettingsInspector: View {
   @ObservedObject var viewModel: HomeViewModel
   @ObservedObject private var window = MacWindowController.shared
@@ -173,7 +177,6 @@ private struct SettingsInspector: View {
         }
         InspectorNote(text: "Automatic follows the appearance of your Mac.")
       }
-      AppInfoInspectorSection()
       if viewModel.isAuthenticated {
         DeleteAccountSection(selectedTab: $window.homeTab)
           .environmentObject(viewModel)

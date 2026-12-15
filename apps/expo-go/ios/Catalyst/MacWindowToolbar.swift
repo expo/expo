@@ -5,9 +5,9 @@ import SwiftUI
 import UIKit
 
 /// The controls in the title bar of the Mac window. The navigator toggle and the "+" menu follow the
-/// traffic lights, and the inspector toggle is in the top right corner. A project in front adds its
-/// controls between them, in groups: Reload, the Device Size menu, the zoom, and Device Only. The
-/// tabs of the open inspector follow. Each control shows an icon, and its tooltip gives its value.
+/// traffic lights, and the tabs of the inspector are in the top right corner. A project in front adds
+/// its controls between them, in groups: Reload, the Device Size menu, the zoom, and Device Only.
+/// Each control shows an icon, and its tooltip gives its value.
 /// Device Only has a short title bar with the title and three controls, so that they fit in the
 /// width of a phone.
 ///
@@ -25,8 +25,9 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     /// The traffic lights, the navigator toggle and the "+" menu.
     static let leadingControlsWidth: CGFloat = 236
     static let projectControlsWidth: CGFloat = 400
-    static let inspectorTabsWidth: CGFloat = 240
-    static let inspectorToggleWidth: CGFloat = 60
+    /// The three tabs of the inspector with a project in front, and the two tabs of Home.
+    static let inspectorTabsWidth: CGFloat = 190
+    static let homeInspectorTabsWidth: CGFloat = 140
     static let trafficLightsWidth: CGFloat = 104
     /// The three controls of Device Only.
     static let deviceOnlyControlsWidth: CGFloat = 170
@@ -73,10 +74,8 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       maxX = layout.sceneBounds.maxX - Metrics.deviceOnlyControlsWidth
     } else {
       let leadingControlsMaxX = layout.sceneBounds.minX + Metrics.leadingControlsWidth
-      var trailingControlsMinX = layout.sceneBounds.maxX - Metrics.inspectorToggleWidth
-      if neededIdentifiers.contains(.inspectorTabs) {
-        trailingControlsMinX -= Metrics.inspectorTabsWidth
-      }
+      let trailingControlsMinX = layout.sceneBounds.maxX
+        - (window.isProjectInFront ? Metrics.inspectorTabsWidth : Metrics.homeInspectorTabsWidth)
       minX = max(toolbarFrame.minX + Metrics.titleMargin, leadingControlsMaxX)
       maxX = min(toolbarFrame.maxX, trailingControlsMinX)
       if window.isProjectInFront {
@@ -99,11 +98,8 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     if window.isProjectInFront {
       // Buttons that follow each other share one capsule, so a space parts the groups.
       identifiers += [.reload, .space, .deviceSize, .space, .zoomOut, .zoomIn, .zoom, .space, .deviceOnly, .flexibleSpace]
-      if window.showsInspector {
-        identifiers.append(.inspectorTabs)
-      }
     }
-    identifiers.append(.inspector)
+    identifiers.append(window.isProjectInFront ? .inspectorTabs : .homeInspectorTabs)
     return identifiers
   }
 
@@ -234,19 +230,23 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
         image: "arrow.up.left.and.arrow.down.right",
         action: #selector(toggleDeviceOnly(_:))
       )
-    case .inspectorTabs:
+    case .inspectorTabs, .homeInspectorTabs:
+      let tabs = inspectorTabs(of: identifier)
+      // Each icon selects on its own, so that a click on the selected icon can close the inspector.
       let item = NSToolbarItemGroup(
         itemIdentifier: identifier,
-        titles: MacWindowController.InspectorTab.allCases.map(\.title),
-        selectionMode: .selectOne,
-        labels: nil,
+        images: tabs.map { UIImage(systemName: $0.symbolName) ?? UIImage() },
+        selectionMode: .selectAny,
+        labels: tabs.map(\.title),
         target: self,
-        action: #selector(selectInspectorTab(_:))
+        action: #selector(clickInspectorTab(_:))
       )
+      item.label = "Inspector"
       item.controlRepresentation = .expanded
+      for (subitem, tab) in zip(item.subitems, tabs) {
+        subitem.toolTip = "\(tab.title) Inspector"
+      }
       return item
-    case .inspector:
-      return button(identifier, label: "Inspector", image: "sidebar.right", action: #selector(toggleInspector(_:)))
     default:
       return nil
     }
@@ -303,11 +303,15 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       }
     case .deviceOnly:
       item.isEnabled = window.canShowDeviceOnly
-    case .inspectorTabs:
-      let index = MacWindowController.InspectorTab.allCases.firstIndex(of: window.inspectorTab) ?? 0
-      (item as? NSToolbarItemGroup)?.selectedIndex = index
-    case .inspector:
-      item.toolTip = window.showsInspector ? "Hide Inspector" : "Show Inspector"
+    case .inspectorTabs, .homeInspectorTabs:
+      guard let group = item as? NSToolbarItemGroup else {
+        break
+      }
+      let selectedTab = window.selectedInspectorTab
+      for (index, tab) in inspectorTabs(of: item.itemIdentifier).enumerated()
+      where group.isSelected(at: index) != (tab == selectedTab) {
+        group.setSelected(tab == selectedTab, at: index)
+      }
     default:
       break
     }
@@ -384,15 +388,19 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     window.showsNavigator.toggle()
   }
 
-  @objc private func toggleInspector(_ sender: Any?) {
-    window.showsInspector.toggle()
+  private func inspectorTabs(of identifier: NSToolbarItem.Identifier) -> [MacInspectorTab] {
+    return MacInspectorTabs.tabs(isProjectInFront: identifier == .inspectorTabs)
   }
 
-  @objc private func selectInspectorTab(_ sender: NSToolbarItemGroup) {
-    let tabs = MacWindowController.InspectorTab.allCases
-    if tabs.indices.contains(sender.selectedIndex) {
-      window.inspectorTab = tabs[sender.selectedIndex]
+  /// A click changes the selection of one icon. That icon no longer matches the tab that the window
+  /// shows, which tells the tab that was clicked.
+  @objc private func clickInspectorTab(_ sender: NSToolbarItemGroup) {
+    let selectedTab = window.selectedInspectorTab
+    let tabs = inspectorTabs(of: sender.itemIdentifier)
+    if let index = tabs.indices.first(where: { sender.isSelected(at: $0) != (tabs[$0] == selectedTab) }) {
+      window.clickInspectorTab(tabs[index])
     }
+    refresh(sender)
   }
 
   @objc private func toggleDeviceOnly(_ sender: Any?) {
@@ -423,7 +431,8 @@ private extension NSToolbarItem.Identifier {
   static let deviceOnly = NSToolbarItem.Identifier("EXDeviceOnly")
   static let fullWindow = NSToolbarItem.Identifier("EXFullWindow")
   static let inspectorTabs = NSToolbarItem.Identifier("EXInspectorTabs")
-  static let inspector = NSToolbarItem.Identifier("EXInspector")
+  /// The tabs of the inspector on Home, which has no Developer tab.
+  static let homeInspectorTabs = NSToolbarItem.Identifier("EXHomeInspectorTabs")
 }
 
 private extension DevicePreset {
