@@ -40,7 +40,7 @@ export default function TooltipScreen() {
               Long-press the button to show a rich tooltip with title and body.
             </ComposeText>
             <TooltipBox>
-              <TooltipBox.RichTooltip caretShape="default">
+              <TooltipBox.RichTooltip>
                 <TooltipBox.RichTooltip.Title>
                   <ComposeText>Camera</ComposeText>
                 </TooltipBox.RichTooltip.Title>

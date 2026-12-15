@@ -8,7 +8,6 @@ import android.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RichTooltip
-import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
@@ -17,7 +16,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import expo.modules.kotlin.AppContext
-import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.views.AsyncFunctionHandle
 import expo.modules.kotlin.views.ComposableScope
 import expo.modules.kotlin.views.ComposeProps
@@ -49,14 +47,8 @@ class PlainTooltipView(context: Context, appContext: AppContext) :
 
 // --- RichTooltipView ---
 
-enum class TooltipCaretShape(val value: String) : Enumerable {
-  DEFAULT("default"),
-  NONE("none")
-}
-
 @OptimizedComposeProps
 data class RichTooltipViewProps(
-  val caretShape: MutableState<TooltipCaretShape> = mutableStateOf(TooltipCaretShape.NONE),
   val containerColor: MutableState<Color?> = mutableStateOf(null),
   val contentColor: MutableState<Color?> = mutableStateOf(null),
   val titleContentColor: MutableState<Color?> = mutableStateOf(null),
@@ -124,11 +116,10 @@ fun FunctionalComposableScope.TooltipBoxContent(
   val actionSlotView = richTooltipView?.let { findChildSlotView(it, "action") }
   val hasAction = props.hasAction ?: (actionSlotView != null)
 
-  val showCaret = richTooltipView?.props?.caretShape?.value == TooltipCaretShape.DEFAULT
-  val positionProvider = when {
-    showCaret -> TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above)
-    richTooltipView != null -> TooltipDefaults.rememberRichTooltipPositionProvider()
-    else -> TooltipDefaults.rememberPlainTooltipPositionProvider()
+  val positionProvider = if (richTooltipView != null) {
+    TooltipDefaults.rememberRichTooltipPositionProvider()
+  } else {
+    TooltipDefaults.rememberPlainTooltipPositionProvider()
   }
 
   TooltipBox(
@@ -153,7 +144,6 @@ fun FunctionalComposableScope.TooltipBoxContent(
         val defaultColors = TooltipDefaults.richTooltipColors()
 
         RichTooltip(
-          caretShape = if (showCaret) TooltipDefaults.caretShape() else null,
           title = titleSlotView?.let { { it.renderSlot() } },
           action = actionSlotView?.let { { it.renderSlot() } },
           colors = TooltipDefaults.richTooltipColors(
