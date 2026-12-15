@@ -76,5 +76,10 @@ appId: ${APP_ID}
 
 - tapOn: 'Reload'
 - extendedWaitUntil:
-    visible: 'Expo + Brownfield = 🖤'
+    notVisible: 'Reload'
+    timeout: 10000
+# Expo Router keeps the current route on a development reload
+- extendedWaitUntil:
+    visible:
+      id: dev-menu-header
     timeout: 60000
