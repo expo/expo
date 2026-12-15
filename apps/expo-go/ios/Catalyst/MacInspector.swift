@@ -33,7 +33,7 @@ struct MacInspector: View {
       Color.clear
     } else {
       Text(MacWindowController.InspectorTab.settings.title)
-        .font(.headline)
+        .font(.macHeadline)
         .padding(.leading, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

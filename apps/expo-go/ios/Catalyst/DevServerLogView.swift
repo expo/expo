@@ -106,7 +106,7 @@ struct DevServerLogPanel: View {
       .buttonStyle(.borderless)
       .help(window.showsDevServerLogs ? "Hide Dev Server Logs" : "Show Dev Server Logs")
       Text(controller.folder?.lastPathComponent ?? "No Folder")
-        .font(.headline)
+        .font(.macHeadline)
         .lineLimit(1)
       if controller.state.isBusy {
         ProgressView()
@@ -117,7 +117,7 @@ struct DevServerLogPanel: View {
           .frame(width: 8, height: 8)
       }
       Text(failureMessage ?? controller.stateDescription)
-        .font(.subheadline)
+        .font(.macBody)
         .foregroundColor(failureMessage == nil ? .primary : .red)
         .lineLimit(1)
         .truncationMode(.tail)
@@ -136,6 +136,7 @@ struct DevServerLogPanel: View {
       .buttonStyle(.bordered)
       .tint(.primary)
       .controlSize(.small)
+      .font(.macBody)
     }
     .padding(.horizontal, 12)
   }
@@ -254,7 +255,7 @@ private struct LogTextView: UIViewRepresentable {
   private static func text(of lines: ArraySlice<LocalProjectController.LogLine>) -> NSAttributedString {
     let text = lines.map { $0.text + "\n" }.joined()
     return NSAttributedString(string: text, attributes: [
-      .font: UIFont.monospacedSystemFont(ofSize: 12, weight: .regular),
+      .font: UIFont.monospacedSystemFont(ofSize: CGFloat(11).macPoints, weight: .regular),
       .foregroundColor: UIColor.label
     ])
   }

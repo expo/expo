@@ -83,7 +83,7 @@ private struct NavigatorHeader: View {
 
   var body: some View {
     Text(title)
-      .font(.caption.weight(.semibold))
+      .font(.macSectionHeader)
       .foregroundColor(.secondary)
       .padding(.horizontal, 10)
       .padding(.top, 18)
@@ -103,6 +103,7 @@ private struct NavigatorRow<RowLabel: View>: View {
   var body: some View {
     Button(action: action) {
       label(isSelected)
+        .font(.macBody)
         .foregroundColor(isSelected ? .white : .primary)
         .lineLimit(1)
         .padding(.horizontal, 10)
@@ -140,7 +141,7 @@ private struct FolderRow: View {
             Text(folder.lastPathComponent)
               .fontWeight(.semibold)
             Text((folder.path as NSString).abbreviatingWithTildeInPath)
-              .font(.caption)
+              .font(.macSubheadline)
               .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
               .truncationMode(.middle)
           }

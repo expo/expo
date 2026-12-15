@@ -405,7 +405,7 @@ struct MacToolbarBackground: View {
       if let titleSpan = window.titleSpan {
         Text(window.title)
           // The short title bar of Device Only has little room, at the width of a phone.
-          .font(window.isDeviceOnly ? .subheadline.weight(.semibold) : .headline)
+          .font(window.isDeviceOnly ? .mac(11.5, weight: .semibold) : .macHeadline)
           .lineLimit(1)
           .truncationMode(.tail)
           .frame(width: titleSpan.width, alignment: .leading)
