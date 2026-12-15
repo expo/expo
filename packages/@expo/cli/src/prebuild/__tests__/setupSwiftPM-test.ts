@@ -367,8 +367,17 @@ describe(setupSwiftPMAsync, () => {
     expect(spinner.succeed).toHaveBeenCalledTimes(1);
   });
 
-  it(`removes the CocoaPods items and prints the command with --no-install when React Native does not ship the setup script`, async () => {
+  it(`throws with --no-install when React Native does not ship the setup script`, async () => {
     vol.unlinkSync(localScript);
+
+    await expect(setupSwiftPMAsync(projectRoot, { install: false })).rejects.toMatchObject({
+      code: 'SWIFTPM_UNSUPPORTED',
+    });
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
+  it(`removes the CocoaPods items and prints the command with --no-install when React Native cannot be resolved`, async () => {
+    mockReactNativeAt(null);
     vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(templatePbxproj));
 
     await setupSwiftPMAsync(projectRoot, { install: false });
@@ -378,7 +387,7 @@ describe(setupSwiftPMAsync, () => {
     expect(pbxproj).not.toContain(podsModulesProvider);
     expect(pbxproj).not.toContain('ExpoModulesProviders');
     expect(spawnAsync).not.toHaveBeenCalled();
-    expect(loggedOutput()).toContain('setup-apple-spm.js was not found');
+    expect(loggedOutput()).toContain('react-native was not found');
     expect(loggedOutput()).toContain(printedAddCommand);
   });
 
@@ -398,9 +407,8 @@ describe(setupSwiftPMAsync, () => {
     vol.writeFileSync(pbxprojPath, '// !$*UTF8*$!\n{ "[Expo] Configure project" = ');
 
     const result = setupSwiftPMAsync(projectRoot, { install: false });
-    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toMatchObject({ code: 'SWIFTPM_COCOAPODS_CLEANUP_FAILED' });
     await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
-    await expect(result).rejects.not.toThrow(/React Native 0\.88 or later/);
     expect(spawnAsync).not.toHaveBeenCalled();
   });
 

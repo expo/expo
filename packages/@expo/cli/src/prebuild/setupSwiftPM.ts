@@ -76,7 +76,8 @@ export async function setupSwiftPMAsync(
   projectRoot: string,
   { install }: { install: boolean }
 ): Promise<void> {
-  const script = resolveSetupAppleSpmScript(projectRoot);
+  const reactNativeDir = resolveReactNativeDir(projectRoot);
+  const script = reactNativeDir && resolveSetupAppleSpmScript(reactNativeDir);
   const args = [
     ...(getSwiftPMMarkerPath(projectRoot) ? ['update'] : ['add', '--deintegrate']),
     '--yes',
@@ -92,15 +93,15 @@ export async function setupSwiftPMAsync(
   ]);
 
   const isMacOS = process.platform === 'darwin';
-  // With `--no-install`, the packages may not be installed yet, so a missing script is not an error.
-  if (!isMacOS || (!install && !script)) {
+  // With `--no-install`, the packages may not be installed yet, so a missing react-native is not an error.
+  if (!isMacOS || (!install && !reactNativeDir)) {
     // Removing these items does not need macOS, and a later `pod install` adds them back if the
     // project stays on CocoaPods.
     removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
       !isMacOS
         ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
-        : 'Skipped setting up Swift Package Manager for iOS because react-native/scripts/setup-apple-spm.js was not found. Install the packages, then run this command in the project directory:'
+        : 'Skipped setting up Swift Package Manager for iOS because react-native was not found. Install the packages, then run this command in the project directory:'
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
     return;
@@ -238,16 +239,21 @@ function removeExpoCocoaPodsIntegration(projectRoot: string): void {
   }
 }
 
-function resolveSetupAppleSpmScript(projectRoot: string): string | null {
+function resolveReactNativeDir(projectRoot: string): string | null {
   try {
-    const reactNativePackageJson = Module.createRequire(
-      path.join(projectRoot, 'package.json')
-    ).resolve('react-native/package.json');
-    const script = path.join(path.dirname(reactNativePackageJson), 'scripts', 'setup-apple-spm.js');
-    return fs.existsSync(script) ? script : null;
+    return path.dirname(
+      Module.createRequire(path.join(projectRoot, 'package.json')).resolve(
+        'react-native/package.json'
+      )
+    );
   } catch {
     return null;
   }
+}
+
+function resolveSetupAppleSpmScript(reactNativeDir: string): string | null {
+  const script = path.join(reactNativeDir, 'scripts', 'setup-apple-spm.js');
+  return fs.existsSync(script) ? script : null;
 }
 
 function formatShellCommand(argv: string[]): string {
