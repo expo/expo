@@ -411,9 +411,8 @@ open class ExpoNotificationBuilder(
 
     /**
      * Decodes the image at [uri] (`file://` or `content://`) for use as the large icon.
-     * Large icons show at 64dp, so the image is downsampled by the largest power of two
-     * that keeps its shorter side at least 256px (64dp at xxxhdpi), which keeps big photos
-     * from using a lot of memory.
+     * Aim for 256px on the shorter edge (64dp at xxxhdpi), but cap the longer edge
+     * at 1024px to bound memory use for panoramic images.
      */
     @JvmStatic
     fun largeIconFromUri(context: Context, uri: Uri): Bitmap? {
@@ -426,7 +425,13 @@ open class ExpoNotificationBuilder(
           return null
         }
         val scale = min(bounds.outWidth, bounds.outHeight) / LARGE_ICON_MIN_SIZE
-        val options = BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(max(scale, 1)) }
+        val longEdge = max(bounds.outWidth, bounds.outHeight)
+        val options = BitmapFactory.Options().apply {
+          inSampleSize = Integer.highestOneBit(max(scale, 1))
+          while (longEdge > LARGE_ICON_MAX_SIZE.toLong() * inSampleSize) {
+            inSampleSize *= 2
+          }
+        }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
       } catch (e: Exception) {
         Log.e("expo-notifications", "Could not read the notification image at $uri.", e)
@@ -435,5 +440,6 @@ open class ExpoNotificationBuilder(
     }
 
     private const val LARGE_ICON_MIN_SIZE = 256
+    private const val LARGE_ICON_MAX_SIZE = 1024
   }
 }
