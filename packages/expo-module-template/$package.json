@@ -32,7 +32,7 @@
     "@expo/ui": "~59.0.1",
 <% } -%>
     "@babel/core": "^7.26.0",
-    "@react-native/jest-preset": "0.89.0",
+    "@react-native/jest-preset": "0.89.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "babel-preset-expo": "~59.0.1",
@@ -43,7 +43,7 @@
     "jest-expo": "~59.0.1",
     "prettier": "^3.0.0",
     "react": "19.3.0",
-    "react-native": "0.89.0",
+    "react-native": "0.89.1",
     "typescript": "~6.0.3"
   },
   "jest": {
