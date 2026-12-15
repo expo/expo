@@ -454,4 +454,11 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(controlBarFrame?.minY ?? 0, bezel.maxY + MacWindowLayout.controlBarSpacing, accuracy: 0.001)
     XCTAssertEqual(preview.maxY - (controlBarFrame?.maxY ?? 0), MacWindowLayout.previewMargin, accuracy: 1)
   }
+
+  func testSDKTitleNamesTheMajorVersion() {
+    XCTAssertEqual(MacWindowLayout.sdkTitle("59.0.0"), "SDK 59")
+    XCTAssertEqual(MacWindowLayout.sdkTitle("UNVERSIONED"), "SDK UNVERSIONED")
+    XCTAssertNil(MacWindowLayout.sdkTitle(nil))
+    XCTAssertNil(MacWindowLayout.sdkTitle(""))
+  }
 }

@@ -211,14 +211,12 @@ struct MacWindowLayout: Equatable {
   /// The line under the name of a project in the toolbar: its device size, the major version of its
   /// SDK and its state. A part that is not known yet is left out.
   static func projectSubtitle(deviceName: String, sdkVersion: String?, state: String?) -> String {
-    var parts = [deviceName]
-    if let sdkVersion, let majorVersion = sdkVersion.split(separator: ".").first {
-      parts.append("SDK \(majorVersion)")
-    }
-    if let state {
-      parts.append(state)
-    }
-    return parts.joined(separator: " · ")
+    return [deviceName, sdkTitle(sdkVersion), state].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  /// The major version of an SDK, as the title bar and the navigator name it. `nil` without a version.
+  static func sdkTitle(_ sdkVersion: String?) -> String? {
+    return sdkVersion?.split(separator: ".").first.map { "SDK \($0)" }
   }
 
   // MARK: - Zoom

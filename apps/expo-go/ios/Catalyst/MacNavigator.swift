@@ -9,17 +9,29 @@ extension HomeTab {
 
   fileprivate var navigatorImage: String {
     switch self {
-    case .home: return "house"
-    case .learn: return "book"
+    case .home: return "house.fill"
+    case .learn: return "book.fill"
     case .diagnostics: return "waveform.path.ecg"
-    case .settings: return "gearshape"
+    case .settings: return "gearshape.fill"
+    }
+  }
+
+  fileprivate var navigatorColor: Color {
+    switch self {
+    case .home: return .blue
+    case .learn: return .orange
+    case .diagnostics: return .green
+    case .settings: return .gray
     }
   }
 }
 
 /// The navigator at the leading edge of the Mac window: the sections of Home, the open folder, the
-/// projects opened recently, and the account at the bottom. Its head is under the title bar, which
-/// shows the traffic lights, the navigator toggle and the "+" menu there.
+/// dev servers found on the network, the projects opened recently, and the account at the bottom.
+/// Its head is under the title bar, which shows the traffic lights, the navigator toggle and the "+"
+/// menu there.
+///
+/// The navigator has no search field: its window never takes the keyboard.
 struct MacNavigator: View {
   @ObservedObject private var window = MacWindowController.shared
   @ObservedObject private var folders = LocalProjectController.shared
@@ -27,35 +39,31 @@ struct MacNavigator: View {
   var body: some View {
     VStack(spacing: 0) {
       ScrollView {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: NavigatorMetrics.rowSpacing) {
           ForEach(HomeTab.navigatorOrder, id: \.self) { tab in
-            NavigatorRow(isSelected: !window.isProjectInFront && window.homeTab == tab) {
+            NavigatorRow(title: tab.title, isSelected: !window.isProjectInFront && window.homeTab == tab) {
               window.showHomeTab(tab)
-            } label: { isSelected in
-              Label {
-                Text(tab.title)
-              } icon: {
-                Image(systemName: tab.navigatorImage)
-                  .foregroundColor(isSelected ? .white : .accentColor)
-              }
+            } icon: {
+              NavigatorSymbol(name: tab.navigatorImage, color: tab.navigatorColor)
             }
           }
           if let folder = folders.folder {
             NavigatorHeader(title: "Folder")
-            FolderRow(folder: folder, folders: folders)
+            FolderRow(folder: folder, folders: folders, window: window)
           }
           if let homeViewModel = window.homeViewModel {
+            DevServerRows(viewModel: homeViewModel, folders: folders)
             RecentlyOpenedRows(viewModel: homeViewModel, openFolderPath: folders.folder?.path)
           }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, NavigatorMetrics.horizontalPadding)
+        .padding(.vertical, CGFloat(6).macPoints)
       }
       Divider()
       if let homeViewModel = window.homeViewModel {
         AccountRow(viewModel: homeViewModel)
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
+          .padding(.horizontal, NavigatorMetrics.horizontalPadding)
+          .padding(.vertical, CGFloat(6).macPoints)
       }
     }
     .padding(.top, window.titleBarHeight)
@@ -78,6 +86,14 @@ struct PaneEdge: View {
   }
 }
 
+private enum NavigatorMetrics {
+  static let horizontalPadding = CGFloat(10).macPoints
+  static let rowSpacing = CGFloat(1).macPoints
+  static let iconSize = CGFloat(24).macPoints
+  static let iconCornerRadius = CGFloat(6).macPoints
+  static let dotSize = CGFloat(7).macPoints
+}
+
 private struct NavigatorHeader: View {
   let title: String
 
@@ -85,32 +101,52 @@ private struct NavigatorHeader: View {
     Text(title)
       .font(.macSectionHeader)
       .foregroundColor(.secondary)
-      .padding(.horizontal, 10)
-      .padding(.top, 18)
-      .padding(.bottom, 4)
+      .padding(.horizontal, CGFloat(8).macPoints)
+      .padding(.top, CGFloat(14).macPoints)
+      .padding(.bottom, CGFloat(4).macPoints)
   }
 }
 
-/// A row that fills the width of the navigator. The selected row has the accent colour, and the row
-/// under the pointer has a highlight.
-private struct NavigatorRow<RowLabel: View>: View {
+/// A row that fills the width of the navigator: an icon, a title with a second line below it, and a
+/// detail at the trailing edge. The selected row has the accent colour, and the row under the
+/// pointer has a highlight.
+private struct NavigatorRow<Icon: View, Detail: View>: View {
+  let title: String
+  var subtitle: String?
   let isSelected: Bool
   let action: () -> Void
-  @ViewBuilder let label: (_ isSelected: Bool) -> RowLabel
+  @ViewBuilder let icon: Icon
+  @ViewBuilder let detail: Detail
   @State private var isHovered = false
   @Environment(\.isEnabled) private var isEnabled
 
   var body: some View {
     Button(action: action) {
-      label(isSelected)
-        .font(.macBody)
-        .foregroundColor(isSelected ? .white : .primary)
-        .lineLimit(1)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(background, in: RoundedRectangle(cornerRadius: BorderRadius.medium))
-        .contentShape(Rectangle())
+      HStack(spacing: CGFloat(8).macPoints) {
+        icon
+        VStack(alignment: .leading, spacing: CGFloat(1).macPoints) {
+          Text(title)
+            .font(subtitle == nil ? .macBody : .mac(13, weight: .medium))
+            .foregroundColor(isSelected ? .white : .primary)
+          if let subtitle {
+            Text(subtitle)
+              .font(.macSubheadline)
+              .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
+              .truncationMode(.middle)
+          }
+        }
+        Spacer(minLength: CGFloat(4).macPoints)
+        detail
+          .font(.macSubheadline)
+          .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
+      }
+      .lineLimit(1)
+      .padding(.horizontal, CGFloat(8).macPoints)
+      .padding(.vertical, CGFloat(4).macPoints)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(background, in: RoundedRectangle(cornerRadius: CGFloat(8).macPoints))
+      .contentShape(Rectangle())
+      .opacity(isEnabled ? 1 : 0.5)
     }
     .buttonStyle(.plain)
     .onHover { isHovered = $0 }
@@ -124,44 +160,111 @@ private struct NavigatorRow<RowLabel: View>: View {
   }
 }
 
+extension NavigatorRow where Detail == EmptyView {
+  init(
+    title: String,
+    subtitle: String? = nil,
+    isSelected: Bool,
+    action: @escaping () -> Void,
+    @ViewBuilder icon: () -> Icon
+  ) {
+    self.init(title: title, subtitle: subtitle, isSelected: isSelected, action: action, icon: icon) {
+      EmptyView()
+    }
+  }
+}
+
+/// A symbol in a rounded square, as the icon of a row.
+private struct NavigatorSymbol: View {
+  let name: String
+  let color: Color
+
+  var body: some View {
+    RoundedRectangle(cornerRadius: NavigatorMetrics.iconCornerRadius)
+      .fill(color.gradient)
+      .frame(width: NavigatorMetrics.iconSize, height: NavigatorMetrics.iconSize)
+      .overlay {
+        Image(systemName: name)
+          .font(.mac(12, weight: .semibold))
+          .foregroundColor(.white)
+      }
+  }
+}
+
+/// The dot that tells the state of a dev server. On the selected row it has a ring, so that it
+/// shows on the accent colour.
+private struct StateDot: View {
+  let color: Color
+  let isSelected: Bool
+
+  var body: some View {
+    Circle()
+      .fill(color)
+      .frame(width: NavigatorMetrics.dotSize, height: NavigatorMetrics.dotSize)
+      .overlay(Circle().stroke(Color.white, lineWidth: isSelected ? 1.5 : 0))
+  }
+}
+
 private struct FolderRow: View {
   let folder: URL
   @ObservedObject var folders: LocalProjectController
+  @ObservedObject var window: MacWindowController
 
   var body: some View {
-    NavigatorRow(isSelected: folders.isFolderProjectInFront) {
+    let isSelected = folders.isFolderProjectInFront
+    NavigatorRow(
+      title: folder.lastPathComponent,
+      subtitle: (folder.path as NSString).abbreviatingWithTildeInPath,
+      isSelected: isSelected
+    ) {
       // The project of the folder is in front already when the row is selected.
-      if !folders.isFolderProjectInFront {
+      if !isSelected {
         folders.open(folder)
       }
-    } label: { isSelected in
-      HStack(spacing: 8) {
-        Label {
-          VStack(alignment: .leading, spacing: 1) {
-            Text(folder.lastPathComponent)
-              .fontWeight(.semibold)
-            Text((folder.path as NSString).abbreviatingWithTildeInPath)
-              .font(.macSubheadline)
-              .foregroundColor(isSelected ? .white.opacity(0.85) : .secondary)
-              .truncationMode(.middle)
-          }
-        } icon: {
-          Image(systemName: "folder")
-            .foregroundColor(isSelected ? .white : .accentColor)
+    } icon: {
+      NavigatorSymbol(name: "folder.fill", color: .blue)
+    } detail: {
+      HStack(spacing: CGFloat(6).macPoints) {
+        if isSelected, let sdkTitle = MacWindowLayout.sdkTitle(window.projectSDKVersion) {
+          Text(sdkTitle)
         }
-        Spacer(minLength: 0)
         if folders.state.isBusy {
           ProgressView()
             .controlSize(.small)
         } else if folders.state.isRunning {
-          Circle()
-            .fill(Color.green)
-            .frame(width: 8, height: 8)
-            .overlay(Circle().stroke(Color.white, lineWidth: isSelected ? 1.5 : 0))
+          StateDot(color: .green, isSelected: isSelected)
         }
       }
     }
     .help(folders.stateDescription)
+  }
+}
+
+/// The dev servers that Home found on the network. The server of the open folder has its own row
+/// above, so it does not show here. Home looks for servers while it is in front.
+private struct DevServerRows: View {
+  @ObservedObject var viewModel: HomeViewModel
+  @ObservedObject var folders: LocalProjectController
+
+  var body: some View {
+    let servers = viewModel.developmentServers.filter { folders.folderPath(servingURL: $0.url) == nil }
+    if !servers.isEmpty {
+      NavigatorHeader(title: "Development Servers")
+      ForEach(servers) { server in
+        NavigatorRow(title: server.description, subtitle: server.url.hostAndPort, isSelected: false) {
+          // The same steps as a click on the server in Home.
+          let url = URL(string: server.url).map(toExpURLString) ?? server.url
+          viewModel.addToRecentlyOpened(url: url, name: server.description, iconUrl: server.iconUrl)
+          viewModel.openApp(url: url)
+        } icon: {
+          RecentlyOpenedIconView(iconUrl: server.iconUrl, size: NavigatorMetrics.iconSize)
+        } detail: {
+          StateDot(color: server.isRunning ? .green : .gray, isSelected: false)
+        }
+        .disabled(viewModel.isLoadingApp)
+        .help(server.url)
+      }
+    }
   }
 }
 
@@ -176,17 +279,19 @@ private struct RecentlyOpenedRows: View {
     if !apps.isEmpty {
       NavigatorHeader(title: "Recently Opened")
       ForEach(apps) { app in
-        NavigatorRow(isSelected: false) {
+        NavigatorRow(
+          title: app.name,
+          subtitle: app.folderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? app.url.hostAndPort,
+          isSelected: false
+        ) {
           if !viewModel.openFolder(of: app) {
             viewModel.openApp(url: app.url)
           }
-        } label: { _ in
-          HStack(spacing: 10) {
-            RecentlyOpenedIconView(iconUrl: app.iconUrl, size: 20)
-            Text(app.name)
-          }
+        } icon: {
+          RecentlyOpenedIconView(iconUrl: app.iconUrl, size: NavigatorMetrics.iconSize)
         }
         .disabled(viewModel.isLoadingApp)
+        .help(app.folderPath ?? app.url)
       }
     }
   }
@@ -197,21 +302,27 @@ private struct AccountRow: View {
   @ObservedObject private var window = MacWindowController.shared
 
   var body: some View {
-    NavigatorRow(isSelected: false) {
+    let account = viewModel.isLoggedIn ? viewModel.selectedAccount : nil
+    NavigatorRow(title: "Account", subtitle: account?.name ?? "Not signed in", isSelected: false) {
       window.showAccount()
-    } label: { _ in
-      HStack(spacing: 10) {
-        if viewModel.isLoggedIn, let account = viewModel.selectedAccount {
-          AvatarView(account: account, size: 24)
-        } else {
-          Image(systemName: "person.crop.circle")
-            .font(.title3)
-            .foregroundColor(.secondary)
-            .frame(width: 24, height: 24)
-        }
-        Text("Account")
+    } icon: {
+      if let account {
+        AvatarView(account: account, size: NavigatorMetrics.iconSize)
+      } else {
+        NavigatorSymbol(name: "person.fill", color: .gray)
       }
     }
+  }
+}
+
+private extension String {
+  /// The host and the port of a URL, which tell one dev server from another. The whole string when
+  /// it has no host.
+  var hostAndPort: String {
+    guard let components = URLComponents(string: self), let host = components.host else {
+      return self
+    }
+    return components.port.map { "\(host):\($0)" } ?? host
   }
 }
 #endif
