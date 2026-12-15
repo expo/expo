@@ -72,9 +72,6 @@ enum DevicePreset: String, CaseIterable {
     }
   }
 
-  /// The corners of a project with the Free size, which is no device. Those of the tablet.
-  static let freeDisplayCorners = DisplayCorners(radius: 18)
-
   /// No simulator could show the unfolded Duo, so its size class and its safe area are guesses.
   private var isEstimated: Bool {
     return self == .duoUnfolded

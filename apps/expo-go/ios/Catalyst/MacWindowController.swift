@@ -353,10 +353,10 @@ final class MacWindowController: NSObject, ObservableObject {
   /// Whether the control bar shows below the device. A project in front has it. Device Only has it
   /// when the display has room for it below the device.
   private var showsControlBar: Bool {
-    guard isProjectInFront else {
+    guard isProjectInFront, let devicePreset else {
       return false
     }
-    guard isDeviceOnly, let devicePreset else {
+    guard isDeviceOnly else {
       return true
     }
     return fit(
@@ -647,8 +647,9 @@ final class MacWindowController: NSObject, ObservableObject {
     projectFrame.size.width = max(preview.width, MacWindowLayout.minimumPreviewSize.width)
     projectFrame.size.height = max(preview.height, MacWindowLayout.minimumPreviewSize.height)
     var zoomScale: CGFloat = 1
-    // A project shows as a device: its window has the corners of the display, and the backdrop draws
-    // the frame around it and the control bar below it. Home fills the preview.
+    // A project with a device size shows as a device: its window has the corners of the display, and
+    // the backdrop draws the frame around it and the control bar below it. Home and a project with the
+    // Free size fill the preview.
     var displayCorners: DevicePreset.DisplayCorners?
     var deviceArea = preview
     deviceArea.size.height = max(0, preview.height - controlBarRoom)
@@ -657,9 +658,6 @@ final class MacWindowController: NSObject, ObservableObject {
         ?? MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: devicePreset.size), in: deviceArea)
       projectFrame = MacWindowLayout.deviceFrame(of: devicePreset.size, scale: zoomScale, in: deviceArea)
       displayCorners = devicePreset.displayCorners
-    } else if isProjectInFront {
-      projectFrame = MacWindowLayout.freeDeviceFrame(in: deviceArea)
-      displayCorners = DevicePreset.freeDisplayCorners
     }
     setFrame(projectFrame, scale: zoomScale, of: window)
     Self.setDisplayCorners(displayCorners, of: window)

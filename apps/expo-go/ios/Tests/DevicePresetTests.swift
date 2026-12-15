@@ -163,7 +163,7 @@ final class DevicePresetTests: XCTestCase {
   }
 
   func testEveryDisplayCornerFitsItsDisplay() {
-    for corners in DevicePreset.allCases.map(\.displayCorners) + [DevicePreset.freeDisplayCorners] {
+    for corners in DevicePreset.allCases.map(\.displayCorners) {
       XCTAssertGreaterThan(corners.left, 0)
       XCTAssertGreaterThan(corners.right, 0)
     }

@@ -314,21 +314,6 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(bezel.minY, area.minY + MacWindowLayout.deviceMargin, accuracy: 1)
   }
 
-  func testProjectWithTheFreeSizeFillsItsAreaInsideTheMarginAndTheFrame() {
-    let area = CGRect(x: 312, y: 67, width: 698, height: 600)
-    let inset = MacWindowLayout.previewMargin + MacWindowLayout.deviceFrameWidth
-
-    XCTAssertEqual(MacWindowLayout.freeDeviceFrame(in: area), area.insetBy(dx: inset, dy: inset))
-  }
-
-  func testProjectWithTheFreeSizeNeverGetsAnEmptyFrame() {
-    let inset = MacWindowLayout.previewMargin + MacWindowLayout.deviceFrameWidth
-    let frame = MacWindowLayout.freeDeviceFrame(in: CGRect(x: 312, y: 67, width: 40, height: 20))
-
-    XCTAssertEqual(frame.origin, CGPoint(x: 312 + inset, y: 67 + inset))
-    XCTAssertEqual(frame.size, MacWindowLayout.minimumFreeDeviceSize)
-  }
-
   // MARK: - Zoom steps
 
   func testZoomStepsGoFromTheLeastFitScaleToTheSizeOfTheDevice() {

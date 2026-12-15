@@ -100,8 +100,6 @@ struct MacWindowLayout: Equatable {
   /// The space that a device keeps free on each side of its frame while the window holds the device
   /// at a scale.
   static let deviceMargin: CGFloat = 10
-  /// The least size of a project with the Free size.
-  static let minimumFreeDeviceSize = CGSize(width: 160, height: 160)
 
   /// The size of a device with the frame around it.
   static func framedSize(of deviceSize: CGSize) -> CGSize {
@@ -139,18 +137,6 @@ struct MacWindowLayout: Equatable {
     let width = (deviceFrame.width + 2 * deviceFrameWidth) * scale
     let height = (deviceFrame.height + 2 * deviceFrameWidth) * scale
     return CGRect(x: deviceFrame.midX - width / 2, y: deviceFrame.midY - height / 2, width: width, height: height)
-  }
-
-  /// Where a project with the Free size goes: it fills `area` inside `previewMargin` and its frame,
-  /// and never gets less than `minimumFreeDeviceSize`.
-  static func freeDeviceFrame(in area: CGRect) -> CGRect {
-    let inset = previewMargin + deviceFrameWidth
-    return CGRect(
-      x: (area.minX + inset).rounded(.down),
-      y: (area.minY + inset).rounded(.down),
-      width: max(minimumFreeDeviceSize.width, (area.width - 2 * inset).rounded(.down)),
-      height: max(minimumFreeDeviceSize.height, (area.height - 2 * inset).rounded(.down))
-    )
   }
 
   /// The size that a project has for React Native. Home shows in the project's window at the size of
