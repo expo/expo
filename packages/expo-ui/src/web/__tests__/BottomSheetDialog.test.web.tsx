@@ -102,6 +102,29 @@ describe('BottomSheetDialog body scroll lock', () => {
 
     expect(document.body.style.overflow).not.toBe('hidden');
   });
+
+  it('should not pin the body with position: fixed', async () => {
+    const { rerender } = render(
+      <BottomSheetDialog open onOpenChange={() => {}}>
+        <Text>Sheet</Text>
+      </BottomSheetDialog>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('expo-ui-bottom-sheet')).toBeTruthy();
+    });
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(document.body.style.position).toBe('');
+    expect(document.body.style.top).toBe('');
+
+    rerender(
+      <BottomSheetDialog open={false} onOpenChange={() => {}}>
+        <Text>Sheet</Text>
+      </BottomSheetDialog>
+    );
+
+    expect(document.body.style.overflow).not.toBe('hidden');
+  });
 });
 
 function dispatchPointer(
