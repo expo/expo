@@ -47,7 +47,22 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: ⭐️ Create React Native nightly project
-        run: npx --yes @react-native-community/cli@latest init RNApp --version nightly --directory "$RUNNER_TEMP/RNApp" --skip-git-init --install-pods false --pm npm
+        # The `nightly` tag of each React Native package moves when that package is published, so a partly published nightly fails `npm install`. Pin every package to the version of `react-native@nightly`.
+        run: |
+          RN_VERSION="$(npm view react-native@nightly version)"
+          npx --yes @react-native-community/cli@latest init RNApp --version "$RN_VERSION" --directory "$RUNNER_TEMP/RNApp" --skip-git-init --skip-install --install-pods false --pm npm
+          cd "$RUNNER_TEMP/RNApp"
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const deps of [pkg.dependencies, pkg.devDependencies]) {
+              for (const name in deps) {
+                if (deps[name] === "nightly") deps[name] = process.argv[1];
+              }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          ' "$RN_VERSION"
+          npm install
       - name: 📦 Run install-expo-modules
         # A nightly version is not in the SDK version mappings, so use the SDK of the `expo` package on this branch.
         run: |
@@ -100,7 +115,22 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: ⭐️ Create React Native nightly project
-        run: npx --yes @react-native-community/cli@latest init RNApp --version nightly --directory "$RUNNER_TEMP/RNApp" --skip-git-init --pm npm
+        # The `nightly` tag of each React Native package moves when that package is published, so a partly published nightly fails `npm install`. Pin every package to the version of `react-native@nightly`.
+        run: |
+          RN_VERSION="$(npm view react-native@nightly version)"
+          npx --yes @react-native-community/cli@latest init RNApp --version "$RN_VERSION" --directory "$RUNNER_TEMP/RNApp" --skip-git-init --skip-install --pm npm
+          cd "$RUNNER_TEMP/RNApp"
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const deps of [pkg.dependencies, pkg.devDependencies]) {
+              for (const name in deps) {
+                if (deps[name] === "nightly") deps[name] = process.argv[1];
+              }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          ' "$RN_VERSION"
+          npm install
       - name: 📦 Run install-expo-modules
         # A nightly version is not in the SDK version mappings, so use the SDK of the `expo` package on this branch.
         run: |
