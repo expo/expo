@@ -141,8 +141,11 @@ internal final class SystemMenuTouchGate: UIGestureRecognizer, UIGestureRecogniz
       guard let recognizerView = recognizer.view, recognizerView.isDescendant(of: host) else {
         return false
       }
-      // A scroll view's pan doesn't claim a tap.
-      return !(recognizer is UIPanGestureRecognizer) && !isSurfaceTouchHandler(recognizer)
+      // A scroll view's pan doesn't claim a tap. The host's own `ScrollViewTouchCanceller` sees every
+      // touch in the host and never handles one.
+      return !(recognizer is UIPanGestureRecognizer)
+        && !(recognizer is ScrollViewTouchCanceller)
+        && !isSurfaceTouchHandler(recognizer)
     } ?? false
   }
 
