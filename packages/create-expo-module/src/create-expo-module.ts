@@ -913,9 +913,9 @@ program
   )
   .option(
     '--features <features...>',
-    `Feature examples to include in the module. Use "all" to include all features, or specify any of: ${ALL_FEATURES.join(', ')}.`
+    `Feature examples to include in the module. Use "all" for all examples except SwiftUI and Compose, or specify any of: ${ALL_FEATURES.join(', ')}.`
   )
-  .option('--full-example', 'Include all available feature examples.', false)
+  .option('--full-example', 'Include all feature examples except SwiftUI and Compose.', false)
   .addOption(
     new Option(
       '--modules-api <version>',

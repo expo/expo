@@ -17,8 +17,8 @@ const NATIVE_PLATFORM_NAMES: Record<NativePlatform, string> = {
   android: 'Android',
 };
 
-/** The oldest Expo SDK whose modules can use the Expo Modules API 2.0. */
-const MIN_MODULES_API_V2_SDK = 58;
+/** The v2 templates use native views and SwiftUI modifier registration introduced in SDK 59. */
+const MIN_MODULES_API_V2_SDK = 59;
 
 /**
  * Gets the template directory with the Expo Modules API 2.0 files. Templates published before
@@ -74,7 +74,7 @@ function createModulesApiV2Error(reason: string): UserError {
 
 function getSdkUnsupportedReason(sdkVersion: number | null): string | null {
   if (sdkVersion != null && sdkVersion < MIN_MODULES_API_V2_SDK) {
-    return `the project uses Expo SDK ${sdkVersion} and the API needs Expo SDK ${MIN_MODULES_API_V2_SDK} or later`;
+    return `the project uses Expo SDK ${sdkVersion} and the v2 templates require Expo SDK ${MIN_MODULES_API_V2_SDK} or later`;
   }
   return null;
 }

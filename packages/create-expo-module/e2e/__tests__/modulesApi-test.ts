@@ -25,7 +25,7 @@ afterAll(async () => {
 
 describe('--modules-api', () => {
   it('creates an Expo Modules API 2.0 module by default', async () => {
-    const moduleDir = await createModule(createFakeApp('modules-api-default', 58), [
+    const moduleDir = await createModule(createFakeApp('modules-api-default', 59), [
       '--features',
       'Function',
       'View',
@@ -38,7 +38,7 @@ describe('--modules-api', () => {
   });
 
   it('uses the Module DSL on the platforms that the Expo Modules API 2.0 does not support the features on', async () => {
-    const app = createFakeApp('modules-api-full-example', 58);
+    const app = createFakeApp('modules-api-full-example', 59);
     const result = await executePassing(createModuleArgs(['--full-example']), { cwd: app });
     const moduleDir = path.join(app, 'modules', 'probe');
 
@@ -50,7 +50,7 @@ describe('--modules-api', () => {
   });
 
   it('creates an Expo Modules API 1.0 module with v1', async () => {
-    const moduleDir = await createModule(createFakeApp('modules-api-v1', 58), [
+    const moduleDir = await createModule(createFakeApp('modules-api-v1', 59), [
       '--modules-api',
       'v1',
     ]);
@@ -59,8 +59,8 @@ describe('--modules-api', () => {
     expect(read(moduleDir, 'android', 'build.gradle')).not.toContain('v2 true');
   });
 
-  it('fails before it asks for the module when v2 is requested in an SDK older than 58', async () => {
-    const app = createFakeApp('modules-api-v2-sdk-57', 57);
+  it('fails before it asks for the module when v2 is requested in an SDK older than 59', async () => {
+    const app = createFakeApp('modules-api-v2-sdk-58', 58);
     await expect(
       execute(createModuleArgs(['--modules-api', 'v2']), { cwd: app })
     ).rejects.toMatchObject({

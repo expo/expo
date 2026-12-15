@@ -22,19 +22,19 @@ describe(resolveModulesApi, () => {
 
   it.each([
     ['an unknown SDK', null],
-    ['a supported SDK', 58],
+    ['a supported SDK', 59],
   ])('defaults to v2 in %s', (_label, sdkVersion) => {
     expect(resolveModulesApi(undefined, templatePath, sdkVersion)).toBe('v2');
     expect(log).not.toHaveBeenCalled();
   });
 
   it('uses v1 when requested, even when v2 is supported', () => {
-    expect(resolveModulesApi('v1', templatePath, 58)).toBe('v1');
+    expect(resolveModulesApi('v1', templatePath, 59)).toBe('v1');
   });
 
-  it('falls back to v1 in an SDK older than 58', () => {
-    expect(resolveModulesApi(undefined, templatePath, 57)).toBe('v1');
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('Expo SDK 57'));
+  it('falls back to v1 in an SDK older than 59', () => {
+    expect(resolveModulesApi(undefined, templatePath, 58)).toBe('v1');
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Expo SDK 58'));
   });
 
   it('falls back to v1 with a template that has no Expo Modules API 2.0 files', () => {
@@ -43,13 +43,13 @@ describe(resolveModulesApi, () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining('module template'));
   });
 
-  it('throws when v2 is requested in an SDK older than 58', () => {
-    expect(() => resolveModulesApi('v2', templatePath, 57)).toThrow('--modules-api v1');
+  it('throws when v2 is requested in an SDK older than 59', () => {
+    expect(() => resolveModulesApi('v2', templatePath, 58)).toThrow('--modules-api v1');
   });
 
   it('throws when v2 is requested with a template that has no Expo Modules API 2.0 files', () => {
     fs.rmSync(getModulesApiV2Dir(templatePath), { recursive: true });
-    expect(() => resolveModulesApi('v2', templatePath, 58)).toThrow(UserError);
+    expect(() => resolveModulesApi('v2', templatePath, 59)).toThrow(UserError);
   });
 });
 

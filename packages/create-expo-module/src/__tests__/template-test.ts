@@ -94,13 +94,12 @@ describe('Expo Modules API 2.0 module', () => {
     expect(read(path.join(ANDROID_DIR, 'MyModuleSharedObject.kt'))).toContain('@ExpoSharedObject');
   });
 
-  it('turns on the Expo Modules API 2.0 and lists its module only on Apple platforms', async () => {
+  it('lets autolinking discover Expo Modules API 2.0 modules on both platforms', async () => {
     const { read } = await render(['Function'], V2);
 
     expect(read('android/build.gradle')).toContain('v2 true');
     expect(JSON.parse(read('expo-module.config.json'))).toEqual({
       platforms: ['apple', 'android', 'web'],
-      apple: { modules: ['MyModule'] },
     });
   });
 
@@ -134,7 +133,6 @@ describe('Expo Modules API 2.0 module', () => {
     expect(read('android/build.gradle')).not.toContain('v2 true');
     expect(JSON.parse(read('expo-module.config.json'))).toEqual({
       platforms: ['apple', 'android', 'web'],
-      apple: { modules: ['MyModule'] },
       android: { modules: ['expo.modules.mymodule.MyModule'] },
     });
   });
@@ -171,9 +169,10 @@ describe('older CLI releases', () => {
     const currentData = { ...data, viewSnippets: '' };
     const olderCliData = { ...currentData, project: olderCliProject };
 
-    const files = (await getFilesAsync(TEMPLATE_PATH)).filter(
-      (file) => !file.startsWith(path.join('snippets', 'v2')) && !file.includes('.v2.')
-    );
+    const snippets = (await getFilesAsync(SNIPPETS_DIR))
+      .filter((file) => !file.startsWith(`v2${path.sep}`) && !file.includes('.v2.'))
+      .map((file) => path.join('snippets', file));
+    const files = [...(await getFilesAsync(TEMPLATE_PATH)), ...snippets];
     for (const file of files) {
       const template = fs.readFileSync(path.join(TEMPLATE_PATH, file), 'utf8');
       expect(ejs.render(template, olderCliData)).toBe(ejs.render(template, currentData));
