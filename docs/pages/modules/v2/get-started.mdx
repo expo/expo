@@ -15,6 +15,15 @@ A module that uses Expo Modules API 2.0 starts from the same template as any Exp
 
 > **warning** Expo Modules API 2.0 is in beta and available in **SDK 59 and later**. Its API can still change.
 
+## Requirements
+
+On iOS, a module that uses Expo Modules API 2.0 has these requirements:
+
+- **Platforms**: iOS 16.4 or later, tvOS 16.4 or later, or macOS 13.4 or later. These are the minimum versions of `ExpoModulesCore`.
+- **Swift compiler**: Xcode with Swift 6.3 or later. The list of modules that autolinking generates uses module selectors, such as `ExpoFoo::FooModule`, which Swift 6.3 added.
+- **Swift language mode**: Swift 5 or Swift 6. A module can use either mode, for example with `s.swift_version` in its podspec.
+- **Build system**: CocoaPods or Swift Package Manager. Both get the macros from the `expo-modules-macros` package.
+
 <Step label="1">
 
 ## Create a module

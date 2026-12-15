@@ -63,6 +63,24 @@ In Kotlin, `UUID` is `java.util.UUID` and `Uuid` is `kotlin.uuid.Uuid`. A UUID a
 
 In Swift, a `URL` argument accepts a URL or a file path, and a `URL` result converts to its absolute string. A color argument accepts a hex string, an `rgb()`, `hsl()`, or `hwb()` string, a named color, a number, or a `PlatformColor` or `DynamicColorIOS` value. A color result converts to a `#rrggbbaa` string.
 
+## Types of the module definition DSL
+
+In Swift, the following types convert in the [module definition domain-specific language (DSL)](/modules/module-api/), but not in Expo Modules API 2.0. A `@JS` member that uses one of them is a build error.
+
+| Type in the module definition DSL | Use instead                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `CGPoint`, `UnitPoint`            | A [record](/modules/v2/reference/records/) with `x` and `y` fields, or the tuple `(x: Double, y: Double)`                |
+| `CGSize`                          | A record with `width` and `height` fields, or the tuple `(width: Double, height: Double)`                                |
+| `CGVector`                        | A record with `dx` and `dy` fields, or the tuple `(dx: Double, dy: Double)`                                              |
+| `CGRect`                          | A record with `x`, `y`, `width`, and `height` fields                                                                     |
+| `CMTime`                          | A `Double` with the number of seconds, or a [custom conversion](#custom-conversions)                                     |
+| `ValueOrUndefined`                | An optional type, a parameter with a default value, or a [`JavaScriptValue`](#javascript-values)                         |
+| A `Promise` argument              | An [asynchronous function](/modules/v2/reference/modules/#asynchronous-functions), which returns a promise in JavaScript |
+
+The module definition DSL also converts an array to `CGPoint`, `CGSize`, `CGVector`, and `CGRect`, for example `[x, y]`. A record and a labeled tuple convert only from an object. An unlabeled tuple, such as `(Double, Double)`, converts only from an array.
+
+`ValueOrUndefined` tells `undefined` from `null`. An optional type gets `nil` for both. In a trailing parameter, give the optional type a default value: a left-out argument and `undefined` get the default value, and `null` gets `nil`. For more information, see [Optional parameters](/modules/v2/reference/modules/#optional-parameters). In other places, take a `JavaScriptValue` and check it with `isUndefined()` and `isNull()`.
+
 ## Enums
 
 <LanguageSupport feature="enums" />
@@ -193,3 +211,35 @@ func makeList(_ items: [Int], in runtime: borrowing JavaScriptRuntime) throws ->
 ```
 
 A JavaScript value and the runtime are valid only on the JavaScript thread. For what this means for functions that run on other threads, see [JavaScript values on other threads](/modules/v2/reference/concurrency/#javascript-values-on-other-threads).
+
+## Custom conversions
+
+In Swift, a type converts from JavaScript when it conforms to `JavaScriptDecodable`, and to JavaScript when it conforms to `JavaScriptEncodable`. The macro checks these conformances for each argument and result type. To convert a type that has no conversion, add the conformances yourself. A type that is only an argument needs only `JavaScriptDecodable`, and a type that is only a result needs only `JavaScriptEncodable`:
+
+```swift
+import CoreMedia
+import ExpoModulesCore
+
+struct MediaTime: JavaScriptDecodable, JavaScriptEncodable {
+  var time: CMTime
+
+  @JavaScriptActor
+  static func decode(
+    _ value: borrowing JavaScriptBorrowedValue,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> MediaTime {
+    let seconds = try Double.decode(value, in: runtime)
+    return MediaTime(time: CMTime(seconds: seconds, preferredTimescale: 600))
+  }
+
+  @JavaScriptActor
+  static func encode(
+    _ value: MediaTime,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    try Double.encode(value.time.seconds, in: runtime)
+  }
+}
+```
+
+`MediaTime` converts from and to a JavaScript `number` of seconds. The conversions run on the JavaScript thread, so mark them `@JavaScriptActor`. `JavaScriptDecodable` has two `decode` functions: one for a `JavaScriptValue` and one for a `JavaScriptBorrowedValue`, which reads an argument without a copy. Implement one of them, and the protocol gives the other one. To convert a part of the value, call the conversion of the type of that part, such as `Double.decode` and `Double.encode`.
