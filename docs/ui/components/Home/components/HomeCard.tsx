@@ -31,20 +31,11 @@ export function HomeCard({
       openInNewTab={openInNewTab}
       isStyled
       className={mergeClasses(
-        'flex flex-col gap-11 overflow-hidden rounded-lg border-[0.5px] border-default bg-default p-6 transition',
+        'relative flex flex-col gap-11 overflow-hidden rounded-lg border-[0.5px] border-default bg-default p-6 transition',
         'hocus:bg-subtle hocus:opacity-100',
         className
       )}>
-      {badge ? (
-        <div className="flex items-start justify-between gap-2">
-          {icon}
-          <span className="rounded-full bg-[var(--expo-theme-button-primary-background)] px-2 py-0.5 text-[var(--expo-theme-button-primary-text)] text-xs leading-[1.4] font-medium">
-            {badge}
-          </span>
-        </div>
-      ) : (
-        icon
-      )}
+      {icon}
       <div className="flex flex-col gap-2">
         <span className="heading-base text-default">{title}</span>
         {description && (
@@ -54,6 +45,12 @@ export function HomeCard({
         )}
       </div>
       {children}
+      {/* The badge comes after the title, so click tracking still reads the title as the link text. */}
+      {badge && (
+        <span className="absolute top-6 right-6 rounded-full bg-[var(--expo-theme-button-primary-background)] px-2 py-0.5 text-[var(--expo-theme-button-primary-text)] text-xs leading-[1.4] font-medium">
+          {badge}
+        </span>
+      )}
     </A>
   );
 }

@@ -1,5 +1,4 @@
 import { EasBuildIcon } from '@expo/styleguide-icons/custom/EasBuildIcon';
-import { EasSubmitIcon } from '@expo/styleguide-icons/custom/EasSubmitIcon';
 import { ActivityIcon } from '@expo/styleguide-icons/outline/ActivityIcon';
 import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
 import { Dataflow01Icon } from '@expo/styleguide-icons/outline/Dataflow01Icon';
@@ -54,12 +53,6 @@ const PRODUCTS: {
     Icon: EasBuildIcon,
   },
   {
-    title: 'Submit',
-    description: 'Ship to the app stores without the busywork',
-    href: '/deploy/submit-to-app-stores/',
-    Icon: EasSubmitIcon,
-  },
-  {
     title: 'Hosting',
     description: 'Deploy your app to the web and host API routes in one command.',
     href: '/eas/hosting/introduction/',
@@ -80,7 +73,8 @@ const PRODUCTS: {
   },
   {
     title: 'Workflows',
-    description: 'Mobile CI/CD built for React Native',
+    description:
+      'Mobile CI/CD built for React Native. Automate builds, tests, and app store submissions.',
     href: '/eas/workflows/get-started/',
     Icon: Dataflow01Icon,
   },
