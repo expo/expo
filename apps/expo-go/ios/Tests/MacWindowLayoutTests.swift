@@ -363,4 +363,28 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(MacWindowLayout.zoomStep(above: 0.499), 0.67)
     XCTAssertEqual(MacWindowLayout.zoomStep(below: 0.501), 0.33)
   }
+
+  // MARK: - Title
+
+  func testSubtitleNamesTheDeviceTheSDKAndTheState() {
+    XCTAssertEqual(
+      MacWindowLayout.projectSubtitle(deviceName: "Phone", sdkVersion: "59.0.0", state: "Running"),
+      "Phone · SDK 59 · Running"
+    )
+  }
+
+  func testSubtitleLeavesOutWhatIsNotKnownYet() {
+    XCTAssertEqual(
+      MacWindowLayout.projectSubtitle(deviceName: "Tablet", sdkVersion: nil, state: "Loading"),
+      "Tablet · Loading"
+    )
+    XCTAssertEqual(MacWindowLayout.projectSubtitle(deviceName: "Free", sdkVersion: "", state: nil), "Free")
+  }
+
+  func testSubtitleShowsAVersionWithoutNumbersAsItIs() {
+    XCTAssertEqual(
+      MacWindowLayout.projectSubtitle(deviceName: "Phone", sdkVersion: "UNVERSIONED", state: nil),
+      "Phone · SDK UNVERSIONED"
+    )
+  }
 }

@@ -94,7 +94,7 @@ enum DevicePreset: String, CaseIterable {
     return isEstimated ? "\(name) (\(dimensions), estimated)" : "\(name) (\(dimensions))"
   }
 
-  /// The name without the size, for the Device size pop-up of the Mac toolbar.
+  /// The name without the size, for the title bar of the Mac window.
   var name: String {
     switch self {
     case .phone: return "Phone"

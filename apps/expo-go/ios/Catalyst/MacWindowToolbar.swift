@@ -440,7 +440,8 @@ private extension DevicePreset {
   static let freeSymbolName = "rectangle.dashed"
 }
 
-/// The part of the toolbar below its controls: the background, the title, and the line under it.
+/// The part of the toolbar below its controls: the background, the title, and the line under it. A
+/// project has a second line with its device size, its SDK and its state.
 struct MacToolbarBackground: View {
   @ObservedObject private var window = MacWindowController.shared
 
@@ -448,13 +449,21 @@ struct MacToolbarBackground: View {
     ZStack(alignment: .leading) {
       Color.expoSystemBackground
       if let titleSpan = window.titleSpan {
-        Text(window.title)
-          // The short title bar of Device Only has little room, at the width of a phone.
-          .font(window.isDeviceOnly ? .mac(11.5, weight: .semibold) : .macHeadline)
-          .lineLimit(1)
-          .truncationMode(.tail)
-          .frame(width: titleSpan.width, alignment: .leading)
-          .padding(.leading, titleSpan.minX)
+        VStack(alignment: .leading, spacing: CGFloat(1).macPoints) {
+          Text(window.title)
+            // The short title bar of Device Only has little room, at the width of a phone.
+            .font(window.isDeviceOnly ? .mac(11.5, weight: .semibold) : .macHeadline)
+          // That title bar has the height of one line.
+          if let subtitle = window.subtitle, !window.isDeviceOnly {
+            Text(subtitle)
+              .font(.macSubheadline)
+              .foregroundColor(.secondary)
+          }
+        }
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .frame(width: titleSpan.width, alignment: .leading)
+        .padding(.leading, titleSpan.minX)
       }
     }
     .overlay(alignment: .bottom) {

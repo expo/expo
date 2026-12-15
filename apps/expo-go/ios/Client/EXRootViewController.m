@@ -253,6 +253,10 @@ NS_ASSUME_NONNULL_BEGIN
 {
   // Re-apply the default orientation after the app has been loaded (eq. after a reload)
   [self _applySupportedInterfaceOrientations];
+#if TARGET_OS_MACCATALYST
+  // The title bar of the Mac window shows that the project runs.
+  [self _updateWindowTitle];
+#endif
 }
 
 - (void)appDidLoadManifest:(EXKernelAppRecord *)appRecord
@@ -541,6 +545,7 @@ NS_ASSUME_NONNULL_BEGIN
     NSString *projectName = [[EXKernel sharedInstance].visibleApp.appLoader.manifest name];
     self.view.window.windowScene.title = projectName.length ? projectName : @"Expo Go";
     [EXMacWindowController.shared setProjectName:projectName.length ? projectName : nil];
+    [EXMacWindowController.shared projectStatusDidChange];
   });
 #endif
 }

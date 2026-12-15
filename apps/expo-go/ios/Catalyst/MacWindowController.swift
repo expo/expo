@@ -24,6 +24,21 @@ final class MacWindowController: NSObject, ObservableObject {
     }
   }
 
+  /// What the project in front does, for the line under its name in the toolbar.
+  enum ProjectState {
+    case loading
+    case running
+    case failed
+
+    var title: String {
+      switch self {
+      case .loading: return "Loading"
+      case .running: return "Running"
+      case .failed: return "Error"
+      }
+    }
+  }
+
   /// The user defaults that keep the layout of the window between launches.
   private enum DefaultsKey {
     static let showsNavigator = "EXMacWindowShowsNavigator"
@@ -49,6 +64,9 @@ final class MacWindowController: NSObject, ObservableObject {
   @Published private(set) var isProjectInFront = false
   /// The name of the project in front. `EXRootViewController` sets it.
   @Published private(set) var projectName: String?
+  /// The SDK version of the project in front, from its manifest.
+  @Published private(set) var projectSDKVersion: String?
+  @Published private(set) var projectState: ProjectState?
 
   @Published var showsNavigator = UserDefaults.standard.object(forKey: DefaultsKey.showsNavigator) as? Bool ?? true {
     didSet {
@@ -191,6 +209,26 @@ final class MacWindowController: NSObject, ObservableObject {
   @objc func setProjectName(_ projectName: String?) {
     if projectName != self.projectName {
       self.projectName = projectName
+    }
+  }
+
+  /// The root view controller tells when the project in front has its manifest, runs or fails.
+  @objc func projectStatusDidChange() {
+    let visibleApp: EXKernelAppRecord? = EXKernel.sharedInstance().visibleApp
+    let sdkVersion = visibleApp?.appLoader.manifest?.expoGoSDKVersion()
+    if sdkVersion != projectSDKVersion {
+      projectSDKVersion = sdkVersion
+    }
+    var state: ProjectState?
+    if let status = visibleApp?.status {
+      if status == kEXKernelAppRecordStatusRunning {
+        state = .running
+      } else {
+        state = status == kEXKernelAppRecordStatusError ? .failed : .loading
+      }
+    }
+    if state != projectState {
+      projectState = state
     }
   }
 
@@ -423,6 +461,18 @@ final class MacWindowController: NSObject, ObservableObject {
   /// The title in the toolbar: the project in front, or the section of Home.
   var title: String {
     return isProjectInFront ? projectName ?? "Expo Go" : homeTab.title
+  }
+
+  /// The line under the title of a project: its device size, its SDK and its state. Home has none.
+  var subtitle: String? {
+    guard isProjectInFront else {
+      return nil
+    }
+    return MacWindowLayout.projectSubtitle(
+      deviceName: devicePreset?.name ?? "Free",
+      sdkVersion: projectSDKVersion,
+      state: projectState?.title
+    )
   }
 
   /// Whether the window has the drawer now. A project always has it while a folder is open. Home has

@@ -177,6 +177,21 @@ struct MacWindowLayout: Equatable {
     return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
   }
 
+  // MARK: - Title
+
+  /// The line under the name of a project in the toolbar: its device size, the major version of its
+  /// SDK and its state. A part that is not known yet is left out.
+  static func projectSubtitle(deviceName: String, sdkVersion: String?, state: String?) -> String {
+    var parts = [deviceName]
+    if let sdkVersion, let majorVersion = sdkVersion.split(separator: ".").first {
+      parts.append("SDK \(majorVersion)")
+    }
+    if let state {
+      parts.append(state)
+    }
+    return parts.joined(separator: " · ")
+  }
+
   // MARK: - Zoom
 
   /// The scales that Zoom In and Zoom Out go through, from the least scale of Zoom to Fit to the
