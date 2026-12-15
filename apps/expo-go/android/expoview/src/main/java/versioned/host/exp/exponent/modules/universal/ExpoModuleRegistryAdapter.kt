@@ -37,14 +37,6 @@ open class ExpoModuleRegistryAdapter(
   ): List<NativeModule> {
     val moduleRegistry = mModuleRegistryProvider[scopedContext]
 
-    // Overriding expo-notifications classes
-    moduleRegistry.registerInternalModule(
-      ScopedNotificationsChannelsProvider(
-        scopedContext,
-        experienceKey
-      )
-    )
-
     // ReactAdapterPackage requires ReactContext
     val reactContext = scopedContext.context as ReactApplicationContext
     for (internalModule in mReactAdapterPackage.createInternalModules(reactContext)) {
@@ -92,7 +84,8 @@ open class ExpoModuleRegistryAdapter(
           ScopedServerRegistrationModule(),
           ScopedNotificationScheduler(scopedContext, experienceKey),
           ScopedExpoNotificationPresentationModule(scopedContext, experienceKey),
-          ScopedExpoNotificationCategoriesModule(experienceKey)
+          ScopedExpoNotificationCategoriesModule(experienceKey),
+          ScopedNotificationsChannelsProvider(scopedContext, experienceKey)
         )
       }
 
