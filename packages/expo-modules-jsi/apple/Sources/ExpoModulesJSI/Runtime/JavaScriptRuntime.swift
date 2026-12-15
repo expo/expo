@@ -590,7 +590,9 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
             let result = try await body(runtime)
             settler.resolve(result)
           } catch {
-            settler.reject(error)
+            // Moved into the settle task, so this thread doesn't release the error after the JavaScript thread
+            // rejected the promise. The runtime can be gone by then, and the error can hold JSI values.
+            settler.reject(consume error)
           }
         }
       } catch {

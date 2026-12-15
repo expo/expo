@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [next][Android] Add `watchHeading` and `HeadingWatchHandle`. ([#53787](https://github.com/expo/expo/pull/53787) by [@HubertBer](https://github.com/HubertBer))
+
 ## 59.0.0
 
 ### Major Changes

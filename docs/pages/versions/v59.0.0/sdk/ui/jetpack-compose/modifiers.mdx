@@ -351,18 +351,55 @@ import { alpha } from '@expo/ui/jetpack-compose/modifiers';
 <Button modifiers={[alpha(0.5)]}>Semi-transparent</Button>;
 ```
 
-### `blur(radius)`
+### `blur(radius, edgeTreatment?, alpha?)`
 
-Applies a blur effect to the component.
+Applies a blur effect to the component. The modifier blurs the content of the component, not the content behind it.
 
-| Parameter | Type     | Description        |
-| --------- | -------- | ------------------ |
-| `radius`  | `number` | Blur radius in dp. |
+| Parameter       | Type                         | Description                                                                                                                              |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `radius`        | `number \| BlurRadiusSpec`   | Blur radius in dp, or a `BlurRadiusSpec` that changes the radius across the component.                                                   |
+| `edgeTreatment` | `'rectangle' \| 'unbounded'` | Optional. `'rectangle'` clips the blur to the component bounds. `'unbounded'` lets the blur extend past them. Defaults to `'rectangle'`. |
+| `alpha`         | `number`                     | Optional. Opacity of the blurred content (0.0–1.0). Applies only when `radius` is a `BlurRadiusSpec`. Defaults to `1`.                   |
 
 ```tsx
 import { blur } from '@expo/ui/jetpack-compose/modifiers';
 
 <Button modifiers={[blur(4)]}>Blurred button</Button>;
+```
+
+> **info** A number radius or `BlurRadiusSpec.uniform` requires Android 12 (API level 31) or later. A gradient blur requires Android 13 (API level 33) or later. On earlier versions, the content does not blur.
+
+#### Progressive blur
+
+Use the `BlurRadiusSpec` factories to make a blur that changes across the component. Each gradient takes a start and an end radius, or 2 to 16 stops. All lengths are in dp. `blur` throws an error for fewer than 2 or more than 16 stops, or a negative radius. Compose caps a gradient radius at 150 pixels.
+
+| Factory                                                                                                                | Description                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BlurRadiusSpec.uniform(radius)`                                                                                       | The same radius across the component.                                                                                                                                                                               |
+| `BlurRadiusSpec.verticalGradient(startRadius, endRadius)` or `(stops)`                                                 | From the top to the bottom.                                                                                                                                                                                         |
+| `BlurRadiusSpec.horizontalGradient(startRadius, endRadius)` or `(stops)`                                               | From the left to the right.                                                                                                                                                                                         |
+| `BlurRadiusSpec.linearGradient(start, end, startRadius, endRadius)` or `(start, end, stops)`                           | Along the line from `start` to `end`. `start` and `end` are `{ x, y }` positions in dp from the top-left corner of the component.                                                                                   |
+| `BlurRadiusSpec.radialGradient(startRadius, endRadius, center?, fallOffRadius?)` or `(stops, center?, fallOffRadius?)` | From `center` outward. `fallOffRadius` is the distance from `center` where the blur reaches the end radius. `center` defaults to the center of the component. `fallOffRadius` defaults to half of its smaller side. |
+
+A stop is `{ fraction, radius }`, where `fraction` is a position from 0 to 1.
+
+```tsx
+import {
+  blur,
+  BlurRadiusSpec,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+<Column
+  modifiers={[
+    blur(
+      BlurRadiusSpec.verticalGradient([
+        { fraction: 0, radius: 16 },
+        { fraction: 0.5, radius: 0 },
+      ])
+    ),
+  ]}>
+  {/* ... */}
+</Column>;
 ```
 
 ### `cornerRadius(radius)`

@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react-native';
-import { Platform, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { getRoutes } from '../getRoutes';
 import { useLocalSearchParams } from '../hooks';
@@ -28,7 +28,7 @@ it(`should only load android and native routes`, () => {
         './(app)/page4.ts': () => null,
         './(app)/page4.ios.ts': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [
@@ -89,7 +89,7 @@ it(`should work with layout routes`, () => {
         './(app)/_layout.tsx': () => null,
         './(app)/_layout.android.tsx': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [

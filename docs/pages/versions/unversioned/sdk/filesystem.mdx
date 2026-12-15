@@ -402,23 +402,6 @@ handle.close();
 
 </Collapsible>
 
-<Collapsible summary="Using legacy FileSystem API">
-
-```ts example.ts
-import * as FileSystem from 'expo-file-system/legacy';
-import { File, Paths } from 'expo-file-system';
-
-try {
-  const file = new File(Paths.cache, 'example.txt');
-  const content = await FileSystem.readAsStringAsync(file.uri);
-  console.log(content);
-} catch (error) {
-  console.error(error);
-}
-```
-
-</Collapsible>
-
 <Collapsible summary="Listing directory contents recursively">
 
 ```ts example.ts

@@ -2,6 +2,7 @@
 title: Analyze Expo Observe data with AI
 sidebar_title: AI agents
 description: Let an AI agent query and interpret Expo Observe metrics, events, errors, and sessions through the Expo MCP Server or the EAS CLI.
+hasVideoLink: true
 ---
 
 import { ActivityIcon } from '@expo/styleguide-icons/outline/ActivityIcon';
@@ -11,8 +12,17 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { RelatedSkills } from '~/ui/components/RelatedSkills';
 import { Terminal } from '~/ui/components/Snippet';
 import { Tab, Tabs } from '~/ui/components/Tabs';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 The [Expo Observe dashboard](/eas/observe/dashboard/) and the [`eas observe` commands](/eas/observe/eas-cli/) show the metrics, events, errors, and sessions your app sends. An AI agent can read the same data and do the analysis for you: compare releases, find the slowest sessions, and explain what the slow ones have in common.
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={354}
+  title="The agentic guide to Expo Observe"
+  description="Use the Expo MCP Server or EAS CLI to let an agent compare startup times across devices."
+  className="mb-4"
+/>
 
 There are two ways to give an agent access to your data:
 

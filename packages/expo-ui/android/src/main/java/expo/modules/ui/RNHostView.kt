@@ -82,6 +82,9 @@ internal class RNHostView(context: Context, appContext: AppContext) :
   private val childViewState = mutableStateOf<View?>(null)
   private val wrapperState = mutableStateOf<TouchDispatchingRootViewGroup?>(null)
 
+  internal val hostedChild: View?
+    get() = childViewState.value
+
   /**
    * Whether this view owns its subtree's touches. False everywhere except content presented in its
    * own window, where no React root sits above us to dispatch.

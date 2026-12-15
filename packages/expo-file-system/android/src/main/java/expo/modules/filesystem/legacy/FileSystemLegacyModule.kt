@@ -1121,7 +1121,8 @@ open class FileSystemLegacyModule : Module() {
       if (append) {
         "wa"
       } else {
-        "w"
+        // "w" alone does not truncate since Android 10, so a shorter write would keep the old tail.
+        "wt"
       }
     )!!
     else -> throw IOException("Unsupported scheme for location '$uri'.")

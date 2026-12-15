@@ -204,13 +204,14 @@ export function useHeaderConfigProps({
   const { direction } = useLocale();
   const { colors, fonts, dark } = useTheme();
 
-  const tintColor = headerTintColor ?? (Platform.OS === 'ios' ? colors.primary : colors.text);
+  const tintColor =
+    headerTintColor ?? (process.env.EXPO_OS === 'ios' ? colors.primary : colors.text);
   const headerNativeProps = unstable_nativeProps?.headerConfig;
 
   const platformHeaderTransparent = getPlatformHeaderTransparent(headerTransparentOption);
   // With Liquid Glass, the header uses the system fonts and bar unless the legacy appearance is enabled
   const usesNativeAppearance =
-    Platform.OS === 'ios' && isLiquidGlassAvailable() && !isLegacyHeaderAppearanceEnabled();
+    process.env.EXPO_OS === 'ios' && isLiquidGlassAvailable() && !isLegacyHeaderAppearanceEnabled();
   const usesThemeFonts = !usesNativeAppearance;
 
   const headerBackTitleStyleFlattened =
@@ -241,7 +242,7 @@ export function useHeaderConfigProps({
     (headerBackground != null ||
     headerTransparent ||
     // The title becomes invisible if background color is set with large title on iOS 26
-    (Platform.OS === 'ios' && headerLargeTitleEnabled)
+    (process.env.EXPO_OS === 'ios' && headerLargeTitleEnabled)
       ? 'transparent'
       : colors.card);
 
@@ -323,7 +324,7 @@ export function useHeaderConfigProps({
     typeof isSearchBarAvailableForCurrentPlatform === 'boolean'
       ? isSearchBarAvailableForCurrentPlatform
       : // Fallback for older versions of react-native-screens
-        Platform.OS === 'ios' && SearchBar != null;
+        process.env.EXPO_OS === 'ios' && SearchBar != null;
 
   const hasHeaderSearchBar = supportsHeaderSearchBar && headerSearchBarOptions != null;
 
@@ -334,20 +335,20 @@ export function useHeaderConfigProps({
    */
   const backButtonInCustomView =
     headerBackVisible ||
-    (Platform.OS === 'android' && headerTitleElement != null && headerLeftElement == null);
+    (process.env.EXPO_OS === 'android' && headerTitleElement != null && headerLeftElement == null);
 
   const translucent =
     headerBackground != null ||
     headerTransparent ||
     // When using a SearchBar or large title, the header needs to be translucent for it to work on iOS
     ((hasHeaderSearchBar || headerLargeTitleEnabled) &&
-      Platform.OS === 'ios' &&
+      process.env.EXPO_OS === 'ios' &&
       headerTransparent !== false);
 
   const isBackButtonDisplayModeAvailable =
     // On iOS 14+
-    Platform.OS === 'ios' &&
-    parseInt(Platform.Version, 10) >= 14 &&
+    process.env.EXPO_OS === 'ios' &&
+    parseInt(String(Platform.Version), 10) >= 14 &&
     // Doesn't have custom styling, by default System, see: https://github.com/software-mansion/react-native-screens/pull/2105#discussion_r1565222738
     (backTitleFontFamily == null || backTitleFontFamily === 'System') &&
     backTitleFontSize == null &&
@@ -374,7 +375,7 @@ export function useHeaderConfigProps({
 
   const children = (
     <>
-      {Platform.OS === 'ios' ? (
+      {process.env.EXPO_OS === 'ios' ? (
         <>
           {leftItems ? (
             leftItems.map((item, index) => {
@@ -436,7 +437,7 @@ export function useHeaderConfigProps({
           source={headerBackIcon?.source ?? headerBackImageSource}
         />
       ) : null}
-      {Platform.OS === 'ios' && rightItems ? (
+      {process.env.EXPO_OS === 'ios' && rightItems ? (
         rightItems.map((item, index) => {
           if (item.type === 'custom') {
             return (

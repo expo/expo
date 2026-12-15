@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Deprecated `expo-checkbox` in favor of the `Checkbox` component from `@expo/ui`. ([#50842](https://github.com/expo/expo/pull/50842) by [@hassankhan](https://github.com/hassankhan))
+
 ## 59.0.0
 
 ### Major Changes

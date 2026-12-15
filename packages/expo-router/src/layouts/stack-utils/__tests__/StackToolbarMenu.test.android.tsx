@@ -147,50 +147,33 @@ describe('NativeToolbarMenu', () => {
     });
 
     describe('tint color logic', () => {
-      it('sets source tint to null when imageRenderingMode is original', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} imageRenderingMode="original" />);
+      it.each([
+        { props: { imageRenderingMode: 'original' }, tint: null },
+        { props: { imageRenderingMode: 'original', tintColor: 'red' }, tint: null },
+        { props: { imageRenderingMode: 'template', tintColor: 'red' }, tint: 'red' },
+        { props: { imageRenderingMode: 'template' }, tint: 'dynamic:onSurface' },
+        { props: { tintColor: 'red' }, tint: 'red' },
+        { props: {}, tint: 'dynamic:onSurface' },
+      ] as const)('sets the icon tint to $tint for $props', async ({ props, tint }) => {
+        await render(<NativeToolbarMenu {...defaultProps} {...props} />);
 
         const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBeNull();
+        expect(icon.props.tint).toBe(tint);
       });
 
-      it('sets source tint to null when imageRenderingMode is original even with tintColor prop', async () => {
-        await render(
-          <NativeToolbarMenu {...defaultProps} imageRenderingMode="original" tintColor="red" />
-        );
+      it('lets a disabled trigger icon inherit the button color', async () => {
+        await render(<NativeToolbarMenu {...defaultProps} disabled tintColor="red" />);
 
         const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBeNull();
+        expect(icon.props.tint).toBeUndefined();
       });
 
-      it('uses provided tintColor when imageRenderingMode is template', async () => {
-        await render(
-          <NativeToolbarMenu {...defaultProps} imageRenderingMode="template" tintColor="red" />
-        );
+      it('passes disabledTintColor as the disabled content color of the IconButton', async () => {
+        await render(<NativeToolbarMenu {...defaultProps} disabled disabledTintColor="gray" />);
 
-        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBe('red');
-      });
-
-      it('falls back to dynamic onSurface when imageRenderingMode is template and no tintColor', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} imageRenderingMode="template" />);
-
-        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBe('dynamic:onSurface');
-      });
-
-      it('uses provided tintColor when imageRenderingMode is undefined', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} tintColor="red" />);
-
-        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBe('red');
-      });
-
-      it('falls back to dynamic onSurface when both imageRenderingMode and tintColor are undefined', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} />);
-
-        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.tint).toBe('dynamic:onSurface');
+        expect(screen.getByTestId('IconButton').props.colors).toEqual({
+          disabledContentColor: 'gray',
+        });
       });
     });
 
@@ -642,6 +625,30 @@ describe('NativeToolbarMenu', () => {
       });
 
       expect(screen.getAllByTestId('DropdownMenuPopup')[1]!.props.expanded).toBe(true);
+    });
+
+    it('lets disabled submenu icons inherit the item color', async () => {
+      await renderNested({ disabled: true, source: { uri: 'nested-icon' }, tintColor: 'red' });
+
+      const leadingIcon = within(screen.getByTestId('DropdownMenuItem.LeadingIcon')).getByTestId(
+        'Icon'
+      );
+      const arrowIcon = within(screen.getByTestId('DropdownMenuItem.TrailingIcon')).getByTestId(
+        'Icon'
+      );
+      expect(leadingIcon.props.tint).toBeUndefined();
+      expect(arrowIcon.props.tint).toBeUndefined();
+    });
+
+    it('passes disabledTintColor as the disabled text and icon colors of the submenu item', async () => {
+      await renderNested({ disabled: true, disabledTintColor: 'gray' });
+
+      const nestedTrigger = screen.getAllByTestId('DropdownMenuItem')[0]!;
+      expect(nestedTrigger.props.elementColors).toMatchObject({
+        disabledTextColor: 'gray',
+        disabledLeadingIconColor: 'gray',
+        disabledTrailingIconColor: 'gray',
+      });
     });
 
     it('shows leading icon when source provided', async () => {

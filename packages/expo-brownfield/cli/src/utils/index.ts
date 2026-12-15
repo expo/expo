@@ -6,4 +6,5 @@ export * from './ios';
 export * from './prebuild';
 export * from './precompiled';
 export * from './spinner';
+export * from './swiftpm';
 export type * from './types';

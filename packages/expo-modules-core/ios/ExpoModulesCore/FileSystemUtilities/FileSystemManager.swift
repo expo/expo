@@ -16,21 +16,37 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
   @objc
   public let applicationSupportDirectory: String
 
+  @objc
+  public let temporaryDirectory: String
+
   var appGroupSharedDirectories: [String]?
 
   var isScoped: Bool = false
 
   @objc
-  public init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String) {
+  public init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String, temporaryDirectory: String) {
     self.documentDirectory = documentDirectory
     self.cachesDirectory = cachesDirectory
     self.applicationSupportDirectory = applicationSupportDirectory
+    self.temporaryDirectory = temporaryDirectory
     self.isScoped = true
 
     super.init()
     ensureDirExists(withPath: self.cachesDirectory)
     ensureDirExists(withPath: self.documentDirectory)
     ensureDirExists(withPath: self.applicationSupportDirectory)
+    ensureDirExists(withPath: temporaryDirectory)
+  }
+
+  @available(*, deprecated, message: "Use init(documentDirectory:cachesDirectory:applicationSupportDirectory:temporaryDirectory:) instead.")
+  @objc
+  public convenience init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String) {
+    self.init(
+      documentDirectory: documentDirectory,
+      cachesDirectory: cachesDirectory,
+      applicationSupportDirectory: applicationSupportDirectory,
+      temporaryDirectory: FileManager.default.temporaryDirectory.path
+    )
   }
 
   required public override init() {
@@ -43,11 +59,27 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
     let applicationSupportDirectoryPaths =
     NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true)
     self.applicationSupportDirectory = applicationSupportDirectoryPaths[0]
+    self.temporaryDirectory = FileManager.default.temporaryDirectory.path
 
     super.init()
     ensureDirExists(withPath: self.cachesDirectory)
     ensureDirExists(withPath: self.documentDirectory)
     ensureDirExists(withPath: self.applicationSupportDirectory)
+  }
+
+  public convenience init(config: AppContextConfig) {
+    if config.scoped, let documentDirectory = config.documentDirectory, let cacheDirectory = config.cacheDirectory,
+      let applicationSupportDirectory = config.applicationSupportDirectory {
+      self.init(
+        documentDirectory: documentDirectory.path,
+        cachesDirectory: cacheDirectory.path,
+        applicationSupportDirectory: applicationSupportDirectory.path,
+        temporaryDirectory: config.temporaryDirectory.path
+      )
+    } else {
+      self.init()
+    }
+    maybeInitAppGroupSharedDirectories(config.appGroupSharedDirectories)
   }
 
   public convenience init(appGroupSharedDirectories directories: [URL]) {
@@ -96,31 +128,53 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
     guard let url = convertToUrl(string: path) else {
       return []
     }
-    let permissionsForInternalDirectories = getInternalPathPermissions(url)
-    if !permissionsForInternalDirectories.isEmpty {
-      return permissionsForInternalDirectories
+    switch localPathAccess(url) {
+    case .readWrite:
+      return [.read, .write]
+    case .read:
+      return .read
+    case .denied:
+      return []
+    case .system:
+      return systemPathPermissions(url)
     }
-    return getExternalPathPermissions(url)
   }
 
   @objc
   public func getInternalPathPermissions(_ url: URL) -> EXFileSystemPermissionFlags {
-    let appGroupSharedDirectories: [String] = self.appGroupSharedDirectories ?? []
-    let scopedDirs: [String] = [cachesDirectory, documentDirectory, applicationSupportDirectory] + appGroupSharedDirectories
-    let standardizedPath = url.standardized.path
-    for scopedDirectory in scopedDirs {
-      if standardizedPath.hasPrefix(scopedDirectory + "/") || standardizedPath == scopedDirectory {
-        return [.read, .write]
-      }
+    switch localPathAccess(url) {
+    case .readWrite:
+      return [.read, .write]
+    case .read:
+      return .read
+    case .denied, .system:
+      return []
     }
-    return []
   }
 
   @objc
   public func getExternalPathPermissions(_ url: URL) -> EXFileSystemPermissionFlags {
-    if self.isScoped && url.path.contains("ExponentExperienceData") {
+    switch localPathAccess(url) {
+    case .denied:
       return []
+    case .read:
+      return systemPathPermissions(url).intersection(.read)
+    case .readWrite, .system:
+      return systemPathPermissions(url)
     }
+  }
+
+  private func localPathAccess(_ url: URL) -> FileSystemUtilities.LocalPathAccess {
+    let temporaryDirectories = isScoped ? [temporaryDirectory] : []
+    let directories = [cachesDirectory, documentDirectory, applicationSupportDirectory] + temporaryDirectories + (appGroupSharedDirectories ?? [])
+    return FileSystemUtilities.localPathAccess(
+      url,
+      internalDirectories: directories.map { URL(fileURLWithPath: $0, isDirectory: true) },
+      scoped: isScoped
+    )
+  }
+
+  private func systemPathPermissions(_ url: URL) -> EXFileSystemPermissionFlags {
     var filePermissions: EXFileSystemPermissionFlags = []
     if FileManager.default.isReadableFile(atPath: url.path) {
       filePermissions.insert(.read)

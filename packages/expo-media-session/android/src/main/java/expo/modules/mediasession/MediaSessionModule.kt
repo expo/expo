@@ -15,15 +15,15 @@ private const val ROUTE_CHANGE = "routeChange"
 private const val ACTIVATION_ERROR = "activationError"
 private const val NOW_PLAYING_OWNER_CHANGE = "nowPlayingOwnerChange"
 
-@ExpoModule("ExpoMediaSession", classes = [JSNowPlayingOwner::class])
+@ExpoModule("ExpoMediaSession", classes = [JSNowPlayingOwner::class, JSSessionUse::class])
 class MediaSessionModule : Module() {
   private val listeningLock = Any()
   private val listening = mutableSetOf<String>()
   private var registration: ObserverRegistration? = null
   private val holds = mutableMapOf<String, SessionHold>()
 
-  private val manager: MediaSessionManager
-    get() = MediaSessionManager.get(androidContext)
+  private val manager: DefaultMediaSessionManager
+    get() = DefaultMediaSessionManager.get(androidContext)
 
   @Event(name = INTERRUPTION)
   private val onInterruption = event<InterruptionEvent>(
@@ -94,6 +94,10 @@ class MediaSessionModule : Module() {
   }
 
   @JS
+  private fun createSessionUse(client: String, requirements: SessionRequirementsRecord): JSSessionUse =
+    JSSessionUse(manager, client, requirements.toRequirements())
+
+  @JS
   private fun getNowPlayingOwner(): JSNowPlayingOwner? = manager.nowPlayingOwner as? JSNowPlayingOwner
 
   @JS
@@ -124,7 +128,7 @@ class MediaSessionModule : Module() {
     synchronized(listeningLock) {
       listening.add(event)
       if (registration == null) {
-        registration = MediaSessionManager.get(context).addObserver(forwarder)
+        registration = DefaultMediaSessionManager.get(context).addObserver(forwarder)
       }
     }
   }

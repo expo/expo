@@ -541,31 +541,6 @@ it(`handles query params`, () => {
   });
 });
 
-it(`handles query params`, () => {
-  expect(
-    getStateFromPath('/?test=true&hello=world&array=1&array=2', getMockConfig(['index.tsx']))
-  ).toEqual({
-    routes: [
-      {
-        name: '__root',
-        state: {
-          routes: [
-            {
-              name: 'index',
-              params: {
-                array: ['1', '2'],
-                hello: 'world',
-                test: 'true',
-              },
-              path: '/?test=true&hello=world&array=1&array=2',
-            },
-          ],
-        },
-      },
-    ],
-  });
-});
-
 it(`matches routes with multiple spaces in path`, () => {
   expect(
     getStateFromPath('/hello%20beautiful%20world', {

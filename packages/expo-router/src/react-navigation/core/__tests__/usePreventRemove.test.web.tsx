@@ -2,7 +2,6 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createContext, use, useState } from 'react';
-import { Platform } from 'react-native';
 
 import { ExpoRoot } from '../../../ExpoRoot';
 import { router, useNavigation, usePreventRemove } from '../../../exports';
@@ -42,7 +41,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const testUnload = Platform.OS === 'web' && !process.env.EXPO_SERVER ? it : it.skip;
+const testUnload = process.env.EXPO_OS === 'web' && !process.env.EXPO_SERVER ? it : it.skip;
 
 it('releases a nested guard before a synchronous parent Back in the same click', async () => {
   const onBlocked = jest.fn();

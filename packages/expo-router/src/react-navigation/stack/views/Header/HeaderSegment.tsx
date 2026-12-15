@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { type LayoutChangeEvent, Platform, StyleSheet, type ViewStyle } from 'react-native';
+import { type LayoutChangeEvent, StyleSheet, type ViewStyle } from 'react-native';
 
 import { useWarnOnce } from '../../../../useDeprecated';
 import {
@@ -73,7 +73,7 @@ export function HeaderSegment(props: Props) {
     headerRight: right,
     headerBackImage,
     headerBackTitle,
-    headerBackButtonDisplayMode = Platform.OS === 'ios' ? 'default' : 'minimal',
+    headerBackButtonDisplayMode = process.env.EXPO_OS === 'ios' ? 'default' : 'minimal',
     headerBackTruncatedTitle,
     headerBackAccessibilityLabel,
     headerBackTestID,
@@ -92,7 +92,7 @@ export function HeaderSegment(props: Props) {
   // `forUIKit` slides the back label behind the back icon, so it is masked.
   useWarnOnce(
     'The back button label in `expo-router/js-stack` is not masked during the `forUIKit` header animation because `@react-native-masked-view/masked-view` is not installed or not linked in the native app. Run `npx expo install @react-native-masked-view/masked-view`, then rebuild the native app.',
-    Platform.OS === 'ios' &&
+    process.env.EXPO_OS === 'ios' &&
       !isMaskedViewAvailable &&
       styleInterpolator === forUIKit &&
       onGoBack != null &&

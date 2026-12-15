@@ -1,4 +1,3 @@
-import { Platform } from 'expo';
 import * as Linking from 'expo-linking';
 
 import type { RouteNode } from './Route';
@@ -134,7 +133,7 @@ export function getLinkingConfig(
       // Expo Router calls `getInitialURL` twice, which may confuse the user if they provide a custom `getInitialURL`.
       // Therefore we memoize the result.
       if (!hasCachedInitialUrl) {
-        if (Platform.OS === 'web') {
+        if (process.env.EXPO_OS === 'web') {
           initialUrl = serverUrl ?? getInitialURL();
         } else {
           initialUrl = serverUrl ?? getInitialURL();

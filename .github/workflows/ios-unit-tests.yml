@@ -8,6 +8,8 @@ on:
       - .github/workflows/ios-unit-tests.yml
       - packages/**/ios/**
       - packages/**/apple/**
+      # Pins `expo-modules-macros`, whose version decides the code that the macros generate.
+      - packages/expo-modules-core/package.json
       - apps/bare-expo/ios/**
       - tools/src/commands/IosNativeUnitTests.ts
       - tools/src/commands/NativeUnitTests.ts

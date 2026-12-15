@@ -197,6 +197,28 @@ describe('router performance marks', () => {
     expect(entries).toHaveLength(1);
   });
 
+  it('marks page-removed on unmount with the latest params', async () => {
+    await renderRouter({
+      _layout: () => <Stack />,
+      index: () => <Text>Home</Text>,
+      details: () => <Text>Details</Text>,
+    });
+    unstable_performance.clearMarks();
+
+    await act(() => router.push('/details?tab=overview'));
+    await act(() => router.setParams({ tab: 'activity' }));
+
+    expect(screen).toHavePathnameWithParams('/details?tab=activity');
+    expect(unstable_performance.getEntriesByName('expo-router:page-removed')).toEqual([]);
+
+    await act(() => router.back());
+
+    expect(screen).toHavePathname('/');
+    expect(unstable_performance.getEntriesByName('expo-router:page-removed')).toMatchObject([
+      { detail: { pathname: '/details', params: { tab: 'activity' } } },
+    ]);
+  });
+
   it('marks page-focused again when the screen is re-focused after a push/pop', async () => {
     const entries = observePageFocused();
     const preloaded: string[] = [];

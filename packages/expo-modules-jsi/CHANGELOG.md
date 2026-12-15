@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix a crash that can occur when an async function throws an error on another thread and the runtime is destroyed soon after the promise is rejected. ([#55384](https://github.com/expo/expo/pull/55384) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.0
 
 ### Major Changes

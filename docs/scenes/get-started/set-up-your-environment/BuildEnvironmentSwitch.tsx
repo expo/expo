@@ -1,8 +1,8 @@
+import { Switch } from '@expo/styleguide';
 import { useRouter } from 'next/router';
 import React, { useState } from 'react';
 
 import { useIsHydrated } from '~/common/useIsHydrated';
-import { Switch } from '~/ui/components/Switch';
 import { CALLOUT, HEADLINE } from '~/ui/components/Text';
 
 export function BuildEnvironmentSwitch() {
@@ -40,7 +40,11 @@ export function BuildEnvironmentSwitch() {
   return (
     <div className="flex items-start gap-3 rounded-3xl border border-default bg-subtle px-4 py-3">
       <div className="mt-1">
-        <Switch onChange={onSwitchChange} value={!isLocalBuild} />{' '}
+        <Switch
+          aria-label="Build with Expo Services"
+          onChange={onSwitchChange}
+          value={!isLocalBuild}
+        />{' '}
       </div>
       <div>
         <HEADLINE>Build with Expo Services</HEADLINE>

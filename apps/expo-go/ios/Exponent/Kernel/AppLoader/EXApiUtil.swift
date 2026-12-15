@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-import EXManifests
+public import EXManifests
 
 @objc(EXApiUtil)
 @objcMembers

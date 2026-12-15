@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 import { _emitGlobalEvent } from 'expo/dom/global';
 import { useEffect, useState } from 'react';
-import { Button, Platform, Text } from 'react-native';
+import { Button, Text } from 'react-native';
 
 import { ExpoRoot } from '../ExpoRoot';
 import { useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from '../hooks';
@@ -1021,7 +1021,7 @@ it('prefetching an external href leaves the app in the foreground', async () => 
 });
 
 // TODO: `router.prefetch` from a preloaded screen warns and does nothing. Change this test to expect the warning.
-(Platform.OS === 'android' ? it.skip : it)(
+(process.env.EXPO_OS === 'android' ? it.skip : it)(
   'defers a hook prefetch from a prepared screen until that screen opens',
   async () => {
     await renderRouter({

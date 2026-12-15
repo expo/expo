@@ -28,7 +28,9 @@ export default function Home() {
 }
 ```
 
-Expo Router apps default to stack navigation, where navigating to a new route pushes a screen onto a stack, and backing out of that route pops it off the stack. Usually, you would want to use the `router.navigate` function. This will either push a new page onto the stack or unwind to an existing route on the stack. However, you can also call `router.push` to explicitly push a new page onto the stack, `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
+Expo Router apps default to stack navigation, where navigating to a new route pushes a screen onto a stack, and backing out of that route pops it off the stack. Usually, you would want to use the `router.navigate` function. In a stack, it pushes a new page onto the stack. If the target is the current page, it updates the current page instead. It does not go back to a page that is lower in the stack. To go back to an earlier page, use [`router.dismissTo`](#go-back-to-an-earlier-page).
+
+You can also call `router.push` to push a new page even when the target is the current page. Use `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
 
 With Expo Router, you refer to pages by their URL, or their position relative to the **src/app** directory. Check out the following file structure and how you would navigate to each page:
 
@@ -103,6 +105,43 @@ export default function Page() {
   href="/router/reference/link-preview/"
   Icon={RouterLogo}
 />
+
+## Go back to an earlier page
+
+By default, `router.navigate` and `Link` do not go back to a page that is lower in the stack. They push a new page instead. To go back to an earlier page and remove the pages above it, use `router.dismissTo` or the `dismissTo` prop on `Link`.
+
+Consider an app with three pages in one stack:
+
+<FileTree
+  files={[
+    ['src/app/_layout.tsx', 'Stack layout'],
+    ['src/app/index.tsx', 'Home'],
+    ['src/app/about.tsx', 'About'],
+    ['src/app/profile.tsx', 'Profile'],
+  ]}
+/>
+
+Start on Home (`/`), then navigate to About (`/about`) and Profile (`/profile`). From Profile, use `dismissTo` to go back to Home and remove About and Profile from the stack:
+
+```tsx src/app/profile.tsx
+import { Button, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+
+export default function Profile() {
+  const router = useRouter();
+
+  return (
+    <View>
+      <Button title="Back to Home" onPress={() => router.dismissTo('/')} />
+      <Link dismissTo href="/">
+        Back to Home
+      </Link>
+    </View>
+  );
+}
+```
+
+If the target is missing from the stack, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
 
 ## Relative routes
 
@@ -272,8 +311,9 @@ Calls to `useRouter().prefetch()` from a preloaded screen are ignored until the 
 When a screen is preloaded in a stack navigator, it will have a few more limitations:
 
 - It cannot use the imperative `router` API.
-- It cannot update options with `useNavigation().setOptions()`
 - It cannot listen to events from the navigator (for example focus, tabPress, and so on).
+
+You can call `useNavigation().setOptions()` from a preloaded screen. Options you set for that screen during preload, such as its header title, still apply when the screen opens.
 
 The navigation object will be updated once you navigate to the screen. So if you have an event listener in a useEffect hook, and have a dependency on navigation, it will add any listeners when the screen is navigated to:
 
@@ -289,16 +329,6 @@ useEffect(() => {
     unsubscribe();
   };
 }, [navigation]);
-```
-
-Similarly, for dispatching actions or updating options, you can check if the screen is focused before doing so:
-
-```tsx
-const navigation = useNavigation();
-
-if (navigation.isFocused()) {
-  navigation.setOptions({ title: 'Updated title' });
-}
 ```
 
 ## Deep links

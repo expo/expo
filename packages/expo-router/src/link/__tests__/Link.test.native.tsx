@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 import React, { createRef, useEffect, useState } from 'react';
-import { Button, Platform, Pressable, Text, type TextProps } from 'react-native';
+import { Button, Pressable, Text, type TextProps } from 'react-native';
 
 import { RoutingQueueProvider } from '../../global-state/routingQueueContext';
 import { Link, Stack, router, useIsFocused, useLocalSearchParams, useRouter } from '../../index';
@@ -917,7 +917,7 @@ it('passes a native asChild Link ref to its child host', async () => {
 });
 
 // TODO: On iOS, check `href` before `ZoomTransitionSourceContextProvider` reads `href.pathname`.
-(Platform.OS === 'ios' ? it.skip : it)('requires an href', async () => {
+(process.env.EXPO_OS === 'ios' ? it.skip : it)('requires an href', async () => {
   await expect(
     render(
       // @ts-expect-error This verifies the runtime diagnostic for an untyped caller.

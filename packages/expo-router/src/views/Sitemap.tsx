@@ -37,7 +37,7 @@ export function getNavOptions(): NativeStackNavigationOptions {
       borderBottomColor: '#323232',
     },
     header: () => {
-      const WrapperElement = Platform.OS === 'android' ? SafeAreaView : View;
+      const WrapperElement = process.env.EXPO_OS === 'android' ? SafeAreaView : View;
       return (
         <WrapperElement style={styles.header}>
           <View style={styles.headerContent}>
@@ -70,7 +70,7 @@ function SitemapInner() {
     () => sitemap?.children.filter(({ isInternal }) => !isInternal) ?? [],
     [sitemap]
   );
-  const Wrapper = Platform.OS === 'android' ? SafeAreaView : View;
+  const Wrapper = process.env.EXPO_OS === 'android' ? SafeAreaView : View;
   return (
     <Wrapper style={styles.container} testID="expo-router-sitemap">
       <ScrollView

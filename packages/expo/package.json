@@ -1,6 +1,6 @@
 {
   "name": "expo",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "The Expo SDK",
   "keywords": [
     "expo"
@@ -258,7 +258,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.89.0",
-    "react-native-web": "0.22.0-rc.1",
+    "react-native-web": "0.22.0",
     "rimraf": "^6.1.2",
     "web-streams-polyfill": "^3.3.2"
   },

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+- Fix closing a database with many unfinalized statements taking quadratic time when `finalizeUnusedStatementsBeforeClosing` is on. With 20 000 statements, `closeSync()` took about 2 s and could block the main thread on app reload. ([#53179](https://github.com/expo/expo/pull/53179) by [@LizunovSergey](https://github.com/LizunovSergey))
+
 ## 59.0.0
 
 ### Major Changes

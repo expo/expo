@@ -629,6 +629,7 @@ it('keeps options set by a preloaded screen after it becomes active', async () =
         screenOptions={{
           header: ({ options }) => <Text testID="stack-title">{options.title}</Text>,
         }}>
+        <Stack.Screen name="index" options={{ title: 'Home title' }} />
         <Stack.Screen name="detail" options={{ title: 'Detail title' }} />
       </Stack>
     ),
@@ -656,6 +657,8 @@ it('keeps options set by a preloaded screen after it becomes active', async () =
   expect(preloadedNavigation).toBeDefined();
 
   await act(() => preloadedNavigation?.setOptions({ title: 'Preloaded title' }));
+  expect(screen.getByTestId('stack-title')).toHaveTextContent(/^Home title$/);
+
   await act(() => router.push('/detail'));
 
   expect(screen.getByTestId('stack-title')).toHaveTextContent(/^Preloaded title$/);

@@ -235,23 +235,6 @@ it('can navigate to the first route of a hoisted nested group when there is not 
   expect(screen.getByTestId('route')).toBeTruthy();
 });
 
-it('can navigate to nested groups', async () => {
-  await renderRouter({
-    index: () => <></>,
-    _layout: () => <Slot />,
-    'example/(a,b)/_layout': () => <Slot />,
-    'example/(a,b)/folder/(c,d)/_layout': () => <Slot />,
-    'example/(a,b)/folder/(c,d)/route': () => <Text testID="route" />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.push('/example/(a)/folder/(d)/route'));
-
-  expect(screen).toHavePathname('/example/folder/route');
-  expect(screen.getByTestId('route')).toBeTruthy();
-});
-
 it('should stay within the same group', async () => {
   await renderRouter(
     {

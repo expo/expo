@@ -2,6 +2,7 @@
 title: Codex and Expo
 sidebar_title: Codex
 description: Use Codex to build, upgrade, debug, and deploy your Expo and React Native projects.
+hasVideoLink: true
 ---
 
 import { Button } from '@expo/styleguide';
@@ -11,6 +12,7 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { OpenAILogoIcon } from '~/ui/components/CustomIcons/AIProviderIcons';
 import { Step } from '~/ui/components/Step';
 import { Terminal } from '~/ui/components/Snippet';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 Codex is OpenAI's terminal-based AI coding agent. It can read and write files across your project, run terminal commands, and browse the web. Expo projects created with `create-expo-app` are scaffolded with an **AGENTS.md** file that Codex reads directly. It can also check Expo Services and Expo CLI logs, fetch documentation from the Expo Model Context Protocol (MCP) Server, use Expo Skills for best practices, manage your Expo Services deployment workflow, and more.
 
@@ -115,6 +117,13 @@ ChatGPT and Codex use the same plugin directory, so the official Expo plugin is 
 </Button>
 
 Install the plugin. Under **Apps** on the plugin page, select **Connect** next to **Expo2**, then sign in to your Expo account. After that, start a new chat and describe your Expo task. Codex uses the same Expo2 app from ChatGPT.
+
+<VideoBoxLink
+  videoId="Hd5Cl1qTGbA"
+  time={189}
+  title="You don't need a laptop to ship anymore"
+  description="Install the Expo plugin in ChatGPT and connect a GitHub repository to your Expo project."
+/>
 
 ## Example prompts
 

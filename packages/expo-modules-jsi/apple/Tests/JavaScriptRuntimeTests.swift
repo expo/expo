@@ -1278,6 +1278,56 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test(.timeLimit(.minutes(1)))
+  func `async function suspending off-thread releases the thrown error on the JavaScript thread`() async throws {
+    // An error can hold JSI values. The thread that threw it must not release it after the JavaScript thread
+    // rejected the promise, because the runtime can be gone by then.
+    final class ReleaseThreadError: Error, @unchecked Sendable {
+      private let jsThread: Thread
+      private let isThrownOnJSThread: Bool
+      private let onDeinit: @Sendable (_ isThrownOnJSThread: Bool, _ isReleasedOnJSThread: Bool) -> Void
+
+      init(jsThread: Thread, onDeinit: @escaping @Sendable (Bool, Bool) -> Void) {
+        self.jsThread = jsThread
+        self.isThrownOnJSThread = Thread.current === jsThread
+        self.onDeinit = onDeinit
+      }
+
+      deinit {
+        onDeinit(isThrownOnJSThread, Thread.current === jsThread)
+      }
+    }
+
+    // The settle task runs before the thread that rejects the promise continues.
+    let testRuntime = await ReleasableTestRuntime(dispatch: scheduleOnTestRuntimeAndWait)
+    let jsThread = await testRuntime.scheduler.run {
+      UncheckedSendable(value: Thread.current)
+    }
+    let released = AsyncStream<(isThrownOnJSThread: Bool, isReleasedOnJSThread: Bool)>.makeStream()
+
+    try await testRuntime.scheduler.runIsolated {
+      let runtime = try #require(testRuntime.runtime)
+      let fn = runtime.createAsyncFunction("rejectOffThread") { _, _, _ in
+        return { _ in
+          try await Task.sleep(nanoseconds: 1_000_000)
+          throw ReleaseThreadError(jsThread: jsThread.value) { isThrownOnJSThread, isReleasedOnJSThread in
+            released.continuation.yield((isThrownOnJSThread, isReleasedOnJSThread))
+            released.continuation.finish()
+          }
+        }
+      }
+      _ = try fn.call()
+    }
+
+    var release: (isThrownOnJSThread: Bool, isReleasedOnJSThread: Bool)?
+    for await value in released.stream {
+      release = value
+    }
+    #expect(release?.isThrownOnJSThread == false)
+    #expect(release?.isReleasedOnJSThread == true)
+    await testRuntime.tearDown()
+  }
+
+  @Test(.timeLimit(.minutes(1)))
   func `async function off-thread pending JS value and error are released on teardown`() async throws {
     final class DeinitSignal: Sendable {
       private let onDeinit: @Sendable () -> Void

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { ExpoRoot } from '../../ExpoRoot';
 import { useLocalSearchParams } from '../../hooks';
+import { Link } from '../../link/Link';
 import { getMockContext } from '../../testing-library/mock-config';
 import { Tabs } from '../Tabs';
 
@@ -73,6 +74,28 @@ it('renders and follows default and overridden tab anchors', async () => {
 
   await act(() => fireEvent.click(second));
   expect(screen.getByText('Nested second screen')).toBeVisible();
+});
+
+it('opens a tab with href null without adding an anchor to the tab bar', async () => {
+  const context = getMockContext({
+    _layout: () => (
+      <Tabs screenOptions={{ headerShown: false }}>
+        <Tabs.Screen name="index" options={{ tabBarAccessibilityLabel: 'Home' }} />
+        <Tabs.Screen name="hidden" options={{ href: null, tabBarAccessibilityLabel: 'Hidden' }} />
+      </Tabs>
+    ),
+    index: () => <Link href="/hidden">Open hidden screen</Link>,
+    hidden: () => <div>Hidden screen</div>,
+  });
+  render(<ExpoRoot context={context} location="/" />);
+
+  await act(() => fireEvent.click(screen.getByText('Open hidden screen')));
+
+  expect(screen.getByText('Hidden screen')).toBeVisible();
+  expect(window.location.pathname).toBe('/hidden');
+  const tabList = within(screen.getByRole('tablist'));
+  expect(tabList.getByRole('tab', { name: 'Home' })).toBeVisible();
+  expect(tabList.queryByRole('tab', { name: 'Hidden' })).toBeNull();
 });
 
 it('passes the resolved href to custom tab buttons', () => {

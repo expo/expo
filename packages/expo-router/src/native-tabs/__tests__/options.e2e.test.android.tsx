@@ -252,12 +252,37 @@ describe('Icons', () => {
     expect(consoleWarnMock).not.toHaveBeenCalled();
   });
 
+  it.each(['star', { default: 'star', selected: 'star.fill' }] as const)(
+    'uses the drawable for both Android icon states when sf is %p',
+    async (sf) => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon sf={sf} drawable="stairs" />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].android).toMatchObject({
+        icon: { type: 'drawableResource', name: 'stairs' },
+        // selectedIcon mirrors icon while React Native Screens requires this fallback.
+        selectedIcon: { type: 'drawableResource', name: 'stairs' },
+      });
+    }
+  );
+
   it('uses last Icon drawable value when multiple are provided', async () => {
     await renderRouter({
       _layout: () => (
         <NativeTabs>
           <NativeTabs.Trigger name="index">
             <NativeTabs.Trigger.Icon drawable="stairs" />
+            <NativeTabs.Trigger.Icon drawable="second" />
             <NativeTabs.Trigger.Icon drawable="homepod" />
           </NativeTabs.Trigger>
         </NativeTabs>

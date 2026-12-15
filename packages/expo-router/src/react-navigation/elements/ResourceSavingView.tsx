@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Platform, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 
 type Props = {
   visible: boolean;
@@ -10,7 +10,7 @@ type Props = {
 const FAR_FAR_AWAY = 30000; // this should be big enough to move the whole view out of its container
 
 export function ResourceSavingView({ visible, children, style, ...rest }: Props) {
-  if (Platform.OS === 'web') {
+  if (process.env.EXPO_OS === 'web') {
     return (
       <View
         // @ts-expect-error: hidden exists on web, but not in React Native
@@ -39,7 +39,7 @@ export function ResourceSavingView({ visible, children, style, ...rest }: Props)
         removeClippedSubviews={
           // On iOS & macOS, set removeClippedSubviews to true only when not focused
           // This is a workaround for a bug where the clipped view never re-appears
-          Platform.OS === 'ios' || Platform.OS === 'macos' ? !visible : true
+          process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'macos' ? !visible : true
         }
         style={[
           { pointerEvents: visible ? 'auto' : 'none' },

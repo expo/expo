@@ -27,6 +27,7 @@ const TESTS = [
   // 'Audio',
   'FileSystem',
   'Fetch',
+  'Worklets',
 ];
 
 module.exports = { TESTS };
