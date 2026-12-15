@@ -167,6 +167,46 @@ extension ExpoSwiftUI {
       setupHostingViewConstraints()
     }
 
+    #if os(iOS) || os(tvOS)
+    private var lastAccessibilityFrameInWindow: CGRect?
+
+    public override var accessibilityElements: [Any]? {
+      get {
+        refreshAccessibilityFramesIfMoved()
+        return super.accessibilityElements
+      }
+      set {
+        super.accessibilityElements = newValue
+      }
+    }
+
+    public override func accessibilityElementCount() -> Int {
+      refreshAccessibilityFramesIfMoved()
+      return super.accessibilityElementCount()
+    }
+
+    /**
+     SwiftUI keeps the accessibility frames of its elements and does not update them when an ancestor
+     moves with `layer.transform`, which React Native animations set. Only a real geometry change of the
+     hosting view makes SwiftUI update them. A set to the same value does not, so move it by 0.5 pt and back.
+     Both sets happen before the next render, so the offset never shows on screen.
+     */
+    private func refreshAccessibilityFramesIfMoved() {
+      guard window != nil, let view = hostingController.view as UIView? else {
+        lastAccessibilityFrameInWindow = nil
+        return
+      }
+      let frameInWindow = convert(bounds, to: nil)
+      defer { lastAccessibilityFrameInWindow = frameInWindow }
+      guard let lastFrame = lastAccessibilityFrameInWindow, lastFrame != frameInWindow else {
+        return
+      }
+      let transform = view.transform3D
+      view.transform3D = CATransform3DTranslate(transform, 0, 0.5, 0)
+      view.transform3D = transform
+    }
+    #endif
+
     /**
      Fabric calls this function when mounting (attaching) a child component view.
      */
