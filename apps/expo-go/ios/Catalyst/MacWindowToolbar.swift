@@ -361,8 +361,6 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     let item = NSUIViewToolbarItem(itemIdentifier: identifier, uiView: view)
     // With a border, the gap shows as an empty capsule and is wider than its view.
     item.isBordered = false
-    // The menu of the items that the toolbar has no room for gets no entry for the gap.
-    item.itemMenuFormRepresentation = nil
     return item
   }
 
