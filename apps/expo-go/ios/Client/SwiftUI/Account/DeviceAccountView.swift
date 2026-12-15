@@ -35,6 +35,10 @@ struct DeviceAccountView: View {
 #endif
   }
 
+  private var showsNavigationBar: Bool {
+    showsLogin && canClose
+  }
+
   var body: some View {
     NavigationStack {
       ZStack {
@@ -65,7 +69,12 @@ struct DeviceAccountView: View {
       }
       .navigationTitle("Account")
       .navigationBarTitleDisplayMode(.inline)
-      .toolbar(showsLogin && canClose ? .visible : .hidden, for: .navigationBar)
+      .toolbar(showsNavigationBar ? .visible : .hidden, for: .navigationBar)
+#if targetEnvironment(macCatalyst)
+      // Without its bar, the account is right below the title bar of the Mac window, and the system
+      // still draws the effect of a bar over its top.
+      .modifier(TopScrollEdgeEffectHidden(isHidden: !showsNavigationBar))
+#endif
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
           Button(action: close) {

@@ -79,11 +79,13 @@ private struct MacAccountSection: View {
 /// Hides the effect that the system draws at the top of a scroll view under a bar. The preview is
 /// below the title bar, and the system still fades the first lines of a section as if the title bar
 /// covered them.
-private struct TopScrollEdgeEffectHidden: ViewModifier {
+struct TopScrollEdgeEffectHidden: ViewModifier {
+  var isHidden = true
+
   func body(content: Content) -> some View {
 #if compiler(>=6.2)
     if #available(iOS 26.0, *) {
-      content.scrollEdgeEffectHidden(true, for: .top)
+      content.scrollEdgeEffectHidden(isHidden, for: .top)
     } else {
       content
     }
