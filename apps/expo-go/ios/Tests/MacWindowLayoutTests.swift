@@ -387,4 +387,71 @@ final class MacWindowLayoutTests: XCTestCase {
       "Phone · SDK UNVERSIONED"
     )
   }
+
+  // MARK: - Control bar
+
+  func testControlBarIsCentredBelowTheFrameOfTheDevice() {
+    let preview = CGRect(x: 312, y: 67, width: 698, height: 800)
+    let bezelFrame = CGRect(x: 500, y: 100, width: 300, height: 600)
+
+    XCTAssertEqual(
+      MacWindowLayout.controlBarFrame(below: bezelFrame, in: preview),
+      CGRect(
+        x: 650 - MacWindowLayout.controlBarWidth / 2,
+        y: 700 + MacWindowLayout.controlBarSpacing,
+        width: MacWindowLayout.controlBarWidth,
+        height: MacWindowLayout.controlBarHeight
+      )
+    )
+  }
+
+  func testControlBarStaysInsideThePreview() {
+    let preview = CGRect(x: 312, y: 67, width: 698, height: 800)
+    let bezelFrame = CGRect(x: 322, y: 100, width: 60, height: 120)
+
+    XCTAssertEqual(MacWindowLayout.controlBarFrame(below: bezelFrame, in: preview)?.minX, preview.minX)
+  }
+
+  func testControlBarHidesInAPreviewWithoutRoomBelowTheDevice() {
+    let preview = CGRect(x: 312, y: 67, width: 698, height: 800)
+    let bezelFrame = CGRect(x: 500, y: 100, width: 300, height: 740)
+
+    XCTAssertNil(MacWindowLayout.controlBarFrame(below: bezelFrame, in: preview))
+  }
+
+  func testControlBarHidesInAPreviewNarrowerThanTheBar() {
+    let preview = CGRect(x: 312, y: 67, width: MacWindowLayout.controlBarWidth - 1, height: 800)
+    let bezelFrame = CGRect(x: 322, y: 100, width: 60, height: 120)
+
+    XCTAssertNil(MacWindowLayout.controlBarFrame(below: bezelFrame, in: preview))
+  }
+
+  func testRoomOfTheControlBarHoldsItBelowADeviceThatTheWindowHolds() {
+    for scale in [1, 0.5] as [CGFloat] {
+      var previewSize = MacWindowLayout.room(ofDevice: phone, scale: scale)
+      let deviceArea = CGRect(origin: CGPoint(x: 312, y: 67), size: previewSize)
+      previewSize.height += MacWindowLayout.controlBarRoom
+      let preview = CGRect(origin: deviceArea.origin, size: previewSize)
+      let bezel = bezel(of: phone, scale: scale, in: deviceArea)
+
+      let controlBarFrame = MacWindowLayout.controlBarFrame(below: bezel, in: preview)
+
+      XCTAssertNotNil(controlBarFrame, "\(scale)")
+      XCTAssertGreaterThanOrEqual(controlBarFrame?.minY ?? 0, bezel.maxY, "\(scale)")
+      XCTAssertTrue(preview.contains(controlBarFrame ?? .zero), "\(scale)")
+    }
+  }
+
+  func testControlBarIsBelowADeviceWithZoomToFitAndKeepsThePreviewMargin() {
+    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
+    var deviceArea = preview
+    deviceArea.size.height -= MacWindowLayout.controlBarRoom
+    let scale = MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: phone), in: deviceArea)
+    let bezel = bezel(of: phone, scale: scale, in: deviceArea)
+
+    let controlBarFrame = MacWindowLayout.controlBarFrame(below: bezel, in: preview)
+
+    XCTAssertEqual(controlBarFrame?.minY ?? 0, bezel.maxY + MacWindowLayout.controlBarSpacing, accuracy: 0.001)
+    XCTAssertEqual(preview.maxY - (controlBarFrame?.maxY ?? 0), MacWindowLayout.previewMargin, accuracy: 1)
+  }
 }

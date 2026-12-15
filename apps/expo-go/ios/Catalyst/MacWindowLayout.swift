@@ -177,6 +177,35 @@ struct MacWindowLayout: Equatable {
     return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
   }
 
+  // MARK: - Control bar
+
+  /// The control bar that floats below a device.
+  static let controlBarHeight: CGFloat = 44
+  /// The room for the capsule of the bar and the Fold button beside it.
+  static let controlBarWidth: CGFloat = 220
+  /// The space between the frame of a device and the control bar.
+  static let controlBarSpacing: CGFloat = 14
+  /// The height that the preview keeps for the control bar below the room of a device. The bar then
+  /// has the same space below it as the device has around its frame.
+  static let controlBarRoom = controlBarSpacing + controlBarHeight
+
+  /// Where the control bar goes: below the frame of the device and centred on it, inside `preview`.
+  /// `nil` when the preview has no room for the bar below the device, so that the bar never covers
+  /// the device.
+  static func controlBarFrame(below bezelFrame: CGRect, in preview: CGRect) -> CGRect? {
+    let minY = bezelFrame.maxY + controlBarSpacing
+    guard preview.width >= controlBarWidth, minY + controlBarHeight <= preview.maxY else {
+      return nil
+    }
+    let minX = bezelFrame.midX - controlBarWidth / 2
+    return CGRect(
+      x: max(preview.minX, min(minX, preview.maxX - controlBarWidth)),
+      y: minY,
+      width: controlBarWidth,
+      height: controlBarHeight
+    )
+  }
+
   // MARK: - Title
 
   /// The line under the name of a project in the toolbar: its device size, the major version of its

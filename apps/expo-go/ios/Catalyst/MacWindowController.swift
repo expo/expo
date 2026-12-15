@@ -339,7 +339,24 @@ final class MacWindowController: NSObject, ObservableObject {
     guard isProjectInFront, let devicePreset else {
       return false
     }
-    return fit(of: devicePreset, scale: 1, sidePanesWidth: 0, logPanelHeight: 0) == .fits
+    return fit(of: devicePreset, scale: 1, sidePanesWidth: 0, heightBelowDevice: 0) == .fits
+  }
+
+  /// Whether the control bar shows below the device. A project in front has it. Device Only has it
+  /// when the display has room for it below the device.
+  private var showsControlBar: Bool {
+    guard isProjectInFront else {
+      return false
+    }
+    guard isDeviceOnly, let devicePreset else {
+      return true
+    }
+    return fit(
+      of: devicePreset,
+      scale: 1,
+      sidePanesWidth: 0,
+      heightBelowDevice: MacWindowLayout.controlBarRoom
+    ) == .fits
   }
 
   /// Folds or unfolds the device in use. The project keeps running.
@@ -394,19 +411,24 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// Whether the display has room for a window that shows the whole preset at `scale` with its frame
-  /// between the open side panes, and the drawer when it shows.
+  /// between the open side panes, above the control bar, and the drawer when it shows.
   ///
   /// The expanded drawer counts with its smallest height, because it gives up height before the
   /// project does.
   private func fit(of devicePreset: DevicePreset, scale: CGFloat) -> DevicePreset.Fit {
-    return fit(of: devicePreset, scale: scale, sidePanesWidth: sidePanesWidth, logPanelHeight: minimumLogPanelHeight)
+    return fit(
+      of: devicePreset,
+      scale: scale,
+      sidePanesWidth: sidePanesWidth,
+      heightBelowDevice: MacWindowLayout.controlBarRoom + minimumLogPanelHeight
+    )
   }
 
   private func fit(
     of devicePreset: DevicePreset,
     scale: CGFloat,
     sidePanesWidth: CGFloat,
-    logPanelHeight: CGFloat
+    heightBelowDevice: CGFloat
   ) -> DevicePreset.Fit {
     guard let usableDisplayFrame else {
       return .fits
@@ -417,7 +439,7 @@ final class MacWindowController: NSObject, ObservableObject {
       of: MacWindowLayout.room(ofDevice: devicePreset.size, scale: scale),
       inDisplayOf: usableSize,
       titleBarHeight: titleBarHeight,
-      logPanelHeight: logPanelHeight,
+      logPanelHeight: heightBelowDevice,
       interfaceScale: interfaceScale
     )
   }
@@ -547,8 +569,10 @@ final class MacWindowController: NSObject, ObservableObject {
     // Zoom to Fit makes the device fit the preview, so only a held scale keeps room for the device.
     let heldScale = devicePreset == nil ? nil : heldZoomScale
     var previewSize = MacWindowLayout.minimumPreviewSize
+    let controlBarRoom = showsControlBar ? MacWindowLayout.controlBarRoom : 0
     if let devicePreset, let heldScale {
-      let room = MacWindowLayout.room(ofDevice: devicePreset.size, scale: heldScale)
+      var room = MacWindowLayout.room(ofDevice: devicePreset.size, scale: heldScale)
+      room.height += controlBarRoom
       // Device Only is exactly the device. Between the panes, a small zoom step keeps the least preview.
       previewSize = isDeviceOnly
         ? room
@@ -610,25 +634,32 @@ final class MacWindowController: NSObject, ObservableObject {
     projectFrame.size.height = max(preview.height, MacWindowLayout.minimumPreviewSize.height)
     var zoomScale: CGFloat = 1
     // A project shows as a device: its window has the corners of the display, and the backdrop draws
-    // the frame around it. Home fills the preview.
+    // the frame around it and the control bar below it. Home fills the preview.
     var displayCorners: DevicePreset.DisplayCorners?
+    var deviceArea = preview
+    deviceArea.size.height = max(0, preview.height - controlBarRoom)
     if let devicePreset {
       zoomScale = heldScale
-        ?? MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: devicePreset.size), in: preview)
-      projectFrame = MacWindowLayout.deviceFrame(of: devicePreset.size, scale: zoomScale, in: preview)
+        ?? MacWindowLayout.fitScale(of: MacWindowLayout.framedSize(of: devicePreset.size), in: deviceArea)
+      projectFrame = MacWindowLayout.deviceFrame(of: devicePreset.size, scale: zoomScale, in: deviceArea)
       displayCorners = devicePreset.displayCorners
     } else if isProjectInFront {
-      projectFrame = MacWindowLayout.freeDeviceFrame(in: preview)
+      projectFrame = MacWindowLayout.freeDeviceFrame(in: deviceArea)
       displayCorners = DevicePreset.freeDisplayCorners
     }
     setFrame(projectFrame, scale: zoomScale, of: window)
     Self.setDisplayCorners(displayCorners, of: window)
+    var controlBarFrame: CGRect?
     if let displayCorners {
       let bezelFrame = MacWindowLayout.bezelFrame(around: projectFrame, scale: zoomScale)
       backdrop.showDeviceFrame(at: bezelFrame, corners: displayCorners, scale: zoomScale)
+      if controlBarRoom > 0 {
+        controlBarFrame = MacWindowLayout.controlBarFrame(below: bezelFrame, in: preview)
+      }
     } else {
       backdrop.hideDeviceFrame()
     }
+    backdrop.place(.controlBar, at: controlBarFrame)
     let projectSize = MacWindowLayout.projectSize(
       windowSize: projectFrame.size,
       isProjectInFront: isProjectInFront,

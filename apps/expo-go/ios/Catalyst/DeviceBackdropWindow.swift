@@ -14,6 +14,8 @@ final class DeviceBackdropWindow: UIWindow {
     case navigator
     case inspector
     case drawer
+    /// The controls that float below the device.
+    case controlBar
   }
 
   private let backdropViewController: DeviceBackdropViewController
@@ -227,6 +229,7 @@ private extension DeviceBackdropWindow.Pane {
     case .navigator: return UIHostingController(rootView: MacNavigator())
     case .inspector: return UIHostingController(rootView: MacInspector())
     case .drawer: return UIHostingController(rootView: DevServerLogPanel(controller: .shared))
+    case .controlBar: return UIHostingController(rootView: DeviceControlBar())
     }
   }
 }

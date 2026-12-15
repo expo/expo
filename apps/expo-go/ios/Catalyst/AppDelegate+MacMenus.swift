@@ -32,7 +32,7 @@ extension AppDelegate {
     case #selector(toggleDeveloperMenu(_:)):
       command.title = DevMenuManager.shared.isVisible ? "Hide Developer Menu" : "Show Developer Menu"
       fallthrough
-    case #selector(goHome(_:)), #selector(reloadProject(_:)):
+    case #selector(goHome(_:)), #selector(reloadProject(_:)), #selector(copyScreenshot(_:)):
       command.attributes = window.isProjectInFront ? [] : .disabled
     // Device Only hides the panes, so the titles do not offer to hide them.
     case #selector(toggleNavigatorPane(_:)):
@@ -162,6 +162,12 @@ extension AppDelegate {
         action: #selector(toggleDeveloperMenu(_:)),
         input: "d",
         modifierFlags: .command
+      ),
+      UIKeyCommand(
+        title: "Copy Screenshot",
+        action: #selector(copyScreenshot(_:)),
+        input: "c",
+        modifierFlags: [.command, .control]
       )
     ])
   }
@@ -196,6 +202,10 @@ extension AppDelegate {
 
   @objc private func toggleDeveloperMenu(_ sender: Any?) {
     DevMenuManager.shared.toggleMenu()
+  }
+
+  @objc private func copyScreenshot(_ sender: Any?) {
+    _ = MacWindowController.shared.copyScreenshot()
   }
 
   @objc private func showHomeTab(_ command: UICommand) {
