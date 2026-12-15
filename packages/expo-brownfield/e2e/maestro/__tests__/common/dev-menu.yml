@@ -10,6 +10,8 @@ appId: ${APP_ID}
     id: apis-dev-menu
 - assertVisible:
     id: dev-menu-header
+- copyTextFrom:
+    id: dev-menu-js-load-id
 
 # Open the dev menu
 - tapOn:
@@ -75,11 +77,10 @@ appId: ${APP_ID}
           id: dev-menu-open
 
 - tapOn: 'Reload'
-- extendedWaitUntil:
-    notVisible: 'Reload'
-    timeout: 10000
-# Expo Router keeps the current route on a development reload
+# Expo Router keeps the current route on a development reload.
+# A load ID different from the one copied before Reload shows that the bundle ran again.
 - extendedWaitUntil:
     visible:
-      id: dev-menu-header
+      id: dev-menu-js-load-id
+      text: '(?!${maestro.copiedText}$).+'
     timeout: 60000
