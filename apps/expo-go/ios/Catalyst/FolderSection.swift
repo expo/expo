@@ -40,13 +40,17 @@ struct FolderSection: View {
         .background(Color.expoSystemBackground)
         .clipShape(RoundedRectangle(cornerRadius: BorderRadius.medium))
       }
-      HStack(spacing: 8) {
-        DevServerButtons(controller: controller)
-        Spacer(minLength: 0)
-        Button("Show Logs") {
-          MacWindowController.shared.showsDevServerLogs = true
+      // A label of a button must not wrap. A narrow Home has no room for all the buttons on one line.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          DevServerButtons(controller: controller)
+          Spacer(minLength: 0)
+          showLogsButton
         }
-        .disabled(controller.log.isEmpty)
+        VStack(alignment: .leading, spacing: 8) {
+          DevServerButtons(controller: controller)
+          showLogsButton
+        }
       }
       .buttonStyle(.bordered)
       .tint(.primary)
@@ -55,6 +59,13 @@ struct FolderSection: View {
     .padding()
     .background(Color.expoSecondarySystemBackground)
     .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
+  }
+
+  private var showLogsButton: some View {
+    Button("Show Logs") {
+      MacWindowController.shared.showsDevServerLogs = true
+    }
+    .disabled(controller.log.isEmpty)
   }
 
   /// The last lines of the log that have text, oldest first.
