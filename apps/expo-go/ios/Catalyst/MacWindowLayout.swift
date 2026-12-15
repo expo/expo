@@ -85,17 +85,6 @@ struct MacWindowLayout: Equatable {
     return max(minimumFitScale, min(1, freeWidth / deviceSize.width, freeHeight / deviceSize.height))
   }
 
-  /// Where Zoom to Fit puts a device before it scales the device: centred in `preview`, on whole
-  /// points. The scale keeps the centre, so the scaled device is centred too.
-  static func fitFrame(of deviceSize: CGSize, in preview: CGRect) -> CGRect {
-    return CGRect(
-      x: (preview.midX - deviceSize.width / 2).rounded(.down),
-      y: (preview.midY - deviceSize.height / 2).rounded(.down),
-      width: deviceSize.width,
-      height: deviceSize.height
-    )
-  }
-
   // MARK: - Device frame
 
   /// The width of the frame that the window draws around a device, in the points of the device.
@@ -151,19 +140,19 @@ struct MacWindowLayout: Equatable {
   /// The most height that a drag of its top edge gives the expanded drawer.
   ///
   /// With Zoom to Fit, the Free size and Home, the preview gets smaller, down to its least height.
-  /// With Actual Size, the preview keeps the height of the device, `actualSizeDeviceHeight`, and the
-  /// Mac window grows at its bottom edge to hold the drawer. `tallestSceneHeight` is the height of
-  /// the scene when that edge is at the bottom of the display.
+  /// With Actual Size or another held zoom step, the preview keeps its height, `heldPreviewHeight`,
+  /// and the Mac window grows at its bottom edge to hold the drawer. `tallestSceneHeight` is the
+  /// height of the scene when that edge is at the bottom of the display.
   static func maximumDrawerHeight(
     sceneHeight: CGFloat,
     titleBarHeight: CGFloat,
-    actualSizeDeviceHeight: CGFloat?,
+    heldPreviewHeight: CGFloat?,
     tallestSceneHeight: CGFloat
   ) -> CGFloat {
-    guard let actualSizeDeviceHeight else {
+    guard let heldPreviewHeight else {
       return sceneHeight - titleBarHeight - minimumPreviewSize.height
     }
-    return max(sceneHeight, tallestSceneHeight) - titleBarHeight - actualSizeDeviceHeight
+    return max(sceneHeight, tallestSceneHeight) - titleBarHeight - heldPreviewHeight
   }
 
   /// The height that the scene needs below the title bar for a preview of `previewHeight` above a

@@ -608,7 +608,7 @@ final class MacWindowController: NSObject, ObservableObject {
       availableLogPanelHeight = MacWindowLayout.maximumDrawerHeight(
         sceneHeight: sceneBounds.height,
         titleBarHeight: titleBarHeight,
-        actualSizeDeviceHeight: heldScale == nil ? nil : previewSize.height,
+        heldPreviewHeight: heldScale == nil ? nil : previewSize.height,
         tallestSceneHeight: heldScale == nil ? sceneBounds.height : tallestSceneHeight(of: windowScene)
       )
     }

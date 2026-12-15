@@ -109,26 +109,6 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: preview), MacWindowLayout.minimumFitScale)
   }
 
-  func testFitFrameIsCenteredInThePreviewOnWholePoints() {
-    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
-
-    XCTAssertEqual(
-      MacWindowLayout.fitFrame(of: phone, in: preview),
-      CGRect(x: 312 + 148, y: 67 - 137, width: 402, height: 874)
-    )
-  }
-
-  func testFitFrameScaledAboutItsCenterStaysInsideThePreview() {
-    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
-    let frame = MacWindowLayout.fitFrame(of: phone, in: preview)
-    let scale = MacWindowLayout.fitScale(of: phone, in: preview)
-    let scaledFrame = frame.insetBy(dx: frame.width * (1 - scale) / 2, dy: frame.height * (1 - scale) / 2)
-
-    XCTAssertTrue(preview.contains(scaledFrame))
-    XCTAssertEqual(scaledFrame.minY - preview.minY, MacWindowLayout.previewMargin, accuracy: 1)
-    XCTAssertEqual(preview.maxY - scaledFrame.maxY, MacWindowLayout.previewMargin, accuracy: 1)
-  }
-
   // MARK: - Device Only
 
   func testResizedWindowKeepsItsTopEdgeAndItsHorizontalCenter() {
@@ -184,7 +164,7 @@ final class MacWindowLayoutTests: XCTestCase {
     let height = MacWindowLayout.maximumDrawerHeight(
       sceneHeight: 1000,
       titleBarHeight: titleBarHeight,
-      actualSizeDeviceHeight: nil,
+      heldPreviewHeight: nil,
       tallestSceneHeight: 1700
     )
 
@@ -198,7 +178,7 @@ final class MacWindowLayoutTests: XCTestCase {
     let height = MacWindowLayout.maximumDrawerHeight(
       sceneHeight: sceneHeight,
       titleBarHeight: titleBarHeight,
-      actualSizeDeviceHeight: phone.height,
+      heldPreviewHeight: phone.height,
       tallestSceneHeight: 1700
     )
 
@@ -213,7 +193,7 @@ final class MacWindowLayoutTests: XCTestCase {
       let height = MacWindowLayout.maximumDrawerHeight(
         sceneHeight: sceneHeight,
         titleBarHeight: titleBarHeight,
-        actualSizeDeviceHeight: phone.height,
+        heldPreviewHeight: phone.height,
         tallestSceneHeight: tallestSceneHeight
       )
 
@@ -241,7 +221,7 @@ final class MacWindowLayoutTests: XCTestCase {
     let drawerHeight = MacWindowLayout.maximumDrawerHeight(
       sceneHeight: sceneHeight,
       titleBarHeight: titleBarHeight,
-      actualSizeDeviceHeight: previewHeight,
+      heldPreviewHeight: previewHeight,
       tallestSceneHeight: 1506
     )
 

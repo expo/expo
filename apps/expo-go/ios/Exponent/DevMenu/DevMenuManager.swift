@@ -160,7 +160,8 @@ public class DevMenuManager: NSObject {
     if visible && !hasActiveApp { return false }
 
 #if targetEnvironment(macCatalyst)
-    // Only the inspector toggle and ⌘D close the inspector, so hiding the menu does nothing.
+    // The developer menu is a tab of the inspector, which only the person closes, so hiding the menu
+    // does nothing.
     if visible {
       MacWindowController.shared.showInspector(at: .developer)
     }
@@ -266,7 +267,7 @@ public class DevMenuManager: NSObject {
 
   func updateFABVisibility() {
 #if !targetEnvironment(macCatalyst)
-    // The Mac has the inspector toggle and ⌘D in place of the floating button.
+    // The Mac has the Developer tab of the inspector and ⌘D in place of the floating button.
     DispatchQueue.main.async { [weak self] in
       guard let self else { return }
 
