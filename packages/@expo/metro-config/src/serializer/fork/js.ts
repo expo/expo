@@ -65,8 +65,8 @@ export function wrapModule(
  * Minified code puts the whole module on one line, so without the padding the entire module's
  * mappings would be wrong.
  *
- * TODO: Adopt Metro's implementation from https://github.com/react/metro/pull/2421 once it lands in
- * `@expo/metro`.
+ * TODO: Import Metro's `inlineModuleIdPlaceholder` (https://github.com/react/metro/pull/2421,
+ * exported in https://github.com/react/metro/pull/2436) once `@expo/metro` includes both.
  */
 function inlineModuleIdPlaceholder(code: string, moduleId: number | string): string {
   const index = code.indexOf(MODULE_ID_PLACEHOLDER);
