@@ -45,7 +45,8 @@ class ObservabilityBackgroundWorker(
       projectId = projectId,
       sessionManager = sessionManager,
       baseUrl = baseUrl,
-      isDebugBuild = BuildConfig.DEBUG
+      isDebugBuild = BuildConfig.DEBUG,
+      ingestionKey = inputData.getString("ingestionKey")
     )
   }
 
@@ -100,7 +101,8 @@ class ObservabilityBackgroundWorker(
     fun scheduleBackgroundDispatch(
       context: Context,
       projectId: String,
-      baseUrl: String
+      baseUrl: String,
+      ingestionKey: String? = null
     ) {
       val constraints = Constraints
         .Builder()
@@ -109,7 +111,8 @@ class ObservabilityBackgroundWorker(
 
       val data = workDataOf(
         Pair("projectId", projectId),
-        Pair("baseUrl", baseUrl)
+        Pair("baseUrl", baseUrl),
+        Pair("ingestionKey", ingestionKey)
       )
 
       val periodicWork = OneTimeWorkRequestBuilder<ObservabilityBackgroundWorker>()

@@ -76,6 +76,49 @@ class EventDispatcherTest {
       assertEquals(0, mockServer.requestCount)
     }
 
+  // Send the fully prepared request to MockWebServer without contacting the configured host.
+  private fun localDispatcher(baseUrl: String, key: String?): EventDispatcher {
+    val client = httpClient.newBuilder().addInterceptor { chain ->
+      val request = chain.request()
+      chain.proceed(request.newBuilder().url(mockServer.url(request.url.encodedPath)).build())
+    }.build()
+    return EventDispatcher(testProjectId, baseUrl, client, ingestionKey = key)
+  }
+
+  @Test
+  fun `only Expo requests carry the ingestion key`() =
+    runTest {
+      val cases = listOf(
+        Triple(OBSERVE_DEFAULT_BASE_URL, "test-key", "test-key"),
+        Triple("https://o.expo.dev", "test-key", "test-key"),
+        Triple(OBSERVE_DEFAULT_BASE_URL, null, null),
+        Triple(OBSERVE_DEFAULT_BASE_URL, "x".repeat(1025), null),
+        Triple(OBSERVE_DEFAULT_BASE_URL, "invalid\nkey", null),
+        Triple("https://o.expo.dev.example/", "test-key", null),
+        Triple("http://o.expo.dev/", "test-key", null)
+      )
+      for ((url, key, expected) in cases) {
+        val dispatcher = localDispatcher(url, key)
+        mockServer.enqueue(MockResponse().setResponseCode(200))
+        assertEquals(DispatchResult.Success, dispatcher.dispatch(listOf(createTestEvent())))
+        val request = requireNotNull(mockServer.takeRequest(5, TimeUnit.SECONDS))
+        assertEquals(expected, request.getHeader("Expo-Observe-Ingestion-Key"))
+      }
+    }
+
+  @Test
+  fun `keyed uploads do not follow redirects`() =
+    runTest {
+      val dispatcher = localDispatcher(OBSERVE_DEFAULT_BASE_URL, "test-key")
+      mockServer.enqueue(MockResponse().setResponseCode(302).setHeader("Location", mockServer.url("/redirect")))
+      mockServer.enqueue(MockResponse().setResponseCode(200))
+
+      val result = dispatcher.dispatch(listOf(createTestEvent()))
+
+      assertTrue(result is DispatchResult.NonRetryableFailure)
+      assertEquals(1, mockServer.requestCount)
+    }
+
   @Test
   fun `dispatch returns Success on 200 response`() =
     runTest {
