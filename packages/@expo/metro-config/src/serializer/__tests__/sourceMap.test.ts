@@ -171,48 +171,78 @@ describe('composeSourceMaps', () => {
     });
   });
 
-  it('tolerates a segment with a negative source index', () => {
+  it('leaves code unmapped when the bundler map has no mapping for it', () => {
+    // The module wrapper on the second line precedes that line's first mapping
     const bundler = buildMap({
       file: 'bundle.js',
       segments: [
-        { generated: { line: 1, column: 0 }, source: 'a.js', original: { line: 1, column: 0 } },
-        { generated: { line: 1, column: 10 }, source: 'a.js', original: { line: 2, column: 0 } },
+        { generated: { line: 1, column: 12 }, source: 'a.js', original: { line: 3, column: 0 } },
+        { generated: { line: 2, column: 12 }, source: 'b.js', original: { line: 7, column: 0 } },
+      ],
+    });
+    const hermes = buildMap({
+      file: 'bundle.hbc',
+      segments: [
+        {
+          generated: { line: 1, column: 0 },
+          source: 'bundle.js',
+          original: { line: 1, column: 12 },
+        },
+        {
+          generated: { line: 1, column: 5 },
+          source: 'bundle.js',
+          original: { line: 2, column: 0 },
+        },
+        {
+          generated: { line: 1, column: 9 },
+          source: 'bundle.js',
+          original: { line: 2, column: 12 },
+        },
       ],
     });
 
-    // Raw (0-based) segments for the single generated line:
-    //   genCol 0 -> bundle.js 1:0
-    //   genCol 3 -> source index -1  (crashes trace-mapping via `sources[-1]`)
-    //   genCol 6 -> bundle.js 1:10
-    const hermes: ComposableSourceMap = {
+    const tracer = new TraceMap(composeSourceMaps([bundler, hermes]) as any);
+    expect(originalPositionFor(tracer, { line: 1, column: 0 }).source).toBe('a.js');
+    expect(originalPositionFor(tracer, { line: 1, column: 5 }).source).toBeNull();
+    expect(originalPositionFor(tracer, { line: 1, column: 9 }).source).toBe('b.js');
+  });
+
+  it('leaves code unmapped when the bundler map has an invalid position for it', () => {
+    // A Babel plugin can give a node line 0, which is encoded as -1
+    const bundler = {
       version: 3,
-      file: 'bundle.hbc',
-      sources: ['bundle.js'],
-      names: [],
-      mappings: encode([
-        [
-          [0, 0, 0, 0],
-          [3, -1, 0, 0],
-          [6, 0, 0, 10],
-        ],
-      ]),
+      sections: [
+        {
+          offset: { line: 0, column: 0 },
+          map: {
+            version: 3,
+            sources: ['a.js'],
+            names: [],
+            mappings: encode([
+              [
+                [0, 0, 0, 0],
+                [5, 0, -1, 0],
+                [9, 0, 1, -1],
+                [12, 0, 2, 0],
+              ],
+            ]),
+          },
+        },
+      ],
     };
-
-    let composed!: ComposableSourceMap;
-    expect(() => {
-      composed = composeSourceMaps([bundler, hermes]);
-    }).not.toThrow();
-
-    const tracer = new TraceMap(composed as any);
-    expect(originalPositionFor(tracer, { line: 1, column: 0 })).toMatchObject({
-      source: 'a.js',
-      line: 1,
-      column: 0,
+    const hermes = buildMap({
+      segments: [0, 5, 9, 12].map((column) => ({
+        generated: { line: 1, column },
+        source: 'bundle.js',
+        original: { line: 1, column },
+      })),
     });
-    // The negative source index resolves to "no original location".
-    expect(originalPositionFor(tracer, { line: 1, column: 3 })).toMatchObject({
-      source: null,
-    });
+
+    const tracer = new TraceMap(composeSourceMaps([bundler, hermes]) as any);
+    const lines = [0, 5, 9, 12].map(
+      (column) => originalPositionFor(tracer, { line: 1, column }).line
+    );
+    expect(lines).toEqual([1, null, null, 3]);
   });
 
   it('returns a single map unchanged in the trivial chain', () => {
@@ -232,7 +262,7 @@ describe('composeSourceMaps', () => {
     });
   });
 
-  it('flattens an indexed bundler map before composing', () => {
+  it('composes an indexed bundler map', () => {
     // Metro emits bundle maps as indexed maps, one section per module
     const bundler = {
       version: 3,
@@ -293,7 +323,7 @@ describe('composeSourceMaps', () => {
   });
 
   describe('ignore list', () => {
-    it('translates x_google_ignoreList input-side and emits both keys on output', () => {
+    it('emits both the standard and legacy keys', () => {
       // The legacy alias is what Metro's Generator emits today.
       const bundler: ComposableSourceMap = {
         ...buildMap({
@@ -361,47 +391,6 @@ describe('composeSourceMaps', () => {
       expect(composed.ignoreList).toBeUndefined();
       expect(composed.x_google_ignoreList).toBeUndefined();
     });
-
-    it('honors a pre-translated ignoreList (no double-handling)', () => {
-      const bundler: ComposableSourceMap = {
-        ...buildMap({
-          file: 'bundle.js',
-          segments: [
-            {
-              generated: { line: 1, column: 0 },
-              source: 'user.js',
-              original: { line: 1, column: 0 },
-            },
-            {
-              generated: { line: 1, column: 5 },
-              source: 'lib.js',
-              original: { line: 2, column: 0 },
-            },
-          ],
-        }),
-        ignoreList: [1],
-      };
-      const hermes = buildMap({
-        file: 'bundle.hbc',
-        segments: [
-          {
-            generated: { line: 1, column: 0 },
-            source: 'bundle.js',
-            original: { line: 1, column: 0 },
-          },
-          {
-            generated: { line: 1, column: 3 },
-            source: 'bundle.js',
-            original: { line: 1, column: 5 },
-          },
-        ],
-      });
-
-      const composed = composeSourceMaps([bundler, hermes]);
-      expect(composed.ignoreList).toEqual(composed.x_google_ignoreList);
-      const ignoredSources = composed.ignoreList!.map((i) => composed.sources[i]);
-      expect(ignoredSources).toEqual(['lib.js']);
-    });
   });
 
   describe('Metro-specific extension fields', () => {
@@ -464,100 +453,6 @@ describe('composeSourceMaps', () => {
         x_facebook_sources?: unknown;
       };
       expect(composed.x_facebook_sources).toBeUndefined();
-    });
-  });
-
-  describe('parity vs Metro composeSourceMaps', () => {
-    function buildFixture() {
-      const bundler = buildMap({
-        file: 'bundle.js',
-        segments: [
-          { generated: { line: 1, column: 0 }, source: 'a.js', original: { line: 1, column: 0 } },
-          {
-            generated: { line: 1, column: 10 },
-            source: 'a.js',
-            original: { line: 1, column: 10 },
-            name: 'foo',
-          },
-          { generated: { line: 1, column: 20 }, source: 'b.js', original: { line: 5, column: 4 } },
-          { generated: { line: 2, column: 0 }, source: 'b.js', original: { line: 6, column: 0 } },
-          {
-            generated: { line: 2, column: 8 },
-            source: 'c.js',
-            original: { line: 12, column: 0 },
-            name: 'bar',
-          },
-          { generated: { line: 3, column: 0 }, source: 'c.js', original: { line: 14, column: 0 } },
-        ],
-      });
-
-      const hermes = buildMap({
-        file: 'bundle.hbc',
-        segments: [
-          {
-            generated: { line: 1, column: 0 },
-            source: 'bundle.js',
-            original: { line: 1, column: 0 },
-          },
-          {
-            generated: { line: 1, column: 4 },
-            source: 'bundle.js',
-            original: { line: 1, column: 10 },
-          },
-          {
-            generated: { line: 1, column: 9 },
-            source: 'bundle.js',
-            original: { line: 1, column: 20 },
-          },
-          {
-            generated: { line: 1, column: 13 },
-            source: 'bundle.js',
-            original: { line: 2, column: 0 },
-          },
-          {
-            generated: { line: 1, column: 18 },
-            source: 'bundle.js',
-            original: { line: 2, column: 8 },
-          },
-          {
-            generated: { line: 1, column: 24 },
-            source: 'bundle.js',
-            original: { line: 3, column: 0 },
-          },
-        ],
-      });
-
-      return { bundler, hermes };
-    }
-
-    it('resolves the same source positions as Metro for a multi-source fixture', () => {
-      const { bundler, hermes } = buildFixture();
-
-      const metroCompose: typeof import('@expo/metro/metro-source-map').composeSourceMaps =
-        require('@expo/metro/metro-source-map').composeSourceMaps;
-
-      const ours = composeSourceMaps([bundler, hermes]);
-      const metro = metroCompose([bundler, hermes] as any);
-
-      const oursTracer = new TraceMap(ours as any);
-      const metroTracer = new TraceMap(metro as any);
-
-      const probes = [
-        { line: 1, column: 0 },
-        { line: 1, column: 4 },
-        { line: 1, column: 7 },
-        { line: 1, column: 9 },
-        { line: 1, column: 13 },
-        { line: 1, column: 18 },
-        { line: 1, column: 24 },
-        { line: 1, column: 30 },
-      ];
-
-      for (const probe of probes) {
-        const oursPos = originalPositionFor(oursTracer, probe);
-        const metroPos = originalPositionFor(metroTracer, probe);
-        expect({ probe, ...oursPos }).toEqual({ probe, ...metroPos });
-      }
     });
   });
 });

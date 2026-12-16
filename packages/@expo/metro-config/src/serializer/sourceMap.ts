@@ -59,9 +59,8 @@ export type {
   VlqMap,
 };
 
-// Metro's `BasicSourceMap` types `x_google_ignoreList` as `void`, which
-// doesn't match the runtime data, so we define our own shape covering
-// what `composeSourceMaps` actually reads and writes.
+// Metro's `BasicSourceMap` has no `debugId` or standard `ignoreList`, so we
+// define our own shape covering what this module reads and writes.
 export interface ComposableSourceMap {
   version: number;
   debugId?: string;
@@ -74,31 +73,6 @@ export interface ComposableSourceMap {
   ignoreList?: number[];
   x_google_ignoreList?: number[];
   x_hermes_function_offsets?: HermesFunctionOffsets;
-}
-
-// `@jridgewell/remapping`'s CJS types use `export = function remapping(...)`,
-// which TypeScript 6 rejects as a syntax error — load via `require()` and
-// declare the function shape locally.
-interface RemappingResult {
-  version: 3;
-  file?: string | null;
-  mappings: string;
-  names: string[];
-  sources: (string | null)[];
-  sourcesContent?: (string | null)[];
-  sourceRoot?: string;
-  ignoreList?: number[];
-}
-
-type RemappingLoader = (file: string) => unknown;
-type Remapping = (input: unknown, loader: RemappingLoader) => RemappingResult;
-
-let _remapping: Remapping | undefined;
-function loadRemapping(): Remapping {
-  if (!_remapping) {
-    _remapping = require('@jridgewell/remapping');
-  }
-  return _remapping!;
 }
 
 let _sourcemapCodec: typeof import('@jridgewell/sourcemap-codec') | undefined;
@@ -153,8 +127,7 @@ export interface IndexedSourceMap {
 
 /**
  * Flattens an indexed source map into a single `mappings` string, and returns a flat map unchanged.
- * Metro emits indexed bundle maps, but some consumers (like `@jridgewell/remapping`) only accept
- * flat ones.
+ * Metro emits indexed bundle maps, but some consumers (like Node) only accept flat ones.
  */
 export function flattenSourceMap(map: ComposableSourceMap | IndexedSourceMap): ComposableSourceMap {
   if (!('sections' in map)) {
@@ -305,120 +278,43 @@ export function normalizeSourceMapString(
   return debugId ? appendDebugIdToSourceMap(json, debugId) : json;
 }
 
-function repairInvalidNegativeIndices(map: ComposableSourceMap): ComposableSourceMap {
+function unmapInvalidPositions(map: ComposableSourceMap | IndexedSourceMap): ComposableSourceMap {
   const { decode, encode } = loadSourcemapCodec();
-  const decoded = decode(map.mappings);
-
-  let changed = false;
-  for (const line of decoded) {
-    for (let i = 0; i < line.length; i++) {
-      const segment = line[i];
-      // A `[genCol, srcIdx, srcLine, ...]` segment crashes `trace-mapping`
-      // when either the source index or the source line is negative
-      // (Hermes' no-location sentinel)
-      if (segment != null && segment.length > 1 && (segment[1]! < 0 || segment[2]! < 0)) {
-        line[i] = [segment[0]!];
-        changed = true;
-      }
-    }
-  }
-  return changed ? { ...map, mappings: encode(decoded) } : map;
+  const flat = flattenSourceMap(map);
+  const mappings = decode(flat.mappings).map((line) =>
+    line.map((segment): typeof segment =>
+      segment.some((value) => value < 0) ? [segment[0]] : segment
+    )
+  );
+  return { ...flat, mappings: encode(mappings) };
 }
 
-// `maps[0]` is the original-most transform; `maps[maps.length - 1]` is
-// the most recent. Indexed inputs (like Metro's bundle maps) are flattened first. Built on `@jridgewell/remapping` instead of mozilla's
-// `SourceMapConsumer`-based composer.
-//
-// Two shims around remapping:
-//   - Translate `x_google_ignoreList` to the standard `ignoreList` on
-//     each input. Metro's `Generator` emits only the legacy alias, but
-//     remapping's `TraceMap` reads only the standard field, so without
-//     this ignore-list info disappears across compose.
-//   - Carry over `x_hermes_function_offsets` (load-bearing for Hermes
-//     bytecode-frame symbolication) and re-emit the legacy
-//     `x_google_ignoreList` alias for devtools that haven't yet picked up
-//     the rename.
-//
-// `x_facebook_sources` is deliberately dropped — Expo doesn't ship to FB
-// symbolicators.
+/**
+ * Composes source maps with Metro's `composeSourceMaps`. `maps[0]` is the original-most transform,
+ * and the last map is the most recent.
+ */
 export function composeSourceMaps(
   maps: readonly (ComposableSourceMap | IndexedSourceMap)[]
 ): ComposableSourceMap {
-  if (maps.length < 1) {
-    throw new Error('composeSourceMaps: Expected at least one map');
-  }
+  const compose = loadMetroSourceMap().composeSourceMaps as (
+    maps: readonly (ComposableSourceMap | IndexedSourceMap)[]
+  ) => ComposableSourceMap & { x_facebook_sources?: unknown };
 
-  const normalized = maps.map((input) => {
-    const map = flattenSourceMap(input);
-    if (map.ignoreList || !map.x_google_ignoreList) {
-      return map;
-    }
-    return { ...map, ignoreList: map.x_google_ignoreList };
-  });
-
-  // Metro convention is original-first; remapping is most-recent first.
-  let input = normalized.slice().reverse();
-  const remap = loadRemapping();
-
-  let composed: RemappingResult;
-
+  let composed: ReturnType<typeof compose>;
   try {
-    composed = remap(input, () => null);
-  } catch (error) {
-    // `@jridgewell/trace-mapping` (through `@jridgewell/remapping`) crashes
-    // on any mapping where original line/column is negative. Hermes may emit
-    // such segments and we should gracefully recover from this on a crash.
-    // See:
-    // - https://github.com/jridgewell/sourcemaps/issues/54
-    // - https://github.com/expo/expo/issues/46843
-    let didRepair = false;
-    try {
-      input = input.map((map) => {
-        const fixed = repairInvalidNegativeIndices(map);
-        didRepair ||= fixed !== map;
-        return fixed;
-      });
-    } catch {
-      throw error;
-    }
-    if (!didRepair) {
-      throw error;
-    } else {
-      composed = remap(input, () => null);
-    }
+    composed = compose(maps);
+  } catch {
+    // NOTE(@robhogan): Metro throws on a mapping to a negative original line or column, which Babel
+    // plugins can cause with invalid node locations. This can be removed once Metro ignores them.
+    composed = compose(maps.map(unmapInvalidPositions));
   }
 
-  // Re-emit as a plain object — remapping returns a `SourceMap` class
-  // instance, which doesn't round-trip JSON cleanly.
-  const result: ComposableSourceMap = {
-    version: composed.version,
-    mappings: composed.mappings as string,
-    names: composed.names,
-    sources: composed.sources,
-  };
-  if (composed.file != null) {
-    result.file = composed.file;
+  // Expo doesn't ship to FB symbolicators
+  delete composed.x_facebook_sources;
+  // NOTE(@robhogan): This can be removed once Metro writes the standard field as well.
+  // See: https://github.com/react/metro/pull/2454
+  if (composed.x_google_ignoreList) {
+    composed.ignoreList = composed.x_google_ignoreList;
   }
-  if (composed.sourceRoot != null) {
-    result.sourceRoot = composed.sourceRoot;
-  }
-  if (composed.sourcesContent) {
-    result.sourcesContent = composed.sourcesContent;
-  }
-
-  // Required by Hermes for bytecode-frame symbolication. Lives on the
-  // most-recent map (the Hermes map) and passes through unchanged.
-  const last = normalized[normalized.length - 1]!;
-  if (last.x_hermes_function_offsets) {
-    result.x_hermes_function_offsets = last.x_hermes_function_offsets;
-  }
-
-  // Emit both standard and legacy keys so devtools either side of the
-  // rename keep working.
-  if (composed.ignoreList && composed.ignoreList.length > 0) {
-    result.ignoreList = composed.ignoreList;
-    result.x_google_ignoreList = composed.ignoreList;
-  }
-
-  return result;
+  return composed;
 }

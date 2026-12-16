@@ -2942,9 +2942,6 @@ importers:
       '@expo/spawn-async':
         specifier: ^1.8.0
         version: 1.8.0
-      '@jridgewell/remapping':
-        specifier: ^2.3.5
-        version: 2.3.5
       '@jridgewell/sourcemap-codec':
         specifier: ^1.5.5
         version: 1.5.5
