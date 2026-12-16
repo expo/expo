@@ -411,7 +411,7 @@ public final class CalendarNextModule: Module {
       }
 
       Property("timeZone") { (expoEvent: ExpoCalendarEvent) in
-        expoEvent.event?.timeZone?.localizedName(for: .shortStandard, locale: .current)
+        expoEvent.event?.timeZone?.identifier
       }
 
       Property("url") { (expoEvent: ExpoCalendarEvent) in
@@ -580,7 +580,7 @@ public final class CalendarNextModule: Module {
       }
 
       Property("timeZone") { (expoReminder: ExpoCalendarReminder) in
-        expoReminder.reminder?.timeZone?.localizedName(for: .shortStandard, locale: .current)
+        expoReminder.reminder?.timeZone?.identifier
       }
 
       Property("url") { (expoReminder: ExpoCalendarReminder) in
