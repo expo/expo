@@ -11,7 +11,7 @@ import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getXcodeBuildArgs(
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'simulator'>
 ): string[] {
   return [
     props.xcodeProject.isWorkspace ? '-workspace' : '-project',
@@ -21,7 +21,7 @@ export function getXcodeBuildArgs(
     '-scheme',
     props.scheme,
     '-destination',
-    'generic/platform=iOS Simulator',
+    props.simulator ? `id=${props.simulator.udid}` : 'generic/platform=iOS Simulator',
     '-hideShellScriptEnvironment',
     'COCOAPODS_PARALLEL_CODE_SIGN=true',
     'COMPILER_INDEX_STORE_ENABLE=NO',
@@ -31,7 +31,7 @@ export function getXcodeBuildArgs(
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'buildCache'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'buildCache' | 'simulator'>
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
@@ -202,7 +202,7 @@ async function removeExtendedAttributesAsync(projectRoot: string): Promise<void>
 }
 
 export async function getAppPathAsync(
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'simulator'>
 ): Promise<string> {
   const resultBundlePath = createTempFilePath('build-settings.xcresult');
   let stdout: string;

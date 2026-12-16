@@ -10,11 +10,10 @@ export type Platform = 'ios' | 'android';
 
 export type OutputType = 'app' | 'ipa' | 'apk' | 'aab';
 
-const platforms: Record<Platform, { installable: OutputType; store: OutputType; target: string }> =
-  {
-    ios: { installable: 'app', store: 'ipa', target: 'the simulator' },
-    android: { installable: 'apk', store: 'aab', target: 'all architectures' },
-  };
+const platforms: Record<Platform, { installable: OutputType; store: OutputType }> = {
+  ios: { installable: 'app', store: 'ipa' },
+  android: { installable: 'apk', store: 'aab' },
+};
 
 export type Options = {
   dev?: boolean;
@@ -30,6 +29,7 @@ export type ResolvedOptions = {
   outputDir?: string;
   outputType: OutputType;
   buildCache: boolean;
+  device?: string;
 };
 
 export function resolveOptions(platform: Platform, options: Options): ResolvedOptions {
@@ -40,11 +40,11 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
     device: options.device,
     outputType: options['output-type'],
   });
-  const { installable, target } = platforms[platform];
-  if (options.device) {
+  const { installable } = platforms[platform];
+  if (options.device && platform === 'android') {
     throw new CommandError(
       'BAD_ARGS',
-      `Device builds are not supported yet. Omit --device to build for ${target}.`
+      'Device builds are not supported yet. Omit --device to build for all architectures.'
     );
   }
   if (outputType === 'ipa') {
@@ -58,6 +58,7 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
     outputDir: options['output-dir'],
     outputType,
     buildCache: !options['no-build-cache'],
+    device: options.device,
   };
 }
 
