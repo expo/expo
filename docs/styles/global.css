@@ -119,7 +119,7 @@ div:not(#root) > ::-webkit-scrollbar-track {
 }
 
 div:not(#root) > ::-webkit-scrollbar-thumb {
-  @apply bg-palette-gray5 rounded-sm;
+  @apply bg-palette-gray5 rounded-[4px];
 }
 
 div:not(#root) > ::-webkit-scrollbar-thumb:hover {
