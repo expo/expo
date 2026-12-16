@@ -788,7 +788,6 @@ class EventRepositoryTest {
     every { insertedUri.lastPathSegment } returns "42"
     every { contentResolver.insert(any(), capture(valuesSlot)) } returns insertedUri
 
-    // 2028-09-29T00:00 and 2028-09-30T00:00 in Europe/Warsaw (UTC+2)
     val input = EventInput(
       calendarId = CalendarId(1L),
       dtStart = 1_853_791_200_000L,
