@@ -1,0 +1,19 @@
+appId: dev.expo.payments
+jsEngine: graaljs
+---
+- openLink: bareexpo://components/ui/back-handler
+- extendedWaitUntil:
+    visible: 'Open settings'
+    timeout: 30000
+
+- tapOn: 'Open settings'
+- tapOn: 'Notifications'
+- assertVisible: 'Notification settings'
+
+- back
+- assertVisible: 'Notifications'
+- back
+- extendedWaitUntil:
+    notVisible: 'Notifications'
+    timeout: 10000
+- assertVisible: 'Open settings'
