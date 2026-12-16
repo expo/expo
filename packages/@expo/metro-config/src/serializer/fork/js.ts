@@ -50,7 +50,7 @@ export function wrapModule(
     return { src: output.data.code, paths: {} };
   }
 
-  const { params, paths, moduleId, dependencyIds, hasPaths } = getModuleParams(module, options);
+  const { params, paths, moduleId, dependencyIds } = getModuleParams(module, options);
   const code = inlineModuleIdPlaceholder(output.data.code, moduleId);
 
   if (options.unstable_inlineDependencyMap === true && options.dependencyMapReservedName != null) {
@@ -59,10 +59,13 @@ export function wrapModule(
       options.dependencyMapReservedName,
       dependencyIds.map((id) => (id == null ? 'null' : id))
     );
-    // The dependency map argument only carries `paths` for async imports. In dev, `null` keeps the
-    // verbose name in its position.
+    // `import()` reads `<dependencyMap>.paths`, so a module with async dependencies gets `{paths}`,
+    // even if `paths` is empty. Otherwise, in dev, `null` keeps the verbose name in its position.
+    const hasAsyncDependencies = Array.from(module.dependencies.values()).some(
+      (dependency) => dependency.data.data.asyncType != null
+    );
     const inlinedParams: unknown[] = [moduleId];
-    if (hasPaths) {
+    if (hasAsyncDependencies) {
       inlinedParams.push({ paths });
     } else if (options.dev) {
       inlinedParams.push(null);
@@ -128,7 +131,6 @@ export function getModuleParams(
   paths: AsyncModulePaths;
   moduleId: number | string;
   dependencyIds: (number | string | null)[];
-  hasPaths: boolean;
 } {
   const moduleId = options.createModuleId(module.path);
 
@@ -237,7 +239,7 @@ export function getModuleParams(
     params.push(normalizePathSeparatorsToPosix(path.relative(options.projectRoot, module.path)));
   }
 
-  return { params, paths, moduleId, dependencyIds: dependencyMapArray, hasPaths };
+  return { params, paths, moduleId, dependencyIds: dependencyMapArray };
 }
 
 export function getJsOutput(module: {
