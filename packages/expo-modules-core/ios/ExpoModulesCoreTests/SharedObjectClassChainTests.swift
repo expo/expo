@@ -129,6 +129,22 @@ private final class ChainAvailableLeaf: ChainUnavailableRoot {
   override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 }
 
+/// A class with the macro, without the `.availableInWorklets` option, that a module also defines with `Class`.
+private final class ChainUnavailableWithDefinition: SharedObject {
+  override class var _jsName: String { "ChainUnavailableWithDefinition" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainUnavailableWithDefinition.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("macroMethod") { _, _, result, _ in result.emplace(number: 7) }
+    prototype.setProperty("macroMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
 /// A `SharedRef` class with the macro.
 private class ChainRefRoot: SharedRef<String> {
   override class var _jsName: String { "ChainRefRoot" }
@@ -149,6 +165,14 @@ private final class ChainFlat: SharedObject {}
 
 @ExpoModule(classes: [ChainLeaf.self, ChainSibling.self, ChainRefLeaf.self])
 private final class ClassChainModule: Module {}
+
+private final class ClassDefinitionChainModule: Module {
+  func definition() -> ModuleDefinition {
+    Class(ChainUnavailableWithDefinition.self) {
+      Property("definitionProperty") { (_: ChainUnavailableWithDefinition) in 6 }
+    }
+  }
+}
 
 // MARK: - Tests
 
@@ -355,6 +379,21 @@ private struct SharedObjectClassChainTests {
     #expect(try attachedRuntime.eval(
       "Object.getPrototypeOf(Object.getPrototypeOf(object)) === expo.SharedObject.prototype"
     ).asBool())
+  }
+
+  @Test
+  func `an attached runtime gets only the DSL members of a class without the availableInWorklets option`() throws {
+    appContext.moduleRegistry.register(moduleType: ClassDefinitionChainModule.self, name: nil)
+    // The main runtime builds the class of the `Class` definition together with the module object.
+    _ = try runtime.eval("expo.modules.ClassDefinitionChainModule")
+    let object = ChainUnavailableWithDefinition()
+    try runtime.global().setProperty("object", value: try ChainUnavailableWithDefinition.encode(object, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("object = expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId))")
+
+    #expect(try runtime.eval("object.definitionProperty + object.macroMethod()").asInt() == 13)
+    #expect(try attachedRuntime.eval("object.definitionProperty").asInt() == 6)
+    #expect(try attachedRuntime.eval("typeof object.macroMethod").asString() == "undefined")
   }
 
   @Test

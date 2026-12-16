@@ -143,8 +143,11 @@ public final class ClassDefinition: ObjectDefinition {
         proto.setProperty(fn.name, value: try syncFn.build(appContext: appContext, in: runtime))
       }
     }
-    // Bind the macro's `@JS` members, which aren't in the DSL `properties`/`functions` dictionaries.
-    if let sharedObjectType = (associatedType as? DynamicSharedObjectType)?.innerType {
+    // Bind the macro's `@JS` members, which aren't in the DSL `properties`/`functions` dictionaries, only for a class
+    // with the `.availableInWorklets` option.
+    if let sharedObjectType = (associatedType as? DynamicSharedObjectType)?.innerType as? SharedObject.Type,
+      sharedObjectType._isAvailableInWorklets
+    {
       try sharedObjectType._decorateClass(prototype: proto, in: runtime)
     }
     return proto
