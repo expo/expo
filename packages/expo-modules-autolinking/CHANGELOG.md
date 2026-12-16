@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Find the Expo Modules API 2.0 classes of inline modules with the same scanner as local modules. The `$local` package now also lists the inline `@SharedObject` and `@ExpoView` classes, and `@ExpoModule` classes keep their own names when the file has a different name. ([#55459](https://github.com/expo/expo/pull/55459) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

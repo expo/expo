@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Add the `extra.eas.observe.compression` app config option. Set it to `"gzip"` to compress uploads to a custom endpoint. Uploads to a custom endpoint are not compressed by default. Uploads to the Expo Observe endpoint are gzip-compressed by default. ([#55429](https://github.com/expo/expo/pull/55429) by [@tsapeta](https://github.com/tsapeta))
+- Compress the metrics, logs, and spans that Observe sends to the Expo Observe endpoint with gzip, so uploads use less network data. ([#55423](https://github.com/expo/expo/pull/55423) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Send uploads with `Content-Type: application/json; charset=utf-8`, the same value as on Android. ([#55663](https://github.com/expo/expo/pull/55663) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.2
 
 ### Patch Changes

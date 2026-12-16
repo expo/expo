@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Report the redirects that `expo/fetch`, `expo-image` and `expo-asset` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. Add `OkHttpClient.Builder.addExpoNetworkReporter()`, which adds `ExpoNetworkReporter` to a client along with its redirect reporting. ([#54210](https://github.com/expo/expo/pull/54210) by [@huntie](https://github.com/huntie))
+- [Internal] [iOS] Add `ExpoNetworkReporter.willFollowRedirect(_:request:redirectResponse:)`, which reports a followed redirect to React Native's core network reporter. ([#54209](https://github.com/expo/expo/pull/54209) by [@huntie](https://github.com/huntie))
+- [Internal] [iOS] Store text response bodies through `RCTInspectorNetworkReporter.maybeStoreResponseBody(_:body:)`. ([#54208](https://github.com/expo/expo/pull/54208) by [@huntie](https://github.com/huntie))
+- [iOS] Convert `CGPoint`, `CGSize`, `CGVector`, `CGRect`, `UnitPoint`, SwiftUI `EdgeInsets`, `UIEdgeInsets`, `CMTime` and `ValueOrUndefined` to and from JavaScript in Expo Modules API 2.0. ([#55520](https://github.com/expo/expo/pull/55520) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Update `expo-modules-macros` to 0.49.0. A `@JS` function, async function, or `@JS init` now treats a trailing `undefined` argument as left out, so the parameter gets its Swift default value. ([#55388](https://github.com/expo/expo/pull/55388) by [@tsapeta](https://github.com/tsapeta))
+- [iOS][Internal] Fix a use-after-free crash in native unit tests when the release of an unregistered module's JavaScript object drops the last reference to a `TestAppContext`. ([#55645](https://github.com/expo/expo/pull/55645) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Add the `.availableInWorklets` option to `@ExpoModule` and `@SharedObject` of Expo Modules API 2.0. Only a module with this option is available in worklet runtimes, such as the UI runtime of `react-native-worklets`. Other modules are `undefined` there. An instance that a worklet gets has the `@JS` members of its class only when the class has this option. Add the option only when the `@JS` members are safe to call from more than one thread. `ObservableState` of `@expo/ui` has the option. ([#55388](https://github.com/expo/expo/pull/55388) by [@tsapeta](https://github.com/tsapeta))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Internal] Remove unused React Native deep-import modules and type declarations, and reference `react-native` root types in `expo-dev-client`. ([#55599](https://github.com/expo/expo/pull/55599) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55522](https://github.com/expo/expo/pull/55522), [#55584](https://github.com/expo/expo/pull/55584), [#55669](https://github.com/expo/expo/pull/55669), [#55676](https://github.com/expo/expo/pull/55676))
+  - expo-modules-jsi@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes

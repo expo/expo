@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Convert `UUID` to and from a string, and `Duration` to and from a number of seconds, in Expo Modules API 2.0. ([#55522](https://github.com/expo/expo/pull/55522) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix iOS archives failing on Xcode 27 in the `Build ExpoModulesJSI xcframework` build phase with `the following command failed with exit code 0 but produced no further output`. ([#55584](https://github.com/expo/expo/pull/55584) by [@madebyjulz](https://github.com/madebyjulz))
+- [iOS] Reduce the overhead of converting JavaScript strings to Swift strings when the engine stores ASCII-only text as UTF-16, such as the results of `repeat`, `padEnd` and `join` in Hermes. A 4 KB string argument of a `@JS` function is about 15 times faster. ([#55669](https://github.com/expo/expo/pull/55669) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Reduce the overhead of converting JavaScript strings with non-ASCII characters to Swift strings. On iOS 26 and later, a 4 KB string argument of a `@JS` function with Polish or CJK text is about 6 times faster, and with emoji about 3.5 times faster. On earlier iOS versions, these strings are about 1.5 times faster. ([#55676](https://github.com/expo/expo/pull/55676) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.2
 
 ### Patch Changes

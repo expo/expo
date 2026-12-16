@@ -1,5 +1,20 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/log-box@59.0.3
+  - @expo/config-plugins@59.0.2
+  - @expo/prebuild-config@59.0.2
+  - @expo/router-server@59.0.3
+  - @expo/config@59.0.2
+  - @expo/inline-modules@0.3.2
+  - @expo/metro-config@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes
