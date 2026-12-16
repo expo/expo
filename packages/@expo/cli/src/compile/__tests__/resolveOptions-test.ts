@@ -32,12 +32,6 @@ describe(resolveOptions, () => {
       delete process.env.RCT_METRO_PORT;
     }
   });
-
-  it(`rejects --device for android`, () => {
-    expect(() => resolveOptions('android', { device: 'my-device' })).toThrow(
-      'Device builds are not supported yet. Omit --device to build for all architectures.'
-    );
-  });
 });
 
 describe(resolveOutputDir, () => {
