@@ -189,4 +189,110 @@ describe(applySwiftPMShimsAsync, () => {
       EXPECTED_SHIM_DIR
     );
   });
+
+  describe('react-native-webview', () => {
+    const WEBVIEW_ROOT = '/app/node_modules/react-native-webview';
+    const EXPECTED_WEBVIEW_SHIM_DIR = path.join(
+      IOS_SOURCE_DIR,
+      'build',
+      'generated',
+      'autolinking',
+      'expo-spm-shims',
+      'react-native-webview'
+    );
+
+    function createWebViewDep(
+      overrides?: Partial<RNConfigDependency['platforms']['ios']>
+    ): RNConfigDependency {
+      return {
+        root: WEBVIEW_ROOT,
+        name: 'react-native-webview',
+        platforms: {
+          ios: {
+            podspecPath: path.join(WEBVIEW_ROOT, 'react-native-webview.podspec'),
+            version: '14.0.1',
+            configurations: [],
+            scriptPhases: [],
+            ...overrides,
+          },
+        },
+      };
+    }
+
+    const webViewFiles = {
+      [`${WEBVIEW_ROOT}/apple/RNCWebView.mm`]: '// fabric',
+      [`${WEBVIEW_ROOT}/apple/RNCWebView.h`]: 'namespace facebook {}',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewImpl.m`]: '// impl',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewImpl.h`]: '// impl header',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewManager.mm`]: '// manager',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewManager.h`]: '// manager header',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewModule.mm`]: '// module',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewModule.h`]: '// module header',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewDecisionManager.m`]: '// decision',
+      [`${WEBVIEW_ROOT}/apple/RNCWebViewDecisionManager.h`]: '// decision header',
+      [`${WEBVIEW_ROOT}/apple/RNCWKProcessPoolManager.m`]: '// pool',
+      [`${WEBVIEW_ROOT}/apple/RNCWKProcessPoolManager.h`]: '// pool header',
+      [`${WEBVIEW_ROOT}/apple/RCTConvert+WKDataDetectorTypes.m`]: '// convert',
+      [`${WEBVIEW_ROOT}/apple/RCTConvert+WKDataDetectorTypes.h`]: '// convert header',
+    };
+
+    it('generates a SwiftPM shim for react-native-webview without Package.swift', async () => {
+      vol.fromJSON(webViewFiles);
+
+      const dependencies: Record<string, RNConfigDependency> = {
+        'react-native-webview': createWebViewDep(),
+      };
+
+      await applySwiftPMShimsAsync(dependencies, IOS_SOURCE_DIR);
+
+      expect(dependencies['react-native-webview']?.platforms.ios?.sourceDir).toBe(
+        EXPECTED_WEBVIEW_SHIM_DIR
+      );
+      expect(fs.readlinkSync(path.join(EXPECTED_WEBVIEW_SHIM_DIR, 'src'))).toBe(
+        path.join(WEBVIEW_ROOT, 'apple')
+      );
+      // C++-only RNCWebView.h must not be placed in the ObjC public headers directory.
+      expect(
+        fs.existsSync(
+          path.join(EXPECTED_WEBVIEW_SHIM_DIR, 'include', 'react-native-webview', 'RNCWebView.h')
+        )
+      ).toBe(false);
+      expect(
+        fs.readFileSync(
+          path.join(
+            EXPECTED_WEBVIEW_SHIM_DIR,
+            'include',
+            'react-native-webview',
+            'RNCWebViewImpl.h'
+          ),
+          'utf8'
+        )
+      ).toBe('// impl header');
+
+      const manifest = fs.readFileSync(
+        path.join(EXPECTED_WEBVIEW_SHIM_DIR, 'Package.swift'),
+        'utf8'
+      );
+      expect(manifest).toContain('name: "react-native-webview"');
+      expect(manifest).toContain('RCT_NEW_ARCH_ENABLED');
+      expect(manifest).toContain('.linkedFramework("WebKit")');
+      expect(manifest).toContain('.product(name: "ReactCodegen", package: "React-GeneratedCode")');
+    });
+
+    it('skips when react-native-webview already ships Package.swift', async () => {
+      vol.fromJSON({
+        ...webViewFiles,
+        [`${WEBVIEW_ROOT}/Package.swift`]: '// upstream manifest',
+      });
+
+      const dependencies: Record<string, RNConfigDependency> = {
+        'react-native-webview': createWebViewDep(),
+      };
+
+      await applySwiftPMShimsAsync(dependencies, IOS_SOURCE_DIR);
+
+      expect(dependencies['react-native-webview']?.platforms.ios?.sourceDir).toBeUndefined();
+      expect(fs.existsSync(EXPECTED_WEBVIEW_SHIM_DIR)).toBe(false);
+    });
+  });
 });
