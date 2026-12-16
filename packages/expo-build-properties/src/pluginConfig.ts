@@ -200,9 +200,9 @@ export interface PluginConfigTypeAndroid extends SharedBuildConfigFields {
    */
   useLegacyPackaging?: boolean;
   /**
-   * Use OkHttp 5 for networking. When `true`, the `expo` package adds version 5 of `com.squareup.okhttp3:okhttp`
-   * and `com.squareup.okhttp3:okhttp-urlconnection` to the app. Gradle then uses that version in place of the
-   * OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default:
+   * Use OkHttp 5 for networking. When `true`, **android/app/build.gradle** adds version 5 of
+   * `com.squareup.okhttp3:okhttp` and `com.squareup.okhttp3:okhttp-urlconnection` to the app. Gradle then uses
+   * that version in place of the OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default:
    * it attempts multiple connections concurrently, for example over IPv6 and IPv4, and uses the first that connects.
    *
    * Set to `false` to stay on OkHttp 4, for example when a library in your app does not work with OkHttp 5.
