@@ -132,7 +132,11 @@ class DevMenuFABWindow: UIWindow {
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-    let hitArea = fabFrame.insetBy(dx: -10, dy: -10)
+    let hitArea = FABPlacement.hitArea(
+      for: fabFrame,
+      in: bounds,
+      safeArea: FABInsets(safeAreaInsets)
+    )
     if hitArea.contains(point) {
       return super.hitTest(point, with: event)
     }

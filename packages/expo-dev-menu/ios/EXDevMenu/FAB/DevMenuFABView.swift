@@ -158,6 +158,7 @@ struct DevMenuFABView: View {
   // UserDefaults keys for persisting position
   private static let positionXKey = "DevMenuFAB.positionX"
   private static let positionYKey = "DevMenuFAB.positionY"
+  private static let snappedEdgeKey = "DevMenuFAB.snappedEdge"
   private static let hasStoredPositionKey = "DevMenuFAB.hasStoredPosition"
 
   private static func loadStoredPosition() -> CGPoint? {
@@ -167,14 +168,23 @@ struct DevMenuFABView: View {
     return CGPoint(x: x, y: y)
   }
 
-  private static func savePosition(_ position: CGPoint) {
+  private static func loadStoredEdge() -> FABEdge? {
+    guard let rawValue = UserDefaults.standard.string(forKey: snappedEdgeKey) else {
+      return nil
+    }
+    return FABEdge(rawValue: rawValue)
+  }
+
+  private static func savePosition(_ position: CGPoint, edge: FABEdge) {
     UserDefaults.standard.set(position.x, forKey: positionXKey)
     UserDefaults.standard.set(position.y, forKey: positionYKey)
+    UserDefaults.standard.set(edge.rawValue, forKey: snappedEdgeKey)
     UserDefaults.standard.set(true, forKey: hasStoredPositionKey)
   }
 
   @State private var position: CGPoint = .zero
   @State private var snappedEdge: FABEdge = .trailing
+  @State private var latestBounds: CGSize = .zero
   @State private var isDragging = false
   @State private var isPressed = false
   @State private var dragStartPosition: CGPoint = .zero
@@ -202,16 +212,15 @@ struct DevMenuFABView: View {
         .position(x: currentFrame.midX, y: currentFrame.midY)
         .gesture(dragGesture(bounds: geometry.size))
         .onAppear {
-          if !hasPlaced {
-            placeInitially(bounds: geometry.size, safeArea: safeAreaState.insets)
-          } else {
-            repositionForLayoutChange(bounds: geometry.size, safeArea: safeAreaState.insets)
-          }
+          latestBounds = geometry.size
+          repositionForLayoutChange(bounds: geometry.size, safeArea: safeAreaState.insets)
         }
         .onChange(of: geometry.size) { newSize in
+          latestBounds = newSize
           repositionForLayoutChange(bounds: newSize, safeArea: safeAreaState.insets)
         }
         .onChange(of: safeAreaState.insets) { newSafeArea in
+          latestBounds = geometry.size
           repositionForLayoutChange(bounds: geometry.size, safeArea: newSafeArea)
         }
         .animation(didPosition ? (isDragging ? dragSpring : FABConstants.snapAnimation) : nil, value: position)
@@ -294,16 +303,17 @@ struct DevMenuFABView: View {
           )
 
           DispatchQueue.main.async {
+            let liveBounds = latestBounds.width > 0 && latestBounds.height > 0 ? latestBounds : bounds
             let snapped = snapToEdge(
               from: position,
               velocity: velocity,
-              bounds: bounds,
+              bounds: liveBounds,
               safeArea: safeAreaState.insets
             )
             isDragging = false
             snappedEdge = snapped.edge
             position = snapped.position
-            Self.savePosition(snapped.position)
+            Self.savePosition(snapped.position, edge: snapped.edge)
             onFrameChange(CGRect(origin: snapped.position, size: fabSize))
           }
         }
@@ -317,8 +327,9 @@ struct DevMenuFABView: View {
     let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
     let initialPos: CGPoint
     if let storedPos = Self.loadStoredPosition() {
-      initialPos = ranges.clamp(storedPos)
-      snappedEdge = ranges.nearestEdge(for: initialPos.x)
+      let edge = Self.loadStoredEdge() ?? ranges.nearestEdge(for: ranges.clamp(storedPos).x)
+      snappedEdge = edge
+      initialPos = ranges.point(on: edge, y: storedPos.y)
     } else {
       initialPos = defaultPosition(bounds: bounds, safeArea: safeArea)
       snappedEdge = .trailing

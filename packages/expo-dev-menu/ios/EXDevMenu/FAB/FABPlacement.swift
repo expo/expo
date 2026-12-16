@@ -11,7 +11,7 @@ struct FABInsets: Equatable {
   let trailing: CGFloat
 }
 
-enum FABEdge: Equatable {
+enum FABEdge: String, Equatable {
   case leading
   case trailing
 }
@@ -98,5 +98,25 @@ enum FABPlacement {
     let target = validRanges.point(on: edge, y: point.y + velocity.y * momentumFactor)
 
     return (target, edge)
+  }
+
+  /// Expands the FAB frame by touch slop while clipping to the window's safe area so
+  /// transparent padding and touch slop never intercept taps inside system bars or rails.
+  static func hitArea(
+    for fabFrame: CGRect,
+    in bounds: CGRect,
+    safeArea: FABInsets,
+    slop: CGFloat = 10
+  ) -> CGRect {
+    guard !fabFrame.isEmpty else {
+      return .null
+    }
+    let safeBounds = CGRect(
+      x: bounds.minX + safeArea.leading,
+      y: bounds.minY + safeArea.top,
+      width: max(0, bounds.width - safeArea.leading - safeArea.trailing),
+      height: max(0, bounds.height - safeArea.top - safeArea.bottom)
+    )
+    return fabFrame.insetBy(dx: -slop, dy: -slop).intersection(safeBounds)
   }
 }

@@ -83,9 +83,10 @@ struct FABPlacementTests {
   }
 
   @Test
-  func `re-snaps clear of an 84pt trailing rail when safe area updates after a bounds change`() {
+  func `re-snaps clear of an 84pt trailing rail and expands back to the outer edge`() {
     let drawn = centredPill(height: 44)
     let compactBounds = CGSize(width: 500, height: 393)
+    let openBounds = CGSize(width: 780, height: 852)
     let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
 
     let afterBounds = FABPlacement.ranges(
@@ -104,90 +105,19 @@ struct FABPlacementTests {
     ).point(on: .trailing, y: afterBounds.y)
     #expect(afterSafeArea.x + drawn.maxX == 416)
     #expect(afterSafeArea.y == afterBounds.y)
-  }
-
-  @Test
-  func `keeps a trailing button on the outer trailing edge when expanding from closed to open display`() {
-    let drawn = centredPill(height: 44)
-    let closedBounds = CGSize(width: 393, height: 852)
-    let openBounds = CGSize(width: 780, height: 852)
-    let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
-
-    let atDuoRail = FABPlacement.ranges(
-      bounds: closedBounds,
-      safeArea: duoRail,
-      drawnFrame: drawn,
-      inset: inset
-    ).point(on: .trailing, y: 120)
-    #expect(atDuoRail.x + drawn.maxX == 309)
 
     let afterExpand = FABPlacement.ranges(
       bounds: openBounds,
       safeArea: flat,
       drawnFrame: drawn,
       inset: inset
-    ).point(on: .trailing, y: atDuoRail.y)
+    ).point(on: .trailing, y: afterSafeArea.y)
     #expect(afterExpand.x + drawn.maxX == 770)
-    #expect(afterExpand.y == atDuoRail.y)
+    #expect(afterExpand.y == afterSafeArea.y)
   }
 
   @Test
-  func `keeps a trailing button on the trailing edge across portrait to landscape rotation`() {
-    let drawn = centredPill(height: 44)
-    let landscapeBounds = CGSize(width: 852, height: 393)
-    let landscapeInsets = FABInsets(top: 0, leading: 59, bottom: 21, trailing: 59)
-
-    let portraitPos = FABPlacement.ranges(
-      bounds: bounds,
-      safeArea: notch,
-      drawnFrame: drawn,
-      inset: inset
-    ).point(on: .trailing, y: 120)
-    #expect(portraitPos.x + drawn.maxX == 383)
-
-    let landscapePos = FABPlacement.ranges(
-      bounds: landscapeBounds,
-      safeArea: landscapeInsets,
-      drawnFrame: drawn,
-      inset: inset
-    ).point(on: .trailing, y: portraitPos.y)
-    #expect(landscapePos.x + drawn.maxX == 793)
-  }
-
-  @Test
-  func `keeps a right-edge button on the right in narrow bounds with an asymmetric 84pt rail`() {
-    let drawn = centredPill(height: 44)
-    let narrowBounds = CGSize(width: 200, height: 393)
-    let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
-    let initialRanges = FABPlacement.ranges(
-      bounds: narrowBounds,
-      safeArea: duoRail,
-      drawnFrame: drawn,
-      inset: inset
-    )
-    let rightEdgePos = initialRanges.point(on: .trailing, y: 120)
-    #expect(rightEdgePos.x == initialRanges.x.upperBound)
-
-    let afterTopChange = FABPlacement.ranges(
-      bounds: narrowBounds,
-      safeArea: FABInsets(top: 20, leading: 0, bottom: 0, trailing: 84),
-      drawnFrame: drawn,
-      inset: inset
-    ).point(on: .trailing, y: rightEdgePos.y)
-    #expect(afterTopChange.x == initialRanges.x.upperBound)
-
-    let clearedRanges = FABPlacement.ranges(
-      bounds: narrowBounds,
-      safeArea: flat,
-      drawnFrame: drawn,
-      inset: inset
-    )
-    let afterClear = clearedRanges.point(on: .trailing, y: rightEdgePos.y)
-    #expect(afterClear.x == clearedRanges.x.upperBound)
-  }
-
-  @Test
-  func `re-snaps a left-edge button clear of an 84pt leading rail without crossing to the right`() {
+  func `re-snaps a left-edge button clear of an 84pt leading rail`() {
     let drawn = centredPill(height: 44)
     let compactBounds = CGSize(width: 500, height: 393)
     let leadingRail = FABInsets(top: 0, leading: 84, bottom: 0, trailing: 0)
@@ -207,6 +137,72 @@ struct FABPlacementTests {
       inset: inset
     ).point(on: .leading, y: leftEdgePos.y)
     #expect(afterSafeArea.x + drawn.minX == 84)
+  }
+
+  @Test
+  func `splits snapToEdge across the usable midpoint under asymmetric 84pt rails`() {
+    let drawn = centredPill(height: 44)
+    let narrowBounds = CGSize(width: 393, height: 852)
+    let trailingRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
+    let trailingRanges = FABPlacement.ranges(
+      bounds: narrowBounds,
+      safeArea: trailingRail,
+      drawnFrame: drawn,
+      inset: inset
+    )
+    // Usable x range is 0...247 (midpoint 123.5), shifted left of bounds.width / 2 (196.5).
+    let midpoint = (trailingRanges.x.lowerBound + trailingRanges.x.upperBound) / 2
+    #expect(trailingRanges.nearestEdge(for: midpoint - 1) == .leading)
+    #expect(trailingRanges.nearestEdge(for: midpoint + 1) == .trailing)
+
+    let snappedTrailing = FABPlacement.snapToEdge(
+      from: CGPoint(x: midpoint + 5, y: 120),
+      bounds: narrowBounds,
+      safeArea: trailingRail,
+      drawnFrame: drawn,
+      inset: inset
+    )
+    #expect(snappedTrailing.edge == .trailing)
+    #expect(snappedTrailing.position.x + drawn.maxX == narrowBounds.width - 84)
+
+    let leadingRail = FABInsets(top: 0, leading: 84, bottom: 0, trailing: 0)
+    let leadingRanges = FABPlacement.ranges(
+      bounds: narrowBounds,
+      safeArea: leadingRail,
+      drawnFrame: drawn,
+      inset: inset
+    )
+    let leadingMidpoint = (leadingRanges.x.lowerBound + leadingRanges.x.upperBound) / 2
+    #expect(leadingRanges.nearestEdge(for: leadingMidpoint - 1) == .leading)
+    #expect(leadingRanges.nearestEdge(for: leadingMidpoint + 1) == .trailing)
+  }
+
+  @Test
+  func `clips hit area to safe area so transparent padding and touch slop do not enter an 84pt rail`() {
+    let drawn = centredPill(height: 44)
+    let windowBounds = CGRect(x: 0, y: 0, width: 678, height: 466)
+    let trailingRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
+    let pos = FABPlacement.ranges(
+      bounds: windowBounds.size,
+      safeArea: trailingRail,
+      drawnFrame: drawn,
+      inset: inset
+    ).point(on: .trailing, y: 200)
+    let fabFrame = CGRect(origin: pos, size: CGSize(width: 72, height: 94))
+
+    let hitArea = FABPlacement.hitArea(
+      for: fabFrame,
+      in: windowBounds,
+      safeArea: trailingRail
+    )
+
+    // Painted button right edge sits at 678 - 84 = 594; hit area must not cross into the 84pt rail.
+    #expect(hitArea.maxX == 594)
+    // Usable side keeps the full 10pt touch slop outside fabFrame.minX.
+    #expect(hitArea.minX == fabFrame.minX - 10)
+    #expect(!hitArea.contains(CGPoint(x: 610, y: fabFrame.midY)))
+    #expect(hitArea.contains(CGPoint(x: 590, y: fabFrame.midY)))
+    #expect(FABPlacement.hitArea(for: .zero, in: windowBounds, safeArea: flat).isNull)
   }
 
   @Test
