@@ -1,5 +1,4 @@
 import { EasBuildIcon } from '@expo/styleguide-icons/custom/EasBuildIcon';
-import { EasSubmitIcon } from '@expo/styleguide-icons/custom/EasSubmitIcon';
 import { ActivityIcon } from '@expo/styleguide-icons/outline/ActivityIcon';
 import { Cloud01Icon } from '@expo/styleguide-icons/outline/Cloud01Icon';
 import { Dataflow01Icon } from '@expo/styleguide-icons/outline/Dataflow01Icon';
@@ -9,31 +8,42 @@ import { TerminalSquareIcon } from '@expo/styleguide-icons/outline/TerminalSquar
 import { type ComponentType, type SVGProps } from 'react';
 
 import { HomeCard, SectionHeader } from '~/ui/components/Home/components';
-import { SdkIcon } from '~/ui/components/Home/resources';
+import { ExactIcon, SdkIcon } from '~/ui/components/Home/resources';
 
 const PRODUCTS: {
   title: string;
   description: string;
   href: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  openInNewTab?: boolean;
+  badge?: string;
 }[] = [
   {
-    title: 'SDK',
-    description: 'Create a universal Android, iOS, and web app with the Expo SDK',
+    title: 'Expo Framework',
+    description: 'The React Native framework for building universal Android, iOS, and web apps.',
     href: '/versions/latest/',
     Icon: SdkIcon,
   },
   {
-    title: 'Submit',
-    description: 'Ship to the app stores without the busywork',
-    href: '/deploy/submit-to-app-stores/',
-    Icon: EasSubmitIcon,
+    title: 'Exact',
+    description:
+      'Write an app once and run it natively on the web, macOS, iOS, and Linux, with your coding agent.',
+    href: 'https://exact.expo.dev',
+    Icon: ExactIcon,
+    openInNewTab: true,
+    badge: 'New',
   },
   {
-    title: 'Workflows',
-    description: 'Mobile CI/CD built for React Native',
-    href: '/eas/workflows/get-started/',
-    Icon: Dataflow01Icon,
+    title: 'Connectors',
+    description: 'Connect your AI agent to your Expo projects in Claude, Cursor, Grok, and more.',
+    href: '/mcp/',
+    Icon: TerminalSquareIcon,
+  },
+  {
+    title: 'Simulator',
+    description: "Put a screen in your agent's hands. Spin up secure cloud simulators on demand.",
+    href: '/eas/simulators/introduction/',
+    Icon: Phone01Icon,
   },
   {
     title: 'Build',
@@ -43,17 +53,17 @@ const PRODUCTS: {
     Icon: EasBuildIcon,
   },
   {
+    title: 'Hosting',
+    description: 'Deploy your app to the web and host API routes in one command.',
+    href: '/eas/hosting/introduction/',
+    Icon: Cloud01Icon,
+  },
+  {
     title: 'Updates',
     description:
       'Instantly deliver live updates, bug fixes, content changes, beta features, and more',
     href: '/eas-update/introduction/',
     Icon: LayersTwo01Icon,
-  },
-  {
-    title: 'Hosting',
-    description: 'Deploy your app to the web and host API routes in one command.',
-    href: '/eas/hosting/introduction/',
-    Icon: Cloud01Icon,
   },
   {
     title: 'Observe',
@@ -62,28 +72,28 @@ const PRODUCTS: {
     Icon: ActivityIcon,
   },
   {
-    title: 'Simulator',
-    description: "Put a screen in your agent's hands. Spin up secure cloud simulators on demand.",
-    href: '/eas/simulators/introduction/',
-    Icon: Phone01Icon,
-  },
-  {
-    title: 'MCP',
-    description: 'Equip your AI assistants with the knowledge to build native Expo apps.',
-    href: '/mcp/',
-    Icon: TerminalSquareIcon,
+    title: 'Workflows',
+    description:
+      'Mobile CI/CD built for React Native. Automate builds, tests, and app store submissions.',
+    href: '/eas/workflows/get-started/',
+    Icon: Dataflow01Icon,
   },
 ];
 
 export function Ecosystem() {
   return (
     <>
-      <SectionHeader title="The Expo ecosystem" />
-      <div className="grid grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        {PRODUCTS.map(({ title, description, href, Icon }) => (
+      <SectionHeader
+        title="Ecosystem"
+        description="Build with the Expo Framework, Exact, or your own React Native setup."
+      />
+      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, badge }) => (
           <HomeCard
             key={title}
             href={href}
+            openInNewTab={openInNewTab}
+            badge={badge}
             title={title}
             description={description}
             icon={<Icon aria-hidden className="icon-lg text-icon-default" />}

@@ -22,7 +22,7 @@ export function Tutorials() {
   return (
     <>
       <SectionHeader
-        title="Tutorials"
+        title="Step-by-Step Tutorials"
         action={<SectionButton href="/tutorial/overview/" label="view all" />}
       />
       <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1">

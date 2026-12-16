@@ -119,7 +119,7 @@ div:not(#root) > ::-webkit-scrollbar-track {
 }
 
 div:not(#root) > ::-webkit-scrollbar-thumb {
-  @apply bg-palette-gray5 rounded-sm;
+  @apply bg-palette-gray5 rounded-[4px];
 }
 
 div:not(#root) > ::-webkit-scrollbar-thumb:hover {
@@ -473,17 +473,6 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
 
 :lang(ja) {
   line-break: strict;
-}
-
-@keyframes hero-icon-reveal {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 /* Homepage bento illustrations. The motion is slow and only runs when the user allows motion. */
