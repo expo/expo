@@ -187,7 +187,8 @@ export default function DocumentationNestedScrollLayout({
             )}>
             {isSidebarCollapsed ? null : (
               <>
-                <div className="px-4">
+                {/* A line separates the fixed head from the links that scroll, as in the Exact docs. */}
+                <div className="mx-4 border-b-[0.5px] border-default pb-2.5">
                   <SidebarHead
                     sidebarActiveGroup={sidebarActiveGroup}
                     sidebarToggle={
@@ -203,7 +204,7 @@ export default function DocumentationNestedScrollLayout({
                 <ScrollContainer
                   ref={sidebarRef}
                   scrollPosition={sidebarScrollPosition}
-                  className="px-4 pt-1.5">
+                  className="px-4 pt-2.5">
                   {sidebar}
                   <SidebarFooter />
                 </ScrollContainer>
