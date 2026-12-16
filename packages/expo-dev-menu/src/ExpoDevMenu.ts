@@ -1,3 +1,5 @@
 import { requireOptionalNativeModule } from 'expo';
 
-export default requireOptionalNativeModule('ExpoDevMenu');
+import type { ExpoDevMenu } from './ExpoDevMenu.types';
+
+export default requireOptionalNativeModule<ExpoDevMenu>('ExpoDevMenu');
