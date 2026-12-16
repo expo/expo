@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
+import { format, stripVTControlCharacters } from 'node:util';
 import { tmpdir } from 'os';
 import path from 'path';
 import prompts from 'prompts';
@@ -64,7 +65,7 @@ describe('help output', () => {
     try {
       await runExpoFeedbackAsync();
 
-      const helpOutput = consoleLogSpy.mock.calls.flat().join('\n');
+      const helpOutput = stripVTControlCharacters(consoleLogSpy.mock.calls.flat().join('\n'));
       expect(helpOutput).toContain('| Category   | Subject');
       expect(helpOutput).toContain('| skills     | Exact skill name, such as expo-router');
       expect(helpOutput).toContain('| docs       | Full Expo documentation URL');
@@ -508,7 +509,10 @@ describe('feedback submission', () => {
 
       const requestBody = JSON.parse(fetchMock.mock.calls[0][1].body);
       expect(requestBody.feedback).toBe(VALID_FEEDBACK);
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
+      const warnings = consoleWarnSpy.mock.calls.map((args) =>
+        stripVTControlCharacters(format(...args))
+      );
+      expect(warnings).toContain(
         'Passing feedback as a positional argument is deprecated. Use --message or -m instead.'
       );
     } finally {
