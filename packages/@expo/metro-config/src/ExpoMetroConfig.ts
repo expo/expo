@@ -18,6 +18,7 @@ import {
 } from '@expo/platforms';
 import { resolveFrom } from '@expo/require-utils';
 import chalk from 'chalk';
+import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
 
@@ -35,7 +36,6 @@ import { withExpoSerializers } from './serializer/withExpoSerializers';
 import { getPostcssConfigHash } from './transform-worker/postcss';
 import { toPosixPath } from './utils/filePath';
 import { getPkgVersion } from './utils/getPkgVersion';
-import { hashString } from './utils/hash';
 import { setOnReadonly } from './utils/setOnReadonly';
 
 export interface DefaultConfigOptions {
@@ -177,7 +177,7 @@ export function createStableModuleIdFactory(
 
   const memoizedGetModuleId = memoize((modulePath: string, scope: string): number => {
     // 48 bits make collisions negligible, and a number can represent them exactly.
-    return parseInt(hashString(getModulePath(modulePath, scope)).slice(0, 12), 16);
+    return crypto.hash('md5', getModulePath(modulePath, scope), 'buffer').readUIntBE(0, 6);
   });
 
   // This is an absolute file path.
