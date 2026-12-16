@@ -43,9 +43,9 @@ const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
 );
 
 /**
- * Returns whether prebuild sets up iOS with Swift Package Manager. Throws when the app config does
- * not opt into CocoaPods, the iOS project does not use Swift Package Manager yet, and the project's
- * React Native cannot set it up.
+ * Returns whether prebuild sets up iOS with Swift Package Manager. Throws when the app config
+ * enables Swift Package Manager (`ios.useCocoaPods: false`), the iOS project does not use Swift
+ * Package Manager yet, and the project's React Native cannot set it up.
  */
 export function shouldUseSwiftPM(
   projectRoot: string,
@@ -59,8 +59,8 @@ export function shouldUseSwiftPM(
   if (experiments?.swiftPackageManager !== undefined) {
     Log.warn(
       swiftPMEnabled
-        ? 'The app config sets experiments.swiftPackageManager, which was removed and has no effect. Swift Package Manager is the default for iOS. Remove experiments.swiftPackageManager from the app config. To use CocoaPods, add "ios": { "useCocoaPods": true } to the app config.'
-        : 'The app config sets experiments.swiftPackageManager, which was removed. Remove experiments.swiftPackageManager from the app config. ios.useCocoaPods keeps this project on CocoaPods.'
+        ? 'The app config sets experiments.swiftPackageManager, which was removed. Remove experiments.swiftPackageManager from the app config. ios.useCocoaPods: false enables Swift Package Manager for this project.'
+        : 'The app config sets experiments.swiftPackageManager, which was removed and has no effect. Remove experiments.swiftPackageManager from the app config. To use Swift Package Manager, add "ios": { "useCocoaPods": false } to the app config.'
     );
   }
   if (!swiftPMEnabled) {
@@ -73,10 +73,10 @@ export function shouldUseSwiftPM(
 }
 
 /**
- * Throws when the app config does not opt into CocoaPods and the installed React Native cannot set
- * up Swift Package Manager. Ignores the marker, so it can run before `--clean` deletes it. With
- * `--no-install`, a react-native that cannot be resolved is left to `setupSwiftPMAsync`, because the
- * packages may not be installed yet.
+ * Throws when the app config enables Swift Package Manager and the installed React Native cannot
+ * set it up. Ignores the marker, so it can run before `--clean` deletes it. With `--no-install`, a
+ * react-native that cannot be resolved is left to `setupSwiftPMAsync`, because the packages may
+ * not be installed yet.
  */
 export function assertCanSetUpSwiftPM(
   projectRoot: string,
@@ -99,7 +99,7 @@ export function assertCanSetUpSwiftPM(
   if (!resolveSetupAppleSpmScript(reactNativeDir)) {
     throw new CommandError(
       'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
-      'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'
+      'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and the app config sets "ios": { "useCocoaPods": false }. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'
     );
   }
 }
@@ -116,21 +116,21 @@ export function assertNoCocoaPodsProject(projectRoot: string): void {
   if (hasCocoaPodsInstalled && !IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)) {
     throw new CommandError(
       'SWIFTPM_DEFAULT_COCOAPODS_PROJECT',
-      'Prebuild stopped because CocoaPods is installed in the iOS project (ios/Podfile.lock or ios/Pods exists), and prebuild sets up iOS with Swift Package Manager unless the app config sets ios.useCocoaPods. Prebuild does not convert an installed CocoaPods project in place. To switch to Swift Package Manager, run `npx expo prebuild --clean` to regenerate the iOS project. To keep CocoaPods, add "ios": { "useCocoaPods": true } to the app config.'
+      'Prebuild stopped because CocoaPods is installed in the iOS project (ios/Podfile.lock or ios/Pods exists), and the app config sets "ios": { "useCocoaPods": false }. Prebuild does not convert an installed CocoaPods project in place. To switch to Swift Package Manager, run `npx expo prebuild --clean` to regenerate the iOS project. To keep CocoaPods, add "ios": { "useCocoaPods": true } to the app config.'
     );
   }
 }
 
 /**
- * Throws when the iOS project uses Swift Package Manager although the app config opts into
- * CocoaPods, so CocoaPods never runs against a Swift Package Manager project.
+ * Throws when the iOS project uses Swift Package Manager although the app config uses CocoaPods,
+ * so CocoaPods never runs against a Swift Package Manager project.
  */
 export function assertNoSwiftPMMarker(projectRoot: string): void {
   const marker = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot);
   if (marker) {
     throw new CommandError(
       'COCOAPODS_CONFIG_SWIFTPM_PROJECT',
-      `The iOS project uses Swift Package Manager (${path.relative(projectRoot, marker)} exists), but the app config sets "ios": { "useCocoaPods": true }. To keep Swift Package Manager, remove ios.useCocoaPods from the app config. To switch to CocoaPods, run \`npx expo prebuild --clean\` to regenerate the iOS project.`
+      `The iOS project uses Swift Package Manager (${path.relative(projectRoot, marker)} exists), but the app config does not set "ios": { "useCocoaPods": false }. To keep Swift Package Manager, set "ios": { "useCocoaPods": false } in the app config. To switch to CocoaPods, run \`npx expo prebuild --clean\` to regenerate the iOS project.`
     );
   }
 }

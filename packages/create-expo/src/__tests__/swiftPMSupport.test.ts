@@ -46,7 +46,7 @@ describe('React Native support for Swift Package Manager', () => {
       writeProject({ 'react-native': reactNative });
 
       await expect(sanitizeTemplateAsync(projectRoot)).resolves.toEqual({ useCocoaPods: false });
-      expect(readAppJson().expo.ios).toBeUndefined();
+      expect(readAppJson().expo.ios).toEqual({ useCocoaPods: false });
     }
   );
 
@@ -84,14 +84,18 @@ describe(extractAndPrepareTemplateAppAsync, () => {
     });
   });
 
-  it('writes no iOS setting for a supported React Native by default', async () => {
+  it('writes ios.useCocoaPods: false for a supported React Native by default', async () => {
     extractTemplate('0.88.1');
 
     await expect(
       extractAndPrepareTemplateAppAsync(projectRoot, { npmPackage: 'expo-template-default' })
     ).resolves.toEqual({ useCocoaPods: false });
 
-    expect(readAppJson().expo).toEqual({ name: 'my-app', slug: 'my-app' });
+    expect(readAppJson().expo).toEqual({
+      name: 'my-app',
+      slug: 'my-app',
+      ios: { useCocoaPods: false },
+    });
   });
 
   it('writes ios.useCocoaPods with cocoapods', async () => {
