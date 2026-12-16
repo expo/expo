@@ -2,16 +2,25 @@
 
 import CoreGraphics
 
-struct FABInsets {
+struct FABInsets: Equatable {
+  static let zero = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+
   let top: CGFloat
   let leading: CGFloat
   let bottom: CGFloat
   let trailing: CGFloat
 }
 
-struct FABPlacementRanges {
+struct FABPlacementRanges: Equatable {
   let x: ClosedRange<CGFloat>
   let y: ClosedRange<CGFloat>
+
+  func clamp(_ point: CGPoint) -> CGPoint {
+    return CGPoint(
+      x: min(max(point.x, x.lowerBound), x.upperBound),
+      y: min(max(point.y, y.lowerBound), y.upperBound)
+    )
+  }
 }
 
 enum FABPlacement {
@@ -35,5 +44,47 @@ enum FABPlacement {
       x: min(minX, maxX)...max(minX, maxX),
       y: min(minY, maxY)...max(minY, maxY)
     )
+  }
+
+  static func clamp(
+    _ point: CGPoint,
+    bounds: CGSize,
+    safeArea: FABInsets,
+    drawnFrame: CGRect,
+    inset: CGFloat
+  ) -> CGPoint {
+    let validRanges = ranges(
+      bounds: bounds,
+      safeArea: safeArea,
+      drawnFrame: drawnFrame,
+      inset: inset
+    )
+    return validRanges.clamp(point)
+  }
+
+  static func snapToEdge(
+    from point: CGPoint,
+    velocity: CGPoint = .zero,
+    momentumFactor: CGFloat = 0,
+    bounds: CGSize,
+    safeArea: FABInsets,
+    drawnFrame: CGRect,
+    inset: CGFloat
+  ) -> CGPoint {
+    let validRanges = ranges(
+      bounds: bounds,
+      safeArea: safeArea,
+      drawnFrame: drawnFrame,
+      inset: inset
+    )
+    let projectedX = point.x + velocity.x * momentumFactor
+    let midpointX = (validRanges.x.lowerBound + validRanges.x.upperBound) / 2
+    let targetX = projectedX < midpointX ? validRanges.x.lowerBound : validRanges.x.upperBound
+    let targetY = min(
+      max(point.y + velocity.y * momentumFactor, validRanges.y.lowerBound),
+      validRanges.y.upperBound
+    )
+
+    return CGPoint(x: targetX, y: targetY)
   }
 }

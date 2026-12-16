@@ -10,6 +10,7 @@ import SwiftUI
 class DevMenuFABWindow: UIWindow {
   private weak var manager: DevMenuManager?
   private var hostingController: UIHostingController<DevMenuFABView>?
+  private let safeAreaState = FABSafeAreaState()
   var fabFrame: CGRect = .zero
   private var currentAnimator: UIViewPropertyAnimator?
   private var targetVisibility: Bool?
@@ -33,7 +34,10 @@ class DevMenuFABWindow: UIWindow {
     isHidden = true
     alpha = 0
 
+    safeAreaState.update(FABInsets(initialSafeAreaInsets))
+
     let fabView = DevMenuFABView(
+      safeAreaState: safeAreaState,
       onOpenMenu: { [weak self] in
         self?.manager?.openMenu()
       },
@@ -96,6 +100,7 @@ class DevMenuFABWindow: UIWindow {
       }
       animator.addCompletion { [weak self] _ in
         self?.targetVisibility = nil
+        self?.syncSafeAreaInsets()
       }
       currentAnimator = animator
       animator.startAnimation()
@@ -116,6 +121,18 @@ class DevMenuFABWindow: UIWindow {
     }
   }
 
+  override func safeAreaInsetsDidChange() {
+    super.safeAreaInsetsDidChange()
+    syncSafeAreaInsets()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if !isHidden {
+      syncSafeAreaInsets()
+    }
+  }
+
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     let hitArea = fabFrame.insetBy(dx: -10, dy: -10)
     if hitArea.contains(point) {
@@ -123,6 +140,42 @@ class DevMenuFABWindow: UIWindow {
     }
 
     return nil
+  }
+
+  private var initialSafeAreaInsets: UIEdgeInsets {
+    if safeAreaInsets != .zero {
+      return safeAreaInsets
+    }
+    let fallbackWindow = windowScene?.windows.first { $0.isKeyWindow }
+      ?? windowScene?.windows.first { $0.windowLevel == .normal }
+    return fallbackWindow?.safeAreaInsets ?? .zero
+  }
+
+  private func syncSafeAreaInsets() {
+    guard transform.isIdentity else {
+      return
+    }
+    let newInsets = FABInsets(safeAreaInsets)
+    guard safeAreaState.insets != newInsets else {
+      return
+    }
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.transform.isIdentity else {
+        return
+      }
+      self.safeAreaState.update(FABInsets(self.safeAreaInsets))
+    }
+  }
+}
+
+private extension FABInsets {
+  init(_ edgeInsets: UIEdgeInsets) {
+    self.init(
+      top: edgeInsets.top,
+      leading: edgeInsets.left,
+      bottom: edgeInsets.bottom,
+      trailing: edgeInsets.right
+    )
   }
 }
 

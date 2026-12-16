@@ -2,8 +2,8 @@
 
 #if !os(macOS) && !os(tvOS)
 
+import Combine
 import SwiftUI
-import ExpoModulesCore
 
 enum FABConstants {
   static let iconSize: CGFloat = 44
@@ -120,7 +120,24 @@ struct FabPill: View {
   }
 }
 
+@MainActor
+final class FABSafeAreaState: ObservableObject {
+  @Published private(set) var insets: FABInsets
+
+  init(insets: FABInsets = .zero) {
+    self.insets = insets
+  }
+
+  func update(_ newInsets: FABInsets) {
+    guard insets != newInsets else {
+      return
+    }
+    insets = newInsets
+  }
+}
+
 struct DevMenuFABView: View {
+  @ObservedObject var safeAreaState: FABSafeAreaState
   let onOpenMenu: () -> Void
   let onFrameChange: (CGRect) -> Void
 
@@ -160,13 +177,9 @@ struct DevMenuFABView: View {
   @State private var isDragging = false
   @State private var isPressed = false
   @State private var dragStartPosition: CGPoint = .zero
+  @State private var hasPlaced = false
   @State private var didPosition = false
   @State private var pillHeight: CGFloat = FABConstants.iconSize
-
-  // Get safe area from window since .ignoresSafeArea() may zero out geometry values
-  private var windowSafeArea: UIEdgeInsets {
-    return SceneGeometry.keyWindow()?.safeAreaInsets ?? .zero
-  }
 
   private let dragSpring: Animation = .spring(
     response: 0.25,
@@ -180,45 +193,25 @@ struct DevMenuFABView: View {
 
   var body: some View {
     GeometryReader { geometry in
-      // Use window safe area - geometry values may be incorrect initially or due to .ignoresSafeArea()
-      let safeArea = EdgeInsets(
-        top: windowSafeArea.top,
-        leading: windowSafeArea.left,
-        bottom: windowSafeArea.bottom,
-        trailing: windowSafeArea.right
-      )
-
       FabPill(isPressed: $isPressed, isDragging: $isDragging)
         .frame(width: fabSize.width, height: fabSize.height)
         .onPreferenceChange(FABPillHeightKey.self) { height in
-          pillHeight = height
-          let ranges = placementRanges(bounds: geometry.size, safeArea: safeArea)
-          let clamped = CGPoint(
-            x: position.x.clamped(to: ranges.x),
-            y: position.y.clamped(to: ranges.y)
-          )
-          guard clamped != position else { return }
-          var transaction = Transaction()
-          transaction.disablesAnimations = true
-          withTransaction(transaction) {
-            position = clamped
-          }
-          onFrameChange(CGRect(origin: clamped, size: fabSize))
+          handlePillHeightChange(height, bounds: geometry.size)
         }
         .position(x: currentFrame.midX, y: currentFrame.midY)
-        .gesture(dragGesture(bounds: geometry.size, safeArea: safeArea))
+        .gesture(dragGesture(bounds: geometry.size))
         .onAppear {
-          placeInitially(bounds: geometry.size, safeArea: safeArea)
+          if !hasPlaced {
+            placeInitially(bounds: geometry.size, safeArea: safeAreaState.insets)
+          } else {
+            repositionForLayoutChange(bounds: geometry.size, safeArea: safeAreaState.insets)
+          }
         }
         .onChange(of: geometry.size) { newSize in
-          let newPos = snapToEdge(
-            from: position,
-            velocity: .zero,
-            bounds: newSize,
-            safeArea: safeArea
-          )
-          position = newPos
-          onFrameChange(CGRect(origin: newPos, size: fabSize))
+          repositionForLayoutChange(bounds: newSize, safeArea: safeAreaState.insets)
+        }
+        .onChange(of: safeAreaState.insets) { newSafeArea in
+          repositionForLayoutChange(bounds: geometry.size, safeArea: newSafeArea)
         }
         .animation(didPosition ? (isDragging ? dragSpring : FABConstants.snapAnimation) : nil, value: position)
     }
@@ -227,7 +220,51 @@ struct DevMenuFABView: View {
     .environment(\.layoutDirection, .leftToRight)
   }
 
-  private func dragGesture(bounds: CGSize, safeArea: EdgeInsets) -> some Gesture {
+  private func handlePillHeightChange(_ height: CGFloat, bounds: CGSize) {
+    pillHeight = height
+    guard hasPlaced, !isDragging, bounds.width > 0, bounds.height > 0 else {
+      return
+    }
+    let clamped = FABPlacement.clamp(
+      position,
+      bounds: bounds,
+      safeArea: safeAreaState.insets,
+      drawnFrame: drawnFrame,
+      inset: FABConstants.margin
+    )
+    guard clamped != position else {
+      return
+    }
+    var transaction = Transaction()
+    transaction.disablesAnimations = true
+    withTransaction(transaction) {
+      position = clamped
+    }
+    onFrameChange(CGRect(origin: clamped, size: fabSize))
+  }
+
+  private func repositionForLayoutChange(bounds: CGSize, safeArea: FABInsets) {
+    guard !isDragging, bounds.width > 0, bounds.height > 0 else {
+      return
+    }
+    if !hasPlaced {
+      placeInitially(bounds: bounds, safeArea: safeArea)
+      return
+    }
+    let newPos = snapToEdge(
+      from: position,
+      velocity: .zero,
+      bounds: bounds,
+      safeArea: safeArea
+    )
+    guard newPos != position else {
+      return
+    }
+    position = newPos
+    onFrameChange(CGRect(origin: newPos, size: fabSize))
+  }
+
+  private func dragGesture(bounds: CGSize) -> some Gesture {
     DragGesture(minimumDistance: 0)
       .onChanged { value in
         if !isPressed {
@@ -259,14 +296,13 @@ struct DevMenuFABView: View {
             y: value.predictedEndLocation.y - value.location.y
           )
 
-          let newPos = snapToEdge(
-            from: position,
-            velocity: velocity,
-            bounds: bounds,
-            safeArea: safeArea
-          )
-
           DispatchQueue.main.async {
+            let newPos = snapToEdge(
+              from: position,
+              velocity: velocity,
+              bounds: bounds,
+              safeArea: safeAreaState.insets
+            )
             isDragging = false
             position = newPos
             Self.savePosition(newPos)
@@ -276,17 +312,23 @@ struct DevMenuFABView: View {
       }
   }
 
-  private func placeInitially(bounds: CGSize, safeArea: EdgeInsets) {
+  private func placeInitially(bounds: CGSize, safeArea: FABInsets) {
+    guard bounds.width > 0, bounds.height > 0 else {
+      return
+    }
     let initialPos: CGPoint
     if let storedPos = Self.loadStoredPosition() {
-      let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
-      initialPos = CGPoint(
-        x: storedPos.x.clamped(to: ranges.x),
-        y: storedPos.y.clamped(to: ranges.y)
+      initialPos = FABPlacement.clamp(
+        storedPos,
+        bounds: bounds,
+        safeArea: safeArea,
+        drawnFrame: drawnFrame,
+        inset: FABConstants.margin
       )
     } else {
       initialPos = defaultPosition(bounds: bounds, safeArea: safeArea)
     }
+    hasPlaced = true
     position = initialPos
     onFrameChange(CGRect(origin: initialPos, size: fabSize))
     // Enable position animations only after the initial placement so the
@@ -298,23 +340,17 @@ struct DevMenuFABView: View {
 
   private func placementRanges(
     bounds: CGSize,
-    safeArea: EdgeInsets
-  ) -> (x: ClosedRange<CGFloat>, y: ClosedRange<CGFloat>) {
-    let ranges = FABPlacement.ranges(
+    safeArea: FABInsets
+  ) -> FABPlacementRanges {
+    return FABPlacement.ranges(
       bounds: bounds,
-      safeArea: FABInsets(
-        top: safeArea.top,
-        leading: safeArea.leading,
-        bottom: safeArea.bottom,
-        trailing: safeArea.trailing
-      ),
+      safeArea: safeArea,
       drawnFrame: drawnFrame,
       inset: FABConstants.margin
     )
-    return (ranges.x, ranges.y)
   }
 
-  private func defaultPosition(bounds: CGSize, safeArea: EdgeInsets) -> CGPoint {
+  private func defaultPosition(bounds: CGSize, safeArea: FABInsets) -> CGPoint {
     let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
     return CGPoint(x: ranges.x.upperBound, y: ranges.y.lowerBound)
   }
@@ -323,29 +359,23 @@ struct DevMenuFABView: View {
     from point: CGPoint,
     velocity: CGPoint,
     bounds: CGSize,
-    safeArea: EdgeInsets
+    safeArea: FABInsets
   ) -> CGPoint {
-    let momentumX = velocity.x * FABConstants.momentumFactor
-    let momentumY = velocity.y * FABConstants.momentumFactor
-    let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
-
-    let estimatedCenterX = point.x + self.fabSize.width / 2 + momentumX
-    let targetX = estimatedCenterX < bounds.width / 2 ? ranges.x.lowerBound : ranges.x.upperBound
-    let targetY = (point.y + momentumY).clamped(to: ranges.y)
-
-    return CGPoint(x: targetX, y: targetY)
+    return FABPlacement.snapToEdge(
+      from: point,
+      velocity: velocity,
+      momentumFactor: FABConstants.momentumFactor,
+      bounds: bounds,
+      safeArea: safeArea,
+      drawnFrame: drawnFrame,
+      inset: FABConstants.margin
+    )
   }
 }
 
 private extension CGSize {
   var magnitude: CGFloat {
     sqrt(width * width + height * height)
-  }
-}
-
-private extension Comparable {
-  func clamped(to range: ClosedRange<Self>) -> Self {
-    min(max(self, range.lowerBound), range.upperBound)
   }
 }
 
