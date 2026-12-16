@@ -174,6 +174,7 @@ struct DevMenuFABView: View {
   }
 
   @State private var position: CGPoint = .zero
+  @State private var snappedEdge: FABEdge = .trailing
   @State private var isDragging = false
   @State private var isPressed = false
   @State private var dragStartPosition: CGPoint = .zero
@@ -251,12 +252,8 @@ struct DevMenuFABView: View {
       placeInitially(bounds: bounds, safeArea: safeArea)
       return
     }
-    let newPos = snapToEdge(
-      from: position,
-      velocity: .zero,
-      bounds: bounds,
-      safeArea: safeArea
-    )
+    let newPos = placementRanges(bounds: bounds, safeArea: safeArea)
+      .point(on: snappedEdge, y: position.y)
     guard newPos != position else {
       return
     }
@@ -297,16 +294,17 @@ struct DevMenuFABView: View {
           )
 
           DispatchQueue.main.async {
-            let newPos = snapToEdge(
+            let snapped = snapToEdge(
               from: position,
               velocity: velocity,
               bounds: bounds,
               safeArea: safeAreaState.insets
             )
             isDragging = false
-            position = newPos
-            Self.savePosition(newPos)
-            onFrameChange(CGRect(origin: newPos, size: fabSize))
+            snappedEdge = snapped.edge
+            position = snapped.position
+            Self.savePosition(snapped.position)
+            onFrameChange(CGRect(origin: snapped.position, size: fabSize))
           }
         }
       }
@@ -316,17 +314,14 @@ struct DevMenuFABView: View {
     guard bounds.width > 0, bounds.height > 0 else {
       return
     }
+    let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
     let initialPos: CGPoint
     if let storedPos = Self.loadStoredPosition() {
-      initialPos = FABPlacement.clamp(
-        storedPos,
-        bounds: bounds,
-        safeArea: safeArea,
-        drawnFrame: drawnFrame,
-        inset: FABConstants.margin
-      )
+      initialPos = ranges.clamp(storedPos)
+      snappedEdge = ranges.nearestEdge(for: initialPos.x)
     } else {
       initialPos = defaultPosition(bounds: bounds, safeArea: safeArea)
+      snappedEdge = .trailing
     }
     hasPlaced = true
     position = initialPos
@@ -360,7 +355,7 @@ struct DevMenuFABView: View {
     velocity: CGPoint,
     bounds: CGSize,
     safeArea: FABInsets
-  ) -> CGPoint {
+  ) -> (position: CGPoint, edge: FABEdge) {
     return FABPlacement.snapToEdge(
       from: point,
       velocity: velocity,

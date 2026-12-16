@@ -11,6 +11,11 @@ struct FABInsets: Equatable {
   let trailing: CGFloat
 }
 
+enum FABEdge: Equatable {
+  case leading
+  case trailing
+}
+
 struct FABPlacementRanges: Equatable {
   let x: ClosedRange<CGFloat>
   let y: ClosedRange<CGFloat>
@@ -20,6 +25,17 @@ struct FABPlacementRanges: Equatable {
       x: min(max(point.x, x.lowerBound), x.upperBound),
       y: min(max(point.y, y.lowerBound), y.upperBound)
     )
+  }
+
+  func nearestEdge(for xPosition: CGFloat) -> FABEdge {
+    let midpointX = (x.lowerBound + x.upperBound) / 2
+    return xPosition < midpointX ? .leading : .trailing
+  }
+
+  func point(on edge: FABEdge, y yPosition: CGFloat) -> CGPoint {
+    let targetX = edge == .leading ? x.lowerBound : x.upperBound
+    let targetY = min(max(yPosition, y.lowerBound), y.upperBound)
+    return CGPoint(x: targetX, y: targetY)
   }
 }
 
@@ -70,7 +86,7 @@ enum FABPlacement {
     safeArea: FABInsets,
     drawnFrame: CGRect,
     inset: CGFloat
-  ) -> CGPoint {
+  ) -> (position: CGPoint, edge: FABEdge) {
     let validRanges = ranges(
       bounds: bounds,
       safeArea: safeArea,
@@ -78,13 +94,9 @@ enum FABPlacement {
       inset: inset
     )
     let projectedX = point.x + velocity.x * momentumFactor
-    let midpointX = (validRanges.x.lowerBound + validRanges.x.upperBound) / 2
-    let targetX = projectedX < midpointX ? validRanges.x.lowerBound : validRanges.x.upperBound
-    let targetY = min(
-      max(point.y + velocity.y * momentumFactor, validRanges.y.lowerBound),
-      validRanges.y.upperBound
-    )
+    let edge = validRanges.nearestEdge(for: projectedX)
+    let target = validRanges.point(on: edge, y: point.y + velocity.y * momentumFactor)
 
-    return CGPoint(x: targetX, y: targetY)
+    return (target, edge)
   }
 }

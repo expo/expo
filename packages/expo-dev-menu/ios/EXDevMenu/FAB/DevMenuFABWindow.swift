@@ -128,9 +128,7 @@ class DevMenuFABWindow: UIWindow {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    if !isHidden {
-      syncSafeAreaInsets()
-    }
+    syncSafeAreaInsets()
   }
 
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
@@ -152,7 +150,7 @@ class DevMenuFABWindow: UIWindow {
   }
 
   private func syncSafeAreaInsets() {
-    guard transform.isIdentity else {
+    guard !isHidden, transform.isIdentity else {
       return
     }
     let newInsets = FABInsets(safeAreaInsets)
@@ -160,7 +158,7 @@ class DevMenuFABWindow: UIWindow {
       return
     }
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.transform.isIdentity else {
+      guard let self, !self.isHidden, self.transform.isIdentity else {
         return
       }
       self.safeAreaState.update(FABInsets(self.safeAreaInsets))

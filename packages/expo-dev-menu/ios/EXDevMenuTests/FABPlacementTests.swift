@@ -1,3 +1,6 @@
+#if !os(macOS) && !os(tvOS)
+import Combine
+#endif
 import CoreGraphics
 import Testing
 
@@ -85,55 +88,76 @@ struct FABPlacementTests {
     let compactBounds = CGSize(width: 500, height: 393)
     let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
 
-    let afterBounds = FABPlacement.snapToEdge(
-      from: CGPoint(x: 700, y: 120),
+    let afterBounds = FABPlacement.ranges(
       bounds: compactBounds,
       safeArea: flat,
       drawnFrame: drawn,
       inset: inset
-    )
+    ).point(on: .trailing, y: 120)
     #expect(afterBounds.x + drawn.maxX == 490)
 
-    let afterSafeArea = FABPlacement.snapToEdge(
-      from: afterBounds,
+    let afterSafeArea = FABPlacement.ranges(
       bounds: compactBounds,
       safeArea: duoRail,
       drawnFrame: drawn,
       inset: inset
-    )
+    ).point(on: .trailing, y: afterBounds.y)
     #expect(afterSafeArea.x + drawn.maxX == 416)
     #expect(afterSafeArea.y == afterBounds.y)
   }
 
   @Test
-  func `re-snaps back to the trailing edge when an 84pt trailing rail clears`() {
+  func `keeps a trailing button on the outer trailing edge when expanding from closed to open display`() {
     let drawn = centredPill(height: 44)
-    let compactBounds = CGSize(width: 500, height: 393)
+    let closedBounds = CGSize(width: 393, height: 852)
+    let openBounds = CGSize(width: 780, height: 852)
     let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
 
-    let atDuoRail = FABPlacement.snapToEdge(
-      from: CGPoint(x: 428, y: 120),
-      bounds: compactBounds,
+    let atDuoRail = FABPlacement.ranges(
+      bounds: closedBounds,
       safeArea: duoRail,
       drawnFrame: drawn,
       inset: inset
-    )
-    #expect(atDuoRail.x + drawn.maxX == 416)
+    ).point(on: .trailing, y: 120)
+    #expect(atDuoRail.x + drawn.maxX == 309)
 
-    let afterRailClears = FABPlacement.snapToEdge(
-      from: atDuoRail,
-      bounds: compactBounds,
+    let afterExpand = FABPlacement.ranges(
+      bounds: openBounds,
       safeArea: flat,
       drawnFrame: drawn,
       inset: inset
-    )
-    #expect(afterRailClears.x + drawn.maxX == 490)
+    ).point(on: .trailing, y: atDuoRail.y)
+    #expect(afterExpand.x + drawn.maxX == 770)
+    #expect(afterExpand.y == atDuoRail.y)
+  }
+
+  @Test
+  func `keeps a trailing button on the trailing edge across portrait to landscape rotation`() {
+    let drawn = centredPill(height: 44)
+    let landscapeBounds = CGSize(width: 852, height: 393)
+    let landscapeInsets = FABInsets(top: 0, leading: 59, bottom: 21, trailing: 59)
+
+    let portraitPos = FABPlacement.ranges(
+      bounds: bounds,
+      safeArea: notch,
+      drawnFrame: drawn,
+      inset: inset
+    ).point(on: .trailing, y: 120)
+    #expect(portraitPos.x + drawn.maxX == 383)
+
+    let landscapePos = FABPlacement.ranges(
+      bounds: landscapeBounds,
+      safeArea: landscapeInsets,
+      drawnFrame: drawn,
+      inset: inset
+    ).point(on: .trailing, y: portraitPos.y)
+    #expect(landscapePos.x + drawn.maxX == 793)
   }
 
   @Test
   func `keeps a right-edge button on the right in narrow bounds with an asymmetric 84pt rail`() {
     let drawn = centredPill(height: 44)
-    let narrowBounds = CGSize(width: 220, height: 393)
+    let narrowBounds = CGSize(width: 200, height: 393)
     let duoRail = FABInsets(top: 0, leading: 0, bottom: 0, trailing: 84)
     let initialRanges = FABPlacement.ranges(
       bounds: narrowBounds,
@@ -141,31 +165,24 @@ struct FABPlacementTests {
       drawnFrame: drawn,
       inset: inset
     )
-    let rightEdgePos = CGPoint(x: initialRanges.x.upperBound, y: 120)
-    #expect(rightEdgePos.x == 74)
+    let rightEdgePos = initialRanges.point(on: .trailing, y: 120)
+    #expect(rightEdgePos.x == initialRanges.x.upperBound)
 
-    let afterTopChange = FABPlacement.snapToEdge(
-      from: rightEdgePos,
+    let afterTopChange = FABPlacement.ranges(
       bounds: narrowBounds,
       safeArea: FABInsets(top: 20, leading: 0, bottom: 0, trailing: 84),
       drawnFrame: drawn,
       inset: inset
-    )
+    ).point(on: .trailing, y: rightEdgePos.y)
     #expect(afterTopChange.x == initialRanges.x.upperBound)
 
-    let afterClear = FABPlacement.snapToEdge(
-      from: rightEdgePos,
-      bounds: narrowBounds,
-      safeArea: flat,
-      drawnFrame: drawn,
-      inset: inset
-    )
     let clearedRanges = FABPlacement.ranges(
       bounds: narrowBounds,
       safeArea: flat,
       drawnFrame: drawn,
       inset: inset
     )
+    let afterClear = clearedRanges.point(on: .trailing, y: rightEdgePos.y)
     #expect(afterClear.x == clearedRanges.x.upperBound)
   }
 
@@ -175,22 +192,20 @@ struct FABPlacementTests {
     let compactBounds = CGSize(width: 500, height: 393)
     let leadingRail = FABInsets(top: 0, leading: 84, bottom: 0, trailing: 0)
 
-    let leftEdgePos = FABPlacement.snapToEdge(
-      from: CGPoint(x: 0, y: 120),
+    let leftEdgePos = FABPlacement.ranges(
       bounds: compactBounds,
       safeArea: flat,
       drawnFrame: drawn,
       inset: inset
-    )
+    ).point(on: .leading, y: 120)
     #expect(leftEdgePos.x + drawn.minX == 10)
 
-    let afterSafeArea = FABPlacement.snapToEdge(
-      from: leftEdgePos,
+    let afterSafeArea = FABPlacement.ranges(
       bounds: compactBounds,
       safeArea: leadingRail,
       drawnFrame: drawn,
       inset: inset
-    )
+    ).point(on: .leading, y: leftEdgePos.y)
     #expect(afterSafeArea.x + drawn.minX == 84)
   }
 
@@ -239,8 +254,21 @@ struct FABPlacementTests {
       drawnFrame: drawn,
       inset: inset
     )
-    #expect(snapped.x == ranges.x.upperBound)
-    #expect(snapped.y == 270)
+    #expect(snapped.edge == .trailing)
+    #expect(snapped.position.x == ranges.x.upperBound)
+    #expect(snapped.position.y == 270)
+
+    let snappedLeading = FABPlacement.snapToEdge(
+      from: CGPoint(x: 150, y: 200),
+      velocity: CGPoint(x: -100, y: 0),
+      momentumFactor: 0.35,
+      bounds: bounds,
+      safeArea: notch,
+      drawnFrame: drawn,
+      inset: inset
+    )
+    #expect(snappedLeading.edge == .leading)
+    #expect(snappedLeading.position.x == ranges.x.lowerBound)
 
     let snappedClampedY = FABPlacement.snapToEdge(
       from: CGPoint(x: 150, y: 200),
@@ -251,7 +279,34 @@ struct FABPlacementTests {
       drawnFrame: drawn,
       inset: inset
     )
-    #expect(snappedClampedY.x == ranges.x.upperBound)
-    #expect(snappedClampedY.y == ranges.y.upperBound)
+    #expect(snappedClampedY.edge == .trailing)
+    #expect(snappedClampedY.position.x == ranges.x.upperBound)
+    #expect(snappedClampedY.position.y == ranges.y.upperBound)
   }
+
+  #if !os(macOS) && !os(tvOS)
+  @Test
+  @MainActor
+  func `publishes safe area updates only when insets change`() {
+    let initial = FABInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
+    let state = FABSafeAreaState(insets: initial)
+    var publishedCount = 0
+    let cancellable = state.objectWillChange.sink { _ in
+      publishedCount += 1
+    }
+    defer { cancellable.cancel() }
+
+    state.update(initial)
+    #expect(publishedCount == 0)
+    #expect(state.insets == initial)
+
+    let updated = FABInsets(top: 59, leading: 0, bottom: 34, trailing: 84)
+    state.update(updated)
+    #expect(publishedCount == 1)
+    #expect(state.insets == updated)
+
+    state.update(updated)
+    #expect(publishedCount == 1)
+  }
+  #endif
 }
