@@ -12,6 +12,27 @@ describe(resolveOptions, () => {
     );
   });
 
+  it(`rejects an invalid --port`, () => {
+    expect(() => resolveOptions('android', { dev: true, port: 'abc' })).toThrow(
+      'Invalid option: --port abc. Use a port from 1 to 65535.'
+    );
+  });
+
+  it(`rejects --port in production`, () => {
+    expect(() => resolveOptions('android', { prod: true, port: '8090' })).toThrow(
+      'The --port option only applies to development builds'
+    );
+  });
+
+  it(`uses RCT_METRO_PORT when --port is omitted`, () => {
+    process.env.RCT_METRO_PORT = '8090';
+    try {
+      expect(resolveOptions('ios', { dev: true }).port).toBe(8090);
+    } finally {
+      delete process.env.RCT_METRO_PORT;
+    }
+  });
+
   it(`rejects --device for android`, () => {
     expect(() => resolveOptions('android', { device: 'my-device' })).toThrow(
       'Device builds are not supported yet. Omit --device to build for all architectures.'

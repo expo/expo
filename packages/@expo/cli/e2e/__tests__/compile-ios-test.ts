@@ -48,6 +48,7 @@ it('runs `npx expo compile:ios --help`', async () => {
         --output-dir <dir>       Directory to copy the built app to
         --output-type <app|ipa>  Type of app binary to build
         --no-build-cache         Clean the Xcode build before building
+        --port <port>            Dev server port the app connects to. Default: 8081
         -h, --help               Usage info
 
       Build the app in development mode:
