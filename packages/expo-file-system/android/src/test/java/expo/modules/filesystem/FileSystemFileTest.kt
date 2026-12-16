@@ -44,6 +44,34 @@ class FileSystemFileTest {
     )
   }
 
+  // `createNewFile()` throws an `IOException` for a missing parent. It must reach JS as
+  // `ERR_UNABLE_TO_CREATE`, the same code that iOS uses, and not as `ERR_UNEXPECTED`.
+  @Test
+  fun createInMissingDirectoryThrowsUnableToCreate() {
+    val target = File(temporaryFolder.root, "missingDirectory/file.txt")
+    val file = FileSystemFile(Uri.fromFile(target))
+      .withAppContext(permissionServiceReturning(EnumSet.allOf(FilePermissionService.Permission::class.java)))
+
+    val exception = assertThrows(UnableToCreateException::class.java) {
+      file.create()
+    }
+    assertEquals("ERR_UNABLE_TO_CREATE", exception.code)
+    assertFalse(target.exists())
+  }
+
+  @Test
+  fun directoryCreateFileInMissingDirectoryThrowsUnableToCreate() {
+    val missingDirectory = File(temporaryFolder.root, "missingDirectory")
+    val directory = FileSystemDirectory(Uri.fromFile(missingDirectory))
+      .withAppContext(permissionServiceReturning(EnumSet.allOf(FilePermissionService.Permission::class.java)))
+
+    val exception = assertThrows(UnableToCreateException::class.java) {
+      directory.createFile(null, "file.txt")
+    }
+    assertEquals("ERR_UNABLE_TO_CREATE", exception.code)
+    assertFalse(File(missingDirectory, "file.txt").exists())
+  }
+
   @Test
   fun fileModeRequiredPermissionsMatchHandleAccess() {
     assertEquals(listOf(FilePermissionService.Permission.READ), FileMode.READ.requiredPermissions())

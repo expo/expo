@@ -2,6 +2,7 @@ package expo.modules.filesystem
 
 import android.net.Uri
 import expo.modules.kotlin.services.FilePermissionService
+import java.io.IOException
 
 class FileSystemDirectory(uri: Uri) : FileSystemPath(uri) {
   fun validatePath() {
@@ -77,8 +78,12 @@ class FileSystemDirectory(uri: Uri) : FileSystemPath(uri) {
     validateType()
     validatePermission(FilePermissionService.Permission.WRITE)
     validateChildTarget(fileName)
-    val newFile = file.createFile(mimeType ?: "text/plain", fileName)
-      ?: throw UnableToCreateException("file could not be created")
+    val newFile = try {
+      file.createFile(mimeType ?: "text/plain", fileName)
+    } catch (e: IOException) {
+      // `createNewFile()` throws when the directory does not exist.
+      throw UnableToCreateException(e.message ?: "file could not be created")
+    } ?: throw UnableToCreateException("file could not be created")
     return FileSystemFile(newFile.uri)
   }
 

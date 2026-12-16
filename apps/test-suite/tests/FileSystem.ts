@@ -731,6 +731,36 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
       expect(file.textSync()).toBe('');
     });
 
+    it('Throws an error while creating a file in a missing directory if intermediates is not set', () => {
+      const file = new File(testDirectory, 'missingDirectory', 'file.txt');
+      let error: any = null;
+      try {
+        file.create();
+      } catch (e) {
+        error = e;
+      }
+      expect(error?.code).toBe('ERR_UNABLE_TO_CREATE');
+      expect(file.exists).toBe(false);
+    });
+
+    it('Creates a file in a missing directory if intermediates is set', () => {
+      const file = new File(testDirectory, 'missingDirectory', 'file.txt');
+      file.create({ intermediates: true });
+      expect(file.exists).toBe(true);
+    });
+
+    it('Throws an error while creating a file with Directory.createFile in a missing directory', () => {
+      const directory = new Directory(testDirectory, 'missingDirectory');
+      let error: any = null;
+      try {
+        directory.createFile('file.txt', null);
+      } catch (e) {
+        error = e;
+      }
+      expect(error?.code).toBe('ERR_UNABLE_TO_CREATE');
+      expect(new File(directory, 'file.txt').exists).toBe(false);
+    });
+
     it('Throws an error if the file exists', () => {
       const file = new File(testDirectory, 'newFolder');
       file.create();
