@@ -209,7 +209,7 @@ describe(assertNoSwiftPMMarker, () => {
         name: 'CommandError',
         code: 'COCOAPODS_CONFIG_SWIFTPM_PROJECT',
         message:
-          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but the app config sets "ios": { "useCocoaPods": true }. To keep Swift Package Manager, remove ios.useCocoaPods from the app config. To switch to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
+          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but the app config does not set "ios": { "useCocoaPods": false }. To keep Swift Package Manager, set "ios": { "useCocoaPods": false } in the app config. To switch to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
       })
     );
   });
@@ -413,6 +413,7 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/xcodeproj is broken/);
     await expect(result).rejects.toThrow(printedAddCommand);
+    await expect(result).rejects.toThrow(/"ios": \{ "useCocoaPods": true \}/);
   });
 
   it(`says it could not sync, with the update command, when the script fails and the marker exists`, async () => {

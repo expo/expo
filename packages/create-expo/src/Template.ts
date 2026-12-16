@@ -427,8 +427,9 @@ async function isSwiftPMSupportedAsync(projectRoot: string): Promise<boolean> {
 
 /**
  * Sanitize a template (or example) with expected `package.json` properties and files. Sets
- * `ios.useCocoaPods` with `cocoapods`, or when the React Native version cannot use Swift Package
- * Manager, and returns whether the project uses CocoaPods.
+ * `ios.useCocoaPods` to `false` by default for new projects on supported React Native versions, or
+ * `true` with `cocoapods`, when the React Native version cannot use Swift Package Manager, or when
+ * the template already sets it to `true`, and returns whether the project uses CocoaPods.
  */
 export async function sanitizeTemplateAsync(
   projectRoot: string,
@@ -458,16 +459,18 @@ export async function sanitizeTemplateAsync(
   }
 
   const forceCocoaPods = cocoapods || !(await isSwiftPMSupportedAsync(projectRoot));
-  const defaultConfig: ExpoConfig = {
-    name: projectName,
-    slug: projectName,
-    ...(forceCocoaPods && { ios: { useCocoaPods: true } }),
-  };
-
   const appFile = new JsonFile(path.join(projectRoot, 'app.json'), {
     default: {},
   });
   const appContent = (await appFile.readAsync()) as ExpoConfig | Record<'expo', ExpoConfig>;
+  const existingIos = ('expo' in appContent ? appContent.expo : appContent).ios;
+  const useCocoaPods = forceCocoaPods || existingIos?.useCocoaPods === true;
+  const defaultConfig: ExpoConfig = {
+    name: projectName,
+    slug: projectName,
+    ios: { useCocoaPods },
+  };
+
   const appJson = deepMerge(
     appContent,
     'expo' in appContent ? { expo: defaultConfig } : defaultConfig
@@ -526,7 +529,7 @@ export async function sanitizeTemplateAsync(
   await packageFile.writeAsync(packageJson);
 
   const { ios } = 'expo' in appJson ? appJson.expo : appJson;
-  return { useCocoaPods: ios?.useCocoaPods === true };
+  return { useCocoaPods: ios?.useCocoaPods !== false };
 }
 
 export function validateName(name?: string): string | true {

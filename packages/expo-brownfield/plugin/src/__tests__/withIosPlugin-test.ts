@@ -1,4 +1,3 @@
-import type { ExpoConfig } from 'expo/config';
 import { compileModsAsync, IOSConfig } from 'expo/config-plugins';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,9 +29,8 @@ describe(withIosPlugin, () => {
         {
           name: 'test',
           slug: 'test',
-          ios: { bundleIdentifier: 'com.example.app' },
-          experiments: { swiftPackageManager: true },
-        } as ExpoConfig,
+          ios: { bundleIdentifier: 'com.example.app', useCocoaPods: false },
+        },
         props
       ),
       { projectRoot, platforms: ['ios'], assertMissingModProviders: false }

@@ -40,7 +40,7 @@ Skips installing npm dependencies, installing CocoaPods, and setting up Swift Pa
 
 ### `--cocoapods`
 
-Sets up iOS with CocoaPods instead of Swift Package Manager. This option sets `ios.useCocoaPods` to `true` in the project's [app config](/workflow/configuration/). Projects that use a React Native version older than 0.88 always use CocoaPods.
+Sets up iOS with CocoaPods instead of Swift Package Manager. By default, new projects enable Swift Package Manager by setting `ios.useCocoaPods` to `false` in the project's [app config](/workflow/configuration/); passing `--cocoapods` sets `ios.useCocoaPods` to `true`. Projects that use a React Native version older than 0.88 always use CocoaPods.
 
 ### `--no-agents-md`
 

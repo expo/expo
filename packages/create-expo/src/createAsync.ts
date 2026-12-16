@@ -402,7 +402,7 @@ export function logNodeInstallWarning(
 
 function logSwiftPMNote(cdPath: string, isSetUp: boolean): void {
   console.log(
-    `\nThis project uses Swift Package Manager for iOS instead of CocoaPods. Do not run \`pod install\` in this project. To use CocoaPods, add "ios": { "useCocoaPods": true } to app.json, then run \`npx expo prebuild --clean\`.\n`
+    `\nThis project uses Swift Package Manager for iOS instead of CocoaPods. Do not run \`pod install\` in this project. To use CocoaPods, set "ios": { "useCocoaPods": true } in app.json, then run \`npx expo prebuild --clean\`.\n`
   );
   if (!isSetUp) {
     console.log(`To finish setting up iOS, run:\n`);
@@ -414,7 +414,7 @@ function logSwiftPMNote(cdPath: string, isSetUp: boolean): void {
 
 function logSwiftPMUnsupportedNote(cdPath: string): void {
   console.log(
-    `\nSwift Package Manager is the default for iOS and requires React Native 0.88 or later. The installed react-native is older, so \`npx expo prebuild\` stops with an error. To use CocoaPods, add "ios": { "useCocoaPods": true } to app.json. To use Swift Package Manager, upgrade react-native to 0.88 or later. Then run:\n`
+    `\nSwift Package Manager requires React Native 0.88 or later. The installed react-native is older, so \`npx expo prebuild\` stops with an error. To use CocoaPods, set "ios": { "useCocoaPods": true } in app.json. To use Swift Package Manager, upgrade react-native to 0.88 or later. Then run:\n`
   );
   console.log(`  cd ${cdPath || '.'}${path.sep}`);
   console.log(`  npx ${SWIFTPM_PREBUILD_ARGS.join(' ')}`);

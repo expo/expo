@@ -89,13 +89,29 @@ describe('sanitizeTemplateAsync with cocoapods', () => {
     });
   });
 
-  it('writes no Swift Package Manager setting without cocoapods', async () => {
+  it('sets ios.useCocoaPods to false without cocoapods', async () => {
     createProject({ expo: { ios: { supportsTablet: true } } });
 
     await expect(sanitizeTemplateAsync('/project')).resolves.toEqual({ useCocoaPods: false });
 
     expect(readAppJson()).toEqual({
-      expo: { name: 'project', slug: 'project', ios: { supportsTablet: true } },
+      expo: {
+        name: 'project',
+        slug: 'project',
+        ios: { supportsTablet: true, useCocoaPods: false },
+      },
+    });
+  });
+
+  it('overrides ios.useCocoaPods: false from a template when cocoapods is passed', async () => {
+    createProject({ expo: { ios: { supportsTablet: true, useCocoaPods: false } } });
+
+    await expect(sanitizeTemplateAsync('/project', { cocoapods: true })).resolves.toEqual({
+      useCocoaPods: true,
+    });
+
+    expect(readAppJson()).toEqual({
+      expo: { name: 'project', slug: 'project', ios: { supportsTablet: true, useCocoaPods: true } },
     });
   });
 
