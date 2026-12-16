@@ -14,7 +14,7 @@ import {
 } from 'expo-location/next';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Button from '../../components/Button';
@@ -441,45 +441,47 @@ export default function LocationNextScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16 }}>
-        <Section
-          title="Providers"
-          note="Android only — iOS has a single CoreLocation source, so there is nothing to pick. Swap the backend serving positions, then press 'selected name' to confirm. Set this first: every call below uses the selected provider.">
-          <GridButton
-            label="use GMS"
-            onPress={run(
-              'provider',
-              'done. This is the default, so it is a no-op on a fresh screen.\n"selected name" then returns "GMS".\nNeeds Google Play Services on the device.',
-              async () => Location.setLocationProvider(LocationProvider.Gms())
-            )}
-          />
-          <GridButton
-            label="use Android"
-            onPress={run(
-              'provider',
-              'done. "selected name" then returns "Android".\nTalks to LocationManager directly, so it also works with no Play Services.',
-              async () => Location.setLocationProvider(LocationProvider.Android())
-            )}
-          />
-          <GridButton
-            label="use Fallback"
-            onPress={run(
-              'provider',
-              'done. "selected name" then returns\n"Fallback: GMS -> Android".\nEach call tries GMS first and drops to Android only when GMS reports itself unavailable.',
-              async () =>
-                Location.setLocationProvider(
-                  LocationProvider.Fallback([LocationProvider.Gms(), LocationProvider.Android()])
-                )
-            )}
-          />
-          <GridButton
-            label="selected name"
-            onPress={run(
-              'provider',
-              'Synchronous, returns immediately.\n"GMS" by default. "Android", or\n"Fallback: GMS -> Android" after setLocationProvider.',
-              async () => Location.getSelectedLocationProviderName()
-            )}
-          />
-        </Section>
+        {Platform.OS === 'android' && (
+          <Section
+            title="Providers"
+            note="Android only — iOS has a single CoreLocation source, so there is nothing to pick. Swap the backend serving positions, then press 'selected name' to confirm. Set this first: every call below uses the selected provider.">
+            <GridButton
+              label="use GMS"
+              onPress={run(
+                'provider',
+                'done. This is the default, so it is a no-op on a fresh screen.\n"selected name" then returns "GMS".\nNeeds Google Play Services on the device.',
+                async () => Location.setLocationProvider(LocationProvider.Gms())
+              )}
+            />
+            <GridButton
+              label="use Android"
+              onPress={run(
+                'provider',
+                'done. "selected name" then returns "Android".\nTalks to LocationManager directly, so it also works with no Play Services.',
+                async () => Location.setLocationProvider(LocationProvider.Android())
+              )}
+            />
+            <GridButton
+              label="use Fallback"
+              onPress={run(
+                'provider',
+                'done. "selected name" then returns\n"Fallback: GMS -> Android".\nEach call tries GMS first and drops to Android only when GMS reports itself unavailable.',
+                async () =>
+                  Location.setLocationProvider(
+                    LocationProvider.Fallback([LocationProvider.Gms(), LocationProvider.Android()])
+                  )
+              )}
+            />
+            <GridButton
+              label="selected name"
+              onPress={run(
+                'provider',
+                'Synchronous, returns immediately.\n"GMS" by default. "Android", or\n"Fallback: GMS -> Android" after setLocationProvider.',
+                async () => Location.getSelectedLocationProviderName()
+              )}
+            />
+          </Section>
+        )}
 
         <Section
           title="Permissions"

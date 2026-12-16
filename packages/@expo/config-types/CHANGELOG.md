@@ -1,5 +1,11 @@
 # @expo/config-types
 
+## 59.0.1
+
+### Patch Changes
+
+- Add `ios.useCocoaPods` to the `IOS` type. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+
 ## 59.0.0
 
 ### Major Changes

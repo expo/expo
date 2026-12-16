@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] The `ios.swiftPackages` docs say that apps build with Swift Package Manager unless the app config sets `ios.useCocoaPods` to `true`. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+
 ## 59.0.0
 
 ### Major Changes

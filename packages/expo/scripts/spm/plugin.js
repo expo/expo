@@ -1618,7 +1618,8 @@ function summarizeRecords(
           ...satisfiedDependencies,
           ...(record.emission?.spmProductNames ?? []),
           ...expoProductNames(record),
-        ])
+        ]),
+        record.emission?.spmPackageNames
       ),
     }))
     .filter((entry) => entry.pods.length > 0);

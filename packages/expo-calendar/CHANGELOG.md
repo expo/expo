@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Enable the class-based Calendar API in Expo Go on Android and iOS. ([#55588](https://github.com/expo/expo/pull/55588) by [@Wenszel](https://github.com/Wenszel))
+
 ## 59.0.0
 
 ### Major Changes

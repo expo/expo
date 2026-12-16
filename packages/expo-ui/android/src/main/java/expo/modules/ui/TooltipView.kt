@@ -152,7 +152,11 @@ fun FunctionalComposableScope.TooltipBoxContent(
         val defaultColors = TooltipDefaults.richTooltipColors()
 
         RichTooltip(
-          caretShape = if (showCaret) TooltipDefaults.caretShape() else null,
+          caretShape = if (showCaret) {
+            TooltipDefaults.caretShape()
+          } else {
+            null
+          },
           title = titleSlotView?.let { { it.renderSlot() } },
           action = actionSlotView?.let { { it.renderSlot() } },
           colors = TooltipDefaults.richTooltipColors(

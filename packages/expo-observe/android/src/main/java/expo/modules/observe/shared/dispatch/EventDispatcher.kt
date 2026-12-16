@@ -9,12 +9,16 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import kotlin.coroutines.resume
 
 // TODO: Make this safe for concurrent usage
 internal class EventDispatcher(
   val projectId: String,
   val baseUrl: String,
+  val useGzip: Boolean = true,
   private val httpClient: OkHttpClient = OkHttpClient()
 ) {
   private val baseProjectUrl: String
@@ -109,7 +113,7 @@ internal class EventDispatcher(
   ) {
     Log.d(OBSERVE_TAG, "Sending events to $endpointUrl")
 
-    val request = Request
+    val requestBuilder = Request
       .Builder()
       .url(endpointUrl)
       // Tells the network observer to skip this request so our own telemetry uploads don't get
@@ -117,8 +121,14 @@ internal class EventDispatcher(
       // forwarding so the server never sees it. Keep the name in sync with `INTERNAL_HEADER_NAME`
       // in `appmetrics/networkrequests/NetworkRequestInterceptor.kt`.
       .addHeader("Expo-AppMetrics-Skip", "1")
-      .post(body.toRequestBody("application/json".toMediaType()))
-      .build()
+    val mediaType = "application/json; charset=utf-8".toMediaType()
+    val request = if (useGzip) {
+      requestBuilder
+        .addHeader("Content-Encoding", "gzip")
+        .post(gzip(body).toRequestBody(mediaType))
+    } else {
+      requestBuilder.post(body.toRequestBody(mediaType))
+    }.build()
 
     if (BuildConfig.DEBUG) {
       Log.d(OBSERVE_TAG, body)
@@ -174,5 +184,11 @@ internal class EventDispatcher(
     }
 
     continuation.resume(result)
+  }
+
+  private fun gzip(body: String): ByteArray {
+    val buffer = Buffer()
+    GzipSink(buffer).buffer().use { it.writeUtf8(body) }
+    return buffer.readByteArray()
   }
 }

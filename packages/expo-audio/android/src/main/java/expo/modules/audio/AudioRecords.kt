@@ -32,7 +32,7 @@ class AudioMode(
 
 @Record
 data class RecordingOptions(
-  val extension: String,
+  val extension: String = "",
   val sampleRate: Double? = null,
   val numberOfChannels: Double? = null,
   val bitRate: Double? = null,

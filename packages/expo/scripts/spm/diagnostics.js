@@ -250,12 +250,19 @@ function mostSpecific(refusals) {
  * the SwiftPM packages already declared as frameworks, matched on the root of the
  * pod name so that a subspec (`libavif/libdav1d`) is covered by its package —
  * the match CocoaPods makes in `precompiled_modules.rb#strip_matching_dependencies`.
+ * `packageNames` holds the identities of the remote packages the module's manifest
+ * declares. A pod and its package are often named alike but spelled apart
+ * (`ReachabilitySwift`, `reachability.swift`), so those match ignoring case and
+ * punctuation.
  */
-function unmappedPodDependencies(deps, satisfied = new Set()) {
+function unmappedPodDependencies(deps, satisfied = new Set(), packageNames = []) {
+  const looseName = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const declaredPackages = new Set(packageNames.map(looseName));
   return deps.filter(
     (dep) =>
       !UNMAPPED_POD_ALLOWLIST.has(dep) &&
       !satisfied.has(dep.split('/')[0]) &&
+      !declaredPackages.has(looseName(dep.split('/')[0])) &&
       !COVERED_POD_PREFIXES.some((prefix) => dep.startsWith(prefix))
   );
 }

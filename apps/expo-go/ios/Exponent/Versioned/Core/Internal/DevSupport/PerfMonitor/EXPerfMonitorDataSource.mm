@@ -348,6 +348,9 @@ static vm_size_t EXPerfMonitorResidentMemorySize(void)
   }
 
   const facebook::react::SurfaceHandler &surfaceHandler = [surface surfaceHandler];
+  if (surfaceHandler.getStatus() != facebook::react::SurfaceHandler::Status::Running) {
+    return;
+  }
   auto mountingCoordinator = surfaceHandler.getMountingCoordinator();
   if (!mountingCoordinator) {
     return;
