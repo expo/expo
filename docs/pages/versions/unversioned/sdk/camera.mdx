@@ -43,7 +43,8 @@ You can configure `expo-camera` using its built-in [config plugin](/config-plugi
           "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera",
           "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone",
           "recordAudioAndroid": true,
-          "barcodeScannerEnabled": true
+          "barcodeScannerEnabled": true,
+          "documentScannerEnabled": true
         }
       ]
     ]
@@ -78,6 +79,13 @@ You can configure `expo-camera` using its built-in [config plugin](/config-plugi
       name: 'barcodeScannerEnabled',
       description:
         'A boolean that determines whether to enable barcode scanning support. Disabling this reduces app size when barcode scanning is not needed. On Android, this option only takes effect when `expo-camera` builds from source. [Prebuilt modules](/guides/prebuilt-expo-modules/) already include the barcode scanning libraries. To make this option apply, add `expo-camera` to `buildFromSource` in **package.json**.',
+      default: 'true',
+    },
+    {
+      name: 'documentScannerEnabled',
+      platform: 'android',
+      description:
+        'A boolean that determines whether to include the ML Kit document scanner. Disabling this reduces app size when document scanning is not needed. When it is disabled, `CameraView.isDocumentScannerAvailable` is `false` and `scanDocumentAsync` rejects. This option only takes effect when `expo-camera` builds from source. [Prebuilt modules](/guides/prebuilt-expo-modules/) already include the document scanner library. To make this option apply, add `expo-camera` to `buildFromSource` in **package.json**.',
       default: 'true',
     },
   ]}
