@@ -2929,7 +2929,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-netinfo (12.0.1):
+  - react-native-netinfo (12.1.2):
     - boost
     - DoubleConversion
     - fast_float
@@ -4712,7 +4712,7 @@ DEPENDENCIES:
   - React-mutationobservernativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver`)
   - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.1_react-native-work_460619441123e10df81bc4a2b03944a2/node_modules/react-native-keyboard-controller`)"
   - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps`)"
-  - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_b769e92fce489d4950e71dee3101eb25/node_modules/@react-native-community/netinfo`)"
+  - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context`)"
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control`)"
@@ -5060,7 +5060,7 @@ EXTERNAL SOURCES:
   react-native-maps:
     :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps"
   react-native-netinfo:
-    :path: "../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_b769e92fce489d4950e71dee3101eb25/node_modules/@react-native-community/netinfo"
+    :path: "../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo"
   react-native-pager-view:
     :path: "../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view"
   react-native-safe-area-context:
@@ -5322,7 +5322,7 @@ SPEC CHECKSUMS:
   React-mutationobservernativemodule: 4a084d28580dcf74fc64faa5fbbe2ea00fef6783
   react-native-keyboard-controller: 2734df2d4f831861aa74cb4bab722902ed4fd8c8
   react-native-maps: 822b1f277e823f73225d18b685ee74dce84a432d
-  react-native-netinfo: 4bc72ad23fb719259d9c3b71aef753d887168c37
+  react-native-netinfo: 1fb884079f09b30af6403b0649f3aad8ac1ab076
   react-native-pager-view: 974e27ca2e4cfa0d2cc88b488e70c5290e877444
   react-native-safe-area-context: 875738961814f73e7dff49811227a3f11f3f5f12
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
