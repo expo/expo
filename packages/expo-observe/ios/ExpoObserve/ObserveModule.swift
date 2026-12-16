@@ -130,18 +130,27 @@ private func getBaseUrl(_ manifest: [String: Any]) -> String? {
   return getManifestProperty("extra.eas.observe.endpointUrl", manifest) as? String
 }
 
-/// Whether uploads are gzip-compressed. Only `"none"` in extra.eas.observe.compression turns
-/// compression off.
+/// Whether uploads are gzip-compressed. Without a supported extra.eas.observe.compression value,
+/// only uploads to the Expo Observe endpoint are compressed, because a custom endpoint may not
+/// read gzip.
 internal func getUseGzip(_ manifest: [String: Any]) -> Bool {
   let value = getManifestProperty("extra.eas.observe.compression", manifest)
-  let compression = value as? String
-  if let value, !(value is NSNull), compression != "gzip", compression != "none" {
-    logger.warn(
-      "[Expo Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
-        + "supported, so uploads are gzip-compressed. Set it to \"gzip\" or \"none\"."
-    )
+  switch value as? String {
+  case "gzip":
+    return true
+  case "none":
+    return false
+  default:
+    let useGzip = getBaseUrl(manifest) == nil
+    if let value, !(value is NSNull) {
+      logger.warn(
+        "[Expo Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
+          + "supported, so uploads are \(useGzip ? "gzip-compressed" : "not compressed"). "
+          + "Set it to \"gzip\" or \"none\"."
+      )
+    }
+    return useGzip
   }
-  return compression != "none"
 }
 
 /// Traverses the manifest using a dot-separated property chain.

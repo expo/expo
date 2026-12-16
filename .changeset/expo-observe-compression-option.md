@@ -2,4 +2,4 @@
 'expo-observe': patch
 ---
 
-Add the `extra.eas.observe.compression` app config option. Set it to `"none"` to send uncompressed JSON to a custom endpoint that cannot read gzip. The default is `"gzip"`, and uploads to a custom endpoint are also gzip-compressed.
+Add the `extra.eas.observe.compression` app config option. Set it to `"gzip"` to compress uploads to a custom endpoint. Uploads to a custom endpoint are not compressed by default. Uploads to the Expo Observe endpoint are gzip-compressed by default.

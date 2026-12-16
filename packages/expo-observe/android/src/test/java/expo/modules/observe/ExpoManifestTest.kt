@@ -12,18 +12,27 @@ import org.robolectric.annotation.Config
 @Config(manifest = Config.NONE, sdk = [28])
 class ExpoManifestTest {
   @Test
-  fun `only the none compression turns gzip off`() {
-    val cases = mapOf(
-      null to true,
-      "\"gzip\"" to true,
-      "\"none\"" to false,
-      "\"deflate\"" to true,
-      "false" to true
+  fun `compression defaults to gzip only for the Expo Observe endpoint`() {
+    val customEndpoint = "\"https://otel.example.com\""
+    val cases = listOf(
+      Triple(null, null, true),
+      Triple(null, "\"gzip\"", true),
+      Triple(null, "\"none\"", false),
+      Triple(null, "\"deflate\"", true),
+      Triple(null, "false", true),
+      Triple(customEndpoint, null, false),
+      Triple(customEndpoint, "\"gzip\"", true),
+      Triple(customEndpoint, "\"none\"", false),
+      Triple(customEndpoint, "\"deflate\"", false)
     )
-    for ((compression, expected) in cases) {
-      val observe = compression?.let { """{"compression":$it}""" } ?: "{}"
+    for ((endpointUrl, compression, expected) in cases) {
+      val fields = listOfNotNull(
+        endpointUrl?.let { "\"endpointUrl\":$it" },
+        compression?.let { "\"compression\":$it" }
+      )
+      val observe = fields.joinToString(",", prefix = "{", postfix = "}")
       val manifest = Json.parseToJsonElement("""{"extra":{"eas":{"observe":$observe}}}""") as JsonObject
-      assertEquals("compression $compression", expected, ExpoManifest(manifest).useGzip)
+      assertEquals("endpointUrl $endpointUrl, compression $compression", expected, ExpoManifest(manifest).useGzip)
     }
   }
 }

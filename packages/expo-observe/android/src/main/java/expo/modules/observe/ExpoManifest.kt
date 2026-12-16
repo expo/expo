@@ -40,20 +40,29 @@ internal value class ExpoManifest(
     get() = getProperty("extra.eas.observe.endpointUrl")?.jsonPrimitive?.contentOrNull
 
   /**
-   * Whether uploads are gzip-compressed. Only `"none"` in extra.eas.observe.compression turns
-   * compression off.
+   * Whether uploads are gzip-compressed. Without a supported extra.eas.observe.compression value,
+   * only uploads to the Expo Observe endpoint are compressed, because a custom endpoint may not
+   * read gzip.
    */
   val useGzip: Boolean
     get() {
       val compression = (getProperty("extra.eas.observe.compression") as? JsonPrimitive)?.contentOrNull
-      if (compression != null && compression != "gzip" && compression != "none") {
-        Log.w(
-          OBSERVE_TAG,
-          "The app config sets extra.eas.observe.compression to \"$compression\", which is not supported, " +
-            "so uploads are gzip-compressed. Set it to \"gzip\" or \"none\"."
-        )
+      return when (compression) {
+        "gzip" -> true
+        "none" -> false
+        else -> {
+          val useGzip = baseUrl == null
+          if (compression != null) {
+            Log.w(
+              OBSERVE_TAG,
+              "The app config sets extra.eas.observe.compression to \"$compression\", which is not supported, " +
+                "so uploads are ${if (useGzip) "gzip-compressed" else "not compressed"}. " +
+                "Set it to \"gzip\" or \"none\"."
+            )
+          }
+          useGzip
+        }
       }
-      return compression != "none"
     }
 }
 

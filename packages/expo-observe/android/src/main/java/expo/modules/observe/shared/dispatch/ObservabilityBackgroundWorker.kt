@@ -45,7 +45,8 @@ class ObservabilityBackgroundWorker(
       projectId = projectId,
       sessionManager = sessionManager,
       baseUrl = baseUrl,
-      useGzip = inputData.getBoolean("useGzip", true),
+      // Work that an older app version enqueued has no useGzip. Every endpoint reads plain JSON.
+      useGzip = inputData.getBoolean("useGzip", false),
       isDebugBuild = BuildConfig.DEBUG
     )
   }
