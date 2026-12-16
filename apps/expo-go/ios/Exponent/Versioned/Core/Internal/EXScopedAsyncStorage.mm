@@ -10,6 +10,19 @@
 static NSString *const EXManifestFileName = @"manifest.json";
 static const NSUInteger EXInlineValueThreshold = 1024;
 
+static BOOL EXValidateKeys(NSArray *keys, NSError **error)
+{
+  for (id key in keys) {
+    if (![key isKindOfClass:NSString.class] || [key length] == 0) {
+      *error = [NSError errorWithDomain:@"AsyncStorageError"
+                                   code:0
+                               userInfo:@{NSLocalizedDescriptionKey: @"Invalid key - must be a string with at least one character."}];
+      return NO;
+    }
+  }
+  return YES;
+}
+
 @implementation EXScopedAsyncStorage {
   NSString *_scope;
   NSString *_directory;
@@ -30,7 +43,9 @@ static const NSUInteger EXInlineValueThreshold = 1024;
 
 - (NSString *)_scoped:(NSString *)dbName
 {
-  return [NSString stringWithFormat:@"%@-%@", _scope, dbName];
+  // The name becomes a part of a file path. The encoding removes path separators.
+  NSCharacterSet *allowed = NSCharacterSet.alphanumericCharacterSet;
+  return [NSString stringWithFormat:@"%@-%@", _scope, [dbName stringByAddingPercentEncodingWithAllowedCharacters:allowed]];
 }
 
 - (void)getValues:(NSString *)dbName
@@ -144,13 +159,21 @@ static const NSUInteger EXInlineValueThreshold = 1024;
                  reject:(RCTPromiseRejectBlock)reject
 {
   [self _legacy:^id(NSError **error) {
+    if (!EXValidateKeys(keys, error)) {
+      return nil;
+    }
     NSMutableArray *result = [NSMutableArray arrayWithCapacity:keys.count];
     for (NSString *key in keys) {
       id value = self->_manifest[key];
       if (value == NSNull.null) {
-        value = [NSString stringWithContentsOfFile:[self _filePathForKey:key]
-                                          encoding:NSUTF8StringEncoding
-                                             error:nil];
+        NSString *path = [self _filePathForKey:key];
+        value = nil;
+        if ([NSFileManager.defaultManager fileExistsAtPath:path]) {
+          value = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:error];
+          if (!value) {
+            return nil;
+          }
+        }
       }
       [result addObject:@[key, value ?: NSNull.null]];
     }
@@ -163,6 +186,17 @@ static const NSUInteger EXInlineValueThreshold = 1024;
                  reject:(RCTPromiseRejectBlock)reject
 {
   [self _legacy:^id(NSError **error) {
+    for (NSArray *pair in kvPairs) {
+      if (![pair isKindOfClass:NSArray.class] || pair.count != 2 || ![pair[1] isKindOfClass:NSString.class]) {
+        *error = [NSError errorWithDomain:@"AsyncStorageError"
+                                     code:0
+                                 userInfo:@{NSLocalizedDescriptionKey: @"Invalid entry - must be a [key, value] pair of strings."}];
+        return nil;
+      }
+      if (!EXValidateKeys(@[pair[0]], error)) {
+        return nil;
+      }
+    }
     for (NSArray<NSString *> *pair in kvPairs) {
       NSString *key = pair[0];
       NSString *value = pair[1];
@@ -191,6 +225,9 @@ static const NSUInteger EXInlineValueThreshold = 1024;
                     reject:(RCTPromiseRejectBlock)reject
 {
   [self _legacy:^id(NSError **error) {
+    if (!EXValidateKeys(keys, error)) {
+      return nil;
+    }
     for (NSString *key in keys) {
       [self _removeFileForKey:key];
       [self->_manifest removeObjectForKey:key];

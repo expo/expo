@@ -16,7 +16,9 @@ import org.asyncstorage.AsyncStorageModule
 import org.asyncstorage.NativeAsyncStorageSpec
 import org.asyncstorage.storage.StorageRegistry
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 private const val TABLE = "catalystLocalStorage"
 private const val KEY = "key"
@@ -57,7 +59,10 @@ class ExponentAsyncStorageModule(private val reactContext: ReactApplicationConte
     super.invalidate()
   }
 
-  private fun storage(db: String) = StorageRegistry.getRNStorage(reactContext, "$scope-$db")
+  // URL-encoded text has no "~" and no "/". Thus two experiences cannot get the same name,
+  // and the name cannot point to a different directory.
+  private fun storage(db: String) =
+    StorageRegistry.getRNStorage(reactContext.applicationContext, "$scope~${URLEncoder.encode(db, "UTF-8")}")
 
   override fun getValues(db: String, keys: ReadableArray, promise: Promise) = storage(db).get(keys, promise)
 
@@ -70,13 +75,21 @@ class ExponentAsyncStorageModule(private val reactContext: ReactApplicationConte
   override fun clearStorage(db: String, promise: Promise) = storage(db).clear(promise)
 
   private fun legacy(promise: Promise, block: (SQLiteDatabase) -> Any?) {
-    legacyExecutor.execute {
-      try {
-        promise.resolve(block(legacyDatabase.writableDatabase))
-      } catch (e: Exception) {
-        val userInfo = Arguments.createMap().apply { putString("type", "LegacyStorageException") }
-        promise.reject("AsyncStorageError", e.message ?: e.toString(), e, userInfo)
+    fun reject(e: Exception) {
+      val userInfo = Arguments.createMap().apply { putString("type", "LegacyStorageException") }
+      promise.reject("AsyncStorageError", e.message ?: e.toString(), e, userInfo)
+    }
+    try {
+      legacyExecutor.execute {
+        try {
+          promise.resolve(block(legacyDatabase.writableDatabase))
+        } catch (e: Exception) {
+          reject(e)
+        }
       }
+    } catch (e: RejectedExecutionException) {
+      // The module is invalidated.
+      reject(e)
     }
   }
 
