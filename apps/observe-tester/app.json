@@ -13,7 +13,8 @@
       "appleTeamId": "C8D8QTF339",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "useCocoaPods": true
     },
     "android": {
       "adaptiveIcon": {
