@@ -116,7 +116,7 @@ export default function DocumentationNestedScrollLayout({
         <div
           className={mergeClasses(
             'relative flex h-[calc(var(--nested-scroll-layout-height)-60px)] w-full self-start overflow-hidden',
-            'lg:col-start-2 lg:row-start-1 lg:mt-1 lg:mr-4 lg:h-[calc(100dvh-1.25rem)] lg:rounded-lg lg:border-[0.5px] lg:border-default lg:bg-default',
+            'lg:col-start-2 lg:row-start-1 lg:mt-4 lg:mr-4 lg:h-[calc(100dvh-2rem)] lg:w-auto lg:rounded-lg lg:border-[0.5px] lg:border-default lg:bg-default',
             'max-lg:overflow-auto',
             isSidebarCollapsed && !onSidebarToggle && 'lg:ml-4',
             isMobileMenuVisible && 'hidden'
