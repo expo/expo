@@ -11,6 +11,8 @@ import { Terminal } from '~/ui/components/Snippet';
 
 The new class-based `expo-media-library` API is now stable. The legacy API is available from `expo-media-library/legacy`. Migrate to the root `expo-media-library` import to benefit from the new API and future fixes.
 
+> **important** This guide applies to SDK 56 and later. In SDK 56, the new API moved to the root `expo-media-library` import and the legacy API moved to `expo-media-library/legacy`. On SDK 55, import the new API from `expo-media-library/next` instead of `expo-media-library`, and keep legacy imports on `expo-media-library`. `expo-media-library/legacy` does not exist on SDK 55.
+
 The new API replaces the function-based `MediaLibrary.getAssetsAsync({ ... })` style with `Asset`, `Album`, and `Query` classes. Albums and assets are now represented as class instances that hold only the ID of the native asset. Asset properties are async getters instead of pre-fetched fields. `Query` replaces the `getAssetsAsync` function with a chainable builder pattern.
 
 ## Installation

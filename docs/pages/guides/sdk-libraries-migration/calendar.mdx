@@ -11,6 +11,8 @@ import { Terminal } from '~/ui/components/Snippet';
 
 The new object-oriented `expo-calendar` API is now stable. The legacy API is available from `expo-calendar/legacy`. Migrate to the root `expo-calendar` import to benefit from the new API and future fixes.
 
+> **important** This guide applies to SDK 56 and later. In SDK 56, the new API moved to the root `expo-calendar` import and the legacy API moved to `expo-calendar/legacy`. On SDK 55, import the new API from `expo-calendar/next` instead of `expo-calendar`, and keep legacy imports on `expo-calendar`. `expo-calendar/legacy` does not exist on SDK 55.
+
 The new API replaces free functions that accepted IDs with methods on class instances. Calendars, events, reminders, and attendees are now represented as class instances with their own methods. Key changes:
 
 - Operations on calendars, events, reminders, and attendees are now methods on the corresponding instance instead of free functions that accept an ID.

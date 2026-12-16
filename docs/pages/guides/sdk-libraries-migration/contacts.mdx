@@ -12,6 +12,8 @@ import { Terminal } from '~/ui/components/Snippet';
 
 The new class-based `expo-contacts` API is now stable. The legacy API is available from `expo-contacts/legacy`. Migrate to the root `expo-contacts` import to benefit from the new API and future fixes.
 
+> **important** This guide applies to SDK 56 and later. In SDK 56, the new API moved to the root `expo-contacts` import and the legacy API moved to `expo-contacts/legacy`. On SDK 55, import the new API from `expo-contacts/next` instead of `expo-contacts`, and keep legacy imports on `expo-contacts`. `expo-contacts/legacy` does not exist on SDK 55.
+
 The new API replaces the function-based API with a `Contact` class. Contacts are represented as class instances that hold only the ID of the native contact. Key changes:
 
 - Contact properties (name, company, birthday, and more) are async getters and setters instead of plain object properties.
