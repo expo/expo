@@ -415,8 +415,9 @@ struct ModuleTests {
     }()
 
     // Pause the JavaScript thread so the scheduled release starts only after the worker holds
-    // `droppedModuleHolders`, guaranteeing the JavaScript thread retains and drops the last
-    // strong reference to the app context inside `releaseDroppedJavaScriptObject()`.
+    // `droppedModuleHolders`. This makes it likely, but not certain, that the JavaScript thread
+    // drops the last strong reference to the app context inside `releaseDroppedJavaScriptObject()`.
+    // When the worker drops it instead, the test passes on the unfixed code, but it never fails on the fixed code.
     holder.context!.pauseJavaScriptThread()
     holder.context!.moduleRegistry.unregister(moduleName: "ListeningModule")
 

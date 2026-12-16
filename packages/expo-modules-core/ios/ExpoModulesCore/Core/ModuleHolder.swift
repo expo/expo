@@ -274,10 +274,9 @@ public final class ModuleHolder {
   /// the unregistered module.
   @JavaScriptActor
   private func releaseDroppedJavaScriptObject() {
-    // Keep the app context alive until `javaScriptObject` is released and removed from
-    // `droppedModuleHolders`. Releasing the last reference to an app context that owns its
-    // runtime (such as `TestAppContext`) earlier on the JavaScript thread tears down the runtime
-    // inline before `unsetNativeState()` runs.
+    // Keep the app context alive until `javaScriptObject` is released and this holder is removed from
+    // `droppedModuleHolders`. An app context that owns its runtime, such as `TestAppContext`, destroys the runtime
+    // inline when this thread releases its last reference, so that release must come after `unsetNativeState()`.
     let appContext = self.appContext
     withExtendedLifetime(appContext) {
       if javaScriptObject != nil {
