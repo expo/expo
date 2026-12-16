@@ -1,5 +1,5 @@
 diff --git a/templates/expo-template-bare-minimum/android/app/build.gradle b/templates/expo-template-bare-minimum/android/app/build.gradle
-index fc185e53bc3..a4a850a8be8 100644
+index fc185e53bc3..66d64fd22ed 100644
 --- a/templates/expo-template-bare-minimum/android/app/build.gradle
 +++ b/templates/expo-template-bare-minimum/android/app/build.gradle
 @@ -116,7 +116,7 @@ android {
@@ -11,19 +11,6 @@ index fc185e53bc3..a4a850a8be8 100644
              def enablePngCrunchInRelease = findProperty('android.enablePngCrunchInReleaseBuilds') ?: 'true'
              crunchPngs enablePngCrunchInRelease.toBoolean()
          }
-@@ -174,6 +174,12 @@ dependencies {
-         }
-     }
- 
-+    if ((findProperty('expo.useOkHttp5') ?: "") == "true") {
-+        implementation("com.squareup.okhttp3:okhttp:5.5.1")
-+        // `okhttp-urlconnection` must have the same version as `okhttp`
-+        implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
-+    }
-+
-     if (hermesEnabled.toBoolean()) {
-         implementation("com.facebook.react:hermes-android")
-     } else {
 diff --git a/templates/expo-template-bare-minimum/android/app/src/main/AndroidManifest.xml b/templates/expo-template-bare-minimum/android/app/src/main/AndroidManifest.xml
 index 14bdba124ab..30ef6349e33 100644
 --- a/templates/expo-template-bare-minimum/android/app/src/main/AndroidManifest.xml
@@ -37,38 +24,6 @@ index 14bdba124ab..30ef6349e33 100644
        <intent-filter>
          <action android:name="android.intent.action.MAIN"/>
          <category android:name="android.intent.category.LAUNCHER"/>
-diff --git a/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt b/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
-index c4467326aa2..2be451c651a 100644
---- a/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
-+++ b/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
-@@ -5,7 +5,6 @@ import android.os.Bundle
- 
- import com.facebook.react.ReactActivity
- import com.facebook.react.ReactActivityDelegate
--import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
- import com.facebook.react.defaults.DefaultReactActivityDelegate
- 
- import expo.modules.ReactActivityDelegateWrapper
-@@ -26,8 +25,7 @@ class MainActivity : ReactActivity() {
-   override fun getMainComponentName(): String = "main"
- 
-   /**
--   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]
--   * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
-+   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate].
-    */
-   override fun createReactActivityDelegate(): ReactActivityDelegate {
-     return ReactActivityDelegateWrapper(
-@@ -35,8 +33,7 @@ class MainActivity : ReactActivity() {
-           BuildConfig.IS_NEW_ARCHITECTURE_ENABLED,
-           object : DefaultReactActivityDelegate(
-               this,
--              mainComponentName,
--              fabricEnabled
-+              mainComponentName
-           ){})
-   }
- 
 diff --git a/templates/expo-template-bare-minimum/android/build.gradle b/templates/expo-template-bare-minimum/android/build.gradle
 index 0554dd156c1..521e972aa7b 100644
 --- a/templates/expo-template-bare-minimum/android/build.gradle
@@ -99,7 +54,7 @@ index 8a6be077181..01581731149 100644
  # Bundle artifacts
  *.jsbundle
 diff --git a/templates/expo-template-bare-minimum/android/gradle.properties b/templates/expo-template-bare-minimum/android/gradle.properties
-index 97271b9456f..f96481462d0 100644
+index 97271b9456f..6826811f37f 100644
 --- a/templates/expo-template-bare-minimum/android/gradle.properties
 +++ b/templates/expo-template-bare-minimum/android/gradle.properties
 @@ -25,6 +25,12 @@ android.useAndroidX=true
@@ -136,14 +91,10 @@ index 97271b9456f..f96481462d0 100644
  expo.webp.animated=false
  
  # Enable network inspector
-@@ -59,3 +69,12 @@ EX_DEV_CLIENT_NETWORK_INSPECTOR=true
+@@ -59,3 +69,8 @@ EX_DEV_CLIENT_NETWORK_INSPECTOR=true
  
  # Use legacy packaging to compress native libraries in the resulting APK.
  expo.useLegacyPackaging=false
-+
-+# Use OkHttp 5 in place of the OkHttp 4 version that React Native depends on.
-+# Set to false if a library in your app does not work with OkHttp 5.
-+expo.useOkHttp5=true
 +
 +# Opt out of built-in kotlin and new DSL behavior that ships with AGP 9.
 +# Starting from AGP 10.x these opt outs will be removed.
@@ -227,7 +178,7 @@ index 5eed7ee8452..39baf4d6846 100644
  :end
  @rem End local scope for the variables with windows NT shell
 diff --git a/templates/expo-template-bare-minimum/ios/HelloWorld.xcodeproj/project.pbxproj b/templates/expo-template-bare-minimum/ios/HelloWorld.xcodeproj/project.pbxproj
-index 8a390c764af..2a70800ba51 100644
+index 8a390c764af..ad9f97ad63d 100644
 --- a/templates/expo-template-bare-minimum/ios/HelloWorld.xcodeproj/project.pbxproj
 +++ b/templates/expo-template-bare-minimum/ios/HelloWorld.xcodeproj/project.pbxproj
 @@ -11,6 +11,7 @@
@@ -271,14 +222,9 @@ index 8a390c764af..2a70800ba51 100644
  			);
  			runOnlyForDeploymentPostprocessing = 0;
  		};
-@@ -243,16 +247,13 @@
- 				CLANG_ENABLE_MODULES = YES;
- 				CURRENT_PROJECT_VERSION = 1;
- 				ENABLE_BITCODE = NO;
--				GCC_PREPROCESSOR_DEFINITIONS = (
--					"$(inherited)",
--					"FB_SONARKIT_ENABLED=1",
--				);
+@@ -248,11 +252,12 @@
+ 					"FB_SONARKIT_ENABLED=1",
+ 				);
  				INFOPLIST_FILE = HelloWorld/Info.plist;
 -				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
 +				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -290,7 +236,7 @@ index 8a390c764af..2a70800ba51 100644
  				MARKETING_VERSION = 1.0;
  				OTHER_LDFLAGS = (
  					"$(inherited)",
-@@ -275,11 +276,12 @@
+@@ -275,11 +280,12 @@
  				CLANG_ENABLE_MODULES = YES;
  				CURRENT_PROJECT_VERSION = 1;
  				INFOPLIST_FILE = HelloWorld/Info.plist;
@@ -304,7 +250,7 @@ index 8a390c764af..2a70800ba51 100644
  				MARKETING_VERSION = 1.0;
  				OTHER_LDFLAGS = (
  					"$(inherited)",
-@@ -341,7 +343,7 @@
+@@ -341,7 +347,7 @@
  				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
  				GCC_WARN_UNUSED_FUNCTION = YES;
  				GCC_WARN_UNUSED_VARIABLE = YES;
@@ -313,7 +259,7 @@ index 8a390c764af..2a70800ba51 100644
  				LD_RUNPATH_SEARCH_PATHS = (
  					/usr/lib/swift,
  					"$(inherited)",
-@@ -393,7 +395,7 @@
+@@ -393,7 +399,7 @@
  				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
  				GCC_WARN_UNUSED_FUNCTION = YES;
  				GCC_WARN_UNUSED_VARIABLE = YES;
@@ -323,7 +269,7 @@ index 8a390c764af..2a70800ba51 100644
  					/usr/lib/swift,
  					"$(inherited)",
 diff --git a/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift b/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
-index 9670a1ff07e..3d445938fe8 100644
+index 9670a1ff07e..34fd928b70c 100644
 --- a/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
 +++ b/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
 @@ -3,7 +3,7 @@ import React
@@ -335,7 +281,7 @@ index 9670a1ff07e..3d445938fe8 100644
    var window: UIWindow?
  
    var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
-@@ -20,45 +20,15 @@ class AppDelegate: ExpoAppDelegate {
+@@ -20,35 +20,10 @@ class AppDelegate: ExpoAppDelegate {
      reactNativeDelegate = delegate
      reactNativeFactory = factory
  
@@ -373,18 +319,8 @@ index 9670a1ff07e..3d445938fe8 100644
  }
  
  class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
-   // Extension point for config-plugins
- 
--  override func sourceURL(for bridge: RCTBridge) -> URL? {
--    // needed to return the correct URL for expo-dev-client.
--    bridge.bundleURL ?? bundleURL()
--  }
--
-   override func bundleURL() -> URL? {
- #if DEBUG
-     return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
 diff --git a/templates/expo-template-bare-minimum/ios/HelloWorld/Info.plist b/templates/expo-template-bare-minimum/ios/HelloWorld/Info.plist
-index 596dc7ce6b5..b200ffd840d 100644
+index 596dc7ce6b5..e33bda957c9 100644
 --- a/templates/expo-template-bare-minimum/ios/HelloWorld/Info.plist
 +++ b/templates/expo-template-bare-minimum/ios/HelloWorld/Info.plist
 @@ -33,6 +33,23 @@
@@ -411,14 +347,6 @@ index 596dc7ce6b5..b200ffd840d 100644
  	<key>UILaunchStoryboardName</key>
  	<string>SplashScreen</string>
  	<key>UIRequiredDeviceCapabilities</key>
-@@ -48,6 +65,6 @@
- 		<string>UIInterfaceOrientationLandscapeRight</string>
- 	</array>
- 	<key>UIViewControllerBasedStatusBarAppearance</key>
--	<false/>
-+	<true/>
- </dict>
- </plist>
 diff --git a/templates/expo-template-bare-minimum/ios/HelloWorld/SceneDelegate.swift b/templates/expo-template-bare-minimum/ios/HelloWorld/SceneDelegate.swift
 new file mode 100644
 index 00000000000..788dde8f463
@@ -455,15 +383,15 @@ index 03484edf156..1a7b1969798 100644
  prepare_react_native_project!
  
 diff --git a/templates/expo-template-bare-minimum/package.json b/templates/expo-template-bare-minimum/package.json
-index efee2954324..b6e70528406 100644
+index 41904fbc36b..c05e7ceb2b8 100644
 --- a/templates/expo-template-bare-minimum/package.json
 +++ b/templates/expo-template-bare-minimum/package.json
 @@ -2,7 +2,12 @@
    "name": "expo-template-bare-minimum",
    "description": "This bare project template includes a minimal setup for using unimodules with React Native.",
    "license": "0BSD",
--  "version": "55.0.44",
-+  "version": "59.0.2",
+-  "version": "55.0.43",
++  "version": "58.0.25",
 +  "repository": {
 +    "type": "git",
 +    "url": "https://github.com/expo/expo.git",
@@ -476,14 +404,14 @@ index efee2954324..b6e70528406 100644
      "web": "expo start --web"
    },
    "dependencies": {
--    "expo": "~55.0.32",
+-    "expo": "~55.0.31",
 -    "expo-status-bar": "~55.0.6",
 -    "react": "19.2.0",
 -    "react-native": "0.83.10"
-+    "expo": "~59.0.2",
-+    "expo-status-bar": "~59.0.0",
++    "expo": "~58.0.16",
++    "expo-status-bar": "~58.0.3",
 +    "react": "19.3.0",
-+    "react-native": "0.89.1"
++    "react-native": "0.88.0"
 +  },
 +  "publishConfig": {
 +    "executableFiles": [
