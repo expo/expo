@@ -1,5 +1,5 @@
 ---
-'expo-audio': minor
+'expo-audio': patch
 ---
 
 [iOS] Use `expo-media-session` for the audio session, so `expo-audio` and other libraries that use `expo-media-session` share one session instead of overwriting each other's configuration. Behavior changes:
