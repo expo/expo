@@ -137,7 +137,11 @@ public final class ExpoNetworkReporter: Sendable {
       return
     }
     if request.isTextResponse, let text = String(data: body, encoding: .utf8) {
+#if os(macOS) || os(tvOS)
       EXNetworkReporterBodyStore.storeTextResponseBody(text, forRequestId: requestId)
+#else
+      RCTInspectorNetworkReporter.maybeStoreResponseBody(requestId, body: text)
+#endif
     } else {
       RCTInspectorNetworkReporter.maybeStoreResponseBody(requestId, data: body, base64Encoded: true)
     }

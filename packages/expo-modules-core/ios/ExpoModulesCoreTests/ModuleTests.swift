@@ -2,6 +2,7 @@
 
 import ExpoModulesJSI
 import ExpoModulesTestCore
+import Foundation
 import Testing
 
 @testable import ExpoModulesCore
@@ -392,6 +393,63 @@ struct ModuleTests {
       try runtime.eval("expo.modules.ListeningModule.addListener('number', () => {})")
       #expect(module?.startedEvents == ["number"])
     }
+  }
+
+  @Test
+  nonisolated func `releasing an unregistered module when the app context drops its last reference does not crash`() throws {
+    final class ContextHolder: @unchecked Sendable {
+      var context: TestAppContext?
+      init(_ context: TestAppContext) {
+        self.context = context
+      }
+    }
+
+    let holder = ContextHolder(TestAppContext())
+    weak var weakContext = holder.context
+    holder.context!.moduleRegistry.register(moduleType: ListeningModule.self, name: nil)
+    try {
+      let runtime = try holder.context!.runtime
+      _ = try runtime.execute {
+        _ = try runtime.eval("expo.modules.ListeningModule")
+      }
+    }()
+
+    // Pause the JavaScript thread so the scheduled release starts only after the worker holds
+    // `droppedModuleHolders`. This makes it likely, but not certain, that the JavaScript thread
+    // drops the last strong reference to the app context inside `releaseDroppedJavaScriptObject()`.
+    // When the worker drops it instead, the test passes on the unfixed code, but it never fails on the fixed code.
+    holder.context!.pauseJavaScriptThread()
+    holder.context!.moduleRegistry.unregister(moduleName: "ListeningModule")
+
+    let lockAcquired = DispatchSemaphore(value: 0)
+    let releaseLock = DispatchSemaphore(value: 0)
+    let workerFinished = DispatchSemaphore(value: 0)
+
+    DispatchQueue(label: "expo.tests.dropped-module-holder").async {
+      let localContext = holder.context
+      holder.context = nil
+      localContext?.droppedModuleHolders.withLock { _ in
+        lockAcquired.signal()
+        releaseLock.wait()
+      }
+      workerFinished.signal()
+    }
+
+    lockAcquired.wait()
+    weakContext?.resumeJavaScriptThread()
+    // Let the JavaScript thread enter `releaseDroppedJavaScriptObject()`, retain `appContext`,
+    // and block on `droppedModuleHolders`.
+    Thread.sleep(forTimeInterval: 0.05)
+
+    releaseLock.signal()
+    workerFinished.wait()
+
+    // Wait for the JavaScript thread to finish tearing down the app context.
+    let deadline = Date().addingTimeInterval(2.0)
+    while weakContext != nil && Date() < deadline {
+      Thread.sleep(forTimeInterval: 0.01)
+    }
+    #expect(weakContext == nil)
   }
 }
 

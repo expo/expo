@@ -42,7 +42,7 @@ public final class ObserveModule: Module {
       // which is not great as it requires the app context. Ideally if we move EAS-specific config to `expo-eas-client` at some point.
       if let manifest = getManifest(appContext), let projectId = getProjectId(manifest: manifest) {
         let baseUrl = getBaseUrl(manifest)
-        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId)
+        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId, useGzip: getUseGzip(manifest))
       }
     }
 
@@ -128,6 +128,29 @@ private func getProjectId(manifest: [String: Any]) -> String? {
 
 private func getBaseUrl(_ manifest: [String: Any]) -> String? {
   return getManifestProperty("extra.eas.observe.endpointUrl", manifest) as? String
+}
+
+/// Whether uploads are gzip-compressed. Without a supported extra.eas.observe.compression value,
+/// only uploads to the Expo Observe endpoint are compressed, because a custom endpoint may not
+/// read gzip.
+internal func getUseGzip(_ manifest: [String: Any]) -> Bool {
+  let value = getManifestProperty("extra.eas.observe.compression", manifest)
+  switch value as? String {
+  case "gzip":
+    return true
+  case "none":
+    return false
+  default:
+    let useGzip = getBaseUrl(manifest) == nil
+    if let value, !(value is NSNull) {
+      logger.warn(
+        "[Expo Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
+          + "supported, so uploads are \(useGzip ? "gzip-compressed" : "not compressed"). "
+          + "Set it to \"gzip\" or \"none\"."
+      )
+    }
+    return useGzip
+  }
 }
 
 /// Traverses the manifest using a dot-separated property chain.

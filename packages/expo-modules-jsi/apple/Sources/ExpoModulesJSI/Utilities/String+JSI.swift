@@ -13,7 +13,8 @@ extension String {
   /// are copied as-is with no validation. UTF-16 is transcoded to UTF-8 on the Swift side, which is
   /// several times cheaper than letting the engine produce UTF-8 through `utf8()` and validating it
   /// again in Swift. Measured against `utf8()`: 12-byte ASCII unchanged, 4 KB ASCII 3.7x faster,
-  /// 4 KB non-ASCII 2.4x faster, 12-byte non-ASCII unchanged.
+  /// 4 KB non-ASCII 2.4x faster, 12-byte non-ASCII unchanged. UTF-16 that holds only ASCII is not
+  /// transcoded: its code units are narrowed to bytes, see `asciiString(fromUTF16:)`.
   internal init(jsiString: borrowing facebook.jsi.String, in runtime: facebook.jsi.IRuntime) {
     var result = ""
     withUnsafeMutablePointer(to: &result) { resultPtr in
@@ -88,7 +89,9 @@ private func appendEngineStringChunk(ctx: UnsafeMutableRawPointer?, ascii: Bool,
     chunk = String(decoding: bytes, as: UTF8.self)
   } else {
     let units = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt16.self), count: count)
-    if count < 512 {
+    if let ascii = asciiString(fromUTF16: units) {
+      chunk = ascii
+    } else if count < 512 {
       // Short strings: transcode straight into the string's UTF-8 storage, sized for the worst case
       // of 3 UTF-8 bytes per UTF-16 code unit (a surrogate pair is 4 bytes for 2 units). This is
       // 1.5-1.6x faster than `String(decoding:as:)` up to a few hundred code units, which carries a
@@ -107,6 +110,24 @@ private func appendEngineStringChunk(ctx: UnsafeMutableRawPointer?, ascii: Bool,
     out.pointee = chunk
   } else {
     out.pointee += chunk
+  }
+}
+
+/// Returns a string with the code units of `units` narrowed to bytes when every unit is ASCII, or nil
+/// otherwise. Engines can hand over ASCII-only text as UTF-16: Hermes does for slices of a UTF-16
+/// string and for the results of some built-ins (such as `repeat`, `padEnd` and `join`), and the
+/// default JSI implementation of `getStringData` always does. Narrowing with NEON is much cheaper
+/// than transcoding. The check runs first, so text with a non-ASCII unit does not pay for an
+/// allocation.
+private func asciiString(fromUTF16 units: UnsafeBufferPointer<UInt16>) -> String? {
+  let base = units.baseAddress!
+  let count = units.count
+  guard expo.isAsciiUtf16(base, count) else {
+    return nil
+  }
+  return String(unsafeUninitializedCapacity: count) { buffer in
+    expo.narrowUtf16(base, count, buffer.baseAddress!)
+    return count
   }
 }
 
