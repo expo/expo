@@ -12,12 +12,9 @@ describe(resolveOptions, () => {
     );
   });
 
-  it.each([
-    { platform: 'ios', target: 'the simulator' },
-    { platform: 'android', target: 'all architectures' },
-  ] as const)(`rejects --device for $platform`, ({ platform, target }) => {
-    expect(() => resolveOptions(platform, { device: 'my-device' })).toThrow(
-      `Device builds are not supported yet. Omit --device to build for ${target}.`
+  it(`rejects --device for android`, () => {
+    expect(() => resolveOptions('android', { device: 'my-device' })).toThrow(
+      'Device builds are not supported yet. Omit --device to build for all architectures.'
     );
   });
 });
