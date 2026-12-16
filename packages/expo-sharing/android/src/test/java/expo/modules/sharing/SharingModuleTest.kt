@@ -181,6 +181,11 @@ class SharingModuleTest {
     val nextChooser = awaitStartedChooser(nextShare)
     assertEquals(Intent.ACTION_CHOOSER, nextChooser.intent.action)
 
+    // A new intent that is not a share, such as a deep link, does not end the request.
+    reactContext.onNewIntent(activity, Intent(Intent.ACTION_VIEW, Uri.parse("example://note")))
+    Thread.sleep(100)
+    assertFalse(nextShare.isCompleted)
+
     nextShare.cancel()
   }
 
