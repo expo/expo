@@ -297,6 +297,8 @@ interface GenerateModulesProviderParams {
   appRoot: string;
   /** Path to the installed `expo-modules-core`. The provider has `packages` only when that core supports them. */
   corePath?: string | null;
+  /** The concrete Apple platform the target builds for. Without it, every scanned inline class is linked. */
+  targetPlatform?: SupportedPlatform;
 }
 
 /**
@@ -398,9 +400,16 @@ async function generatePackageListFileContentAsync(
   const packages = groupByPackage(modulesToImport);
 
   if (isTargetInInlineModulesTargets(params)) {
-    const inlineModules = await getIosInlineModulesClassNames(params);
+    const inlineModules = await getIosInlineModulesClassNames({
+      ...params,
+      platform: params.targetPlatform ?? 'apple',
+    });
     modulesClassNames = modulesClassNames.concat(inlineModules.modules);
-    addToPackage(packages, LOCAL_PACKAGE_NAME, { modules: inlineModules.expoModules });
+    addToPackage(packages, LOCAL_PACKAGE_NAME, {
+      modules: inlineModules.expoModules,
+      sharedObjects: inlineModules.expoSharedObjects,
+      views: inlineModules.expoViews,
+    });
   }
 
   const debugOnlyPackages = groupByPackage(debugOnlyModules);
