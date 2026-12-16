@@ -61,7 +61,7 @@ abstract class EventInputBase : Record {
 
         putNull(CalendarContract.Events.LAST_DATE)
         putNull(CalendarContract.Events.DTEND)
-        put(CalendarContract.Events.DURATION, "PT${duration}S")
+        put(CalendarContract.Events.DURATION, "P${duration}S")
       }
 
       put(CalendarContract.Events.RRULE, recurrence.toRuleString())

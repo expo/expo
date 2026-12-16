@@ -83,7 +83,7 @@ class EventRepository(private val contentResolver: ContentResolver) {
 
         putNull(CalendarContract.Events.LAST_DATE)
         putNull(CalendarContract.Events.DTEND)
-        put(CalendarContract.Events.DURATION, "PT${duration}S")
+        put(CalendarContract.Events.DURATION, "P${duration}S")
       }
       put(CalendarContract.Events.RRULE, recurrence.toRuleString())
     }
@@ -146,7 +146,7 @@ class EventRepository(private val contentResolver: ContentResolver) {
           val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
           putNull(CalendarContract.Events.LAST_DATE)
           putNull(CalendarContract.Events.DTEND)
-          put(CalendarContract.Events.DURATION, "PT${duration}S")
+          put(CalendarContract.Events.DURATION, "P${duration}S")
         }
         put(CalendarContract.Events.RRULE, recurrence.toRuleString())
       } else {
