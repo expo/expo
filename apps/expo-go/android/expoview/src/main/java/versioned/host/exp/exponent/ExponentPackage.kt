@@ -33,8 +33,6 @@ import expo.modules.manifests.core.Manifest
 import fr.greweb.reactnativeviewshot.RNViewShotModule
 import host.exp.exponent.analytics.EXL
 import host.exp.exponent.kernel.ExperienceKey
-import host.exp.exponent.kernel.ExponentKernelModuleProvider
-import host.exp.exponent.kernel.KernelConstants
 import host.exp.exponent.utils.ScopedContext
 import org.json.JSONException
 import org.reactnative.maskedview.RNCMaskedViewPackage
@@ -52,22 +50,9 @@ import java.io.UnsupportedEncodingException
 
 // This is an Expo module but not a unimodule
 class ExponentPackage : ReactPackage {
-  private val isKernel: Boolean
   private val experienceProperties: Map<String, Any?>
   private val manifest: Manifest
   private val moduleRegistryAdapter: ScopedModuleRegistryAdapter
-
-  private constructor(
-    isKernel: Boolean,
-    experienceProperties: Map<String, Any?>,
-    manifest: Manifest,
-    singletonModules: List<SingletonModule>?
-  ) {
-    this.isKernel = isKernel
-    this.experienceProperties = experienceProperties
-    this.manifest = manifest
-    moduleRegistryAdapter = createDefaultModuleRegistryAdapterForPackages(emptyList(), singletonModules, null)
-  }
 
   constructor(
     experienceProperties: Map<String, Any?>,
@@ -76,7 +61,6 @@ class ExponentPackage : ReactPackage {
     delegate: ExponentPackageDelegate?,
     singletonModules: List<SingletonModule>
   ) {
-    isKernel = false
     this.experienceProperties = experienceProperties
     this.manifest = manifest
     val packages = expoPackages ?: ExperiencePackagePicker.packages(manifest)
@@ -112,10 +96,6 @@ class ExponentPackage : ReactPackage {
         ExponentUnsignedAsyncStorageModule(reactContext)
       }
     )
-
-    if (isKernel) {
-      nativeModules.add((ExponentKernelModuleProvider.newInstance(reactContext) as NativeModule?)!!)
-    }
 
     if (isVerified) {
       try {
@@ -217,28 +197,6 @@ class ExponentPackage : ReactPackage {
     private val mapsPackage = MapsPackage()
     private val dateTimePackage = RNDateTimePickerPackage()
     private val svgPackage = SvgPackage()
-
-    fun kernelExponentPackage(
-      context: Context,
-      manifest: Manifest,
-      initialURL: String?
-    ): ExponentPackage {
-      val kernelExperienceProperties = mutableMapOf(
-        KernelConstants.LINKING_URI_KEY to "exp://",
-        KernelConstants.IS_HEADLESS_KEY to false
-      ).apply {
-        if (initialURL != null) {
-          this[KernelConstants.INTENT_URI_KEY] = initialURL
-        }
-      }
-      val singletonModules = getOrCreateSingletonModules(context, manifest, null)
-      return ExponentPackage(
-        true,
-        kernelExperienceProperties,
-        manifest,
-        singletonModules
-      )
-    }
 
     fun getOrCreateSingletonModules(
       context: Context?,
