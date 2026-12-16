@@ -1,5 +1,6 @@
 //  Copyright (c) 2020 650 Industries, Inc. All rights reserved.
 
+import Foundation
 import Testing
 
 @testable import EXUpdates
@@ -62,6 +63,22 @@ struct CodeSigningConfigurationTests {
       )
       let signatureHeader = configuration.createAcceptSignatureHeader()
       #expect(signatureHeader == "sig, keyid=\"test\", alg=\"rsa-v1_5-sha256\"")
+    }
+
+    @Test
+    func `creates signature header for ML-DSA-87`() throws {
+      let cert = getTestCertificate(TestCertificate.mldsa87Test)
+      let configuration = try CodeSigningConfiguration(
+        embeddedCertificateString: cert,
+        metadata: [
+          CodeSigningMetadataFields.AlgorithmFieldKey: CodeSigningAlgorithm.ML_DSA_87.rawValue,
+          CodeSigningMetadataFields.KeyIdFieldKey: "test"
+        ],
+        includeManifestResponseCertificateChain: false,
+        allowUnsignedManifests: false
+      )
+      let signatureHeader = configuration.createAcceptSignatureHeader()
+      #expect(signatureHeader == "sig, keyid=\"test\", alg=\"ml-dsa-87\"")
     }
 
     @Test
@@ -276,6 +293,190 @@ struct CodeSigningConfigurationTests {
       )
       #expect(signatureValidationResult.validationResult == ValidationResult.invalid)
       #expect(signatureValidationResult.expoProjectInformation == nil)
+    }
+  }
+
+  // MARK: - validateSignature with ML-DSA-87
+
+  @Suite("validateSignature with ML-DSA-87")
+  @MainActor
+  struct ValidateMLDSA87SignatureTests {
+    private static let manifestBody = Data(CertificateFixtures.testExpoUpdatesManifestBody.utf8)
+    // The RSA signature of the manifest body, with the key id that these tests configure.
+    private static let rsaSignature = CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\""
+
+    private static func createConfiguration(
+      certificate: TestCertificate,
+      algorithm: CodeSigningAlgorithm = .ML_DSA_87
+    ) throws -> CodeSigningConfiguration {
+      return try CodeSigningConfiguration(
+        embeddedCertificateString: getTestCertificate(certificate),
+        metadata: [
+          CodeSigningMetadataFields.AlgorithmFieldKey: algorithm.rawValue,
+          CodeSigningMetadataFields.KeyIdFieldKey: "test"
+        ],
+        includeManifestResponseCertificateChain: false,
+        allowUnsignedManifests: false
+      )
+    }
+
+    private static func validate(
+      certificate: TestCertificate,
+      algorithm: CodeSigningAlgorithm = .ML_DSA_87,
+      signature: String,
+      signedData: Data = manifestBody
+    ) throws -> SignatureValidationResult {
+      return try createConfiguration(certificate: certificate, algorithm: algorithm).validateSignature(
+        logger: UpdatesLogger(),
+        signature: signature,
+        signedData: signedData,
+        manifestResponseCertificateChain: nil
+      )
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `works for a certificate and signature from the code signing library`() throws {
+      let result = try Self.validate(
+        certificate: .mldsa87Test,
+        signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+      )
+      #expect(result.validationResult == ValidationResult.valid)
+      #expect(result.expoProjectInformation == nil)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `works for a certificate and signature from OpenSSL`() throws {
+      let result = try Self.validate(
+        certificate: .mldsa87OpenSSL,
+        signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87OpenSSLSignature
+      )
+      #expect(result.validationResult == ValidationResult.valid)
+      #expect(result.expoProjectInformation == nil)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `returns the Expo project information of the certificate`() throws {
+      let result = try Self.validate(
+        certificate: .mldsa87ExpoProjectInformation,
+        signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87OpenSSLSignature
+      )
+      #expect(result.validationResult == ValidationResult.valid)
+      #expect(
+        result.expoProjectInformation == ExpoProjectInformation(
+          projectId: "285dc9ca-a25d-4f60-93be-36dc312266d7",
+          scopeKey: "@test/app"
+        )
+      )
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `returns invalid when the signed data is changed`() throws {
+      var changedBody = Self.manifestBody
+      changedBody[changedBody.count - 2] ^= 0x01
+      let result = try Self.validate(
+        certificate: .mldsa87Test,
+        signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature,
+        signedData: changedBody
+      )
+      #expect(result.validationResult == ValidationResult.invalid)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `returns invalid when the signature was made with another key`() throws {
+      let result = try Self.validate(
+        certificate: .mldsa87OpenSSL,
+        signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+      )
+      #expect(result.validationResult == ValidationResult.invalid)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `returns invalid when the signature is not an ML-DSA-87 signature`() throws {
+      let rsaResult = try Self.validate(certificate: .mldsa87Test, signature: Self.rsaSignature)
+      #expect(rsaResult.validationResult == ValidationResult.invalid)
+
+      let shortResult = try Self.validate(certificate: .mldsa87Test, signature: "sig=\"aGVsbG8=\", keyid=\"test\"")
+      #expect(shortResult.validationResult == ValidationResult.invalid)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `verifies with the configured algorithm when the signature header names another`() throws {
+      // Without `alg`, the header is read as rsa-v1_5-sha256. That logs a warning and does not change the verification.
+      let signatureWithoutAlgorithm = CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+        .replacingOccurrences(of: ", alg=\"ml-dsa-87\"", with: "")
+      #expect(signatureWithoutAlgorithm != CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature)
+      let result = try Self.validate(certificate: .mldsa87Test, signature: signatureWithoutAlgorithm)
+      #expect(result.validationResult == ValidationResult.valid)
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `throws when the key id does not match`() {
+      #expect {
+        try Self.validate(certificate: .mldsa87Test, signature: "sig=\"aGVsbG8=\", keyid=\"other\", alg=\"ml-dsa-87\"")
+      } throws: { error in
+        guard case CodeSigningError.KeyIdMismatchError = error else {
+          return false
+        }
+        return true
+      }
+    }
+
+    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+    func `throws when the certificate is not valid`() {
+      #expect {
+        try Self.validate(
+          certificate: .mldsa87ValidityExpired,
+          signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+        )
+      } throws: { error in
+        guard case CodeSigningError.CertificateValidityError = error else {
+          return false
+        }
+        return true
+      }
+    }
+
+    @Test
+    func `throws when the algorithm is ML-DSA-87 and the certificate has an RSA key`() {
+      #expect {
+        try Self.validate(certificate: .test, signature: Self.rsaSignature)
+      } throws: { error in
+        guard case let CodeSigningError.CertificateAlgorithmMismatchError(algorithm, certificateKeyDescription) = error else {
+          return false
+        }
+        return algorithm == "ml-dsa-87" && certificateKeyDescription == "an RSA key"
+      }
+    }
+
+    @Test
+    func `throws when the algorithm is RSA and the certificate has an ML-DSA-87 key`() {
+      #expect {
+        try Self.validate(
+          certificate: .mldsa87Test,
+          algorithm: .RSA_SHA256,
+          signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+        )
+      } throws: { error in
+        guard case let CodeSigningError.CertificateAlgorithmMismatchError(algorithm, certificateKeyDescription) = error else {
+          return false
+        }
+        return algorithm == "rsa-v1_5-sha256" && certificateKeyDescription == "an ML-DSA-87 key"
+      }
+    }
+
+    @Test(.enabled(if: !MLDSA87CodeSigningCertificate.isSupported))
+    func `throws when the operating system cannot verify ML-DSA-87`() {
+      #expect {
+        try Self.validate(
+          certificate: .mldsa87Test,
+          signature: CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+        )
+      } throws: { error in
+        guard case CodeSigningError.MLDSA87NotSupportedError = error else {
+          return false
+        }
+        return true
+      }
     }
   }
 }

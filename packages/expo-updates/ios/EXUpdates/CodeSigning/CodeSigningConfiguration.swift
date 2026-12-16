@@ -112,13 +112,26 @@ public final class CodeSigningConfiguration: NSObject {
         logger.warn(.systemCodeSigningAlgorithmMismatch, values: ["alg": "\(signatureHeaderInfo.algorithm)"])
       }
 
+      // With only the embedded certificate, the metadata describes the signing key, so its algorithm
+      // decides how the signature is verified.
+      if self.algorithmFromMetadata == .ML_DSA_87 {
+        return try validateMLDSA87Signature(signatureHeaderInfo: signatureHeaderInfo, signedData: signedData)
+      }
+
+      if MLDSA87CodeSigningCertificate.isMLDSA87Certificate(certificateString: embeddedCertificateString) {
+        throw CodeSigningError.CertificateAlgorithmMismatchError(
+          algorithm: self.algorithmFromMetadata.rawValue,
+          certificateKeyDescription: "an ML-DSA-87 key"
+        )
+      }
+
       certificateChain = try CertificateChain(certificateStrings: [embeddedCertificateString])
     }
 
-    // For now only SHA256withRSA is supported. This technically should be `metadata.algorithm` but
+    // Certificate chains support only SHA256withRSA. This technically should be `metadata.algorithm` but
     // it breaks down when metadata is for a different key than the signing key (the case where intermediate
     // certs are served alongside the manifest and the metadata is for the root embedded cert).
-    // In the future if more methods are added we will need to be sure that we think about how to
+    // If chains need more methods, we will need to be sure that we think about how to
     // specify what algorithm should be used in the chain case. One approach may be that in the case of
     // chains served alongside the manifest we fork the behavior to trust the `info.algorithm` while keeping
     // `metadata.algorithm` for the embedded case.
@@ -136,6 +149,26 @@ public final class CodeSigningConfiguration: NSObject {
     return SignatureValidationResult(
       validationResult: isValid ? ValidationResult.valid : ValidationResult.invalid,
       expoProjectInformation: try certificateChain.codeSigningCertificate().1.expoProjectInformation()
+    )
+  }
+
+  /**
+   * Validates a signature made with the key of an embedded, self-signed ML-DSA-87 certificate.
+   */
+  private func validateMLDSA87Signature(
+    signatureHeaderInfo: SignatureHeaderInfo,
+    signedData: Data
+  ) throws -> SignatureValidationResult {
+    let certificate = try MLDSA87CodeSigningCertificate(certificateString: embeddedCertificateString)
+
+    guard let signatureData = Data(base64Encoded: signatureHeaderInfo.signature) else {
+      throw CodeSigningError.SignatureEncodingError
+    }
+
+    let isValid = try certificate.isValidSignature(signatureData, for: signedData)
+    return SignatureValidationResult(
+      validationResult: isValid ? ValidationResult.valid : ValidationResult.invalid,
+      expoProjectInformation: try certificate.x509Certificate.expoProjectInformation()
     )
   }
 

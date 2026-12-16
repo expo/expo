@@ -6,6 +6,7 @@ import expo.modules.updates.codesigning.CertificateChain.Companion.expoProjectIn
 import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updatesinterface.UpdatesLogMessage
 import java.security.Signature
+import java.security.cert.CertificateException
 
 enum class ValidationResult {
   VALID,
@@ -70,32 +71,51 @@ class CodeSigningConfiguration(
     manifestResponseCertificateChain: String?,
     logger: UpdatesLogger
   ): SignatureValidationResult {
-    val certificateChain = if (includeManifestResponseCertificateChain) {
-      CertificateChain(
-        separateCertificateChain(manifestResponseCertificateChain ?: "") + embeddedCertificateString
+    if (includeManifestResponseCertificateChain) {
+      // Certificate chains served alongside the manifest (Expo Go and development certificates)
+      // only support SHA256withRSA. The algorithm in the metadata is for the embedded root
+      // certificate, not for the leaf certificate that signs the manifest, so it can't be used here.
+      // If chains need another algorithm, one approach is to trust `info.algorithm` for the leaf.
+      return validateRSASHA256Signature(
+        CertificateChain(
+          separateCertificateChain(manifestResponseCertificateChain ?: "") + embeddedCertificateString
+        ),
+        info,
+        bodyBytes
       )
-    } else {
-      // check that the key used to sign the response is the same as the key in the code signing certificate
-      if (info.keyId != keyIdFromMetadata) {
-        throw Exception("Key with keyid=${info.keyId} from signature not found in client configuration")
-      }
-
-      // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
-      // algorithm specified in the configuration
-      if (info.algorithm != algorithmFromMetadata) {
-        logger.warn(UpdatesLogMessage.SystemCodeSigningAlgorithmMismatch, values = mapOf("alg" to info.algorithm.toString()))
-      }
-
-      CertificateChain(listOf(embeddedCertificateString))
     }
 
-    // For now only SHA256withRSA is supported. This technically should be `metadata.algorithm` but
-    // it breaks down when metadata is for a different key than the signing key (the case where intermediate
-    // certs are served alongside the manifest and the metadata is for the root embedded cert).
-    // In the future if more methods are added we will need to be sure that we think about how to
-    // specify what algorithm should be used in the chain case. One approach may be that in the case of
-    // chains served alongside the manifest we fork the behavior to trust the `info.algorithm` while keeping
-    // `metadata.algorithm` for the embedded case.
+    // check that the key used to sign the response is the same as the key in the code signing certificate
+    if (info.keyId != keyIdFromMetadata) {
+      throw Exception("Key with keyid=${info.keyId} from signature not found in client configuration")
+    }
+
+    // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
+    // algorithm specified in the configuration
+    if (info.algorithm != algorithmFromMetadata) {
+      logger.warn(UpdatesLogMessage.SystemCodeSigningAlgorithmMismatch, values = mapOf("alg" to info.algorithm.toString()))
+    }
+
+    return when (algorithmFromMetadata) {
+      CodeSigningAlgorithm.RSA_SHA256 -> {
+        if (MLDSA87Certificate.containsMLDSA87PublicKey(embeddedCertificateString)) {
+          throw CertificateException(
+            "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"${algorithmFromMetadata.algorithmName}\" (the default when alg is not set). " +
+              "The certificate was probably replaced without updating alg. " +
+              "Set alg to \"${CodeSigningAlgorithm.ML_DSA_87.algorithmName}\", or embed an RSA certificate, then rebuild the app."
+          )
+        }
+        validateRSASHA256Signature(CertificateChain(listOf(embeddedCertificateString)), info, bodyBytes)
+      }
+      CodeSigningAlgorithm.ML_DSA_87 -> validateMLDSA87Signature(info, bodyBytes)
+    }
+  }
+
+  private fun validateRSASHA256Signature(
+    certificateChain: CertificateChain,
+    info: SignatureHeaderInfo,
+    bodyBytes: ByteArray
+  ): SignatureValidationResult {
     val isValid = Signature.getInstance("SHA256withRSA").apply {
       initVerify(certificateChain.codeSigningCertificate.publicKey)
       update(bodyBytes)
@@ -108,6 +128,20 @@ class CodeSigningConfiguration(
         ValidationResult.INVALID
       },
       certificateChain.codeSigningCertificate.expoProjectInformation()
+    )
+  }
+
+  private fun validateMLDSA87Signature(info: SignatureHeaderInfo, bodyBytes: ByteArray): SignatureValidationResult {
+    val certificate = MLDSA87Certificate.createValidated(embeddedCertificateString)
+    val isValid = certificate.verifySignature(bodyBytes, Base64.decode(info.signature, Base64.DEFAULT))
+
+    return SignatureValidationResult(
+      if (isValid) {
+        ValidationResult.VALID
+      } else {
+        ValidationResult.INVALID
+      },
+      certificate.expoProjectInformation()
     )
   }
 

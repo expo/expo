@@ -49,6 +49,10 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
   case AlgorithmParseError
   case InvalidExpoProjectInformationExtensionValue
   case AcceptSignatureHeaderSerializationError(cause: Error)
+  case CertificateAlgorithmMismatchError(algorithm: String, certificateKeyDescription: String)
+  case CertificateSelfSignatureInvalidError
+  case MLDSA87CertificateFormatError(reason: String)
+  case MLDSA87NotSupportedError
 
   public var errorDescription: String? {
     switch self {
@@ -94,6 +98,20 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "Invalid Expo project information extension value"
     case let .AcceptSignatureHeaderSerializationError(cause):
       return "Failed to serialize expo-accept-signature header: \(cause.localizedDescription)"
+    case let .CertificateAlgorithmMismatchError(algorithm, certificateKeyDescription):
+      return "Code signing is configured with the algorithm \"\(algorithm)\", but the embedded code signing certificate contains " +
+        "\(certificateKeyDescription), so updates cannot be verified. In the app config, set updates.codeSigningMetadata.alg to the " +
+        "algorithm of the certificate, or set updates.codeSigningCertificate to a certificate for \"\(algorithm)\". Then rebuild the app."
+    case .CertificateSelfSignatureInvalidError:
+      return "The signature of the embedded code signing certificate is not valid. The certificate is likely corrupted or was " +
+        "edited after it was generated. Generate a new certificate and rebuild the app."
+    case let .MLDSA87CertificateFormatError(reason):
+      return "The embedded ML-DSA-87 code signing certificate cannot be used: \(reason). The certificate must be a self-signed " +
+        "X.509 certificate in the format of RFC 9881. Generate a new one with `npx expo-updates codesigning:generate` and rebuild the app."
+    case .MLDSA87NotSupportedError:
+      return "Code signing is configured with the algorithm \"ml-dsa-87\", which this version of the operating system cannot verify. " +
+        "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so updates are not applied on this device. " +
+        "Update the operating system, or sign updates with \"rsa-v1_5-sha256\" for apps that support earlier versions."
     }
   }
 }
