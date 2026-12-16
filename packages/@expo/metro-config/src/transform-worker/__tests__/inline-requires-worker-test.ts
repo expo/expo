@@ -1,4 +1,7 @@
+import { types as t, type NodePath } from '@babel/core';
+import type { BabelTransformerArgs } from '@expo/metro/metro-babel-transformer';
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import * as fs from 'fs';
 import { vol } from 'memfs';
 import { constants, runInNewContext } from 'node:vm';
@@ -797,3 +800,42 @@ it.each(['node', 'react-server'])(
     }
   }
 );
+
+it('keeps the mappings of nodes from another file when minifying', async () => {
+  const babelTransformerPath = '/root/relocating-transformer.js';
+  jest.doMock(
+    babelTransformerPath,
+    () => ({
+      transform: (args: BabelTransformerArgs) =>
+        require(transformerPath).transform({
+          ...args,
+          // Like `react-native-worklets/plugin` does for the files it generates
+          plugins: [
+            {
+              visitor: {
+                Program({ node }: NodePath) {
+                  t.traverseFast(node, ({ loc }) => {
+                    if (loc) loc.filename = '/root/local/original.js';
+                  });
+                },
+              },
+            },
+          ],
+        }),
+    }),
+    { virtual: true }
+  );
+  const result = await worker.transform(
+    { ...config, babelTransformerPath },
+    '/root',
+    'local/file.js',
+    Buffer.from('\nglobalThis.answer = value;'),
+    { dev: true, minify: true, platform: 'android', type: 'module' } as JsTransformOptions
+  );
+  const { code, map } = result.output[0]!.data;
+  const trace = new TraceMap({ ...map, version: 3, sources: ['local/file.js'] });
+  expect(originalPositionFor(trace, { line: 1, column: code.indexOf('value') })).toMatchObject({
+    line: 2,
+    column: 'globalThis.answer = '.length,
+  });
+});

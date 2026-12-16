@@ -10,16 +10,17 @@
  */
 import { transformFromAstSync, parse, types as t, template } from '@babel/core';
 import type { ParseResult, PluginItem, NodePath } from '@babel/core';
-import generate from '@babel/generator';
+import generate, { type GeneratorOptions } from '@babel/generator';
 import type { BabelTransformer, BabelTransformerArgs } from '@expo/metro/metro-babel-transformer';
 import { stableHash } from '@expo/metro/metro-cache';
 import { getCacheKey as getMetroCacheKey } from '@expo/metro/metro-cache-key';
 import { functionMapBabelPlugin } from '@expo/metro/metro-source-map';
-import type { FBSourceFunctionMap } from '@expo/metro/metro-source-map';
+import type { BasicSourceMap, FBSourceFunctionMap } from '@expo/metro/metro-source-map';
 import * as metroTransformPlugins from '@expo/metro/metro-transform-plugins';
 import type {
   JsTransformerConfig,
   JsTransformOptions,
+  MinifierOptions,
   Type,
 } from '@expo/metro/metro-transform-worker';
 import * as JsFileWrapping from '@expo/metro/metro/ModuleGraph/worker/JsFileWrapping';
@@ -34,14 +35,10 @@ import type { ExpoBabelTransformer as ExpoBabelTransformerWithCacheKey } from '.
 import { embedCurrentFingerprints, type CacheVaryDim } from '../cache-vary/ambient';
 import type { ExpoJsOutput, ReconcileTransformSettings } from '../serializer/jsOutput';
 import {
-  composeSourceMaps,
-  rawMappingsToEncodedMap,
   vlqMapFromDecodedMap,
   vlqMapFromEncodedMap,
   type BabelDecodedMap,
-  type BabelSourceMapSegment,
   type EncodedMappings,
-  type EncodedTransformerSourceMap,
   type VlqMap,
 } from '../serializer/sourceMap';
 import { importExportPlugin, importExportLiveBindingsPlugin } from '../transform-plugins';
@@ -97,11 +94,8 @@ interface JSFile extends BaseFile {
   readonly loaderReference?: string;
   readonly hasCjsExports?: boolean;
   readonly performConstantFolding?: boolean;
-  readonly inputSourceMap?: {
-    readonly mappings: string;
-    readonly names: string[];
-    readonly originalCode: string;
-  };
+  /** Maps `code` back to the original source, if it has already been transformed */
+  readonly inputSourceMap?: BasicSourceMap;
   readonly cacheVary?: readonly CacheVaryDim[];
 }
 
@@ -182,23 +176,19 @@ export const minifyCode = async (
   config: Pick<JsTransformerConfig, 'minifierPath' | 'minifierConfig'>,
   filename: string,
   code: string,
-  source: string,
-  rawMappings: readonly BabelSourceMapSegment[],
-  reserved: string[] = [],
-  inputSourceMap?: EncodedTransformerSourceMap
+  map: MinifierOptions['map'],
+  reserved: string[] = []
 ): Promise<{
   code: string;
   map: EncodedMappings;
 }> => {
-  const sourceMap = inputSourceMap ?? rawMappingsToEncodedMap({ filename, source, rawMappings });
-
   const minify = getMinifier(config.minifierPath);
 
   const done = debugEvent.span();
   try {
     const minified = await minify({
       code,
-      map: sourceMap,
+      map,
       filename,
       reserved,
       config: config.minifierConfig,
@@ -560,31 +550,13 @@ async function transformJS(
       retainLines: false,
       sourceFileName: file.filename,
       sourceMaps: true,
-    },
+      // `inputSourceMap` is omitted from `@types/babel__generator`'s `GeneratorOptions`
+      inputSourceMap: file.inputSourceMap,
+    } as GeneratorOptions,
     file.code
   );
   doneCodegen('codegen', { file: debugEvent.path(file.filename) });
 
-  // `rawMappings` is omitted from `@types/babel__generator`'s
-  // `GeneratorResult`, but Babel emits it whenever `sourceMaps: true`.
-  const rawMappings =
-    (result as { rawMappings?: BabelSourceMapSegment[] } | null)?.rawMappings ?? [];
-  const generatedSourceMap = file.inputSourceMap
-    ? composeSourceMaps([
-        {
-          version: 3,
-          mappings: file.inputSourceMap.mappings,
-          names: file.inputSourceMap.names,
-          sources: [file.filename],
-          sourcesContent: [file.inputSourceMap.originalCode],
-        },
-        rawMappingsToEncodedMap({
-          filename: file.filename,
-          source: file.code,
-          rawMappings,
-        }),
-      ])
-    : null;
   let code = result.code;
   let lineCount: number;
   let map: VlqMap;
@@ -603,20 +575,10 @@ async function transformJS(
       },
       file.filename,
       result.code,
-      file.code,
-      rawMappings,
-      reserved,
-      generatedSourceMap
-        ? {
-            ...generatedSourceMap,
-            version: 3,
-            sources: generatedSourceMap.sources.map((source) => source ?? file.filename),
-          }
-        : undefined
+      result.map,
+      reserved
     ));
     ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
-  } else if (generatedSourceMap) {
-    ({ lineCount, map } = vlqMapFromEncodedMap(generatedSourceMap, code));
   } else {
     ({ lineCount, map } = vlqMapFromDecodedMap(
       (result as { decodedMap?: BabelDecodedMap } | null)?.decodedMap,
@@ -840,8 +802,11 @@ async function completeNoxcturnalSourceTransform(
         code: fullNoxcturnal.result.code,
         ast: null,
         inputSourceMap: {
-          ...fullNoxcturnal.result.map,
-          originalCode: file.code,
+          version: 3,
+          sources: [file.filename],
+          sourcesContent: [file.code],
+          names: fullNoxcturnal.result.map.names,
+          mappings: fullNoxcturnal.result.map.mappings,
         },
         hasCjsExports:
           typeof fullNoxcturnal.result.metadata.hasCjsExports === 'boolean'
@@ -898,16 +863,14 @@ async function completeFullNoxcturnalTransform(
       },
       file.filename,
       code,
-      file.code,
-      [],
-      reserved,
       {
         version: 3,
         sources: [file.filename],
         sourcesContent: [file.code],
         names: fullNoxcturnal.result.map.names,
         mappings: fullNoxcturnal.result.map.mappings,
-      }
+      },
+      reserved
     ));
     ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
   } else {
@@ -1004,7 +967,13 @@ async function transformJSON(
   const minify = shouldMinify(options);
 
   if (minify) {
-    ({ map: encodedMap, code } = await minifyCode(config, file.filename, code, file.code, []));
+    ({ map: encodedMap, code } = await minifyCode(config, file.filename, code, {
+      version: 3,
+      sources: [file.filename],
+      sourcesContent: [file.code],
+      names: [],
+      mappings: '',
+    }));
   }
 
   let jsType: JSFileType;
@@ -1126,7 +1095,8 @@ export async function transform(
 // 4. `expoCacheVary` is embedded in cached transform results
 // 5. `reactServerExportNames` is embedded in cached transform results
 // 6. DOM component references and dev `?file=` URLs are project-relative instead of `file://` URLs
-const CACHE_VERSION = '6';
+// 7. Babel composes the maps of scripts already transformed by noxcturnal
+const CACHE_VERSION = '7';
 
 export function getCacheKey(
   config: ExpoJsTransformerConfig,
