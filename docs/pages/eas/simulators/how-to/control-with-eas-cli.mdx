@@ -289,7 +289,7 @@ Flags that you pass on the command line override the saved values. A flag that y
 
 If setup validation or an action fails, EAS CLI tries to stop the new session. Android sessions accept the `start` object, but not `actions`.
 
-With `--egress local`, `simulator:start` can run imported actions only in interactive mode. EAS CLI runs non-interactively with `--json` or `--non-interactive`, in CI, or when standard input is not a terminal. In these cases, start the session without actions and keep `eas simulator:egress` running. In another terminal, run `eas simulator:control --import ./simulator-control.json` from the same project.
+With `--egress local`, `simulator:start` can run imported actions only in interactive mode. EAS CLI runs non-interactively with `--json` or `--non-interactive`, in CI, or when standard input is not a terminal. In these cases, start the session without actions and keep `eas simulator:egress` running. From the same project in another terminal, run `eas simulator:control --import ./simulator.json`. This command ignores `start` and runs only the saved actions.
 
 ## Keep the connection open
 
