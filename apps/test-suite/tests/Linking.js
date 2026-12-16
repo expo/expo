@@ -8,7 +8,7 @@ import { waitFor } from './helpers';
 const validHttpUrl = 'http://exp.host/';
 const validHttpsUrl = 'https://exp.host/';
 const validExpUrl = 'exp://exp.host/@community/native-component-list';
-const redirectingBackendUrl = 'https://backend-xxswjknyfi.now.sh/?linkingUri=';
+const redirectingBackendUrl = 'https://test-suite-redirect.expo.app/?linkingUri=';
 
 // Because the root navigator of test-suite doesn't have a matching screen for URL, it will warn.
 // This is expected as all tests are wrapped in `screens/TestScreen.js`, and not defined as separate screens.
