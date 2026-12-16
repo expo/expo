@@ -75,6 +75,26 @@ public final class ExpoNetworkReporter: Sendable {
     }
   }
 
+  public func willFollowRedirect(_ requestId: String, request: URLRequest, redirectResponse: HTTPURLResponse) {
+    // TODO: Report redirects on macOS and tvOS once react-native-macos and react-native-tvos include
+    // `reportRequestStart:request:encodedDataLength:redirectResponse:`.
+#if !os(macOS) && !os(tvOS)
+    requests.withLock { requests in
+      guard requests[requestId] != nil else {
+        return
+      }
+      RCTInspectorNetworkReporter.reportRequestStart(
+        requestId,
+        request: request,
+        // URLSession gives no byte count for a redirect response while the task runs, so the hop shows as 0 B.
+        encodedDataLength: 0,
+        redirectResponse: redirectResponse
+      )
+      RCTInspectorNetworkReporter.reportConnectionTiming(requestId, request: request)
+    }
+#endif
+  }
+
   public func didReceiveResponse(_ requestId: String, response: URLResponse) {
     let statusCode: Int
     let headers: [String: String]
