@@ -178,7 +178,9 @@ class SharingModuleTest {
     // Once the chooser returned, the module accepts a new request.
     shadowActivity.nextStartedActivityForResult
     val nextShare = shareInBackground(Uri.fromFile(fileToShare).toString())
-    assertEquals(Intent.ACTION_CHOOSER, awaitStartedChooser(nextShare).intent.action)
+    val nextChooser = awaitStartedChooser(nextShare)
+    assertEquals(Intent.ACTION_CHOOSER, nextChooser.intent.action)
+
     nextShare.cancel()
   }
 
