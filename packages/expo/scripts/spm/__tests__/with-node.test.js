@@ -232,7 +232,8 @@ exec "${realWithNode}" -e "console.log('${MARKER}')"
   });
 
   function runPhase(env) {
-    return spawnSync('/bin/bash', ['-c', phaseScript], {
+    // Bash can treat Node's socket-backed stdin as a remote shell and source ~/.bashrc.
+    return spawnSync('/bin/bash', ['--norc', '-c', phaseScript], {
       env: {
         PATH: toolPath,
         SRCROOT: srcRoot,
