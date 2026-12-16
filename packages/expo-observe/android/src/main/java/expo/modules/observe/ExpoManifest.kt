@@ -6,6 +6,7 @@ import expo.modules.observe.shared.dispatch.OBSERVE_TAG
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -37,6 +38,10 @@ internal value class ExpoManifest(
    */
   val baseUrl: String?
     get() = getProperty("extra.eas.observe.endpointUrl")?.jsonPrimitive?.contentOrNull
+
+  val ingestionKey: String?
+    get() = (getProperty("extra.eas.observe.ingestionKey") as? JsonPrimitive)
+      ?.takeIf { it.isString }?.content
 }
 
 internal fun getManifest(constants: ConstantsInterface?): ExpoManifest? {

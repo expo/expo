@@ -15,8 +15,22 @@ import kotlin.coroutines.resume
 internal class EventDispatcher(
   val projectId: String,
   val baseUrl: String,
-  private val httpClient: OkHttpClient = OkHttpClient()
+  httpClient: OkHttpClient = OkHttpClient(),
+  ingestionKey: String? = null
 ) {
+  // WorkManager serializes this key along with the rest of its 10 KiB input.
+  val ingestionKey = ingestionKey?.takeIf { key ->
+    (baseUrl == OBSERVE_DEFAULT_BASE_URL || baseUrl == OBSERVE_DEFAULT_BASE_URL.removeSuffix("/")) &&
+      key.length in 1..1024 && key.all { it in '!'..'~' }
+  }
+
+  // OkHttp can forward custom headers to a redirect target.
+  private val httpClient = if (this.ingestionKey == null) {
+    httpClient
+  } else {
+    httpClient.newBuilder().followRedirects(false).build()
+  }
+
   private val baseProjectUrl: String
     get() = when (baseUrl.endsWith("/")) {
       true -> "${baseUrl}$projectId"
@@ -117,6 +131,9 @@ internal class EventDispatcher(
       // forwarding so the server never sees it. Keep the name in sync with `INTERNAL_HEADER_NAME`
       // in `appmetrics/networkrequests/NetworkRequestInterceptor.kt`.
       .addHeader("Expo-AppMetrics-Skip", "1")
+      .apply {
+        ingestionKey?.let { header("Expo-Observe-Ingestion-Key", it) }
+      }
       .post(body.toRequestBody("application/json".toMediaType()))
       .build()
 

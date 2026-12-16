@@ -19,14 +19,16 @@ internal class ObservabilityManager(
   private val context: Context,
   projectId: String,
   baseUrl: String,
-  val sessionManager: SessionManager
+  val sessionManager: SessionManager,
+  ingestionKey: String? = null
 ) {
   private val baseManager = BaseObservabilityManager(
     context = context,
     sessionManager = sessionManager,
     projectId = projectId,
     baseUrl = baseUrl,
-    isDebugBuild = BuildConfig.DEBUG
+    isDebugBuild = BuildConfig.DEBUG,
+    ingestionKey = ingestionKey
   )
 
   suspend fun dispatchUnsentMetrics() {
@@ -48,7 +50,8 @@ internal class ObservabilityManager(
     ObservabilityBackgroundWorker.scheduleBackgroundDispatch(
       context = context,
       projectId = baseManager.projectId,
-      baseUrl = baseManager.baseUrl
+      baseUrl = baseManager.baseUrl,
+      ingestionKey = baseManager.ingestionKey
     )
   }
 }
@@ -60,12 +63,17 @@ internal class BaseObservabilityManager(
   val baseUrl: String,
   private val isDebugBuild: Boolean = false,
   private val currentTimeMs: () -> Long = { TimeUtils.getWallClockMillis() },
-  private val dispatchChunkSize: Int = DISPATCH_CHUNK_SIZE
+  private val dispatchChunkSize: Int = DISPATCH_CHUNK_SIZE,
+  ingestionKey: String? = null
 ) {
   private val eventDispatcher = EventDispatcher(
     projectId = projectId,
-    baseUrl = baseUrl
+    baseUrl = baseUrl,
+    ingestionKey = ingestionKey
   )
+
+  val ingestionKey: String?
+    get() = eventDispatcher.ingestionKey
 
   /**
    * In-memory retry-gate state, kept independently per OTLP endpoint. The `/v1/metrics` and

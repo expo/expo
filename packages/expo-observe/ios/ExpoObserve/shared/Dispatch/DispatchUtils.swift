@@ -43,23 +43,14 @@ extension Data {
 /// whether to dispatch at all). All functions are pure / `nonisolated` so they can be
 /// unit-tested without instantiating the manager or hitting the network.
 internal enum DispatchUtils {
-  /// POSTs the encoded `body` to `endpointUrl` and classifies the response. Catches both local
-  /// encoding errors (non-retryable — same bytes will fail again) and transport errors (DNS,
-  /// TLS, timeout, connection reset — retryable per OTLP).
+  /// POSTs the encoded body and classifies the response. Encoding errors are permanent.
+  /// Transport errors (DNS, TLS, timeout, connection reset) are retryable per OTLP.
   internal static func sendRequest(
-    to endpointUrl: URL,
+    to endpoint: ObserveEndpoint,
+    signal: String,
     body: any Encodable
   ) async -> DispatchResult {
-    var request = URLRequest(url: endpointUrl)
-    request.httpMethod = "POST"
-    request.allHTTPHeaderFields = [
-      "Content-Type": "application/json",
-      // Tells `NetworkRequestTaskSwizzling` to skip observation so our own telemetry uploads don't
-      // get logged back into the network-request stream. The header reaches o.expo.dev unchanged
-      // (we control that endpoint, so the harmless overhead is fine). Keep the name in sync with
-      // `NetworkRequestTaskSwizzling.internalHeaderName`.
-      "Expo-AppMetrics-Skip": "1",
-    ]
+    var request = endpoint.request(for: signal)
     do {
       request.httpBody = try body.toJSONData([])
     } catch {
@@ -67,7 +58,7 @@ internal enum DispatchUtils {
     }
 
     #if DEBUG
-    logger.debug("[EAS Observe] Sending the request to \(endpointUrl) with body:")
+    logger.debug("[EAS Observe] Sending the request to \(request.url?.absoluteString ?? "") with body:")
     // Use `print` so the JSON can be copied without including the log level emojis. Wrapped in
     // `#if DEBUG` so release builds don't pay for a second pretty-printed encode of the payload.
     if let prettyBody = try? body.toJSONString(.prettyPrinted) {
@@ -83,10 +74,10 @@ internal enum DispatchUtils {
     let responseData: Data
     let urlResponse: URLResponse
     do {
-      (responseData, urlResponse) = try await URLSession.shared.data(for: request)
+      (responseData, urlResponse) = try await URLSession.shared.data(for: request, delegate: endpoint.redirectDelegate)
     } catch {
       logger.warn(
-        "[EAS Observe] Transport error talking to \(endpointUrl): \(error.localizedDescription)"
+        "[EAS Observe] Transport error talking to \(request.url?.absoluteString ?? ""): \(error.localizedDescription)"
       )
       return .retryableFailure(retryAfter: nil)
     }

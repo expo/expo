@@ -2,10 +2,7 @@ import Foundation
 
 @AppMetricsActor
 internal struct ObservabilityManager {
-  private static var metricsEndpointUrl: URL? = nil
-  private static var logsEndpointUrl: URL? = nil
-  private static var tracesEndpointUrl: URL? = nil
-  private static var projectId: String? = nil
+  private static var endpoint: ObserveEndpoint?
 
   /// Maximum spans per request accepted by the ingestion endpoint; it rejects everything past
   /// this count within one POST, so larger backlogs are sent as sequential chunks.
@@ -94,7 +91,7 @@ internal struct ObservabilityManager {
   }
 
   private static func dispatchMetrics(shouldDispatch: Bool, ignoredMetrics: Set<String>) async {
-    guard let endpointUrl = metricsEndpointUrl else {
+    guard let endpoint else {
       return
     }
     if retryGateBlocks(metricsRetryGate, signal: "metrics") {
@@ -131,7 +128,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTRequestBody(resourceMetrics: events.map { $0.toOTEvent(AppMetrics.host.clientId) })
-        return await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        return await DispatchUtils.sendRequest(to: endpoint, signal: "metrics", body: body)
       },
       onResult: { result, batchCount, highestId in
         applyRetryOutcome(result, to: &metricsRetryGate)
@@ -170,7 +167,7 @@ internal struct ObservabilityManager {
     shouldDispatchAnyLogs: Bool,
     ignoredEvents: Set<String>
   ) async {
-    guard let endpointUrl = logsEndpointUrl else {
+    guard let endpoint else {
       return
     }
     if retryGateBlocks(logsRetryGate, signal: "logs") {
@@ -225,7 +222,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTLogsRequestBody(resourceLogs: resourceLogs)
-        return await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        return await DispatchUtils.sendRequest(to: endpoint, signal: "logs", body: body)
       },
       onResult: { result, batchCount, highestId in
         applyRetryOutcome(result, to: &logsRetryGate)
@@ -263,7 +260,7 @@ internal struct ObservabilityManager {
   /// itself acts as the queue. Rows survive on a retryable failure and go out on the next
   /// dispatch.
   private static func dispatchTraces(shouldDispatch: Bool) async {
-    guard let endpointUrl = tracesEndpointUrl else {
+    guard let endpoint else {
       // Without a project id there is nowhere to send spans, so skip even the table read:
       // this path runs on every resign-active in apps without EAS config, and the pending
       // rows are already bounded by the insert-time cap.
@@ -300,7 +297,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTTracesRequestBody(resourceSpans: resourceSpans)
-        let result = await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        let result = await DispatchUtils.sendRequest(to: endpoint, signal: "traces", body: body)
         applyRetryOutcome(result, to: &tracesRetryGate)
         switch result {
         case .success:
@@ -381,18 +378,13 @@ internal struct ObservabilityManager {
     }
   }
 
-  internal nonisolated static func setEndpointUrl(_ urlString: String?, projectId: String) {
-    let defaultUrl = "https://o.expo.dev"
-    let urlString = urlString ?? defaultUrl
-
-    guard let url = URL(string: urlString) else {
-      logger.warn("[EAS Observe] Unable to set the endpoint url with string: \(urlString)")
+  internal nonisolated static func setEndpointUrl(_ baseUrl: String?, projectId: String, ingestionKey: String?) {
+    guard let endpoint = ObserveEndpoint(baseUrl: baseUrl, projectId: projectId, ingestionKey: ingestionKey) else {
+      logger.warn("[EAS Observe] Invalid endpoint URL. Check extra.eas.observe.endpointUrl in your app config.")
       return
     }
     AppMetricsActor.isolated {
-      self.metricsEndpointUrl = url.appendingPathComponent("\(projectId)/v1/metrics")
-      self.logsEndpointUrl = url.appendingPathComponent("\(projectId)/v1/logs")
-      self.tracesEndpointUrl = url.appendingPathComponent("\(projectId)/v1/traces")
+      self.endpoint = endpoint
     }
   }
 

@@ -42,7 +42,8 @@ public final class ObserveModule: Module {
       // which is not great as it requires the app context. Ideally if we move EAS-specific config to `expo-eas-client` at some point.
       if let manifest = getManifest(appContext), let projectId = getProjectId(manifest: manifest) {
         let baseUrl = getBaseUrl(manifest)
-        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId)
+        let ingestionKey = getManifestProperty("extra.eas.observe.ingestionKey", manifest) as? String
+        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId, ingestionKey: ingestionKey)
       }
     }
 

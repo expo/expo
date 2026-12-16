@@ -82,7 +82,8 @@ class ObserveModule : Module() {
           context,
           projectId = projectId,
           baseUrl = manifest.baseUrl ?: OBSERVE_DEFAULT_BASE_URL,
-          sessionManager = appMetricsModule.sessionManager
+          sessionManager = appMetricsModule.sessionManager,
+          ingestionKey = manifest.ingestionKey
         )
       }
 
