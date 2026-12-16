@@ -17,6 +17,7 @@ export function getHelp(includeOptions = true): string {
           '    --output-dir <dir>       Directory to copy the built app to',
           '    --output-type <apk|aab>  Type of app binary to build',
           "    --no-build-cache         Build without Gradle's build cache",
+          '    --port <port>            Dev server port the app connects to. Default: 8081',
           '    -h, --help               Usage info',
           '',
         ]
