@@ -131,20 +131,23 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   private fun EventUpdate.toContentValues() = ContentValues().apply {
+    val isAllDay = allDay.optional == true
+    val start = dtStart.optional?.let { if (isAllDay) it.toUtcMidnight(eventTimezone.optional) else it }
+    val end = dtEnd.optional?.let { if (isAllDay) it.toUtcMidnight(eventTimezone.optional) else it }
     if (!dtStart.isUndefined) {
-      put(CalendarContract.Events.DTSTART, dtStart.optional)
+      put(CalendarContract.Events.DTSTART, start)
     }
     if (!dtEnd.isUndefined) {
-      put(CalendarContract.Events.DTEND, dtEnd.optional)
+      put(CalendarContract.Events.DTEND, end)
     }
 
     if (!rrule.isUndefined) {
       val recurrence = rrule.optional
       if (recurrence != null && recurrence.frequency.isNotEmpty()) {
         if (recurrence.endDate == null && recurrence.occurrence == null) {
-          val eventStartDate = dtStart.optional
+          val eventStartDate = start
             ?: throw IllegalArgumentException("Start date must be provided when updating recurrence rule without end date or occurrence count")
-          val eventEndDate = dtEnd.optional
+          val eventEndDate = end
             ?: throw IllegalArgumentException("End date must be provided when updating recurrence rule without end date or occurrence count")
           val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
           putNull(CalendarContract.Events.LAST_DATE)
