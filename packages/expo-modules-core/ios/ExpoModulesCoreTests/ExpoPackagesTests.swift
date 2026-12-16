@@ -171,6 +171,14 @@ struct ExpoPackagesTests {
   }
 
   @Test
+  func `package module without the availableInWorklets option is undefined in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(try attachedRuntime.eval("expo.packages['expo-audio'].AudioModule === undefined").asBool())
+    #expect(try runtime.eval("expo.packages['expo-audio'].AudioModule !== undefined").asBool())
+  }
+
+  @Test
   func `package lists its modules and classes`() throws {
     let names = try runtime.eval("Object.keys(expo.packages['expo-audio']).join(',')").asString()
     #expect(names == "Audio,AudioModule,Player")
