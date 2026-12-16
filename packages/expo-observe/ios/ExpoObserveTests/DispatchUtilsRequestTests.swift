@@ -33,6 +33,13 @@ struct DispatchUtilsRequestTests {
     let body = try #require(request.httpBody)
     #expect(try JSONDecoder().decode(Payload.self, from: body) == payload)
   }
+
+  @Test
+  func `Content-Type names the UTF-8 charset`() throws {
+    let request = try DispatchUtils.makeRequest(to: endpointUrl, body: payload, useGzip: true)
+
+    #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json; charset=utf-8")
+  }
 }
 
 /// Decompresses gzip data. zlib checks the gzip header and the CRC-32 and length in the trailer.
