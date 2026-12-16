@@ -44,10 +44,10 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
     outputType: options['output-type'],
   });
   const { installable } = platforms[platform];
-  if (options.device && platform === 'android') {
+  if (options.device && platform === 'android' && mode === 'production') {
     throw new CommandError(
       'BAD_ARGS',
-      'Device builds are not supported yet. Omit --device to build for all architectures.'
+      'The --device option only applies to development builds. Build with --dev, or omit --device.'
     );
   }
   if (outputType === 'ipa') {
