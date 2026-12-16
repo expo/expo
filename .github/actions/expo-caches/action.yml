@@ -65,7 +65,8 @@ inputs:
     description: >
       Restore the Xcode Swift compilation cache (CAS) in `$RUNNER_TEMP/.swift-cas`. The build
       must set `SWIFT_ENABLE_COMPILE_CACHE` and `COMPILATION_CACHE_CAS_PATH`, as
-      `.github/xcode/e2e-release.xcconfig` does. Uses `ccache-variant` to name its lineage.
+      `.github/xcode/e2e-release.xcconfig` and `test-suite-macos.yml` do. Uses `ccache-variant`
+      to name its lineage.
     required: false
   react-native-gradle-downloads:
     description: 'Restore Gradle downloads cache for React Native libraries'
@@ -300,7 +301,7 @@ runs:
       shell: bash
       env:
         KEY_PREFIX: ${{ runner.os }}-swift-cas-${{ inputs.ccache-variant }}
-        SOURCES_HASH: ${{ hashFiles('apps/*/ios/Podfile.lock', 'pnpm-lock.yaml', 'packages/**/*.swift') }}
+        SOURCES_HASH: ${{ hashFiles('apps/*/ios/Podfile.lock', 'apps/*/macos/Podfile.lock', 'pnpm-lock.yaml', 'packages/**/*.swift') }}
       run: |
         restore_key="$KEY_PREFIX-$(xcodebuild -version | md5)-"
         echo "restore-key=$restore_key" >> $GITHUB_OUTPUT
