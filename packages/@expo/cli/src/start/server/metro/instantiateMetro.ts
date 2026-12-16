@@ -8,6 +8,7 @@ import getMaxWorkers from '@expo/metro/metro-config/defaults/getMaxWorkers';
 import type Bundler from '@expo/metro/metro/Bundler';
 import type { ReadOnlyGraph } from '@expo/metro/metro/DeltaBundler';
 import type { TransformOptions } from '@expo/metro/metro/DeltaBundler/Worker';
+import type { TransformInputOptions } from '@expo/metro/metro/DeltaBundler/types';
 import type { Client as MetroHmrClient } from '@expo/metro/metro/HmrServer';
 import type MetroHmrServer from '@expo/metro/metro/HmrServer';
 import RevisionNotFoundError from '@expo/metro/metro/IncrementalBundler/RevisionNotFoundError';
@@ -80,7 +81,7 @@ declare module '2g' {
 export const event = events('metro');
 
 // NOTE(@kitten): We pass a custom createStableModuleIdFactory function into the Metro module ID factory sometimes
-interface MetroServerWithModuleIdMod extends MetroServer {
+export interface MetroServerWithModuleIdMod extends MetroServer {
   _createModuleId: ReturnType<typeof createStableModuleIdFactory> & ((path: string) => number);
 }
 interface MetroHmrServerWithModuleIdMod extends MetroHmrServer<MetroHmrClient> {
@@ -407,6 +408,16 @@ interface InstantiateMetroConfigOptions extends LoadMetroConfigOptions {
 }
 
 /** The most generic possible setup for Metro bundler. */
+/** Gets the context that Expo's `createModuleId` takes as its second argument. */
+function getModuleIdContext(transformOptions: TransformInputOptions) {
+  return {
+    // TODO(@kitten): Increase type-safety here
+    platform: transformOptions.platform!,
+    environment: (transformOptions.customTransformOptions as ExpoCustomTransformOptions | undefined)
+      ?.environment,
+  };
+}
+
 export async function instantiateMetroAsync(
   metroBundler: MetroBundlerDevServer,
   options: InstantiateMetroConfigOptions,
@@ -422,7 +433,7 @@ export async function instantiateMetroAsync(
     devToolsPluginManager: DevToolsPluginManager;
   }
 ): Promise<{
-  metro: MetroServer;
+  metro: MetroServerWithModuleIdMod;
   hmrServer: MetroHmrServer<MetroHmrClient> | null;
   server: http.Server;
   address: ServerAddressInfo | null;
@@ -624,13 +635,7 @@ export async function instantiateMetroAsync(
   metro._getSortedModules = function (this: MetroServerWithModuleIdMod, graph: ReadOnlyGraph) {
     const modules = [...graph.dependencies.values()];
 
-    const ctx = {
-      // TODO(@kitten): Increase type-safety here
-      platform: graph.transformOptions.platform!,
-      environment: (
-        graph.transformOptions.customTransformOptions as ExpoCustomTransformOptions | undefined
-      )?.environment,
-    };
+    const ctx = getModuleIdContext(graph.transformOptions);
     // Assign IDs to modules in a consistent order
     for (const module of modules) {
       this._createModuleId(module.path, ctx);
@@ -686,13 +691,7 @@ export async function instantiateMetroAsync(
         this._clientGroups.set(group.revisionId, group);
         logger?.point('serialize_start');
         // NOTE(EvanBacon): This is the patch
-        const moduleIdContext = {
-          // TODO(@kitten): Increase type-safety here
-          platform: revision.graph.transformOptions.platform!,
-          environment: (
-            revision.graph.transformOptions.customTransformOptions as ExpoCustomTransformOptions
-          )?.environment,
-        };
+        const moduleIdContext = getModuleIdContext(revision.graph.transformOptions);
         const hmrUpdate = hmrJSBundle(delta, revision.graph, {
           clientUrl: group.clientUrl,
           // NOTE(EvanBacon): This is also the patch

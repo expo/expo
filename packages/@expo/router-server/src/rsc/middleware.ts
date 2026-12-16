@@ -31,7 +31,7 @@ function getServerActionManifest(
 ): Record<
   // Input ID
   string,
-  [metroId: string, chunk: string, exportNames: string[]]
+  [metroId: number, chunk: string, exportNames: string[]]
 > {
   const filePath = `../../rsc/${platform}/action-manifest${serverOutputExtension}`;
   return serverRequire(filePath);
@@ -45,7 +45,7 @@ function getSSRManifest(
   string,
   [
     // Metro ID
-    string,
+    number,
     // Chunk location.
     string,
   ]
