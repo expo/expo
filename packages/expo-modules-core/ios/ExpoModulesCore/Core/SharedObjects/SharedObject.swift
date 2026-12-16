@@ -171,7 +171,7 @@ open class SharedObject: AnySharedObject {
 
   /// Whether core binds the `@JS` members of the class on an instance that a worklet gets. Overridden by the
   /// `@SharedObject` macro for the `.availableInWorklets` option, so a subclass inherits the value. Without it, the
-  /// instance in a worklet runtime has only the members of the base `SharedObject` class.
+  /// instance in a worklet runtime doesn't have the `@JS` members of the class.
   open class var _isAvailableInWorklets: Bool {
     return false
   }
