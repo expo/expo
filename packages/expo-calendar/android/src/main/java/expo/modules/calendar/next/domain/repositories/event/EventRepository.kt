@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.provider.CalendarContract
 import expo.modules.calendar.exceptions.EventNotSavedException
 import expo.modules.calendar.extensions.putBooleanAsInt
+import expo.modules.calendar.extensions.toUtcMidnight
 import expo.modules.calendar.next.domain.dto.event.EventExceptionInput
 import expo.modules.calendar.next.domain.model.event.EventEntity
 import expo.modules.calendar.next.domain.dto.event.EventInput
@@ -65,10 +66,12 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   private fun EventInput.toContentValues() = ContentValues().apply {
-    dtStart?.let {
+    val start = dtStart?.let { if (allDay == true) it.toUtcMidnight(eventTimezone) else it }
+    val end = dtEnd?.let { if (allDay == true) it.toUtcMidnight(eventTimezone) else it }
+    start?.let {
       put(CalendarContract.Events.DTSTART, it)
     }
-    dtEnd?.let {
+    end?.let {
       put(CalendarContract.Events.DTEND, it)
     }
     rrule?.let { recurrence ->
@@ -77,8 +80,8 @@ class EventRepository(private val contentResolver: ContentResolver) {
       }
 
       if (recurrence.endDate == null && recurrence.occurrence == null) {
-        val eventStartDate = requireNotNull(dtStart)
-        val eventEndDate = requireNotNull(dtEnd)
+        val eventStartDate = requireNotNull(start)
+        val eventEndDate = requireNotNull(end)
         val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
 
         putNull(CalendarContract.Events.LAST_DATE)
