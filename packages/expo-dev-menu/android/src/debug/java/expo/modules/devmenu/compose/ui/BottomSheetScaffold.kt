@@ -1,5 +1,9 @@
 package expo.modules.devmenu.compose.ui
 
+import android.os.Build
+import android.view.KeyEvent
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +50,9 @@ fun rememberBottomSheetState() = rememberModalBottomSheetState(
 fun BottomSheetScaffold(
   state: ModalBottomSheetState,
   onDismiss: () -> Unit = {},
-  onMenuKeyPress: () -> Unit = {},
+  onMenuKeyPress: () -> Boolean = { false },
+  handleBackPress: Boolean = false,
+  onBackPress: () -> Unit = {},
   header: @Composable () -> Unit = {},
   content: @Composable () -> Unit
 ) {
@@ -58,14 +64,43 @@ fun BottomSheetScaffold(
   ) {
     val modalWindow = LocalModalWindow.current
     val currentOnMenuKeyPress by rememberUpdatedState(onMenuKeyPress)
+    val currentHandleBackPress by rememberUpdatedState(handleBackPress)
+    val currentOnBackPress by rememberUpdatedState(onBackPress)
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && handleBackPress) {
+      DisposableEffect(modalWindow) {
+        val dispatcher = modalWindow.onBackInvokedDispatcher
+        val callback = OnBackInvokedCallback {
+          currentOnBackPress()
+        }
+        dispatcher.registerOnBackInvokedCallback(
+          OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+          callback
+        )
+        onDispose {
+          dispatcher.unregisterOnBackInvokedCallback(callback)
+        }
+      }
+    }
+
     DisposableEffect(modalWindow) {
       val originalCallback = modalWindow.callback
-      modalWindow.callback = InterceptingWindowCallback(originalCallback, null) {
-        currentOnMenuKeyPress()
-        true
-      }
+      val intercepting = InterceptingWindowCallback(
+        wrapped = originalCallback,
+        threeFingerLongPressDetector = null,
+        keyEventDispatcher = { event ->
+          event.keyCode == KeyEvent.KEYCODE_MENU && currentOnMenuKeyPress()
+        },
+        shouldConsumeBackKey = { currentHandleBackPress },
+        onBackKeyPress = { currentOnBackPress() }
+      )
+      modalWindow.callback = intercepting
       onDispose {
-        modalWindow.callback = originalCallback
+        intercepting.updateKeyEventDispatcher(null)
+        intercepting.clearBackHandler()
+        if (modalWindow.callback === intercepting) {
+          modalWindow.callback = originalCallback
+        }
       }
     }
 
