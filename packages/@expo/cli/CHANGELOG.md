@@ -1,5 +1,16 @@
 # Changelog
 
+## 58.1.26
+
+### Patch Changes
+
+- Fixed handling of malformed request URLs in the `expo serve` static server. ([#55436](https://github.com/expo/expo/pull/55436) by [@hassankhan](https://github.com/hassankhan))
+- Enable compact QR code for Rex. ([#55594](https://github.com/expo/expo/pull/55594) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371), [#54841](https://github.com/expo/expo/pull/54841), [#55598](https://github.com/expo/expo/pull/55598), [#54847](https://github.com/expo/expo/pull/54847), [#55567](https://github.com/expo/expo/pull/55567))
+  - expo-server@58.1.2
+  - @expo/metro-config@58.0.28
+  - @expo/router-server@58.0.28
+
 ## 58.1.25
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.12
+
+### Patch Changes
+
+- Add `image` to notification content, a local image file shown with a scheduled notification: as the large icon on Android, as an attachment on iOS. It's reported back in the content of scheduled and presented notifications. Until now a local notification on Android couldn't show an image. ([#51806](https://github.com/expo/expo/pull/51806) by [@zholmes1](https://github.com/zholmes1))
+- [iOS] Fix `getPermissionsAsync` blocking the async functions of other modules, such as `expo-secure-store`, until iOS returns the notification settings. ([#53509](https://github.com/expo/expo/pull/53509) by [@galangel](https://github.com/galangel))
+
 ## 58.1.11
 
 ### Patch Changes

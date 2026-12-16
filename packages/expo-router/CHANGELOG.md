@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371))
+  - expo-server@58.1.2
+
 ## 58.1.0
 
 ### Minor Changes

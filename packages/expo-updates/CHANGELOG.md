@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.24
+
+### Patch Changes
+
+- Fix `useUpdates()` missing a state change, such as a finished startup download, that arrives after the first render and before the hook adds its listener. ([#54271](https://github.com/expo/expo/pull/54271) by [@douglowder](https://github.com/douglowder))
+
 ## 58.0.23
 
 ### Patch Changes
