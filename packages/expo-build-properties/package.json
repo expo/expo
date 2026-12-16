@@ -1,6 +1,6 @@
 {
   "name": "expo-build-properties",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Config plugin to customize native build properties on prebuild",
   "keywords": [
     "build",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.2
+
+### Patch Changes
+
+- Resolve Expo CLI from the installed Expo package when bundling an Android app. ([#55590](https://github.com/expo/expo/pull/55590) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 0.19.1
 
 ### Patch Changes

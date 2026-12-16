@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Internal] Remove the no-op `FontProcessor` private `ReactNativeStyleAttributes` import in native-stack headers. ([#55601](https://github.com/expo/expo/pull/55601) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55600](https://github.com/expo/expo/pull/55600))
+  - @expo/log-box@59.0.3
+  - @expo/metro-runtime@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes

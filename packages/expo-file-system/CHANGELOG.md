@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- `Paths.basename()` now removes the `ext` suffix from URIs such as `file:///data/c.tar.gz`, the same way it does for plain paths. ([#55654](https://github.com/expo/expo/pull/55654) by [@barthap](https://github.com/barthap))
+
 ## 59.0.1
 
 ### Patch Changes

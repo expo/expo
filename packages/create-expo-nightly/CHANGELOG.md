@@ -1,5 +1,11 @@
 # create-expo-nightly
 
+## 0.7.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Do not log the Android media library permission warning in Expo Go on iOS. ([#55577](https://github.com/expo/expo/pull/55577) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

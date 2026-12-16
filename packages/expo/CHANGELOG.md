@@ -1,5 +1,28 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Upgrade `@react-native-community/netinfo` to 12.1.2. ([#55685](https://github.com/expo/expo/pull/55685) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Android] Report the redirects that `expo/fetch`, `expo-image` and `expo-asset` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. Add `OkHttpClient.Builder.addExpoNetworkReporter()`, which adds `ExpoNetworkReporter` to a client along with its redirect reporting. ([#54210](https://github.com/expo/expo/pull/54210) by [@huntie](https://github.com/huntie))
+- [iOS] Report the redirects that `expo/fetch` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. ([#54209](https://github.com/expo/expo/pull/54209) by [@huntie](https://github.com/huntie))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [iOS] The Swift Package Manager integration no longer warns that a module's CocoaPods dependency has no SwiftPM counterpart when the module's `Package.swift` declares a package with that name, such as `ReachabilitySwift` for `expo-updates`. ([#55647](https://github.com/expo/expo/pull/55647) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55459](https://github.com/expo/expo/pull/55459), [#54210](https://github.com/expo/expo/pull/54210), [#54209](https://github.com/expo/expo/pull/54209), [#54208](https://github.com/expo/expo/pull/54208), [#55520](https://github.com/expo/expo/pull/55520), [#55654](https://github.com/expo/expo/pull/55654), [#55388](https://github.com/expo/expo/pull/55388), [#55645](https://github.com/expo/expo/pull/55645), [#55651](https://github.com/expo/expo/pull/55651), [#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55690](https://github.com/expo/expo/pull/55690))
+  - expo-modules-autolinking@59.0.3
+  - expo-modules-core@59.0.3
+  - expo-asset@59.0.1
+  - expo-file-system@59.0.2
+  - @expo/cli@59.0.3
+  - expo-font@59.0.1
+  - @expo/log-box@59.0.3
+  - @expo/config-plugins@59.0.2
+  - @expo/config@59.0.2
+  - babel-preset-expo@59.0.3
+  - @expo/local-build-cache-provider@59.0.2
+  - @expo/metro-config@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Fix `AudioRecorder` constructor throwing when the options have no `extension`. ([#55573](https://github.com/expo/expo/pull/55573) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+
 ## 59.0.1
 
 ### Patch Changes
