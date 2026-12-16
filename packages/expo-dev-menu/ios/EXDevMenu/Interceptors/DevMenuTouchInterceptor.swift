@@ -12,11 +12,19 @@ class DevMenuTouchInterceptor {
    */
   static var isInstalled: Bool = false {
     didSet {
-      if isInstalled {
-        observeWindows()
+      let apply = {
+        let enabled = Self.isInstalled
+        if enabled {
+          observeWindows()
+        }
+        for window in connectedWindows() {
+          updateRecognizer(in: window, enabled: enabled)
+        }
       }
-      for window in connectedWindows() {
-        updateRecognizer(in: window)
+      if Thread.isMainThread {
+        apply()
+      } else {
+        DispatchQueue.main.async(execute: apply)
       }
     }
   }
@@ -31,15 +39,15 @@ class DevMenuTouchInterceptor {
       queue: .main
     ) { notification in
       if let window = notification.object as? UIWindow {
-        updateRecognizer(in: window)
+        updateRecognizer(in: window, enabled: isInstalled)
       }
     }
   }
 
-  static private func updateRecognizer(in window: UIWindow) {
+  static private func updateRecognizer(in window: UIWindow, enabled: Bool) {
     if let recognizer = window.gestureRecognizers?.first(where: { $0 is DevMenuGestureRecognizer }) {
-      recognizer.isEnabled = isInstalled
-    } else if isInstalled {
+      recognizer.isEnabled = enabled
+    } else if enabled {
       window.addGestureRecognizer(DevMenuGestureRecognizer())
     }
   }

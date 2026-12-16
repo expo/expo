@@ -56,10 +56,8 @@
   NSEventModifierFlags maskedSelfFlags = _flags & relevantFlags;
   NSEventModifierFlags maskedInputFlags = flags & relevantFlags;
 
-  // We consider the key command a match if the modifier flags match exactly
-  // or if the command has no modifier flags (for bare key presses like 'r')
   return [_key.lowercaseString isEqualToString:input.lowercaseString] &&
-         (maskedSelfFlags == maskedInputFlags || maskedSelfFlags == 0);
+         maskedSelfFlags == maskedInputFlags;
 }
 
 - (NSString *)description
@@ -144,6 +142,13 @@
   }
 
   NSEventModifierFlags modifierFlags = event.modifierFlags;
+  NSEventModifierFlags nonShiftModifiers = NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption;
+  if ((modifierFlags & nonShiftModifiers) == 0) {
+    NSResponder *firstResponder = event.window.firstResponder;
+    if ([firstResponder isKindOfClass:[NSText class]] || [firstResponder conformsToProtocol:@protocol(NSTextInputClient)]) {
+      return NO;
+    }
+  }
 
   // Collect commands to execute (avoid mutation during iteration)
   NSMutableArray<RCTKeyCommand *> *commandsToExecute = [NSMutableArray new];

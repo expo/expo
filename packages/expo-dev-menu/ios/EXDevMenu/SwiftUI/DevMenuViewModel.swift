@@ -201,14 +201,6 @@ class DevMenuViewModel: ObservableObject {
     return devMenuManager.canNavigateHome
   }
 
-  var shouldShowReactNativeDevMenu: Bool {
-    return devMenuManager.shouldShowReactNativeDevMenu
-  }
-
-  var configuration: DevMenuConfiguration {
-    return devMenuManager.configuration
-  }
-
   private func checkOnboardingStatus() {
     isOnboardingFinished = devMenuManager.isOnboardingFinished
   }
