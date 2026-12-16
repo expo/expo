@@ -93,7 +93,9 @@ export function getTestModules() {
     modules.push(require('./tests/ExpoUIRNHostViewSize'));
     modules.push(require('./tests/ExpoUIRNHostViewBounded'));
     modules.push(require('./tests/ExpoUIUniversalSize'));
-    modules.push(require('./tests/AppMetrics'));
+    if (!isRunningInExpoGo()) {
+      modules.push(require('./tests/AppMetrics'));
+    }
     modules.push(require('./tests/Blob'));
     modules.push(require('./tests/FileSystem'));
     modules.push(require('./tests/Calendar'));
