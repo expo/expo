@@ -158,7 +158,6 @@ struct DevMenuRuntimeTests {
     #expect(manager.registeredCallbacks.isEmpty)
     #expect(manager.availableAppKeys.isEmpty)
   }
-
   @Test
   func `setAppContext clears stale callbacks when switching contexts and ignores stale clearAppContext`() {
     let manager = DevMenuManager()
@@ -178,5 +177,26 @@ struct DevMenuRuntimeTests {
 
     #expect(manager.currentAppContext === newContext)
     #expect(manager.registeredCallbacks.map(\.name) == ["New"])
+  }
+
+  @Test
+  func `autoLaunch preserves showsAtLaunch preference across launches`() async {
+    let previous = DevMenuPreferences.showsAtLaunch
+    defer {
+      DevMenuPreferences.showsAtLaunch = previous
+    }
+
+    DevMenuPreferences.showsAtLaunch = true
+    let manager = DevMenuManager()
+    manager.autoLaunch()
+
+    // autoLaunch dispatches onto main queue; wait one turn on main
+    await withCheckedContinuation { continuation in
+      DispatchQueue.main.async {
+        continuation.resume()
+      }
+    }
+
+    #expect(DevMenuPreferences.showsAtLaunch == true)
   }
 }

@@ -11,8 +11,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -28,6 +28,11 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -41,12 +46,8 @@ import kotlinx.coroutines.launch
 private val FabDefaultSize = DpSize(52.dp, 94.dp)
 private val FabContentSize = DpSize(52.dp, 52.dp)
 private val Margin = 16.dp
-private const val ClickDragTolerance = 40f
+private val ClickDragTolerance = 10.dp
 
-/**
- * A floating action button that can be dragged across the screen and springs to the
- * nearest horizontal edge when released. A tap triggers the onClick action.
- */
 @SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
 fun MovableFloatingActionButton(
@@ -67,17 +68,19 @@ fun MovableFloatingActionButton(
       .safeDrawingPadding()
       .fillMaxSize()
   ) {
+    val density = LocalDensity.current
+    val dragThresholdPx = with(density) { ClickDragTolerance.toPx() }
     val effectiveFabSize = if (showLabel) {
       FabDefaultSize
     } else {
       FabContentSize
     }
     val totalFabSize = DpSize(effectiveFabSize.width + margin * 2, effectiveFabSize.height + margin * 2)
-    val totalFabSizePx = with(LocalDensity.current) {
+    val totalFabSizePx = with(density) {
       Offset(totalFabSize.width.toPx(), totalFabSize.height.toPx())
     }
     val fabPressableSizeWithMargin = DpSize(FabContentSize.width + margin * 2, FabContentSize.height + margin * 2)
-    val fabPressableSizeWithMarginPx = with(LocalDensity.current) {
+    val fabPressableSizeWithMarginPx = with(density) {
       Offset(fabPressableSizeWithMargin.width.toPx(), fabPressableSizeWithMargin.height.toPx())
     }
 
@@ -90,13 +93,14 @@ fun MovableFloatingActionButton(
     val dragBounds = Rect(
       left = -halfFab.x,
       top = -halfFab.y,
-      right = bounds.x + halfFab.x,
-      bottom = bounds.y + halfFab.y
+      right = maxOf(0f, bounds.x) + halfFab.x,
+      bottom = maxOf(0f, bounds.y) + halfFab.y
     )
 
     val fab = rememberFabState(bounds)
 
     val isFabDisplayable = state.showFab &&
+      state.isOnboardingFinished &&
       DevMenuLaunchOverrides.canShowFab &&
       !state.isInPictureInPictureMode &&
       bounds.x >= 0f &&
@@ -107,18 +111,20 @@ fun MovableFloatingActionButton(
 
     LaunchedEffect(state.isOpen) {
       if (state.isOpen) {
-        fab.restingOffset = fab.animatedOffset.value
-        val isOnLeftSide = fab.animatedOffset.value.x < fab.fabAreaBounds.x / 2f
+        if (!fab.isOffScreen) {
+          fab.restingOffset = fab.animatedOffset.value
+        }
+        fab.isOffScreen = true
+        val isOnLeftSide = fab.restingOffset.x < fab.fabAreaBounds.x / 2f
         val offScreenX = if (isOnLeftSide) {
           -totalFabSizePx.x
         } else {
           constraints.maxWidth.toFloat()
         }
         fab.animatedOffset.animateTo(
-          targetValue = Offset(offScreenX, fab.animatedOffset.value.y),
+          targetValue = Offset(offScreenX, fab.restingOffset.y),
           animationSpec = tween(durationMillis = 500)
         )
-        fab.isOffScreen = true
       } else if (fab.isOffScreen) {
         fab.animatedOffset.animateTo(
           targetValue = fab.restingOffset,
@@ -132,22 +138,38 @@ fun MovableFloatingActionButton(
       }
     }
 
-    LaunchedEffect(bounds.x, bounds.y, isFabDisplayable) {
-      if (!isFabDisplayable) {
+    LaunchedEffect(bounds.x, bounds.y) {
+      val prev = previousBounds ?: return@LaunchedEffect
+      if (prev == bounds || bounds.x < 0f || bounds.y < 0f) {
         return@LaunchedEffect
       }
-      previousBounds?.let {
-        val oldX = fab.animatedOffset.value.x
-        val oldY = fab.animatedOffset.value.y
-        val newX = (oldX / previousBounds.x) * fab.fabAreaBounds.x
-        val newY = (oldY / previousBounds.y) * fab.fabAreaBounds.y
-        val newTarget = calculateTargetPosition(
-          currentPosition = Offset(newX, newY),
-          velocity = ExpoVelocityTracker.PointF(0f, 0f),
-          bounds = fab.fabAreaBounds,
-          totalFabWidth = totalFabSizePx.x
-        )
+      val sourceOffset = if (fab.isOffScreen || state.isOpen) {
+        fab.restingOffset
+      } else {
+        fab.animatedOffset.value
+      }
+      val scaled = scaleOffsetForBoundsChange(
+        oldOffset = sourceOffset,
+        previousBounds = prev,
+        newBounds = fab.fabAreaBounds
+      )
+      val newTarget = calculateTargetPosition(
+        currentPosition = scaled,
+        velocity = ExpoVelocityTracker.PointF(0f, 0f),
+        bounds = fab.fabAreaBounds,
+        totalFabWidth = totalFabSizePx.x
+      )
 
+      if (fab.isOffScreen || state.isOpen) {
+        fab.restingOffset = newTarget
+        val isOnLeftSide = newTarget.x < fab.fabAreaBounds.x / 2f
+        val offScreenX = if (isOnLeftSide) {
+          -totalFabSizePx.x
+        } else {
+          constraints.maxWidth.toFloat()
+        }
+        fab.animatedOffset.snapTo(Offset(offScreenX, newTarget.y))
+      } else {
         fab.animatedOffset.snapTo(newTarget)
       }
     }
@@ -159,10 +181,18 @@ fun MovableFloatingActionButton(
     ) {
       Box(
         modifier = Modifier
-          .offset { fab.animatedOffset.value.toIntOffset() }
+          .absoluteOffset { fab.animatedOffset.value.toIntOffset() }
           .size(totalFabSize)
           .padding(margin)
-          .pointerInput(bounds.x, bounds.y) {
+          .semantics {
+            role = Role.Button
+            contentDescription = "Open developer menu"
+            onClick {
+              onPress()
+              true
+            }
+          }
+          .pointerInput(bounds.x, bounds.y, dragThresholdPx) {
             coroutineScope {
               while (true) {
                 awaitPointerEventScope {
@@ -185,7 +215,7 @@ fun MovableFloatingActionButton(
                     dragDistance += change.positionChange().getDistance()
                     velocityTracker.registerPosition(dragOffset.x, dragOffset.y)
 
-                    if (dragDistance > ClickDragTolerance) {
+                    if (dragDistance >= dragThresholdPx) {
                       fab.isDragging = true
                       launch {
                         fab.animatedOffset.animateTo(dragOffset)
@@ -197,7 +227,7 @@ fun MovableFloatingActionButton(
                   fab.isDragging = false
                   fab.onInteraction()
 
-                  if (dragDistance < ClickDragTolerance) {
+                  if (dragDistance < dragThresholdPx) {
                     velocityTracker.clear()
                     onPress()
                   } else {
@@ -220,9 +250,6 @@ fun MovableFloatingActionButton(
   }
 }
 
-/**
- * Handles the release of the FAB, calculating momentum and animating it to the nearest edge.
- */
 private fun CoroutineScope.handleRelease(
   fab: FabState,
   velocityTracker: ExpoVelocityTracker,

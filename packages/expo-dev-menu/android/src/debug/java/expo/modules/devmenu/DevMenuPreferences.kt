@@ -71,7 +71,7 @@ class DevMenuDefaultPreferences(
   }
 
   private val fabDefault = metaDataBool("EXDevMenuShowFloatingActionButton", true)
-  private val showsAtLaunchDefault = metaDataBool("EXDevMenuShowsAtLaunch", true)
+  private val showsAtLaunchDefault = metaDataBool("EXDevMenuShowsAtLaunch", false)
   private val isOnboardingFinishedDefault = metaDataBool("EXDevMenuIsOnboardingFinished", false)
   private val tryToLaunchLastBundleDefault = metaDataBool("DEV_CLIENT_TRY_TO_LAUNCH_LAST_BUNDLE", true)
 

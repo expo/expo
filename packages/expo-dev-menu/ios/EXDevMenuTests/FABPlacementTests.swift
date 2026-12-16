@@ -78,4 +78,33 @@ struct FABPlacementTests {
     #expect(ranges.x.upperBound + drawn.maxX == 441)
     #expect(ranges.x.lowerBound + drawn.minX == 10)
   }
+
+  @Test
+  func `normalizes and restores position across orientation change`() {
+    let portraitRanges = FABPlacement.ranges(
+      bounds: CGSize(width: 393, height: 852),
+      safeArea: notch,
+      drawnFrame: centredPill(height: 44),
+      inset: inset
+    )
+    let landscapeRanges = FABPlacement.ranges(
+      bounds: CGSize(width: 852, height: 393),
+      safeArea: flat,
+      drawnFrame: centredPill(height: 44),
+      inset: inset
+    )
+
+    let midRightPortrait = CGPoint(
+      x: portraitRanges.x.upperBound,
+      y: (portraitRanges.y.lowerBound + portraitRanges.y.upperBound) / 2
+    )
+    let normalized = FABPlacement.normalizedPosition(for: midRightPortrait, in: portraitRanges)
+    #expect(normalized.x == 1)
+    #expect(abs(normalized.y - 0.5) < 0.001)
+
+    let restored = FABPlacement.position(forNormalized: normalized, in: landscapeRanges)
+    #expect(restored.x == landscapeRanges.x.upperBound)
+    let expectedMidY = (landscapeRanges.y.lowerBound + landscapeRanges.y.upperBound) / 2
+    #expect(abs(restored.y - expectedMidY) < 0.001)
+  }
 }
