@@ -146,26 +146,28 @@ export function SimulatorScreen({
 
 ### Take a screenshot
 
-Call `screenshot()` on the client from `useDeviceClient()`. It uses the same preview host URL and token as the screen. Without options, it returns a full-size PNG. With `@expo/hub-client` 1.14.0 or later, pass options for a smaller image or a JPEG. The preview host needs Device Hub 0.26.0 or later on Android, or serve-sim 0.14.0 or later on iOS. Render the component inside `DeviceClientProvider`:
+By default, `client.screenshot()` captures a full-size PNG. With `@expo/hub-client` 1.14.0 or later, you can also request a smaller image or a JPEG.
+
+The image options require Device Hub 0.26.0 or later on Android or serve-sim 0.14.0 or later on iOS. Older hosts return a full-size PNG.
+
+Render `ScreenshotButton` inside `DeviceClientProvider`. Pass an `onCapture` function to handle the image.
 
 ```tsx
 import { useDeviceClient } from '@expo/hub-client';
 
-function ScreenshotButton() {
+function ScreenshotButton({ onCapture }: { onCapture: (image: Blob) => void }) {
   const client = useDeviceClient();
 
   async function capture() {
     const result = await client.screenshot({ maxWidth: 402, format: 'jpeg', quality: 80 });
-    if (!result) return;
-    // An older @expo/hub-client or preview host ignores the options and returns a PNG.
-    console.log(result.blob.type, result.blob.size);
+    if (result) onCapture(result.blob);
   }
 
-  return <button onClick={capture}>Screenshot</button>;
+  return <button onClick={capture}>Take screenshot</button>;
 }
 ```
 
-`screenshot()` returns `null` when the request fails, for example when an option is not valid. `result.artifact` reports whether the session also saved the screenshot as a session artifact. It is `null` when the preview host does not report it. With `@expo/hub-client` 1.12.1 or later, `result.metadata` has the image `width`, `height`, and `displayRotation` from the [`X-Expo-Screenshot-Metadata` header](/eas/simulators/how-to/capture-screenshots-with-the-preview-api/#read-the-image-size-and-rotation). It is `undefined` when the preview host does not send the header. See [Capture screenshots with the preview host API](/eas/simulators/how-to/capture-screenshots-with-the-preview-api/) for the options.
+`screenshot()` returns `null` if the request fails. On success, check `result.blob.type` for the image format and `result.artifact` for the session artifact status. If the host reports the image dimensions and rotation, you can read them from `result.metadata`.
 
 ## Use both methods in one session
 

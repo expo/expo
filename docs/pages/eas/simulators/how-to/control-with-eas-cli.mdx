@@ -180,17 +180,35 @@ Pass the scheme without `://`. `http` and `https` links do not need approval. Th
 
 ## Save a screenshot on your computer
 
-`screenshot.capture` captures only the active screen by default, including on iPhone Duo.
+By default, `screenshot.capture` saves a full-size PNG of the active screen, including on iPhone Duo.
 
 <Terminal
   cmd={['$ eas simulator:control screenshot.capture --output ./screen.png --id <session-id>']}
 />
 
-`--output` is a path on the computer that runs EAS CLI. Its parent directory must exist. Without `--output`, EAS CLI saves the screenshot in the current directory using the remote filename. The host generates that filename unless you supply a valid `fileName` action value. Use `--output` to choose a local path.
+Use `--output` to choose a local filename. The parent directory must exist. If you omit `--output`, EAS CLI saves the image in the current directory. Add `--json` to get the local path in `file`.
 
-Add `--json` to return the action result with `id`, `action`, `output`, and `file`. For a downloaded file, `file` is the local path. See [Capture evidence](/eas/simulators/how-to/capture-evidence/) for recordings and session artifacts.
+### Save a smaller screenshot
 
-EAS CLI saves a full-size PNG. For a smaller image or a JPEG, or for many screenshots in a script, use the [preview host screenshot API](/eas/simulators/how-to/capture-screenshots-with-the-preview-api/).
+This example requires an unreleased EAS CLI build with [binary screenshot support](https://github.com/expo/eas-cli/pull/5120) and serve-sim 0.14.0 or later. With EAS CLI 28.4.1, use the full-size PNG command above.
+
+This command saves a JPEG up to 402 pixels wide.
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control screenshot.capture maxWidth=402 format=jpeg quality=80 \\',
+    '  --output ./screen.jpg --id <session-id> --json',
+  ]}
+  cmdCopy="eas simulator:control screenshot.capture maxWidth=402 format=jpeg quality=80 --output ./screen.jpg --id <session-id> --json"
+/>
+
+For a smaller PNG, keep `maxWidth`, omit `format` and `quality`, and use a **.png** filename. `maxWidth` accepts integers from 1 to 8192 pixels. The host preserves the aspect ratio and never enlarges the image. JPEG `quality` ranges from 1 to 100 and defaults to 80.
+
+EAS CLI requests binary output automatically. Omit `fileName` and `output=path` when you use image options.
+
+With serve-sim 0.14.4 or later, `--json` can also return the image dimensions and rotation in `metadata`.
+
+The session can save a [PNG artifact](/eas/simulators/how-to/capture-evidence/#find-artifacts-on-expodev) with the same dimensions, even when you download a JPEG. For periodic screenshots, add `automation=true` to skip the artifact and avoid resetting the [idle timeout](/eas/simulators/how-it-works/session-lifetime/).
 
 ### Capture both iPhone Duo screens
 
