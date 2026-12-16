@@ -8,6 +8,7 @@ import expo.modules.calendar.domain.event.records.Alarm
 import expo.modules.calendar.extensions.DateTimeInput
 import expo.modules.calendar.extensions.getTimeInMillis
 import expo.modules.calendar.extensions.putBooleanAsInt
+import expo.modules.calendar.extensions.toUtcMidnight
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import java.util.TimeZone
@@ -46,8 +47,10 @@ abstract class EventInputBase : Record {
   @Field val endDate: DateTimeInput? = null
 
   fun toContentValues() = ContentValues().apply {
-    startDate?.let { put(CalendarContract.Events.DTSTART, it.getTimeInMillis()) }
-    endDate?.let { put(CalendarContract.Events.DTEND, it.getTimeInMillis()) }
+    val start = startDate?.getTimeInMillis()?.let { if (allDay == true) it.toUtcMidnight(timeZone) else it }
+    val end = endDate?.getTimeInMillis()?.let { if (allDay == true) it.toUtcMidnight(timeZone) else it }
+    start?.let { put(CalendarContract.Events.DTSTART, it) }
+    end?.let { put(CalendarContract.Events.DTEND, it) }
 
     recurrenceRule?.let { recurrence ->
       if (recurrence.frequency.isEmpty()) {
