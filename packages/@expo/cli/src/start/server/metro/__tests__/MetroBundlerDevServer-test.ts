@@ -1016,80 +1016,114 @@ describe('executeServerDataLoaderAsync', () => {
   });
 });
 
-describe('loader graph listener', () => {
-  const entryFile = '/app/index.tsx';
-  const emptyDelta = { added: new Map(), modified: new Map(), deleted: new Set() };
-  const deltaWithEntryModule = { ...emptyDelta, modified: new Map([[entryFile, {}]]) };
+describe('loader graph invalidation', () => {
+  const loaderInvalidate = [
+    'sendDevCommand',
+    { name: 'loader-invalidate', data: { scope: 'all' } },
+  ];
 
-  function watchLoaderGraph() {
-    const devServer = createDevServerForStaticPageTests();
-    const entryModule = { output: [{ data: { loaderReference: entryFile } }] };
-    const graph = {
-      entryPoints: new Set([entryFile]),
-      dependencies: new Map([[entryFile, entryModule]]),
-    };
-    const revision = { graphId: 'loader-graph', graph };
-    const updateGraph = jest.fn();
-    let emitChange: () => Promise<void> = async () => {};
-    devServer['metro'] = {
-      _config: { transformer: {} },
-      getBundler: () => ({
-        getRevisionByGraphId: async () => revision,
-        updateGraph,
-        getDeltaBundler: () => ({
-          listen(_graph: unknown, listener: () => Promise<void>) {
-            emitChange = listener;
-            return () => {};
-          },
-        }),
-      }),
-    } as unknown as (typeof devServer)['metro'];
+  beforeEach(() => {
+    vol.fromJSON({ 'node_modules/expo-router/package.json': JSON.stringify({}) }, '/');
+    jest.mocked(getConfig).mockReturnValue({
+      exp: { web: { bundler: 'metro', output: 'server' } },
+      pkg: { dependencies: { 'expo-router': '*' } },
+    } as unknown as ReturnType<typeof getConfig>);
+  });
+
+  it('sends one `loader-invalidate` only for a file in a graph with a loader', async () => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx', { imports: ['/lib/data.ts'] });
+    recordLoaderGraph(devServer, '/app/posts.tsx', { imports: ['/lib/data.ts'] });
+    recordLoaderGraph(devServer, '/app/no-loader.tsx', { hasLoader: false });
+
+    changeFiles({ modifiedFiles: [['components/Other.tsx']] });
+    changeFiles({ modifiedFiles: [['app/no-loader.tsx']] });
+    changeFiles({ addedFiles: [['components/New.tsx']] });
+    expect(broadcastMessage).not.toHaveBeenCalled();
+
+    changeFiles({ modifiedFiles: [['lib/data.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  it.each([
+    ['a new file matches a `require.context`', { addedFiles: [['data/new.ts']] }],
+    ['a `package.json` file changes', { modifiedFiles: [['node_modules/pkg/package.json']] }],
+    ['a symlink changes', { modifiedFiles: [['linked', { isSymlink: true }]] }],
+  ] as [string, FileChanges][])('sends `loader-invalidate` when %s', async (_name, changes) => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx', { requireContextDirectory: '/data/' });
+
+    changeFiles(changes);
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  it('sends `loader-invalidate` for each change until a failed loader build passes', async () => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx');
+
+    devServer['markLoaderBuildFailed']('/app/index.tsx');
+    changeFiles({ addedFiles: [['lib/missing.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+
+    recordLoaderGraph(devServer, '/app/index.tsx');
+    changeFiles({ addedFiles: [['lib/other.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  type FileChange = [canonicalPath: string, metadata?: { isSymlink: boolean }];
+  type FileChanges = { addedFiles?: FileChange[]; modifiedFiles?: FileChange[] };
+
+  async function startDevServerWithFileWatcher() {
+    const devServer = await getStartedDevServer();
+    const emitChange = jest.mocked(observeAnyFileChanges).mock.calls[0]![1];
+    devServer['metro'] = { _config: { transformer: {} } } as unknown as (typeof devServer)['metro'];
     const broadcastMessage = jest.spyOn(devServer, 'broadcastMessage').mockImplementation(() => {});
 
-    devServer['setupLoaderGraphListener'](
-      revision.graphId,
-      entryFile,
-      graph as unknown as Parameters<(typeof devServer)['setupLoaderGraphListener']>[2]
-    );
-    return { entryModule, updateGraph, broadcastMessage, emitChange: () => emitChange() };
+    const withMetadata = (files: FileChange[] = []) =>
+      files.map(([canonicalPath, metadata = { isSymlink: false }]) => [canonicalPath, metadata]);
+    const changeFiles = ({ addedFiles, modifiedFiles }: FileChanges) =>
+      emitChange({
+        changes: {
+          addedDirectories: [],
+          removedDirectories: [],
+          addedFiles: withMetadata(addedFiles),
+          modifiedFiles: withMetadata(modifiedFiles),
+          removedFiles: [],
+        },
+        pluginChanges: new Map(),
+        rootDir: '/',
+      } as unknown as ChangeEvent);
+    return { devServer, broadcastMessage, changeFiles };
   }
 
-  it('sends `loader-invalidate` when an exact revert fixes a build error', async () => {
-    const { updateGraph, broadcastMessage, emitChange } = watchLoaderGraph();
-    updateGraph
-      .mockRejectedValueOnce(new Error('SyntaxError in /app/index.tsx'))
-      .mockResolvedValue({ delta: emptyDelta });
-
-    await emitChange();
-    expect(broadcastMessage).toHaveBeenCalledTimes(1);
-
-    await emitChange();
-    expect(broadcastMessage).toHaveBeenCalledTimes(2);
-    expect(broadcastMessage).toHaveBeenLastCalledWith('sendDevCommand', {
-      name: 'loader-invalidate',
-      data: { scope: 'all' },
-    });
-
-    // A later change to a file that is not in the graph.
-    await emitChange();
-    expect(broadcastMessage).toHaveBeenCalledTimes(2);
-  });
-
-  it('sends `loader-invalidate` for the edit that removes the loader, and not after it', async () => {
-    const { entryModule, updateGraph, broadcastMessage, emitChange } = watchLoaderGraph();
-    updateGraph
-      .mockImplementationOnce(async () => {
-        entryModule.output = [];
-        return { delta: deltaWithEntryModule };
-      })
-      .mockResolvedValue({ delta: deltaWithEntryModule });
-
-    await emitChange();
-    expect(broadcastMessage).toHaveBeenCalledTimes(1);
-
-    await emitChange();
-    expect(broadcastMessage).toHaveBeenCalledTimes(1);
-  });
+  function recordLoaderGraph(
+    devServer: MetroBundlerDevServer,
+    entryFile: string,
+    {
+      hasLoader = true,
+      imports = [],
+      requireContextDirectory,
+    }: { hasLoader?: boolean; imports?: string[]; requireContextDirectory?: string } = {}
+  ) {
+    const entryModule = { output: hasLoader ? [{ data: { loaderReference: entryFile } }] : [] };
+    const graph = {
+      entryPoints: new Set([entryFile]),
+      dependencies: new Map<string, { output: unknown[] }>([
+        [entryFile, entryModule],
+        ...imports.map((file): [string, { output: unknown[] }] => [file, { output: [] }]),
+      ]),
+      markModifiedContextModules(filePath: string, modifiedPaths: Set<string>) {
+        if (requireContextDirectory && filePath.startsWith(requireContextDirectory)) {
+          modifiedPaths.add(`${requireContextDirectory}?ctx`);
+        }
+      },
+    };
+    devServer['recordLoaderGraph'](
+      entryFile,
+      entryFile,
+      graph as unknown as Parameters<(typeof devServer)['recordLoaderGraph']>[2]
+    );
+  }
 });
 
 describe('exportServerRouteAsync', () => {
