@@ -24,7 +24,7 @@ enum RecordingState {
 @SharedObject
 public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler, SessionCommandTarget {
   @JS
-  let id = UUID().uuidString
+  let id: String = UUID().uuidString
   private var recordingDelegate: RecordingDelegate?
   private var startTimestamp = 0
   private var totalRecordedDuration = 0

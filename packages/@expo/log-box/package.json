@@ -1,6 +1,6 @@
 {
   "name": "@expo/log-box",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Error overlay for universal Expo apps.",
   "homepage": "https://github.com/expo/expo/tree/main/packages/@expo/log-box",
   "license": "MIT",
@@ -87,7 +87,7 @@
     "npm-run-all2": "^8.0.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.89.0",
+    "react-native": "0.89.1",
     "react-native-web": "0.22.0",
     "rimraf": "^6.1.2"
   },

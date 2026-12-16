@@ -31,45 +31,26 @@ export function getXcodeBuildArgs(
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'buildCache'>
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
   try {
     await spawnBuildAsync(
       'xcodebuild',
-      [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
+      [
+        ...getXcodeBuildArgs(props),
+        ...(props.buildCache ? [] : ['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
+        '-resultBundlePath',
+        resultBundlePath,
+      ],
       {
         stdio: 'inherit',
         env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
       }
     );
   } catch (error: any) {
-    if (error.signal) {
-      throw Object.assign(
-        new CommandError(
-          `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
-        ),
-        {
-          exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
-          signal: error.receivedSignal,
-        }
-      );
-    }
-    if (error.code) {
-      throw new CommandError(
-        `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
-      );
-    }
-    const setupError = await spawnAsync('xcodebuild', ['-version']).then(
-      () => null,
-      (versionError) => versionError
-    );
-    if (setupError) {
-      throw new CommandError(
-        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
-      );
-    }
+    await assertXcodeRanAsync(error);
     const buildErrors = await getBuildErrorsAsync(resultBundlePath);
     if (
       buildErrors.includes('database is locked') &&
@@ -84,6 +65,32 @@ export async function buildAsync(
     );
   } finally {
     await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
+  }
+}
+
+async function assertXcodeRanAsync(error: any): Promise<void> {
+  if (error.signal) {
+    throw Object.assign(
+      new CommandError(`Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`),
+      {
+        exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
+        signal: error.receivedSignal,
+      }
+    );
+  }
+  if (error.code) {
+    throw new CommandError(
+      `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
+    );
+  }
+  const setupError = await spawnAsync('xcodebuild', ['-version']).then(
+    () => null,
+    (versionError) => versionError
+  );
+  if (setupError) {
+    throw new CommandError(
+      `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+    );
   }
 }
 
@@ -197,11 +204,25 @@ async function removeExtendedAttributesAsync(projectRoot: string): Promise<void>
 export async function getAppPathAsync(
   props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
 ): Promise<string> {
-  const { stdout } = await spawnAsync('xcodebuild', [
-    ...getXcodeBuildArgs(props),
-    '-showBuildSettings',
-    '-json',
-  ]);
+  const resultBundlePath = createTempFilePath('build-settings.xcresult');
+  let stdout: string;
+  try {
+    ({ stdout } = await spawnAsync('xcodebuild', [
+      ...getXcodeBuildArgs(props),
+      '-showBuildSettings',
+      '-json',
+      '-resultBundlePath',
+      resultBundlePath,
+    ]));
+  } catch (error: any) {
+    await assertXcodeRanAsync(error);
+    const reason = error.stderr?.trim();
+    throw new CommandError(
+      `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${reason ? `\n${reason}` : ''}`
+    );
+  } finally {
+    await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
+  }
   let settings;
   try {
     settings = JSON.parse(stdout);

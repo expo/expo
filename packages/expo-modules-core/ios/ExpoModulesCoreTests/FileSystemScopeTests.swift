@@ -192,6 +192,30 @@ final class FileSystemScopeTests {
   }
 
   @Test
+  func `external permissions give React Native temporary files only read access`() throws {
+    let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    let config = AppContextConfig(
+      scopedDocumentDirectory: home.appendingPathComponent("Documents/ExponentExperienceData/scope-tests-own"),
+      cacheDirectory: home.appendingPathComponent("Library/Caches/ExponentExperienceData/scope-tests-own"),
+      applicationSupportDirectory: home.appendingPathComponent("Library/Application Support/ExponentExperienceData/scope-tests-own"),
+      temporaryDirectory: home.appendingPathComponent("tmp/ExponentExperienceData/scope-tests-own"),
+      userDefaults: .standard,
+      keychainServicePrefix: ""
+    )
+    let reactNativeFile = FileManager.default.temporaryDirectory.appendingPathComponent("ReactNative/scope-tests-\(UUID().uuidString).png")
+    try FileManager.default.createDirectory(at: reactNativeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data().write(to: reactNativeFile)
+    let manager = FileSystemManager(config: config)
+    defer {
+      try? FileManager.default.removeItem(at: reactNativeFile)
+      for directory in [config.documentDirectory, config.cacheDirectory, config.applicationSupportDirectory, config.temporaryDirectory].compactMap({ $0 }) {
+        try? FileManager.default.removeItem(at: directory)
+      }
+    }
+    #expect(manager.getExternalPathPermissions(reactNativeFile) == .read)
+  }
+
+  @Test
   func `a config with a custom document directory is not scoped`() {
     let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
     let config = AppContextConfig(

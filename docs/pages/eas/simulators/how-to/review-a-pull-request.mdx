@@ -2,12 +2,14 @@
 title: Review a pull request on a remote Android Emulator or iOS Simulator
 sidebar_title: Review a pull request
 description: Add a link to a pull request that opens the change on an Expo Simulators session in the browser, so reviewers can test it without building it.
+hasVideoLink: true
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 A reviewer can test a pull request in the browser without a local build. Create a simulator-compatible build for the pull request, then add a **create session link** to the pull request. When the reviewer opens the link, Expo Simulators starts a session with the build and shows the browser preview. On iOS, use an iOS Simulator build. On Android, use an APK build.
 
@@ -60,6 +62,13 @@ Add the link to the pull request description or to a comment from your CI system
 4. When the reviewer finishes, they stop the session from its page on expo.dev.
 
 To return to the same session, the reviewer opens it from the project's **Simulator sessions** page. Opening the link again starts a new session.
+
+<VideoBoxLink
+  videoId="tjFAbLKUVKs"
+  time={204}
+  title="TestFlight feedback to open PR: Bug triage on Expo"
+  description="Open a preview from a pull request, try the fix on a simulator, and review the session recording."
+/>
 
 ## Let an agent review the change
 

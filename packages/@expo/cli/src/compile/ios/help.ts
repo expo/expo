@@ -16,6 +16,7 @@ export function getHelp(includeOptions = true): string {
           '    --device <device>        Device name or ID to build the app for',
           '    --output-dir <dir>       Directory to copy the built app to',
           '    --output-type <app|ipa>  Type of app binary to build',
+          '    --no-build-cache         Clean the Xcode build before building',
           '    -h, --help               Usage info',
           '',
         ]

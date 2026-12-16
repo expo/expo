@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Keep the OkHttp client factory that the app set before `expo-observe` starts, so its client settings (for example certificate pinning) still apply to React Native requests. ([#55442](https://github.com/expo/expo/pull/55442) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.1
 
 ### Patch Changes

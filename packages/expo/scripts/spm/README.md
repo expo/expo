@@ -82,9 +82,13 @@ in `headers/xcframeworks`. The plugin wraps them in a generated
 adds the app target build phase "Build ExpoModulesJSI". Before the app's sources
 compile, the phase finds the installed `expo-modules-jsi` and runs its
 `apple/scripts/build-swiftpm-app-phase.sh`, which builds the framework into the
-build folder, then copies it to where the app links and embeds it. When the
-headers carry an `expo-package.json` version stamp, sync fails if that version differs
-from the installed `expo-modules-jsi` or from the copy the phase builds.
+build folder, then copies it to where the app links and embeds it. Prebuild
+copies the phase to framework targets, such as the expo-brownfield framework.
+There, the phase only copies the framework to where the target links it: the App
+Store rejects a framework inside another framework, so the host app embeds
+ExpoModulesJSI. When the headers carry an `expo-package.json` version stamp, sync
+fails if that version differs from the installed `expo-modules-jsi` or from the
+copy the phase builds.
 
 ## Modules built from their checked-in Package.swift
 

@@ -19,6 +19,10 @@
       ]
     },
     "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/@expo/internal-scripts/tsconfig.*.json"
+      ],
       "outputs": [
         ".tsbuildinfo",
         "*/.tsbuildinfo"

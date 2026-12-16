@@ -521,6 +521,30 @@ describe(withBuildProperties, () => {
     });
   });
 
+  it('generates the expo.useOkHttp5 property', async () => {
+    const pluginProps: PluginConfigType = {
+      android: { useOkHttp5: false },
+    };
+
+    const { modResults: androidModResults } = await compileMockModWithResultsAsync<
+      AndroidConfig.Properties.PropertiesItem[],
+      PluginConfigType
+    >(
+      {},
+      {
+        plugin: withBuildProperties,
+        pluginProps,
+        mod: withGradleProperties,
+        modResults: [],
+      }
+    );
+    expect(androidModResults).toContainEqual({
+      type: 'property',
+      key: 'expo.useOkHttp5',
+      value: 'false',
+    });
+  });
+
   it('generates the expo.gif.enabled property', async () => {
     const pluginProps: PluginConfigType = {
       android: { gifEnabled: false },

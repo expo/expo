@@ -182,6 +182,17 @@ export interface MenuComponentProps {
    */
   testID?: string;
   /**
+   * Accessibility label of the button that opens the menu on tap. The trigger's own label
+   * does not name this button, so set it to what VoiceOver should read.
+   * @platform ios
+   */
+  accessibilityLabel?: string;
+  /**
+   * Accessibility hint of the button that opens the menu on tap.
+   * @platform ios
+   */
+  accessibilityHint?: string;
+  /**
    * Trigger view. Long-pressing or tapping (per `shouldOpenOnLongPress`) opens the menu.
    */
   children?: ReactNode;

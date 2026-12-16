@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Add `image` to notification content, a local image file shown with a scheduled notification: as the large icon on Android, as an attachment on iOS. It's reported back in the content of scheduled and presented notifications. Until now a local notification on Android couldn't show an image. ([#51806](https://github.com/expo/expo/pull/51806) by [@zholmes1](https://github.com/zholmes1))
+
 ## 59.0.1
 
 ### Patch Changes

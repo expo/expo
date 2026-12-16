@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Declare the react-native-screens dependency for Swift Package Manager, so ExpoRouter can import RNScreens. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Export the `ToolbarAxisBehavior` type from `expo-router/stack`. The `axisBehavior` prop of `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` uses it. ([#55530](https://github.com/expo/expo/pull/55530) by [@amandeepmittal](https://github.com/amandeepmittal))
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371), [#55516](https://github.com/expo/expo/pull/55516))
+  - expo-server@59.0.1
+  - @expo/log-box@59.0.2
+  - @expo/metro-runtime@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "expo-router",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Expo Router is a file-based router for React Native and web applications.",
   "keywords": [
     "expo",
@@ -28,7 +28,9 @@
     "internal",
     "vendor",
     "_ctx",
+    "_ctx-html.d.ts",
     "_ctx-html.js",
+    "_ctx-shared.d.ts",
     "_ctx-shared.js",
     "_error.js",
     "app.plugin.js",
@@ -39,6 +41,7 @@
     "index.d.ts",
     "ios",
     "node",
+    "Package.swift",
     "plugin",
     "rsc",
     "_async-server-import.js"
@@ -244,7 +247,11 @@
       "default": "./build/rsc/router/host.js"
     },
     "./link": {
-      "types": "./link/index.d.ts",
+      "types": {
+        "expo-source": "./src/link/Link.tsx",
+        "default": "./link/index.d.ts"
+      },
+      "expo-source": "./src/link/Link.tsx",
       "default": "./link/index.js"
     },
     "./rsc/headers": {
@@ -297,7 +304,7 @@
     "@expo/metro-runtime": "workspace:^",
     "@expo/schema-utils": "workspace:^",
     "@radix-ui/react-tabs": "^1.1.12",
-    "@react-native/normalize-colors": "0.89.0",
+    "@react-native/normalize-colors": "0.89.1",
     "client-only": "^0.0.1",
     "expo-glass-effect": "workspace:^",
     "expo-server": "workspace:^",

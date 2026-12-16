@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Parse Flow files with `flow-parser` instead of `hermes-parser`, which adds support for newer Flow syntax, such as variance modifiers on mapped types, when Babel runs outside Metro (for example, in Jest). ([#55596](https://github.com/expo/expo/pull/55596) by [@robhogan](https://github.com/robhogan))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+
 ## 59.0.1
 
 ### Patch Changes

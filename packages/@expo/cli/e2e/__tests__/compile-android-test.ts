@@ -47,6 +47,7 @@ it('runs `npx expo compile:android --help`', async () => {
         --device <device>        Device name or ID to build the app for
         --output-dir <dir>       Directory to copy the built app to
         --output-type <apk|aab>  Type of app binary to build
+        --no-build-cache         Build without Gradle's build cache
         -h, --help               Usage info
 
       Build the app in development mode:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Fix the Swift Package Manager `Build ExpoModulesJSI` build phase embedding `ExpoModulesJSI.framework` inside a framework target, which the App Store rejects. The phase now embeds the framework only in app targets. ([#54997](https://github.com/expo/expo/pull/54997) by [@chrfalch](https://github.com/chrfalch))
+- The Swift Package Manager build phase that builds ExpoModulesJSI now takes a lock, so two targets that build in the same build folder at the same time do not overwrite each other's output. The system releases the lock when a build stops, so a build that was killed does not block the next build. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+
 ## 59.0.1
 
 ### Patch Changes
