@@ -260,11 +260,15 @@ With EAS CLI 27.5.0 or later, you can save actions in a JSON file and run them w
 
 EAS CLI checks every action against the session's catalog before it runs them. The actions run in order. The import stops at the first failure.
 
-- `params` uses the property names from the action catalog.
-- `file` names a file on your computer to upload. `output` names a file to save on your computer. These paths are relative to the JSON file, and the folder for `output` must exist. Imported actions that return files require `output`, including `screenshot.capture`. Missing `output` fails validation before any action runs.
-- Paths in `params` refer to the simulator host.
+- Use the catalog's property names in `params`. Omit `udid` even if the catalog marks it as required. EAS CLI supplies it from the session.
+- Paths in `params` refer to the simulator host. EAS CLI passes them through unchanged, so omit the `host:` prefix.
+- Use `file` for a local upload and `output` for a download. EAS CLI resolves both paths relative to the JSON file.
 
-Pass the file to `eas simulator:start --import` to start a session and run the actions when it is ready. Add a `start` object with start flag names and values:
+Every action that returns a file requires `output`. If you omit it, validation fails before any action runs. Specify a filename in an existing folder. EAS CLI overwrites an existing file at that path.
+
+For `screenshot.capture`, you can also set `output` to an existing folder. EAS CLI uses the remote filename and fails if that file already exists. `app.file.read` requires a filename.
+
+To [start a session from a saved file](/eas/simulators/reference/cli/#start-from-a-saved-file), add a `start` object with the start flags. Pass the file to `eas simulator:start --import`. EAS CLI runs the actions when the session is ready:
 
 ```json simulator.json
 {
@@ -283,11 +287,15 @@ Pass the file to `eas simulator:start --import` to start a session and run the a
 
 Flags that you pass on the command line override the saved values. A flag that you repeat, such as `--tag`, replaces the saved list. The `start` object cannot contain `import`, `json`, or `non-interactive`.
 
-If setup validation or an action fails, EAS CLI tries to stop the new session. Android sessions accept the `start` object, but not `actions`. With `--egress local` and either `--json` or `--non-interactive`, start without actions, keep `eas simulator:egress` running, and then run `eas simulator:control --import`.
+If setup validation or an action fails, EAS CLI tries to stop the new session. Android sessions accept the `start` object, but not `actions`.
+
+With `--egress local`, `simulator:start` can run imported actions only in interactive mode. EAS CLI runs non-interactively with `--json` or `--non-interactive`, in CI, or when standard input is not a terminal. In these cases, start the session without actions and keep `eas simulator:egress` running. In another terminal, run `eas simulator:control --import ./simulator-control.json` from the same project.
 
 ## Keep the connection open
 
-Without an open connection, each `eas simulator:control` command connects to the session again. To reuse one connection, open it first. Run subsequent commands from the same project directory with the same EAS CLI installation and credentials:
+By default, each `eas simulator:control` command opens a new connection. To reuse a connection, use EAS CLI 27.5.0 or later on macOS or Linux. On Windows, run individual `eas simulator:control` commands.
+
+Open the connection first. Run subsequent commands from the same project directory with the same EAS CLI installation and credentials:
 
 <Terminal
   cmd={[
@@ -298,6 +306,6 @@ Without an open connection, each `eas simulator:control` command connects to the
   ]}
 />
 
-You can also pass `--keep-alive` to an action to keep its connection open. `--idle-timeout` is in seconds. An unused connection closes after 120 seconds by default. Closing the connection does not stop the session.
+You can also [keep the control connection open](/eas/simulators/reference/cli/#keep-the-control-connection-open) by passing `--keep-alive` to an action. An unused connection closes after 120 seconds by default. The `--idle-timeout` flag sets the interval in seconds. Use it only with `--keep-alive` or `simulator:control:connection open`. Closing the connection does not stop the session.
 
-The connection runs as a helper process on your computer, on macOS and Linux. Other processes that run as your user account can use it, so close it when you finish.
+The connection runs as a helper process on your computer. Other processes that run as your user account can use it, so close it when you finish.
