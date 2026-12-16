@@ -193,6 +193,13 @@ export const TALKS = [
 
 export const PODCASTS = [
   {
+    title: 'Is React Native Actually Dead? James Ide on the Future of Mobile',
+    event: 'The Programming Podcast',
+    description: 'James Ide',
+    videoId: 'waHr_ZPuhwM',
+    uploadDate: '2026-12-15',
+  },
+  {
     title: 'SwiftPM for React Native',
     event: 'React Native Radio #378',
     description: 'Christian Falch',
