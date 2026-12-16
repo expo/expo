@@ -96,6 +96,39 @@ private final class ChainUnregistered: ChainRoot {
   override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 }
 
+/// A class with the macro, without the `.availableInWorklets` option.
+private class ChainUnavailableRoot: SharedObject {
+  override class var _jsName: String { "ChainUnavailableRoot" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainUnavailableRoot.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("unavailableMethod") { _, _, result, _ in result.emplace(number: 4) }
+    prototype.setProperty("unavailableMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
+/// A class with the macro and the `.availableInWorklets` option whose superclass doesn't have the option.
+private final class ChainAvailableLeaf: ChainUnavailableRoot {
+  override class var _jsName: String { "ChainAvailableLeaf" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainAvailableLeaf.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("availableMethod") { _, _, result, _ in result.emplace(number: 5) }
+    prototype.setProperty("availableMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
 /// A `SharedRef` class with the macro.
 private class ChainRefRoot: SharedRef<String> {
   override class var _jsName: String { "ChainRefRoot" }
@@ -307,6 +340,21 @@ private struct SharedObjectClassChainTests {
     #expect(try attachedRuntime.eval(
       "expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId)).unregisteredMethod()"
     ).asInt() == 3)
+  }
+
+  @Test
+  func `an attached runtime doesn't get the members of a superclass without the availableInWorklets option`() throws {
+    let object = ChainAvailableLeaf()
+    try runtime.global().setProperty("object", value: try ChainAvailableLeaf.encode(object, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("object = expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId))")
+
+    #expect(try runtime.eval("object.unavailableMethod() + object.availableMethod()").asInt() == 9)
+    #expect(try attachedRuntime.eval("object.availableMethod()").asInt() == 5)
+    #expect(try attachedRuntime.eval("typeof object.unavailableMethod").asString() == "undefined")
+    #expect(try attachedRuntime.eval(
+      "Object.getPrototypeOf(Object.getPrototypeOf(object)) === expo.SharedObject.prototype"
+    ).asBool())
   }
 
   @Test

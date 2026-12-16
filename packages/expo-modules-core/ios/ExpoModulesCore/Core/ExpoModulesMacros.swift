@@ -235,7 +235,8 @@ public enum SharedObjectOptions {
   /// Binds the `@JS` members of the class on an instance that a worklet gets, for example an instance that a worklet
   /// captures. These members then run on the thread of the worklet runtime, so they must be safe to call from more than
   /// one thread at once. A subclass inherits the option. Without it, the instance in a worklet runtime has only the
-  /// members of the base `SharedObject` class.
+  /// members of the base `SharedObject` class. A worklet doesn't get the members of a superclass without the option,
+  /// also when the class has it.
   case availableInWorklets
 }
 
