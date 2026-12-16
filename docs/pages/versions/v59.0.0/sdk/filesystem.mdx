@@ -360,7 +360,9 @@ try {
   console.log(copiedFile.uri); // '${cacheDirectory}/example-copy.txt'
   await file.move(Paths.cache); // or `file.moveSync(Paths.cache);` for synchronous call
   console.log(file.uri); // '${cacheDirectory}/example.txt'
-  await file.move(new Directory(Paths.cache, 'newFolder'));
+  const newFolder = new Directory(Paths.cache, 'newFolder');
+  newFolder.create({ idempotent: true }); // the destination directory must exist before the move
+  await file.move(newFolder);
   console.log(file.uri); // '${cacheDirectory}/newFolder/example.txt'
 } catch (error) {
   console.error(error);
