@@ -48,11 +48,12 @@ internal enum DispatchUtils {
   /// TLS, timeout, connection reset — retryable per OTLP).
   internal static func sendRequest(
     to endpointUrl: URL,
-    body: any Encodable
+    body: any Encodable,
+    useGzip: Bool
   ) async -> DispatchResult {
     let request: URLRequest
     do {
-      request = try makeRequest(to: endpointUrl, body: body)
+      request = try makeRequest(to: endpointUrl, body: body, useGzip: useGzip)
     } catch {
       return .nonRetryableFailure(reason: "encoding error: \(error.localizedDescription)")
     }
@@ -127,9 +128,9 @@ internal enum DispatchUtils {
     return result
   }
 
-  /// Builds the POST request that `sendRequest` sends. The JSON body is gzip-compressed. If
-  /// compression fails, the body is plain JSON without the `Content-Encoding` header.
-  internal static func makeRequest(to endpointUrl: URL, body: any Encodable) throws -> URLRequest {
+  /// Builds the POST request that `sendRequest` sends. With `useGzip`, the JSON body is
+  /// gzip-compressed. If compression fails, the body is plain JSON without the `Content-Encoding` header.
+  internal static func makeRequest(to endpointUrl: URL, body: any Encodable, useGzip: Bool) throws -> URLRequest {
     var request = URLRequest(url: endpointUrl)
     request.httpMethod = "POST"
     request.allHTTPHeaderFields = [
@@ -141,7 +142,7 @@ internal enum DispatchUtils {
       "Expo-AppMetrics-Skip": "1",
     ]
     let json = try body.toJSONData([])
-    if let gzipped = json.gzipped() {
+    if useGzip, let gzipped = json.gzipped() {
       request.httpBody = gzipped
       request.setValue("gzip", forHTTPHeaderField: "Content-Encoding")
     } else {

@@ -11,19 +11,26 @@ struct DispatchUtilsRequestTests {
     let values: [Double]
   }
 
+  private let endpointUrl = URL(string: "https://o.expo.dev/project-id/v1/metrics")!
+  private let payload = Payload(name: "expo.app_startup.tti", values: [1.5, 2.25, 3.125])
+
   @Test
   func `request body is gzip-compressed JSON`() throws {
-    let payload = Payload(name: "expo.app_startup.tti", values: [1.5, 2.25, 3.125])
-
-    let request = try DispatchUtils.makeRequest(
-      to: URL(string: "https://o.expo.dev/project-id/v1/metrics")!,
-      body: payload
-    )
+    let request = try DispatchUtils.makeRequest(to: endpointUrl, body: payload, useGzip: true)
 
     #expect(request.value(forHTTPHeaderField: "Content-Encoding") == "gzip")
     let compressedBody = try #require(request.httpBody)
     let body = try #require(gunzip(compressedBody))
     // `JSONEncoder` does not keep the key order from one encode to the next, so compare the decoded value.
+    #expect(try JSONDecoder().decode(Payload.self, from: body) == payload)
+  }
+
+  @Test
+  func `request body is plain JSON when gzip is off`() throws {
+    let request = try DispatchUtils.makeRequest(to: endpointUrl, body: payload, useGzip: false)
+
+    #expect(request.value(forHTTPHeaderField: "Content-Encoding") == nil)
+    let body = try #require(request.httpBody)
     #expect(try JSONDecoder().decode(Payload.self, from: body) == payload)
   }
 }

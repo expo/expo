@@ -103,6 +103,8 @@ The endpoint URL is baked into the native layer of the app at build time, so cha
 
 The path includes your project ID before the standard `/v1/metrics`, `/v1/logs`, and `/v1/traces` OTLP paths. If your backend expects the standard OTLP path without that prefix, send the data to an OpenTelemetry Collector that receives it and re-exports it to your backend.
 
+By default, Expo Observe sends uncompressed JSON to a custom endpoint. To compress the data with gzip, set `compression` to `"gzip"` next to `endpointUrl`. Each request then has the `Content-Encoding: gzip` header. The OTLP specification requires all OTLP servers to accept gzip, so OpenTelemetry-compatible backends and the OpenTelemetry Collector can read the data. An endpoint that cannot decompress gzip rejects the requests, and Expo Observe does not send that data again. The supported values are `"gzip"` and `"none"`. Without a `compression` value, Expo Observe uses `"none"` for a custom endpoint and `"gzip"` for its own endpoint. As with `endpointUrl`, create a new build to apply a change.
+
 ## Environments
 
 All metrics are grouped by environment. The environment value is derived from `process.env.NODE_ENV` by default (falling back to `'production'` if unset). To override it, use [`configure({ environment })`](/versions/latest/sdk/observe/#configureconfig).

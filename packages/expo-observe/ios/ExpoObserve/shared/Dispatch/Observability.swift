@@ -5,6 +5,7 @@ internal struct ObservabilityManager {
   private static var metricsEndpointUrl: URL? = nil
   private static var logsEndpointUrl: URL? = nil
   private static var tracesEndpointUrl: URL? = nil
+  private static var useGzip = true
   private static var projectId: String? = nil
 
   /// Maximum spans per request accepted by the ingestion endpoint; it rejects everything past
@@ -131,7 +132,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTRequestBody(resourceMetrics: events.map { $0.toOTEvent(AppMetrics.host.clientId) })
-        return await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        return await DispatchUtils.sendRequest(to: endpointUrl, body: body, useGzip: useGzip)
       },
       onResult: { result, batchCount, highestId in
         applyRetryOutcome(result, to: &metricsRetryGate)
@@ -225,7 +226,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTLogsRequestBody(resourceLogs: resourceLogs)
-        return await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        return await DispatchUtils.sendRequest(to: endpointUrl, body: body, useGzip: useGzip)
       },
       onResult: { result, batchCount, highestId in
         applyRetryOutcome(result, to: &logsRetryGate)
@@ -300,7 +301,7 @@ internal struct ObservabilityManager {
           return nil
         }
         let body = OTTracesRequestBody(resourceSpans: resourceSpans)
-        let result = await DispatchUtils.sendRequest(to: endpointUrl, body: body)
+        let result = await DispatchUtils.sendRequest(to: endpointUrl, body: body, useGzip: useGzip)
         applyRetryOutcome(result, to: &tracesRetryGate)
         switch result {
         case .success:
@@ -381,7 +382,7 @@ internal struct ObservabilityManager {
     }
   }
 
-  internal nonisolated static func setEndpointUrl(_ urlString: String?, projectId: String) {
+  internal nonisolated static func setEndpointUrl(_ urlString: String?, projectId: String, useGzip: Bool) {
     let defaultUrl = "https://o.expo.dev"
     let urlString = urlString ?? defaultUrl
 
@@ -393,6 +394,7 @@ internal struct ObservabilityManager {
       self.metricsEndpointUrl = url.appendingPathComponent("\(projectId)/v1/metrics")
       self.logsEndpointUrl = url.appendingPathComponent("\(projectId)/v1/logs")
       self.tracesEndpointUrl = url.appendingPathComponent("\(projectId)/v1/traces")
+      self.useGzip = useGzip
     }
   }
 
