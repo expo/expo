@@ -4,12 +4,12 @@ package expo.modules.sqlite
 
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import expo.modules.v2.legacyAppContext
 import io.github.expo.modules.v2.Constant
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.react.androidContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
@@ -37,7 +37,7 @@ class SQLiteModule : Module() {
   @JS
   @Constant
   val defaultDatabaseDirectory: String
-    get() = androidContext.filesDir.canonicalPath + File.separator + "SQLite"
+    get() = legacyAppContext.persistentFilesDirectory.canonicalPath + File.separator + "SQLite"
 
   @JS
   @Constant

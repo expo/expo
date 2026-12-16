@@ -96,7 +96,7 @@ export class PathUtilities {
     const pathString = uriObjectToString(path);
     const pathURL = asUrl(pathString);
     if (pathURL) {
-      return nodePath.basename(decodeURIComponent(pathURL.pathname));
+      return nodePath.basename(decodeURIComponent(pathURL.pathname), ext);
     }
     return nodePath.basename(pathString, ext);
   }
