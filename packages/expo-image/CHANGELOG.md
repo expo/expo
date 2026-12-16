@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Decode GIFs at their own size when `allowDownscaling` is `false`. Before, GIFs were still downscaled to the size of the view. ([#54788](https://github.com/expo/expo/pull/54788) by [@behenate](https://github.com/behenate))
+
 ## 59.0.0
 
 ### Major Changes

@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] The warning about ignored `ios.swiftPackages` says to remove `ios.useCocoaPods` to build with Swift Package Manager. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+
 ## 59.0.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "expo-sharing",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "Provides a way to share files directly with other compatible applications.",
   "keywords": [
     "android",
