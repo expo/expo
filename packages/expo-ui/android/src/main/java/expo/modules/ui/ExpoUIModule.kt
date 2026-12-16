@@ -262,6 +262,14 @@ class ExpoUIModule : Module() {
 
     //region Expo UI views
 
+    ExpoUIView<BackHandlerProps>("BackHandlerView") {
+      val onBack by Event<Unit>()
+
+      Content { props ->
+        BackHandlerContent(props) { onBack(Unit) }
+      }
+    }
+
     ExpoUIView<ModalBottomSheetViewProps>("ModalBottomSheetView") {
       val hide by AsyncFunction()
       val expand by AsyncFunction()

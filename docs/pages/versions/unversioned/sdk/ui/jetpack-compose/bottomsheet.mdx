@@ -596,7 +596,7 @@ export default function ScrollableContentBottomSheetExample() {
 
 ### Non-dismissible sheet
 
-Combine `properties`, `sheetGesturesEnabled` to create a sheet that can only be closed programmatically.
+Combine `properties` and `sheetGesturesEnabled` to create a sheet that can only be closed programmatically. To handle system Back instead of ignoring it, place a [`BackHandler`](./backhandler) inside the sheet.
 
 <ComponentExample
   title="NonDismissibleExample.tsx"
