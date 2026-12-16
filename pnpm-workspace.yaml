@@ -51,6 +51,7 @@ minimumReleaseAgeExclude:
   - ob1
   - react-native-screens@4.31.0
   - fetch-nodeshim@0.4.12
+  - '@react-native-community/netinfo@12.1.2'
 
 patchedDependencies:
   '@react-native-community/netinfo': patches/@react-native-community+netinfo.patch
