@@ -163,6 +163,14 @@ describe('Siri skills bundle', () => {
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
   });
 
+  it('accepts a name on the next line', async () => {
+    writeSkill('find-notes', 'name:\n  find-notes\ndescription: Does a thing.');
+
+    await prebuild();
+
+    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+  });
+
   it('fails when a block scalar description has no text', async () => {
     writeSkill('find-notes', 'name: find-notes\ndescription: |\nother: value');
 

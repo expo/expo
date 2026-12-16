@@ -23,8 +23,8 @@ const BLOCK_SCALAR_INDICATOR = /^[|>][1-9+-]*$/;
 type FrontMatterField = {
   /** The text after `key:` on the same line, without quotes. */
   inline: string;
-  /** Whether indented lines with text follow, which YAML reads as part of the value. */
-  continued: boolean;
+  /** The first indented line with text that follows, which YAML reads as part of the value. */
+  next?: string;
 };
 
 function findSkillFolders(skillsDirectory: string): string[] {
@@ -60,10 +60,10 @@ function parseFrontMatter(contents: string): Record<string, FrontMatterField> | 
   for (const line of lines.slice(1, end)) {
     const [, key, inline] = line.match(/^([\w-]+):(.*)$/) ?? [];
     if (key !== undefined && inline !== undefined) {
-      current = { inline: inline.trim().replace(/^(["'])(.*)\1$/, '$2'), continued: false };
+      current = { inline: inline.trim().replace(/^(["'])(.*)\1$/, '$2') };
       fields[key] = current;
     } else if (current && /^\s+\S/.test(line)) {
-      current.continued = true;
+      current.next ??= line.trim();
     } else if (line.trim()) {
       current = undefined;
     }
@@ -71,11 +71,12 @@ function parseFrontMatter(contents: string): Record<string, FrontMatterField> | 
   return fields;
 }
 
-function hasText(field: FrontMatterField | undefined): boolean {
+function valueOf(field: FrontMatterField | undefined): string | undefined {
   if (!field) {
-    return false;
+    return undefined;
   }
-  return field.continued || (field.inline !== '' && !BLOCK_SCALAR_INDICATOR.test(field.inline));
+  const hasInlineText = field.inline !== '' && !BLOCK_SCALAR_INDICATOR.test(field.inline);
+  return hasInlineText ? field.inline : field.next;
 }
 
 function skillError(folder: string, problem: string, fix: string): Error {
@@ -106,7 +107,7 @@ function validateSkill(projectRoot: string, skillDirectory: string): void {
       `Start the file with:\n\n---\nname: ${folder}\ndescription: <what the skill does, and when Siri should use it>\n---`
     );
   }
-  const name = fields.name?.inline;
+  const name = valueOf(fields.name);
   if (!name) {
     throw skillError(
       folder,
@@ -114,7 +115,7 @@ function validateSkill(projectRoot: string, skillDirectory: string): void {
       `Add "name: ${folder}" between the --- lines.`
     );
   }
-  if (!hasText(fields.description)) {
+  if (!valueOf(fields.description)) {
     throw skillError(
       folder,
       `the front matter in '${displayPath}' has no description.`,
