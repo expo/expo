@@ -168,7 +168,7 @@ Each of these has an `spm.config.json` in its package root:
 
 | Package | Product Name |
 |---------|-------------|
-| `@react-native-async-storage/async-storage` | `RNCAsyncStorage` |
+| `@react-native-async-storage/async-storage` | `AsyncStorage` |
 | `@shopify/react-native-skia` | `RNSkia` |
 | `react-native-reanimated` | `RNReanimated` |
 | `react-native-safe-area-context` | `RNCSafeAreaContext` |

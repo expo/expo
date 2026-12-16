@@ -45,7 +45,7 @@ class AsyncStorageBenchmarkHistoryStore implements BenchmarkHistoryStore {
       return key.startsWith(STORAGE_KEY_PREFIX);
     });
     if (keysToRemove.length > 0) {
-      await AsyncStorage.multiRemove(keysToRemove);
+      await AsyncStorage.removeMany(keysToRemove);
     }
   }
 }

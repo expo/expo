@@ -1,4 +1,28 @@
 PODS:
+  - AsyncStorage (3.2.1):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-FabricImage
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
   - BenchmarkingModule (0.0.1):
     - ExpoModulesCore
     - hermes-engine
@@ -3217,30 +3241,6 @@ PODS:
     - React-perflogger (= 0.89.1)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.89.1)
-  - RNCAsyncStorage (2.2.0):
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-FabricImage
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
   - RNCMaskedView (0.3.2):
     - hermes-engine
     - RCTRequired
@@ -3677,6 +3677,7 @@ PODS:
     - ZXingObjC/Core
 
 DEPENDENCIES:
+  - "AsyncStorage (from `../../../node_modules/.pnpm/@react-native-async-storage+async-storage@3.2.1_react-native@0.89.1_@babel+core@7.29.7__28c4315b1bc9bf810c5ed16a51674bb7/node_modules/@react-native-async-storage/async-storage`)"
   - BenchmarkingModule (from `../modules/benchmarking/ios`)
   - boost (from `build/rndeps-facades/boost`)
   - DoubleConversion (from `build/rndeps-facades/DoubleConversion`)
@@ -3922,7 +3923,6 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
   - "ReactCommon/turbomodule/core (from `../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/ReactCommon`)"
   - "ReactNativeDependencies (from `../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
-  - "RNCAsyncStorage (from `../../../node_modules/.pnpm/@react-native-async-storage+async-storage@2.2.0_react-native@0.89.1_@babel+core@7.29.7__1ccfb8ff400ea20719622a63e8b2380b/node_modules/@react-native-async-storage/async-storage`)"
   - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view`)"
   - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.1_@babel+core@7.29.7_@react-native_30dfbe2dc2f9e8ebc55017164bf43b85/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.1_expo@packages+expo_react-native@0.89.1_@ba_c7363f4318a23d4dd09eb56ebec45418/node_modules/@react-native-community/datetimepicker`)"
@@ -3954,6 +3954,8 @@ SPEC REPOS:
     - ZXingObjC
 
 EXTERNAL SOURCES:
+  AsyncStorage:
+    :path: "../../../node_modules/.pnpm/@react-native-async-storage+async-storage@3.2.1_react-native@0.89.1_@babel+core@7.29.7__28c4315b1bc9bf810c5ed16a51674bb7/node_modules/@react-native-async-storage/async-storage"
   BenchmarkingModule:
     inhibit_warnings: false
     :path: "../modules/benchmarking/ios"
@@ -4416,8 +4418,6 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/ReactCommon"
   ReactNativeDependencies:
     :podspec: "../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec"
-  RNCAsyncStorage:
-    :path: "../../../node_modules/.pnpm/@react-native-async-storage+async-storage@2.2.0_react-native@0.89.1_@babel+core@7.29.7__1ccfb8ff400ea20719622a63e8b2380b/node_modules/@react-native-async-storage/async-storage"
   RNCMaskedView:
     :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view"
   RNCPicker:
@@ -4449,6 +4449,7 @@ EXTERNAL SOURCES:
     :path: build/rncore-facades/Yoga
 
 SPEC CHECKSUMS:
+  AsyncStorage: 6cf37637b86630a380828e3eb169fe5743ef9921
   BenchmarkingModule: 33366d281fa569a33c95ca4c87a8db3587200deb
   boost: 8502bfdc46e2804408af2e163049ece181009af4
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
@@ -4642,7 +4643,6 @@ SPEC CHECKSUMS:
   ReactCodegen: c292c78a7a9cc92ee0c1a3cbcb2883968339418a
   ReactCommon: 08a74d480097e3f7e21006b77f4c6d37b1f73e57
   ReactNativeDependencies: 890532ff89b1599792ad71429ec6a2b4f47a5907
-  RNCAsyncStorage: 793c74046c4bd6b9441fb9193e099975425b4cf0
   RNCMaskedView: 8f397fb5e787d1857ba32319f04a3b2634347302
   RNCPicker: deedd9dc8308e12b525f571b60972a6b50a895c4
   RNDateTimePicker: 8abb698916485ae939494d478b1e6ec748c753a9

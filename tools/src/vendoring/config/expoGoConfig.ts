@@ -74,30 +74,6 @@ const config: VendoringTargetConfig = {
         }
       },
     },
-    '@react-native-async-storage/async-storage': {
-      source: '@react-native-async-storage/async-storage',
-      sourceType: 'npm',
-      async postCopyFilesHookAsync(sourceDirectory, targetDirectory) {
-        // patch for scoped async storage
-        const patchFile = path.join(
-          EXPOTOOLS_DIR,
-          'src/vendoring/config/react-native-async-storage-scoped-storage.patch'
-        );
-        const patchContent = await fs.readFile(patchFile, 'utf8');
-        try {
-          await applyPatchAsync({
-            patchContent,
-            cwd: targetDirectory,
-            stripPrefixNum: 0,
-          });
-        } catch (e) {
-          logger.error(
-            `Failed to apply patch: \`patch -p0 -d '${targetDirectory}' < ${patchFile}\``
-          );
-          throw e;
-        }
-      },
-    },
   },
 };
 
