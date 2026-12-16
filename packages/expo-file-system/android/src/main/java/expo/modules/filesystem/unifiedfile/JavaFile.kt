@@ -36,12 +36,7 @@ class JavaFile(override val uri: Uri) : UnifiedFileInterface, File(URI.create(ur
     return JavaFile(childFile.toUri())
   }
 
-  override fun deleteRecursively(): Boolean {
-    if (isDirectory) {
-      listFiles()?.forEach { it.deleteRecursively() }
-    }
-    return super<File>.delete()
-  }
+  override fun deleteRecursively(): Boolean = deleteWithoutFollowingSymlinks(this)
 
   override fun getContentUri(appContext: AppContext): Uri {
     return FileProvider.getUriForFile(
@@ -96,4 +91,21 @@ class JavaFile(override val uri: Uri) : UnifiedFileInterface, File(URI.create(ur
   }
 
   override val copyMoveStrategy: CopyMoveStrategy = CopyMoveStrategy.LocalFile(this)
+}
+
+// Deletes a symlink itself instead of the contents of its target.
+private fun deleteWithoutFollowingSymlinks(file: File): Boolean {
+  if (file.isDirectory && !file.isSymlink()) {
+    file.listFiles()?.forEach { deleteWithoutFollowingSymlinks(it) }
+  }
+  return file.delete()
+}
+
+// `java.nio.file.Files.isSymbolicLink` needs API 26, and `Os.lstat` does not report links under Robolectric,
+// so compare canonical paths instead.
+// The parent is resolved first, so only a link in the last path segment counts.
+private fun File.isSymlink(): Boolean {
+  val canonicalParent = absoluteFile.parentFile?.canonicalFile ?: return false
+  val candidate = File(canonicalParent, name)
+  return candidate.canonicalPath != candidate.path
 }
