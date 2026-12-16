@@ -132,7 +132,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -workspace macos/BareExpo-macOS.xcworkspace -scheme ExpoMacOS-macOS -sdk macosx -derivedDataPath "macos/build" \
-            SWIFT_ENABLE_COMPILE_CACHE=YES CLANG_ENABLE_COMPILE_CACHE=NO COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/.swift-cas" \
+            SWIFT_ENABLE_COMPILE_CACHE=YES CLANG_ENABLE_COMPILE_CACHE=NO COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/.swift-cas" COMPILATION_CACHE_LIMIT_SIZE=1500M \
             | tee xcodebuild.log | xcpretty
         working-directory: apps/bare-expo
         timeout-minutes: 55

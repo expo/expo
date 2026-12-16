@@ -7,3 +7,5 @@
 SWIFT_ENABLE_COMPILE_CACHE = YES
 CLANG_ENABLE_COMPILE_CACHE = NO
 COMPILATION_CACHE_CAS_PATH = $(RUNNER_TEMP)/.swift-cas
+// One warm build fills about 1.3 GB. Xcode prunes the store when it grows past this size.
+COMPILATION_CACHE_LIMIT_SIZE = 1500M
