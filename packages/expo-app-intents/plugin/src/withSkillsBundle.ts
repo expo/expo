@@ -35,7 +35,9 @@ function findSkillFolders(skillsDirectory: string): string[] {
   return fs
     .readdirSync(skillsDirectory)
     .filter(
-      (name) => !name.startsWith('.') && fs.statSync(path.join(skillsDirectory, name)).isDirectory()
+      (name) =>
+        !name.startsWith('.') &&
+        fs.statSync(path.join(skillsDirectory, name), { throwIfNoEntry: false })?.isDirectory()
     )
     .sort();
 }
@@ -168,9 +170,13 @@ function removeSkillsBundleReference(project: XcodeProject, projectName: string)
   };
   project.removeFromPbxBuildFileSection(file);
   project.removeFromPbxFileReferenceSection(file);
-  const groupKey = project.findPBXGroupKey({ name: projectName });
-  if (groupKey) {
-    project.removeFromPbxGroup(file, groupKey);
+  // The app group may have a `path` and no `name`, so search every group for the child.
+  for (const group of Object.values(project.hash.project.objects.PBXGroup)) {
+    if (typeof group === 'object' && Array.isArray(group.children)) {
+      group.children = group.children.filter(
+        (child: { comment?: string }) => child.comment !== SKILLS_BUNDLE
+      );
+    }
   }
   project.removeFromPbxResourcesBuildPhase(file);
   return project;

@@ -132,6 +132,38 @@ describe('Siri skills bundle', () => {
     expect(project.writeSync()).not.toContain('Skills.skillsbundle');
   });
 
+  it('removes the bundle from an app group that has a path and no name', async () => {
+    const pbxprojPath = path.join(projectRoot, PBXPROJ_PATH);
+    fs.writeFileSync(
+      pbxprojPath,
+      fs
+        .readFileSync(pbxprojPath, 'utf8')
+        .replace(
+          /(13B07FAE1A68108700A75B9A \/\* HelloWorld \*\/ = \{[^}]*?)name = HelloWorld;/,
+          '$1path = HelloWorld;'
+        )
+    );
+    writeSkill('find-notes');
+    await prebuild();
+
+    fs.rmSync(path.join(projectRoot, 'app-intents/skills/find-notes'), { recursive: true });
+    await prebuild();
+
+    expect(readProject().writeSync()).not.toContain('Skills.skillsbundle');
+  });
+
+  it('ignores a broken symlink in the skills directory', async () => {
+    writeSkill('find-notes');
+    fs.symlinkSync(
+      path.join(projectRoot, 'missing'),
+      path.join(projectRoot, 'app-intents/skills/broken')
+    );
+
+    await prebuild();
+
+    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+  });
+
   it('copies a symlinked skill folder as real files', async () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-app-intents-linked-skill-'));
     try {
