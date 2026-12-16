@@ -2,9 +2,9 @@
     "$schema": "../../../../../../tools/src/prebuilds/schemas/spm.config.schema.json",
     "products": [
         {
-            "name": "RNCAsyncStorage",
-            "podName": "RNCAsyncStorage",
-            "codegenName": "rnasyncstorage",
+            "name": "AsyncStorage",
+            "podName": "AsyncStorage",
+            "codegenName": "AsyncStorageSpec",
             "platforms": [
                 "iOS(\"16.4\")"
             ],
@@ -15,10 +15,15 @@
             ],
             "targets": [
                 {
+                    "type": "framework",
+                    "name": "SharedAsyncStorage",
+                    "path": "apple-frameworks/SharedAsyncStorage.xcframework"
+                },
+                {
                     "type": "objc",
-                    "name": "RNCAsyncStorage_codegen_modules",
-                    "moduleName": "rnasyncstorage",
-                    "path": ".build/codegen/build/generated/ios/ReactCodegen/rnasyncstorage",
+                    "name": "AsyncStorage_codegen_modules",
+                    "moduleName": "AsyncStorageSpec",
+                    "path": ".build/codegen/build/generated/ios/ReactCodegen/AsyncStorageSpec",
                     "pattern": "**/*.mm",
                     "headerPattern": "**/*.h",
                     "dependencies": [
@@ -28,23 +33,41 @@
                     "includeDirectories": [".."]
                 },
                 {
+                    "type": "swift",
+                    "name": "AsyncStorage",
+                    "path": ".",
+                    "pattern": "{apple/storage,spm-support}/*.swift",
+                    "dependencies": [
+                        "Hermes",
+                        "React",
+                        "ReactNativeDependencies",
+                        "SharedAsyncStorage"
+                    ],
+                    "linkedFrameworks": ["Foundation"]
+                },
+                {
                     "type": "objc",
-                    "name": "RNCAsyncStorage",
-                    "path": "ios",
+                    "name": "AsyncStorageObjC",
+                    "moduleName": "AsyncStorage",
+                    "path": "apple",
                     "pattern": "**/*.{m,mm}",
                     "headerPattern": "**/*.h",
                     "dependencies": [
                         "Hermes",
                         "React",
                         "ReactNativeDependencies",
-                        "RNCAsyncStorage_codegen_modules"
+                        "AsyncStorage_codegen_modules",
+                        "AsyncStorage"
                     ],
                     "includeDirectories": [
                         ".",
+                        "legacy_storage",
+                        "../spm-headers",
                         "../.build/codegen/build/generated/ios/ReactCodegen"
                     ],
                     "linkedFrameworks": ["Foundation", "UIKit"],
-                    "compilerFlags": ["-include", "Foundation/Foundation.h"]
+                    "compilerFlags": ["-include", "Foundation/Foundation.h", "-DRCT_NEW_ARCH_ENABLED=1"],
+                    "resources": [{ "path": "apple/PrivacyInfo.xcprivacy", "rule": "copy" }]
                 }
             ]
         }

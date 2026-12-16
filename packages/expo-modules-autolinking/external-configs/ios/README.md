@@ -16,7 +16,7 @@ Configs live in `packages/expo-modules-autolinking/external-configs/ios/<package
 
 | Package | Product Name |
 |---------|-------------|
-| `@react-native-async-storage/async-storage` | `RNCAsyncStorage` |
+| `@react-native-async-storage/async-storage` | `AsyncStorage` |
 | `@shopify/react-native-skia` | `RNSkia` |
 | `lottie-react-native` | `LottieReactNative` |
 | `react-native-gesture-handler` | `RNGestureHandler` |
