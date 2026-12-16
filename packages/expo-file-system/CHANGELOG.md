@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Deprecated the legacy API from `expo-file-system/legacy`. It will be removed in SDK 60. The first call to a legacy function logs a warning. Use the `File`, `Directory` and `Paths` API instead. ([#55503](https://github.com/expo/expo/pull/55503) by [@barthap](https://github.com/barthap))
+- [Android] Fixed writes to an existing `content://` file keeping the end of the old content when the new content is shorter, and `append: true` being ignored for `content://` files outside the Storage Access Framework. ([#55517](https://github.com/expo/expo/pull/55517) by [@barthap](https://github.com/barthap))
+
 ## 59.0.0
 
 ### Major Changes

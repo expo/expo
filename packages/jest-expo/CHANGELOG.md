@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Fixed a failure to load the Jest configuration when `chalk` is unavailable. ([#55542](https://github.com/expo/expo/pull/55542) by [@kitten](https://github.com/kitten))
+
 ## 59.0.1
 
 ### Patch Changes
