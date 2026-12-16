@@ -15,22 +15,36 @@ const SKILLS_BUNDLE_FILE_TYPE = 'wrapper.skillsbundle';
  */
 const SKILL_NAME_PATTERN = /^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
 
+/**
+ * Matches a YAML block scalar indicator such as `>`, `|` or `>-`, whose text is on the next lines.
+ */
+const BLOCK_SCALAR_INDICATOR = /^[|>][1-9+-]*$/;
+
+type FrontMatterField = {
+  /** The text after `key:` on the same line, without quotes. */
+  inline: string;
+  /** Whether indented lines with text follow, which YAML reads as part of the value. */
+  continued: boolean;
+};
+
 function findSkillFolders(skillsDirectory: string): string[] {
   if (!fs.existsSync(skillsDirectory)) {
     return [];
   }
+  // `statSync` follows symlinks, so a linked skill folder counts.
   return fs
-    .readdirSync(skillsDirectory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
-    .map((entry) => entry.name)
+    .readdirSync(skillsDirectory)
+    .filter(
+      (name) => !name.startsWith('.') && fs.statSync(path.join(skillsDirectory, name)).isDirectory()
+    )
     .sort();
 }
 
 /**
- * Reads the `key: value` lines of the YAML front matter at the top of `contents`. Nested YAML is
- * not needed: the skills compiler only requires the top-level `name` and `description`.
+ * Reads the top-level keys of the YAML front matter at the top of `contents`. Full YAML is not
+ * needed: the skills compiler only requires a `name` and a `description`.
  */
-function parseFrontMatter(contents: string): Record<string, string> | null {
+function parseFrontMatter(contents: string): Record<string, FrontMatterField> | null {
   const lines = contents.replace(/^\uFEFF/, '').split(/\r?\n/);
   const isDelimiter = (line: string | undefined) => line?.trim() === '---';
   if (!isDelimiter(lines[0])) {
@@ -41,14 +55,27 @@ function parseFrontMatter(contents: string): Record<string, string> | null {
     return null;
   }
 
-  const fields: Record<string, string> = {};
+  const fields: Record<string, FrontMatterField> = {};
+  let current: FrontMatterField | undefined;
   for (const line of lines.slice(1, end)) {
-    const [, key, value] = line.match(/^([\w-]+):(.*)$/) ?? [];
-    if (key !== undefined && value !== undefined) {
-      fields[key] = value.trim().replace(/^(["'])(.*)\1$/, '$2');
+    const [, key, inline] = line.match(/^([\w-]+):(.*)$/) ?? [];
+    if (key !== undefined && inline !== undefined) {
+      current = { inline: inline.trim().replace(/^(["'])(.*)\1$/, '$2'), continued: false };
+      fields[key] = current;
+    } else if (current && /^\s+\S/.test(line)) {
+      current.continued = true;
+    } else if (line.trim()) {
+      current = undefined;
     }
   }
   return fields;
+}
+
+function hasText(field: FrontMatterField | undefined): boolean {
+  if (!field) {
+    return false;
+  }
+  return field.continued || (field.inline !== '' && !BLOCK_SCALAR_INDICATOR.test(field.inline));
 }
 
 function skillError(folder: string, problem: string, fix: string): Error {
@@ -79,19 +106,25 @@ function validateSkill(projectRoot: string, skillDirectory: string): void {
       `Start the file with:\n\n---\nname: ${folder}\ndescription: <what the skill does, and when Siri should use it>\n---`
     );
   }
-  for (const field of ['name', 'description']) {
-    if (!fields[field]) {
-      throw skillError(
-        folder,
-        `the front matter in '${displayPath}' has no ${field}.`,
-        `Add a non-empty "${field}:" line between the --- lines.`
-      );
-    }
-  }
-  if (fields.name !== folder) {
+  const name = fields.name?.inline;
+  if (!name) {
     throw skillError(
       folder,
-      `'${displayPath}' has name '${fields.name}', which does not match its folder '${folder}'.`,
+      `the front matter in '${displayPath}' has no name.`,
+      `Add "name: ${folder}" between the --- lines.`
+    );
+  }
+  if (!hasText(fields.description)) {
+    throw skillError(
+      folder,
+      `the front matter in '${displayPath}' has no description.`,
+      `Add a "description:" that says what the skill does, and when Siri should use it.`
+    );
+  }
+  if (name !== folder) {
+    throw skillError(
+      folder,
+      `'${displayPath}' has name '${name}', which does not match its folder '${folder}'.`,
       `Rename the folder or change the name so that they match.`
     );
   }
@@ -105,37 +138,7 @@ function validateSkill(projectRoot: string, skillDirectory: string): void {
   }
 }
 
-/**
- * Copies the skills in `skillsDirectory` into `ios/<projectName>/Skills.skillsbundle` and adds the
- * bundle to the app target's resources. The bundle is recreated, so removed skills do not remain.
- */
-function setSkillsBundle(
-  project: XcodeProject,
-  {
-    projectRoot,
-    platformProjectRoot,
-    skillsDirectory,
-  }: { projectRoot: string; platformProjectRoot: string; skillsDirectory: string }
-): XcodeProject {
-  const skillDirectories = findSkillFolders(skillsDirectory).map((folder) =>
-    path.join(skillsDirectory, folder)
-  );
-  if (!skillDirectories.length) {
-    return project;
-  }
-  for (const skillDirectory of skillDirectories) {
-    validateSkill(projectRoot, skillDirectory);
-  }
-
-  const projectName = IOSConfig.XcodeUtils.getProjectName(projectRoot);
-  const bundlePath = path.join(platformProjectRoot, projectName, SKILLS_BUNDLE);
-  fs.rmSync(bundlePath, { recursive: true, force: true });
-  for (const skillDirectory of skillDirectories) {
-    fs.cpSync(skillDirectory, path.join(bundlePath, 'Skills', path.basename(skillDirectory)), {
-      recursive: true,
-    });
-  }
-
+function addSkillsBundleReference(project: XcodeProject, projectName: string): XcodeProject {
   return IOSConfig.XcodeUtils.addFileToGroupAndLink({
     filepath: path.join(projectName, SKILLS_BUNDLE),
     groupName: projectName,
@@ -155,15 +158,69 @@ function setSkillsBundle(
   });
 }
 
+function removeSkillsBundleReference(project: XcodeProject, projectName: string): XcodeProject {
+  const file = {
+    basename: SKILLS_BUNDLE,
+    group: 'Resources',
+    path: path.join(projectName, SKILLS_BUNDLE),
+    target: project.getTarget('com.apple.product-type.application')?.uuid,
+  };
+  project.removeFromPbxBuildFileSection(file);
+  project.removeFromPbxFileReferenceSection(file);
+  const groupKey = project.findPBXGroupKey({ name: projectName });
+  if (groupKey) {
+    project.removeFromPbxGroup(file, groupKey);
+  }
+  project.removeFromPbxResourcesBuildPhase(file);
+  return project;
+}
+
+/**
+ * Copies the skills in `skillsDirectory` into `ios/<projectName>/Skills.skillsbundle` and adds the
+ * bundle to the app target's resources. The bundle is recreated, so removed skills do not remain;
+ * with no skills left, the bundle and its reference are removed.
+ */
+function setSkillsBundle(
+  project: XcodeProject,
+  {
+    projectRoot,
+    platformProjectRoot,
+    skillsDirectory,
+  }: { projectRoot: string; platformProjectRoot: string; skillsDirectory: string }
+): XcodeProject {
+  const skillDirectories = findSkillFolders(skillsDirectory).map((folder) =>
+    path.join(skillsDirectory, folder)
+  );
+  for (const skillDirectory of skillDirectories) {
+    validateSkill(projectRoot, skillDirectory);
+  }
+
+  const projectName = IOSConfig.XcodeUtils.getProjectName(projectRoot);
+  const bundlePath = path.join(platformProjectRoot, projectName, SKILLS_BUNDLE);
+  fs.rmSync(bundlePath, { recursive: true, force: true });
+  if (!skillDirectories.length) {
+    return removeSkillsBundleReference(project, projectName);
+  }
+
+  for (const skillDirectory of skillDirectories) {
+    // `dereference` copies files, not links that point to absolute paths on this machine.
+    fs.cpSync(skillDirectory, path.join(bundlePath, 'Skills', path.basename(skillDirectory)), {
+      recursive: true,
+      dereference: true,
+    });
+  }
+  return addSkillsBundleReference(project, projectName);
+}
+
 /**
  * Compiles the Siri skills in `skillsDirectory` (`<name>/SKILL.md` each) into the app's skills
- * bundle at prebuild. A project without skills is left unchanged.
+ * bundle at prebuild. A project without a skills directory is left unchanged.
  */
 export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
   config,
   { skillsDirectory }
 ) => {
-  if (!findSkillFolders(skillsDirectory).length) {
+  if (!fs.existsSync(skillsDirectory)) {
     return config;
   }
   return withXcodeProject(config, (config) => {

@@ -2,4 +2,4 @@
 "expo-app-intents": minor
 ---
 
-[iOS] Add Siri skills. Put each skill in `app-intents/skills/<name>/SKILL.md`, with `name` and `description` in its front matter. Prebuild copies the skills into `Skills.skillsbundle` and adds the bundle to the app target, so Xcode 27.3 compiles them for Siri. Prebuild fails with an error when a skill's `name` does not match its folder, or when `name` or `description` is missing.
+[iOS] Add Siri skills. Put each skill in `<directory>/skills/<name>/SKILL.md` (by default `app-intents/skills`), with `name` and `description` in its front matter. Prebuild adds the skills to the app as `Skills.skillsbundle`, which Xcode 27.3 compiles for Siri, and fails with an error when a skill is invalid.
