@@ -251,6 +251,29 @@ export default function ToggleMenuExample() {
 
 </ComponentExample>
 
+## Accessibility
+
+On iOS, the button that opens the menu on tap has no accessibility label of its own. Set `accessibilityLabel`, and optionally `accessibilityHint`, to name it for VoiceOver.
+
+```tsx
+import { MenuView } from '@expo/ui/community/menu';
+import { Text, View } from 'react-native';
+
+export default function LabeledMenuExample() {
+  return (
+    <MenuView
+      accessibilityLabel="More options"
+      accessibilityHint="Shows actions for this item"
+      actions={[{ id: 'rename', title: 'Rename' }]}
+      onPressAction={e => console.log(e.nativeEvent.event)}>
+      <View>
+        <Text>Options</Text>
+      </View>
+    </MenuView>
+  );
+}
+```
+
 ## API
 
 ```tsx
