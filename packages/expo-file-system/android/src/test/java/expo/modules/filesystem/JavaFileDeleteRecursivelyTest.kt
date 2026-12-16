@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [Build.VERSION_CODES.R])
+@Config(sdk = [Build.VERSION_CODES.N_MR1, Build.VERSION_CODES.R])
 class JavaFileDeleteRecursivelyTest {
   @get:Rule
   val temporaryFolder = TemporaryFolder()
