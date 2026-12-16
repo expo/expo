@@ -16,10 +16,12 @@ const localScript = `${projectRoot}/node_modules/react-native/scripts/setup-appl
 const configCommandJson =
   '["node","--no-warnings","--eval","require(\'expo/bin/autolinking\')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]';
 const quotedConfigCommand = `'["node","--no-warnings","--eval","require('\\''expo/bin/autolinking'\\'')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]'`;
-const addArgs = ['add', '--deintegrate', '--yes', '--config-command', configCommandJson];
+const addArgs = ['add', '--yes', '--config-command', configCommandJson];
+const addDeintegrateArgs = ['add', '--deintegrate', '--yes', '--config-command', configCommandJson];
 const updateArgs = ['update', '--yes', '--config-command', configCommandJson];
 const printedNodeScript = 'node node_modules/react-native/scripts/setup-apple-spm.js';
-const printedAddCommand = `${printedNodeScript} add --deintegrate --yes --config-command ${quotedConfigCommand}`;
+const printedAddCommand = `${printedNodeScript} add --yes --config-command ${quotedConfigCommand}`;
+const printedAddDeintegrateCommand = `${printedNodeScript} add --deintegrate --yes --config-command ${quotedConfigCommand}`;
 const marker = `${projectRoot}/ios/App.xcodeproj/.spm-injected.json`;
 
 const pbxprojPath = `${projectRoot}/ios/App.xcodeproj/project.pbxproj`;
@@ -74,6 +76,29 @@ function withCocoaPodsLeftovers(
     targetGroup
   );
   project.addSourceFile(generatedModulesProvider, { target }, templateGroup);
+  return project.writeSync();
+}
+
+/**
+ * Adds a `Pods-*.xcconfig` base configuration reference like `pod install` does, which is what
+ * React Native's `setup-apple-spm.js` checks to require `--deintegrate`.
+ */
+function withCocoaPodsXcconfig(pbxproj: string): string {
+  const root = '/template';
+  vol.fromJSON({ [`${root}/ios/HelloWorld.xcodeproj/project.pbxproj`]: pbxproj });
+  const project = IOSConfig.XcodeUtils.getPbxproj(root);
+  const xcconfig = project.addFile(
+    'Target Support Files/Pods-HelloWorld/Pods-HelloWorld.debug.xcconfig',
+    project.getFirstProject().firstProject.mainGroup,
+    { lastKnownFileType: 'text.xcconfig' }
+  )!;
+  const target = project.getFirstTarget().firstTarget;
+  const configurationList =
+    project.hash.project.objects.XCConfigurationList[target.buildConfigurationList]!;
+  const firstConfigUuid = configurationList.buildConfigurations[0].value;
+  const firstConfig = project.hash.project.objects.XCBuildConfiguration[firstConfigUuid]!;
+  firstConfig.baseConfigurationReference = xcconfig.fileRef;
+  firstConfig.baseConfigurationReference_comment = 'Pods-HelloWorld.debug.xcconfig';
   return project.writeSync();
 }
 
@@ -216,10 +241,52 @@ describe(assertNoSwiftPMMarker, () => {
 });
 
 describe(setupSwiftPMAsync, () => {
-  it(`adds Swift Package Manager and deintegrates CocoaPods when there is no marker`, async () => {
+  it(`adds Swift Package Manager without --deintegrate and strips template CocoaPods build phases on a fresh project`, async () => {
+    vol.writeFileSync(`${projectRoot}/ios/Podfile`, '');
+
     await setupSwiftPMAsync(projectRoot, { install: true });
 
     expectSpawnedScriptWith(addArgs);
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('[CP] Check Pods Manifest.lock');
+    expect(pbxproj).not.toContain('[CP] Copy Pods Resources');
+    expect(pbxproj).toContain('Bundle React Native code and images');
+    expect(pbxproj).toContain('AppDelegate.swift');
+  });
+
+  it(`does not pass --deintegrate when only Podfile and xcworkspace exist`, async () => {
+    vol.writeFileSync(`${projectRoot}/ios/Podfile`, '');
+    vol.mkdirSync(`${projectRoot}/ios/App.xcworkspace`, { recursive: true });
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    expectSpawnedScriptWith(addArgs);
+  });
+
+  it(`passes --deintegrate when project.pbxproj references a Pods xcconfig`, async () => {
+    vol.writeFileSync(pbxprojPath, withCocoaPodsXcconfig(templatePbxproj));
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    expectSpawnedScriptWith(addDeintegrateArgs);
+  });
+
+  it(`passes --deintegrate when ios/Pods exists`, async () => {
+    vol.mkdirSync(`${projectRoot}/ios/Pods`, { recursive: true });
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    expectSpawnedScriptWith(addDeintegrateArgs);
+  });
+
+  it(`updates without --deintegrate when the marker exists even if CocoaPods files are present`, async () => {
+    vol.writeFileSync(marker, '{}');
+    vol.writeFileSync(pbxprojPath, withCocoaPodsXcconfig(templatePbxproj));
+    vol.mkdirSync(`${projectRoot}/ios/Pods`, { recursive: true });
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    expectSpawnedScriptWith(updateArgs);
   });
 
   it(`removes the CocoaPods items that Expo added to the Xcode project`, async () => {
@@ -415,6 +482,20 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(printedAddCommand);
   });
 
+  it(`includes --deintegrate in the retry command when the script fails on a CocoaPods-integrated project`, async () => {
+    vol.writeFileSync(pbxprojPath, withCocoaPodsXcconfig(templatePbxproj));
+    jest.mocked(spawnAsync).mockRejectedValueOnce(
+      Object.assign(new Error('node exited with non-zero code: 1'), {
+        status: 1,
+        stderr: 'xcodeproj is broken',
+      })
+    );
+
+    const result = setupSwiftPMAsync(projectRoot, { install: true });
+    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toThrow(printedAddDeintegrateCommand);
+  });
+
   it(`says it could not sync, with the update command, when the script fails and the marker exists`, async () => {
     vol.writeFileSync(marker, '{}');
     jest.mocked(spawnAsync).mockRejectedValueOnce(
@@ -509,7 +590,8 @@ describe(setupSwiftPMAsync, () => {
     await setupSwiftPMAsync(projectRoot, { install: true });
 
     expect(spawnAsync).not.toHaveBeenCalled();
-    expect(loggedOutput()).toContain(`${printedNodeScript} add --deintegrate --yes`);
+    expect(loggedOutput()).toContain(`${printedNodeScript} add --yes`);
+    expect(loggedOutput()).not.toContain('--deintegrate');
     expect(loggedOutput()).toMatch(/macOS/);
   });
 
@@ -523,6 +605,23 @@ describe(setupSwiftPMAsync, () => {
     expect(loggedOutput()).toMatch(/requires macOS/);
   });
 
+  it(`includes --deintegrate in the printed command outside macOS and with --no-install on a CocoaPods-integrated project`, async () => {
+    vol.writeFileSync(pbxprojPath, withCocoaPodsXcconfig(templatePbxproj));
+    setPlatform('linux');
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    expect(loggedOutput()).toContain(printedAddDeintegrateCommand);
+
+    jest.mocked(Log.log).mockClear();
+    setPlatform('darwin');
+    mockReactNativeAt(null);
+
+    await setupSwiftPMAsync(projectRoot, { install: false });
+
+    expect(loggedOutput()).toContain(printedAddDeintegrateCommand);
+  });
+
   it(`prints a hoisted script relative to the project`, async () => {
     const hoisted = '/node_modules/react-native/scripts/setup-apple-spm.js';
     vol.unlinkSync(localScript);
@@ -534,7 +633,8 @@ describe(setupSwiftPMAsync, () => {
     await setupSwiftPMAsync(projectRoot, { install: false });
 
     expect(loggedOutput()).toContain(
-      'node ../node_modules/react-native/scripts/setup-apple-spm.js add --deintegrate'
+      'node ../node_modules/react-native/scripts/setup-apple-spm.js add --yes'
     );
+    expect(loggedOutput()).not.toContain('--deintegrate');
   });
 });
