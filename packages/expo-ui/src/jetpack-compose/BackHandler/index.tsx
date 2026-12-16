@@ -22,8 +22,8 @@ const BackHandlerNativeView: React.ComponentType<NativeBackHandlerProps> = requi
 );
 
 /**
- * Handles system Back without rendering any UI. The last enabled handler in composition order
- * takes precedence. Keep the component mounted and use `enabled` to control when it runs.
+ * Handles system Back without rendering any UI. The enabled handler composed last takes
+ * precedence. Keep the component mounted and use `enabled` to control when it runs.
  */
 export function BackHandler({ enabled = true, onBack }: BackHandlerProps) {
   return <BackHandlerNativeView enabled={enabled} onBack={() => onBack()} />;
