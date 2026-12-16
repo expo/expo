@@ -59,12 +59,14 @@ const MIN_INT32 = -0x80000000;
 let _sqlite3: SQLiteAPI | null = null;
 let _wasmModule: any = null;
 let _vfs: AccessHandlePoolVFS | null = null;
+/** Why the persistent (OPFS) VFS could not be created, e.g. in a Firefox private window; in-memory databases still work. */
+let _vfsError: unknown = null;
 let _vfsMemory: MemoryVFS | null = null;
 let _webOptions: SQLiteWebOptions = {};
 let wasmPromise: Promise<SQLiteAPI> | null = null;
 let vfsPromise: Promise<{
   sqlite3: SQLiteAPI;
-  vfs: AccessHandlePoolVFS;
+  vfs: AccessHandlePoolVFS | null;
   vfsMemory: MemoryVFS;
 }> | null = null;
 
@@ -93,6 +95,7 @@ self.onmessage = async (
       _sqlite3 = null;
       _wasmModule = null;
       _vfs = null;
+      _vfsError = null;
       _vfsMemory = null;
       wasmPromise = null;
       vfsPromise = null;
@@ -322,7 +325,7 @@ async function closeDatabase(nativeDatabaseId: number) {
 async function deleteDatabase(databasePath: string): Promise<void> {
   const { vfs } = await maybeInitAsync();
   if (databasePath !== ':memory:') {
-    vfs.jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
+    requirePersistentVfs(vfs).jDelete(databasePath, 0 /* unused arg for AccessHandlePoolVFS */);
   }
 }
 
@@ -399,7 +402,8 @@ async function importAssetDatabase(
   assetDatabasePath: string,
   forceOverwrite: boolean
 ): Promise<void> {
-  const { sqlite3, vfs } = await maybeInitAsync();
+  const { sqlite3, vfs: maybeVfs } = await maybeInitAsync();
+  const vfs = requirePersistentVfs(maybeVfs);
   if (!forceOverwrite) {
     const buffer = new DataView(new ArrayBuffer(4));
     await vfs.jAccess(databasePath, 0 /* unused arg for AccessHandlePoolVFS */, buffer);
@@ -439,7 +443,7 @@ async function openDatabase(
   options: SQLiteOptions,
   serializedData?: Uint8Array
 ) {
-  const { sqlite3 } = await maybeInitAsync();
+  const { sqlite3, vfs } = await maybeInitAsync();
   let pointer: DatabasePointer;
 
   if (serializedData) {
@@ -459,6 +463,7 @@ async function openDatabase(
 
     const flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
     const vfsName = databasePath === ':memory:' ? VFS_NAME_MEMORY : VFS_NAME_PERSISTENT;
+    if (vfsName === VFS_NAME_PERSISTENT) requirePersistentVfs(vfs);
     pointer = await sqlite3.open_v2(databasePath, flags, vfsName);
   }
 
@@ -843,7 +848,7 @@ async function loadWasmAsync(): Promise<SQLiteAPI> {
 
 async function maybeInitAsync(): Promise<{
   sqlite3: SQLiteAPI;
-  vfs: AccessHandlePoolVFS;
+  vfs: AccessHandlePoolVFS | null;
   vfsMemory: MemoryVFS;
 }> {
   if (vfsPromise == null) {
@@ -853,6 +858,7 @@ async function maybeInitAsync(): Promise<{
       const vfsMemory = _vfsMemory;
       vfsPromise = null;
       _vfs = null;
+      _vfsError = null;
       _vfsMemory = null;
       await vfs?.close().catch(() => undefined);
       vfsMemory?.close();
@@ -864,18 +870,28 @@ async function maybeInitAsync(): Promise<{
 
 async function createVfsAsync(): Promise<{
   sqlite3: SQLiteAPI;
-  vfs: AccessHandlePoolVFS;
+  vfs: AccessHandlePoolVFS | null;
   vfsMemory: MemoryVFS;
 }> {
   const sqlite3 = await loadWasmAsync();
   const module = _wasmModule;
-  if (_vfs == null) {
-    const vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
-    if (vfs == null) {
-      throw new Error('Failed to initialize AccessHandlePoolVFS');
+  if (_vfs == null && _vfsError == null) {
+    // The persistent VFS needs OPFS, which some browsers block (Firefox private windows and guest profiles).
+    // In-memory databases do not use it, so they keep working; opening a file database then throws a clear error.
+    try {
+      const vfs = await AccessHandlePoolVFS.create(VFS_NAME_PERSISTENT, module);
+      if (vfs == null) {
+        throw new Error('Failed to initialize AccessHandlePoolVFS');
+      }
+      _vfs = vfs;
+      sqlite3.vfs_register(_vfs, true);
+    } catch (error) {
+      _vfsError = error;
+      console.warn(
+        '[expo-sqlite] Persistent storage (OPFS) is unavailable; only in-memory databases can be opened.',
+        error
+      );
     }
-    _vfs = vfs;
-    sqlite3.vfs_register(_vfs, true);
   }
   if (_vfsMemory == null) {
     const vfsMemory = await MemoryVFS.create(VFS_NAME_MEMORY, module);
@@ -886,6 +902,17 @@ async function createVfsAsync(): Promise<{
     sqlite3.vfs_register(_vfsMemory, false);
   }
   return { sqlite3, vfs: _vfs, vfsMemory: _vfsMemory };
+}
+
+/** The persistent VFS, or a clear error when OPFS was unavailable at start-up. */
+function requirePersistentVfs(vfs: AccessHandlePoolVFS | null): AccessHandlePoolVFS {
+  if (vfs == null) {
+    throw new Error(
+      'Persistent storage (OPFS) is unavailable in this browser context, so only in-memory (":memory:") databases can be opened. ' +
+        `Cause: ${_vfsError instanceof Error ? _vfsError.message : String(_vfsError)}`
+    );
+  }
+  return vfs;
 }
 
 async function loadWaSQLiteModuleAsync(): Promise<any> {
