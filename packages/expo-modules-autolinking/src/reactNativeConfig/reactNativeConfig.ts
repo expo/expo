@@ -32,6 +32,7 @@ import type {
   RNConfigReactNativeProjectConfig,
   RNConfigResult,
 } from './reactNativeConfig.types';
+import { applySwiftPMShimsAsync } from './spmShims';
 import { checkDependencyWebAsync } from './webResolver';
 
 const deepObjectMerge = (target: any, source: any): any => {
@@ -175,6 +176,7 @@ interface CreateRNConfigParams {
   appRoot: string;
   sourceDir: string | undefined;
   autolinkingOptions: AutolinkingOptions & { platform: SupportedPlatform };
+  spmShims?: boolean;
 }
 
 /**
@@ -184,6 +186,7 @@ export async function createReactNativeConfigAsync({
   appRoot,
   sourceDir,
   autolinkingOptions,
+  spmShims = false,
 }: CreateRNConfigParams): Promise<RNConfigResult> {
   const excludeNames = new Set(autolinkingOptions.exclude);
   const projectConfig = (await loadConfigAsync(appRoot)) as RNConfigReactNativeProjectConfig;
@@ -239,12 +242,21 @@ export async function createReactNativeConfigAsync({
     };
   }
 
+  const project = await resolveAppProjectConfigAsync(
+    appRoot,
+    autolinkingOptions.platform,
+    sourceDir
+  );
+  if (spmShims && autolinkingOptions.platform === 'ios' && project.ios?.sourceDir) {
+    await applySwiftPMShimsAsync(dependencies, project.ios.sourceDir);
+  }
+
   const reactNativePath = resolutions[supportPackage]?.path!;
   return {
     root: appRoot,
     reactNativePath,
     dependencies: sortDependenciesByName(dependencies),
-    project: await resolveAppProjectConfigAsync(appRoot, autolinkingOptions.platform, sourceDir),
+    project,
   };
 }
 

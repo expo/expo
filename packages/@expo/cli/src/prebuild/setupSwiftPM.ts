@@ -29,6 +29,7 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
   '--json',
   '--platform',
   'ios',
+  '--spm-shims',
 ]);
 
 const FRAMEWORK_TARGETS_FOLLOW_UP =
