@@ -9,7 +9,6 @@ isAlpha: true
 
 import APISection from '~/components/plugins/APISection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
-import { ComponentExample } from '~/ui/components/ComponentExample';
 
 > **important** `ListDetailPaneScaffold` is an [alpha](/more/release-statuses/#alpha) API. It can have breaking changes in a minor release of `@expo/ui`.
 
@@ -30,13 +29,7 @@ The window width decides how many panes are visible:
 
 Your app handles the system Back gesture. Use the ref to open a pane and `onCurrentDestinationChange` to track which item to show in the detail pane. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a button. With the default behavior, the promise returned by `navigateBack` is fulfilled with `false` if no earlier entry changes which panes are visible. On a wide window, both panes stay visible for every entry. Use `onScaffoldValueChange` to track which panes are visible.
 
-<ComponentExample
-  title="ListDetailExample.tsx"
-  src="/static/images/expo-ui/examples/listdetailpanescaffold-list-detail-android-light.webp"
-  darkSrc="/static/images/expo-ui/examples/listdetailpanescaffold-list-detail-android-dark.webp"
-  alt="A list pane with the items Inbox, Drafts, and Sent">
-
-```tsx
+```tsx ListDetailExample.tsx
 import {
   Button,
   Column,
@@ -103,8 +96,6 @@ export default function ListDetailExample() {
   );
 }
 ```
-
-</ComponentExample>
 
 ### Open the detail pane on mount
 
