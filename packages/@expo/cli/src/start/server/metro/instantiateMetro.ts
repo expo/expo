@@ -720,7 +720,7 @@ export async function instantiateMetroAsync(
         });
         return {
           type: 'error',
-          body: formattedError,
+          body: { ...formattedError, revisionId: group.revisionId },
         };
       }
     };
