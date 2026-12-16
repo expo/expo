@@ -4006,7 +4006,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNWorklets (0.13.0):
+  - RNWorklets (0.13.3):
     - boost
     - DoubleConversion
     - fast_float
@@ -4035,11 +4035,11 @@ PODS:
     - React-utils
     - ReactCodegen
     - ReactCommon/turbomodule/core
-    - RNWorklets/apple (= 0.13.0)
-    - RNWorklets/common (= 0.13.0)
+    - RNWorklets/apple (= 0.13.3)
+    - RNWorklets/common (= 0.13.3)
     - SocketRocket
     - Yoga
-  - RNWorklets/apple (0.13.0):
+  - RNWorklets/apple (0.13.3):
     - boost
     - DoubleConversion
     - fast_float
@@ -4070,7 +4070,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNWorklets/common (0.13.0):
+  - RNWorklets/common (0.13.3):
     - boost
     - DoubleConversion
     - fast_float
@@ -4391,13 +4391,13 @@ DEPENDENCIES:
   - React-Mapbuffer (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon`)
   - React-microtasksnativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver`)
-  - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.7.1_patch_hash=0f735c_c6f6bca39319e5d9bb9b36d000e91df5/node_modules/react-native-keyboard-controller`)"
+  - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.7.1_patch_hash=0f735c_535370f8089ae3a5afbfaa1377ec3384/node_modules/react-native-keyboard-controller`)"
   - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_react-native-web@0.21.2_encoding@0.1.13_react-dom@19.3.0_reac_925a869256a6f57832cf9f3b76b89ec8/node_modules/react-native-maps`)"
   - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_e2db0f9a58017cb0d09e70e941c9e785/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@9.0.7_react-native@0.88.2_@babel+core@7.29.7_@react-native+metr_5cc3b83dbb7c0594fc6d2e5093827e94/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.88.2_@babel+core@7.29.7_@react-nat_bc7ee064497b532a4606c4372562a45c/node_modules/react-native-safe-area-context`)"
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.5.7_react-native@0.88.2_@babel+core_1398eef012ddbb61d325f228e145e57b/node_modules/@react-native-segmented-control/segmented-control`)"
-  - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_a11c10b00f6d2a270c91997b81a25dac/node_modules/@shopify/react-native-skia`)"
+  - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_acff84305e4ec842673bcbce8ad130f2/node_modules/@shopify/react-native-skia`)"
   - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.1/node_modules/@react-native-community/slider`)"
   - react-native-view-shot (from `../modules/react-native-view-shot`)
   - react-native-webview (from `../modules/react-native-webview`)
@@ -4442,10 +4442,10 @@ DEPENDENCIES:
   - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.11.4_react-native@0.88.2_@babel+core@7.29.7_@react-native_f7fa96f18c862c1c4a56c3ad081c8a37/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.2.1_expo@packages+expo_react-native@0.88.2_@ba_84d249e87498eea4edbe1d65313b7372/node_modules/@react-native-community/datetimepicker`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.3.0_react-native@0.88.2_@babel+core@7.29.7_@react-native_1d1acc6812d71b737c81e3ed6cf8583c/node_modules/react-native-gesture-handler`)"
-  - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_2ef8a63b9873520166a0c058e6984474/node_modules/react-native-reanimated`)"
+  - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_83b6839a044ad1d6355ff5dce2206c4a/node_modules/react-native-reanimated`)"
   - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_c4daff90acf97f33154794172a6cf2ca/node_modules/react-native-screens`)"
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-con_3eb2932540ab099950fccf88171ee46b/node_modules/react-native-svg`)"
-  - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.13.0_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0ee070b82fe61aa78c84d969e8eb9d00/node_modules/react-native-worklets`)"
+  - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.13.3_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0d63dc75a42ae8a5a8e2fbcb4874c23b/node_modules/react-native-worklets`)"
   - SocketRocket (~> 0.7.1)
   - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.81.0_expo@packages+expo_react-native-webview@14.0.1_react_1380e76bc2df7b43d16dd094d895e9ed/node_modules/@stripe/stripe-react-native`)"
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
@@ -4745,7 +4745,7 @@ EXTERNAL SOURCES:
   React-mutationobservernativemodule:
     :path: "../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver"
   react-native-keyboard-controller:
-    :path: "../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.7.1_patch_hash=0f735c_c6f6bca39319e5d9bb9b36d000e91df5/node_modules/react-native-keyboard-controller"
+    :path: "../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.7.1_patch_hash=0f735c_535370f8089ae3a5afbfaa1377ec3384/node_modules/react-native-keyboard-controller"
   react-native-maps:
     :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_react-native-web@0.21.2_encoding@0.1.13_react-dom@19.3.0_reac_925a869256a6f57832cf9f3b76b89ec8/node_modules/react-native-maps"
   react-native-netinfo:
@@ -4757,7 +4757,7 @@ EXTERNAL SOURCES:
   react-native-segmented-control:
     :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.5.7_react-native@0.88.2_@babel+core_1398eef012ddbb61d325f228e145e57b/node_modules/@react-native-segmented-control/segmented-control"
   react-native-skia:
-    :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_a11c10b00f6d2a270c91997b81a25dac/node_modules/@shopify/react-native-skia"
+    :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_acff84305e4ec842673bcbce8ad130f2/node_modules/@shopify/react-native-skia"
   react-native-slider:
     :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.1/node_modules/@react-native-community/slider"
   react-native-view-shot:
@@ -4847,13 +4847,13 @@ EXTERNAL SOURCES:
   RNGestureHandler:
     :path: "../../../node_modules/.pnpm/react-native-gesture-handler@3.3.0_react-native@0.88.2_@babel+core@7.29.7_@react-native_1d1acc6812d71b737c81e3ed6cf8583c/node_modules/react-native-gesture-handler"
   RNReanimated:
-    :path: "../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_2ef8a63b9873520166a0c058e6984474/node_modules/react-native-reanimated"
+    :path: "../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_83b6839a044ad1d6355ff5dce2206c4a/node_modules/react-native-reanimated"
   RNScreens:
     :path: "../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_c4daff90acf97f33154794172a6cf2ca/node_modules/react-native-screens"
   RNSVG:
     :path: "../../../node_modules/.pnpm/react-native-svg@15.16.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-con_3eb2932540ab099950fccf88171ee46b/node_modules/react-native-svg"
   RNWorklets:
-    :path: "../../../node_modules/.pnpm/react-native-worklets@0.13.0_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0ee070b82fe61aa78c84d969e8eb9d00/node_modules/react-native-worklets"
+    :path: "../../../node_modules/.pnpm/react-native-worklets@0.13.3_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0d63dc75a42ae8a5a8e2fbcb4874c23b/node_modules/react-native-worklets"
   stripe-react-native:
     :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.81.0_expo@packages+expo_react-native-webview@14.0.1_react_1380e76bc2df7b43d16dd094d895e9ed/node_modules/@stripe/stripe-react-native"
   UMAppLoader:
@@ -4917,7 +4917,7 @@ SPEC CHECKSUMS:
   ExpoModulesCore: 3e050d7559b83094bcb347f98b6444d2d0c10ecc
   ExpoModulesJSI: e773ce22fa7cc9fb677dc70a6d31833e8c7f11c6
   ExpoModulesWorklets: 60922f2434d2ea6364895d6e2a5952450e936bb1
-  ExpoModulesWorkletsAdapter: 7d246dd8f6c0c824f15deb52171ecb5d8e14ba01
+  ExpoModulesWorkletsAdapter: c161a34d8dba9acbaeda78d1daf95cf496c19c5c
   ExpoNetwork: cfb7231304e44a4962719a17cc1fbc1f6bf31b56
   ExpoNotifications: e39fb39b0680894f604f03e485f42d16813be20d
   ExpoPrint: def5f756878c6c7d4a9e05b733250145a8353748
@@ -5062,7 +5062,7 @@ SPEC CHECKSUMS:
   RNReanimated: d6e2ca6cf38dce37a63f78c5ab04e1ac346ac8ba
   RNScreens: 6dac1ffed279e140a1d273f911f0034ebc7fc218
   RNSVG: db4855056cc926a48181cd50256704276cadd72c
-  RNWorklets: 3a99bf2e194e64796b4e9dfd37c3d2cb2db23266
+  RNWorklets: b89c9dcc9a1bd71ba7a2d80a57a6ac002e656d90
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
   SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
