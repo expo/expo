@@ -10,7 +10,6 @@ import { A } from '~/ui/components/Text';
 
 import { BlogAndChangelogLink, IssuesLink, ShareFeedbackLink } from './Links';
 import { PageVote } from './PageVote';
-import { SystemStatusLink } from './SystemStatusLink';
 import { ThemeSwitch } from './ThemeSwitch';
 
 type Props = {
@@ -142,7 +141,6 @@ export const Footer = ({
               Expo
             </A>
           </span>
-          <SystemStatusLink />
           {/* The shared button has fixed styles. Match the size of the other footer text. */}
           <span className="flex *:gap-2 *:text-xs *:leading-[1.6] **:font-medium">
             <PrivacyChoicesButton fallbackHref="https://expo.dev/privacy/cookies" />
