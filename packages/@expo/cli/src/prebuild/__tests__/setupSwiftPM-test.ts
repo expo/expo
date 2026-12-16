@@ -413,6 +413,7 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/xcodeproj is broken/);
     await expect(result).rejects.toThrow(printedAddCommand);
+    await expect(result).rejects.toThrow(/"ios": \{ "useCocoaPods": true \}/);
   });
 
   it(`says it could not sync, with the update command, when the script fails and the marker exists`, async () => {

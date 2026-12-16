@@ -219,6 +219,7 @@ export async function setupSwiftPMAsync(
         '',
         `Fix the error above, then run this command in the project directory:`,
         `  ${retryCommand}`,
+        `To use CocoaPods instead, set "ios": { "useCocoaPods": true } in the app config and run \`npx expo prebuild --clean\`.`,
         ...(hasFrameworkTargetsToWire ? [FRAMEWORK_TARGETS_FOLLOW_UP] : []),
       ].join('\n')
     );
