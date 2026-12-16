@@ -61,6 +61,12 @@ inputs:
       configurations evict each other's objects whenever they share a lineage.
       Required for macOS callers that enable ccache.
     required: false
+  swift-compile-cache:
+    description: >
+      Restore the Xcode Swift compilation cache (CAS) in `$RUNNER_TEMP/.swift-cas`. The build
+      must set `SWIFT_ENABLE_COMPILE_CACHE` and `COMPILATION_CACHE_CAS_PATH`, as
+      `.github/xcode/e2e-release.xcconfig` does. Uses `ccache-variant` to name its lineage.
+    required: false
   react-native-gradle-downloads:
     description: 'Restore Gradle downloads cache for React Native libraries'
     required: false
@@ -287,6 +293,44 @@ runs:
         path: ${{ runner.temp }}/.ccache
         key: ${{ steps.ccache-ios-key.outputs.key }}
         restore-keys: ${{ steps.ccache-ios-key.outputs.restore-key }}
+
+    - name: 🔑 Compute Swift compilation cache key
+      if: inputs.swift-compile-cache == 'true'
+      id: swift-cas-key
+      shell: bash
+      env:
+        KEY_PREFIX: ${{ runner.os }}-swift-cas-${{ inputs.ccache-variant }}
+        SOURCES_HASH: ${{ hashFiles('apps/*/ios/Podfile.lock', 'pnpm-lock.yaml', 'packages/**/*.swift') }}
+      run: |
+        restore_key="$KEY_PREFIX-$(xcodebuild -version | md5)-"
+        echo "restore-key=$restore_key" >> $GITHUB_OUTPUT
+        echo "key=$restore_key$SOURCES_HASH" >> $GITHUB_OUTPUT
+    - name: ♻️ Restore Swift compilation cache
+      if: inputs.swift-compile-cache == 'true' && steps.cache-policy.outputs.read-only != 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/.swift-cas
+        key: ${{ steps.swift-cas-key.outputs.key }}
+        restore-keys: ${{ steps.swift-cas-key.outputs.restore-key }}
+    - name: ♻️ Restore Swift compilation cache (read-only)
+      if: inputs.swift-compile-cache == 'true' && steps.cache-policy.outputs.read-only == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/.swift-cas
+        key: ${{ steps.swift-cas-key.outputs.key }}
+        restore-keys: ${{ steps.swift-cas-key.outputs.restore-key }}
+    # Unlike ccache, the CAS has no size cap we can set on Xcode 26, and each save adds to the
+    # restored store. Start over from an empty store when it grows past about twice one full build.
+    - name: 🧹 Reset a large Swift compilation cache
+      if: inputs.swift-compile-cache == 'true'
+      shell: bash
+      env:
+        CAS_PATH: ${{ runner.temp }}/.swift-cas
+      run: |
+        if [ -d "$CAS_PATH" ] && [ "$(du -sm "$CAS_PATH" | cut -f1)" -gt 3072 ]; then
+          echo "Removing the Swift compilation cache: $(du -sh "$CAS_PATH" | cut -f1) is over 3 GB."
+          rm -rf "$CAS_PATH"
+        fi
 
     # The key is divided into two parts:
     #
