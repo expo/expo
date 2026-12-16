@@ -1,5 +1,17 @@
 # Changelog
 
+## 58.1.4
+
+### Patch Changes
+
+- Upgrade `react-native-worklets` to 0.13.3. ([#55605](https://github.com/expo/expo/pull/55605) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Web] Fix `expo/AppEntry.js` loading the native `registerRootComponent()` on web. ([#54735](https://github.com/expo/expo/pull/54735) by [@hassankhan](https://github.com/hassankhan))
+- Updated dependencies. ([#55596](https://github.com/expo/expo/pull/55596), [#55490](https://github.com/expo/expo/pull/55490), [#55554](https://github.com/expo/expo/pull/55554), [#55436](https://github.com/expo/expo/pull/55436), [#55594](https://github.com/expo/expo/pull/55594), [#55367](https://github.com/expo/expo/pull/55367), [#54841](https://github.com/expo/expo/pull/54841), [#55598](https://github.com/expo/expo/pull/55598), [#54847](https://github.com/expo/expo/pull/54847), [#55567](https://github.com/expo/expo/pull/55567))
+  - babel-preset-expo@58.0.31
+  - expo-modules-core@58.2.3
+  - @expo/cli@58.1.26
+  - @expo/metro-config@58.0.28
+
 ## 58.1.3
 
 ### Patch Changes

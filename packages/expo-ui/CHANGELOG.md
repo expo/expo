@@ -1,5 +1,21 @@
 # Changelog
 
+## 58.2.0
+
+### Minor Changes
+
+- [iOS] Add a `limitBehavior` option to `scrollTargetBehavior` for view-aligned scrolling. ([#55536](https://github.com/expo/expo/pull/55536) by [@hakilee](https://github.com/hakilee))
+- [Android] Add the `caretShape` prop to `TooltipBox.RichTooltip` to show the Material caret. ([#55538](https://github.com/expo/expo/pull/55538) by [@hakilee](https://github.com/hakilee))
+
+### Patch Changes
+
+- On Android, decode photos to fit the Compose `Image` size and avoid crashes when drawing large images. ([#55410](https://github.com/expo/expo/pull/55410) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `animationSpec` to all `AnimatedVisibility` transitions, and add `expandFrom`, `shrinkTowards`, and `clip` to the expand and shrink transitions. They match the parameters of the Compose transitions. ([#55589](https://github.com/expo/expo/pull/55589) by [@nishan-agent](https://github.com/nishan-agent))
+- [iOS] Add `assetName` to `TabView.Tab` to use an image from the app's asset catalog as a tab icon. ([#55499](https://github.com/expo/expo/pull/55499) by [@hakilee](https://github.com/hakilee))
+- [iOS] Add `imageAssetName` to community `MenuView` actions to show an image or symbol set from the app's asset catalog. `image` only takes SF Symbol names, so a custom symbol had no way to appear. ([#54488](https://github.com/expo/expo/pull/54488) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] Share a single download and decode when multiple Compose views load the same image at once. ([#55514](https://github.com/expo/expo/pull/55514) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `BackHandler` to `@expo/ui/jetpack-compose` to handle system Back inside a `ModalBottomSheet` or other Compose content. ([#55620](https://github.com/expo/expo/pull/55620) by [@hakilee](https://github.com/hakilee))
+
 ## 58.1.2
 
 ### Patch Changes

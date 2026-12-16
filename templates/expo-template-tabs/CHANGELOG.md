@@ -1,5 +1,14 @@
 # expo-template-tabs
 
+## 58.0.40
+
+### Patch Changes
+
+- Upgrade `react-native-worklets` to 0.13.3. ([#55605](https://github.com/expo/expo/pull/55605) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55605](https://github.com/expo/expo/pull/55605), [#54735](https://github.com/expo/expo/pull/54735))
+  - expo@58.1.4
+  - expo-router@58.1.1
+
 ## 58.0.39
 
 ### Patch Changes
