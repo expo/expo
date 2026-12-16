@@ -52,27 +52,7 @@ const config: VendoringTargetConfig = {
     'react-native-webview': {
       source: 'react-native-webview',
       sourceType: 'npm',
-      excludeFiles: ['src/__tests__/**/*'],
-      async postCopyFilesHookAsync(sourceDirectory, targetDirectory) {
-        // patch for scoped webview
-        const patchFile = path.join(
-          EXPOTOOLS_DIR,
-          'src/vendoring/config/react-native-webview-scoping.patch'
-        );
-        const patchContent = await fs.readFile(patchFile, 'utf8');
-        try {
-          await applyPatchAsync({
-            patchContent,
-            cwd: targetDirectory,
-            stripPrefixNum: 0,
-          });
-        } catch (e) {
-          logger.error(
-            `Failed to apply patch: \`patch -p0 -d '${targetDirectory}' < ${patchFile}\``
-          );
-          throw e;
-        }
-      },
+      excludeFiles: ['src/__tests__/**/*', 'android/src/test/**/*'],
     },
     '@react-native-async-storage/async-storage': {
       source: '@react-native-async-storage/async-storage',

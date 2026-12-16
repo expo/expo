@@ -48,10 +48,6 @@
 #import <RNCAsyncStorage/RNCAsyncStorage.h>
 #endif
 
-#if __has_include(<RNCWebViewManager.h>)
-#import <RNCWebViewManager.h>
-#endif
-
 #import "EXScopedModuleRegistry.h"
 #import "EXScopedModuleRegistryAdapter.h"
 #import "EXScopedModuleRegistryDelegate.h"
@@ -59,7 +55,6 @@
 #import "Expo_Go-Swift.h"
 
 RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(void);
-RCT_EXTERN void EXRegisterScopedModule(Class, ...);
 
 @interface EXVersionManagerObjC ()
 
@@ -99,15 +94,6 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
     _manifest = manifest;
   }
   return self;
-}
-
-+ (void)load
-{
-  // Register scoped 3rd party modules. Some of them are separate pods that
-  // don't have access to EXScopedModuleRegistry and so they can't register themselves.
-#if __has_include(<RNCWebViewManager.h>)
-  EXRegisterScopedModule([RNCWebViewManager class], EX_KERNEL_SERVICE_NONE, nil);
-#endif
 }
 
 - (void)hostDidStart:(NSURL *)bundleURL

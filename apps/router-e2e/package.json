@@ -51,7 +51,7 @@
     "react-native-screens": "4.31.0",
     "react-native-tab-view": "^4.3.0",
     "react-native-web": "0.22.0",
-    "react-native-webview": "14.0.1"
+    "react-native-webview": "17.1.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

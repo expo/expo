@@ -3,6 +3,7 @@ package com.reactnativecommunity.webview;
 import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,6 +12,7 @@ import android.os.Build;
 import android.os.Parcelable;
 import android.provider.MediaStore;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
@@ -22,9 +24,9 @@ import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.widget.Toast;
 
-import com.facebook.common.activitylistener.ActivityListenerManager;
 import com.facebook.react.bridge.ActivityEventListener;
 import com.facebook.react.bridge.ReactApplicationContext;
+import com.facebook.react.module.annotations.ReactModule;
 import com.facebook.react.modules.core.PermissionAwareActivity;
 import com.facebook.react.modules.core.PermissionListener;
 
@@ -32,17 +34,18 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.SecurityException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static android.app.Activity.RESULT_OK;
 
-public class RNCWebViewModuleImpl implements ActivityEventListener {
+@ReactModule(name = RNCWebViewModule.NAME)
+public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements ActivityEventListener {
     public static final String NAME = "RNCWebViewModule";
 
     public static final int PICKER = 1;
     public static final int FILE_DOWNLOAD_PERMISSION_REQUEST = 1;
+    public static final int CAMERA_PERMISSION_REQUEST = 2;
 
     final private ReactApplicationContext mContext;
 
@@ -52,9 +55,16 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
     private File mOutputImage;
     private File mOutputVideo;
 
-    public RNCWebViewModuleImpl(ReactApplicationContext context) {
-        mContext = context;
-        context.addActivityEventListener(this);
+    public RNCWebViewModule(ReactApplicationContext reactContext) {
+        super(reactContext);
+        mContext = reactContext;
+        reactContext.addActivityEventListener(this);
+    }
+
+    @NonNull
+    @Override
+    public String getName() {
+        return NAME;
     }
 
     @Override
@@ -77,7 +87,7 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
         // the camera activity doesn't properly return the filename* (I think?) so we use
         // this filename instead
         switch (requestCode) {
-            case RNCWebViewModuleImpl.PICKER:
+            case PICKER:
                 if (resultCode != RESULT_OK) {
                     if (mFilePathCallback != null) {
                         mFilePathCallback.onReceiveValue(null);
@@ -174,6 +184,7 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
         };
     }
 
+    @Override
     public void shouldStartLoadWithLockIdentifier(boolean shouldStart, double lockIdentifier) {
         final AtomicReference<ShouldOverrideUrlLoadingLock.ShouldOverrideCallbackState> lockObject = shouldOverrideUrlLoadingLock.getLock(lockIdentifier);
         if (lockObject != null) {
@@ -207,13 +218,43 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
         return null;
     }
 
-    public boolean startPhotoPickerIntent(final String[] acceptTypes, final boolean allowMultiple, final ValueCallback<Uri[]> callback, final boolean isCaptureEnabled) {
+    public boolean startPhotoPickerIntent(final ValueCallback<Uri[]> callback, final String[] acceptTypes, final boolean allowMultiple, final boolean isCaptureEnabled) {
         mFilePathCallback = callback;
+        openFileChooser(acceptTypes, allowMultiple, isCaptureEnabled, true);
+        return true;
+    }
+
+    private void openFileChooser(final String[] acceptTypes, final boolean allowMultiple, final boolean isCaptureEnabled, boolean canRequestCameraPermission) {
         Activity activity = mContext.getCurrentActivity();
+        if (activity == null) {
+            Log.w("RNCWebViewModule", "there is no Activity to show the file chooser");
+            cancelFileChooser();
+            return;
+        }
+
+        boolean cameraPermissionNeeded = needsCameraPermission();
+        RNCFileChooser.Action action = RNCFileChooser.getAction(
+                isCaptureEnabled,
+                acceptsImages(acceptTypes) || acceptsVideo(acceptTypes),
+                cameraPermissionNeeded,
+                canRequestCameraPermission && activity instanceof PermissionAwareActivity);
+
+        if (action == RNCFileChooser.Action.REQUEST_CAMERA_PERMISSION) {
+            // Once answered, open the camera app (granted) or the file chooser (denied)
+            ((PermissionAwareActivity) activity).requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST, (requestCode, permissions, grantResults) -> {
+                if (requestCode != CAMERA_PERMISSION_REQUEST) {
+                    return false;
+                }
+                openFileChooser(acceptTypes, allowMultiple, isCaptureEnabled, false);
+                return true;
+            });
+            return;
+        }
 
         ArrayList<Parcelable> extraIntents = new ArrayList<>();
         Intent photoIntent = null;
-        if (!needsCameraPermission()) {
+        Intent videoIntent = null;
+        if (!cameraPermissionNeeded) {
             if (acceptsImages(acceptTypes)) {
                 photoIntent = getPhotoIntent();
                 if (photoIntent != null) {
@@ -221,34 +262,56 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
                 }
             }
             if (acceptsVideo(acceptTypes)) {
-                Intent videoIntent = getVideoIntent();
+                videoIntent = getVideoIntent();
                 if (videoIntent != null) {
                     extraIntents.add(videoIntent);
                 }
             }
         }
 
-        Intent chooserIntent = new Intent(Intent.ACTION_CHOOSER);
-        if (isCaptureEnabled) {
-            chooserIntent = photoIntent;
-        } else {
-            Intent fileSelectionIntent = getFileChooserIntent(acceptTypes, allowMultiple);
-
-            chooserIntent.putExtra(Intent.EXTRA_INTENT, fileSelectionIntent);
-            chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toArray(new Parcelable[]{}));
-        }
-
-        if (chooserIntent != null) {
-            if (chooserIntent.resolveActivity(activity.getPackageManager()) != null) {
-                activity.startActivityForResult(chooserIntent, PICKER);
-            } else {
-                Log.w("RNCWebViewModule", "there is no Activity to handle this Intent");
+        if (action == RNCFileChooser.Action.CAPTURE) {
+            Intent captureIntent = photoIntent != null ? photoIntent : videoIntent;
+            if (captureIntent != null && startPickerActivity(activity, captureIntent)) {
+                return;
             }
-        } else {
-            Log.w("RNCWebViewModule", "there is no Camera permission");
+            // No camera app: fall back to the file chooser
         }
 
-        return true;
+        Intent chooserIntent = new Intent(Intent.ACTION_CHOOSER);
+        chooserIntent.putExtra(Intent.EXTRA_INTENT, getFileChooserIntent(acceptTypes, allowMultiple));
+        chooserIntent.putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toArray(new Parcelable[]{}));
+
+        if (!startPickerActivity(activity, chooserIntent)) {
+            cancelFileChooser();
+        }
+    }
+
+    // Starts the intent instead of checking resolveActivity() first, which returns null on
+    // Android 11+ for apps that are not visible to this one (package visibility)
+    private boolean startPickerActivity(Activity activity, Intent intent) {
+        try {
+            activity.startActivityForResult(intent, PICKER);
+            return true;
+        } catch (ActivityNotFoundException e) {
+            Log.w("RNCWebViewModule", "there is no Activity to handle this Intent");
+            return false;
+        }
+    }
+
+    // The WebView only shows another file chooser once the callback has been invoked
+    private void cancelFileChooser() {
+        if (mFilePathCallback != null) {
+            mFilePathCallback.onReceiveValue(null);
+            mFilePathCallback = null;
+        }
+        if (mOutputImage != null) {
+            mOutputImage.delete();
+            mOutputImage = null;
+        }
+        if (mOutputVideo != null) {
+            mOutputVideo.delete();
+            mOutputVideo = null;
+        }
     }
 
     public void setDownloadRequest(DownloadManager.Request request) {
@@ -291,10 +354,9 @@ public class RNCWebViewModuleImpl implements ActivityEventListener {
         PackageManager packageManager = activity.getPackageManager();
         try {
             String[] requestedPermissions = packageManager.getPackageInfo(activity.getApplicationContext().getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
-            if (Arrays.asList(requestedPermissions).contains(Manifest.permission.CAMERA)
-                    && ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                needed = true;
-            }
+            needed = RNCFileChooser.needsCameraPermission(
+                    requestedPermissions,
+                    ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
         } catch (PackageManager.NameNotFoundException e) {
             needed = true;
         }

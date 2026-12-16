@@ -97,7 +97,7 @@
     "react-native-screens": "4.31.0",
     "react-native-svg": "15.16.2",
     "react-native-view-shot": "6.4.0",
-    "react-native-webview": "14.0.1",
+    "react-native-webview": "17.1.0",
     "react-native-worklets": "0.14.1"
   },
   "devDependencies": {
