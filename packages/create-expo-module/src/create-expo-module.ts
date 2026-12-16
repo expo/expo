@@ -12,6 +12,13 @@ import { createExampleApp } from './createExampleApp';
 import { ALL_FEATURES, filterFeaturesByPlatforms, resolveFeatures } from './features';
 import { assertSupportedLocalSdk, getLocalSdkMajorVersion } from './localSdk';
 import {
+  MODULES_API_VERSIONS,
+  assertModulesApiSupportedBySdk,
+  resolveModulesApi,
+  resolveModulesApiByPlatform,
+  type ModulesApiByPlatform,
+} from './modulesApi';
+import {
   PACKAGE_MANAGERS,
   installDependencies,
   formatRunCommand,
@@ -28,6 +35,7 @@ import {
   getPlatformPrompt,
   getSlugPrompt,
   getSubstitutionDataPrompts,
+  isNativePlatform,
   type Platform,
 } from './prompts';
 import { copyFileSnippets } from './snippets';
@@ -292,6 +300,9 @@ function resolveModuleName(rawName: string): string {
 async function main(target: string | undefined, options: CommandOptions) {
   const sdkVersion = options.local ? getLocalSdkMajorVersion(CWD) : null;
   assertSupportedLocalSdk(sdkVersion, options.ignoreCompatibilityCheck, true);
+  if (!options.platform?.length || options.platform.some(isNativePlatform)) {
+    assertModulesApiSupportedBySdk(options.modulesApi, sdkVersion);
+  }
 
   const interactive = isInteractive();
   if (!interactive) {
@@ -337,10 +348,25 @@ async function main(target: string | undefined, options: CommandOptions) {
     },
     async (templatePath) => {
       await logEventAsync(eventCreateExpoModule(packageManager, options));
+      // A module without native code doesn't use the Expo Modules API.
+      const modulesApi: ModulesApiByPlatform = data.project.platforms.some(isNativePlatform)
+        ? resolveModulesApiByPlatform(
+            resolveModulesApi(options.modulesApi, templatePath, sdkVersion),
+            data.project.features,
+            data.project.platforms
+          )
+        : { apple: 'v1', android: 'v1' };
 
       await withFileRollback(async (writeFile) => {
         await newStep('Creating the module from template files', async (step) => {
-          await createModuleFromTemplate(templatePath, targetDir, data, packageManager, writeFile);
+          await createModuleFromTemplate(
+            templatePath,
+            targetDir,
+            data,
+            modulesApi,
+            packageManager,
+            writeFile
+          );
           step.succeed('Created the module from template files');
         });
         if (options.local && options.barrel) {
@@ -449,11 +475,12 @@ async function createModuleFromTemplate(
   templatePath: string,
   targetPath: string,
   data: SubstitutionData | LocalSubstitutionData,
+  modulesApi: ModulesApiByPlatform,
   packageManager: PackageManagerName,
   writeFile: WriteFile
 ) {
   const snippetsDir = path.join(templatePath, 'snippets');
-  const augmentedData = await buildAugmentedData(snippetsDir, data);
+  const augmentedData = await buildAugmentedData(snippetsDir, data, modulesApi);
   await copyTemplateFiles(
     templatePath,
     targetPath,
@@ -465,7 +492,7 @@ async function createModuleFromTemplate(
     },
     writeFile
   );
-  await copyFileSnippets(snippetsDir, data.project.features, data, targetPath, writeFile);
+  await copyFileSnippets(snippetsDir, data.project.features, augmentedData, targetPath, writeFile);
   if (data.type === 'standalone' && shouldCreatePnpmWorkspace(packageManager, targetPath)) {
     await copyPnpmWorkspaceFiles(templatePath, targetPath, writeFile);
   }
@@ -886,9 +913,15 @@ program
   )
   .option(
     '--features <features...>',
-    `Feature examples to include in the module. Use "all" to include all features, or specify any of: ${ALL_FEATURES.join(', ')}.`
+    `Feature examples to include in the module. Use "all" for all examples except SwiftUI and Compose, or specify any of: ${ALL_FEATURES.join(', ')}.`
   )
-  .option('--full-example', 'Include all available feature examples.', false)
+  .option('--full-example', 'Include all feature examples except SwiftUI and Compose.', false)
+  .addOption(
+    new Option(
+      '--modules-api <version>',
+      'Version of the Expo Modules API to use in the native code. Defaults to v2, or to v1 when the template or the Expo SDK of the project does not support v2. A platform uses v1 when v2 does not support a selected feature on it.'
+    ).choices([...MODULES_API_VERSIONS])
+  )
   .addOption(
     new Option(
       '--package-manager <manager>',
