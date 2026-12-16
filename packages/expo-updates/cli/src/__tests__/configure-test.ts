@@ -3,6 +3,7 @@ import {
   convertKeyPairToPEM,
   generateKeyPair,
   generateSelfSignedCodeSigningCertificate,
+  isMLDSA87Supported,
 } from '@expo/code-signing-certificates';
 import { getConfig } from 'expo/config';
 import fs from 'fs';
@@ -15,6 +16,9 @@ jest.mock('fs');
 jest.mock('node:fs', () => require('memfs').fs);
 
 const fsReal = jest.requireActual('fs') as typeof fs;
+
+// ML-DSA-87 needs Node.js 24.7.0 or later.
+const itWithMLDSA87 = isMLDSA87Supported() ? it : it.skip;
 
 describe('codesigning:configure', () => {
   afterEach(() => {
@@ -76,6 +80,45 @@ describe('codesigning:configure', () => {
         keyid: expectedKeyId,
         alg: 'rsa-v1_5-sha256',
       });
+    });
+  });
+
+  itWithMLDSA87('sets the algorithm to ml-dsa-87 for an ML-DSA-87 certificate', async () => {
+    const projectRoot = '/wat';
+
+    const keyPair = generateKeyPair('ml-dsa-87');
+    const validityNotBefore = new Date();
+    const validityNotAfter = new Date();
+    validityNotAfter.setFullYear(validityNotAfter.getFullYear() + 1);
+    const certificate = generateSelfSignedCodeSigningCertificate({
+      keyPair,
+      validityNotBefore,
+      validityNotAfter,
+      commonName: 'hello',
+    });
+    const keyPairPEM = convertKeyPairToPEM(keyPair);
+
+    vol.fromJSON(
+      {
+        'package.json': JSON.stringify({ dependencies: { expo: '40.0.0' } }),
+        'app.json': JSON.stringify({ name: 'test', slug: 'wat', sdkVersion: '40.0.0' }),
+        'certificates/certificate.pem': convertCertificateToCertificatePEM(certificate),
+        'keys/private-key.pem': keyPairPEM.privateKeyPEM,
+        'keys/public-key.pem': keyPairPEM.publicKeyPEM,
+        'node_modules/expo/package.json': JSON.stringify({ name: 'expo', version: '40.0.0' }),
+      },
+      projectRoot
+    );
+
+    await configureCodeSigningAsync(projectRoot, {
+      certificateInput: 'certificates',
+      keyInput: 'keys',
+      keyid: undefined,
+    });
+
+    expect(getConfig(projectRoot).exp.updates?.codeSigningMetadata).toEqual({
+      keyid: 'main',
+      alg: 'ml-dsa-87',
     });
   });
 
