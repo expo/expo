@@ -2,6 +2,8 @@ import type { ExpoConfig } from 'expo/config';
 import { ConfigPlugin, WarningAggregator, createRunOncePlugin } from 'expo/config-plugins';
 import path from 'path';
 
+import { withSkillsBundle } from './withSkillsBundle';
+
 const pkg = require('../../package.json');
 
 export type Props = {
@@ -123,7 +125,10 @@ const withAppIntents: ConfigPlugin<Props | void> = (config, props) => {
     );
   }
 
-  return withAppIntentsValidation(config, { directory });
+  config = withAppIntentsValidation(config, { directory });
+  return withSkillsBundle(config, {
+    skillsDirectory: path.resolve(projectRoot, directory, 'skills'),
+  });
 };
 
 export default createRunOncePlugin(withAppIntents, pkg.name, pkg.version);
