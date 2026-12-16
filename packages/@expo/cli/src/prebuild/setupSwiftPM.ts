@@ -19,17 +19,18 @@ import {
 
 // The command the template Podfile passes to `use_native_modules!`. Without it, React Native
 // falls back to `@react-native-community/cli config`, which Expo projects do not install.
+// Set `EXPO_SPM_SHIMS=1` in `--eval` rather than passing a CLI flag so older
+// `expo-modules-autolinking` versions ignore it instead of failing with an unknown option error.
 const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
   'node',
   '--no-warnings',
   '--eval',
-  "require('expo/bin/autolinking')",
+  "process.env.EXPO_SPM_SHIMS='1';require('expo/bin/autolinking')",
   'expo-modules-autolinking',
   'react-native-config',
   '--json',
   '--platform',
   'ios',
-  '--spm-shims',
 ]);
 
 const FRAMEWORK_TARGETS_FOLLOW_UP =

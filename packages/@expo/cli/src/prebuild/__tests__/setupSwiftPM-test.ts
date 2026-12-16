@@ -14,8 +14,8 @@ jest.mock('../../utils/ora');
 const projectRoot = '/app';
 const localScript = `${projectRoot}/node_modules/react-native/scripts/setup-apple-spm.js`;
 const configCommandJson =
-  '["node","--no-warnings","--eval","require(\'expo/bin/autolinking\')","expo-modules-autolinking","react-native-config","--json","--platform","ios","--spm-shims"]';
-const quotedConfigCommand = `'["node","--no-warnings","--eval","require('\\''expo/bin/autolinking'\\'')","expo-modules-autolinking","react-native-config","--json","--platform","ios","--spm-shims"]'`;
+  '["node","--no-warnings","--eval","process.env.EXPO_SPM_SHIMS=\'1\';require(\'expo/bin/autolinking\')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]';
+const quotedConfigCommand = `'["node","--no-warnings","--eval","process.env.EXPO_SPM_SHIMS='\\''1'\\'';require('\\''expo/bin/autolinking'\\'')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]'`;
 const addArgs = ['add', '--deintegrate', '--yes', '--config-command', configCommandJson];
 const updateArgs = ['update', '--yes', '--config-command', configCommandJson];
 const printedNodeScript = 'node node_modules/react-native/scripts/setup-apple-spm.js';

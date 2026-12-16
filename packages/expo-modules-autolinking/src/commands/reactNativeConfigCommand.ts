@@ -8,7 +8,6 @@ import { createAutolinkingOptionsLoader, registerAutolinkingArguments } from './
 interface ReactNativeConfigArguments extends AutolinkingCommonArguments {
   sourceDir?: string | null;
   json?: boolean | null;
-  spmShims?: boolean | null;
 }
 
 /** The react-native-config command (like RN CLI linking) */
@@ -21,12 +20,6 @@ export function reactNativeConfigCommand(cli: commander.CommanderStatic) {
     )
     .option('--source-dir <sourceDir>', 'The path to the native source directory')
     .option('-j, --json', 'Output results in the plain JSON format.', () => true, false)
-    .option(
-      '--spm-shims',
-      'Generate temporary SwiftPM manifests for known incompatible iOS packages.',
-      () => true,
-      false
-    )
     .action(async (searchPaths: string[] | null, commandArguments: ReactNativeConfigArguments) => {
       // TODO(@kitten): Do we need to restrict this?
       const platform = commandArguments.platform ?? 'ios';
@@ -44,7 +37,7 @@ export function reactNativeConfigCommand(cli: commander.CommanderStatic) {
         appRoot: await autolinkingOptionsLoader.getAppRoot(),
         // NOTE(@kitten): This is currently not validated, and assumed to be validated later
         sourceDir: commandArguments.sourceDir ?? undefined,
-        spmShims: commandArguments.spmShims ?? false,
+        spmShims: process.env.EXPO_SPM_SHIMS === '1',
       });
 
       if (commandArguments.json) {

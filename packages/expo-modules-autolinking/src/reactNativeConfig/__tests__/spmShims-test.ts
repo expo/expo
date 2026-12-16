@@ -274,9 +274,32 @@ describe(applySwiftPMShimsAsync, () => {
         'utf8'
       );
       expect(manifest).toContain('name: "react-native-webview"');
+      expect(manifest).toContain(
+        '.library(name: "react-native-webview", targets: ["react-native-webview"])'
+      );
+      expect(manifest).toContain(
+        '.library(name: "ReactNativeWebview", targets: ["react-native-webview"])'
+      );
       expect(manifest).toContain('RCT_NEW_ARCH_ENABLED');
       expect(manifest).toContain('.linkedFramework("WebKit")');
       expect(manifest).toContain('.product(name: "ReactCodegen", package: "React-GeneratedCode")');
+    });
+
+    it('still generates a shim when Package.swift exists only under apple/', async () => {
+      vol.fromJSON({
+        ...webViewFiles,
+        [`${WEBVIEW_ROOT}/apple/Package.swift`]: '// ignored by React Native',
+      });
+
+      const dependencies: Record<string, RNConfigDependency> = {
+        'react-native-webview': createWebViewDep(),
+      };
+
+      await applySwiftPMShimsAsync(dependencies, IOS_SOURCE_DIR);
+
+      expect(dependencies['react-native-webview']?.platforms.ios?.sourceDir).toBe(
+        EXPECTED_WEBVIEW_SHIM_DIR
+      );
     });
 
     it('skips when react-native-webview already ships Package.swift', async () => {
@@ -293,6 +316,17 @@ describe(applySwiftPMShimsAsync, () => {
 
       expect(dependencies['react-native-webview']?.platforms.ios?.sourceDir).toBeUndefined();
       expect(fs.existsSync(EXPECTED_WEBVIEW_SHIM_DIR)).toBe(false);
+    });
+
+    it('prunes stale shim directories when a dependency is removed', async () => {
+      vol.fromJSON(webViewFiles);
+
+      await applySwiftPMShimsAsync({ 'react-native-webview': createWebViewDep() }, IOS_SOURCE_DIR);
+      expect(fs.existsSync(EXPECTED_WEBVIEW_SHIM_DIR)).toBe(true);
+
+      await applySwiftPMShimsAsync({}, IOS_SOURCE_DIR);
+      expect(fs.existsSync(EXPECTED_WEBVIEW_SHIM_DIR)).toBe(false);
+      expect(fs.existsSync(path.dirname(EXPECTED_WEBVIEW_SHIM_DIR))).toBe(false);
     });
   });
 });

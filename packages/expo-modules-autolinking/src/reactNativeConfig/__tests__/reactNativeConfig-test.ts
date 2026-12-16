@@ -250,6 +250,68 @@ describe(createReactNativeConfigAsync, () => {
     });
     expect(result).toBeDefined();
   });
+
+  itWithMemoize('applies SwiftPM shims on iOS only when spmShims is true', async () => {
+    const asyncStorageRoot = '/app/node_modules/@react-native-async-storage/async-storage';
+    const packageJson = {
+      name: 'test',
+      version: '1.0.0',
+      dependencies: {
+        'react-native': '0.89.1',
+        '@react-native-async-storage/async-storage': '2.2.0',
+      },
+    };
+    vol.fromJSON({
+      '/app/package.json': JSON.stringify(packageJson),
+      '/app/node_modules/react-native/package.json': '',
+      [`${asyncStorageRoot}/package.json`]: JSON.stringify({
+        name: '@react-native-async-storage/async-storage',
+        version: '2.2.0',
+      }),
+      [`${asyncStorageRoot}/ios/RNCAsyncStorage.mm`]: '// impl',
+      [`${asyncStorageRoot}/ios/RNCAsyncStorage.h`]: '// header',
+      [`${asyncStorageRoot}/ios/RNCAsyncStorageDelegate.h`]: '// delegate',
+    });
+    mockPlatformResolverIos.mockImplementation(async ({ path: packageRoot }) => {
+      if (packageRoot.endsWith('@react-native-async-storage/async-storage')) {
+        return {
+          podspecPath: `${asyncStorageRoot}/RNCAsyncStorage.podspec`,
+          version: '2.2.0',
+          configurations: [],
+          scriptPhases: [],
+        };
+      }
+      return null;
+    });
+
+    const withoutShims = await createReactNativeConfigAsync({
+      appRoot: '/app',
+      sourceDir: '/app/ios',
+      autolinkingOptions: {
+        ...BASE_AUTOLINKING_OPTIONS,
+        platform: 'ios',
+        searchPaths: ['/app/node_modules'],
+      },
+    });
+    expect(
+      withoutShims.dependencies['@react-native-async-storage/async-storage']?.platforms.ios
+        ?.sourceDir
+    ).toBeUndefined();
+
+    const withShims = await createReactNativeConfigAsync({
+      appRoot: '/app',
+      sourceDir: '/app/ios',
+      autolinkingOptions: {
+        ...BASE_AUTOLINKING_OPTIONS,
+        platform: 'ios',
+        searchPaths: ['/app/node_modules'],
+      },
+      spmShims: true,
+    });
+    expect(
+      withShims.dependencies['@react-native-async-storage/async-storage']?.platforms.ios?.sourceDir
+    ).toBe('/app/ios/build/generated/autolinking/expo-spm-shims/RNCAsyncStorage');
+  });
 });
 
 describe(resolveAppProjectConfigAsync, () => {
