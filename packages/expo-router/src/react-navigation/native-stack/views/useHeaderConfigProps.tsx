@@ -26,7 +26,6 @@ import type {
   NativeStackHeaderItemMenuSubmenu,
   NativeStackNavigationOptions,
 } from '../types';
-import { processFonts } from './FontProcessor';
 import { getPlatformHeaderTransparent, isLegacyHeaderAppearanceEnabled } from './headerAppearance';
 
 type Props = NativeStackNavigationOptions & {
@@ -246,12 +245,7 @@ export function useHeaderConfigProps({
       ? 'transparent'
       : colors.card);
 
-  const [backTitleFontFamily, largeTitleFontFamily, titleFontFamily] = processFonts([
-    headerBackTitleStyleFlattened.fontFamily,
-    headerLargeTitleStyleFlattened.fontFamily,
-    headerTitleStyleFlattened.fontFamily,
-  ]);
-
+  const backTitleFontFamily = headerBackTitleStyleFlattened.fontFamily;
   const backTitleFontSize =
     'fontSize' in headerBackTitleStyleFlattened
       ? headerBackTitleStyleFlattened.fontSize
@@ -487,13 +481,13 @@ export function useHeaderConfigProps({
     largeTitle: headerLargeTitleEnabled,
     largeTitleBackgroundColor,
     largeTitleColor,
-    largeTitleFontFamily,
+    largeTitleFontFamily: headerLargeTitleStyleFlattened.fontFamily,
     largeTitleFontSize,
     largeTitleFontWeight: largeTitleFontWeight != null ? String(largeTitleFontWeight) : undefined,
     largeTitleHideShadow: headerLargeTitleShadowVisible === false,
     title: titleText,
     titleColor,
-    titleFontFamily,
+    titleFontFamily: headerTitleStyleFlattened.fontFamily,
     titleFontSize,
     titleFontWeight: titleFontWeight != null ? String(titleFontWeight) : undefined,
     topInsetEnabled: headerTopInsetEnabled,
