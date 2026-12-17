@@ -83,7 +83,7 @@ class SpeechModule : Module() {
 
   internal fun speak(id: String, text: String, options: SpeechOptions) {
     val staleTts = synchronized(this) {
-      // ERROR means the engine died, and TextToSpeech never reconnects on its own
+      // ERROR usually means the engine process died, and TextToSpeech does not rebind after that
       if (ttsState == TtsState.READY && speakOut(id, text, options) != TextToSpeech.ERROR) {
         return
       }
@@ -94,14 +94,12 @@ class SpeechModule : Module() {
 
   internal fun stop() {
     val (tts, dropped) = synchronized(this) {
-      val dropped = delayedUtterances.toList()
-      delayedUtterances.clear()
-      _textToSpeech to dropped
+      _textToSpeech to takeDelayedUtterances()
     }
     // Outside the lock, like shutdown(): an instance still in onInit holds its own lock while it waits for ours
     tts?.stop()
     // Android also sends onStop for each utterance stop() flushes from its queue
-    dropped.forEach { sendEvent(speakingStoppedEvent, idToMap(it.id)) }
+    sendStopped(dropped)
   }
 
   // Call with the lock held. Returns the replaced instance, for the caller to shut down after releasing the lock.
@@ -192,7 +190,26 @@ class SpeechModule : Module() {
     get() = synchronized(this) { _textToSpeech ?: createTextToSpeech() }
 
   internal fun resetTextToSpeech() {
-    detachTextToSpeech()?.shutdown()
+    val (staleTts, dropped) = synchronized(this) {
+      val dropped = takeDelayedUtterances()
+      val staleTts = detachTextToSpeech()
+      // A pending getVoices does not belong to the activity, so a new instance answers it
+      if (delayedGetVoices.isNotEmpty()) {
+        textToSpeech
+      }
+      staleTts to dropped
+    }
+    staleTts?.shutdown()
+    // shutdown() stops the current utterance, so the ones still waiting for the engine stop too
+    sendStopped(dropped)
+  }
+
+  // Call with the lock held
+  private fun takeDelayedUtterances(): List<Utterance> =
+    delayedUtterances.toList().also { delayedUtterances.clear() }
+
+  private fun sendStopped(utterances: List<Utterance>) {
+    utterances.forEach { sendEvent(speakingStoppedEvent, idToMap(it.id)) }
   }
 
   // Shut the returned instance down outside the lock: onInit holds that instance's lock while it waits for ours

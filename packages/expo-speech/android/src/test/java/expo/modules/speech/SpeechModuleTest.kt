@@ -101,14 +101,32 @@ class SpeechModuleTest {
 
     initCallbacks[0](TextToSpeech.SUCCESS)
 
-    verify { engines[0].shutdown() }
-    verify(exactly = 0) { engines[0].speak(any(), any(), any(), any()) }
     verify(exactly = 0) { engines[1].speak(any(), any(), any(), any()) }
-
     initCallbacks[1](TextToSpeech.SUCCESS)
-
-    verify { engines[1].speak("text", TextToSpeech.QUEUE_ADD, any(), "first") }
     verify { engines[1].speak("text", TextToSpeech.QUEUE_ADD, any(), "second") }
+  }
+
+  @Test
+  fun resetStopsUtterancesWaitingForEngine() {
+    module.speak("first", "text", options)
+
+    module.resetTextToSpeech()
+
+    verify { engines[0].shutdown() }
+    assertEquals(listOf(speakingStoppedEvent to "first"), events)
+    assertEquals(1, engines.size)
+  }
+
+  @Test
+  fun resetKeepsPendingVoicesRequest() {
+    val promise = mockk<Promise>(relaxed = true)
+    module.getVoices(promise)
+
+    module.resetTextToSpeech()
+
+    every { engines[1].voices } returns setOf(voice("en-us-x-sfg"))
+    initCallbacks[1](TextToSpeech.SUCCESS)
+    verify { promise.resolve(any<Collection<Any?>>()) }
   }
 
   @Test
