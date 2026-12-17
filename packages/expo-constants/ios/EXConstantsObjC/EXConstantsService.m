@@ -42,7 +42,6 @@ EX_REGISTER_MODULE();
            @"executionEnvironment": EXConstantsExecutionEnvironmentBare,
            @"statusBarHeight": @([self statusBarHeight]),
            @"deviceName": [[self class] deviceName],
-           @"systemFonts": [self systemFontNames],
            @"debugMode": @(isDebugXCodeScheme),
            @"isHeadless": @(NO),
            @"manifest": EXNullIfNil([[self class] appConfig]), // Deprecated, but still used internally.
@@ -69,31 +68,6 @@ EX_REGISTER_MODULE();
   return MIN(statusBarSize.width, statusBarSize.height);
 #elif TARGET_OS_OSX || TARGET_OS_TV
   return 0;
-#endif
-}
-
-- (NSArray<NSString *> *)systemFontNames
-{
-#if TARGET_OS_IOS || TARGET_OS_TV
-  NSArray<NSString *> *familyNames = [UIFont familyNames];
-  NSMutableArray<NSString *> *fontNames = [NSMutableArray array];
-  for (NSString *familyName in familyNames) {
-    // "System Font" is added to [UIFont familyNames] in iOS 15, and the font names that
-    // correspond with it are dot prefixed .SFUI-* fonts which log the following warning
-    // when passed in to [UIFont fontNamesForFamilyName:name]:
-    // CoreText note: Client requested name “.SFUI-HeavyItalic”, it will get TimesNewRomanPSMT rather than the intended font.
-    // All system UI font access should be through proper APIs such as CTFontCreateUIFontForLanguage() or +[UIFont systemFontOfSize:]
-    //
-    if (![familyName isEqualToString:@"System Font"]) {
-      [fontNames addObject:familyName];
-      [fontNames addObjectsFromArray:[UIFont fontNamesForFamilyName:familyName]];
-    }
-  }
-
-  // Remove duplicates and sort alphabetically
-  return [[[NSSet setWithArray:fontNames] allObjects] sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
-#elif TARGET_OS_OSX
-  return [[NSFontManager sharedFontManager] availableFontFamilies];
 #endif
 }
 

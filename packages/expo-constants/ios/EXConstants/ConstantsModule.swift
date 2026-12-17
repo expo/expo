@@ -84,8 +84,8 @@ public class ConstantsModule: Module {
   }
 
   @JS(.cached)
-  var systemFonts: ValueOrUndefined<[String]?> {
-    constant("systemFonts")
+  var systemFonts: [String] {
+    return Thread.isMainThread ? getSystemFontNames() : DispatchQueue.main.sync(execute: getSystemFontNames)
   }
 
   @JS
@@ -104,4 +104,24 @@ public class ConstantsModule: Module {
     }
     return .value(unwrapped: value as? Value)
   }
+}
+
+private func getSystemFontNames() -> [String] {
+  #if os(iOS) || os(tvOS)
+  let familyNames = UIFont.familyNames
+  var fontNames = Set<String>()
+
+  // "System Font" is added to `UIFont.familyNames` in iOS 15, and the font names that
+  // correspond with it are dot prefixed .SFUI-* fonts which log the following warning
+  // when passed in to `UIFont.fontNames(forFamilyName:)`:
+  // > CoreText note: Client requested name “.SFUI-HeavyItalic”, it will get TimesNewRomanPSMT rather than the intended font.
+  // All system UI font access should be through proper APIs such as `CTFontCreateUIFontForLanguage()` or `UIFont.systemFont(ofSize:)`.
+  for familyName in familyNames where familyName != "System Font" {
+    fontNames.insert(familyName)
+    fontNames.formUnion(UIFont.fontNames(forFamilyName: familyName))
+  }
+  return fontNames.sorted()
+  #elseif os(macOS)
+  return NSFontManager.shared.availableFontFamilies
+  #endif
 }

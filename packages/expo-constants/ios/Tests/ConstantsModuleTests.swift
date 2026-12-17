@@ -24,7 +24,9 @@ struct ConstantsModuleTests {
   func `exposes the constants that the host provides, and undefined for the others`() async throws {
     let json = try await runtime.execute {
       try runtime.eval(
-        "(({ ViewPrototypes, ...constants }) => JSON.stringify(constants))(expo.modules.ExponentConstants)"
+        """
+        (({ ViewPrototypes, systemFonts, ...constants }) => JSON.stringify(constants))(expo.modules.ExponentConstants)
+        """
       ).asString()
     }
     let constants = try JSONSerialization.jsonObject(with: Data(json.utf8)) as? NSDictionary
@@ -42,8 +44,18 @@ struct ConstantsModuleTests {
         "sessionId": "session",
         "statusBarHeight": 47,
         "supportedExpoSdks": ["59.0.0"],
-        "systemFonts": ["Menlo"],
-      ])
+      ]
+    )
+  }
+
+  @Test
+  func `systemFonts lists the fonts of the device`() async throws {
+    let systemFonts = try await runtime.execute {
+      try runtime.eval("expo.modules.ExponentConstants.systemFonts").asArray().map { try $0.asString() }
+    }
+
+    #expect(systemFonts.contains("Helvetica"))
+    #expect(systemFonts.contains("Helvetica-Bold"))
   }
 
   @Test
@@ -71,7 +83,6 @@ private final class HostConstants: NSObject, EXConstantsInterface {
       "sessionId": "session",
       "statusBarHeight": NSNumber(value: 47.0),
       "supportedExpoSdks": ["59.0.0"],
-      "systemFonts": ["Menlo"],
     ]
   }
 }
