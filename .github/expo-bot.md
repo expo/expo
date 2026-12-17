@@ -35,7 +35,7 @@ Incidental mentions in the middle of a comment do nothing. The command has to st
 
 ## Review requests
 
-Request a review from expo-bot (**Reviewers** → `expo-bot`) to start the same review as `@expo-bot review autonomous`. Re-request it to review new commits. This needs write access, and the PR must target `main` and must not be a draft.
+Request a review from expo-bot (**Reviewers** → `expo-bot`) to start the same review as `@expo-bot review autonomous`. Re-request it to review new commits. This needs write access, and the PR must target `main`. It also works on a draft PR.
 
 A request from CODEOWNERS, a request from someone without write access, or a request on a PR into another branch adds the `ai-review` label instead (see [Continuous review](#continuous-review)).
 

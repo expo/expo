@@ -3,16 +3,18 @@ name: AI code review request
 # Requesting expo-bot's review starts the AI review. CODEOWNERS requests it for some
 # paths, and anyone can re-request it.
 #
-# A request from a person with write access, on a PR into the default branch, starts
-# the same review as `@expo-bot review autonomous`: the autonomous review of every
-# changed file, after which expo-bot approves the PR or requests changes. The
-# `autonomous` job dispatches expo-code-review-command.yml for that. A CODEOWNERS
-# request does not: GitHub marks it `asCodeOwner`, and the PR can change other paths.
+# A request from a person with write access, on a PR into the default branch (a draft
+# too), starts the same review as `@expo-bot review autonomous`: the autonomous
+# review of every changed file, after which expo-bot approves the PR or requests
+# changes. The `autonomous` job dispatches expo-code-review-command.yml for that. A
+# CODEOWNERS request does not: GitHub marks it `asCodeOwner`, and the PR can change
+# other paths.
 #
 # Every other request only adds the `ai-review` label; expo-code-review.yml runs the
 # review on that label, as when a maintainer adds it. An outside contributor's fork
 # PR gets the label too, but only when every changed file is in the autonomous scope
-# of routing.jsonc. A changeset for a package in the scope also counts.
+# of routing.jsonc. A changeset for a package in the scope also counts. A draft PR
+# does not get the label.
 #
 # SECURITY: `pull_request_target`. The jobs check out only the base branch, for the
 # scope script, and run no PR code.
@@ -33,9 +35,10 @@ concurrency:
 
 jobs:
   autonomous:
+    # A draft PR gets the autonomous review too, as with `/review autonomous`.
+    # The `label` job still skips a draft.
     if: >-
       ${{ github.event.requested_reviewer.login == 'expo-bot'
-      && !github.event.pull_request.draft
       && !contains(github.event.pull_request.labels.*.name, 'ai-review:skip')
       && github.event.pull_request.base.ref == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
