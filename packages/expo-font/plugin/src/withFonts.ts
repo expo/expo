@@ -1,7 +1,7 @@
 import { type ConfigPlugin, createRunOncePlugin } from 'expo/config-plugins';
 
 import { withFontsAndroid } from './withFontsAndroid';
-import { withFontsIos } from './withFontsIos';
+import { withFontsIos, withSystemEmojiFallbackIos } from './withFontsIos';
 
 const pkg = require('../../package.json');
 
@@ -67,6 +67,13 @@ export type FontProps = {
      * An array of font file paths to link on iOS. The font family name is taken from the font file.
      */
     fonts?: string[];
+    /**
+     * Makes fonts fall back to the same emoji font as the system font. Without this, a custom font
+     * falls back to an emoji font with taller line metrics, so a line that contains an emoji is
+     * taller than the other lines, or its text moves up if the line height is fixed.
+     * @default false
+     */
+    useSystemEmojiFallback?: boolean;
   };
 };
 
@@ -79,6 +86,10 @@ const withFonts: ConfigPlugin<FontProps> = (config, props) => {
 
   if (iosFonts.length > 0) {
     config = withFontsIos(config, iosFonts);
+  }
+
+  if (props.ios?.useSystemEmojiFallback !== undefined) {
+    config = withSystemEmojiFallbackIos(config, props.ios.useSystemEmojiFallback);
   }
 
   const androidFonts = [...(props.fonts ?? []), ...(props.android?.fonts ?? [])];
