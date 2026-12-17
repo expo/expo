@@ -1,8 +1,10 @@
-// On Windows, ncc can pull JavaScript dependencies outside rootDir into the TypeScript build.
 {
   "extends": "./tsconfig.node.json",
   "compilerOptions": {
+    // Disable expo-source so TypeScript uses the declarations for the code ncc bundles.
     "customConditions": [],
+
+    // On Windows, ncc can pull JavaScript dependencies outside rootDir into the TypeScript build.
     "allowJs": false,
     "checkJs": false
   }
