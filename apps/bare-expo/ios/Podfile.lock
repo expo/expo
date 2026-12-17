@@ -375,19 +375,15 @@ PODS:
     - ExpoModulesWorklets
   - ExpoImage (59.0.0):
     - ExpoModulesCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImage/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImageManipulator (59.0.0):
@@ -884,11 +880,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - libavif/core (1.0.0)
-  - libavif/libdav1d (1.0.0):
-    - libavif/core
-    - libdav1d (>= 0.6.0)
-  - libdav1d (1.2.0)
   - libwebp (1.6.0):
     - libwebp/demux (= 1.6.0)
     - libwebp/mux (= 1.6.0)
@@ -3625,9 +3616,6 @@ PODS:
   - SDWebImage (5.21.7):
     - SDWebImage/Core (= 5.21.7)
   - SDWebImage/Core (5.21.7)
-  - SDWebImageAVIFCoder (0.11.1):
-    - libavif/core (>= 0.11.0)
-    - SDWebImage (~> 5.10)
   - SDWebImageSVGCoder (1.7.0):
     - SDWebImage/Core (~> 5.6)
   - SDWebImageWebPCoder (0.14.6):
@@ -3940,14 +3928,11 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
-    - libavif
-    - libdav1d
     - libwebp
     - lottie-ios
     - OHHTTPStubs
     - ReachabilitySwift
     - SDWebImage
-    - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
     - SDWebImageWebPCoder
     - SwiftUIIntrospect
@@ -4492,7 +4477,7 @@ SPEC CHECKSUMS:
   ExpoGlassEffect: cb501e258112e256d922e424f66a6f76b59e3c6a
   ExpoHaptics: ee8a91e167bbeaa7176b5b7854b21a266b85afc5
   ExpoHinge: 30cdf743fbb7292f83904c159136a549a22c4d85
-  ExpoImage: 33bb4d5df1e7a162dd47be5c0fd6491dc29b260f
+  ExpoImage: 2b79e9781c13473915c1cc29f030414104c4c967
   ExpoImageManipulator: 4f4ae04626641b1d86789086ba33af17177f4839
   ExpoImagePicker: b652254b674d0dc7a4a0bb4ce5e2393f70c32c32
   ExpoInsights: 9a215f43846ea1ae245dcb463b4ffaa4aabd0092
@@ -4549,8 +4534,6 @@ SPEC CHECKSUMS:
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: bd090efcd7c254d09b0ab6c74b409b0239277d4d
   JestMockSchema: 4a7b033f06c04894ef0185109be2b85d85455b1e
-  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
-  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: af5937a13536ef73f3784d69cc342b98961acf33
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: 3bcf85ca75b286efe71b01c8124196e8385f85f1
@@ -4652,7 +4635,6 @@ SPEC CHECKSUMS:
   RNSVG: 8a159b4b930e2b0f466dfc1d52fa5c38963c5eb6
   RNWorklets: 0eaadf9138fb63d126cd5fa339e4e5efbc622b9c
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
-  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
