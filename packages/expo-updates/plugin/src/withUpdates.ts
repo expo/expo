@@ -5,6 +5,7 @@ import {
   AndroidConfig,
   IOSConfig,
   WarningAggregator,
+  withExpoPlist,
   withGradleProperties,
 } from 'expo/config-plugins';
 
@@ -34,10 +35,15 @@ const withUpdates: ConfigPlugin = (config) => {
 };
 
 const withMLDSA87CodeSigning: ConfigPlugin = (config) => {
-  const warning = getMLDSA87DeploymentTargetWarning(config);
-  if (warning) {
-    WarningAggregator.addWarningIOS('updates.codeSigningMetadata.alg', warning);
-  }
+  // The warning is added in a mod, because mods run once in a prebuild and the plugin itself runs
+  // each time the app config is read, which would print the warning several times.
+  config = withExpoPlist(config, (config) => {
+    const warning = getMLDSA87DeploymentTargetWarning(config);
+    if (warning) {
+      WarningAggregator.addWarningIOS('updates.codeSigningMetadata.alg', warning);
+    }
+    return config;
+  });
 
   return withGradleProperties(config, (config) => {
     config.modResults = setMLDSA87CodeSigningGradleProperty(config, config.modResults);
