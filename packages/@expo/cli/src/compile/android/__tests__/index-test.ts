@@ -89,12 +89,17 @@ it('builds the app for every architecture', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'development',
+        EXPO_COMPILE_VARIANT: 'debug',
+        EXPO_COMPILE_MODE_CHECK_PATH: expect.stringMatching(/mode-check\.txt$/),
       }),
     }
   );
@@ -191,12 +196,16 @@ it('builds a production apk', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'production',
+        EXPO_COMPILE_VARIANT: 'release',
       }),
     }
   );
@@ -221,12 +230,16 @@ it('builds a production aab by default', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'production',
+        EXPO_COMPILE_VARIANT: 'release',
       }),
     }
   );
@@ -288,6 +301,25 @@ it('reports why the build failed', async () => {
       message: `Failed to build Android project. "gradlew" exited with error code 1.\n${failure}`,
     })
   );
+});
+
+it('reports why the mode check refused the build', async () => {
+  const refusal =
+    "The release variant is in React Native's debuggableVariants, so it would be built without its JS bundle. Remove release from debuggableVariants in android/app/build.gradle, or build with --dev.";
+  vol.fromJSON(
+    {
+      'build-failure.txt': `A problem occurred configuring project ':app'.\n${refusal}\n`,
+      'mode-check.txt': refusal,
+    },
+    '/tmp'
+  );
+  jest.mocked(spawnAsync).mockRejectedValueOnce(Object.assign(new Error(), { status: 1 }));
+
+  await expect(expoCompileAndroid(['--prod', '--output-type', 'apk'])).rejects.toThrow(
+    /EXIT_CALLED/
+  );
+
+  expect(Log.exit).toHaveBeenCalledWith(expect.objectContaining({ message: refusal }));
 });
 
 it(`reports when Java isn't set up`, async () => {
