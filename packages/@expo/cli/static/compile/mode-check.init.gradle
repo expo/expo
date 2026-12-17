@@ -1,0 +1,26 @@
+def compileVariant = System.getenv('EXPO_COMPILE_VARIANT')
+def compileMode = System.getenv('EXPO_COMPILE_MODE')
+def resultPath = System.getenv('EXPO_COMPILE_MODE_CHECK_PATH')
+
+def refuse = { String message ->
+  new File(resultPath).text = message
+  throw new InvalidUserDataException(message)
+}
+
+allprojects {
+  pluginManager.withPlugin('com.facebook.react') {
+    pluginManager.withPlugin('com.android.application') {
+      def react = extensions.getByName('react')
+      def androidComponents = extensions.getByName('androidComponents')
+      androidComponents.onVariants(androidComponents.selector().withName(compileVariant)) { variant ->
+        def debuggable = react.debuggableVariants.get().any { it.equalsIgnoreCase(variant.name) }
+        if (compileMode == 'production' && debuggable) {
+          refuse("The ${variant.name} variant is in React Native's debuggableVariants, so it would be built without its JS bundle. Remove ${variant.name} from debuggableVariants in android/app/build.gradle, or build with --dev.")
+        }
+        if (compileMode == 'development' && !debuggable) {
+          refuse("The ${variant.name} variant is not in React Native's debuggableVariants, so it would be built with a production JS bundle. Add ${variant.name} to debuggableVariants in android/app/build.gradle, or build with --prod.")
+        }
+      }
+    }
+  }
+}
