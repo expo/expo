@@ -93,11 +93,15 @@ export type WebCameraSettings = {
 // @needsAudit
 export type CameraCapturedPicture = {
   /**
-   * Captured image width.
+   * Width of the captured image in pixels, in display orientation. If the saved file has an EXIF
+   * orientation tag, this is the width after that orientation is applied. It can differ from the
+   * width in `exif`, which describes the stored pixels.
    */
   width: number;
   /**
-   * Captured image height.
+   * Height of the captured image in pixels, in display orientation. If the saved file has an EXIF
+   * orientation tag, this is the height after that orientation is applied. It can differ from the
+   * height in `exif`, which describes the stored pixels.
    */
   height: number;
   /**

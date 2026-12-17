@@ -57,6 +57,21 @@ fun getMirroredOrientation(orientation: Int): Int {
   }
 }
 
+// Returns the size that viewers show for a saved picture.
+// Pixels that were not rotated keep the EXIF orientation tag, so quarter-turn orientations swap the size.
+fun getDisplaySize(width: Int, height: Int, orientation: Int, rotatesPixels: Boolean): Pair<Int, Int> {
+  if (rotatesPixels) {
+    return width to height
+  }
+  return when (orientation) {
+    ExifInterface.ORIENTATION_TRANSPOSE,
+    ExifInterface.ORIENTATION_ROTATE_90,
+    ExifInterface.ORIENTATION_TRANSVERSE,
+    ExifInterface.ORIENTATION_ROTATE_270 -> height to width
+    else -> width to height
+  }
+}
+
 class ResolveTakenPicture(
   private var imageData: ByteArray,
   private var promise: Promise,
@@ -110,11 +125,13 @@ class ResolveTakenPicture(
           }
         var bitmap: Bitmap? = null
         var lastError: Error? = null
+        // Without `exif`, the pixels are rotated and the saved file has no orientation tag.
+        val rotatesPixels = !options.exif
 
         // If OOM exception was thrown, we try to use downsampling to recover.
         while (bitmapOptions.inSampleSize <= options.maxDownsampling) {
           try {
-            bitmap = decodeBitmap(imageData, orientation, options, bitmapOptions)
+            bitmap = decodeBitmap(imageData, orientation, rotatesPixels, bitmapOptions)
             break
           } catch (exception: OutOfMemoryError) {
             bitmapOptions.inSampleSize *= 2
@@ -133,10 +150,15 @@ class ResolveTakenPicture(
           response.putBundle(EXIF_KEY, exifData)
         }
 
-        // Upon rotating, write the image's dimensions to the response
+        val (width, height) = getDisplaySize(
+          bitmap.width,
+          bitmap.height,
+          exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL),
+          rotatesPixels
+        )
         response.apply {
-          putInt(WIDTH_KEY, bitmap.width)
-          putInt(HEIGHT_KEY, bitmap.height)
+          putInt(WIDTH_KEY, width)
+          putInt(HEIGHT_KEY, height)
         }
 
         if (options.pictureRef) {
@@ -201,11 +223,17 @@ class ResolveTakenPicture(
 
         // read exif information
         val exifInterface = ExifInterface(filePath)
+        val (width, height) = getDisplaySize(
+          exifInterface.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1),
+          exifInterface.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1),
+          exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL),
+          rotatesPixels = false
+        )
 
         return Bundle().apply {
           putString(URI_KEY, fileUri)
-          putInt(WIDTH_KEY, exifInterface.getAttributeInt(ExifInterface.TAG_IMAGE_WIDTH, -1))
-          putInt(HEIGHT_KEY, exifInterface.getAttributeInt(ExifInterface.TAG_IMAGE_LENGTH, -1))
+          putInt(WIDTH_KEY, width)
+          putInt(HEIGHT_KEY, height)
           // handle exif request
           if (options.exif) {
             val exifData = getExifData(exifInterface)
@@ -243,9 +271,9 @@ class ResolveTakenPicture(
     }
   }
 
-  private fun decodeBitmap(imageData: ByteArray, orientation: Int, options: PictureOptions, bitmapOptions: BitmapFactory.Options): Bitmap {
+  private fun decodeBitmap(imageData: ByteArray, orientation: Int, rotatesPixels: Boolean, bitmapOptions: BitmapFactory.Options): Bitmap {
     // Rotate the bitmap to the proper orientation if needed
-    return if (!options.exif) {
+    return if (rotatesPixels) {
       decodeAndRotateBitmap(imageData, getImageRotation(orientation), bitmapOptions)
     } else {
       BitmapFactory.decodeByteArray(imageData, 0, imageData.size, bitmapOptions)
