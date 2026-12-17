@@ -52,6 +52,11 @@ Pod::Spec.new do |s|
       cp "${source}" "${dest}"
       echo "Copying ${registry_source} to ${dest}/ExpoWidgetsLayoutRegistry.json"
       cp "${registry_source}" "${dest}/ExpoWidgetsLayoutRegistry.json"
+      bytecode_source="#{__dir__}/../bundle/build/ExpoWidgets.hbc"
+      rm -f "${dest}/ExpoWidgets.hbc"
+      if [ -f "${bytecode_source}" ]; then
+        cp "${bytecode_source}" "${dest}/ExpoWidgets.hbc"
+      fi
     },
     :execution_position => :before_compile,
     :input_files  => [
