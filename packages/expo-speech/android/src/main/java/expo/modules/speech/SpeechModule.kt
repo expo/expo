@@ -43,7 +43,7 @@ class SpeechModule : Module() {
     }
 
     AsyncFunction<Boolean>("isSpeaking") {
-      textToSpeech.isSpeaking
+      synchronized(this@SpeechModule) { _textToSpeech }?.isSpeaking ?: false
     }
 
     AsyncFunction("getVoices") { promise: Promise ->
@@ -51,7 +51,7 @@ class SpeechModule : Module() {
     }
 
     AsyncFunction<Unit>("stop") {
-      textToSpeech.stop()
+      stop()
     }
 
     AsyncFunction("speak") { id: String, text: String, options: SpeechOptions ->
@@ -85,6 +85,18 @@ class SpeechModule : Module() {
       queueUntilInit { delayedUtterances.add(Utterance(id, text, options)) }
     }
     staleTts?.shutdown()
+  }
+
+  internal fun stop() {
+    val (tts, dropped) = synchronized(this) {
+      val dropped = delayedUtterances.toList()
+      delayedUtterances.clear()
+      _textToSpeech to dropped
+    }
+    // Outside the lock, like shutdown(): an instance still in onInit holds its own lock while it waits for ours
+    tts?.stop()
+    // Android sends onStop for every utterance stop() drops from its queue, so the ones waiting here get it too
+    dropped.forEach { sendEvent(speakingStoppedEvent, idToMap(it.id)) }
   }
 
   // Call with the lock held. Returns the replaced instance, for the caller to shut down after releasing the lock.
