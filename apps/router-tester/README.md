@@ -10,6 +10,14 @@ The home screen lists one entry for each feature category. Each category is a ro
 
 The older examples are in `app/legacy`. They use the `/legacy` URL prefix.
 
+## Verify MultiColumn
+
+Open **MultiColumn** from the home screen and try all three layouts. The iOS demo uses `ExperimentalStack`. To try it locally, run `pnpm --filter router-tester add react-native-screens@5.0.0-beta.2` from the repository root, then rebuild the app. Use the same screens version for the JavaScript bundle and native build.
+
+In each layout, push **Details** and increment the counter. In the two- and three-column layouts, show and hide **Primary** and check that **Details** still shows the same count. Resize between compact and expanded widths and check the count again. In the three-column layout, you can show **Secondary** from **Supplementary** to reveal the stack.
+
+On Android, with **Details** active, open the drawer and press system Back. Verify that **Details** is still active with the same count. Press Back again and verify that the stack returns to **Secondary** with the drawer closed.
+
 ## Run the native E2E suite locally
 
 Install the workspace dependencies from the repository root. Use Node 22.22.3 or later on Node 22, or Node 24.8 or later. Boot an iOS simulator or Android emulator, then run these commands from `apps/router-tester`.

@@ -1,0 +1,53 @@
+---
+title: Router MultiColumn
+sidebar_title: MultiColumn
+description: An experimental native layout for composing columns in Expo Router.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-router/src/multi-column'
+packageName: 'expo-router'
+platforms: ['ios', 'android']
+isAlpha: true
+---
+
+`MultiColumn` presents React children in native columns. A navigator that you render in a column owns that column's routes and history.
+
+| Columns                                     | iOS                     | Android                            |
+| ------------------------------------------- | ----------------------- | ---------------------------------- |
+| `secondary`                                 | Main content            | Main content                       |
+| `primary` and `secondary`                   | Two-column split view   | Drawer and main content            |
+| `primary`, `supplementary`, and `secondary` | Three-column split view | Drawer, list pane, and detail pane |
+
+## Requirements
+
+For two or three columns on iOS, install `react-native-screens` 5.0.0-beta.2 or later and rebuild your native app. To integrate the stack with the split view, pass [`ExperimentalStack`](./experimental-stack) as the sole child of its column. A native view such as `View` or `SafeAreaView` around the stack prevents the integration. You can apply safe area padding inside each screen.
+
+For two or three columns on Android, install `@expo/ui` with `npx expo install @expo/ui` and rebuild your native app.
+
+## Example
+
+```tsx app/_layout.tsx
+import { ExperimentalStack, Stack } from 'expo-router';
+import { MultiColumn, type MultiColumnRef } from 'expo-router/unstable-multi-column';
+import { useRef } from 'react';
+import { Button, Platform, View } from 'react-native';
+
+export default function Layout() {
+  const columns = useRef<MultiColumnRef>(null);
+  const SecondaryStack = Platform.OS === 'ios' ? ExperimentalStack : Stack;
+
+  return (
+    <MultiColumn
+      ref={columns}
+      primary={
+        <View>
+          <Button title="Show main content" onPress={() => columns.current?.show('secondary')} />
+        </View>
+      }
+      secondary={<SecondaryStack />}
+    />
+  );
+}
+```
+
+Call `show('primary')` to show the leading column on iOS or open the Android drawer at any width. Call `hide('primary')` to hide or close it. On iOS, the native split view always provides secondary content, so `hide('secondary')` has no effect. On Android with a list and detail pane, showing one makes it the active pane. Expanded widths can show both panes.
+
+The iOS split view shows `secondary` when it collapses. Use `onForegroundColumnChange` to observe which column is currently in front in the compact layout. On Android, the callback reports `primary` when the drawer opens and the active content column when it closes.
