@@ -2,6 +2,7 @@
 {
   "extends": "./tsconfig.node.json",
   "compilerOptions": {
+    "customConditions": [],
     "allowJs": false,
     "checkJs": false
   }
