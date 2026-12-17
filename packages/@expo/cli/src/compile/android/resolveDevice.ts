@@ -1,4 +1,5 @@
 import { getAttachedDevicesAsync, getDeviceABIsAsync } from '../../start/platforms/android/adb';
+import { formatAdbDeviceError } from '../../start/platforms/android/adbDiagnostics';
 import { CommandError } from '../../utils/errors';
 
 const SUPPORTED_ABIS = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'];
@@ -37,7 +38,10 @@ export async function resolveDeviceArchitectureAsync(query: string): Promise<str
   if (!device.isAuthorized) {
     throw new CommandError(
       'BAD_ARGS',
-      `${device.name} (${device.pid}) has not authorized USB debugging. Allow it on the device, then build again.`
+      formatAdbDeviceError(
+        new Error(`${device.name} (${device.pid}) isn't ready, adb reports it as ${device.state}.`),
+        device
+      )
     );
   }
   const abis = await getDeviceABIsAsync(device);
