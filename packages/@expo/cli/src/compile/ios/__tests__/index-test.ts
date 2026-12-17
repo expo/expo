@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { canResolveDevClient } from '../../../start/detectDevClient';
 import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
@@ -11,6 +12,7 @@ import { event } from '../../events';
 import { expoCompileIos } from '../index';
 
 jest.mock('../../../log');
+jest.mock('../../../start/detectDevClient');
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -138,6 +140,29 @@ it('cleans before building with --no-build-cache', async () => {
     'xcodebuild',
     expect.arrayContaining(['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
     expect.anything()
+  );
+});
+
+it('passes --port to the build', async () => {
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    'xcodebuild',
+    expect.arrayContaining(['RCT_METRO_PORT=8090']),
+    expect.anything()
+  );
+});
+
+it('refuses --port in an app with expo-dev-client', async () => {
+  jest.mocked(canResolveDevClient).mockReturnValue(true);
+
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'The --port option has no effect in apps with expo-dev-client, since the dev launcher picks the dev server. Omit --port.',
+    })
   );
 });
 

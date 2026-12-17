@@ -11,6 +11,7 @@ import { event } from '../../events';
 import { expoCompileAndroid } from '../index';
 
 jest.mock('../../../log');
+jest.mock('../../../start/detectDevClient');
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -121,6 +122,16 @@ it(`turns off Gradle's build cache with --no-build-cache`, async () => {
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
     expect.arrayContaining(['--no-build-cache']),
+    expect.anything()
+  );
+});
+
+it('passes --port to the build', async () => {
+  await expect(expoCompileAndroid(['--dev', '--port', '8090'])).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['-PreactNativeDevServerPort=8090']),
     expect.anything()
   );
 });

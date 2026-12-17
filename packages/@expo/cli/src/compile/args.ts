@@ -14,6 +14,7 @@ export function parseCompileArgs(argv: string[] = []) {
         'output-dir': { type: 'string' },
         'output-type': { type: 'string' },
         'no-build-cache': { type: 'boolean' },
+        port: { type: 'string' },
       },
     });
   } catch (error: any) {
