@@ -63,47 +63,35 @@ class SpeechModule : Module() {
   }
 
   internal fun getVoices(promise: Promise) {
-    synchronized(this) {
-      when (ttsState) {
-        TtsState.READY -> promise.resolve(getVoices())
-        TtsState.FAILED -> promise.resolve(emptyList<VoiceRecord>())
-        TtsState.PENDING -> {
-          delayedGetVoices.add(promise)
-
-          // Init TTS, the promise will be fulfilled after onInit
-          textToSpeech
-        }
+    val staleTts = synchronized(this) {
+      if (ttsState == TtsState.READY) {
+        promise.resolve(getVoices())
+        return
       }
+      queueUntilInit { delayedGetVoices.add(promise) }
     }
+    staleTts?.shutdown()
   }
 
   internal fun speak(id: String, text: String, options: SpeechOptions) {
     val staleTts = synchronized(this) {
-      when (ttsState) {
-        TtsState.READY -> {
-          if (speakOut(id, text, options) != TextToSpeech.ERROR) {
-            return
-          }
-          // The engine died and TextToSpeech never reconnects, so retry with a new instance
-          val oldTts = detachTextToSpeech()
-          delayedUtterances.add(Utterance(id, text, options))
-          textToSpeech
-          oldTts
-        }
-        TtsState.FAILED -> {
-          sendEvent(speakingErrorEvent, idToMap(id))
-          null
-        }
-        TtsState.PENDING -> {
-          delayedUtterances.add(Utterance(id, text, options))
-
-          // init TTS, speaking will be available only after onInit
-          textToSpeech
-          null
-        }
+      // ERROR means the engine died, and TextToSpeech never reconnects on its own
+      if (ttsState == TtsState.READY && speakOut(id, text, options) != TextToSpeech.ERROR) {
+        return
       }
+      queueUntilInit { delayedUtterances.add(Utterance(id, text, options)) }
     }
     staleTts?.shutdown()
+  }
+
+  // Call with the lock held. Returns the replaced instance, for the caller to shut down after releasing the lock.
+  private inline fun queueUntilInit(enqueue: () -> Unit): TextToSpeech? {
+    // A dead engine or a failed bind gets one new instance per call, since the bind can fail while the engine restarts
+    val staleTts = if (ttsState == TtsState.PENDING) null else detachTextToSpeech()
+    // Queue before creating the instance: when no engine is installed, onInit runs inside the constructor
+    enqueue()
+    textToSpeech
+    return staleTts
   }
 
   private fun getVoices(): List<VoiceRecord> {
