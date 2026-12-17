@@ -102,6 +102,14 @@ public final class ImageView: ExpoView {
 
   var lockResource: Bool = false
 
+  /**
+   Whether a prop changed since the last reload.
+   React Native also updates the props of a view when only its style props change, for example on each frame of a
+   `LayoutAnimation`. Reloading on such updates cancels the load that is in progress, so the image does not show until
+   the updates stop.
+   */
+  var needsReload: Bool = true
+
   var enforceEarlyResizing: Bool = false
 
   var recyclingKey: String? {
@@ -197,10 +205,17 @@ public final class ImageView: ExpoView {
 
   // MARK: - Implementation
 
+  func reloadIfNeeded() {
+    if needsReload {
+      reload()
+    }
+  }
+
   func reload(force: Bool = false) {
     if lockResource && !force {
       return
     }
+    needsReload = false
     // Before the early returns, so that a downscale that is still running for the previous source is dropped.
     latestLoadID += 1
     if isViewEmpty {
