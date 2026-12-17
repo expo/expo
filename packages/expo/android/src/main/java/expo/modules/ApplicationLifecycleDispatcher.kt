@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.ApplicationStartInfo
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Process
 import androidx.annotation.UiThread
 import com.facebook.react.ReactApplication
 import com.facebook.react.common.build.ReactBuildConfig
@@ -38,8 +39,12 @@ object ApplicationLifecycleDispatcher {
       ?.getHistoricalProcessStartReasons(1)
       ?.firstOrNull()
       ?: return false
-    return start.startupState == ApplicationStartInfo.STARTUP_STATE_STARTED &&
-      start.startComponent == ApplicationStartInfo.START_COMPONENT_ACTIVITY
+    return start.pid == Process.myPid() && when (start.reason) {
+      ApplicationStartInfo.START_REASON_LAUNCHER,
+      ApplicationStartInfo.START_REASON_LAUNCHER_RECENTS,
+      ApplicationStartInfo.START_REASON_START_ACTIVITY -> true
+      else -> false
+    }
   }
 
   @JvmStatic
