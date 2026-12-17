@@ -258,11 +258,57 @@ class MLDSA87CodeSigningTest {
   }
 
   @Test
-  fun testContainsMLDSA87PublicKey() {
-    assertTrue(MLDSA87Certificate.containsMLDSA87PublicKey(getTestCertificate(TestCertificateType.MLDSA87_VALID)))
-    assertTrue(MLDSA87Certificate.containsMLDSA87PublicKey(getTestCertificate(TestCertificateType.MLDSA87_OPENSSL)))
-    assertFalse(MLDSA87Certificate.containsMLDSA87PublicKey(getTestCertificate(TestCertificateType.VALID)))
-    assertFalse(MLDSA87Certificate.containsMLDSA87PublicKey("not a certificate"))
+  fun testIsMLDSA87VerifierAvailable_TrueWithBouncyCastle() {
+    assertTrue(isMLDSA87VerifierAvailable())
+  }
+
+  @Test
+  fun testConstructor_ThrowsWhenAlgorithmIsMLDSA87AndVerifierIsUnavailable() {
+    val exception = assertFailsWith<Exception> {
+      CodeSigningConfiguration(
+        getTestCertificate(TestCertificateType.MLDSA87_VALID),
+        mapOf(CODE_SIGNING_METADATA_ALGORITHM_KEY to "ml-dsa-87", CODE_SIGNING_METADATA_KEY_ID_KEY to "test"),
+        includeManifestResponseCertificateChain = false,
+        allowUnsignedManifests = false,
+        isMLDSA87VerifierAvailable = { false }
+      )
+    }
+    assertEquals(
+      "Code signing is configured with the algorithm \"ml-dsa-87\", but the app does not contain a Bouncy Castle library that can verify ML-DSA-87 signatures, so updates cannot be verified and are not applied. " +
+        "expo-updates adds Bouncy Castle only when the Gradle property EX_UPDATES_ML_DSA_87_CODE_SIGNING is true, and another dependency may force a version of org.bouncycastle:bcprov-jdk18on older than 1.84. " +
+        "Set EX_UPDATES_ML_DSA_87_CODE_SIGNING=true in android/gradle.properties, make sure that org.bouncycastle:bcprov-jdk18on resolves to 1.84 or later, then rebuild the app.",
+      exception.message
+    )
+  }
+
+  @Test
+  fun testRSA_DoesNotLookForMLDSA87Verifier() {
+    // null means that alg is not set, which defaults to RSA
+    for (algorithmName in listOf("rsa-v1_5-sha256", null)) {
+      val configuration = CodeSigningConfiguration(
+        getTestCertificate(TestCertificateType.VALID),
+        listOfNotNull(
+          algorithmName?.let { CODE_SIGNING_METADATA_ALGORITHM_KEY to it },
+          CODE_SIGNING_METADATA_KEY_ID_KEY to "test"
+        ).toMap(),
+        includeManifestResponseCertificateChain = false,
+        allowUnsignedManifests = false,
+        isMLDSA87VerifierAvailable = { throw AssertionError("An RSA configuration must not look for Bouncy Castle") }
+      )
+      val result = validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\"")
+      assertEquals(SignatureValidationResult(ValidationResult.VALID, null), result)
+    }
+  }
+
+  @Test
+  fun testNamesMLDSA87Algorithm() {
+    assertTrue(CodeSigningConfiguration.namesMLDSA87Algorithm(getTestCertificate(TestCertificateType.MLDSA87_VALID)))
+    assertTrue(CodeSigningConfiguration.namesMLDSA87Algorithm(getTestCertificate(TestCertificateType.MLDSA87_OPENSSL)))
+    assertFalse(CodeSigningConfiguration.namesMLDSA87Algorithm(getTestCertificate(TestCertificateType.VALID)))
+    assertFalse(CodeSigningConfiguration.namesMLDSA87Algorithm("not a certificate"))
+    assertFalse(
+      CodeSigningConfiguration.namesMLDSA87Algorithm("-----BEGIN CERTIFICATE-----\n!\n-----END CERTIFICATE-----")
+    )
   }
 
   @Test

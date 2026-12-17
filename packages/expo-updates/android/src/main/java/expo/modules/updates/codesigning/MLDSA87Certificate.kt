@@ -27,6 +27,32 @@ private const val ML_DSA_87_SIGNATURE_LENGTH = 4627
 private const val PEM_CERTIFICATE_START_DELIMITER = "-----BEGIN CERTIFICATE-----"
 private const val PEM_CERTIFICATE_END_DELIMITER = "-----END CERTIFICATE-----"
 
+// The Gradle property that adds Bouncy Castle to the app, and the first Bouncy Castle version that
+// has the ML-DSA classes used here.
+private const val ML_DSA_87_GRADLE_PROPERTY = "EX_UPDATES_ML_DSA_87_CODE_SIGNING"
+private const val ML_DSA_87_MINIMUM_BOUNCY_CASTLE_VERSION = "1.84"
+
+internal const val ML_DSA_87_VERIFIER_UNAVAILABLE_MESSAGE =
+  "Code signing is configured with the algorithm \"ml-dsa-87\", but the app does not contain a Bouncy Castle library that can verify ML-DSA-87 signatures, so updates cannot be verified and are not applied. " +
+    "expo-updates adds Bouncy Castle only when the Gradle property $ML_DSA_87_GRADLE_PROPERTY is true, and another dependency may force a version of org.bouncycastle:bcprov-jdk18on older than $ML_DSA_87_MINIMUM_BOUNCY_CASTLE_VERSION. " +
+    "Set $ML_DSA_87_GRADLE_PROPERTY=true in android/gradle.properties, make sure that org.bouncycastle:bcprov-jdk18on resolves to $ML_DSA_87_MINIMUM_BOUNCY_CASTLE_VERSION or later, then rebuild the app."
+
+/**
+ * Whether the app contains a Bouncy Castle that can verify ML-DSA-87 signatures.
+ *
+ * Bouncy Castle is an optional dependency: it is only in the app when the Gradle property
+ * EX_UPDATES_ML_DSA_87_CODE_SIGNING is true. A missing class is a [LinkageError], not an
+ * [Exception], so nothing may use [MLDSA87Certificate] before this returns true.
+ */
+internal fun isMLDSA87VerifierAvailable(): Boolean {
+  return try {
+    MLDSASigner()
+    MLDSAParameters.ml_dsa_87 != null
+  } catch (e: LinkageError) {
+    false
+  }
+}
+
 /**
  * A self-signed ML-DSA-87 code signing certificate, as specified by RFC 9881.
  *
@@ -57,18 +83,6 @@ internal class MLDSA87Certificate private constructor(
   }
 
   companion object {
-    /**
-     * Whether the public key in the certificate is an ML-DSA-87 key. Returns false for anything
-     * that can't be read, so that other certificates keep their existing error handling.
-     */
-    fun containsMLDSA87PublicKey(certificateString: String): Boolean {
-      return try {
-        parseCertificate(certificateString).subjectPublicKeyInfo.algorithm.algorithm.id == ML_DSA_87_OID
-      } catch (e: CertificateException) {
-        false
-      }
-    }
-
     /**
      * Parses the certificate and checks everything that makes it a valid code signing certificate:
      * the algorithms, the validity period, the self-signature, and the key usages.
