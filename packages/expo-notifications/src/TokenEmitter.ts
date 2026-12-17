@@ -1,7 +1,7 @@
-import { type EventSubscription, Platform } from 'expo';
+import type { EventSubscription } from 'expo';
 
-import PushTokenManager from './PushTokenManager';
 import type { DevicePushToken } from './Tokens.types';
+import { addNativePushTokenListener, getFcmRegistrationGeneration } from './utils/devicePushToken';
 import { warnOfExpoGoPushUsage } from './warnOfExpoGoPushUsage';
 
 /**
@@ -10,9 +10,6 @@ import { warnOfExpoGoPushUsage } from './warnOfExpoGoPushUsage';
  * @header fetch
  */
 export type PushTokenListener = (token: DevicePushToken) => void;
-
-// Web uses SyntheticEventEmitter
-const newTokenEventName = 'onDevicePushToken';
 
 /**
  * In rare situations, a push token may be changed by the push notification service while the app is running.
@@ -43,9 +40,12 @@ const newTokenEventName = 'onDevicePushToken';
 export function addPushTokenListener(listener: PushTokenListener): EventSubscription {
   warnOfExpoGoPushUsage();
   let lastToken: string | undefined;
-  return PushTokenManager.addListener(newTokenEventName, ({ devicePushToken }) => {
-    if (devicePushToken === lastToken) return;
-    lastToken = devicePushToken;
-    listener({ data: devicePushToken, type: Platform.OS });
+  let lastGeneration: string | undefined;
+  return addNativePushTokenListener((token) => {
+    const generation = getFcmRegistrationGeneration(token);
+    if (token.data === lastToken && generation === lastGeneration) return;
+    lastGeneration = generation;
+    lastToken = token.data;
+    listener(token);
   });
 }

@@ -1,3 +1,4 @@
+import { compileModsAsync } from 'expo/config-plugins';
 import { fs, vol } from 'memfs';
 import * as path from 'path';
 
@@ -5,6 +6,7 @@ import {
   setNotificationIconAsync,
   setNotificationLargeIconAsync,
   setNotificationSounds,
+  withNotificationsAndroid,
 } from '../withNotificationsAndroid';
 
 export function getDirFromFS(fsJSON: Record<string, string | null>, rootDir: string) {
@@ -81,6 +83,31 @@ describe('Android notifications configuration', () => {
   afterAll(() => {
     jest.unmock('@expo/image-utils');
     jest.unmock('fs');
+  });
+
+  it('opts in to FID registration and removes the setting when the app opts out', async () => {
+    const key = 'firebase_messaging_installation_id_enabled';
+    const manifestPath = projectRoot + '/android/app/src/main/AndroidManifest.xml';
+    const config = { name: 'Test', slug: 'test' };
+    const options = { projectRoot, platforms: ['android' as const], introspect: true };
+    const enabled = await compileModsAsync(
+      withNotificationsAndroid({ ...config }, { useFcmInstallationId: true }),
+      options
+    );
+    expect(
+      enabled._internal?.modResults.android.manifest.manifest.application[0]['meta-data']
+    ).toContainEqual({
+      $: { 'android:name': key, 'android:value': 'true' },
+    });
+
+    vol.writeFileSync(
+      manifestPath,
+      `<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:name=".MainApplication"><meta-data android:name="${key}" android:value="true"/></application></manifest>`
+    );
+    const disabled = await compileModsAsync(withNotificationsAndroid({ ...config }, {}), options);
+    expect(
+      disabled._internal?.modResults.android.manifest.manifest.application[0]['meta-data'] ?? []
+    ).toHaveLength(0);
   });
 
   it('writes all the asset files (sounds and images) as expected', async () => {
