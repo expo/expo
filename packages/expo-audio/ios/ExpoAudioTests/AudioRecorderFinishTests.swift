@@ -7,7 +7,7 @@ import Testing
 @testable import ExpoAudio
 @testable import ExpoModulesCore
 
-@Suite("AudioRecorder finish")
+@Suite("AudioRecorder finish", .serialized)
 @JavaScriptActor
 struct AudioRecorderFinishTests {
   let appContext: AppContext
@@ -101,21 +101,25 @@ struct AudioRecorderFinishTests {
     return recorder
   }
 
-  /// Waits until the recorder emits a status, and returns every status it emitted. Events reach
-  /// JavaScript in the order they're emitted, so the statuses include those emitted before the first.
+  /// Waits until the recorder emits a status, then waits a little longer so that a second event
+  /// still queued for the JavaScript thread arrives too, and returns every status it emitted.
   private func waitForStatuses() async throws -> [Status] {
     let deadline = Date().addingTimeInterval(2)
     while Date() < deadline {
-      let json = try await runtime.execute {
-        try runtime.eval("JSON.stringify(globalThis.statuses)").asString()
-      }
-      let statuses = try JSONDecoder().decode([Status].self, from: Data(json.utf8))
-      if !statuses.isEmpty {
-        return statuses
+      if try await !readStatuses().isEmpty {
+        try await Task.sleep(nanoseconds: 200_000_000)
+        return try await readStatuses()
       }
       try await Task.sleep(nanoseconds: 50_000_000)
     }
     return []
+  }
+
+  private func readStatuses() async throws -> [Status] {
+    let json = try await runtime.execute {
+      try runtime.eval("JSON.stringify(globalThis.statuses)").asString()
+    }
+    return try JSONDecoder().decode([Status].self, from: Data(json.utf8))
   }
 }
 #endif
