@@ -34,35 +34,24 @@ export function createStateChangeHandler(
     // This needs to happen before keys are added to renderedScreensIds
     const isInitial = !storage.renderedScreensIds.has(focused.key);
 
-    // Snapshot BEFORE the mounted-keys loop writes dispatchTime so the
-    // deferred-TTI check sees the focused screen's pre-write state.
-    const existingFocusedScreenTimes = storage.screenTimes[focused.key];
-    const hasPendingInteractive =
-      existingFocusedScreenTimes?.lastInteractiveCall != null &&
-      existingFocusedScreenTimes?.dispatchTime == null;
-
-    const last = storage.pendingActions[storage.pendingActions.length - 1];
-    const isColdAppLaunch = !storage.hasRecordedInitialTtr;
-    const effectiveDispatchTime = isColdAppLaunch ? appLaunchTime : last?.dispatchTime;
-
-    // We want to collect the preloaded screens even if the focused route
-    // didn't change. The preload can happen without the focus to change.
-    // Also backfill dispatchTime on any mounted screen that doesn't have
-    // one yet, so a later `markInteractive` does not set hasPendingInteractive
-    // to true
     for (const key of mounted.keys()) {
       storage.renderedScreensIds.add(key);
-      if (effectiveDispatchTime != null && storage.screenTimes[key]?.dispatchTime == null) {
-        storage.screenTimes[key] = {
-          ...storage.screenTimes[key],
-          dispatchTime: effectiveDispatchTime,
-        };
-      }
     }
 
     if (focused.key === previousFocusedKey) return;
+    if (previousFocusedKey != null) delete storage.screenTimes[previousFocusedKey];
     previousFocusedKey = focused.key;
-    // Not derived from `dispatchTime`, which the loop above also sets on screens mounted unfocused.
+
+    const last = storage.pendingActions[storage.pendingActions.length - 1];
+    const isColdAppLaunch = !storage.hasRecordedInitialTtr;
+    const dispatchTime = isColdAppLaunch ? appLaunchTime : last?.dispatchTime;
+    const readyTime = storage.screenTimes[focused.key]?.lastInteractiveCall;
+    // A ready effect can run before the state listener. On a warm route,
+    // a marker from the time it spent in the background belongs to no visit.
+    const hasPendingInteractive =
+      readyTime != null && (isInitial || (dispatchTime != null && readyTime >= dispatchTime));
+    storage.screenTimes[focused.key] = { dispatchTime };
+
     const isFirstFocus = !focusedKeys.has(focused.key);
     focusedKeys.add(focused.key);
 

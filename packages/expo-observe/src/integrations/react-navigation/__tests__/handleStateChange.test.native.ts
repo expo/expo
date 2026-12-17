@@ -227,7 +227,29 @@ describe('createStateChangeHandler', () => {
     });
   });
 
-  it('backfills dispatchTime on every mounted screen during a warm focus change', async () => {
+  it.each([
+    [1900, false],
+    [2010, true],
+  ] as const)('handles a ready marker at %i when going back at 2000', async (readyTime, emits) => {
+    const home = stackState([{ key: 'a' }]);
+    handle(home, undefined);
+    storage.pendingActions.push({ actionType: 'NAVIGATE', dispatchTime: 1500 });
+    handle(stackState([{ key: 'a' }, { key: 'b' }]), undefined);
+    mockAddMetric.mockClear();
+
+    // The hook can run before the state listener receives the return to A.
+    storage.screenTimes['a'] = { ...storage.screenTimes['a'], lastInteractiveCall: readyTime };
+    storage.pendingActions.push({ actionType: 'GO_BACK', dispatchTime: 2000 });
+    jest.spyOn(performance, 'now').mockReturnValue(2050);
+    handle(home, undefined);
+    await flushAsync();
+
+    const names = mockAddMetric.mock.calls.map(([metric]) => metric.name);
+    expect(names).toEqual(emits ? ['warm_ttr', 'tti'] : ['warm_ttr']);
+    expect(storage.screenTimes['a']?.dispatchTime).toBe(2000);
+  });
+
+  it('keeps the dispatch time only for the current visit', async () => {
     handle(stackState([{ key: 'a' }], 0), undefined);
     await flushAsync();
 
@@ -236,7 +258,7 @@ describe('createStateChangeHandler', () => {
     handle(stackState([{ key: 'a' }, { key: 'b' }], 1), undefined);
     await flushAsync();
 
-    expect(storage.screenTimes['a']?.dispatchTime).toBe(appLaunchTime);
+    expect(storage.screenTimes['a']).toBeUndefined();
     expect(storage.screenTimes['b']?.dispatchTime).toBe(dispatchTime);
   });
 
