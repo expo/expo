@@ -16,7 +16,11 @@ concurrency:
 
 jobs:
   ios-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: blacksmith-6vcpu-macos-26
     env:
       # CocoaPods fails without a UTF-8 locale.
@@ -83,7 +87,11 @@ jobs:
           author_name: install-expo-modules with React Native nightly (iOS)
 
   android-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
     env:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
