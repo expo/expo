@@ -36,9 +36,12 @@ extension Data {
   }
 }
 
+// The same limit as `getRandomBytes` has in `src/Crypto.ts`.
+private let MAX_NONCE_LENGTH = 1024
+
 extension AES.GCM.Nonce {
   init(ofSize size: Int) throws {
-    guard size >= 0 else {
+    guard size >= 0, size <= MAX_NONCE_LENGTH else {
       throw NonceGenerationFailedException(size)
     }
     var data = Data(count: size)
