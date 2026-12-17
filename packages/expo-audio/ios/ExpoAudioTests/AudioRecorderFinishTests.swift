@@ -60,6 +60,22 @@ struct AudioRecorderFinishTests {
     let statuses = try await waitForStatuses()
     #expect(statuses.count == 1)
     #expect(statuses.first?.error == "Encoder failed")
+    recorder.sessionUse.queue.sync {}
+    #expect(session.uses.count == 1)
+    #expect(try #require(session.uses.last).isEnded)
+  }
+
+  @Test
+  func `reports a failed finish after a failed prepare`() async throws {
+    let recorder = try await makeRecordingRecorder()
+    // A failed prepare puts the recorder into `.error` without emitting an event.
+    recorder.currentState = .error
+
+    recorder.didFinish(recorder.ref, successfully: false)
+
+    let statuses = try await waitForStatuses()
+    #expect(statuses.count == 1)
+    #expect(statuses.first?.hasError == true)
   }
 
   @Test

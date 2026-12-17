@@ -28,7 +28,8 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
   private var recordingDelegate: RecordingDelegate?
   private var startTimestamp = 0
   private var totalRecordedDuration = 0
-  private var currentState: RecordingState = .idle
+  internal var currentState: RecordingState = .idle
+  private var reportedEncodeError = false
   var allowsRecording = false
   private var isPausedBySystem = false
   weak var owningRegistry: AudioComponentRegistry?
@@ -248,6 +249,7 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
       currentOptions = options
       ref.delegate = nil
       ref = newRecorder
+      reportedEncodeError = false
       ref.delegate = recordingDelegate
     }
 
@@ -427,8 +429,8 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
   }
 
   func didFinish(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-    // The recorder already reported the failure, for example an encode error with its own description.
-    if !flag && recorder === ref && currentState == .error {
+    // The encoder already reported this recorder's failure with its own description.
+    if !flag && recorder === ref && reportedEncodeError {
       return
     }
 
@@ -452,6 +454,7 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
 
   func encodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
     if recorder === ref {
+      reportedEncodeError = true
       currentState = .error
       resetDurationTracking()
       durationLimitSeconds = nil
