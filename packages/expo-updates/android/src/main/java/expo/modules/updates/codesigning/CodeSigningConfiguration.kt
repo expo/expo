@@ -23,15 +23,37 @@ data class SignatureValidationResult(val validationResult: ValidationResult, val
  * @param includeManifestResponseCertificateChain Should a certificate chain in the manifest response be evaluated when validating the signature. If true, ignores codeSigningMetadata when evaluating cert chain.
  * @param allowUnsignedManifests Should unsigned manifest responses be allowed. Used during Expo Go transition when not all expo-cli versions know how to sign using the new method yet the new Expo Go clients have certificates.
  */
-class CodeSigningConfiguration(
+class CodeSigningConfiguration internal constructor(
   private val embeddedCertificateString: String,
   private val codeSigningMetadata: Map<String, String>?,
   private val includeManifestResponseCertificateChain: Boolean,
-  private val allowUnsignedManifests: Boolean
+  private val allowUnsignedManifests: Boolean,
+  isMLDSA87VerifierAvailable: () -> Boolean
 ) {
+  constructor(
+    embeddedCertificateString: String,
+    codeSigningMetadata: Map<String, String>?,
+    includeManifestResponseCertificateChain: Boolean,
+    allowUnsignedManifests: Boolean
+  ) : this(
+    embeddedCertificateString,
+    codeSigningMetadata,
+    includeManifestResponseCertificateChain,
+    allowUnsignedManifests,
+    ::isMLDSA87VerifierAvailable
+  )
+
   private val algorithmFromMetadata: CodeSigningAlgorithm = CodeSigningAlgorithm.parseFromString(
     codeSigningMetadata?.get(CODE_SIGNING_METADATA_ALGORITHM_KEY)
   )
+
+  init {
+    // Like an unknown algorithm, this makes the configuration invalid: no update is requested or
+    // applied. Only ML-DSA-87 needs Bouncy Castle, so other algorithms never look for it.
+    if (algorithmFromMetadata == CodeSigningAlgorithm.ML_DSA_87 && !isMLDSA87VerifierAvailable()) {
+      throw Exception(ML_DSA_87_VERIFIER_UNAVAILABLE_MESSAGE)
+    }
+  }
 
   private val keyIdFromMetadata: String =
     codeSigningMetadata?.get(CODE_SIGNING_METADATA_KEY_ID_KEY) ?: CODE_SIGNING_METADATA_DEFAULT_KEY_ID
@@ -98,7 +120,7 @@ class CodeSigningConfiguration(
 
     return when (algorithmFromMetadata) {
       CodeSigningAlgorithm.RSA_SHA256 -> {
-        if (MLDSA87Certificate.containsMLDSA87PublicKey(embeddedCertificateString)) {
+        if (namesMLDSA87Algorithm(embeddedCertificateString)) {
           throw CertificateException(
             "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"${algorithmFromMetadata.algorithmName}\" (the default when alg is not set). " +
               "The certificate was probably replaced without updating alg. " +
@@ -148,6 +170,45 @@ class CodeSigningConfiguration(
   fun getAcceptSignatureHeader(): String = acceptSignatureHeader
 
   companion object {
+    private const val PEM_CERTIFICATE_START_DELIMITER = "-----BEGIN CERTIFICATE-----"
+    private const val PEM_CERTIFICATE_END_DELIMITER = "-----END CERTIFICATE-----"
+
+    // DER encoding of the object identifier id-ml-dsa-87 (2.16.840.1.101.3.4.3.19) from RFC 9881,
+    // with its tag and length.
+    private val ML_DSA_87_OID_DER = byteArrayOf(
+      0x06, 0x09, 0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13
+    )
+
+    /**
+     * Whether the certificate names ML-DSA-87 as the algorithm of its key or of its signature.
+     *
+     * This runs for apps that are configured with another algorithm. Those apps may not contain
+     * Bouncy Castle, so the certificate can't be parsed with it. This looks for the encoded object
+     * identifier instead. It only decides which error is reported: a certificate that names
+     * ML-DSA-87 can't pass RSA verification. Returns false for anything that can't be read, so
+     * that other certificates keep their existing error handling.
+     */
+    internal fun namesMLDSA87Algorithm(certificateString: String): Boolean {
+      val startIndex = certificateString.indexOf(PEM_CERTIFICATE_START_DELIMITER)
+      val endIndex = certificateString.indexOf(PEM_CERTIFICATE_END_DELIMITER)
+      if (startIndex == -1 || endIndex < startIndex) {
+        return false
+      }
+
+      val der = try {
+        Base64.decode(
+          certificateString.substring(startIndex + PEM_CERTIFICATE_START_DELIMITER.length, endIndex),
+          Base64.DEFAULT
+        )
+      } catch (e: IllegalArgumentException) {
+        return false
+      }
+
+      return (0..der.size - ML_DSA_87_OID_DER.size).any { offset ->
+        ML_DSA_87_OID_DER.indices.all { index -> der[offset + index] == ML_DSA_87_OID_DER[index] }
+      }
+    }
+
     fun separateCertificateChain(certificateChainInManifestResponse: String): List<String> {
       val startDelimiter = "-----BEGIN CERTIFICATE-----"
       val endDelimiter = "-----END CERTIFICATE-----"

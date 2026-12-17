@@ -83,6 +83,12 @@ def exUpdatesCopyEmbeddedAssets = getBoolStringFromPropOrEnv("EX_UPDATES_COPY_EM
 // the test run rather than passing unnoticed. (default false)
 def exUpdatesAssertInvalidState = getBoolStringFromPropOrEnv("EX_UPDATES_ASSERT_INVALID_STATE", false)
 
+// If true, Bouncy Castle is added to the app, so that it can verify updates signed with ML-DSA-87
+// (`alg` set to "ml-dsa-87" in the code signing metadata). Most Android versions have no ML-DSA
+// implementation of their own. Apps that don't use ML-DSA-87 code signing leave this off and
+// don't get Bouncy Castle. (default false)
+def exUpdatesMLDSA87CodeSigning = getBoolStringFromPropOrEnv("EX_UPDATES_ML_DSA_87_CODE_SIGNING", false)
+
 def useDevClient = findProject(":expo-dev-client") != null
 
 def reactNativeArchitectures() {
@@ -175,8 +181,14 @@ dependencies {
   implementation("com.squareup.okhttp3:okhttp:4.9.2")
   implementation("com.squareup.zstd:zstd-kmp-okio:0.4.0")
   implementation("org.brotli:dec:0.1.2")
-  // ML-DSA-87 code signing. Android has no ML-DSA implementation of its own.
-  implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+  // ML-DSA-87 code signing. The code compiles against Bouncy Castle in every app, but only apps
+  // that set EX_UPDATES_ML_DSA_87_CODE_SIGNING get it at runtime.
+  def bouncy_castle = "org.bouncycastle:bcprov-jdk18on:1.87"
+  if (boolish(exUpdatesMLDSA87CodeSigning)) {
+    implementation(bouncy_castle)
+  } else {
+    compileOnly(bouncy_castle)
+  }
 
   compileOnly 'com.facebook.fbjni:fbjni:0.3.0'
 
@@ -188,6 +200,7 @@ dependencies {
   testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2'
   testImplementation "com.squareup.okhttp3:mockwebserver:4.9.2"
   testImplementation 'org.robolectric:robolectric:4.18.1'
+  testImplementation(bouncy_castle)
 
   androidTestImplementation 'com.squareup.okio:okio:2.9.0'
   androidTestImplementation 'androidx.test:runner:1.7.0'
@@ -197,4 +210,5 @@ dependencies {
   androidTestImplementation "androidx.room:room-testing:$room_version"
   androidTestImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2'
   androidTestImplementation "org.jetbrains.kotlin:kotlin-test-junit:${kotlinVersion}"
+  androidTestImplementation(bouncy_castle)
 }
