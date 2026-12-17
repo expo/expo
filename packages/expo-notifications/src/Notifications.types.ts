@@ -478,6 +478,15 @@ export type NotificationContent = {
   categoryIdentifier: string | null;
   // @docsMissing
   sound: 'default' | 'defaultCritical' | 'custom' | 'defaultRingtone' | null;
+  /**
+   * The local image specified in [`NotificationContentInput`](#notificationcontentinput), or `null` if none was provided.
+   * This field does not include remote notification images.
+   *
+   * On Android: the URI that was passed in.
+   *
+   * On iOS: the file URL of the system's copy of the image. It's not repeated in `attachments`.
+   */
+  image: string | null;
 } & (NotificationContentIos | NotificationContentAndroid);
 
 /**
@@ -682,6 +691,17 @@ export type NotificationContentInput = {
    * @platform ios
    */
   attachments?: NotificationContentAttachmentIos[];
+  /**
+   * A local image file (a `file://` URI) to show with the notification.
+   *
+   * On Android: the large icon, downsampled to its size. It replaces the `largeIcon` from the config plugin.
+   * The file is read when the notification is presented, so it must still exist then.
+   *
+   * On iOS: an attachment, shown as a thumbnail and in full when the notification is expanded.
+   * The file is copied, so you can delete it once the notification is scheduled. It must be a JPEG, PNG or GIF
+   * with a matching file extension, of at most 10 MB.
+   */
+  image?: string;
   /*
    * The notification’s importance and required delivery timing.
    * Possible values:
@@ -707,6 +727,9 @@ export interface NotificationRequestInput {
  * An object which represents a single notification that has been triggered by some request ([`NotificationRequest`](#notificationrequest)) at some point in time.
  */
 export interface Notification {
+  /**
+   * The time of the notification, in milliseconds since the Unix epoch.
+   */
   date: number;
   request: NotificationRequest;
 }

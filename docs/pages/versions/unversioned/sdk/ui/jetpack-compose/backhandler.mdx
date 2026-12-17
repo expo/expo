@@ -1,0 +1,89 @@
+---
+title: BackHandler
+description: A Jetpack Compose component that handles system Back on Android.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+`BackHandler` wraps AndroidX's [`BackHandler`](https://developer.android.com/reference/kotlin/androidx/activity/compose/BackHandler.composable). It calls `onBack` when the user presses the system Back button or completes a Back gesture. It doesn't display any UI.
+
+## Installation
+
+<APIInstallSection />
+
+## Usage
+
+### Handle Back inside a bottom sheet
+
+[`ModalBottomSheet`](./bottomsheet) opens in a separate window, so React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler) listeners don't receive Back while the sheet is open. Place `BackHandler` inside the sheet to handle Back in that window. Unlike React Native's `BackHandler`, the Compose component uses `enabled` instead of a boolean return value to decide whether to handle Back.
+
+In this example, open the sheet and select **Notifications**. The first Back returns to **Settings** and disables the handler. The next Back dismisses the sheet.
+
+```tsx BackHandlerExample.tsx
+import {
+  BackHandler,
+  Button,
+  Column,
+  Host,
+  ModalBottomSheet,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { useState } from 'react';
+
+export default function BackHandlerExample() {
+  const [page, setPage] = useState<
+    'settings' | 'notifications' | null
+  >(null);
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <Button onClick={() => setPage('settings')}>
+        <Text>Open settings</Text>
+      </Button>
+      {page !== null && (
+        <ModalBottomSheet
+          skipPartiallyExpanded
+          onDismissRequest={() => setPage(null)}>
+          <BackHandler
+            enabled={page === 'notifications'}
+            onBack={() => setPage('settings')}
+          />
+          {page === 'settings' ? (
+            <Column>
+              <Text>Settings</Text>
+              <Button onClick={() => setPage('notifications')}>
+                <Text>Notifications</Text>
+              </Button>
+            </Column>
+          ) : (
+            <Text>Notification settings</Text>
+          )}
+        </ModalBottomSheet>
+      )}
+    </Host>
+  );
+}
+```
+
+If several handlers are enabled in the same window, Compose calls the one it composed last. Keep each handler mounted and change `enabled` to preserve that order.
+
+### Handle Back outside a bottom sheet
+
+`enabled` defaults to `true`. Set it to `false` whenever you don't need to intercept Back.
+
+On Android 16 (API level 36) and later, `ReactActivity` registers its Back callback in `onCreate` if your app targets API level 36 or later. An enabled `BackHandler` composed later in the same activity runs first. React Native's `BackHandler` listeners, including Expo Router's, don't receive that Back event.
+
+## API
+
+```tsx
+import { BackHandler } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/backhandler"
+  apiName="BackHandler"
+/>

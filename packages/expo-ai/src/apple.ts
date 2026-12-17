@@ -23,7 +23,6 @@ export type AppleSessionOptions<Schemas extends readonly ObjectSchema[] = readon
  * Creates an Apple Foundation Models session.
  * @platform ios 26.0+
  * @platform macos 26.0+
- * @experimental
  */
 export function createSessionAsync<const T extends readonly ObjectSchema[]>(
   options: AppleSessionOptions<T> = {}
@@ -37,6 +36,5 @@ export function createSessionAsync<const T extends readonly ObjectSchema[]>(
  * beforeTool, cancellation, and maximumToolCalls apply to these tools too.
  * @platform ios 26.0+
  * @platform macos 26.0+
- * @experimental
  */
 export const Tools = appleTools;

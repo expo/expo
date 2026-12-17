@@ -17,6 +17,13 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitUntil(condition: () => boolean, timeoutMs: number = 2000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!condition() && Date.now() < deadline) {
+    await delay(50);
+  }
+}
+
 export async function test({ describe, expect, it, ...t }: JasmineInterface) {
   const httpbin = await gateOnHostAsync(
     { describe, it, pending: t.pending },
@@ -268,7 +275,7 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
 
         try {
           file.writeSync('after');
-          await delay(300);
+          await waitUntil(() => events.some((event) => event.type === 'modified'));
 
           expect(events.some((event) => event.type === 'modified')).toBe(true);
         } finally {
@@ -285,7 +292,7 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
 
         try {
           file.delete();
-          await delay(300);
+          await waitUntil(() => events.some((event) => event.type === 'deleted'));
 
           expect(events.some((event) => event.type === 'deleted')).toBe(true);
         } finally {
@@ -323,7 +330,7 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
         try {
           const childFile = new File(directory, 'child.txt');
           childFile.create();
-          await delay(300);
+          await waitUntil(() => events.length > 0);
 
           expect(events.length).toBeGreaterThan(0);
 
@@ -1927,6 +1934,23 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
       t.afterAll(() => {
         t.jasmine.DEFAULT_TIMEOUT_INTERVAL = originalTimeout;
       });
+
+      // On iOS a background session used to terminate the app here, and a foreground session
+      // uploaded an empty body.
+      for (const sessionType of ['background', 'foreground'] as const) {
+        it(`rejects an upload of a missing file (${sessionType} session)`, async () => {
+          const file = new File(testDirectory, 'missing_upload.bin');
+          expect(file.exists).toBe(false);
+
+          let error: Error | null = null;
+          try {
+            await file.createUploadTask('https://httpbin.io/post', { sessionType }).uploadAsync();
+          } catch (e) {
+            error = e as Error;
+          }
+          expect(error?.message).toContain('File does not exist');
+        });
+      }
 
       httpbin.it('reports upload task progress as numbers', async () => {
         const file = new File(testDirectory, 'upload_progress.bin');

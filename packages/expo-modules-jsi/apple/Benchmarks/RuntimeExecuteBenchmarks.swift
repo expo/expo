@@ -171,7 +171,7 @@ private func withRunLoopThreadRuntime(_ body: (JavaScriptRuntime) async throws -
       JavaScriptRuntime(
         unsafePointer: runtimePointer,
         scheduler: jsThread.opaquePointer,
-        dispatch: unsafeBitCast(scheduleOnRunLoopThread, to: UnsafeRawPointer.self)
+        dispatchTask: unsafeBitCast(scheduleOnRunLoopThread, to: UnsafeRawPointer.self)
       )
     }
   }
@@ -256,9 +256,9 @@ private final class RunLoopThread: @unchecked Sendable {
     return Unmanaged.passUnretained(self).toOpaque()
   }
 
-  func schedule(_ block: @escaping @convention(block) () -> Void) {
+  func schedule(_ operation: @escaping () -> Void) {
     CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { [self] in
-      block()
+      operation()
       afterEachBlock?()
     }
     CFRunLoopWakeUp(runLoop)
@@ -278,15 +278,35 @@ private final class RunLoopThread: @unchecked Sendable {
   }
 }
 
-private let scheduleOnRunLoopThread:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { threadPointer, _, callback in
-    guard let threadPointer else {
-      return
-    }
-    Unmanaged<RunLoopThread>.fromOpaque(threadPointer).takeUnretainedValue().schedule(callback)
+/// A task that a runtime handed to a benchmark host. It releases the task when it is dropped, also when
+/// it never ran, as React Native's host does.
+private final class HostTask: @unchecked Sendable {
+  private let task: UnsafeMutableRawPointer
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+    self.task = task
+    self.performAction = performAction
   }
+
+  func run() {
+    performAction(task, 0)
+  }
+
+  deinit {
+    performAction(task, 2)
+  }
+}
+
+private let scheduleOnRunLoopThread: HostDispatchTask = { threadPointer, _, task, performAction in
+  let hostTask = HostTask(task, performAction)
+  guard let threadPointer else {
+    return
+  }
+  Unmanaged<RunLoopThread>.fromOpaque(threadPointer).takeUnretainedValue().schedule {
+    hostTask.run()
+  }
+}
 
 /// Runs `body` on a new high-priority thread, which has no run loop sources, and returns its result.
 private func onCallerThread<R: Sendable>(_ body: @escaping @Sendable () throws -> R) async throws -> R {

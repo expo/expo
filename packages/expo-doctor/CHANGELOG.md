@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.22.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Fix dependency checks failing with `EBADDEVENGINES` in projects whose `devEngines.packageManager` is not npm. ([#53443](https://github.com/expo/expo/pull/53443) by [@Sun-Wukhan](https://github.com/Sun-Wukhan))
+- Treat non-boolean `CI` values, like `CI=yes`, as false instead of failing. ([#53019](https://github.com/expo/expo/pull/53019) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Replace glob with Node glob for local native module discovery. ([#52786](https://github.com/expo/expo/pull/52786) by [@kitten](https://github.com/kitten))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Fix the CLI failing to start with `Cannot find module '@expo/env'`. ([#53326](https://github.com/expo/expo/pull/53326) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 1.21.5
 
 ### Patch Changes

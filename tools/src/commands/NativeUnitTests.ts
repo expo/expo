@@ -41,7 +41,7 @@ async function thisAction({
     await iosNativeUnitTests({ packages, affected, since, benchmarks });
   }
   if (runAndroid) {
-    await androidNativeUnitTests({ type, packages });
+    await androidNativeUnitTests({ type, packages, affected, since });
   }
 }
 
@@ -62,7 +62,7 @@ export default (program: any) => {
     )
     .option(
       '--affected',
-      '[optional] Only test packages affected by changes since `--since`, including their dependents. iOS only for now. Ignored when `--packages` is passed.',
+      '[optional] Only test packages affected by changes since `--since`, including their dependents. Ignored when `--packages` is passed.',
       false
     )
     .option(

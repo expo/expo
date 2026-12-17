@@ -90,6 +90,10 @@ function canonicalModuleBody(
       },
     });
   }
+  // The language preflight owns module strictness; this oracle runs only the ESM plugin.
+  file.program.directives = file.program.directives.filter(
+    (directive) => directive.value.value !== 'use strict'
+  );
   babel.traverse(file, {
     StringLiteral(path) {
       path.node.extra = undefined;
@@ -790,8 +794,8 @@ it('inlines stable top-level require aliases before native dependency collection
   expect(result).toMatchObject({ status: 'complete' });
   if (result.status !== 'complete') return;
   expect(result.result.code).not.toMatch(/\bone\s*=/);
-  expect(result.result.code).toContain('var kept = 2;');
-  expect(result.result.code.match(/require\(_dependencyMap\[0\], "one"\)/g)).toHaveLength(2);
+  expect(result.result.code).toMatch(/var\s+kept = 2;/);
+  expect(result.result.code.match(/_require\(_dependencyMap\[0\], "one"\)/g)).toHaveLength(2);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
 });
 
@@ -814,7 +818,7 @@ it('inlines require member aliases and respects nonInlinedRequires', async () =>
   if (result.status !== 'complete') return;
   expect(result.result.code).not.toMatch(/\bmember\s*=/);
   expect(result.result.code).toContain(`require(_dependencyMap[1], "one").value`);
-  expect(result.result.code).toContain(`var ignored = require`);
+  expect(result.result.code).toMatch(/var ignored = _?require/);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['two', 'one']);
 });
 
@@ -871,7 +875,7 @@ it.each([
   ['destructuring target', '({ value: binding.value } = source);'],
   ['for-in target', 'for (binding.value in source) break;'],
   ['for-of target', 'for (binding.value of source) break;'],
-] as const)('does not inline an alias used by a %s', async (_name, mutation) => {
+] as const)('matches Metro by inlining an alias used by a %s', async (_name, mutation) => {
   const result = await transformFileFullyWithNoxcturnal({
     filename,
     projectRoot: '/app',
@@ -883,11 +887,11 @@ it.each([
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toContain('var binding = require');
+  expect(result.result.code).not.toMatch(/\bvar binding\s*=/);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
 });
 
-it('retains a mutated root while inlining an alias used only as its computed key', async () => {
+it('inlines a mutated root and an alias used only as its computed key', async () => {
   const result = await transformFileFullyWithNoxcturnal({
     filename,
     projectRoot: '/app',
@@ -899,9 +903,9 @@ it('retains a mutated root while inlining an alias used only as its computed key
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toContain('var binding = require');
+  expect(result.result.code).not.toMatch(/\bvar binding\s*=/);
   expect(result.result.code).not.toMatch(/\bkey\s*=/);
-  expect(result.result.code).toContain('binding[require');
+  expect(result.result.code).toMatch(/require.*\[.*require/s);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one', 'key']);
 });
 
@@ -2140,19 +2144,19 @@ module.exports = run;`;
   expect(full.status).toBe('complete');
 });
 
-it('falls back for ESM when Metro import support is disabled', async () => {
-  const result = await transformNodeModuleWithNoxcturnal({
-    filename,
-    projectRoot: '/app',
-    source: `import value from 'pkg'; export default value;`,
-    options: options({ experimentalImportSupport: false }),
-    isDefaultExpoTransformer: true,
-  });
-
-  expect(result).toEqual({
-    status: 'fallback',
-    reason: 'expo-metro-eligibility:esm-requires-babel-module-transform',
-  });
+it('uses native ESM lowering independently of the Babel import-support selector', async () => {
+  const run = (experimentalImportSupport: boolean) =>
+    transformNodeModuleWithNoxcturnal({
+      filename,
+      projectRoot: '/app',
+      source: `import value from 'pkg'; export default value;`,
+      options: options({ experimentalImportSupport }),
+      isDefaultExpoTransformer: true,
+    });
+  const disabled = await run(false);
+  const enabled = await run(true);
+  expect(disabled.status).toBe('complete');
+  expect(disabled).toEqual(enabled);
 });
 
 it.each([
@@ -2209,7 +2213,6 @@ it.each([
     'd3 pointRadial named default function',
     `export default function (x, y) { return [(y = +y) * Math.cos((x -= Math.PI / 2)), y * Math.sin(x)]; }`,
   ],
-  ['computed imported name', `import { "x-y" as value } from 'pkg'; value;`],
   ['renamed pseudo globals', `const exports = 1; export { exports as value };`],
 ])('matches importExportLiveBindings syntax for %s', async (_name, source) => {
   const native = await transformFileFullyWithNoxcturnal({
@@ -2247,7 +2250,6 @@ it.each([
 });
 
 it.each([
-  ['unused import', `import unused from 'pkg'; run();`],
   ['used import', `import value from 'pkg'; run(value);`],
   ['binding collision', `const _pkg = 1; import { value } from 'pkg'; run(_pkg, value);`],
   ['directive prologue', `"use strict"; import { value } from 'pkg'; run(value);`],

@@ -107,3 +107,5 @@ The mangling runs as part of `pod install` via a small Ruby shim and a Node work
 ## Contributing
 
 Contributions are very welcome! Please refer to guidelines described in the [contributing guide](https://github.com/expo/expo#contributing).
+
+See [E2E tests](./e2e/README.md) for the CLI and config plugin fixtures.

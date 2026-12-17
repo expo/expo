@@ -1,11 +1,12 @@
 import { requireNativeModule } from 'expo';
+
 import AppMetrics, {
   recordSpan,
   setErrorHandlerEnabled,
+  setLongTaskThreshold,
   startSpan,
   withSpan,
-} from 'expo-app-metrics';
-
+} from './app-metrics';
 import { initRouterIntegration } from './integrations/expo-router/init';
 import { isRouterInstalled } from './integrations/expo-router/router';
 import {
@@ -22,6 +23,7 @@ import type {
   ObserveFeedback,
   ObserveIntegrationsConfig,
   ObserveModule,
+  ObserveReportErrorOptions,
 } from './types';
 
 /**
@@ -81,8 +83,9 @@ const Observe: ObserveModule = new Proxy(native, {
         // The handler is already installed at this point (it installs on import), so this only
         // toggles whether it records anything.
         setErrorHandlerEnabled(config.errorHandlingEnabled ?? true);
+        setLongTaskThreshold(config.longTaskThreshold);
 
-        // Recording is gated in expo-app-metrics (the producer side), so the setting travels
+        // Recording is gated in the app-metrics module (the producer side), so the setting travels
         // there rather than into the native `configure` payload. Applies to future captures
         // only; spans persisted earlier in the launch still dispatch.
         AppMetrics.setNetworkTracesConfig(networkTracesConfigFromOption(config.networkTraces));
@@ -137,7 +140,8 @@ const Observe: ObserveModule = new Proxy(native, {
     }
 
     if (prop === 'reportError') {
-      return (error: unknown) => reportCaughtError(error);
+      return (error: unknown, options?: ObserveReportErrorOptions) =>
+        reportCaughtError(error, 'reportedByUser', options);
     }
     if (prop === 'reportFeedback') {
       return (feedback: ObserveFeedback) => reportFeedback(feedback, target);

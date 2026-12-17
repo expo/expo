@@ -1,11 +1,11 @@
 import ExpoModulesCore
 import Foundation
 
-@ExpoModule("ExpoMediaSession", classes: [JSNowPlayingOwner.self])
+@ExpoModule("ExpoMediaSession", classes: [JSNowPlayingOwner.self, JSSessionUse.self])
 public final class MediaSessionModule: Module {
   private let forwarder = EventForwarder()
   private let listening = Mutex(Listening())
-  private let holds = Mutex<[String: SessionHold]>([:])
+  private let holds = Mutex<[String: any SessionHold]>([:])
 
   @Event
   var onInterruption: (InterruptionEvent) -> Void
@@ -43,6 +43,11 @@ public final class MediaSessionModule: Module {
   }
 
   @JS
+  func createSessionUse(_ client: String, _ requirements: SessionRequirementsRecord) -> JSSessionUse {
+    JSSessionUse(client: client, requirements: requirements.requirements, manager: MediaSessionManager.shared)
+  }
+
+  @JS
   func getNowPlayingOwner() -> JSNowPlayingOwner? {
     MediaSessionManager.shared.nowPlayingOwner as? JSNowPlayingOwner
   }
@@ -66,7 +71,7 @@ public final class MediaSessionModule: Module {
   }
 
   public override func didStopListening(event: String) {
-    let removed = listening.withLock { listening -> ObserverRegistration? in
+    let removed = listening.withLock { listening -> (any ObserverRegistration)? in
       listening.events.remove(event)
       guard listening.events.isEmpty else {
         return nil
@@ -95,7 +100,7 @@ public final class MediaSessionModule: Module {
 
 private struct Listening {
   var events: Set<String> = []
-  var registration: ObserverRegistration?
+  var registration: (any ObserverRegistration)?
 }
 
 private final class EventForwarder: MediaSessionObserver {

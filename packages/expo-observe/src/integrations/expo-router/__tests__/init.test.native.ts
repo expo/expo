@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import AppMetrics from 'expo-app-metrics';
-
+import AppMetrics from '../../../app-metrics';
 import { createNavigationBlockingTime } from '../../shared/navigation/blockingTime';
 import { initListeners, initRouterIntegration } from '../init';
 import type { RouterPerformanceMark, RouterPerformanceObserver } from '../router';
 import { createRouterIntegrationStorage, type RouterIntegrationStorage } from '../storage';
 
-jest.mock('expo-app-metrics', () => {
+jest.mock('../../../app-metrics', () => {
   const mainSession = {
     id: 'session-1',
     type: 'main',
@@ -26,6 +25,7 @@ jest.mock('../router', () => ({ optionalRouter: undefined, isRouterInstalled: fa
 jest.mock('../../shared/navigation/blockingTime', () => ({
   createNavigationBlockingTime: jest.fn(() => ({
     start: jest.fn(),
+    startUnlessFocused: jest.fn(),
     setMetric: jest.fn(),
     dispose: jest.fn(),
   })),
@@ -580,6 +580,15 @@ describe('navigation total blocking time', () => {
     dispatch(events, 'NAVIGATE', 1300);
 
     expect(lastBlockingTime().start.mock.calls).toEqual([[1000], [1300]]);
+  });
+
+  it('keeps the tbt window of a focused page when a navigator reconciles its route names', () => {
+    dispatch(events, 'PUSH', 1000);
+    focus(events, 'b', undefined, 1100);
+    dispatch(events, 'ROUTE_NAMES_CHANGED', 1200);
+
+    expect(lastBlockingTime().start.mock.calls).toEqual([[1000]]);
+    expect(lastBlockingTime().startUnlessFocused.mock.calls).toEqual([[1200]]);
   });
 
   it('links the tbt metric at the focus mark time', async () => {

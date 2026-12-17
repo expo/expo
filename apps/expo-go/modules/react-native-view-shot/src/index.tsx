@@ -1,11 +1,12 @@
-import React, { ReactNode, useRef, useCallback, useEffect, useMemo, forwardRef } from 'react';
+import React, { type ReactNode, useRef, useCallback, useEffect, useMemo, forwardRef } from 'react';
 import {
   View,
   Platform,
+  PixelRatio,
   findNodeHandle,
-  StyleProp,
-  ViewStyle,
-  LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
+  type LayoutChangeEvent,
 } from 'react-native';
 
 import RNViewShot from './RNViewShot';
@@ -19,18 +20,38 @@ const neverEndingPromise = new Promise(() => {});
 
 export interface CaptureOptions {
   /**
-   * (Android only) the file name of the file. Must be at least 3 characters long.
+   * (Android and iOS) the prefix of the file name when `result` is `"tmpfile"`. A unique suffix and the
+   * format extension are appended, so captures never overwrite each other. Must be at least 3 characters
+   * long. Characters other than letters, digits, `.`, `_` and `-` are replaced with `_` (with a warning),
+   * so the returned path is safe to use in a `file://` URL.
    */
   fileName?: string;
   /**
+   * (Windows only) a plain file name (no directories) to write when `result` is `"tmpfile"`, created
+   * in the app's `ApplicationData.Current.LocalFolder` (persistent: call releaseCapture when done).
+   * Used as-is (include the extension); an existing file with the same name is overwritten.
+   * Defaults to a random GUID name. Ignored on other platforms.
+   */
+  path?: string;
+  /**
    * the width and height of the final image (resized from the View bound. don't provide it if you want
    * the original pixel size).
+   *
+   * Unit by default: points/dp on iOS and Windows, pixels on Android and web. Set `sizeUnit` for the same
+   * result on every platform.
    */
   width?: number;
   /**
    * @see {CaptureOptions#width}
    */
   height?: number;
+  /**
+   * the unit of `width` / `height`, identical on every platform:
+   * - "dp": density-independent; the image is `round(value × PixelRatio.get())` pixels.
+   * - "px": the image is `round(value)` pixels.
+   * When omitted, each platform keeps its default unit (see `width`).
+   */
+  sizeUnit?: 'dp' | 'px';
   /**
    * either png, jpg, webp (Android), or raw (Android, ARGB pixel array). Defaults to png.
    * `webm` is accepted as a deprecated alias for `webp` (it has always produced WEBP-encoded
@@ -47,7 +68,8 @@ export interface CaptureOptions {
    * - base64: encode as base64 and returns the raw string. Use only with small images as this may result of
    *   lags (the string is sent over the bridge). N.B. This is not a data uri, use data-uri instead.
    * - data-uri: same as base64 but also includes the Data URI scheme header.
-   * - zip-base64: compress data with zip deflate algorithm and than convert to base64 and return as a raw string.
+   * - zip-base64 (Android only): compress data with zip deflate algorithm and than convert to base64 and return as a raw string.
+   *   On other platforms it falls back to tmpfile (with a console.warn).
    */
   result?: 'tmpfile' | 'base64' | 'data-uri' | 'zip-base64';
   /**
@@ -111,13 +133,13 @@ const acceptedResults = ['tmpfile', 'base64', 'data-uri'].concat(
   Platform.OS === 'android' ? ['zip-base64'] : []
 );
 
-const defaultOptions: CaptureOptions = {
+const defaultOptions = {
   format: 'png',
   quality: 1,
   result: 'tmpfile',
   snapshotContentContainer: false,
   handleGLSurfaceViewOnAndroid: false,
-};
+} satisfies CaptureOptions;
 
 // validate and coerce options
 function validateOptions(input?: CaptureOptions): {
@@ -178,7 +200,57 @@ function validateOptions(input?: CaptureOptions): {
       "option result '" + badResult + "' is not a valid result: " + acceptedResults.join(' | ')
     );
   }
+  if (typeof options.fileName === 'string') {
+    // The tmpfile path is commonly turned into a URL ("file://" + uri), so keep
+    // the prefix to characters that never need escaping: a "#", "?", "%" or
+    // space would otherwise truncate or corrupt that URL.
+    const safeFileName = options.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
+    if (safeFileName !== options.fileName) {
+      errors.push(
+        "option fileName '" +
+          options.fileName +
+          "' contains characters other than letters, digits, '.', '_' and '-'; using '" +
+          safeFileName +
+          "' instead"
+      );
+      options.fileName = safeFileName;
+    }
+  }
+  if ('sizeUnit' in options) {
+    const { sizeUnit } = options;
+    delete options.sizeUnit;
+    if (sizeUnit === 'dp' || sizeUnit === 'px') {
+      applySizeUnit(options, sizeUnit, errors);
+    } else if (sizeUnit !== undefined) {
+      errors.push("option sizeUnit '" + sizeUnit + "' is not a valid unit: dp | px");
+    }
+  }
   return { options, errors };
+}
+
+// Native width/height units: points (dp) on iOS and Windows, pixels on
+// Android and web. With `sizeUnit`, compute the target pixel count once in
+// JS (so rounding is identical everywhere), then express it in the native
+// unit: native multiplies points back by its scale, which round-trips
+// exactly (iOS scales are integers, Windows rounds the product).
+// Proposal: make "dp" the default in the next major version, so
+// width/height mean the same thing on every platform.
+const nativeUnitIsDp = Platform.OS === 'ios' || Platform.OS === 'windows';
+
+function applySizeUnit(options: CaptureOptions, unit: 'dp' | 'px', errors: string[]): void {
+  const ratio = PixelRatio.get();
+  for (const key of ['width', 'height'] as const) {
+    const value = options[key];
+    if (value === undefined) continue;
+    // Round to the nearest pixel rather than truncating (#291).
+    const px = Math.round(unit === 'dp' ? value * ratio : value);
+    if (px < 1) {
+      errors.push('option ' + key + " is below 1 pixel with sizeUnit '" + unit + "'");
+      delete options[key];
+      continue;
+    }
+    options[key] = nativeUnitIsDp ? px / ratio : px;
+  }
 }
 
 // `HostElement` is the minimal shape of an HTMLElement; web callers can pass
@@ -418,3 +490,6 @@ ViewShot.captureRef = captureRef;
 ViewShot.releaseCapture = releaseCapture;
 
 export default ViewShot;
+
+export { default as MaskView } from './MaskView';
+export type { MaskViewProps } from './MaskView';

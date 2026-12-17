@@ -1,5 +1,7 @@
 # E2E tests
 
+Write [Maestro flows](#authoring-e2e-tests) for screen interactions. For SDK API tests, [register a Test Suite module](../../test-suite/README.md#adding-tests). Edit [the automation list](./TestSuite-test.native.js) to select modules. The [runner](../scripts/lib/e2e-common.ts) overwrites `maestro-generated.yaml` on each full run.
+
 ### Prerequisites
 
 - Install [Maestro CLI](https://maestro.mobile.dev/docs/getting-started/installation)
@@ -19,9 +21,9 @@ avdmanager create avd --force -n pixel_7_pro --package 'system-images;android-36
 
 1. A good way to start is with Maestro Studio: https://maestro.mobile.dev/studio, a tool for creating maestro flows, but it's by no means necessary. This is a good [intro video](https://www.youtube.com/watch?v=E7qwFwo_nu0&list=TLGG53BUjw5zwMAwODA5MjAyNQ).
 
-2. Create a yaml file, or a folder with the yaml file in `apps/bare-expo/e2e`. This is where all tests live. Name your file with the `.android.yaml` / `.ios.yaml` suffix to have the CI run the test only on the given platform. Currently, **iOS can be a bit unstable in GH actions**, especially when view shots are involved.
+2. Add a `.yaml` file under `apps/bare-expo/e2e`, such as [expo-image/test.yaml](./expo-image/test.yaml). Use `.android.yaml` or `.ios.yaml` to limit the flow to one platform. Put reusable steps in [_nested-flows](./_nested-flows/) so the runner skips them as standalone tests.
 
-3. Take a screen component in NCL, adjust it for your e2e test needs. You can use `KeyValueBox` component to render keys and values you want to assert on, and use the "copy maestro assertions" button to get yaml that to paste into your test file. To take view shots (=png image of a rendered component), use the `E2EViewShotContainer` and pass the view you want to capture as child.
+3. Use a screen in [Native Component List](../../native-component-list/). Render values with `E2EKeyValueBox` and use "copy maestro assertions" to copy the YAML. For a view shot, wrap the component in `E2EViewShotContainer`.
 
 4. Start the image comparison server if you want to take and compare view shots. Use the `buildInspector` script in `apps/bare-expo/e2e/image-comparison/package.json`, and then either `start` or `dev` script if you want to just run, or make changes to the server, respectively.
 
@@ -31,7 +33,6 @@ avdmanager create avd --force -n pixel_7_pro --package 'system-images;android-36
 
 - Don't use too specific assertions. Example: don't assert that a video resolution is exactly 1920x1080 — player could choose a different resolution based on network conditions or hardware. When in doubt, maybe assert on a different parameter entirely or use conservative ranges.
 - Don't assert on long visible text. Example: when you're using `assertVisible` with a multiline string, that assertion will be hard to maintain. Also, smaller assertions are easier to find and fix when they fail.
-- use the `E2EViewShotContainer` and `E2EKeyValueBox` components to render pieces of UI and get maestro yaml assertions for what you place in them
 - Consider both platforms early on. It can save time later.
 - Limit interactivity. It's not great to say this, but every tapping of a button or scrolling takes time and reduces reliability. The best tests are the ones that deep link to a screen and then do a few assertions.
 - View shots "focus" on a specific view and can work cross-platform (view shots taken on different platforms can be normalized to allow their comparison even though they have different sizes). They are the main tool for visual verification, but they add to test time and may need to be updated when the UI, OS or device changes, so don't overuse them.
@@ -54,10 +55,10 @@ Or use the [`--device` parameter](https://docs.maestro.dev/advanced/specify-a-de
 You can also run tests in parallel on both iOS and Android emulators/simulators. For example, to run on two devices in parallel:
 
 ```bash
-maestro test expo-video/test.yaml --shard-all 2
+maestro test expo-video/playback-test.yaml --shard-all 2
 ```
 
-To run the tests the same way they'd run in CI, you can do `cd apps/bare-expo/scripts` and `./start-ios-e2e-test.ts --test` or `./start-android-e2e-test.ts --test` - but you shouldn't need this.
+To run all flows and the selected SDK modules, see [Run end-to-end tests](../README.md#run-end-to-end-tests).
 
 ### Comparing images
 

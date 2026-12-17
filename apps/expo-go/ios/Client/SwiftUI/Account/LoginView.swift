@@ -6,6 +6,7 @@ import SafariServices
 struct LoginView: View {
   @ObservedObject var loginViewModel: LoginViewModel
   let onLoginSuccess: (String) async -> Void
+  let onBrowserLogin: () async -> Void
   let onSSO: () async -> Void
   let onSignUp: () async -> Void
 
@@ -16,16 +17,23 @@ struct LoginView: View {
     case username, password
   }
 
+  /// Set to true to replace the expo.dev login with the in-app password form, for example if App Review rejects the website login.
+  static let showsPasswordForm = false
+
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      usernameField
-      passwordField
+      if Self.showsPasswordForm {
+        usernameField
+        passwordField
 
-      if let error = loginViewModel.errorMessage {
-        ErrorBanner(message: error)
+        if let error = loginViewModel.errorMessage {
+          ErrorBanner(message: error)
+        }
+
+        loginButton
+      } else {
+        browserLoginButton
       }
-
-      loginButton
 
       divider
 
@@ -33,7 +41,9 @@ struct LoginView: View {
       signUpButton
     }
     .onAppear {
-      focusedField = .username
+      if Self.showsPasswordForm {
+        focusedField = .username
+      }
     }
     .sheet(item: $safariURL) { url in
       SafariView(url: url)
@@ -142,6 +152,22 @@ struct LoginView: View {
     .background(!loginViewModel.canSubmitLogin || loginViewModel.isLoading ? Color.gray.opacity(0.3) : Color.black)
     .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
     .disabled(!loginViewModel.canSubmitLogin || loginViewModel.isLoading)
+  }
+
+  private var browserLoginButton: some View {
+    Button {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+      Task { await onBrowserLogin() }
+    } label: {
+      Text("Log in")
+        .font(.headline)
+        .fontWeight(.semibold)
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+    .background(Color.black)
+    .clipShape(RoundedRectangle(cornerRadius: BorderRadius.large))
   }
 
   private var divider: some View {

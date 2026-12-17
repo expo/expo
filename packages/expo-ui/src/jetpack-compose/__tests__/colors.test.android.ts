@@ -36,6 +36,15 @@ describe('getMaterialColors', () => {
     expect(mockGetMaterialColors).toHaveBeenCalledTimes(3);
   });
 
+  it('calls the native module again for a different contrast level', () => {
+    const { getMaterialColors } = loadColors();
+
+    getMaterialColors({ scheme: 'light', seedColor: '#5e6ad2' });
+    getMaterialColors({ scheme: 'light', seedColor: '#5e6ad2', contrastLevel: 1 });
+
+    expect(mockGetMaterialColors).toHaveBeenCalledTimes(2);
+  });
+
   it('calls the native module on every call when no seed color is given', () => {
     const { getMaterialColors } = loadColors();
 

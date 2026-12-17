@@ -15,8 +15,12 @@ import {
   getSwiftInlineModuleInfo,
   inlineModuleFileNameInformation,
 } from '../inlineModules/inlineModules';
-import { isTargetInInlineModulesTargets } from '../inlineModules/iosInlineModules';
+import {
+  getIosInlineModulesClassNames,
+  isTargetInInlineModulesTargets,
+} from '../inlineModules/iosInlineModules';
 import { stripSwiftCommentsAndStrings } from '../inlineModules/swiftSource';
+import * as moduleScanner from '../platforms/apple/moduleScanner';
 
 jest.mock('fs', () => require('memfs').fs);
 jest.mock('fs/promises', () => require('memfs').fs.promises);
@@ -653,6 +657,89 @@ describe('isTargetInInlineModulesTargets', () => {
         inlineModulesTargets,
       });
       expect(result).toBe(false);
+    });
+  });
+});
+
+describe('getIosInlineModulesClassNames', () => {
+  const scannedClass = (
+    name: string,
+    accessLevel: 'public' | 'internal' | 'private' = 'internal',
+    platforms = ['iOS', 'macOS']
+  ) => ({
+    name,
+    jsName: name,
+    accessLevel,
+    file: '/example-project/app/Inline.swift',
+    platforms,
+  });
+
+  beforeEach(() => {
+    vol.reset();
+    vol.fromJSON({
+      '/example-project/package.json': '{}',
+      '/example-project/app/DslModule.swift':
+        'internal import ExpoModulesCore\nclass DslModule: Module {\n  func definition() -> ModuleDefinition {}\n}',
+      '/example-project/app/Inline.swift': '@ExpoModule\nfinal class InlineModule: Module {}',
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('links the scanned classes of the watched directories with their own names', async () => {
+    const scanPackages = jest.fn(async () => ({
+      schemaVersion: 1,
+      modules: [
+        scannedClass('InlineModule'),
+        scannedClass('PrivateModule', 'private'),
+        scannedClass('MacModule', 'public', ['macOS']),
+      ],
+      sharedObjects: [scannedClass('Counter')],
+      views: [scannedClass('Badge', 'public')],
+      warnings: [],
+      stats: { filesScanned: 2, filesParsed: 1, durationMs: 1 },
+    }));
+    jest.spyOn(moduleScanner, 'loadModulesScanner').mockReturnValue({ scanPackages });
+
+    const result = await getIosInlineModulesClassNames({
+      watchedDirectories: ['app', 'missing'],
+      appRoot: '/example-project',
+      corePath: '/example-project/node_modules/expo-modules-core',
+      platform: 'ios',
+    });
+
+    expect(scanPackages).toHaveBeenCalledWith(['/example-project/app'], { timeout: 5000 });
+    expect(result).toEqual({
+      modules: [
+        { class: 'DslModule', name: null },
+        { class: 'InlineModule', name: null },
+      ],
+      expoModules: [{ class: 'InlineModule', name: null }],
+      expoSharedObjects: ['Counter'],
+      expoViews: ['Badge'],
+    });
+  });
+
+  it('falls back to the file names when the scanner is unavailable', async () => {
+    jest.spyOn(moduleScanner, 'loadModulesScanner').mockReturnValue(null);
+
+    const result = await getIosInlineModulesClassNames({
+      watchedDirectories: ['app'],
+      appRoot: '/example-project',
+      corePath: '/example-project/node_modules/expo-modules-core',
+      platform: 'ios',
+    });
+
+    expect(result).toEqual({
+      modules: [
+        { class: 'DslModule', name: null },
+        { class: 'Inline', name: null },
+      ],
+      expoModules: [{ class: 'Inline', name: null }],
+      expoSharedObjects: [],
+      expoViews: [],
     });
   });
 });

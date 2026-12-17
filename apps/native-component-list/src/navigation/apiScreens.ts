@@ -143,13 +143,17 @@ export const ScreensList: ScreenConfig[] = [
     name: 'AppleAuthentication',
     options: { title: 'Apple Authentication' },
   },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/AppMetricsScreen'));
-    },
-    name: 'AppMetrics',
-    options: { title: 'App Metrics' },
-  },
+  ...(isRunningInExpoGo()
+    ? []
+    : [
+        {
+          getComponent() {
+            return optionalRequire(() => require('../screens/AppMetricsScreen'));
+          },
+          name: 'AppMetrics',
+          options: { title: 'App Metrics' },
+        },
+      ]),
   {
     getComponent() {
       return optionalRequire(() => require('../screens/AppIntents/AppIntentsScreen'));
@@ -211,12 +215,16 @@ export const ScreensList: ScreenConfig[] = [
     },
     name: 'Battery',
   },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/inlineModules/InlineModulesScreen'));
-    },
-    name: 'InlineModules',
-  },
+  ...(isRunningInExpoGo()
+    ? []
+    : [
+        {
+          getComponent() {
+            return optionalRequire(() => require('../screens/inlineModules/InlineModulesScreen'));
+          },
+          name: 'InlineModules',
+        },
+      ]),
   {
     getComponent() {
       return optionalRequire(() => require('../screens/Blob/BlobScreen'));

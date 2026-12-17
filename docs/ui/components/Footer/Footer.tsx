@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { PrivacyChoicesButton } from '@expo/styleguide-cookie-consent';
 import { ArrowLeftIcon } from '@expo/styleguide-icons/outline/ArrowLeftIcon';
 import { ArrowRightIcon } from '@expo/styleguide-icons/outline/ArrowRightIcon';
@@ -55,7 +55,8 @@ export const Footer = ({
           )}
           data-nosnippet>
           {previousPage ? (
-            <LinkBase
+            <Link
+              unstyled
               href={previousPage.href}
               className={mergeClasses(
                 'flex w-full items-center gap-3 rounded-3xl border border-solid border-default px-4 py-3 transition',
@@ -69,12 +70,13 @@ export const Footer = ({
                 </FOOTNOTE>
                 <P weight="medium">{previousPage.sidebarTitle ?? previousPage.name}</P>
               </div>
-            </LinkBase>
+            </Link>
           ) : (
             <div className="w-full" />
           )}
           {nextPage ? (
-            <LinkBase
+            <Link
+              unstyled
               href={nextPage.href}
               className={mergeClasses(
                 'flex w-full items-center justify-between gap-3 rounded-3xl border border-solid border-default px-4 py-3 transition',
@@ -88,7 +90,7 @@ export const Footer = ({
                 <P weight="medium">{nextPage.sidebarTitle ?? nextPage.name}</P>
               </div>
               <ArrowRightIcon aria-hidden="true" className="shrink-0 text-icon-secondary" />
-            </LinkBase>
+            </Link>
           ) : (
             <div className="w-full" />
           )}

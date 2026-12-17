@@ -3,24 +3,36 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class DisclosureGroupViewProps: UIBaseViewProps {
-  @Field var label: String?
-  @Field var isExpanded: Bool = true
-  var onIsExpandedChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct DisclosureGroupViewProps {
+  var label: String?
+  var isExpanded: Bool = true
+  var onIsExpandedChange: (DisclosureGroupIsExpandedChange) -> Void
 }
 
-internal struct DisclosureGroupView: ExpoSwiftUI.View {
-  @ObservedObject var props: DisclosureGroupViewProps
+@Record
+struct DisclosureGroupIsExpandedChange {
+  var isExpanded: Bool = false
+}
+
+@ExpoView<DisclosureGroupViewProps>
+public struct DisclosureGroupView: View {
   @State private var isExpanded: Bool = false
 
-  var body: some View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
+  @ViewBuilder
+  private var content: some View {
 #if os(tvOS)
     Text("DisclosureGroupView is not supported on tvOS")
 #else
     disclosureGroup
       .onChange(of: isExpanded) { newValue in
         if newValue == props.isExpanded { return }
-        props.onIsExpandedChange(["isExpanded": newValue])
+        props.onIsExpandedChange(DisclosureGroupIsExpandedChange(isExpanded: newValue))
       }
       .onChange(of: props.isExpanded) { newValue in
         isExpanded = newValue
@@ -34,7 +46,7 @@ internal struct DisclosureGroupView: ExpoSwiftUI.View {
 #if !os(tvOS)
   @ViewBuilder
   private var disclosureGroup: some View {
-    if let labelContent = props.children?.slot("label") {
+    if let labelContent = children.slot("label") {
       DisclosureGroup(isExpanded: $isExpanded) {
         childrenWithoutLabel
       } label: {
@@ -42,17 +54,14 @@ internal struct DisclosureGroupView: ExpoSwiftUI.View {
       }
     } else {
       DisclosureGroup(props.label ?? "", isExpanded: $isExpanded) {
-        Children()
+        children
       }
     }
   }
 
   @ViewBuilder
   private var childrenWithoutLabel: some View {
-    ForEach(props.children?.withoutSlot("label") ?? [], id: \.id) { child in
-      let view: any View = child.childView
-      AnyView(view)
-    }
+    ForEach(children.withoutSlot("label")) { $0 }
   }
 #endif
 }

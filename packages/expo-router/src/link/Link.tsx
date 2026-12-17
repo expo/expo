@@ -48,6 +48,7 @@ export const Link = Object.assign(
   }
 );
 
+export default Link;
 export type LinkComponent = typeof Link;
 
 export type { LinkProps, WebAnchorProps };

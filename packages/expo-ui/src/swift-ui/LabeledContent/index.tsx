@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface LabeledContentProps extends CommonViewModifierProps {
   /**
@@ -12,10 +10,7 @@ export interface LabeledContentProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const LabeledContentNativeView: React.ComponentType<LabeledContentProps> = requireNativeView(
-  'ExpoUI',
-  'LabeledContentView'
-);
+const LabeledContentNativeView = requireExpoUIView<LabeledContentProps>('LabeledContentView');
 
 /**
  * LabeledContent component uses the native [LabeledContent](https://developer.apple.com/documentation/swiftui/labeledcontent) component.
@@ -24,16 +19,14 @@ const LabeledContentNativeView: React.ComponentType<LabeledContentProps> = requi
  * @platform tvos 16.0+
  */
 export function LabeledContent(props: LabeledContentProps) {
-  const { modifiers, label, children, ...restProps } = props;
+  const { label, children, ...restProps } = props;
 
   const isLabelString = typeof label === 'string';
 
   return (
     <LabeledContentNativeView
-      modifiers={modifiers}
       label={isLabelString ? label : undefined}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
+      {...withModifiers(restProps)}>
       {label && !isLabelString && <Slot name="label">{label}</Slot>}
       <Slot name="content">{children}</Slot>
     </LabeledContentNativeView>

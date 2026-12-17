@@ -7,7 +7,6 @@ import vm from 'node:vm';
 
 import * as graphAssets from '../../transform-worker/getAssets';
 import { createGranularChunkingStrategy } from '../chunking/createGranularChunkingStrategy';
-import * as workerScan from '../chunking/findUnsupportedWorkerAsyncDependency';
 import { microBundle, projectRoot } from '../fork/__tests__/mini-metro';
 import {
   createJSVirtualModule,
@@ -15,7 +14,6 @@ import {
   serializeTo,
 } from '../fork/__tests__/serializer-test-utils';
 import type { ExpoSerializerOptions } from '../fork/baseJSBundle';
-import * as chunkSerializer from '../serializeChunks';
 import { serializeServerBundleAsync } from '../serializeServerBundle';
 import { flattenSourceMap } from '../sourceMap';
 import type { SerialAsset, Serializer } from '../withExpoSerializers';
@@ -394,12 +392,12 @@ it.each(['node', 'react-server'])(
     const serializerOptions: ExpoSerializerOptions = {
       ...options,
       shouldAddToIgnoreList: (module) => module.path === entry,
-    };
-    serializerOptions.excludeSource = false;
-    serializerOptions.serializerOptions = {
-      ...serializerOptions.serializerOptions,
-      entryFilename: '_expo/server/hello world.js',
-      excludeSource: true,
+      excludeSource: false,
+      serializerOptions: {
+        ...(options as ExpoSerializerOptions).serializerOptions,
+        entryFilename: '_expo/server/hello world.js',
+        excludeSource: true,
+      },
     };
     const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
     const { artifacts } = (await serializer(entry, premodules, graph, serializerOptions)) as any;
@@ -413,9 +411,12 @@ it.each(['node', 'react-server'])(
     expect(map.ignoreList).toEqual([map.sources.indexOf('/index.js')]);
     expect(map.x_google_ignoreList).toEqual(map.ignoreList);
     expect(js.source).toContain('//# debugId=' + map.debugId);
-    serializerOptions.excludeSource = true;
-    serializerOptions.serializerOptions.excludeSource = false;
-    const included = (await serializer(entry, premodules, graph, serializerOptions)) as any;
+    const includedOptions: ExpoSerializerOptions = {
+      ...serializerOptions,
+      excludeSource: true,
+      serializerOptions: { ...serializerOptions.serializerOptions, excludeSource: false },
+    };
+    const included = (await serializer(entry, premodules, graph, includedOptions)) as any;
     expect(included.artifacts.find((a: SerialAsset) => a.type === 'map').source).toContain(
       'export const value = 42;'
     );
@@ -544,29 +545,33 @@ it.each(['node', 'react-server'])(
   }
 );
 
-it.each(['true', '1'])(
-  'honors excludeSource=%s in Metro inline-map requests',
-  async (excludeSource) => {
-    const [entry, premodules, graph, options] = await microBundle({
-      fs: { 'index.js': `export const value = 42;` },
-      options: { dev: true, sourceMaps: true },
-    });
-    const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
-    const requestOptions: ExpoSerializerOptions = {
-      ...options,
-      inlineSourceMap: true,
-      sourceUrl: 'http://localhost/index.bundle?excludeSource=' + excludeSource,
-      serializerOptions: undefined,
-    };
-    const code = await serializer(entry, premodules, graph, requestOptions);
-    expect(typeof code).toBe('string');
-    const encoded = (code as string).match(
-      /sourceMappingURL=data:application\/json[^,]*,([^\n]+)/
-    )![1]!;
-    const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
-    expect(JSON.stringify(map)).not.toContain('export const value = 42;');
-  }
-);
+it.each([
+  // As Metro's server passes a request's `excludeSource` query parameter
+  ['from the options', true, ''],
+  // As Metro before 0.88.1 leaves it out of the options
+  ['from the URL', undefined, '?excludeSource=true'],
+  ['from the URL as 1', undefined, '?excludeSource=1'],
+])('honors excludeSource %s in Metro inline-map requests', async (_, excludeSource, query) => {
+  const [entry, premodules, graph, options] = await microBundle({
+    fs: { 'index.js': `export const value = 42;` },
+    options: { dev: true, sourceMaps: true },
+  });
+  const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
+  const requestOptions: ExpoSerializerOptions = {
+    ...options,
+    excludeSource,
+    inlineSourceMap: true,
+    sourceUrl: 'http://localhost/index.bundle' + query,
+    serializerOptions: undefined,
+  };
+  const code = await serializer(entry, premodules, graph, requestOptions);
+  expect(typeof code).toBe('string');
+  const encoded = (code as string).match(
+    /sourceMappingURL=data:application\/json[^,]*,([^\n]+)/
+  )![1]!;
+  const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
+  expect(JSON.stringify(map)).not.toContain('export const value = 42;');
+});
 
 it.each([false, true])(
   'respects custom source URLs and source exclusion in single-bundle client maps (inline: %s)',
@@ -599,6 +604,22 @@ it.each([false, true])(
     expect(JSON.stringify(map)).not.toContain('export const value = 42;');
   }
 );
+
+it('adds graph references to object results of a fallback serializer', async () => {
+  const [entry, premodules, graph, options] = await microBundle({
+    fs: { 'index.js': `"use server"; export async function save() {}` },
+    options: { platform: 'web', dev: true, isReactServer: true },
+  });
+  const fallback = jest.fn(async () => ({ code: 'code', map: '' }));
+  const serializer = createSerializerFromSerialProcessors(
+    { projectRoot } as any,
+    [],
+    fallback as any
+  );
+  const result = (await serializer(entry, premodules, graph, options)) as any;
+  expect(result).toMatchObject({ code: 'code', map: '' });
+  expect(result.metadata.reactServerExportNames).toEqual({ 'file:///app/index.js': ['save'] });
+});
 
 it.each([false, true])('normalizes legacy server maps (inline: %s)', async (inlineSourceMap) => {
   const [entry, premodules, graph, options] = await microBundle({
@@ -752,6 +773,37 @@ it.each(['legacy', 'granular'] as const)(
   }
 );
 
+it('includes the async imports of a worker in the legacy chunk of the worker', async () => {
+  const artifacts: SerialAsset[] = await serializeSplitAsync(
+    {
+      'index.js': `import('./a'); import('./b'); require.unstable_resolveWorker('./worker');`,
+      'a.js': `import './shared';`,
+      'b.js': `import './shared';`,
+      'shared.js': `console.log('shared');`,
+      'worker.js': `import('./worker-target'); import('./a');`,
+      'worker-target.js': `console.log('worker target');`,
+    },
+    { chunkingStrategy: 'legacy' }
+  );
+
+  const worker = artifacts.find((asset) => asset.originFilename === 'worker.js')!;
+  expect(worker.metadata.modulePaths).toEqual([
+    '/app/worker.js',
+    '/app/worker-target.js',
+    '/app/expo-mock/async-require',
+    '/app/a.js',
+    '/app/shared.js',
+  ]);
+  // Without a chunk URL, the worker imports these modules from its own module registry.
+  expect(worker.metadata.paths).toEqual({ '/app/worker.js': {} });
+  // The application keeps its own chunk for `a.js`.
+  const application = artifacts.find((asset) => asset.originFilename === 'index.js')!;
+  const applicationChunkForA = artifacts.find((asset) => asset.originFilename === 'a.js')!;
+  expect(application.metadata.paths!['/app/index.js']!['/app/a.js']).toBe(
+    '/' + applicationChunkForA.filename
+  );
+});
+
 it.each([false, true])(
   'uses the normal content-derived debug ID for named entries (Hermes: %s)',
   async (hermes) => {
@@ -826,26 +878,70 @@ describe('Granular chunk emission', () => {
     ).toBe(true);
   });
 
-  it('uses legacy page chunks when a worker dynamically imports a module', async () => {
+  it.each([
+    ['async', 'import'],
+    ['maybeSync', 'require.unstable_importMaybeSync'],
+    ['prefetch', '__prefetchImport'],
+  ])(
+    'includes the %s imports of a worker in the chunk of the worker',
+    async (_type, importCall) => {
+      const artifacts: SerialAsset[] = await serializeSplitAsync(
+        {
+          ...publicGraph,
+          'index.js': `import('./a'); import('./b'); require.unstable_resolveWorker('./worker');`,
+          'worker.js': `${importCall}('./worker-target'); ${importCall}('./a');`,
+          'worker-target.js': `console.log('worker target');`,
+        },
+        { chunkingStrategy: 'granular' }
+      );
+
+      expect(artifacts[0]!.metadata.chunkingStrategy).toBe('granular');
+      const worker = artifacts.find((asset) => asset.originFilename === 'worker.js')!;
+      expect(worker.metadata.modulePaths).toEqual([
+        '/app/worker.js',
+        '/app/worker-target.js',
+        '/app/expo-mock/async-require',
+        '/app/a.js',
+        '/app/shared.js',
+      ]);
+      // Without a chunk URL, the worker imports these modules from its own module registry.
+      expect(worker.metadata.paths).toEqual({});
+      expect(
+        artifacts.filter((asset) => asset.metadata.modulePaths?.includes('/app/worker-target.js'))
+      ).toEqual([worker]);
+      // The application keeps its own chunks for `a.js`.
+      const applicationUrls = artifacts[0]!.metadata.paths!['/app/index.js']!['/app/a.js'];
+      expect(
+        (applicationUrls as string[]).map(
+          (url) => artifacts.find((asset) => '/' + asset.filename === url)!.metadata.modulePaths
+        )
+      ).toEqual(expect.arrayContaining([['/app/a.js'], ['/app/shared.js']]));
+    }
+  );
+
+  it('includes async imports in each worker when workers start each other', async () => {
     const artifacts: SerialAsset[] = await serializeSplitAsync(
       {
-        ...publicGraph,
-        'index.js': `import('./a'); import('./b'); require.unstable_resolveWorker('./worker');`,
-        'worker.js': `import('./worker-target');`,
-        'worker-target.js': `console.log('worker target');`,
+        'index.js': `require.unstable_resolveWorker('./one'); import('./route');`,
+        'route.js': `require.unstable_resolveWorker('./one');`,
+        'one.js': `require.unstable_resolveWorker('./two'); import('./lazy');`,
+        'two.js': `require.unstable_resolveWorker('./one'); import('./lazy');`,
+        'lazy.js': `console.log('lazy');`,
       },
       { chunkingStrategy: 'granular' }
     );
 
-    const commonChunk = artifacts.find((asset) => asset.filename.includes('__common'));
-    expect(commonChunk?.metadata.modulePaths).toContain('/app/shared.js');
-    expect(artifacts.some((asset) => asset.filename.includes('__shared-'))).toBe(false);
-    expect(artifacts.every((asset) => asset.metadata.chunkingStrategy === undefined)).toBe(true);
-    expect(
-      artifacts
-        .flatMap((asset) => Object.values(asset.metadata.paths ?? {}).flatMap(Object.values))
-        .every((value) => typeof value === 'string')
-    ).toBe(true);
+    expect(artifacts[0]!.metadata.chunkingStrategy).toBe('granular');
+    for (const name of ['one', 'two']) {
+      const workers = artifacts.filter((asset) => asset.originFilename === `${name}.js`);
+      expect(workers).toHaveLength(1);
+      expect(workers[0]!.metadata.modulePaths).toEqual([
+        `/app/${name}.js`,
+        '/app/expo-mock/async-require',
+        '/app/lazy.js',
+      ]);
+    }
+    expect(new Set(artifacts.map((asset) => asset.filename)).size).toBe(artifacts.length);
   });
 
   it('keeps DOM exports on the legacy pipeline even when requested', async () => {
@@ -1161,162 +1257,6 @@ describe('Granular chunk emission', () => {
         expect(asset.source).not.toContain('__expo_chunk_completion__');
       }
     }
-  });
-});
-
-describe('worker compatibility', () => {
-  let bundle: Awaited<ReturnType<typeof microBundle>>;
-  let chunkSerializerSpy: jest.SpyInstance;
-  beforeAll(async () => {
-    bundle = await microBundle({
-      fs: { 'index.js': `import('./route');`, 'route.js': 'export const value = 1;' },
-      options: {
-        platform: 'web',
-        dev: false,
-        output: 'static',
-        splitChunks: true,
-        chunkingStrategy: 'granular',
-      },
-    });
-  });
-  beforeEach(() => {
-    chunkSerializerSpy = jest.spyOn(chunkSerializer, 'graphToSerialAssetsAsync');
-  });
-  afterEach(() => {
-    chunkSerializerSpy.mockRestore();
-  });
-
-  async function serialize(graph = bundle[2], options: ExpoSerializerOptions = bundle[3]) {
-    const serializer = createSerializerFromSerialProcessors({ projectRoot }, [], null);
-    await serializer(bundle[0], bundle[1], graph, options);
-  }
-
-  async function createWorkerBundle(workerSource: string) {
-    return microBundle({
-      fs: {
-        'index.js': `import './shared'; require.unstable_resolveWorker('./worker');`,
-        'worker.js': workerSource,
-        'shared.js': `export const load = () => import('./target');`,
-        'target.js': `export const value = 1;`,
-        'nested.js': `import './shared';`,
-      },
-      options: {
-        platform: 'web',
-        dev: false,
-        output: 'static',
-        splitChunks: true,
-        chunkingStrategy: 'granular',
-      },
-    });
-  }
-
-  it.each(['async', 'maybeSync', 'prefetch'] as const)(
-    'falls back for a shared worker importer with a %s edge',
-    async (asyncType) => {
-      const [entry, , graph, options] = await createWorkerBundle(`import './shared';`);
-      const shared = graph.dependencies.get('/app/shared.js')!;
-      const [key, dependency] = [...shared.dependencies].find(
-        ([, dep]) => dep.data.data.asyncType === 'async'
-      )!;
-      shared.dependencies.set(key, {
-        ...dependency,
-        data: { ...dependency.data, data: { ...dependency.data.data, asyncType } },
-      });
-      expect(workerScan.findUnsupportedWorkerAsyncDependency(entry, graph)).toEqual({
-        workerEntry: '/app/worker.js',
-        importer: '/app/shared.js',
-        target: '/app/target.js',
-        asyncType,
-      });
-      await serialize(graph, options);
-
-      expect(chunkSerializerSpy).toHaveBeenCalledWith(
-        { projectRoot },
-        expect.objectContaining({ chunkingStrategy: 'legacy' }),
-        bundle[0],
-        bundle[1],
-        graph,
-        expect.anything()
-      );
-    }
-  );
-
-  it('finds async edges inside nested workers', async () => {
-    const [entry, , graph] = await createWorkerBundle(
-      `require.unstable_resolveWorker('./nested');`
-    );
-    expect(workerScan.findUnsupportedWorkerAsyncDependency(entry, graph)).toEqual({
-      workerEntry: '/app/nested.js',
-      importer: '/app/shared.js',
-      target: '/app/target.js',
-      asyncType: 'async',
-    });
-  });
-
-  it('ignores weak worker edges even when the fixture manufactures their target', async () => {
-    const [entry, , graph] = await createWorkerBundle(`require.resolveWeak('./shared');`);
-    expect(workerScan.findUnsupportedWorkerAsyncDependency(entry, graph)).toBeUndefined();
-  });
-
-  it('does not treat page-only async edges as worker edges', async () => {
-    const [, , graph, options] = await createWorkerBundle(`import './target';`);
-    await serialize(graph, options);
-
-    expect(chunkSerializerSpy).toHaveBeenCalledWith(
-      { projectRoot },
-      expect.objectContaining({ chunkingStrategy: 'granular' }),
-      bundle[0],
-      bundle[1],
-      graph,
-      expect.anything()
-    );
-  });
-
-  it('ignores unresolved worker edges', async () => {
-    const [entry, , graph] = await createWorkerBundle(`import('./target');`);
-    const worker = graph.dependencies.get('/app/worker.js')!;
-    for (const [key, dependency] of worker.dependencies) {
-      if (dependency.data.data.asyncType === 'async') {
-        worker.dependencies.set(key, { data: dependency.data });
-      }
-    }
-    expect(workerScan.findUnsupportedWorkerAsyncDependency(entry, graph)).toBeUndefined();
-  });
-
-  it('does not scan workers when splitting is disabled', async () => {
-    const [, , graph, original] = await createWorkerBundle(`import('./target');`);
-    const options = original as ExpoSerializerOptions;
-    const scan = jest.spyOn(workerScan, 'findUnsupportedWorkerAsyncDependency');
-    try {
-      await serialize(graph, {
-        ...options,
-        serializerOptions: { ...options.serializerOptions, splitChunks: false },
-      });
-
-      expect(chunkSerializerSpy).toHaveBeenCalledWith(
-        { projectRoot },
-        expect.objectContaining({ chunkingStrategy: 'legacy', splitChunks: false }),
-        bundle[0],
-        bundle[1],
-        graph,
-        expect.anything()
-      );
-      expect(scan).not.toHaveBeenCalled();
-    } finally {
-      scan.mockRestore();
-    }
-  });
-
-  it('terminates on synchronous worker cycles', async () => {
-    const [entry, , graph] = await microBundle({
-      fs: {
-        'index.js': `require.unstable_resolveWorker('./worker');`,
-        'worker.js': `import './other';`,
-        'other.js': `import './worker';`,
-      },
-      options: { platform: 'web', dev: false, splitChunks: true },
-    });
-    expect(workerScan.findUnsupportedWorkerAsyncDependency(entry, graph)).toBeUndefined();
   });
 });
 
@@ -2202,7 +2142,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2223,7 +2162,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2255,7 +2193,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2295,7 +2232,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2319,7 +2255,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2351,7 +2286,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2389,7 +2323,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2460,7 +2393,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2489,7 +2421,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2521,7 +2452,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2595,7 +2525,6 @@ describe('serializes', () => {
                 "/app/c.js": "/_expo/static/js/web/c-56e8e09d8263e0e34c2784569336ac37.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__common-39fcae1c62a6d2e698c18534fd82e6c6.js",
@@ -2624,7 +2553,6 @@ describe('serializes', () => {
               "/app/a.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2659,7 +2587,6 @@ describe('serializes', () => {
               "/app/b.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2693,7 +2620,6 @@ describe('serializes', () => {
               "/app/c.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2728,7 +2654,6 @@ describe('serializes', () => {
               "/app/e.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2773,7 +2698,6 @@ describe('serializes', () => {
             "loaderReferences": [],
             "modulePaths": [],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2795,7 +2719,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2805,7 +2728,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2819,7 +2741,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2836,7 +2757,6 @@ describe('serializes', () => {
       modulePaths: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -3070,6 +2990,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3132,6 +3053,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js', 'file:///app/second.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3163,7 +3085,6 @@ describe('serializes', () => {
         ],
         paths: {},
         expoDomComponentReferences: [],
-        reactClientReferences: [],
         reactServerReferences: ['file:///app/server-actions.js'],
         loaderReferences: [],
         requires: [],
@@ -3198,6 +3119,10 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
         reactServerReferences: [
           // This appears because we include a server action in the file.
           'file:///app/index.js',
@@ -3206,6 +3131,48 @@ describe('serializes', () => {
         ],
         loaderReferences: [],
         requires: [],
+      });
+    });
+    it(`returns the same references with a single development bundle in react-server mode`, async () => {
+      const result = await serializeTo({
+        fs: {
+          'index.js': `
+            import './server-actions.js';
+
+            async function funky() {
+              "use server";
+
+            }
+          `,
+          'server-actions.js': '"use server"; export async function foo() {}',
+        },
+        options: { platform: 'web', dev: true, isReactServer: true },
+      });
+
+      expect(result.metadata).toEqual({
+        expoDomComponentReferences: [],
+        reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
+        reactServerReferences: ['file:///app/index.js', 'file:///app/server-actions.js'],
+        loaderReferences: [],
+      });
+    });
+    it(`returns client-graph references with a single production bundle in client mode`, async () => {
+      const result = await serializeTo({
+        fs: {
+          'index.js': `import './server-actions.js';`,
+          'server-actions.js': '"use server"; export async function foo() {}',
+        },
+        options: { platform: 'web', dev: false },
+      });
+
+      expect(result.metadata).toEqual({
+        expoDomComponentReferences: [],
+        reactServerReferences: ['file:///app/server-actions.js'],
+        loaderReferences: [],
       });
     });
   });

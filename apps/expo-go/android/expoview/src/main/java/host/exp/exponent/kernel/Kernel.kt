@@ -10,24 +10,16 @@ import android.app.RemoteInput
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.nfc.NfcAdapter
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
-import androidx.core.os.bundleOf
 import com.facebook.proguard.annotations.DoNotStrip
-import com.facebook.react.ReactHost
-import com.facebook.react.ReactNativeHost
-import com.facebook.react.interfaces.fabric.ReactSurface
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
-import de.greenrobot.event.EventBus
+import expo.modules.core.utilities.EmulatorUtilities
 import expo.modules.devmenu.launch.ExpoLauncherUrl
 import expo.modules.devmenu.launch.applyDevMenuLaunchParams
-import expo.modules.jsonutils.require
-import expo.modules.manifests.core.ExpoUpdatesManifest
 import expo.modules.manifests.core.Manifest
 import expo.modules.notifications.service.NotificationsService.Companion.getNotificationResponseFromOpenIntent
 import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
@@ -46,11 +38,7 @@ import host.exp.exponent.experience.DevMenuSharedPreferencesAdapter
 import host.exp.exponent.experience.ErrorActivity
 import host.exp.exponent.experience.ExperienceActivity
 import host.exp.exponent.experience.HomeActivity
-import host.exp.exponent.experience.KernelData
-import host.exp.exponent.experience.KernelReactNativeHost
-import host.exp.exponent.factories.ReactHostFactory
 import host.exp.exponent.kernel.ExponentErrorMessage.Companion.developerErrorMessage
-import host.exp.exponent.kernel.ExponentUrls.toHttp
 import host.exp.exponent.kernel.KernelConstants.ExperienceOptions
 import host.exp.exponent.network.ExpoGoOkHttpClientFactory
 import host.exp.exponent.network.ExponentNetwork
@@ -65,9 +53,6 @@ import host.exp.exponent.storage.ExponentSharedPreferences
 import host.exp.exponent.utils.AsyncCondition
 import host.exp.exponent.utils.AsyncCondition.AsyncConditionListener
 import host.exp.expoview.BuildConfig
-import host.exp.expoview.ExpoViewBuildConfig
-import host.exp.expoview.Exponent
-import host.exp.expoview.Exponent.BundleListener
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -79,8 +64,6 @@ import javax.inject.Inject
 // TOOD: need to figure out when we should reload the kernel js. Do we do it every time you visit
 // the home screen? only when the app gets kicked out of memory?
 class Kernel : KernelInterface() {
-  class KernelStartedRunningEvent
-
   class ExperienceActivityTask(val manifestUrl: String) {
     var taskId = 0
     var experienceActivity: WeakReference<ExperienceActivity>? = null
@@ -89,10 +72,6 @@ class Kernel : KernelInterface() {
   }
 
   val kernelScope = CoroutineScope(Dispatchers.Main)
-  var reactNativeHost: ReactNativeHost? = null
-    private set
-  var reactHost: ReactHost? = null
-    private set
 
   // Contexts
   @Inject
@@ -120,9 +99,6 @@ class Kernel : KernelInterface() {
       }
     }
 
-  private val manifest
-    get() = exponentManifest.getKernelManifestAndAssetRequestHeaders().manifest
-
   private var optimisticActivity: ExperienceActivity? = null
 
   private var optimisticTaskId: Int? = null
@@ -131,221 +107,9 @@ class Kernel : KernelInterface() {
     return manifestUrlToExperienceActivityTask.values.find { it.taskId == taskId }
   }
 
-  // Misc
-  var isStarted = false
-    private set
-  private var hasError = false
-
   private fun updateKernelRNOkHttp() {
     OkHttpClientProvider.setOkHttpClientFactory(ExpoGoOkHttpClientFactory(exponentNetwork))
   }
-
-  private val kernelInitialURL: String?
-    get() {
-      val activity = activityContext ?: return null
-      val intent = activity.intent ?: return null
-      val action = intent.action
-      val uri = intent.data
-      return if ((
-        uri != null &&
-          ((Intent.ACTION_VIEW == action) || (NfcAdapter.ACTION_NDEF_DISCOVERED == action))
-        )
-      ) {
-        uri.toString()
-      } else {
-        null
-      }
-    }
-
-  // Don't call this until a loading screen is up, since it has to do some work on the main thread.
-  fun startJSKernel(activity: Activity?) {
-    activityContext = activity
-    SoLoader.init(context, OpenSourceMergedSoMapping)
-    synchronized(this) {
-      if (isStarted && !hasError) {
-        return
-      }
-      isStarted = true
-    }
-    hasError = false
-    if (!exponentSharedPreferences.shouldUseEmbeddedKernel()) {
-      try {
-        // Make sure we can get the manifest successfully. This can fail in dev mode
-        // if the kernel packager is not running.
-        manifest
-      } catch (e: Throwable) {
-        Exponent.instance
-          .runOnUiThread { // Hack to make this show up for a while. Can't use an Alert because LauncherActivity has a transparent theme. This should only be seen by internal developers.
-            var i = 0
-            while (i < 3) {
-              Toast.makeText(
-                activityContext,
-                "Kernel manifest invalid. Make sure `expo start` is running inside of exponent/home and rebuild the app.",
-                Toast.LENGTH_LONG
-              ).show()
-              i++
-            }
-          }
-        return
-      }
-    }
-
-    // On first run use the embedded kernel js but fire off a request for the new js in the background.
-    val bundleUrlToLoad =
-      bundleUrl + (
-        if (ExpoViewBuildConfig.DEBUG) {
-          ""
-        } else {
-          "?versionName=" + ExpoViewKernel.instance.versionName
-        }
-        )
-    if (exponentSharedPreferences.shouldUseEmbeddedKernel()) {
-      kernelBundleListener().onBundleLoaded(Constants.EMBEDDED_KERNEL_PATH)
-    } else {
-      var shouldNotUseKernelCache =
-        exponentSharedPreferences.getBoolean(ExponentSharedPreferences.ExponentSharedPreferencesKey.SHOULD_NOT_USE_KERNEL_CACHE)
-      if (!ExpoViewBuildConfig.DEBUG) {
-        val oldKernelRevisionId =
-          exponentSharedPreferences.getString(
-            ExponentSharedPreferences.ExponentSharedPreferencesKey.KERNEL_REVISION_ID,
-            ""
-          )
-        if (oldKernelRevisionId != kernelRevisionId) {
-          shouldNotUseKernelCache = true
-        }
-      }
-      Exponent.instance.loadJSBundle(
-        null,
-        bundleUrlToLoad,
-        bundleAssetRequestHeaders,
-        KernelConstants.KERNEL_BUNDLE_ID,
-        RNObject.UNVERSIONED,
-        kernelBundleListener(),
-        shouldNotUseKernelCache
-      )
-    }
-  }
-
-  private fun kernelBundleListener(): BundleListener {
-    return object : BundleListener {
-      override fun onBundleLoaded(localBundlePath: String) {
-        if (!exponentSharedPreferences.shouldUseEmbeddedKernel() && !ExpoViewBuildConfig.DEBUG) {
-          exponentSharedPreferences.setString(
-            ExponentSharedPreferences.ExponentSharedPreferencesKey.KERNEL_REVISION_ID,
-            kernelRevisionId
-          )
-        }
-        kernelScope.launch {
-          val nativeHost = KernelReactNativeHost(
-            applicationContext,
-            exponentManifest,
-            KernelData(
-              kernelInitialURL,
-              localBundlePath
-            )
-          )
-          if (!KernelConfig.FORCE_NO_KERNEL_DEBUG_MODE &&
-            manifest.isDevelopmentMode()
-          ) {
-            Exponent.enableDeveloperSupport(manifest.getMainModuleName(), nativeHost)
-          }
-
-          reactHost = ReactHostFactory.getDefaultReactHost(
-            context = applicationContext,
-            packageList = nativeHost.getPackages(),
-            jsMainModulePath = nativeHost.getJSMainModuleName(),
-            jsBundleFilePath = nativeHost.getJSBundleFile(),
-            useDevSupport = nativeHost.getUseDeveloperSupport(),
-            devServerBundleUrl = toHttp(manifest.getBundleURL())
-          )
-
-          reactNativeHost = nativeHost
-          reactHost?.onHostResume(activityContext, null)
-          isRunning = true
-
-          EventBus.getDefault().postSticky(KernelStartedRunningEvent())
-          EXL.d(TAG, "Kernel started running.")
-
-          // Reset this flag if we crashed
-          exponentSharedPreferences.setBoolean(
-            ExponentSharedPreferences.ExponentSharedPreferencesKey.SHOULD_NOT_USE_KERNEL_CACHE,
-            false
-          )
-        }
-      }
-
-      override fun onError(e: Exception) {
-        setHasError()
-        if (ExpoViewBuildConfig.DEBUG) {
-          handleError("Can't load kernel. Are you sure your packager is running and your phone is on the same wifi? " + e.message)
-        } else {
-          handleError("Expo requires an internet connection.")
-          EXL.d(TAG, "Expo requires an internet connection." + e.message)
-        }
-      }
-    }
-  }
-
-  private val bundleUrl: String?
-    get() {
-      return try {
-        manifest.getBundleURL()
-      } catch (e: JSONException) {
-        KernelProvider.instance.handleError(e)
-        null
-      }
-    }
-  private val bundleAssetRequestHeaders: JSONObject
-    get() {
-      return try {
-        val manifestAndAssetRequestHeaders =
-          exponentManifest.getKernelManifestAndAssetRequestHeaders()
-        val manifest = manifestAndAssetRequestHeaders.manifest
-        if (manifest is ExpoUpdatesManifest) {
-          val bundleKey = manifest.getLaunchAsset().getString("key")
-          val map: Map<String, JSONObject> =
-            manifestAndAssetRequestHeaders.assetRequestHeaders.let {
-              it.keys().asSequence().associateWith { key -> it.require(key) }
-            }
-          map[bundleKey] ?: JSONObject()
-        } else {
-          JSONObject()
-        }
-      } catch (e: JSONException) {
-        KernelProvider.instance.handleError(e)
-        JSONObject()
-      }
-    }
-  private val kernelRevisionId: String?
-    get() {
-      return try {
-        manifest.getRevisionId()
-      } catch (e: JSONException) {
-        KernelProvider.instance.handleError(e)
-        null
-      }
-    }
-  var isRunning: Boolean = false
-    get() = field && !hasError
-    private set
-
-  val surface: ReactSurface
-    get() {
-      val host = checkNotNull(reactHost) {
-        "Kernel React host must be created before requesting its surface"
-      }
-      val surface = host.createSurface(
-        context,
-        KernelConstants.HOME_MODULE_NAME,
-        kernelLaunchOptions
-      )
-      surface.start()
-      return surface
-    }
-
-  private val kernelLaunchOptions = bundleOf(
-    "exp" to Bundle()
-  )
 
   fun hasOptionsForManifestUrl(manifestUrl: String?): Boolean {
     return manifestUrlToOptions.containsKey(manifestUrl)
@@ -511,6 +275,25 @@ class Kernel : KernelInterface() {
 
   @Suppress("DEPRECATION")
   override fun openExperience(options: ExperienceOptions) {
+    // Emulator only: on a device, a link from another app could sign Expo Go in to the sender's
+    // account. An emulator has the same risk, because the check does not look at the sender. That
+    // is the accepted risk: a launch URL can already open any project. The check reads `Build`
+    // properties, so a device with a custom ROM can pass it, also in a release build.
+    val deviceLogin = LaunchUrlDeviceLoginRequest.parse(Uri.parse(options.manifestUri))
+      ?.takeIf { EmulatorUtilities.isRunningOnEmulator() }
+    if (deviceLogin == null) {
+      openResolvedExperience(options)
+      return
+    }
+    // The sign in comes first, so the project's requests already have the session.
+    kernelScope.launch {
+      signInFromLaunchUrl(applicationContext, deviceLogin)
+      openResolvedExperience(options)
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun openResolvedExperience(options: ExperienceOptions) {
     val launch = ExpoLauncherUrl(Uri.parse(options.manifestUri))
     launch.applyDevMenuLaunchParams(DevMenuSharedPreferencesAdapter(applicationContext, exponentSharedPreferences))
     // A target is normalized to `exp(s)://` like on iOS, so it shares its task with a scanned `exp://` URL.
@@ -919,11 +702,6 @@ class Kernel : KernelInterface() {
       ExceptionUtils.exceptionToErrorHeader(exception),
       ExceptionUtils.exceptionToCanRetry(exception)
     )
-  }
-
-  // TODO: probably need to call this from other places.
-  fun setHasError() {
-    hasError = true
   }
 
   companion object {

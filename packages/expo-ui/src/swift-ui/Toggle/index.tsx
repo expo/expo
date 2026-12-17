@@ -1,9 +1,8 @@
-import { requireNativeView } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ToggleProps extends CommonViewModifierProps {
   /**
@@ -34,24 +33,21 @@ type NativeToggleProps = Omit<ToggleProps, 'onIsOnChange'> & {
   onIsOnChange: (event: NativeSyntheticEvent<{ isOn: boolean }>) => void;
 };
 
-const ToggleNativeView: React.ComponentType<NativeToggleProps> = requireNativeView(
-  'ExpoUI',
-  'ToggleView'
-);
+const ToggleNativeView = requireExpoUIView<NativeToggleProps>('ToggleView');
 
 /**
  * A control that toggles between on and off states.
  */
 export function Toggle(props: ToggleProps) {
-  const { children, onIsOnChange, modifiers, ...restProps } = props;
+  const { children, onIsOnChange, ...restProps } = props;
 
-  const baseProps = {
-    ...restProps,
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    onIsOnChange: ({ nativeEvent: { isOn } }: NativeSyntheticEvent<{ isOn: boolean }>) =>
-      onIsOnChange?.(isOn),
-  };
-
-  return <ToggleNativeView {...baseProps}>{children}</ToggleNativeView>;
+  return (
+    <ToggleNativeView
+      {...withModifiers(restProps)}
+      onIsOnChange={({ nativeEvent: { isOn } }: NativeSyntheticEvent<{ isOn: boolean }>) =>
+        onIsOnChange?.(isOn)
+      }>
+      {children}
+    </ToggleNativeView>
+  );
 }

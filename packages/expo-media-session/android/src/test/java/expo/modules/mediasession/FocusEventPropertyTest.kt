@@ -97,7 +97,7 @@ private class Run(seed: Int) {
   private val random = Random(seed)
   private val scheduler = TestCoroutineScheduler()
   private val backend = FakeSessionBackend()
-  private val manager = MediaSessionManager(backend, StandardTestDispatcher(scheduler))
+  private val manager = DefaultMediaSessionManager(backend, StandardTestDispatcher(scheduler))
   val observer = TimedObserver(manager.coordinator)
   val steps = mutableListOf<String>()
   private val uses = mutableListOf<Pair<SessionUse, SessionRequirements>>()

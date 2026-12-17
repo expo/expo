@@ -9,9 +9,9 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
 } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { ScrollContainer, type ScrollContainerHandle } from '~/components/ScrollContainer';
 import { SidebarFooter } from '~/ui/components/Sidebar/SidebarFooter';
 import { SidebarHead } from '~/ui/components/Sidebar/SidebarHead';
@@ -57,11 +57,7 @@ export default function DocumentationNestedScrollLayout({
   const sidebarRef = useRef<ScrollContainerHandle | null>(null);
   const contentRef = useRef<ScrollContainerHandle | null>(null);
   const sidebarRightRef = useRef<ScrollContainerHandle | null>(null);
-  const [isMounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const isMounted = useIsHydrated();
 
   const getSidebarScrollTop = useCallback(() => sidebarRef.current?.getScrollTop() ?? 0, []);
   const getContentScrollTop = useCallback(() => contentRef.current?.getScrollTop() ?? 0, []);
@@ -135,7 +131,7 @@ export default function DocumentationNestedScrollLayout({
             <div
               className={mergeClasses(
                 'mx-auto max-w-screen-xl pb-[calc(var(--nested-scroll-layout-height)-100dvh)] transition-[padding,max-width,margin] duration-200 ease-out will-change-[padding,max-width,margin]',
-                isChatExpanded && 'max-lg:max-w-screen-xl max-lg:pr-0 max-lg:pl-0'
+                isChatExpanded && 'max-lg:max-w-screen-xl max-lg:px-0'
               )}>
               {children}
             </div>

@@ -96,13 +96,14 @@ public final class LocationModuleNext: Module {
       }
     }
 
-    Function("watchHeading") { (filter: Double?) throws -> HeadingWatchHandle in
+    Function("watchHeading") { (options: HeadingWatchOptions?) throws -> HeadingWatchHandle in
       guard CLLocationManager.headingAvailable() else {
         throw HeadingUnavailable()
       }
 
+      let options = options ?? HeadingWatchOptions()
       let source = HeadingUpdatesSource()
-      let watcher = try HeadingWatchHandle(filter: filter, source: source)
+      let watcher = try HeadingWatchHandle(filter: options.filter, trueHeading: options.trueHeading, source: source)
       watcher.start()
       return watcher
     }
@@ -118,6 +119,11 @@ public final class LocationModuleNext: Module {
 
       Function("withFilter") { (watcher: HeadingWatchHandle, degrees: Double) throws -> HeadingWatchHandle in
         try watcher.withFilter(degrees)
+        return watcher
+      }
+
+      Function("withTrueHeading") { (watcher: HeadingWatchHandle, enabled: Bool) -> HeadingWatchHandle in
+        watcher.withTrueHeading(enabled)
         return watcher
       }
 
@@ -156,6 +162,24 @@ public final class LocationModuleNext: Module {
       }
 
       AsyncFunction("hasStarted") { (handle: LocationUpdatesHandle) -> Bool in
+        try handle.hasStarted()
+      }
+    }
+
+    Class(GeofencingHandle.self) {
+      Constructor { (taskName: String) -> GeofencingHandle in
+        try GeofencingHandle(taskName: taskName, accessGuard: accessGuard)
+      }
+
+      AsyncFunction("start") { (handle: GeofencingHandle, regions: [GeofencingRegion]) in
+        try handle.start(regions: regions)
+      }
+
+      AsyncFunction("stop") { (handle: GeofencingHandle) in
+        try handle.stop()
+      }
+
+      AsyncFunction("hasStarted") { (handle: GeofencingHandle) -> Bool in
         try handle.hasStarted()
       }
     }

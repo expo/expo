@@ -47,8 +47,9 @@ export function setScheme(
     return androidManifest;
   }
 
-  // Keep duplicate detection scoped to singleTask activities when discovering launcher schemes.
-  const currentSchemes = getSchemesFromIntentFilters(getSchemeIntentFilters(androidManifest));
+  // Keep duplicate detection scoped to the singleTask activities that appendScheme updates.
+  // A callback on another activity may handle myapp://auth but leave myapp://products unhandled.
+  const currentSchemes = getSchemesFromManifest(androidManifest);
   for (const uri of currentSchemes) {
     const index = schemes.indexOf(uri);
     if (index > -1) schemes.splice(index, 1);

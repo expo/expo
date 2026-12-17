@@ -55,9 +55,9 @@ function DrawerViewBase({
   descriptors,
   defaultStatus,
   drawerContent = renderDrawerContentDefault,
-  detachInactiveScreens = Platform.OS === 'web' ||
-    Platform.OS === 'android' ||
-    Platform.OS === 'ios',
+  detachInactiveScreens = process.env.EXPO_OS === 'web' ||
+    process.env.EXPO_OS === 'android' ||
+    process.env.EXPO_OS === 'ios',
 }: Props) {
   const { direction } = useLocale();
 
@@ -72,7 +72,9 @@ function DrawerViewBase({
     keyboardDismissMode,
     overlayColor = 'rgba(0, 0, 0, 0.5)',
     swipeEdgeWidth,
-    swipeEnabled = Platform.OS !== 'web' && Platform.OS !== 'windows' && Platform.OS !== 'macos',
+    swipeEnabled = process.env.EXPO_OS !== 'web' &&
+      process.env.EXPO_OS !== 'windows' &&
+      process.env.EXPO_OS !== 'macos',
     swipeMinDistance,
     overlayAccessibilityLabel,
   } = descriptors[focusedRouteKey]!.options;
@@ -288,7 +290,7 @@ function DrawerViewBase({
           { backgroundColor: colors.card },
           drawerType === 'permanent' &&
             ((
-              Platform.OS === 'web'
+              process.env.EXPO_OS === 'web'
                 ? drawerPosition === 'right'
                 : (direction === 'rtl' && drawerPosition !== 'right') ||
                   (direction !== 'rtl' && drawerPosition === 'right')

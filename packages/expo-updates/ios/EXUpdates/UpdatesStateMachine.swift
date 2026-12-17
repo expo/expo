@@ -458,11 +458,11 @@ internal class UpdatesStateMachine {
       values["error"] = error
     }
     logger.warn(.systemStateMachineEventDropped, values: values)
-    #if EX_UPDATES_ASSERT_INVALID_STATE
-    preconditionFailure(
-      UpdatesLogger.fill(UpdatesLogMessage.systemStateMachineEventDropped.template, with: values)
-    )
-    #endif
+    if UpdatesUtils.shouldAssertInvalidState() {
+      preconditionFailure(
+        UpdatesLogger.fill(UpdatesLogMessage.systemStateMachineEventDropped.template, with: values)
+      )
+    }
   }
 
   /**

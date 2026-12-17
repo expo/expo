@@ -19,7 +19,7 @@ const revalidate = ({ client, store }: LoaderContextValue) => {
 };
 
 describe(readLoaderData, () => {
-  it('fetches once and reuses the settled value across reads', async () => {
+  it('fetches once and returns the same settled promise across reads', async () => {
     const ctx = createLoaderContext();
     const fetcher = jest.fn(async () => 'v1');
 
@@ -28,8 +28,9 @@ describe(readLoaderData, () => {
     await pending;
 
     for (let i = 0; i < 5; i++) {
-      expect(read(ctx, '/p', fetcher)).toBe('v1');
+      expect(read(ctx, '/p', fetcher)).toBe(pending);
     }
+    expect(pending).toMatchObject({ status: 'fulfilled', value: 'v1' });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -45,14 +46,15 @@ describe(readLoaderData, () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('writes the settled result before resolving the Suspense promise', async () => {
+  it('marks the stored promise as fulfilled before the promise resolves', async () => {
     const ctx = createLoaderContext();
     const fetcher = jest.fn(async () => 'v1');
-    const pending = read(ctx, '/p', fetcher) as Promise<string>;
+    const pending = read(ctx, '/p', fetcher);
 
     await pending.then((result) => {
       expect(result).toBe('v1');
-      expect(ctx.store.get('/p')).toEqual({ data: 'v1' });
+      expect(ctx.store.get('/p')).toBe(pending);
+      expect(ctx.store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'v1' });
     });
   });
 
@@ -87,7 +89,7 @@ describe(readLoaderData, () => {
     subscribeCommitted(ctx, '/sm');
     await tick();
 
-    expect(read(ctx, '/sm', fetcher)).toBe('v1');
+    expect(read(ctx, '/sm', fetcher)).toMatchObject({ status: 'fulfilled', value: 'v1' });
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
@@ -101,20 +103,20 @@ describe(readLoaderData, () => {
     ctx.store.set('/p', { data: 'fresh' });
     await tick();
 
-    expect(ctx.store.get('/p')).toEqual({ data: 'fresh' });
+    expect(ctx.store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'fresh' });
   });
 
-  it('throws a cached error once, then clears it so retry refetches', async () => {
+  it('returns a rejected promise once, then clears it so retry refetches', async () => {
     const ctx = createLoaderContext();
     const fetcher = jest
       .fn<Promise<string>, [string]>()
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce('recovered');
 
-    await expect(read(ctx, '/err', fetcher)).rejects.toThrow(
-      'Failed to load loader data for route: /err'
-    );
-    expect(() => read(ctx, '/err', fetcher)).toThrow('Failed to load loader data for route: /err');
+    const pending = read(ctx, '/err', fetcher);
+    await expect(pending).rejects.toThrow('Failed to load loader data for route: /err');
+    expect(read(ctx, '/err', fetcher)).toBe(pending);
+    expect(ctx.store.get('/err')?.status).toBe('rejected');
     expect(fetcher).toHaveBeenCalledTimes(1);
 
     await tick();
@@ -131,12 +133,13 @@ describe(readLoaderData, () => {
     const fetcher = jest.fn<Promise<string>, [string]>().mockRejectedValueOnce(new Error('boom'));
 
     await expect(read(ctx, '/err', fetcher)).rejects.toThrow();
-    expect(() => read(ctx, '/err', fetcher)).toThrow();
+    // This read of the rejected promise schedules its eviction.
+    read(ctx, '/err', fetcher);
 
     ctx.store.set('/err', { data: 'fresh' });
     await tick();
 
-    expect(ctx.store.get('/err')).toEqual({ data: 'fresh' });
+    expect(ctx.store.get('/err')).toMatchObject({ status: 'fulfilled', value: 'fresh' });
   });
 
   it('does not overwrite an entry replaced while its loader is in flight', async () => {
@@ -149,13 +152,13 @@ describe(readLoaderData, () => {
         new Promise<string>((resolve) => {
           resolveFetch = resolve;
         })
-    ) as Promise<string>;
+    );
 
     ctx.store.set('/p', { data: 'fresh' });
     resolveFetch('stale');
     await expect(pending).resolves.toBe('stale');
 
-    expect(ctx.store.get('/p')).toEqual({ data: 'fresh' });
+    expect(ctx.store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'fresh' });
   });
 
   it('does not resurrect a cleared entry when its pending result settles', async () => {
@@ -168,7 +171,7 @@ describe(readLoaderData, () => {
         new Promise<string>((resolve) => {
           resolveFetch = resolve;
         })
-    ) as Promise<string>;
+    );
 
     ctx.store.clear('/p');
     resolveFetch('orphaned');
@@ -211,7 +214,7 @@ describe(readLoaderData, () => {
             const signal = requestInit.signal as AbortSignal;
             signal.addEventListener('abort', () => reject(signal.reason));
           })
-      ) as Promise<string>;
+      );
       let settled = false;
       pending.then(
         () => {
@@ -256,7 +259,7 @@ describe(readLoaderData, () => {
         new Promise<string>((resolve) => {
           resolveNew = resolve;
         })
-    ) as Promise<string>;
+    );
 
     resolveOld('old');
     await tick();
@@ -264,7 +267,8 @@ describe(readLoaderData, () => {
 
     resolveNew('new');
     await expect(newPending).resolves.toBe('new');
-    expect(ctx.store.get('/p')).toEqual({ data: 'new' });
+    expect(ctx.store.get('/p')).toBe(newPending);
+    expect(ctx.store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'new' });
   });
 
   it('starts a fresh request after an abandoned pending entry is removed', async () => {
@@ -303,10 +307,10 @@ describe(readLoaderData, () => {
     });
 
     revalidate(ctx);
-    expect(read(ctx, '/p', fetcher)).toBe('v1');
+    expect(read(ctx, '/p', fetcher)).toMatchObject({ status: 'fulfilled', value: 'v1' });
 
     await tick();
-    expect(read(ctx, '/p', fetcher)).toBe('v2');
+    expect(read(ctx, '/p', fetcher)).toMatchObject({ status: 'fulfilled', value: 'v2' });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -330,7 +334,7 @@ describe(readLoaderData, () => {
     sibling(() => ctx.store.teardown('/p'));
     await tick();
 
-    expect(read(ctx, '/p', fetcher)).toBe('v2');
+    expect(read(ctx, '/p', fetcher)).toMatchObject({ status: 'fulfilled', value: 'v2' });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -382,6 +386,7 @@ describe(readLoaderData, () => {
 
     resolveSecond('post-edit');
     await expect(first).resolves.toBe('post-edit');
-    expect(ctx.store.get('/pending')).toEqual({ data: 'post-edit' });
+    expect(ctx.store.get('/pending')).toBe(first);
+    expect(ctx.store.get('/pending')).toMatchObject({ status: 'fulfilled', value: 'post-edit' });
   });
 });

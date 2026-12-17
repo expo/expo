@@ -4,7 +4,8 @@ import { useRouteNode } from '../Route';
 import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { useRouterActions } from '../global-state/useRouterActions';
-import { useGuardRedirect } from '../layouts/GuardContext';
+import { useResolvedGuard } from '../layouts/GuardContext';
+import { useBlockedReplacements } from '../layouts/blockedRoutes';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { NavigatorStateContext } from '../react-navigation/core/useNavigationState';
 import {
@@ -53,7 +54,8 @@ export function useVisibleTabsWithRedirect<
   const isFocused = useIsFocused();
   const routeNode = useRouteNode();
   const focusedRoute = routes.find((route) => route.key === focusedRouteKey);
-  const guardRedirect = useGuardRedirect(focusedRoute?.name ?? '');
+  const guard = useResolvedGuard({ routeName: focusedRoute?.name });
+  const blockedReplacements = useBlockedReplacements(routeNode?.contextKey);
 
   const visibleRoutes = useMemo(
     () =>
@@ -84,7 +86,17 @@ export function useVisibleTabsWithRedirect<
   useEffect(() => {
     // TODO(@ubax): Consider throwing in __DEV__ instead of warning.
     // TODO: Skip this during HMR while placeholder descriptors lack `routeSource`.
-    if (__DEV__ && visibleRoutes.length === 0 && guardRedirect === undefined) {
+    if (__DEV__ && visibleRoutes.length === 0 && guard === undefined) {
+      // The navigator already focused the fallback of the blocked routes.
+      const fallbackName = blockedReplacements?.size ? focusedRoute?.name : undefined;
+      if (fallbackName !== undefined) {
+        console.warn(
+          `No screen is visible in ${routeNode?.contextKey ?? 'the layout'}, so the navigator renders nothing. ` +
+            `\`Protected\` guards block screens of this layout, and the fallback route "${fallbackName}" has no visible screen. ` +
+            `Add a visible screen for "${fallbackName}", for example <Tabs.Screen name="${fallbackName}" />, or make a guard true.`
+        );
+        return;
+      }
       const undeclaredRoutes = routes
         .filter((route) => !isDeclaredInLayout(descriptors[route.key]))
         .map((route) => route.name)
@@ -97,23 +109,18 @@ export function useVisibleTabsWithRedirect<
       );
     }
     // Route names are diagnostic; only rerun when the warning's eligibility changes.
-  }, [guardRedirect, routeNode?.contextKey, visibleRoutes.length]);
+  }, [guard, routeNode?.contextKey, visibleRoutes.length]);
 
   useEffect(() => {
     // The focused route can be hidden or have no trigger at all — for example a path pointing at a
     // route without a tab, or a trigger hidden while focused. Redirect to the router's initial tab,
     // falling back to the first visible tab. `replace` keeps the unreachable route out of history.
     // TODO(@ubax): Show a formsheet for hidden tabs which are focused (Tabs + Stack in one).
-    if (
-      !isPreview &&
-      isFocused &&
-      visibleFocusedIndex < 0 &&
-      focusedFallbackRoute === undefined &&
-      (guardRedirect != null || redirectRoute !== undefined)
-    ) {
-      if (guardRedirect != null) {
-        router.replace(guardRedirect);
+    if (!isPreview && isFocused && visibleFocusedIndex < 0 && focusedFallbackRoute === undefined) {
+      if (guard?.type === 'redirect') {
+        router.replace(guard.href);
       } else if (redirectRoute) {
+        // TODO(@ubax): Investigate if this should use `dispatchSync` instead of `enqueue` (ENG-29147).
         enqueue({
           type: 'ACTION',
           payload: {
@@ -129,7 +136,7 @@ export function useVisibleTabsWithRedirect<
   }, [
     enqueue,
     focusedFallbackRoute,
-    guardRedirect,
+    guard,
     isFocused,
     isPreview,
     key,

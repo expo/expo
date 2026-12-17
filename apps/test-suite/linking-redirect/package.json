@@ -1,0 +1,7 @@
+{
+  "name": "test-suite-linking-redirect",
+  "private": true,
+  "scripts": {
+    "deploy": "eas deploy --export-dir public --prod"
+  }
+}

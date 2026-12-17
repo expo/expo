@@ -1,4 +1,6 @@
 class FileSystemFile {
+  validatePath() {}
+
   constructor() {
     console.warn('expo-file-system is not supported on web');
   }
@@ -13,6 +15,8 @@ class FileSystemFile {
 }
 
 class FileSystemDirectory {
+  validatePath() {}
+
   constructor() {
     console.warn('expo-file-system is not supported on web');
   }

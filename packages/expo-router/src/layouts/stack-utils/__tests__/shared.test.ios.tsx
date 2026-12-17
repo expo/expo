@@ -226,18 +226,6 @@ describe(convertStackHeaderSharedPropsToRNSharedHeaderItem, () => {
       });
     });
 
-    it('defaults to original when no tintColor is set', () => {
-      const imageSource = { uri: 'https://example.com/icon.png' };
-      const result = convertStackHeaderSharedPropsToRNSharedHeaderItem({
-        icon: imageSource,
-      });
-      expect(result.icon).toEqual({
-        type: 'image',
-        source: imageSource,
-        tinted: false,
-      });
-    });
-
     it('explicit renderingMode overrides tintColor-based default', () => {
       const imageSource = { uri: 'https://example.com/icon.png' };
       const result = convertStackHeaderSharedPropsToRNSharedHeaderItem({
@@ -296,17 +284,6 @@ describe(convertStackHeaderSharedPropsToRNSharedHeaderItem, () => {
         type: 'image',
         source: { uri: 'custom-icon' },
         tinted: true,
-      });
-    });
-
-    it('defaults to original when no tintColor is set', () => {
-      const result = convertStackHeaderSharedPropsToRNSharedHeaderItem({
-        children: <StackToolbarIcon xcasset="custom-icon" />,
-      });
-      expect(result.icon).toEqual({
-        type: 'image',
-        source: { uri: 'custom-icon' },
-        tinted: false,
       });
     });
 

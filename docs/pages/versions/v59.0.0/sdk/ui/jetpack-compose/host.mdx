@@ -1,0 +1,166 @@
+---
+title: Host
+description: A Jetpack Compose Host component for bridging React Native and Jetpack Compose.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+> **info** For cross-platform usage, see the universal [`Host`](../universal/host) — it renders the appropriate native component per platform.
+
+The `Host` component is the bridge between React Native and Jetpack Compose. Every Jetpack Compose component from `@expo/ui/jetpack-compose` must be wrapped in a `Host` to render correctly.
+
+## Installation
+
+<APIInstallSection />
+
+## Usage
+
+### Match contents
+
+Use the `matchContents` prop to make the `Host` size itself to fit the content. You can pass a boolean or an object to control vertical and horizontal sizing independently.
+
+<ComponentExample
+  title="MatchContents.tsx"
+  src="/static/images/expo-ui/examples/host-match-contents-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/host-match-contents-android-dark.webp"
+  alt="A filled button labeled Sized to content, sized to its label">
+
+```tsx
+import { Host, Button, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContents() {
+  return (
+    <Host matchContents>
+      <Button onClick={() => console.log('Pressed')}>
+        <Text>Sized to content</Text>
+      </Button>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+> **Note:** Do not use `matchContents` or `fitContents` on the same axis as a scrollable child (`LazyRow`, `LazyColumn`, `Carousel`, or anything using `Modifier.horizontalScroll`/`verticalScroll`). Scrollables require a finite max constraint on their scroll axis, and both props propagate an unbounded one.
+
+The following example crashes:
+
+```tsx MatchContentsCrash.tsx
+import { Host, LazyRow, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContentsCrash() {
+  return (
+    <Host matchContents>
+      <LazyRow horizontalArrangement={{ spacedBy: 8 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Text key={i}>Item {i}</Text>
+        ))}
+      </LazyRow>
+    </Host>
+  );
+}
+```
+
+Either drop `matchContents` on the scroll axis or give the `Host` a finite size on that axis via `style`:
+
+<ComponentExample
+  title="MatchContentsFix.tsx"
+  src="/static/images/expo-ui/examples/host-match-contents-fix-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/host-match-contents-fix-android-dark.webp"
+  alt="Five text items, Item 0 to Item 4, in a single horizontal row">
+
+```tsx
+import { Host, LazyRow, Text } from '@expo/ui/jetpack-compose';
+
+export default function MatchContentsFix() {
+  return (
+    <Host
+      matchContents={{ vertical: true }}
+      style={{ width: '100%' }}>
+      <LazyRow horizontalArrangement={{ spacedBy: 8 }}>
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Text key={i}>Item {i}</Text>
+        ))}
+      </LazyRow>
+    </Host>
+  );
+}
+```
+
+</ComponentExample>
+
+### Fit contents
+
+Use `fitContents` when the content must take its ideal size, but must not grow past its parent. For example, a button in a row next to other views. The `Host` takes the ideal size of its Jetpack Compose content, up to the free space in its parent. When the space is smaller, the content lays out in the smaller size, so a label wraps or truncates. When the space grows again, the `Host` grows back to the ideal size.
+
+Unlike `fitContents`, `matchContents` always gives the `Host` the ideal size of its content, so the content can run past a narrow parent.
+
+You can pass a boolean, or an object to fit each axis independently. On each fit axis, `fitContents` sets `flexShrink: 1` and a `maxWidth` or `maxHeight` of `'100%'` on the `Host`. A value in `style` takes precedence. On the same axis, `fitContents` takes precedence over `matchContents`. Set `fitContents` once, on mount.
+
+```tsx FitContentsExample.tsx
+import {
+  Button,
+  Host,
+  Text as ComposeText,
+} from '@expo/ui/jetpack-compose';
+import { Text, View } from 'react-native';
+
+export default function FitContentsExample() {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+      }}>
+      <Host fitContents>
+        <Button onClick={() => {}}>
+          <ComposeText>Save changes</ComposeText>
+        </Button>
+      </Host>
+      <Text>Last saved 2 minutes ago</Text>
+    </View>
+  );
+}
+```
+
+> **info** In a column, a `fitContents` host takes the size of its content and does not stretch to the width of its parent. For a full-width control, do not use `fitContents`. Set `style={{ width: '100%' }}` on the `Host`.
+
+### With style
+
+Apply standard React Native styles to the `Host` wrapper.
+
+```tsx HostWithStyle.tsx
+import { Host, Button, Text } from '@expo/ui/jetpack-compose';
+
+export default function HostWithStyle() {
+  return (
+    <Host
+      style={{
+        padding: 16,
+        backgroundColor: '#f0f0f0',
+        borderRadius: 8,
+      }}>
+      <Button onClick={() => console.log('Pressed')}>
+        <Text>Styled host</Text>
+      </Button>
+    </Host>
+  );
+}
+```
+
+## API
+
+```tsx
+import { Host } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/host"
+  apiName="Host"
+/>

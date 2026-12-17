@@ -178,8 +178,9 @@ export const ConfigPluginHierarchy: React.FC<ConfigPluginHierarchyProps> = ({
       <ReactFlow
         nodes={nodes}
         edges={edges}
+        forceColorMode="light"
         fitView
-        fitViewOptions={{ padding: 0.1 }}
+        fitViewOptions={{ padding: '4.55%' }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

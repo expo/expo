@@ -2,8 +2,9 @@ import { Asset } from 'expo-asset';
 import ExpoCheckbox from 'expo-checkbox';
 import { ExpoWebGLRenderingContext, GLView } from 'expo-gl';
 import React, { useEffect, useState } from 'react';
-import { Text, StyleSheet, View, TouchableHighlight } from 'react-native';
+import { Platform, Text, StyleSheet, View, TouchableHighlight } from 'react-native';
 import { runOnUI } from 'react-native-reanimated';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 async function onContextCreate(gl: ExpoWebGLRenderingContext) {
   const vert = gl.createShader(gl.VERTEX_SHADER)!;
@@ -124,7 +125,7 @@ function BusyWorkletThreadSelector() {
 export default function GLViewOnBusyThread() {
   const [show, setShow] = useState(true);
   return (
-    <View style={styles.flex}>
+    <SafeAreaView style={styles.flex} edges={Platform.OS === 'ios' ? ['bottom'] : []}>
       <Text style={styles.text}>
         This screen is expected to lag. It's faking work on JS and worklet threads. Toggle GLView
         few times to make sure it does no crash.
@@ -149,7 +150,7 @@ export default function GLViewOnBusyThread() {
         onPress={() => setShow(!show)}>
         <Text style={styles.buttonText}>TOGGLE</Text>
       </TouchableHighlight>
-    </View>
+    </SafeAreaView>
   );
 }
 

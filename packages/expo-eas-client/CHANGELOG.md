@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [iOS] Ship an `EASClientHeaders.xcframework` with the iOS prebuilds. A module built from its checked-in Package.swift can depend on the `EASClientHeaders` product to compile against `EASClient`. ([#54362](https://github.com/expo/expo/pull/54362) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53894](https://github.com/expo/expo/pull/53894) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] [Internal] Cache `clientID` and `deterministicUniformValue` with `@JS(.cached)` instead of `lazy var`. ([#53998](https://github.com/expo/expo/pull/53998) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Publish the precompiled XCFrameworks, including the headers XCFramework, in the npm package. An app installed from npm and built with Swift Package Manager links them when a module compiles against their headers. ([#55010](https://github.com/expo/expo/pull/55010) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.2
 
 ### Patch Changes

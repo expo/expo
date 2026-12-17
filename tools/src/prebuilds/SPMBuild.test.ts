@@ -65,6 +65,39 @@ describe('applyManifestPatches', () => {
     const manifest = 'dependencies: ["libaom"]';
     assert.equal(applyManifestPatches(manifest, { ...dep, manifestPatches: undefined }), manifest);
   });
+
+  describe('agrees with the SwiftPM plugin on the shared fixture', () => {
+    type FixtureCase = {
+      name: string;
+      manifestPatches: { find: string; replace: string }[];
+    } & ({ expected: string } | { error: true });
+
+    // The test runs from both src/ and build/, so find the repo root rather than count levels.
+    let repoRoot = __dirname;
+    while (!fs.existsSync(path.join(repoRoot, 'packages', 'expo'))) {
+      const parent = path.dirname(repoRoot);
+      assert.notEqual(parent, repoRoot, `No packages/expo above ${__dirname}`);
+      repoRoot = parent;
+    }
+    const fixtures = path.join(
+      repoRoot,
+      'packages/expo/scripts/spm/__tests__/fixtures/manifest-patches'
+    );
+    const input = fs.readFileSync(path.join(fixtures, 'input.Package.swift'), 'utf8');
+    const cases: FixtureCase[] = fs.readJsonSync(path.join(fixtures, 'cases.json'));
+
+    for (const fixtureCase of cases) {
+      it(fixtureCase.name, () => {
+        const patch = () =>
+          applyManifestPatches(input, { ...dep, manifestPatches: fixtureCase.manifestPatches });
+        if ('error' in fixtureCase) {
+          assert.throws(patch, /does not contain/);
+        } else {
+          assert.equal(patch(), fs.readFileSync(path.join(fixtures, fixtureCase.expected), 'utf8'));
+        }
+      });
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

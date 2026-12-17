@@ -6,6 +6,8 @@ import {
   font,
   scrollIndicators,
   scrollClipDisabled,
+  scrollTargetBehavior,
+  scrollTargetLayout,
   shadow,
 } from '@expo/ui/swift-ui/modifiers';
 
@@ -37,8 +39,10 @@ function VerticalExample() {
 function HorizontalExample() {
   return (
     <Host style={{ height: 120 }}>
-      <ScrollView axes="horizontal">
-        <HStack spacing={8}>
+      <ScrollView
+        axes="horizontal"
+        modifiers={[scrollTargetBehavior('viewAligned', { limitBehavior: 'alwaysByOne' })]}>
+        <HStack spacing={8} modifiers={[scrollTargetLayout()]}>
           {Array.from({ length: 20 }, (_, i) => (
             <RoundedRectangle
               key={i}

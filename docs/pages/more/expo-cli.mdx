@@ -35,8 +35,11 @@ Usage
 Commands
   start, export
   run:ios, run:android, prebuild
-  install, customize, config
+  install, customize, config, serve
   login, logout, whoami, register
+
+Agent Commands
+  command, command:ps, command:events
 
 Options
   --version, -v   Version number
@@ -236,6 +239,30 @@ curl 'http://localhost:8081/_expo/open?platform=android&runtime=unknown'
 curl -X POST http://localhost:8081/_expo/open?platform=ios
 ```
 
+## Inspect command sessions
+
+> **important** Command sessions are available in SDK 58 and later.
+
+Each Expo CLI command, such as `npx expo start`, records its events in a command session. To list running sessions, run the following in another terminal:
+
+<Terminal cmd={['$ npx expo command:ps --active']} />
+
+The table shows the process ID (PID), command, and project directory. Once a development server is ready, the table also shows its URL and port.
+
+To follow Metro events, replace `<pid>` with the PID of the development server. The `--tail` flag replays retained events and then prints new events until the process exits.
+
+<Terminal cmd={['$ npx expo command:events <pid> --filter metro --tail']} />
+
+Expo CLI keeps a limited history of command sessions in your system's temporary directory. To investigate a command after it exits, list recent sessions, including their IDs.
+
+<Terminal cmd={['$ npx expo command:ps --json']} />
+
+Find the entry for your project and command. Replace `<session-id>` with its `id` to replay events from the past five minutes. Omit `--since 5m` to replay all retained events for that session.
+
+<Terminal cmd={['$ npx expo command:events <session-id> --since 5m']} />
+
+`command:events` prints one JSON object per line with the event name (`_e`), timestamp (`_t`), and event-specific data. It excludes debug events. To see debug output in your terminal, set [`LOG_DEBUG`](#environment-variables) when you run the original command.
+
 ## Building
 
 A React Native app consists of two parts: a native runtime ([compiling](#compiling)), and static files like JavaScript bundles and assets ([exporting](#exporting)). Expo CLI provides commands for performing both tasks.
@@ -266,7 +293,7 @@ For example, if your project does not have an **ios** directory in the root of y
 **Cross-platform arguments**
 
 - `--no-build-cache`: Clear the native cache before building. On iOS, this is the **derived data** directory. Cache clearing is useful for profiling your build times.
-- `--no-install`: Skip installing dependencies. On iOS, this will also skip running `npx pod-install` if the `dependencies` field in the project's `package.json` has changed.
+- `--no-install`: Skip installing dependencies. On iOS, this also skips running `npx pod-install` if the `dependencies` field in the project's **package.json** has changed.
 - `--no-bundler`: Skip starting the dev server. Enabled automatically if the dev server is already serving the app from a different process.
 - `-d, --device [device]`: Device name or ID to build the app on. You can pass `--device` without arguments to select a device from a list of available options. This supports connected devices as well as virtual devices. Use `--device generic` to build without targeting a specific device (build-only workflow).
 - `-o, --output <path>`: Directory to copy the built app binary to after the build completes. Useful for CI/CD pipelines or when you want the binary in a predictable location.
@@ -275,7 +302,7 @@ For example, if your project does not have an **ios** directory in the root of y
 
 #### Compiling Android
 
-Android apps can have multiple different **variants** which are defined in the project's `build.gradle` file. Variants can be selected with the `--variant` flag:
+Android apps can have multiple **variants**, defined in the project's **build.gradle** file. Select a variant with the `--variant` flag:
 
 ##### `debug` variant
 
@@ -409,7 +436,7 @@ You can configure the prefix for static assets by setting the `experiments.baseU
 }
 ```
 
-This will export the website with all resources prefixed with `/my-root`. For example, an image at `assets/image.png` will be expected to be hosted at **/my-root/assets/image.png**. The actual file will be located in the same file system location as the entire directory is expected to be hosted at `/my-root` on the server.
+This exports the website with all resources prefixed with `/my-root`. For example, the website loads an image at **assets/image.png** from **/my-root/assets/image.png**. The file stays in the same file system location, because you host the entire directory at `/my-root` on the server.
 
 Expo Router has built-in support for `baseUrl`. When using the `Link` and `router` APIs, the `baseUrl` will be automatically prepended to the URL.
 
@@ -466,13 +493,33 @@ You can export the JavaScript and assets for your web app using webpack by runni
 - `--dev`: Bundle in 'development' mode without minifying code or stripping the `__DEV__` boolean.
 - `-c, --clear`: Clear the bundler cache before exporting.
 
-This command will be disabled if your project is configured to use `metro` for bundling web projects in the `app.json` via the `expo.web.bundler: 'metro'` field.
+This command is disabled when your [app config](/workflow/configuration/) sets `expo.web.bundler` to `'metro'`.
 
 ## Prebuild
 
 <Terminal cmd={['$ npx expo prebuild']} />
 
 Native source code must be generated before a native app can compile. Expo CLI provides a unique and powerful system called _prebuild_, that generates the native code for your project. To learn more, read the [Expo Prebuild docs](/workflow/continuous-native-generation/).
+
+### iOS dependency manager
+
+In SDK 59, new projects created with `create-expo-app` set `ios.useCocoaPods` to `false` so prebuild sets up the iOS project with Swift Package Manager. Existing projects without `ios.useCocoaPods` keep using CocoaPods. Swift Package Manager requires React Native 0.88 or later. If `ios.useCocoaPods` is `false` on an older React Native version, prebuild stops with an error. Upgrade React Native, or set `ios.useCocoaPods` to `true`.
+
+To enable Swift Package Manager in an existing project, set `ios.useCocoaPods` to `false` in your [app config](/workflow/configuration/):
+
+```json app.json
+{
+  "expo": {
+    "ios": {
+      "useCocoaPods": false
+    }
+  }
+}
+```
+
+Prebuild does not convert an iOS project that already has CocoaPods installed or Swift Package Manager set up. If CocoaPods is installed in the **ios** directory (**Podfile.lock** or **Pods** exists) and `ios.useCocoaPods` is `false`, prebuild stops with an error. When you change `ios.useCocoaPods` in a project that already has an **ios** directory, run `npx expo prebuild --clean` to regenerate the iOS project with the other dependency manager.
+
+After you add or remove a library with native code, a Swift Package Manager project needs an updated package list before Xcode builds it. `npx expo run:ios` syncs the package list before every build, unless you pass `--no-install`. If you build in Xcode instead, run `npx expo prebuild --platform ios` first. Otherwise, the next Xcode build can fail.
 
 ## Lint
 
@@ -513,9 +560,9 @@ Evaluate the app config (**app.json**, or **app.config.js**) by running:
 
 There are three different config types that are generated from the app config:
 
-- `public`: The manifest file to use with OTA updates. Think of this like an `index.html` file's `<head />` element but for native apps.
+- `public`: The manifest file to use with OTA updates. Think of this like an **index.html** file's `<head />` element but for native apps.
 - `prebuild`: The config that is used for [Expo Prebuild](/workflow/continuous-native-generation) including async modifiers. This is the only time the config is not serializable.
-- `introspect`: A subset of the `prebuild` config that only shows in-memory modifications like `Info.plist` or **AndroidManifest.xml** changes. Learn more about [introspection](/config-plugins/development-and-debugging/#introspection).
+- `introspect`: A subset of the `prebuild` config that only shows in-memory modifications like **Info.plist** or **AndroidManifest.xml** changes. Learn more about [introspection](/config-plugins/development-and-debugging/#introspection).
 
 ## Install
 
@@ -616,8 +663,9 @@ From here, you can choose to generate basic project files like:
 | `EXPO_NO_WEB_SETUP`                  | **boolean** | Prevents the CLI from forcing web dependencies (`react-dom`, `react-native-web`, `@expo/webpack-config`) to be installed before using web functionality.<br/>This is useful for cases where you wish to perform non-standard web development.                                                                                                                                                                                                                                                          |
 | `EXPO_OFFLINE`                       | **boolean** | Skip all network requests when applicable. This leads to faster development in areas with poor network connection.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `EXPO_NO_TYPESCRIPT_SETUP`           | **boolean** | Prevents the CLI from forcing TypeScript to be configured on `npx expo start`.<br/>For more information, see [TypeScript guide](/guides/typescript/).                                                                                                                                                                                                                                                                                                                                                  |
-| `DEBUG=expo:*`                       | **string**  | Enables debug logs for the CLI, you can configure this using the [`debug` convention](https://github.com/debug-js/debug#conventions).                                                                                                                                                                                                                                                                                                                                                                  |
-| `EXPO_DEBUG`                         | **boolean** | An alias for `DEBUG=expo:*`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `LOG_DEBUG`                          | **string**  | <div className="flex items-center pb-1.5"><StatusTag status="SDK 58+" /></div>Enables logging debug events to standard error (stderr) and specifies a filter, for example `LOG_DEBUG=metro:* npx expo start` prints Metro events.                                                                                                                                                                                                                                                                      |
+| `DEBUG=expo:*`                       | **string**  | Enables CLI debug output and sets `LOG_DEBUG=*` unless you already set `LOG_DEBUG`.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `EXPO_DEBUG`                         | **boolean** | Set to `1` for the same CLI debug output as `DEBUG=expo:*`.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `EXPO_PROFILE`                       | **boolean** | Enable profiling stats for the CLI, this does not profile your application.                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `EXPO_NO_CACHE`                      | **boolean** | Disable all global caching. By default, app config JSON schemas, Expo Go binaries for simulators and emulators, and project templates are cached in the global **.expo** directory on your machine.                                                                                                                                                                                                                                                                                                    |
 | `CI`                                 | **boolean** | When enabled, the CLI will disable interactive functionality, skip optional prompts, and fail on non-optional prompts.<br/>Example: `CI=1 npx expo install --check` will fail if any installed packages are outdated.                                                                                                                                                                                                                                                                                  |
@@ -633,7 +681,7 @@ From here, you can choose to generate basic project files like:
 | `EXPO_METRO_NO_MAIN_FIELD_OVERRIDE`  | **boolean** | Force Expo CLI to use the [`resolver.resolverMainFields`](https://metrobundler.dev/docs/configuration/#resolvermainfields) from the project's **metro.config.js** for all platforms. By default, Expo CLI will use `['browser', 'module', 'main']`, which is the default for webpack, for the web and the user-defined main fields for other platforms.                                                                                                                                                |
 | ~~`EXPO_NO_INSPECTOR_PROXY`~~        | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="deprecated" /></div>Disable the customized inspector proxy with improved support for the Chrome DevTools protocol.<br/>This includes support for the network inspector.                                                                                                                                                                                                                                                                   |
 | `EXPO_NO_CLIENT_ENV_VARS`            | **boolean** | Prevent inlining `EXPO_PUBLIC_` environment variables in client bundles.                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `EXPO_NO_DOTENV`                     | **boolean** | Prevent all `.env` file loading across Expo CLI.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `EXPO_NO_DOTENV`                     | **boolean** | Prevent all **.env** file loading across Expo CLI.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `EXPO_NO_METRO_LAZY`                 | **boolean** | Prevent adding the `lazy=true` query parameter to Metro URLs (`metro@0.76.3` and greater). This disables `import()` support.                                                                                                                                                                                                                                                                                                                                                                           |
 | `EXPO_USE_TYPED_ROUTES`              | **boolean** | Use `expo.experiments.typedRoutes` to enable statically typed routes in Expo Router.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ~~`EXPO_METRO_UNSTABLE_ERRORS`~~     | **boolean** | <div className="flex items-center pb-1.5"><StatusTag status="deprecated" /></div>Disable inverse dependency stack trace for Metro bundling errors. Enabled by default.                                                                                                                                                                                                                                                                                                                                 |

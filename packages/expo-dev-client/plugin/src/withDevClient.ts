@@ -1,6 +1,4 @@
-// @ts-expect-error missing types
 import withDevLauncher from 'expo-dev-launcher/app.plugin';
-// @ts-expect-error missing types
 import withDevMenu from 'expo-dev-menu/app.plugin';
 import type { ExpoConfig } from 'expo/config';
 import { createRunOncePlugin } from 'expo/config-plugins';

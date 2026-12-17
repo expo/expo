@@ -11,6 +11,8 @@ import type {
   NowPlayingOwnerChangeEvent,
   RemoteCommandKind,
   RouteChangeEvent,
+  SessionRequirements,
+  SessionUse,
 } from './MediaSession.types';
 
 type NativeOwnerRegistration = {
@@ -67,6 +69,46 @@ export function holdSession(key: string): void {
 }
 
 /**
+ * Creates a use of the shared audio session for one player. The use is idle until you call
+ * `start()`. Start it when the player plays, and end it when the user pauses or stops, or when
+ * playback ends. You can start the same use again after it ends.
+ *
+ * `start()` returns at once, and the module activates the session or requests audio focus in the
+ * background. If the activation fails, the use sends a `fail` event, the module ends it, and the
+ * `activationError` listener also receives the error.
+ *
+ * Native media libraries begin uses from Swift or Kotlin instead. See
+ * [For library authors](#for-library-authors). On web, the use never sends events.
+ *
+ * @param client A name for the use, such as `my-player`. Errors and logs report it.
+ * @param requirements What the use needs from the session.
+ * @return The idle use. Add its listeners once, and start and end it with the player.
+ *
+ * @example
+ * ```ts
+ * const use = createSessionUse('my-player', { continuesInBackground: true });
+ * use.addListener('pause', () => player.pause());
+ * use.addListener('resume', () => player.play());
+ *
+ * function play() {
+ *   use.start();
+ *   player.play();
+ * }
+ *
+ * function pause() {
+ *   use.end();
+ *   player.pause();
+ * }
+ * ```
+ */
+export function createSessionUse(
+  client: string,
+  requirements: SessionRequirements = {}
+): SessionUse {
+  return ExpoMediaSession.createSessionUse(client, requirements);
+}
+
+/**
  * Releases the hold that `holdSession` created with the same key. The module deactivates the
  * session 1 second after the last use or hold ends, except in `mixWithOthers` mode on iOS, where it
  * never deactivates the session automatically. An unknown key does nothing.
@@ -106,7 +148,7 @@ export function getNowPlayingOwner(): NowPlayingOwner | null {
  * A second offer for an owner that is already in the stack replaces its earlier offer. The earlier
  * claim does nothing after that.
  *
- * On Android and iOS, begin a session use first and keep audio playing, or the system does not show
+ * On Android and iOS, start a session use first and keep audio playing, or the system does not show
  * the controls. On iOS, the lock screen shows them only for a session that does not mix with others. Native media libraries offer Now Playing
  * from Swift or Kotlin. See [For library authors](#for-library-authors).
  *

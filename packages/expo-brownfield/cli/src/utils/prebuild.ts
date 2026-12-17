@@ -1,6 +1,7 @@
 import spawnAsync from '@expo/spawn-async';
 import chalk from 'chalk';
-import { getConfig, getPackageJson } from 'expo/config';
+import { type ExpoConfig, getConfig, getPackageJson } from 'expo/config';
+import { IOSConfig } from 'expo/config-plugins';
 import fs from 'node:fs';
 import path from 'node:path';
 import prompts from 'prompts';
@@ -13,7 +14,7 @@ export const validatePrebuild = async (
   platform: Platform,
   options: { dryRun?: boolean } = {}
 ): Promise<void> => {
-  validatePackageInstalled();
+  const config = validatePackageInstalled();
 
   if (!checkPrebuild(platform)) {
     console.info(`${chalk.yellow(`⚠ Prebuild for platform: ${platform} is missing`)}`);
@@ -47,9 +48,18 @@ export const validatePrebuild = async (
     }
   }
 
-  if (platform === 'ios' && !options.dryRun) {
-    await validateIosPodsInstalled();
+  // A dry run must work where the native setup cannot run, for example on Linux CI.
+  if (
+    platform !== 'ios' ||
+    options.dryRun ||
+    IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(process.cwd())
+  ) {
+    return;
   }
+  if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
+    CLIError.handle('ios-swiftpm-not-set-up');
+  }
+  await validateIosPodsInstalled();
 };
 
 const validateIosPodsInstalled = async (): Promise<void> => {
@@ -99,12 +109,11 @@ const checkIosWorkspace = (): boolean => {
   }
 };
 
-export const validatePackageInstalled = (): void => {
+export const validatePackageInstalled = (): ExpoConfig => {
   const PACKAGE_NAME = 'expo-brownfield';
   const packageJson = getPackageJson(process.cwd());
   if (!packageJson.dependencies?.[PACKAGE_NAME] && !packageJson.devDependencies?.[PACKAGE_NAME]) {
     CLIError.handle('package-not-installed');
-    return;
   }
   const { exp: config } = getConfig(process.cwd(), { skipSDKVersionRequirement: true });
   const isBrownfieldPluginConfigured = config.plugins?.some((plugin) =>
@@ -113,6 +122,7 @@ export const validatePackageInstalled = (): void => {
   if (!isBrownfieldPluginConfigured) {
     CLIError.handle('plugin-not-configured');
   }
+  return config;
 };
 
 const checkPrebuild = (platform: Platform): boolean => {

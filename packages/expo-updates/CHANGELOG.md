@@ -1,5 +1,69 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Every warning and error that `expo-updates` logs has a key. Some messages change to the template of their key. The reaper, manifest metadata reads and the code signing algorithm check log through the updates log instead of `android.util.Log`, and a code signing failure is logged once instead of twice. ([#52906](https://github.com/expo/expo/pull/52906) by [@douglowder](https://github.com/douglowder))
+- [iOS] Every warning and error that `expo-updates` logs has a key. Some messages change to the template of their key, and iOS now logs four failures that it did not log before: a code signing verification failure, a failed copy of the embedded update, a failed Wi-Fi check, and a launchable update with no launch asset. ([#52905](https://github.com/expo/expo/pull/52905) by [@douglowder](https://github.com/douglowder))
+- Log entries from `readLogEntriesAsync` can have a `key` and `values`. The key names the event and stays the same when the message text changes, and the values fill the message template, such as `cause` or `assetKey`. Update check, update download and remote load failures are the first entries with keys.
+
+  The messages of these failures change: an entry for a network failure starts with "Could not reach the update server", and an entry for a group of failed assets is "Failed to load {count} asset(s) ({assetKeys}): {cause}", without the text of the failed operation before it.
+
+  ([#52904](https://github.com/expo/expo/pull/52904) by [@douglowder](https://github.com/douglowder))
+
+- Add the `UpdatesLogMessageKey` type, which lists the keys of the warnings and errors that `expo-updates` logs. The native error codes move to `expo-updates-interface`. ([#52903](https://github.com/expo/expo/pull/52903) by [@douglowder](https://github.com/douglowder))
+
+### Patch Changes
+
+- [Android] Remove the unused `okhttp-urlconnection` and `kotlin-reflect` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Regenerate `app.manifest` when the embedded bundle changes, so changed assets load after a repeat release build. ([#53132](https://github.com/expo/expo/pull/53132) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Android] Create the embedded fingerprint and manifest on every build, so a repeat release build does not embed a stale runtime version after a native change. ([#53906](https://github.com/expo/expo/pull/53906) by [@sivefunc](https://github.com/sivefunc))
+- [Android] Fix a startup crash (`Compiling JS failed: Buffer is smaller than the size stated in the file header`) caused by a truncated update asset. Downloaded assets are now moved into place with an atomic rename after the hash is verified, instead of being stream-copied into the final path, and an asset file that already exists on disk is only reused when it matches the hash declared in the manifest. ([#51715](https://github.com/expo/expo/pull/51715) by [@AndreiCalazans](https://github.com/AndreiCalazans))
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Update `@expo/code-signing-certificates` (temporary prerelease at `0.1.0-canary.1`). ([#53932](https://github.com/expo/expo/pull/53932) by [@kitten](https://github.com/kitten))
+- Replace glob with Node glob and skip node_modules when discovering gitignore files. ([#52775](https://github.com/expo/expo/pull/52775) by [@kitten](https://github.com/kitten))
+- [Android] Fix an app that stays on a blank screen after a JS or native crash in a release build with the New Architecture, when a package such as `expo-updates` registers a React host handler. The React host now rethrows an exception that no handler takes, so the process ends and crash reporters record it. ([#53500](https://github.com/expo/expo/pull/53500) by [@douglowder](https://github.com/douglowder))
+- [iOS] Rewrite `EXStructuredHeaders` in Swift as `ExpoStructuredHeaders` with full RFC 8941 parsing and serialization support (replaces the `EXStructuredHeaders` pod/module and Objective-C `EXStructuredHeadersParser` API). In `expo-updates`, `ResponseHeaderData` now drops token values and `SignatureHeaderInfo` rejects token `sig` values, matching Android. ([#55022](https://github.com/expo/expo/pull/55022) by [@alanjhughes](https://github.com/alanjhughes))
+- Adopt the unified Swift and Kotlin `expo-structured-headers` API and remove the duplicated iOS structured-headers serializer (`StringDictionary`, `StringItem`, and `StringList`). ([#55024](https://github.com/expo/expo/pull/55024) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds expo-updates directly from it. Under SwiftPM, the build switches come from `ExpoUpdatesSettings`, the resources phase writes `EXUpdates.bundle` into the app, and `"expo.updates.createUpdatesResources": "false"` in `Podfile.properties.json` turns that phase off. CocoaPods reads the same key and falls back to the Podfile global `$expo_updates_create_updates_resources` when the key is absent. ([#54677](https://github.com/expo/expo/pull/54677) by [@chrfalch](https://github.com/chrfalch))
+- Fix `clearLogEntriesAsync` keeping a log entry written in the same millisecond as the call. ([#53063](https://github.com/expo/expo/pull/53063) by [@douglowder](https://github.com/douglowder))
+- Log one error for each kind of asset failure, grouped by error code and HTTP status, in place of one error for each failed asset. On Android, a failed asset no longer stops the other asset downloads, the same as on iOS. ([#52660](https://github.com/expo/expo/pull/52660) by [@douglowder](https://github.com/douglowder))
+- Log a failed update check or download as one error entry instead of several, and include the cause, such as the HTTP status, in the entry. A failed asset download logs a warning, and the caller logs the error. ([#52618](https://github.com/expo/expo/pull/52618) by [@douglowder](https://github.com/douglowder))
+- [iOS] Add a privacy manifest that declares the EAS client ID and the crash data sent with update requests. ([#53079](https://github.com/expo/expo/pull/53079) by [@douglowder](https://github.com/douglowder))
+- [iOS] Fix a crash in `RelaunchProcedure` when the relaunch fails with a `nil` error. ([#45174](https://github.com/expo/expo/pull/45174) by [@DoriAlagem](https://github.com/DoriAlagem))
+- Remove the BouncyCastle dependency on Android. ([#52379](https://github.com/expo/expo/pull/52379) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Report React instance exceptions as handled only during the error recovery window, so the React host can rethrow the ones after it. ([#53499](https://github.com/expo/expo/pull/53499) by [@douglowder](https://github.com/douglowder))
+- Log a failed update check, update download or asset download with the `UpdateServerUnreachable` code when the device cannot reach the server, for example when it is offline or the request times out. ([#52620](https://github.com/expo/expo/pull/52620) by [@douglowder](https://github.com/douglowder))
+- Fix gitignore discovery on older supported Node versions. ([#52960](https://github.com/expo/expo/pull/52960) by [@kitten](https://github.com/kitten))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+- Include the MIT `LICENSE` file in the published package. ([#53717](https://github.com/expo/expo/pull/53717) by [@huntie](https://github.com/huntie))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- [Android] Fix `checkForUpdateAsync()` and `fetchUpdateAsync()` queued behind `reloadAsync()` comparing with the update that was running before the reload, so a check reported the running update as available. ([#53055](https://github.com/expo/expo/pull/53055) by [@douglowder](https://github.com/douglowder))
+- [Android] Stop logging each embedded asset at launch. This shortens launch for apps with many bundled assets and stops the updates log file from growing by one entry per asset on each launch. ([#51736](https://github.com/expo/expo/pull/51736) by [@shubh73](https://github.com/shubh73))
+- [Android] Fix `setUpdateRequestHeadersOverride` throwing and disabling updates on the next launch when `disableAntiBrickingMeasures` is enabled and no update URL override is set. The embedded update URL is now used, as on iOS. ([#53104](https://github.com/expo/expo/pull/53104) by [@alanjhughes](https://github.com/alanjhughes))
+- Send download progress to JavaScript in 1% steps, so updates with many assets no longer use a large amount of memory while they download. ([#53250](https://github.com/expo/expo/pull/53250) by [@alanjhughes](https://github.com/alanjhughes))
+- [Internal] Compile the Gradle plugin with Kotlin 2.3.21. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Store asset content hashes as hex SHA-256 on every download path, and name the stored hash type correctly. ([#53107](https://github.com/expo/expo/pull/53107) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix stored server-defined headers, extra params, and manifest filters not being cleared when the update URL, request headers, or embedded update setting change. ([#53105](https://github.com/expo/expo/pull/53105) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix `downloadStartTime` and `downloadFinishTime` in the updates state event being sent in seconds instead of milliseconds. ([#53108](https://github.com/expo/expo/pull/53108) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Stop storing asset download response headers in the updates database. Nothing read them, and they could include cookies. ([#53106](https://github.com/expo/expo/pull/53106) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix a data race on the state events observer. A late teardown on reload no longer removes the new observer. ([#49561](https://github.com/expo/expo/pull/49561) by [@vonovak](https://github.com/vonovak))
+- Add `UpdatesLogEntryListenerRegistry`, which delivers `expo-updates` log entries at the warning level or higher to listeners in the same process as they are logged. ([#51883](https://github.com/expo/expo/pull/51883) by [@douglowder](https://github.com/douglowder))
+- Record log entry timestamps with millisecond precision on iOS, and log errors handled by error recovery with the `JSRuntimeError` code on Android. On iOS, emergency launch and initialization errors are now logged with the `InitializationError` code instead of `JSRuntimeError`. ([#51881](https://github.com/expo/expo/pull/51881) by [@douglowder](https://github.com/douglowder))
+- Fix `useUpdates()` missing a state change, such as a finished startup download, that arrives after the first render and before the hook adds its listener. ([#54271](https://github.com/expo/expo/pull/54271) by [@douglowder](https://github.com/douglowder))
+- Updated dependencies. ([#53040](https://github.com/expo/expo/pull/53040), [#54302](https://github.com/expo/expo/pull/54302), [#52688](https://github.com/expo/expo/pull/52688), [#54362](https://github.com/expo/expo/pull/54362), [#53894](https://github.com/expo/expo/pull/53894), [#53998](https://github.com/expo/expo/pull/53998), [#54509](https://github.com/expo/expo/pull/54509), [#54539](https://github.com/expo/expo/pull/54539), [#55023](https://github.com/expo/expo/pull/55023), [#55022](https://github.com/expo/expo/pull/55022), [#54366](https://github.com/expo/expo/pull/54366), [#52902](https://github.com/expo/expo/pull/52902), [#54328](https://github.com/expo/expo/pull/54328), [#54326](https://github.com/expo/expo/pull/54326), [#53717](https://github.com/expo/expo/pull/53717), [#52929](https://github.com/expo/expo/pull/52929), [#54627](https://github.com/expo/expo/pull/54627), [#55010](https://github.com/expo/expo/pull/55010), [#52934](https://github.com/expo/expo/pull/52934), [#55229](https://github.com/expo/expo/pull/55229), [#51883](https://github.com/expo/expo/pull/51883))
+  - expo-structured-headers@59.0.0
+  - expo-eas-client@59.0.0
+  - @expo/env@2.7.0
+  - expo-manifests@59.0.0
+  - expo-updates-interface@59.0.0
+  - @expo/plist@0.11.0
+
 ## 58.0.18
 
 ### Patch Changes

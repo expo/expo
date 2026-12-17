@@ -10,6 +10,11 @@ import { findGitHubUserFromEmail, guessRepoUrl } from './utils/github';
 
 export const ALL_PLATFORMS = ['apple', 'android', 'web'] as const;
 export type Platform = (typeof ALL_PLATFORMS)[number];
+export type NativePlatform = Exclude<Platform, 'web'>;
+
+export function isNativePlatform(platform: string): platform is NativePlatform {
+  return platform === 'apple' || platform === 'android';
+}
 
 export function getPlatformPrompt(preSelected: readonly string[] = ALL_PLATFORMS): PromptObject {
   return {

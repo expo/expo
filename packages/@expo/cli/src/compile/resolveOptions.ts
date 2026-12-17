@@ -1,6 +1,7 @@
+import fs from 'fs';
 import path from 'path';
 
-import { maybeRealpathSync } from '../utils/dir';
+import { ensureDirectory, maybeRealpathSync } from '../utils/dir';
 import { CommandError } from '../utils/errors';
 import type { EnvironmentMode } from '../utils/nodeEnv';
 import { resolveMode } from './resolveMode';
@@ -21,12 +22,14 @@ export type Options = {
   device?: string;
   'output-dir'?: string;
   'output-type'?: string;
+  'no-build-cache'?: boolean;
 };
 
 export type ResolvedOptions = {
   mode: EnvironmentMode;
   outputDir?: string;
   outputType: OutputType;
+  buildCache: boolean;
 };
 
 export function resolveOptions(platform: Platform, options: Options): ResolvedOptions {
@@ -50,7 +53,12 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
       `Building an ${outputType} is not supported yet. Pass --output-type ${installable} to build an ${installable}.`
     );
   }
-  return { mode, outputDir: options['output-dir'], outputType };
+  return {
+    mode,
+    outputDir: options['output-dir'],
+    outputType,
+    buildCache: !options['no-build-cache'],
+  };
 }
 
 export function resolveOutputDir(projectRoot: string, outputDir?: string): string | undefined {
@@ -58,7 +66,17 @@ export function resolveOutputDir(projectRoot: string, outputDir?: string): strin
     return undefined;
   }
   const resolvedOutputDir = path.resolve(projectRoot, outputDir);
-  return maybeRealpathSync(resolvedOutputDir) ?? resolvedOutputDir;
+  const realOutputDir = maybeRealpathSync(resolvedOutputDir) ?? resolvedOutputDir;
+  try {
+    ensureDirectory(realOutputDir);
+    fs.accessSync(realOutputDir, fs.constants.W_OK);
+  } catch (error: any) {
+    throw new CommandError(
+      'BAD_ARGS',
+      `Could not write to the output directory ${realOutputDir} (${error.code}).`
+    );
+  }
+  return realOutputDir;
 }
 
 function resolveOutputType({

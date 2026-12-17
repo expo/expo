@@ -1,9 +1,9 @@
 {
-  "platforms": [<%- project.platforms.map(p => JSON.stringify(p)).join(', ') %>]<% if (project.platforms.includes('apple')) { %>,
+  "platforms": [<%- project.platforms.map(p => JSON.stringify(p)).join(', ') %>]<% if (project.platforms.includes('apple') && project.modulesApi?.apple !== 'v2') { %>,
   "apple": {
     "modules": ["<%- project.moduleName %>"]
   }<% } -%>
-<% if (project.platforms.includes('android')) { %>,
+<% if (project.platforms.includes('android') && project.modulesApi?.android !== 'v2') { %>,
   "android": {
     "modules": ["<%- project.package %>.<%- project.moduleName %>"]
   }<% } %>

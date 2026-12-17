@@ -4,7 +4,7 @@ enum SortOrder: String, Enumerable {
   case givenName = "givenName"
   case familyName = "familyName"
   case none = "none"
-  case userDefault = "useDefault"
+  case userDefault = "userDefault"
 }
 
 struct ContactQueryOptions: Record {

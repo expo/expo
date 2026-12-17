@@ -229,7 +229,6 @@ function groupScannedClasses(
   packageRoots: Record<string, string>,
   platform: SupportedPlatform
 ): Record<string, PackageClass[]> {
-  const targetPlatformName = SCANNER_PLATFORM_NAMES[platform];
   const rootEntries = Object.entries(packageRoots).sort(
     ([, rootA], [, rootB]) => rootB.length - rootA.length
   );
@@ -242,12 +241,7 @@ function groupScannedClasses(
     if (typeof scannedClass.file !== 'string' || typeof scannedClass.name !== 'string') {
       continue;
     }
-    // An empty list is a condition the scanner couldn't evaluate (it already warned), so skip it
-    // for the umbrella platform too.
-    if (
-      !scannedClass.platforms?.length ||
-      (targetPlatformName && !scannedClass.platforms.includes(targetPlatformName))
-    ) {
+    if (!compilesForPlatform(scannedClass, platform)) {
       continue;
     }
     if (scannedClass.accessLevel !== 'public' && scannedClass.accessLevel !== 'open') {
@@ -278,4 +272,55 @@ function groupScannedClasses(
     (grouped[packageName] ??= []).push({ name: scannedClass.name, file: scannedClass.file });
   }
   return grouped;
+}
+
+/**
+ * Whether the scanned class compiles for the platform. An empty list is a condition the scanner
+ * couldn't evaluate (it already warned), so the class is left out for the umbrella platform too.
+ */
+function compilesForPlatform(scannedClass: ScannedClass, platform: SupportedPlatform): boolean {
+  const targetPlatformName = SCANNER_PLATFORM_NAMES[platform];
+  return (
+    !!scannedClass.platforms?.length &&
+    (!targetPlatformName || scannedClass.platforms.includes(targetPlatformName))
+  );
+}
+
+/** The names of the scanned classes of each kind. */
+export interface ScannedClassNames {
+  /** The `@ExpoModule` classes. */
+  modules: string[];
+  /** The `@SharedObject` classes. */
+  sharedObjects: string[];
+  /** The `@ExpoView` classes. */
+  views: string[];
+}
+
+/**
+ * Picks the inline classes from the scan: the ones that compile for the platform, each name once,
+ * sorted by code unit. Inline modules compile in the app target, the Swift module of the modules
+ * provider, so it can reference `internal` and `package` classes too. A `private` or `fileprivate`
+ * class is an opt-out.
+ */
+export function pickInlineClassNames(
+  output: ScanPackagesOutput,
+  platform: SupportedPlatform
+): ScannedClassNames {
+  const pick = (classes: ScannedClass[] = []) => {
+    const names = classes
+      .filter(
+        (scannedClass) =>
+          typeof scannedClass.name === 'string' &&
+          scannedClass.accessLevel !== 'private' &&
+          scannedClass.accessLevel !== 'fileprivate' &&
+          compilesForPlatform(scannedClass, platform)
+      )
+      .map((scannedClass) => scannedClass.name);
+    return [...new Set(names)].sort();
+  };
+  return {
+    modules: pick(output.modules),
+    sharedObjects: pick(output.sharedObjects),
+    views: pick(output.views),
+  };
 }

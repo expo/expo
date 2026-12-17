@@ -32,10 +32,6 @@ jest.mock('../../native', () => ({
   useTheme: jest.fn(),
 }));
 
-jest.mock('../views/FontProcessor', () => ({
-  processFonts: jest.fn((families: (string | undefined)[]) => families),
-}));
-
 jest.mock('../../elements', () => {
   const MockedReact = require('react');
   const RN = require('react-native');

@@ -26,7 +26,6 @@ import type {
   NativeStackHeaderItemMenuSubmenu,
   NativeStackNavigationOptions,
 } from '../types';
-import { processFonts } from './FontProcessor';
 import { getPlatformHeaderTransparent, isLegacyHeaderAppearanceEnabled } from './headerAppearance';
 
 type Props = NativeStackNavigationOptions & {
@@ -204,13 +203,14 @@ export function useHeaderConfigProps({
   const { direction } = useLocale();
   const { colors, fonts, dark } = useTheme();
 
-  const tintColor = headerTintColor ?? (Platform.OS === 'ios' ? colors.primary : colors.text);
+  const tintColor =
+    headerTintColor ?? (process.env.EXPO_OS === 'ios' ? colors.primary : colors.text);
   const headerNativeProps = unstable_nativeProps?.headerConfig;
 
   const platformHeaderTransparent = getPlatformHeaderTransparent(headerTransparentOption);
   // With Liquid Glass, the header uses the system fonts and bar unless the legacy appearance is enabled
   const usesNativeAppearance =
-    Platform.OS === 'ios' && isLiquidGlassAvailable() && !isLegacyHeaderAppearanceEnabled();
+    process.env.EXPO_OS === 'ios' && isLiquidGlassAvailable() && !isLegacyHeaderAppearanceEnabled();
   const usesThemeFonts = !usesNativeAppearance;
 
   const headerBackTitleStyleFlattened =
@@ -241,16 +241,11 @@ export function useHeaderConfigProps({
     (headerBackground != null ||
     headerTransparent ||
     // The title becomes invisible if background color is set with large title on iOS 26
-    (Platform.OS === 'ios' && headerLargeTitleEnabled)
+    (process.env.EXPO_OS === 'ios' && headerLargeTitleEnabled)
       ? 'transparent'
       : colors.card);
 
-  const [backTitleFontFamily, largeTitleFontFamily, titleFontFamily] = processFonts([
-    headerBackTitleStyleFlattened.fontFamily,
-    headerLargeTitleStyleFlattened.fontFamily,
-    headerTitleStyleFlattened.fontFamily,
-  ]);
-
+  const backTitleFontFamily = headerBackTitleStyleFlattened.fontFamily;
   const backTitleFontSize =
     'fontSize' in headerBackTitleStyleFlattened
       ? headerBackTitleStyleFlattened.fontSize
@@ -267,7 +262,10 @@ export function useHeaderConfigProps({
           headerTintColor
         : (headerTintColor ?? colors.text);
   const titleFontSize =
-    'fontSize' in headerTitleStyleFlattened ? headerTitleStyleFlattened.fontSize : undefined;
+    'fontSize' in headerTitleStyleFlattened &&
+    typeof headerTitleStyleFlattened.fontSize === 'number'
+      ? headerTitleStyleFlattened.fontSize
+      : undefined;
   const titleFontWeight = headerTitleStyleFlattened.fontWeight;
 
   // Also used by react-native-screens for the scroll edge appearance of a regular title
@@ -276,24 +274,20 @@ export function useHeaderConfigProps({
   const largeTitleColor =
     'color' in headerLargeTitleStyleFlattened ? headerLargeTitleStyleFlattened.color : undefined;
   const largeTitleFontSize =
-    'fontSize' in headerLargeTitleStyleFlattened
+    'fontSize' in headerLargeTitleStyleFlattened &&
+    typeof headerLargeTitleStyleFlattened.fontSize === 'number'
       ? headerLargeTitleStyleFlattened.fontSize
       : undefined;
   const largeTitleFontWeight = headerLargeTitleStyleFlattened.fontWeight;
 
-  const headerTitleStyleSupported: TextStyle = { color: titleColor };
-
-  if (headerTitleStyleFlattened.fontFamily != null) {
-    headerTitleStyleSupported.fontFamily = headerTitleStyleFlattened.fontFamily;
-  }
-
-  if (titleFontSize != null) {
-    headerTitleStyleSupported.fontSize = titleFontSize;
-  }
-
-  if (titleFontWeight != null) {
-    headerTitleStyleSupported.fontWeight = titleFontWeight;
-  }
+  const headerTitleStyleSupported: TextStyle = {
+    color: titleColor,
+    ...(headerTitleStyleFlattened.fontFamily != null
+      ? { fontFamily: headerTitleStyleFlattened.fontFamily }
+      : null),
+    ...(titleFontSize != null ? { fontSize: titleFontSize } : null),
+    ...(titleFontWeight != null ? { fontWeight: titleFontWeight } : null),
+  };
 
   const canGoBack = headerBack != null;
 
@@ -324,7 +318,7 @@ export function useHeaderConfigProps({
     typeof isSearchBarAvailableForCurrentPlatform === 'boolean'
       ? isSearchBarAvailableForCurrentPlatform
       : // Fallback for older versions of react-native-screens
-        Platform.OS === 'ios' && SearchBar != null;
+        process.env.EXPO_OS === 'ios' && SearchBar != null;
 
   const hasHeaderSearchBar = supportsHeaderSearchBar && headerSearchBarOptions != null;
 
@@ -335,20 +329,20 @@ export function useHeaderConfigProps({
    */
   const backButtonInCustomView =
     headerBackVisible ||
-    (Platform.OS === 'android' && headerTitleElement != null && headerLeftElement == null);
+    (process.env.EXPO_OS === 'android' && headerTitleElement != null && headerLeftElement == null);
 
   const translucent =
     headerBackground != null ||
     headerTransparent ||
     // When using a SearchBar or large title, the header needs to be translucent for it to work on iOS
     ((hasHeaderSearchBar || headerLargeTitleEnabled) &&
-      Platform.OS === 'ios' &&
+      process.env.EXPO_OS === 'ios' &&
       headerTransparent !== false);
 
   const isBackButtonDisplayModeAvailable =
     // On iOS 14+
-    Platform.OS === 'ios' &&
-    parseInt(Platform.Version, 10) >= 14 &&
+    process.env.EXPO_OS === 'ios' &&
+    parseInt(String(Platform.Version), 10) >= 14 &&
     // Doesn't have custom styling, by default System, see: https://github.com/software-mansion/react-native-screens/pull/2105#discussion_r1565222738
     (backTitleFontFamily == null || backTitleFontFamily === 'System') &&
     backTitleFontSize == null &&
@@ -375,7 +369,7 @@ export function useHeaderConfigProps({
 
   const children = (
     <>
-      {Platform.OS === 'ios' ? (
+      {process.env.EXPO_OS === 'ios' ? (
         <>
           {leftItems ? (
             leftItems.map((item, index) => {
@@ -437,7 +431,7 @@ export function useHeaderConfigProps({
           source={headerBackIcon?.source ?? headerBackImageSource}
         />
       ) : null}
-      {Platform.OS === 'ios' && rightItems ? (
+      {process.env.EXPO_OS === 'ios' && rightItems ? (
         rightItems.map((item, index) => {
           if (item.type === 'custom') {
             return (
@@ -487,13 +481,13 @@ export function useHeaderConfigProps({
     largeTitle: headerLargeTitleEnabled,
     largeTitleBackgroundColor,
     largeTitleColor,
-    largeTitleFontFamily,
+    largeTitleFontFamily: headerLargeTitleStyleFlattened.fontFamily,
     largeTitleFontSize,
-    largeTitleFontWeight,
+    largeTitleFontWeight: largeTitleFontWeight != null ? String(largeTitleFontWeight) : undefined,
     largeTitleHideShadow: headerLargeTitleShadowVisible === false,
     title: titleText,
     titleColor,
-    titleFontFamily,
+    titleFontFamily: headerTitleStyleFlattened.fontFamily,
     titleFontSize,
     titleFontWeight: titleFontWeight != null ? String(titleFontWeight) : undefined,
     topInsetEnabled: headerTopInsetEnabled,

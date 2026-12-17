@@ -1,4 +1,5 @@
 import type { NativeModule } from 'expo';
+
 import type {
   LogAttributeValue,
   LogEventOptions,
@@ -7,7 +8,7 @@ import type {
   RecordSpanOptions,
   Span,
   StartSpanOptions,
-} from 'expo-app-metrics';
+} from './app-metrics';
 
 /**
  * Value types accepted as attribute values in `setGlobalAttributes` and the
@@ -43,11 +44,25 @@ export type ObserveMetricName =
  */
 export type ObserveEventName =
   | 'js.exception'
+  | 'js.long_task'
   | 'native.exception'
+  | 'native.low_memory_kill'
   | 'expo.feedback'
   | 'reanimated.warning'
   | 'expo-image.oversized'
   | (string & {});
+
+/**
+ * Options for `reportError`.
+ */
+export type ObserveReportErrorOptions = {
+  /**
+   * Attributes for this error. A per-error value takes precedence over a global value for the same key.
+   * The `logEvent` key rules also apply here. The `exception.type`, `exception.message`,
+   * and `exception.stacktrace` keys are reserved.
+   */
+  attributes?: ObserveAttributes;
+};
 
 /**
  * User feedback sent by `reportFeedback`. Set `message`, `rating`, or both.
@@ -182,6 +197,20 @@ export type ObserveConfig = {
    * @default true
    */
   errorHandlingEnabled?: boolean;
+  /**
+   * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
+   * as `js.long_task` warnings. Long tasks are not reported when this option is not set. The value
+   * must be above 50.
+   *
+   * @example
+   * ```ts
+   * Observe.configure({ longTaskThreshold: 500 });
+   * ```
+   *
+   * @platform android
+   * @platform ios
+   */
+  longTaskThreshold?: number;
   /**
    * Opt in to per-integration behavior. See the [Expo Router](/eas/observe/integrations/expo-router/)
    * and [React Navigation](/eas/observe/integrations/react-navigation/) integrations, or
@@ -528,18 +557,19 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * other value (a string, a plain object) is stringified as the message.
    *
    * @param error The caught value. An `Error` is preferred, but any thrown value is accepted.
+   * @param options Attributes for this error only.
    *
    * @example
    * ```ts
    * try {
    *   await syncCart();
    * } catch (error) {
-   *   Observe.reportError(error);
+   *   Observe.reportError(error, { attributes: { 'api.operation': 'syncCart' } });
    * }
    * ```
    */
   // eslint-disable-next-line handle-callback-err -- `error` is the caught value to report, not a Node callback error.
-  reportError(error: unknown): void;
+  reportError(error: unknown, options?: ObserveReportErrorOptions): void;
   /**
    * Reports feedback from a user as an `expo.feedback` event. Every installation sends feedback:
    * `sampleRate` and `errorSampleRate` do not apply to it. `dispatchingEnabled`,
