@@ -134,13 +134,14 @@ class SpeechModule : Module() {
   }
 
   private fun speakOut(id: String, text: String, options: SpeechOptions): Int {
-    options.pitch?.let(textToSpeech::setPitch)
-    options.rate?.let(textToSpeech::setSpeechRate)
+    val tts = textToSpeech
+    options.pitch?.let(tts::setPitch)
+    options.rate?.let(tts::setSpeechRate)
 
-    textToSpeech.language = options.language?.let {
+    tts.language = options.language?.let {
       try {
         val locale = Locale.Builder().setLanguage(it).build()
-        val languageAvailable = textToSpeech.isLanguageAvailable(locale)
+        val languageAvailable = tts.isLanguageAvailable(locale)
 
         return@let if (
           languageAvailable != TextToSpeech.LANG_MISSING_DATA &&
@@ -156,9 +157,9 @@ class SpeechModule : Module() {
     } ?: Locale.getDefault()
 
     options.voice?.let { voiceName ->
-      textToSpeech.voices
+      tts.voices
         ?.firstOrNull { it.name == voiceName }
-        ?.let(textToSpeech::setVoice)
+        ?.let(tts::setVoice)
     }
 
     val params = Bundle().apply {
@@ -168,7 +169,7 @@ class SpeechModule : Module() {
       }
     }
 
-    return textToSpeech.speak(
+    return tts.speak(
       text,
       TextToSpeech.QUEUE_ADD,
       params,
