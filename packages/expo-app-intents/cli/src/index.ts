@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import path from 'path';
 
+import { runAnalyze } from './analyze.js';
 import { normalizeDirectory, resolveExamplesAsync, runInit } from './init.js';
 
 type InitCommandOptions = {
@@ -9,6 +10,12 @@ type InitCommandOptions = {
   examples?: string[];
   visualIntelligence?: boolean;
   donations?: boolean;
+};
+
+type AnalyzeCommandOptions = {
+  app?: string;
+  language?: string;
+  format?: string;
 };
 
 const TEMPLATES_DIRECTORY_NAME = 'templates';
@@ -62,6 +69,10 @@ async function runInitCommand(options: InitCommandOptions): Promise<void> {
   });
 }
 
+async function runAnalyzeCommand(options: AnalyzeCommandOptions): Promise<void> {
+  process.exitCode = await runAnalyze({ projectRoot: process.cwd(), ...options });
+}
+
 const program = new Command();
 
 program.name('expo-app-intents').description('Add Apple App Intents support to Expo apps.');
@@ -86,6 +97,20 @@ program
       'donateIntentAsync().'
   )
   .action(runInitCommand);
+
+program
+  .command('analyze')
+  .description(
+    "Check the app's App Intents metadata for Siri with Apple's analyzer. Needs Xcode 27.3 or later."
+  )
+  .option(
+    '--app <path>',
+    'The built .app, Metadata.appintents folder, or extract.actionsdata file to analyze. ' +
+      'Defaults to the newest iOS build of the project in ios/build or Xcode DerivedData.'
+  )
+  .option('--language <code>', 'Analyze the metadata for this language, such as en or de.')
+  .option('--format <format>', 'Output format: text, json, diagnostics, or preview.')
+  .action(runAnalyzeCommand);
 
 program.parseAsync(process.argv).catch((error) => {
   console.error(error.message);
