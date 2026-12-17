@@ -57,7 +57,7 @@
 /**
  Runs the block. The events that views of Expo Modules v2 dispatch on the current thread during the block are
  synchronous: React Native handles them, and mounts the updates of their handlers, before the current frame is
- displayed. Call it on the main thread. Swift code calls `flushSync(_:)` instead.
+ displayed. Call it on the main thread. Swift code calls `ExpoNativeView.withSynchronousEvents(_:)` instead.
  */
 + (void)performWithSynchronousEvents:(NS_NOESCAPE void (^_Nonnull)(void))block
     NS_SWIFT_NAME(__withSynchronousEvents(_:));

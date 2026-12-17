@@ -16,10 +16,10 @@
 namespace expo::views {
 
 /**
- The number of `+[ExpoNativeViewObjC performWithSynchronousEvents:]` calls that run on the current thread. While it's
- above 0, `dispatchViewEvent` dispatches the events synchronously.
+ Returns whether `+[ExpoNativeViewObjC performWithSynchronousEvents:]` runs on the current thread. Then
+ `dispatchViewEvent` dispatches the events synchronously.
  */
-inline thread_local int synchronousViewEventsDepth = 0;
+bool isDispatchingSynchronousViewEvents() noexcept;
 
 /**
  Dispatches an event of a view of Expo Modules v2 through its event emitter, which is a `NewViewEventEmitter` because
@@ -36,20 +36,19 @@ inline void dispatchViewEvent(
     return;
   }
   std::string eventName(name.UTF8String);
-  facebook::react::ValueFactory payloadFactory = facebook::react::EventEmitter::defaultPayloadFactory();
-  if (encodePayload) {
-    payloadFactory = [encodePayload](facebook::jsi::Runtime &runtime) {
-      facebook::jsi::Value payload = facebook::jsi::Object(runtime);
-      // A block can't capture the move-only value or the reference itself, so it captures their addresses.
-      facebook::jsi::Value *payloadPointer = &payload;
-      facebook::jsi::Runtime *runtimePointer = &runtime;
-      encodePayload(runtimePointer, ^(const void *value) {
-        *payloadPointer = facebook::jsi::Value(*runtimePointer, *static_cast<const facebook::jsi::Value *>(value));
-      });
-      return payload;
-    };
-  }
-  if (synchronousViewEventsDepth > 0) {
+  const facebook::react::ValueFactory payloadFactory = encodePayload
+    ? facebook::react::ValueFactory([encodePayload](facebook::jsi::Runtime &runtime) {
+        facebook::jsi::Value payload = facebook::jsi::Object(runtime);
+        // A block can't capture the move-only value or the reference itself, so it captures their addresses.
+        facebook::jsi::Value *payloadPointer = &payload;
+        facebook::jsi::Runtime *runtimePointer = &runtime;
+        encodePayload(runtimePointer, ^(const void *value) {
+          *payloadPointer = facebook::jsi::Value(*runtimePointer, *static_cast<const facebook::jsi::Value *>(value));
+        });
+        return payload;
+      })
+    : facebook::react::EventEmitter::defaultPayloadFactory();
+  if (isDispatchingSynchronousViewEvents()) {
     emitter->dispatchSync(std::move(eventName), payloadFactory);
   } else {
     emitter->dispatch(std::move(eventName), payloadFactory);
