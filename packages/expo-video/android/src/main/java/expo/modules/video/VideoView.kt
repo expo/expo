@@ -7,16 +7,13 @@ import android.graphics.Color
 import android.os.Build
 import android.view.accessibility.CaptioningManager
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import androidx.media3.common.Tracks
 import androidx.media3.ui.PlayerView
-import com.facebook.react.bridge.ReactContext
-import com.facebook.react.uimanager.UIManagerHelper
-import com.facebook.react.uimanager.events.EventDispatcher
-import com.facebook.react.uimanager.events.TouchEventCoalescingKeyHelper
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -32,7 +29,6 @@ import expo.modules.video.records.VideoSource
 import expo.modules.video.records.VideoTrack
 import expo.modules.video.records.FullscreenOptions
 import expo.modules.video.utils.SubtitleUtils
-import expo.modules.video.utils.dispatchMotionEvent
 import expo.modules.video.managers.VideoManager
 import expo.modules.video.managers.calculateCurrentPipAspectRatio
 import expo.modules.video.records.PiPParams
@@ -44,7 +40,7 @@ class SurfaceVideoView(context: Context, appContext: AppContext) : VideoView(con
 class TextureVideoView(context: Context, appContext: AppContext) : VideoView(context, appContext, true)
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-open class VideoView(context: Context, appContext: AppContext, useTextureView: Boolean = false) : ExpoView(context, appContext), VideoPlayerListener {
+open class VideoView(context: Context, appContext: AppContext, useTextureView: Boolean = false) : ExpoView(context, appContext), VideoPlayerListener, ReactPointerEventsView {
   val videoViewId: String = UUID.randomUUID().toString()
   val playerView: PlayerView = LayoutInflater.from(context.applicationContext).inflate(getPlayerViewLayoutId(useTextureView), null) as PlayerView
   val onPictureInPictureStart by EventDispatcher<Unit>()
@@ -62,6 +58,7 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
     private set
   var showsAudioTracksButton = false
     private set
+  override val pointerEvents: PointerEvents = PointerEvents.BOX_ONLY
 
   var requiresLinearPlayback: Boolean = false
     set(value) {
@@ -80,8 +77,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
   private var listeners = mutableListOf<WeakReference<VideoViewListener>>()
   private val currentActivity = appContext.throwingActivity
   private val decorView = currentActivity.window.decorView
-  private val touchEventCoalescingKeyHelper = TouchEventCoalescingKeyHelper()
-  private var reactNativeEventDispatcher: EventDispatcher? = null
   private var captioningChangeListener: CaptioningManager.CaptioningChangeListener? = null
 
   private val windowFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
@@ -210,8 +205,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
         ViewGroup.LayoutParams.MATCH_PARENT
       )
     )
-
-    reactNativeEventDispatcher = UIManagerHelper.getEventDispatcher(appContext.reactContext as ReactContext, id)
   }
 
   fun applySurfaceViewVisibility() {
@@ -392,34 +385,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
     decorView.onFocusChangeListener = null
 
     pipParams = pipParams.copy(canEnter = false)
-  }
-
-  // After adding the `PlayerView` to the hierarchy the touch events stop being emitted to the JS side.
-  // The only workaround I have found is to dispatch the touch events manually using the `EventDispatcher`.
-  // The behavior is different when the native controls are enabled and disabled.
-  override fun onTouchEvent(event: MotionEvent?): Boolean {
-    if (!useNativeControls) {
-      event?.eventTime?.let {
-        touchEventCoalescingKeyHelper.addCoalescingKey(it)
-        reactNativeEventDispatcher?.dispatchMotionEvent(this@VideoView, event, touchEventCoalescingKeyHelper)
-      }
-    }
-    if (event?.actionMasked == MotionEvent.ACTION_UP) {
-      performClick()
-    }
-    // Mark the event as handled
-    return true
-  }
-
-  override fun onInterceptTouchEvent(event: MotionEvent?): Boolean {
-    if (useNativeControls) {
-      event?.eventTime?.let {
-        touchEventCoalescingKeyHelper.addCoalescingKey(it)
-        reactNativeEventDispatcher?.dispatchMotionEvent(this@VideoView, MotionEvent.obtainNoHistory(event), touchEventCoalescingKeyHelper)
-      }
-    }
-    // Return false to receive all other events before the target `onTouchEvent`
-    return false
   }
 
   private fun getPlayerViewLayoutId(useTextureView: Boolean): Int {
