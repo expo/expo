@@ -32,10 +32,14 @@ export class GeofencingHandle {
    *
    * @param regions The regions to monitor. Each needs a non-empty identifier, unique within the
    *   call, and a radius greater than `0` meters.
-   * @throws When location services are off, when the background permission is not granted, or when
-   *   the task name or a region is invalid. On Android, also when the precise location is not
-   *   granted, when the selected provider cannot monitor regions, or when `regions` has more than
-   *   100 entries.
+   * @throws When location services are off.
+   * @throws When the background permission is not granted.
+   * @throws When the task name or a region is invalid.
+   * @throws On Android, when the precise location is not granted.
+   * @throws On Android, when the selected provider cannot monitor regions.
+   * @throws On Android, when `regions` has more than 100 entries. On iOS, more than 20 regions per
+   *   app do not make `start` throw: the task's `onError` receives the error and no region delivers
+   *   events.
    */
   start(regions: GeofencingRegion[]): Promise<void> {
     return this.nativeHandle.start(regions);
