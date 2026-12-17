@@ -34,12 +34,28 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
 const FRAMEWORK_TARGETS_FOLLOW_UP =
   'Then run `npx expo prebuild --platform ios` again to wire the framework targets that set EXPO_SPM_INHERIT_APP_WIRING, such as the expo-brownfield target. The command above wires only the app target.';
 const CONFIGURE_PROJECT_PHASE_NAME = '[Expo] Configure project';
+// Build phases that CocoaPods or Expo's CocoaPods integration add to the Xcode project. The bare
+// template ships `[CP] Check Pods Manifest.lock` and `[CP] Copy Pods Resources` without CocoaPods
+// being installed, so removing them here keeps a fresh SwiftPM project buildable when
+// `--deintegrate` is not passed.
+const COCOAPODS_BUILD_PHASE_NAMES = new Set([
+  CONFIGURE_PROJECT_PHASE_NAME,
+  '[CP] Check Pods Manifest.lock',
+  '[CP] Copy Pods Resources',
+  '[CP] Embed Pods Frameworks',
+  '[CP] Copy XCFrameworks',
+  '[CP] Copy dSYMs',
+]);
 const MODULES_PROVIDERS_GROUP_NAME = 'ExpoModulesProviders';
 // CocoaPods writes no Swift files to `Pods/Target Support Files`, so any `.swift` file there is
 // the modules provider, whatever the `providerName` autolinking option names it.
 const PODS_MODULES_PROVIDER_PATH = /^(\.\.\/)*Pods\/Target Support Files\/[^/]+\/[^/]+\.swift$/;
+// Mirrors `pbxprojUsesCocoaPods` in React Native's `scripts/setup-apple-spm.js`: `setup-apple-spm.js
+// add` rejects a project whose `project.pbxproj` references `Pods-*.xcconfig` unless `--deintegrate`
+// is passed.
+const COCOAPODS_XCCONFIG_PATTERN = /\bPods[-/][^\n]*\.xcconfig\b/;
 const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
-  `${CONFIGURE_PROJECT_PHASE_NAME.replace(/[[\]]/g, '\\$&')}|${MODULES_PROVIDERS_GROUP_NAME}|Pods/Target Support Files/[^/\\n]+/[^/\\n]+\\.swift`
+  `${[...COCOAPODS_BUILD_PHASE_NAMES].map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')}|${MODULES_PROVIDERS_GROUP_NAME}|Pods/Target Support Files/[^/\\n]+/[^/\\n]+\\.swift`
 );
 
 /**
@@ -159,8 +175,10 @@ export async function setupSwiftPMAsync(
         done: 'Set up Swift Package Manager for iOS',
         skipped: 'Skipped setting up Swift Package Manager for iOS',
       };
+  const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
+  const needsDeintegrate = !isSync && isCocoaPodsIntegrated(projectRoot, pbxprojPath);
   const args = [
-    ...(isSync ? ['update'] : ['add', '--deintegrate']),
+    ...(isSync ? ['update'] : needsDeintegrate ? ['add', '--deintegrate'] : ['add']),
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,
@@ -172,7 +190,7 @@ export async function setupSwiftPMAsync(
       : 'node_modules/react-native/scripts/setup-apple-spm.js',
     ...args,
   ]);
-  const hasFrameworkTargetsToWire = mentionsInheritAppWiring(getSwiftPMPbxprojPath(projectRoot));
+  const hasFrameworkTargetsToWire = mentionsInheritAppWiring(pbxprojPath);
 
   const isMacOS = process.platform === 'darwin';
   // With `--no-install`, the packages may not be installed yet, so a missing react-native is not an error.
@@ -253,20 +271,38 @@ function removeExpoCocoaPodsIntegrationOrThrow(
     throw new CommandError(
       'SWIFTPM_COCOAPODS_CLEANUP_FAILED',
       [
-        `${step ? 'Swift Package Manager is set up for iOS, but the' : 'Could not set up Swift Package Manager for iOS because the'} CocoaPods items that Expo added to the Xcode project could not be removed because reading or writing the project failed:`,
+        `${step ? 'Swift Package Manager is set up for iOS, but the' : 'Could not set up Swift Package Manager for iOS because the'} CocoaPods items (\`[CP]\` build phases, "${CONFIGURE_PROJECT_PHASE_NAME}", or ${MODULES_PROVIDERS_GROUP_NAME}) could not be removed from the Xcode project because reading or writing the project failed:`,
         (error as Error).message,
         '',
-        `Remove the "${CONFIGURE_PROJECT_PHASE_NAME}" build phase and the ${MODULES_PROVIDERS_GROUP_NAME} group from the Xcode project, or run \`npx expo prebuild --clean\` to regenerate the iOS project.`,
+        `Remove the CocoaPods \`[CP]\` build phases, the "${CONFIGURE_PROJECT_PHASE_NAME}" build phase, and the ${MODULES_PROVIDERS_GROUP_NAME} group from the Xcode project, or run \`npx expo prebuild --clean\` to regenerate the iOS project.`,
       ].join('\n')
     );
   }
 }
 
 /**
- * Removes what Expo's CocoaPods integration added to the Xcode project and points into `Pods/`:
- * the `[Expo] Configure project` build phase, the modules provider source file, and the
- * `ExpoModulesProviders` groups that held it.
- * React Native's `setup-apple-spm.js` deletes `Pods/` but does not know about these items.
+ * Returns whether CocoaPods is integrated into the iOS project and needs
+ * `setup-apple-spm.js add --deintegrate` (which invokes `pod deintegrate` and requires `pod` on
+ * `PATH`). A fresh template has a `Podfile` and unused `[CP]` build phases without `Pods/` or
+ * `Pods-*.xcconfig`, so it does not need `--deintegrate`.
+ */
+function isCocoaPodsIntegrated(projectRoot: string, pbxprojPath: string): boolean {
+  if (fs.existsSync(path.join(projectRoot, 'ios', 'Pods'))) {
+    return true;
+  }
+  try {
+    return COCOAPODS_XCCONFIG_PATTERN.test(fs.readFileSync(pbxprojPath, 'utf8'));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes CocoaPods build phases (`[CP] ...`) and what Expo's CocoaPods integration added to the
+ * Xcode project and points into `Pods/`: the `[Expo] Configure project` build phase, the modules
+ * provider source file, and the `ExpoModulesProviders` groups that held it.
+ * React Native's `setup-apple-spm.js` deletes `Pods/` when `--deintegrate` is passed, but does not
+ * know about Expo's items or clean `[CP]` phases when `--deintegrate` is skipped on a fresh template.
  */
 function removeExpoCocoaPodsIntegration(projectRoot: string): void {
   const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
@@ -298,7 +334,7 @@ function removeExpoCocoaPodsIntegration(projectRoot: string): void {
   let changed = false;
 
   for (const [uuid, phase] of entriesOf(objects.PBXShellScriptBuildPhase)) {
-    if (unquote(phase.name) !== CONFIGURE_PROJECT_PHASE_NAME) {
+    if (!COCOAPODS_BUILD_PHASE_NAMES.has(unquote(phase.name))) {
       continue;
     }
     remove(objects.PBXShellScriptBuildPhase!, uuid);
