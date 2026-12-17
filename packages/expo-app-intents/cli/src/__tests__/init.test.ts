@@ -978,8 +978,9 @@ describe(runInit, () => {
     expect(read('app-intents/Entities/MemoryEntity.swift')).toBe('memory entity');
     expect(read('app-intents/Entities/NewMemory.swift')).toBe('new memory entity');
     expect(read('app-intents/Queries/MemoryEntityQuery.swift')).toBe('memory query');
-    // The config plugin compiles `<directory>/skills/<name>/SKILL.md` into the skills bundle.
-    expect(read('app-intents/skills/memories/SKILL.md')).toBe('memories skill');
+    expect(read('app-intents-skills/memories/SKILL.md')).toBe('memories skill');
+    expect(exists('app-intents/skills')).toBe(false);
+    expect(messages(log)).toContain('Created in app-intents-skills/: memories/SKILL.md');
     // Siri calls tools without a phrase, so the example adds no shortcuts provider.
     expect(exists('app-intents/AppShortcuts.swift')).toBe(false);
 
@@ -999,12 +1000,14 @@ describe(runInit, () => {
 
   it('does not overwrite an existing memories skill', async () => {
     writeProject(staticConfig());
-    write({ 'project/app-intents/skills/memories/SKILL.md': 'user-owned skill' });
+    write({ 'project/app-intents-skills/memories/SKILL.md': 'user-owned skill' });
 
     await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
 
-    expect(read('app-intents/skills/memories/SKILL.md')).toBe('user-owned skill');
-    expect(messages(log)).toContain('Skipped existing files: skills/memories/SKILL.md');
+    expect(read('app-intents-skills/memories/SKILL.md')).toBe('user-owned skill');
+    expect(messages(log)).toContain(
+      'Skipped existing files in app-intents-skills/: memories/SKILL.md'
+    );
   });
 
   // `init` never overwrites AppIntentsSetup.swift, so adding memories to an existing setup copies the

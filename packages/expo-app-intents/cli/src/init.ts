@@ -1165,16 +1165,24 @@ export async function runInit(options: InitOptions): Promise<void> {
     'AppIntentsSetup.swift'
   );
 
+  // The config plugin reads skills from this sibling; see withAppIntents.
+  const skillsDirectory = `${directory}-skills`;
+  const skillsDir = path.join(projectRoot, skillsDirectory);
+  const writtenSkills: string[] = [];
+  const skippedSkills: string[] = [];
+
   for (const templateFile of getTemplateFiles(examples, visualIntelligence, donationEntries)) {
-    const destinationPath = getDestinationPath(templateFile);
-    const destination = path.join(intentsDir, destinationPath);
+    const intentsPath = getDestinationPath(templateFile);
+    const isSkill = intentsPath.startsWith('skills/');
+    const destinationPath = isSkill ? intentsPath.slice('skills/'.length) : intentsPath;
+    const destination = path.join(isSkill ? skillsDir : intentsDir, destinationPath);
     if (existsSync(destination)) {
-      skipped.push(destinationPath);
+      (isSkill ? skippedSkills : skipped).push(destinationPath);
       continue;
     }
     await fs.mkdir(path.dirname(destination), { recursive: true });
     await fs.copyFile(path.join(templatesDir, templateFile), destination);
-    written.push(destinationPath);
+    (isSkill ? writtenSkills : written).push(destinationPath);
   }
 
   let updatedAppConfig = true;
@@ -1218,6 +1226,12 @@ export async function runInit(options: InitOptions): Promise<void> {
   }
   if (skipped.length) {
     console.log(`Skipped existing files: ${skipped.join(', ')}`);
+  }
+  if (writtenSkills.length) {
+    console.log(`Created in ${skillsDirectory}/: ${writtenSkills.join(', ')}`);
+  }
+  if (skippedSkills.length) {
+    console.log(`Skipped existing files in ${skillsDirectory}/: ${skippedSkills.join(', ')}`);
   }
   if (keptExistingAppShortcuts) {
     await warnAboutMissingShortcutEntriesAsync(appShortcutsPath, directory, examples);
