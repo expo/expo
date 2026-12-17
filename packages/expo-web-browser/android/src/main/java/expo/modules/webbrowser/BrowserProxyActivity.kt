@@ -1,9 +1,11 @@
 package expo.modules.webbrowser
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import java.lang.ref.WeakReference
@@ -47,7 +49,15 @@ class BrowserProxyActivity : Activity() {
     customTabsIntentData.extras?.let { customTabsIntent.intent.putExtras(it) }
     customTabsIntentData.`package`?.let { customTabsIntent.intent.`package` = it }
 
-    customTabsIntent.launchUrl(this, url.toUri())
+    try {
+      customTabsIntent.launchUrl(this, url.toUri())
+    } catch (e: ActivityNotFoundException) {
+      // The selected browser can become unavailable after the module checks the intent.
+      // `openBrowserAsync` has already resolved, so log the failure for the developer.
+      Log.w("ExpoWebBrowser", "Couldn't open a Custom Tab: no activity can handle the '${url.toUri().scheme}' URL (${e.javaClass.simpleName}).")
+      finish()
+      return
+    }
 
     instance = WeakReference(this)
     hasLaunchedCustomTab = true
