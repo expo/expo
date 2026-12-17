@@ -72,6 +72,7 @@ export const TableOfContentsLink = forwardRef<HTMLAnchorElement, SidebarLinkProp
         <TooltipContent
           side="bottom"
           align="start"
+          className="max-w-none"
           collisionPadding={{
             right: 22,
           }}>
