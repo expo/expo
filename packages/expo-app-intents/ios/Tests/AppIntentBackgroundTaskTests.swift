@@ -48,15 +48,61 @@ struct AppIntentBackgroundTaskTests {
   }
 
   @Test
+  func `gives Siri only the message the JavaScript task threw`() async throws {
+    let runnerError = NSError(
+      domain: "test",
+      code: 1,
+      userInfo: [
+        NSLocalizedDescriptionKey: "The task 'log-water' threw an error in JavaScript: Disk is full.",
+        EXTaskRunnerJavaScriptMessageKey: "Disk is full.",
+      ]
+    )
+    let dispatcher = AppIntentDispatcher(
+      store: AppIntentInvocationStore(),
+      taskRunner: FakeTaskRunner(behavior: .reject(runnerError))
+    )
+
+    let error = try #require(
+      await #expect(throws: AppIntentTaskError.self) {
+        try await dispatcher.runBackgroundTask(name: "log-water")
+      }
+    )
+    #expect(String(localized: error.localizedStringResource) == "Disk is full.")
+    #expect(error.localizedDescription == "The task 'log-water' threw an error in JavaScript: Disk is full.")
+    #expect(error.underlyingError as NSError === runnerError)
+  }
+
+  @Test(arguments: [nil, "", " \n"] as [String?])
+  func `gives Siri the error description when JavaScript threw no message`(javaScriptMessage: String?) async throws {
+    var userInfo: [String: Any] = [NSLocalizedDescriptionKey: "The task 'log-water' is not defined."]
+    userInfo[EXTaskRunnerJavaScriptMessageKey] = javaScriptMessage
+    let dispatcher = AppIntentDispatcher(
+      store: AppIntentInvocationStore(),
+      taskRunner: FakeTaskRunner(behavior: .reject(NSError(domain: "test", code: 1, userInfo: userInfo)))
+    )
+
+    let error = try #require(
+      await #expect(throws: AppIntentTaskError.self) {
+        try await dispatcher.runBackgroundTask(name: "log-water")
+      }
+    )
+    #expect(String(localized: error.localizedStringResource) == "The task 'log-water' is not defined.")
+  }
+
+  @Test
   func `throws a clear error when expo-task-manager is not installed`() async throws {
     let dispatcher = AppIntentDispatcher(store: AppIntentInvocationStore(), taskRunner: nil)
 
-    let error = await #expect(throws: BackgroundTaskUnavailableException.self) {
-      try await dispatcher.runBackgroundTask(name: "log-water")
+    let error = try #require(
+      await #expect(throws: AppIntentTaskError.self) {
+        try await dispatcher.runBackgroundTask(name: "log-water")
+      }
+    )
+    #expect(error.underlyingError is BackgroundTaskUnavailableException)
+    for message in [error.localizedDescription, String(localized: error.localizedStringResource)] {
+      #expect(message.contains("'log-water'"))
+      #expect(message.contains("npx expo install expo-task-manager"))
     }
-    let message = try #require(error?.localizedDescription)
-    #expect(message.contains("'log-water'"))
-    #expect(message.contains("npx expo install expo-task-manager"))
   }
 
   @Test
