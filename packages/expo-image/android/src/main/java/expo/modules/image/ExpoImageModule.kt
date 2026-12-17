@@ -406,6 +406,10 @@ class ExpoImageModule : Module() {
         view.decodeFormat = format ?: DecodeFormat.ARGB_8888
       }
 
+      Prop("allowHardwareBitmaps") { view: ExpoImageViewWrapper, allowHardwareBitmaps: Boolean? ->
+        view.allowHardwareBitmaps = allowHardwareBitmaps == true
+      }
+
       AsyncFunction("startAnimating") { view: ExpoImageViewWrapper ->
         view.setIsAnimating(true)
       }
