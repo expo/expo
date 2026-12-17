@@ -3,6 +3,8 @@
 #include <ExpoModulesCore/NewViewShadowNode.h>
 #include <ExpoModulesCore/NewComponentDescriptor.h>
 
+#include <cmath>
+
 namespace react = facebook::react;
 
 namespace expo::views {
@@ -30,8 +32,16 @@ react::Size NewViewShadowNode::measureContent(
   if (!measure) {
     return ConcreteViewShadowNode::measureContent(layoutContext, layoutConstraints);
   }
+  auto size = measure(getConcreteProps().decodedProps, layoutConstraints, layoutContext);
+  // `clamp` would make `NaN` the maximum, and Yoga reads an infinite size as undefined.
+  if (!std::isfinite(size.width)) {
+    size.width = 0;
+  }
+  if (!std::isfinite(size.height)) {
+    size.height = 0;
+  }
   // Yoga treats a size outside of the constraints as an error.
-  return layoutConstraints.clamp(measure(getConcreteProps().decodedProps, layoutConstraints, layoutContext));
+  return layoutConstraints.clamp(size);
 }
 
 void NewViewShadowNode::completeClone(

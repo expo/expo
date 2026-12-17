@@ -55,6 +55,15 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize NS_SWIFT_NAME(layoutSize(maximumSize:));
 
 /**
+ Like `layoutSizeWithMaximumSize:`, with the given font size multiplier and number of pixels in a point in the layout
+ context.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
+                 fontSizeMultiplier:(CGFloat)fontSizeMultiplier
+                       displayScale:(CGFloat)displayScale
+    NS_SWIFT_NAME(layoutSize(maximumSize:fontSizeMultiplier:displayScale:));
+
+/**
  Drops the current props, as Fabric does when the view's shadow node goes away.
  */
 - (void)reset;

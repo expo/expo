@@ -16,7 +16,7 @@ public protocol AnyNativeView {
 
   /// Creates the function that measures the content of the view for Yoga, or returns `nil` when Yoga sizes the view
   /// from its style and children. Framework-internal (leading underscore). ``MeasurableNativeView`` implements it.
-  nonisolated static func _makeContentMeasurer() -> ViewContentMeasurer?
+  nonisolated static func _makeContentMeasurer() -> _ViewContentMeasurer?
 
   /// The name that the module registers the view under. The `@ExpoView<Props>("CustomName")` macro
   /// overrides it; it's the unqualified type name by default.
@@ -48,7 +48,7 @@ extension AnyNativeView {
     return ViewPropsDecoderAdapter(makeViewPropsDecoder(Props.self, viewName: viewName))
   }
 
-  public nonisolated static func _makeContentMeasurer() -> ViewContentMeasurer? {
+  public nonisolated static func _makeContentMeasurer() -> _ViewContentMeasurer? {
     return nil
   }
 

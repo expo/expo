@@ -58,6 +58,15 @@ namespace views = expo::views;
 @implementation MeasuredNativeViewObjC
 @end
 
+/**
+ The component view of a view whose measure function returns any size, also one outside of the constraints.
+ */
+@interface SizedNativeViewObjC : ExpoNativeViewObjC
+@end
+
+@implementation SizedNativeViewObjC
+@end
+
 namespace {
 
 /**
@@ -225,7 +234,7 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   [ExpoNativeViewObjC registerComponentViewClass:[MeasuredNativeViewObjC class]
                                    componentName:@"MeasuredNativeViewObjC"
                                 makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
-                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat) {
+                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat, CGFloat) {
                                     return CGSizeMake(10, 10);
                                   }];
   auto contextContainer = std::make_shared<react::ContextContainer>();
@@ -281,6 +290,46 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   XCTAssertTrue(isLayoutClean(cloneChild("({ opacity: 0.5 })")));
   // New decoded props can change the measured size.
   XCTAssertFalse(isLayoutClean(cloneChild("({ title: 'New title' })")));
+}
+
+- (void)testTheMeasuredSizeIsFiniteAndWithinTheConstraints
+{
+  auto measuredSize = std::make_shared<CGSize>(CGSizeZero);
+  [ExpoNativeViewObjC registerComponentViewClass:[SizedNativeViewObjC class]
+                                   componentName:@"SizedNativeViewObjC"
+                                makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
+                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat, CGFloat) {
+                                    return *measuredSize;
+                                  }];
+  auto contextContainer = std::make_shared<react::ContextContainer>();
+  auto provider = views::componentDescriptorProvider([SizedNativeViewObjC class]);
+  auto descriptor = provider.constructor(react::ComponentDescriptorParameters{
+    .eventDispatcher = {},
+    .contextContainer = contextContainer,
+    .flavor = provider.flavor,
+  });
+  react::PropsParserContext context{-1, *contextContainer};
+  auto node = descriptor->createShadowNode(
+    {.props = descriptor->cloneProps(context, nullptr, react::RawProps())},
+    descriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  auto measure = [&](CGSize size, react::Size maximumSize) {
+    *measuredSize = size;
+    return static_cast<const react::LayoutableShadowNode &>(*node).measureContent(
+      react::LayoutContext{},
+      react::LayoutConstraints{.minimumSize = {.width = 10, .height = 10}, .maximumSize = maximumSize}
+    );
+  };
+
+  // A size outside of the constraints is clamped to them.
+  auto clampedSize = measure(CGSizeMake(5, 500), {.width = 100, .height = 100});
+  XCTAssertEqual(clampedSize.width, 10);
+  XCTAssertEqual(clampedSize.height, 100);
+
+  // A dimension that isn't finite is 0, so it gets the minimum, also when the maximum is infinite.
+  auto finiteSize = measure(CGSizeMake(NAN, INFINITY), {.width = 100, .height = INFINITY});
+  XCTAssertEqual(finiteSize.width, 10);
+  XCTAssertEqual(finiteSize.height, 10);
 }
 
 @end

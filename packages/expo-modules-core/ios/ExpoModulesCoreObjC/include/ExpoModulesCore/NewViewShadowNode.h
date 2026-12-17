@@ -30,7 +30,8 @@ public:
   facebook::react::Point getContentOriginOffset(bool includeTransform) const override;
 
   /**
-   Measures the view with the measure function of its flavor. Yoga calls it only for the flavors that have one.
+   Measures the view with the measure function of its flavor. Yoga calls it only for the flavors that have one. A
+   dimension that isn't finite becomes 0, and the size is clamped to the constraints.
    */
   facebook::react::Size measureContent(
     const facebook::react::LayoutContext &layoutContext,

@@ -98,7 +98,8 @@ std::shared_ptr<const views::NewComponentFlavor> makeComponentFlavor(
         props.get(),
         CGSizeMake(constraints.minimumSize.width, constraints.minimumSize.height),
         CGSizeMake(constraints.maximumSize.width, constraints.maximumSize.height),
-        context.fontSizeMultiplier
+        context.fontSizeMultiplier,
+        context.pointScaleFactor
       );
       return react::Size{.width = size.width, .height = size.height};
     };
