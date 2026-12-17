@@ -24,6 +24,11 @@ public protocol MeasurableNativeView: AnyNativeUIKitView {
   /// more than once in one layout, and on two threads at the same time. So it must be thread-safe, and it must not
   /// access the views. A size outside of the constraints is clamped to them, and a dimension that isn't finite is 0.
   /// Yoga rounds the frame of the view out to whole pixels, so the frame is never smaller than the size.
+  ///
+  /// Yoga measures the view again when its props or its layout style change, or when the maximum size changes. After
+  /// the text size in the system settings changes, Yoga measures the view again at the next layout of the tree. So the
+  /// size must depend only on the props and the constraints. Draw the content the same way as `measure` measures it,
+  /// or the content doesn't fit the frame of the view.
   nonisolated static func measure(_ props: Props, constraints: ViewMeasureConstraints) -> CGSize
 }
 
