@@ -109,8 +109,8 @@ public final class ObserveModule: Module {
   }
 }
 
-private func getManifest(_ appContext: AppContext?) -> [String: Any]? {
-  guard let manifest = appContext?.constants?.constants()["manifest"] as? [String: Any] else {
+internal func getManifest(_ appContext: AppContext?) -> [String: Any]? {
+  guard let manifest = appContext?.constants?.appManifest() else {
     logger.warn("[EAS Observe] Unable to read the manifest")
     return nil
   }

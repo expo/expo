@@ -6,4 +6,9 @@
 
 - (NSDictionary *)constants;
 
+@optional
+
+- (NSDictionary *)manifest;
+- (NSArray<NSString *> *)systemFontNames;
+
 @end

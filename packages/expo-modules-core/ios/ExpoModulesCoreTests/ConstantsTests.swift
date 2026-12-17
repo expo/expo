@@ -58,6 +58,83 @@ struct ConstantsTests {
     }
   }
 
+  @Test
+  func `constants provider reuses sessionId across calls`() {
+    let first = ConstantsProvider.shared.constants()["sessionId"] as? String
+    let second = ConstantsProvider.shared.constants()["sessionId"] as? String
+    #expect(first != nil)
+    #expect(first == second)
+  }
+
+  @Test
+  func `constantsExcludingSystemFonts omits systemFonts without double-wrapped optionals`() {
+    let constants = ConstantsProvider.shared.constantsExcludingSystemFonts()
+    #expect(constants != nil)
+    #expect(constants?["systemFonts"] == nil)
+    #expect(constants?["sessionId"] as? String != nil)
+    if let constants {
+      for (key, value) in constants {
+        let mirror = Mirror(reflecting: value)
+        #expect(mirror.displayStyle != .optional, "Value for key '\(key)' is a wrapped Optional — will bridge as null to JS")
+      }
+    }
+  }
+
+  private final class ManifestOnlyConstants: NSObject, EXConstantsInterface {
+    var constantsCallCount = 0
+    var manifestCallCount = 0
+    var systemFontNamesCallCount = 0
+
+    func constants() -> [AnyHashable: Any]! {
+      constantsCallCount += 1
+      return ["manifest": ["from": "constants"], "systemFonts": ["FallbackFont"]]
+    }
+
+    func manifest() -> [AnyHashable: Any]! {
+      manifestCallCount += 1
+      return ["from": "manifest"]
+    }
+
+    func systemFontNames() -> [String]! {
+      systemFontNamesCallCount += 1
+      return ["Helvetica"]
+    }
+  }
+
+  private final class LegacyConstants: EXConstantsInterface {
+    var constantsCallCount = 0
+
+    func constants() -> [AnyHashable: Any]! {
+      constantsCallCount += 1
+      return ["manifest": ["from": "legacy"], "systemFonts": ["LegacyFont"]]
+    }
+  }
+
+  @Test
+  func `appManifest and resolvedSystemFontNames avoid constants when optional methods exist`() {
+    let provider = ManifestOnlyConstants()
+    let manifest = provider.appManifest()
+    let fonts = provider.resolvedSystemFontNames()
+
+    #expect(manifest?["from"] as? String == "manifest")
+    #expect(fonts == ["Helvetica"])
+    #expect(provider.manifestCallCount == 1)
+    #expect(provider.systemFontNamesCallCount == 1)
+    #expect(provider.constantsCallCount == 0)
+  }
+
+  @Test
+  func `legacy EXConstantsInterface conformers fall back to constants`() {
+    let provider = LegacyConstants()
+    let manifest = provider.appManifest()
+    let fonts = provider.resolvedSystemFontNames()
+
+    #expect(manifest?["from"] as? String == "legacy")
+    #expect(fonts == ["LegacyFont"])
+    #expect(provider.constantsExcludingSystemFonts() == nil)
+    #expect(provider.constantsCallCount == 2)
+  }
+
   struct TestRecord: Record {
     @Field var name: String = "expo"
     @Field var version: Int = 55
