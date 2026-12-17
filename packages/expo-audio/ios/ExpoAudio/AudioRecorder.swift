@@ -427,9 +427,14 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
   }
 
   func didFinish(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+    // The recorder already reported the failure, for example an encode error with its own description.
+    if !flag && recorder === ref && currentState == .error {
+      return
+    }
+
     // A stop() or a new prepare already reset the state, and a later use may be live.
     if recorder === ref && (currentState == .recording || currentState == .paused) {
-      currentState = .stopped
+      currentState = flag ? .stopped : .error
       resetDurationTracking()
       durationLimitSeconds = nil
       endSessionUseLater()
@@ -438,9 +443,9 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
     onRecordingStatusUpdate(RecordingStatusEvent(
       id: id,
       isFinished: true,
-      hasError: false,
-      error: nil,
-      url: recorder.url.absoluteString,
+      hasError: !flag,
+      error: flag ? nil : "The recording did not finish successfully. Prepare the recorder and record again.",
+      url: flag ? recorder.url.absoluteString : nil,
       mediaServicesDidReset: false
     ))
   }
