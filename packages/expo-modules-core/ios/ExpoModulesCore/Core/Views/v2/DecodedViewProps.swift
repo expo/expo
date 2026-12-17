@@ -93,7 +93,9 @@ extension DecodedViewProps where Props: AnyViewProps {
     for index in propRevisions.indices where propRevisions[index] != older.propRevisions[index] {
       changedProps.insert(Props.PropSet(rawValue: 1 << index))
     }
-    return changedProps
+    // The slot of a hidden base prop keeps the revision of the first decode, so it differs when `older` comes from
+    // another first decode. That bit isn't a prop.
+    return changedProps.intersection(Props.allProps)
   }
 }
 
