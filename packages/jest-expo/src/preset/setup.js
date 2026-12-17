@@ -11,6 +11,7 @@ const path = require('path');
 const mockNativeModules = require('react-native/Libraries/BatchedBridge/NativeModules').default;
 const stackTrace = require('stacktrace-js');
 
+const { fileCallsNativeModule } = require('./fileCallsNativeModule');
 const publicExpoModules = require('./moduleMocks/expoModules');
 const internalExpoModules = require('./moduleMocks/internalExpoModules');
 const thirdPartyModules = require('./moduleMocks/thirdPartyModules');
@@ -245,19 +246,7 @@ function attemptLookup(moduleName) {
     if (/[\\/]node_modules[\\/](?:@jest[\\/]|jest-[^\\/]+[\\/])/.test(line.fileName)) {
       return false;
     }
-    if (!fs.existsSync(line.fileName)) {
-      return false;
-    }
-    const fileContents = fs.readFileSync(line.fileName, { encoding: 'utf8' });
-    // Matches requireNativeModule<OptionalGeneric>("ModuleName")
-    const regexPattern = new RegExp(
-      `require(?:Optional)?NativeModule\\s*(?:<${moduleName}Module>)?\\s*\\(['"]${moduleName}['"]\\)`
-    );
-
-    if (regexPattern.test(fileContents)) {
-      return true;
-    }
-    return false;
+    return fileCallsNativeModule(line.fileName, moduleName);
   });
   if (!filePath) {
     return null;
