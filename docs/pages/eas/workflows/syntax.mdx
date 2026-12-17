@@ -620,7 +620,7 @@ Sets the [Expo Services environment variable](/eas/environment-variables/) envir
 
 The `environment` key is available on all jobs. When you omit it, the default depends on the job type: `build` jobs infer it from the build profile's `environment` in **eas.json**, `submit` jobs inherit it from the submitted build, `maestro` and `maestro-cloud` jobs default to `preview`, and all other jobs default to `production`. See [The job environment](/eas/workflows/environment/#the-job-environment) for details.
 
-A `build` job with `builder: xcode` uses `production` for `store` builds and `preview` for other builds.
+A `build` job with `builder: gradle` or `builder: xcode` uses `production` for `store` builds and `preview` for other builds.
 
 ```yaml
 jobs:
@@ -1645,6 +1645,30 @@ This job outputs the following properties:
   "sdk_version": string | null,
   "simulator": "true" | "false" | null
 }
+```
+
+To build an Android app from a Gradle project, set `builder: gradle`. This form of the job takes its build settings from `params` instead of a build profile. See [Build a Gradle project](/eas/workflows/pre-packaged-jobs/#build-a-gradle-project) for detailed information and examples.
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: build
+    # @end #
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional, default: store
+      credentials: remote | none # optional, default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional, for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional
 ```
 
 To build an iOS app from an Xcode project, set `builder: xcode`. This form of the job takes its build settings from `params` instead of a build profile. See [Build an Xcode project](/eas/workflows/pre-packaged-jobs/#build-an-xcode-project) for detailed information and examples.
