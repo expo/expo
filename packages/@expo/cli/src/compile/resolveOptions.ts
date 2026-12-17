@@ -75,7 +75,7 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
     buildCache: !options['no-build-cache'],
     device: options.device,
     port: resolvePort(mode, options.port),
-    ...(architectures ? { architectures } : {}),
+    architectures,
   };
 }
 
