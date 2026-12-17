@@ -40,7 +40,7 @@
     "prepublishOnly": "pnpm run clean && pnpm run build:prod",
     "test": "jest",
     "depscheck": "expo-module depscheck",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json --allowJs --checkJs"
   },
   "dependencies": {
     "envinfo": "^7.8.1"
