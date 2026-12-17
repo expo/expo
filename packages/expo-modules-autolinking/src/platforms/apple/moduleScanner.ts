@@ -218,6 +218,20 @@ export function groupScannedModules(
 }
 
 /**
+ * The real path of a scanned source file, to compare with the realpath-resolved package roots.
+ * The scanner resolves symlinks with Foundation, which drops the `/private` prefix of `/private/tmp`
+ * and `/private/var` on macOS, so its paths differ from `fs.realpathSync` for a project in those
+ * directories. Falls back to the reported path when the file can't be resolved.
+ */
+function resolveScannedFile(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
+/**
  * Groups the scanned classes by the package with the longest root containing their source file.
  * Leaves out classes that aren't `public` or `open` or don't compile for the platform, and lists
  * each class once per package, with the first file it was found in. Warns about an internal class when `macroName` (the macro of the
@@ -258,7 +272,8 @@ function groupScannedClasses(
       }
       continue;
     }
-    const owner = rootEntries.find(([, root]) => isPathInside(scannedClass.file, root));
+    const file = resolveScannedFile(scannedClass.file);
+    const owner = rootEntries.find(([, root]) => isPathInside(file, root));
     if (!owner) {
       continue;
     }
