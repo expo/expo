@@ -9,6 +9,8 @@
 #include <memory>
 
 #include <folly/dynamic.h>
+#include <react/renderer/core/LayoutContext.h>
+#include <react/renderer/core/LayoutableShadowNode.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/utils/ContextContainer.h>
 
@@ -96,6 +98,21 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
   react::PropsParserContext context{-1, *_contextContainer};
   _props = _descriptor->cloneProps(context, _props, std::move(rawProps));
   return (__bridge id)static_cast<const views::NewViewProps &>(*_props).decodedProps.get();
+}
+
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
+{
+  react::PropsParserContext context{-1, *_contextContainer};
+  auto props = _props ?: _descriptor->cloneProps(context, nullptr, react::RawProps());
+  auto family = _descriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr});
+  auto node = _descriptor->createShadowNode({.props = props}, family);
+  auto &layoutableNode = static_cast<react::LayoutableShadowNode &>(*node);
+  layoutableNode.layoutTree(
+    react::LayoutContext{},
+    react::LayoutConstraints{.maximumSize = {.width = maximumSize.width, .height = maximumSize.height}}
+  );
+  auto size = layoutableNode.getLayoutMetrics().frame.size;
+  return CGSizeMake(size.width, size.height);
 }
 
 - (void)reset

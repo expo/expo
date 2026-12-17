@@ -13,6 +13,7 @@
 #include <string>
 
 #include <hermes/hermes.h>
+#include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/core/LayoutableShadowNode.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/utils/ContextContainer.h>
@@ -46,6 +47,15 @@ namespace views = expo::views;
 @end
 
 @implementation TestSwiftUIViewObjC
+@end
+
+/**
+ The component view of a view that measures its content.
+ */
+@interface MeasuredNativeViewObjC : ExpoNativeViewObjC
+@end
+
+@implementation MeasuredNativeViewObjC
 @end
 
 namespace {
@@ -208,6 +218,69 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   auto uiKitOffset = contentOriginOffset([RecordingNativeViewObjC class], true);
   XCTAssertEqual(uiKitOffset.x, 0);
   XCTAssertEqual(uiKitOffset.y, 0);
+}
+
+- (void)testOnlyNewDecodedPropsDirtyTheMeasurementOfAMeasurableView
+{
+  [ExpoNativeViewObjC registerComponentViewClass:[MeasuredNativeViewObjC class]
+                                   componentName:@"MeasuredNativeViewObjC"
+                                makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
+                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat) {
+                                    return CGSizeMake(10, 10);
+                                  }];
+  auto contextContainer = std::make_shared<react::ContextContainer>();
+  auto makeDescriptor = [&](Class viewClass) {
+    auto provider = views::componentDescriptorProvider(viewClass);
+    return provider.constructor(react::ComponentDescriptorParameters{
+      .eventDispatcher = {},
+      .contextContainer = contextContainer,
+      .flavor = provider.flavor,
+    });
+  };
+  auto parentDescriptor = makeDescriptor([RecordingNativeViewObjC class]);
+  auto childDescriptor = makeDescriptor([MeasuredNativeViewObjC class]);
+
+  react::PropsParserContext context{-1, *contextContainer};
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto cloneProps = [&](const react::ComponentDescriptor &descriptor, const react::Props::Shared &props, const char *source) {
+    auto value = runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(source), "test");
+    return descriptor.cloneProps(context, props, react::RawProps(*runtime, value));
+  };
+
+  auto child = childDescriptor->createShadowNode(
+    {.props = cloneProps(*childDescriptor, nullptr, "({ title: 'Title' })")},
+    childDescriptor->createFamily({.tag = 2, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  XCTAssertTrue(child->getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode));
+  XCTAssertTrue(child->getTraits().check(react::ShadowNodeTraits::Trait::LeafYogaNode));
+
+  auto children = std::make_shared<const std::vector<std::shared_ptr<const react::ShadowNode>>>(
+    std::vector<std::shared_ptr<const react::ShadowNode>>{child}
+  );
+  auto parent = parentDescriptor->createShadowNode(
+    {.props = parentDescriptor->cloneProps(context, nullptr, react::RawProps()), .children = children},
+    parentDescriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  XCTAssertFalse(parent->getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode));
+  static_cast<react::LayoutableShadowNode &>(*parent).layoutTree(
+    react::LayoutContext{}, react::LayoutConstraints{.maximumSize = {.width = 100, .height = 100}}
+  );
+
+  const auto &measuredChild = parent->getChildren().at(0);
+  auto isLayoutClean = [](const std::shared_ptr<react::ShadowNode> &node) {
+    return static_cast<const react::LayoutableShadowNode &>(*node).getIsLayoutClean();
+  };
+  auto cloneChild = [&](const char *source) {
+    return childDescriptor->cloneShadowNode(
+      *measuredChild, {.props = cloneProps(*childDescriptor, measuredChild->getProps(), source)}
+    );
+  };
+  XCTAssertTrue(static_cast<const react::LayoutableShadowNode &>(*measuredChild).getIsLayoutClean());
+
+  // A base view prop that isn't a layout style keeps the decoded props, so the measured size stays.
+  XCTAssertTrue(isLayoutClean(cloneChild("({ opacity: 0.5 })")));
+  // New decoded props can change the measured size.
+  XCTAssertFalse(isLayoutClean(cloneChild("({ title: 'New title' })")));
 }
 
 @end

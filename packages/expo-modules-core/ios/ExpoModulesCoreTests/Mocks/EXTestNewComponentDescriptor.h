@@ -1,5 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
 #import <ExpoModulesCore/EXViewPropsDecoding.h>
@@ -46,6 +47,12 @@ NS_ASSUME_NONNULL_BEGIN
  props of the result.
  */
 - (nullable id)updateWithPreparedDynamicProps NS_SWIFT_NAME(updateWithPreparedDynamicProps());
+
+/**
+ Creates a shadow node with the current props, lays it out with Yoga as the root of a tree no larger than
+ `maximumSize`, and returns the size of its frame.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize NS_SWIFT_NAME(layoutSize(maximumSize:));
 
 /**
  Drops the current props, as Fabric does when the view's shadow node goes away.

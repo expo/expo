@@ -123,14 +123,25 @@ open class ExpoNativeView: ExpoNativeViewObjC {
       return decodedViewType._makePropsDecoder(viewName: unqualifiedTypeName(decodedViewType))
     }
     let baseClass: AnyClass = viewType._componentViewBaseClass
+    let measureContent = viewType._makeContentMeasurer()
 
-    if !ExpoNativeViewObjC.registerComponentViewClass(baseClass, componentName: componentName, makePropsDecoder: makePropsDecoder) {
+    if !ExpoNativeViewObjC.registerComponentViewClass(
+      baseClass,
+      componentName: componentName,
+      makePropsDecoder: makePropsDecoder,
+      measureContent: measureContent
+    ) {
       guard let viewClass = objc_allocateClassPair(baseClass, componentName, 0) else {
         log.error("Cannot register the view '\(viewType)' because a class named '\(componentName)' already exists")
         return
       }
       objc_registerClassPair(viewClass)
-      ExpoNativeViewObjC.registerComponentViewClass(viewClass, componentName: componentName, makePropsDecoder: makePropsDecoder)
+      ExpoNativeViewObjC.registerComponentViewClass(
+        viewClass,
+        componentName: componentName,
+        makePropsDecoder: makePropsDecoder,
+        measureContent: measureContent
+      )
     }
     registeredViewTypes[componentName] = ObjectIdentifier(viewType)
   }

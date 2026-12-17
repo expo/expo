@@ -14,14 +14,50 @@ react::Point NewViewShadowNode::getContentOriginOffset(bool includeTransform) co
   if (!includeTransform) {
     return ConcreteViewShadowNode::getContentOriginOffset(includeTransform);
   }
-  // Only `NewComponentDescriptor` creates these nodes.
-  const auto &descriptor = static_cast<const NewComponentDescriptor &>(getFamily().getComponentDescriptor());
-  if (!descriptor.componentFlavor().hasZeroContentOrigin) {
+  if (!componentFlavor().hasZeroContentOrigin) {
     return ConcreteViewShadowNode::getContentOriginOffset(includeTransform);
   }
   // `computeRelativeLayoutMetrics` adds the layout origin of the view before it asks for this offset.
   const auto origin = getLayoutMetrics().frame.origin;
   return {.x = -origin.x, .y = -origin.y};
+}
+
+react::Size NewViewShadowNode::measureContent(
+  const react::LayoutContext &layoutContext,
+  const react::LayoutConstraints &layoutConstraints
+) const {
+  const auto &measure = componentFlavor().measureContent;
+  if (!measure) {
+    return ConcreteViewShadowNode::measureContent(layoutContext, layoutConstraints);
+  }
+  // Yoga treats a size outside of the constraints as an error.
+  return layoutConstraints.clamp(measure(getConcreteProps().decodedProps, layoutConstraints, layoutContext));
+}
+
+void NewViewShadowNode::completeClone(
+  const react::ShadowNode &sourceShadowNode,
+  const react::ShadowNodeFragment &fragment
+) {
+  ConcreteViewShadowNode::completeClone(sourceShadowNode, fragment);
+
+  if (fragment.props && getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode)) {
+    const auto &sourceProps = static_cast<const NewViewProps &>(*sourceShadowNode.getProps());
+    if (getConcreteProps().decodedProps != sourceProps.decodedProps) {
+      dirtyLayout();
+    }
+  }
+}
+
+bool NewViewShadowNode::shouldNewRevisionDirtyMeasurement(
+  const react::ShadowNode & /*sourceShadowNode*/,
+  const react::ShadowNodeFragment & /*fragment*/
+) const {
+  return false;
+}
+
+const NewComponentFlavor &NewViewShadowNode::componentFlavor() const {
+  // Only `NewComponentDescriptor` creates these nodes.
+  return static_cast<const NewComponentDescriptor &>(getFamily().getComponentDescriptor()).componentFlavor();
 }
 
 } // namespace expo::views
