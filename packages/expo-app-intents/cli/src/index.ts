@@ -74,7 +74,7 @@ program
   .option(
     '--examples <examples...>',
     'Example native code to scaffold. Use "all", or choose any of: minimal, counter, ' +
-      'restaurant, mail, notes.'
+      'restaurant, mail, memories.'
   )
   .option(
     '--visual-intelligence',

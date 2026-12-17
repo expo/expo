@@ -4,7 +4,7 @@ import type { AppIntentEntity } from 'expo-app-intents';
 const counterStateKey = 'native-component-list:app-intents:counter';
 const latestOrderKey = 'native-component-list:app-intents:latest-order';
 const mailDraftsKey = 'native-component-list:app-intents:mail-drafts';
-const notesKey = 'native-component-list:app-intents:notes';
+const memoriesKey = 'native-component-list:app-intents:memories';
 
 export type AppIntentInvocationLike = {
   id: string;
@@ -48,8 +48,8 @@ export type AppIntentMailDraft = {
   hideInSuggestions?: boolean;
 };
 
-/** A note that Siri saves and changes with the Add Note and Update Note tools. */
-export type AppIntentNote = {
+/** A fact the person asked the app to remember. Siri saves and changes it with the memory tools. */
+export type AppIntentMemory = {
   id: string;
   title: string;
   text: string;
@@ -492,43 +492,43 @@ async function removeMailDrafts(invocations: AppIntentInvocationLike[]): Promise
   }
 }
 
-export async function getNotes(): Promise<AppIntentNote[]> {
-  return readJson<AppIntentNote[]>(notesKey, []);
+export async function getMemories(): Promise<AppIntentMemory[]> {
+  return readJson<AppIntentMemory[]>(memoriesKey, []);
 }
 
-/** Saves a new note under the id of the invocation that asked for it, and returns the note. */
-export async function addNote(
+/** Saves a new memory under the id of the invocation that asked for it, and returns the memory. */
+export async function addMemory(
   invocation: AppIntentInvocationLike,
   title: string,
   text: string
-): Promise<AppIntentNote> {
+): Promise<AppIntentMemory> {
   return withSerializedStateUpdate(async () => {
-    const note = { id: invocation.id, title, text, updatedAt: invocation.createdAt };
-    await writeJson<AppIntentNote[]>(notesKey, [note, ...(await getNotes())]);
-    return note;
+    const memory = { id: invocation.id, title, text, updatedAt: invocation.createdAt };
+    await writeJson<AppIntentMemory[]>(memoriesKey, [memory, ...(await getMemories())]);
+    return memory;
   });
 }
 
-/** Replaces the text of a note and returns the note, or `null` when no note has the id. */
-export async function setNoteText(id: string, text: string): Promise<AppIntentNote | null> {
+/** Replaces the text of a memory and returns the memory, or `null` when no memory has the id. */
+export async function setMemoryText(id: string, text: string): Promise<AppIntentMemory | null> {
   return withSerializedStateUpdate(async () => {
-    const notes = await getNotes();
-    const note = notes.find((candidate) => candidate.id === id);
-    if (!note) {
+    const memories = await getMemories();
+    const memory = memories.find((candidate) => candidate.id === id);
+    if (!memory) {
       return null;
     }
-    const updated = { ...note, text, updatedAt: Date.now() };
-    await writeJson<AppIntentNote[]>(
-      notesKey,
-      notes.map((candidate) => (candidate.id === id ? updated : candidate))
+    const updated = { ...memory, text, updatedAt: Date.now() };
+    await writeJson<AppIntentMemory[]>(
+      memoriesKey,
+      memories.map((candidate) => (candidate.id === id ? updated : candidate))
     );
     return updated;
   });
 }
 
-/** Projects the notes into the shape the native `NoteEntity.init(record:)` reads. */
-export function notesToEntityCatalog(notes: AppIntentNote[]): AppIntentEntity[] {
-  return notes.map((note) => ({ id: note.id, title: note.title, subtitle: note.text }));
+/** Projects the memories into the shape the native `MemoryEntity.init(record:)` reads. */
+export function memoriesToEntityCatalog(memories: AppIntentMemory[]): AppIntentEntity[] {
+  return memories.map(({ id, title, text }) => ({ id, title, subtitle: text }));
 }
 
 type AppIntentHandlerDescriptor = {

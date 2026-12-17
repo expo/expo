@@ -6,7 +6,7 @@ import path from 'path';
 import prompts from 'prompts';
 import type { PromptObject } from 'prompts';
 
-export const ALL_INIT_EXAMPLES = ['minimal', 'counter', 'restaurant', 'mail', 'notes'] as const;
+export const ALL_INIT_EXAMPLES = ['minimal', 'counter', 'restaurant', 'mail', 'memories'] as const;
 
 export type InitExample = (typeof ALL_INIT_EXAMPLES)[number];
 
@@ -36,9 +36,10 @@ const EXAMPLE_DESCRIPTIONS: Record<InitExample, string> = {
   counter: 'Adds a Siri shortcut that opens the app and dispatches an increaseCounter invocation.',
   restaurant: 'Adds a dish-ordering shortcut backed by a dynamic Dish entity catalog.',
   mail: 'Adds a mail draft example that uses Apple App Intent schema domains, with no shortcut phrases.',
-  notes:
-    'Adds Siri tools that add and update notes in JavaScript tasks, and a skill that tells Siri ' +
-    'when to use them. Needs the iOS 27.3 SDK and expo-task-manager.',
+  memories:
+    'Adds Siri tools that save and update facts the person asks the app to remember, such as ' +
+    'birthdays and appointments, in JavaScript tasks, and a skill that tells Siri when to use ' +
+    'them. Needs the iOS 27.3 SDK and expo-task-manager.',
 };
 
 const EXAMPLE_TEMPLATE_FILES: Record<InitExample, string[]> = {
@@ -57,13 +58,13 @@ const EXAMPLE_TEMPLATE_FILES: Record<InitExample, string[]> = {
     'examples/mail/Queries/MailDraftEntityQuery.swift',
     'examples/mail/Queries/MailAccountEntityQuery.swift',
   ],
-  notes: [
-    'examples/notes/AddNoteIntent.swift',
-    'examples/notes/UpdateNoteIntent.swift',
-    'examples/notes/Entities/NoteEntity.swift',
-    'examples/notes/Entities/NewNote.swift',
-    'examples/notes/Queries/NoteEntityQuery.swift',
-    'examples/notes/skills/notes/SKILL.md',
+  memories: [
+    'examples/memories/AddMemoryIntent.swift',
+    'examples/memories/UpdateMemoryIntent.swift',
+    'examples/memories/Entities/MemoryEntity.swift',
+    'examples/memories/Entities/NewMemory.swift',
+    'examples/memories/Queries/MemoryEntityQuery.swift',
+    'examples/memories/skills/memories/SKILL.md',
   ],
 };
 
@@ -100,44 +101,44 @@ const VISUAL_INTELLIGENCE_REGISTRATION = `      if #available(iOS 18.0, macOS 15
 const VISUAL_INTELLIGENCE_REGISTRATION_PATTERN = /registerIndexed\s*\(\s*["']mailDraft["']/;
 
 /**
- * The `OnCreate` statement that indexes the published notes in Spotlight. The example has no search
- * tool, so the index is the only way Siri finds a note. Indented for the body of `OnCreate`.
+ * The `OnCreate` statement that indexes the published memories in Spotlight. The example has no
+ * search tool, so the index is the only way Siri finds a memory. Indented for the body of `OnCreate`.
  */
-const NOTES_REGISTRATION = `      #if canImport(AppIntents, _version: 301.2) // iOS 27.3 SDK
+const MEMORIES_REGISTRATION = `      #if canImport(AppIntents, _version: 301.2) // iOS 27.3 SDK
       if #available(iOS 27.3, macOS 27.3, *) {
-        AppEntityIdentifierRegistry.shared.registerIndexed("note", as: NoteEntity.self)
+        AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)
       }
       #endif`;
 
-const NOTES_REGISTRATION_PATTERN = /registerIndexed\s*\(\s*["']note["']/;
+const MEMORIES_REGISTRATION_PATTERN = /registerIndexed\s*\(\s*["']memory["']/;
 
 /**
- * The JavaScript tasks that `AddNoteIntent` and `UpdateNoteIntent` run. Printed rather than written,
- * because they belong in a module the app imports at startup, which init cannot pick.
+ * The JavaScript tasks that `AddMemoryIntent` and `UpdateMemoryIntent` run. Printed rather than
+ * written, because they belong in a module the app imports at startup, which init cannot pick.
  */
-const NOTES_TASKS_SNIPPET = `import { setEntityCatalogAsync, type AppIntentInvocation } from 'expo-app-intents';
+const MEMORIES_TASKS_SNIPPET = `import { setEntityCatalogAsync, type AppIntentInvocation } from 'expo-app-intents';
 import * as TaskManager from 'expo-task-manager';
 
-// getNotesAsync, addNoteAsync and setNoteTextAsync stand for your app's note storage.
-async function publishNotesAsync() {
-  const notes = await getNotesAsync();
-  const catalog = notes.map((note) => ({ id: note.id, title: note.title, subtitle: note.text }));
-  await setEntityCatalogAsync('note', catalog);
+// getMemoriesAsync, addMemoryAsync and setMemoryTextAsync stand for your app's memory storage.
+async function publishMemoriesAsync() {
+  const memories = await getMemoriesAsync();
+  const catalog = memories.map(({ id, title, text }) => ({ id, title, subtitle: text }));
+  await setEntityCatalogAsync('memory', catalog);
 }
 
-TaskManager.defineTask<AppIntentInvocation>('addNote', async ({ data: { params } }) => {
-  const note = await addNoteAsync(String(params.title), String(params.text));
-  await publishNotesAsync();
-  return note.id;
+TaskManager.defineTask<AppIntentInvocation>('addMemory', async ({ data: { params } }) => {
+  const memory = await addMemoryAsync(String(params.title), String(params.text));
+  await publishMemoriesAsync();
+  return memory.id;
 });
 
-TaskManager.defineTask<AppIntentInvocation>('updateNote', async ({ data: { params } }) => {
-  const note = await setNoteTextAsync(String(params.id), String(params.text));
-  if (!note) {
-    throw new Error('That note no longer exists.');
+TaskManager.defineTask<AppIntentInvocation>('updateMemory', async ({ data: { params } }) => {
+  const memory = await setMemoryTextAsync(String(params.id), String(params.text));
+  if (!memory) {
+    throw new Error('That memory no longer exists.');
   }
-  await publishNotesAsync();
-  return note.id;
+  await publishMemoriesAsync();
+  return memory.id;
 });`;
 
 const DONATIONS_DESCRIPTION =
@@ -217,7 +218,7 @@ function hasDonationRegistration(contents: string, entry: DonationEntry): boolea
 function renderAppIntentsSetup(options: {
   hasShortcuts: boolean;
   visualIntelligence: boolean;
-  notes: boolean;
+  memories: boolean;
   donationEntries: readonly DonationEntry[];
 }): string {
   const onCreate: string[] = [];
@@ -227,8 +228,8 @@ function renderAppIntentsSetup(options: {
   if (options.visualIntelligence) {
     onCreate.push(VISUAL_INTELLIGENCE_REGISTRATION);
   }
-  if (options.notes) {
-    onCreate.push(NOTES_REGISTRATION);
+  if (options.memories) {
+    onCreate.push(MEMORIES_REGISTRATION);
   }
   if (options.hasShortcuts) {
     onCreate.push(`      Task {
@@ -666,24 +667,25 @@ async function warnAboutMissingEntityRegistrationAsync(
 }
 
 /**
- * Warns when the notes example was added but the `AppIntentsSetup.swift` this run kept does not
- * register the note entity. Without it no note reaches Spotlight, so Siri finds no note to update.
+ * Warns when the memories example was added but the `AppIntentsSetup.swift` this run kept does not
+ * register the memory entity. Without it no memory reaches Spotlight, so Siri finds no memory to
+ * update.
  */
-async function warnAboutMissingNoteRegistrationAsync(
+async function warnAboutMissingMemoryRegistrationAsync(
   filePath: string,
   directory: string
 ): Promise<void> {
   const contents = await fs.readFile(filePath, 'utf8');
-  if (NOTES_REGISTRATION_PATTERN.test(contents)) {
+  if (MEMORIES_REGISTRATION_PATTERN.test(contents)) {
     return;
   }
 
-  const { snippet, location } = getOnCreateSnippet(contents, directory, NOTES_REGISTRATION);
+  const { snippet, location } = getOnCreateSnippet(contents, directory, MEMORIES_REGISTRATION);
   console.warn(
-    `${directory}/AppIntentsSetup.swift already exists and init never overwrites it, so the notes ` +
-      `example is scaffolded but NoteEntity is not registered. Siri finds notes only in Spotlight, ` +
-      `and setEntityCatalogAsync('note', ...) indexes them there only once the setup module ` +
-      `registers the entity, so until then Siri can add notes but never finds one to update. Add ` +
+    `${directory}/AppIntentsSetup.swift already exists and init never overwrites it, so the memories ` +
+      `example is scaffolded but MemoryEntity is not registered. Siri finds memories only in Spotlight, ` +
+      `and setEntityCatalogAsync('memory', ...) indexes them there only once the setup module ` +
+      `registers the entity, so until then Siri can add memories but never finds one to update. Add ` +
       `this to ${location}:\n\n${snippet}\n`
   );
 }
@@ -1110,7 +1112,7 @@ export async function runInit(options: InitOptions): Promise<void> {
   const { projectRoot, directory, examples, templatesDir } = options;
   const visualIntelligence = options.visualIntelligence ?? false;
   const donations = options.donations ?? false;
-  const notes = examples.includes('notes');
+  const memories = examples.includes('memories');
   assertVisualIntelligenceSelection(examples, visualIntelligence);
   assertDonationsSelection(examples, donations);
   const donationEntries = donations ? getDonationEntries(examples, visualIntelligence) : [];
@@ -1151,7 +1153,7 @@ export async function runInit(options: InitOptions): Promise<void> {
     renderAppIntentsSetup({
       hasShortcuts,
       visualIntelligence,
-      notes,
+      memories,
       donationEntries,
     }),
     written,
@@ -1222,8 +1224,8 @@ export async function runInit(options: InitOptions): Promise<void> {
   if (visualIntelligence && keptExistingAppIntentsSetup) {
     await warnAboutMissingEntityRegistrationAsync(appIntentsSetupPath, directory);
   }
-  if (notes && keptExistingAppIntentsSetup) {
-    await warnAboutMissingNoteRegistrationAsync(appIntentsSetupPath, directory);
+  if (memories && keptExistingAppIntentsSetup) {
+    await warnAboutMissingMemoryRegistrationAsync(appIntentsSetupPath, directory);
   }
   if (donationEntries.length > 0 && keptExistingAppIntentsSetup) {
     await warnAboutMissingDonationRegistrationsAsync(
@@ -1232,12 +1234,12 @@ export async function runInit(options: InitOptions): Promise<void> {
       donationEntries
     );
   }
-  if (notes) {
+  if (memories) {
     console.log(
-      `\nThe notes tools run JavaScript tasks, which need expo-task-manager ` +
+      `\nThe memory tools run JavaScript tasks, which need expo-task-manager ` +
         `(npx expo install expo-task-manager). Define the tasks at the top level of a module that ` +
         `your app imports at startup, because Siri can start the app in the background:\n\n` +
-        `${NOTES_TASKS_SNIPPET}\n`
+        `${MEMORIES_TASKS_SNIPPET}\n`
     );
   }
   console.log(

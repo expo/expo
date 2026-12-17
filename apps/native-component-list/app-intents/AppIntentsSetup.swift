@@ -24,7 +24,7 @@ final class AppIntentsSetup: Module {
       }
       #if canImport(AppIntents, _version: 301.2) // iOS 27.3 SDK
       if #available(iOS 27.3, macOS 27.3, *) {
-        AppEntityIdentifierRegistry.shared.registerIndexed("note", as: NoteEntity.self)
+        AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)
       }
       #endif
 
