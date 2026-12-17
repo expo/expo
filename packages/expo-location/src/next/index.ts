@@ -29,6 +29,7 @@ export {
   type HeadingUpdate,
   type HeadingWatchError,
   type HeadingWatchStatus,
+  type HeadingWatchOptions,
   type WatchHeadingParams,
   type GetPositionOptions,
   type LocationTaskOptions,

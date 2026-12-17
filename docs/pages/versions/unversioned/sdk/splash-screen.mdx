@@ -255,6 +255,13 @@ You can configure `expo-splash-screen` using its built-in [config plugin](/confi
         'Determines how the image is scaled to fit the container defined by `imageWidth`. Possible values: `contain`, `cover`, or `native`.',
       default: 'undefined',
     },
+    {
+      name: 'exitAnimation',
+      description:
+        'Controls the animation that hides the splash screen. With `custom`, the splash screen fades out as set by `setOptions`. With `system`, it uses the system exit animation. `system-on-android-12-13` uses `system` on Android 12 and 13 to avoid a startup crash and uses `custom` on all other versions.',
+      platform: 'android',
+      default: 'custom',
+    },
   ]}
 />
 

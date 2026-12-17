@@ -146,6 +146,15 @@ function Screen(props: InternalTabScreenProps) {
 
   const shared = useSharedScreenProps(props);
 
+  const visibleTitle =
+    'title' in shared.nativeRestOverrides ? shared.nativeRestOverrides.title : options.title;
+  const isSystemTab =
+    options.role || shared.nativeIosOverrides?.systemItem || shared.nativeIosOverrides?.role;
+  // UIKit can keep the old accessibility label when only the tab title changes.
+  const accessibilityLabel =
+    shared.options.tabBarItemAccessibilityLabel ??
+    (isSystemTab ? undefined : visibleTitle || undefined);
+
   const selectedIcon = shared.selectedIcon ?? shared.icon;
 
   const iosIcon = convertOptionsIconToScreensPropsIcon(
@@ -174,6 +183,7 @@ function Screen(props: InternalTabScreenProps) {
   return (
     <TabsScreen
       {...shared.options}
+      tabBarItemAccessibilityLabel={accessibilityLabel}
       pointerEvents={shared.pointerEvents}
       ios={{
         icon: !hasUnsupportedXcassetIcon && iosIcon?.platform === 'ios' ? iosIcon.icon : undefined,

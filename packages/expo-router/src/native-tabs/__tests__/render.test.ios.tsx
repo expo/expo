@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react-native';
-import React, { isValidElement, use } from 'react';
+import React, { use } from 'react';
 import { Button, View } from 'react-native';
 import { Tabs, type TabsHostProps, type TabsScreenProps } from 'react-native-screens';
 
@@ -12,10 +12,12 @@ import { IsWithinNativeNavigator } from '../../standard-navigation';
 import { act, fireEvent, renderRouter } from '../../testing-library';
 import { NativeTabs } from '../NativeTabs';
 import { NativeTabsView } from '../NativeTabsView';
-import { BottomAccessoryPlacementContext } from '../hooks';
 import { SUPPORTED_BLUR_EFFECTS, SUPPORTED_TAB_BAR_MINIMIZE_BEHAVIORS } from '../types';
 
-afterEach(() => router.setTransitionMode('preload-only'));
+afterEach(() => {
+  router.setTransitionMode('preload-only');
+  jest.useRealTimers();
+});
 
 jest.mock('react-native-screens', () => {
   const { View }: typeof import('react-native') = jest.requireActual('react-native');
@@ -531,92 +533,6 @@ describe('First focused tab', () => {
 
 describe('Dynamic tab visibility remounting', () => {
   describe('Plain tabs structure', () => {
-    it('navigator remounts when tab is hidden dynamically', async () => {
-      const onMount = jest.fn();
-
-      function ScreenWithMount({ testID }: { testID: string }) {
-        React.useEffect(() => {
-          onMount(testID);
-        }, []);
-        return <View testID={testID} />;
-      }
-
-      await renderRouter({
-        _layout: function Layout() {
-          const [isHidden, setIsHidden] = React.useState(false);
-          return (
-            <>
-              <Button testID="toggle" title="Toggle" onPress={() => setIsHidden(!isHidden)} />
-              <NativeTabs>
-                <NativeTabs.Trigger name="index" />
-                <NativeTabs.Trigger name="second" hidden={isHidden} />
-              </NativeTabs>
-            </>
-          );
-        },
-        index: () => <ScreenWithMount testID="index" />,
-        second: () => <ScreenWithMount testID="second" />,
-      });
-
-      // Initial mount - both screens mounted
-      expect(onMount).toHaveBeenCalledTimes(2);
-      expect(onMount).toHaveBeenCalledWith('index');
-      expect(onMount).toHaveBeenCalledWith('second');
-
-      // Clear mock and trigger state change (hide second tab)
-      onMount.mockClear();
-      await act(async () => {
-        await fireEvent.press(screen.getByTestId('toggle'));
-      });
-
-      // Verify remount occurred - index remounts due to navigator remount
-      expect(onMount).toHaveBeenCalledTimes(1);
-      expect(onMount).toHaveBeenCalledWith('index');
-    });
-
-    it('navigator remounts when tab is shown dynamically', async () => {
-      const onMount = jest.fn();
-
-      function ScreenWithMount({ testID }: { testID: string }) {
-        React.useEffect(() => {
-          onMount(testID);
-        }, []);
-        return <View testID={testID} />;
-      }
-
-      await renderRouter({
-        _layout: function Layout() {
-          const [isHidden, setIsHidden] = React.useState(true);
-          return (
-            <>
-              <Button testID="toggle" title="Toggle" onPress={() => setIsHidden(!isHidden)} />
-              <NativeTabs>
-                <NativeTabs.Trigger name="index" />
-                <NativeTabs.Trigger name="second" hidden={isHidden} />
-              </NativeTabs>
-            </>
-          );
-        },
-        index: () => <ScreenWithMount testID="index" />,
-        second: () => <ScreenWithMount testID="second" />,
-      });
-
-      // Initial mount - only index mounted (second is hidden)
-      expect(onMount).toHaveBeenCalledTimes(1);
-      expect(onMount).toHaveBeenCalledWith('index');
-
-      // Clear mock and trigger state change (show second tab)
-      onMount.mockClear();
-      await act(async () => {
-        await fireEvent.press(screen.getByTestId('toggle'));
-      });
-
-      // Verify remount occurred - both screens mount after showing
-      expect(onMount).toHaveBeenCalledTimes(2);
-      expect(onMount).toHaveBeenCalledWith('index');
-      expect(onMount).toHaveBeenCalledWith('second');
-    });
-
     it('navigator remounts when tab Trigger is conditionally mounted', async () => {
       const onMount = jest.fn();
 
@@ -1040,38 +956,6 @@ describe('Misc', () => {
 
     await act(() => router.navigate('/stack'));
     expect(screen.getByTestId('stack-index')).toBeVisible();
-  });
-
-  it('passes the bottom accessory to NativeTabsView', async () => {
-    const BottomAccessoryContent = jest.fn(() => <View testID="bottom-accessory" />);
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.BottomAccessory>
-            <BottomAccessoryContent />
-          </NativeTabs.BottomAccessory>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsHost).toHaveBeenCalledTimes(1);
-    expect(TabsHost.mock.calls[0]![0].ios?.bottomAccessory).toBeDefined();
-
-    const bottomAccessoryFn = TabsHost.mock.calls[0]![0].ios!.bottomAccessory!;
-    const regularRender = bottomAccessoryFn('regular');
-    const inlineRender = bottomAccessoryFn('inline');
-
-    expect(isValidElement(regularRender)).toBe(true);
-    // To satisfy TypeScript
-    if (!isValidElement(regularRender)) throw new Error();
-    expect(regularRender.type === BottomAccessoryPlacementContext).toBe(true);
-
-    expect(isValidElement(inlineRender)).toBe(true);
-    // To satisfy TypeScript
-    if (!isValidElement(inlineRender)) throw new Error();
-    expect(inlineRender.type === BottomAccessoryPlacementContext).toBe(true);
   });
 
   it.each([

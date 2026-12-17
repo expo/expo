@@ -32,13 +32,18 @@ internal struct LongPressContextMenu<ActivationElement: View, MenuContent: View>
   }
 }
 
-struct ContextMenu: ExpoSwiftUI.View {
-  @ObservedObject var props: ContextMenuProps
+@ExpoView<ExpoUIViewProps>("ContextMenu")
+public struct ContextMenuView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props, appContext: appContext)
+  }
 
-  var body: some View {
-    let activationElement = props.children?.slot("trigger")
-    let menuContent = props.children?.slot("items")
-    let preview = props.children?.slot("preview")
+  @ViewBuilder
+  private var content: some View {
+    let activationElement = children.slot("trigger")
+    let menuContent = children.slot("items")
+    let preview = children.slot("preview")
 
     if let activationElement {
       if let preview {

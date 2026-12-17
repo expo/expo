@@ -25,7 +25,60 @@
 import { requireNativeView } from 'expo';
 
 import { type PrimitiveBaseProps, transformProps } from '../layout-types';
+import type { Alignment } from '../modifiers';
+import type { AnimationSpec } from '../modifiers/animation';
 import { ENTER_TRANSITION_SYMBOL, EXIT_TRANSITION_SYMBOL } from './symbols';
+
+/**
+ * An animation spec for a transition that animates a size or an offset.
+ * Use `spring()`, `tween()`, or `snap()` from `@expo/ui/jetpack-compose/modifiers`.
+ * `keyframes()` is not supported, because its keyframe values are numbers.
+ */
+export type SizeOrOffsetAnimationSpec = Exclude<AnimationSpec, { $type: 'keyframes' }>;
+
+/**
+ * An alignment on the horizontal axis, as in Compose's `Alignment.Horizontal`.
+ */
+export type HorizontalTransitionAlignment = Extract<
+  Alignment,
+  'start' | 'centerHorizontally' | 'end'
+>;
+
+/**
+ * An alignment on the vertical axis, as in Compose's `Alignment.Vertical`.
+ */
+export type VerticalTransitionAlignment = Extract<Alignment, 'top' | 'centerVertically' | 'bottom'>;
+
+/**
+ * An alignment on both axes, as in Compose's `Alignment`.
+ */
+export type TransitionAlignment = Exclude<
+  Alignment,
+  HorizontalTransitionAlignment | VerticalTransitionAlignment
+>;
+
+type FloatTransitionParams = {
+  /**
+   * The animation of the transition. Without it, the transition uses the Compose default spring.
+   */
+  animationSpec?: AnimationSpec;
+};
+
+type OffsetTransitionParams = {
+  /**
+   * The animation of the transition. Without it, the transition uses the Compose default spring.
+   */
+  animationSpec?: SizeOrOffsetAnimationSpec;
+};
+
+type SizeTransitionParams = OffsetTransitionParams & {
+  /**
+   * Whether to clip the content to the animated size. When `false`, the content draws at its
+   * full size during the transition.
+   * @default true
+   */
+  clip?: boolean;
+};
 
 type EnterTransitionRecord = {
   type:
@@ -42,6 +95,9 @@ type EnterTransitionRecord = {
   /** Fraction of height: -1.0 = full height top, 1.0 = full height bottom */
   initialOffsetY?: number;
   initialScale?: number;
+  expandFrom?: Alignment;
+  clip?: boolean;
+  animationSpec?: AnimationSpec;
 };
 
 type ExitTransitionRecord = {
@@ -59,6 +115,9 @@ type ExitTransitionRecord = {
   /** Fraction of height: -1.0 = full height top, 1.0 = full height bottom */
   targetOffsetY?: number;
   targetScale?: number;
+  shrinkTowards?: Alignment;
+  clip?: boolean;
+  animationSpec?: AnimationSpec;
 };
 
 /**
@@ -109,22 +168,46 @@ function createExitTransition(records: ExitTransitionRecord[]): ExitTransitionTy
  */
 export const EnterTransition = {
   /** Fades the content in. */
-  fadeIn: (params?: { initialAlpha?: number }) =>
+  fadeIn: (params?: FloatTransitionParams & { initialAlpha?: number }) =>
     createEnterTransition([{ type: 'fadeIn', ...params }]),
   /** Slides the content in horizontally. */
-  slideInHorizontally: (params?: { initialOffsetX?: number }) =>
+  slideInHorizontally: (params?: OffsetTransitionParams & { initialOffsetX?: number }) =>
     createEnterTransition([{ type: 'slideInHorizontally', ...params }]),
   /** Slides the content in vertically. */
-  slideInVertically: (params?: { initialOffsetY?: number }) =>
+  slideInVertically: (params?: OffsetTransitionParams & { initialOffsetY?: number }) =>
     createEnterTransition([{ type: 'slideInVertically', ...params }]),
-  /** Expands the content from the center. */
-  expandIn: () => createEnterTransition([{ type: 'expandIn' }]),
-  /** Expands the content horizontally from the center. */
-  expandHorizontally: () => createEnterTransition([{ type: 'expandHorizontally' }]),
-  /** Expands the content vertically from the center. */
-  expandVertically: () => createEnterTransition([{ type: 'expandVertically' }]),
+  /** Expands the content from `expandFrom`, which is the bottom end by default. */
+  expandIn: (
+    params?: SizeTransitionParams & {
+      /**
+       * The point of the content that shows first.
+       * @default 'bottomEnd'
+       */
+      expandFrom?: TransitionAlignment;
+    }
+  ) => createEnterTransition([{ type: 'expandIn', ...params }]),
+  /** Expands the content horizontally from `expandFrom`, which is the end by default. */
+  expandHorizontally: (
+    params?: SizeTransitionParams & {
+      /**
+       * The edge of the content that shows first.
+       * @default 'end'
+       */
+      expandFrom?: HorizontalTransitionAlignment;
+    }
+  ) => createEnterTransition([{ type: 'expandHorizontally', ...params }]),
+  /** Expands the content vertically from `expandFrom`, which is the bottom by default. */
+  expandVertically: (
+    params?: SizeTransitionParams & {
+      /**
+       * The edge of the content that shows first.
+       * @default 'bottom'
+       */
+      expandFrom?: VerticalTransitionAlignment;
+    }
+  ) => createEnterTransition([{ type: 'expandVertically', ...params }]),
   /** Scales the content in from a smaller size. */
-  scaleIn: (params?: { initialScale?: number }) =>
+  scaleIn: (params?: FloatTransitionParams & { initialScale?: number }) =>
     createEnterTransition([{ type: 'scaleIn', ...params }]),
 };
 
@@ -144,22 +227,46 @@ export const EnterTransition = {
  */
 export const ExitTransition = {
   /** Fades the content out. */
-  fadeOut: (params?: { targetAlpha?: number }) =>
+  fadeOut: (params?: FloatTransitionParams & { targetAlpha?: number }) =>
     createExitTransition([{ type: 'fadeOut', ...params }]),
   /** Slides the content out horizontally. */
-  slideOutHorizontally: (params?: { targetOffsetX?: number }) =>
+  slideOutHorizontally: (params?: OffsetTransitionParams & { targetOffsetX?: number }) =>
     createExitTransition([{ type: 'slideOutHorizontally', ...params }]),
   /** Slides the content out vertically. */
-  slideOutVertically: (params?: { targetOffsetY?: number }) =>
+  slideOutVertically: (params?: OffsetTransitionParams & { targetOffsetY?: number }) =>
     createExitTransition([{ type: 'slideOutVertically', ...params }]),
-  /** Shrinks the content towards the center. */
-  shrinkOut: () => createExitTransition([{ type: 'shrinkOut' }]),
-  /** Shrinks the content horizontally towards the center. */
-  shrinkHorizontally: () => createExitTransition([{ type: 'shrinkHorizontally' }]),
-  /** Shrinks the content vertically towards the center. */
-  shrinkVertically: () => createExitTransition([{ type: 'shrinkVertically' }]),
+  /** Shrinks the content towards `shrinkTowards`, which is the bottom end by default. */
+  shrinkOut: (
+    params?: SizeTransitionParams & {
+      /**
+       * The point of the content that stays visible longest.
+       * @default 'bottomEnd'
+       */
+      shrinkTowards?: TransitionAlignment;
+    }
+  ) => createExitTransition([{ type: 'shrinkOut', ...params }]),
+  /** Shrinks the content horizontally towards `shrinkTowards`, which is the end by default. */
+  shrinkHorizontally: (
+    params?: SizeTransitionParams & {
+      /**
+       * The edge of the content that stays visible longest.
+       * @default 'end'
+       */
+      shrinkTowards?: HorizontalTransitionAlignment;
+    }
+  ) => createExitTransition([{ type: 'shrinkHorizontally', ...params }]),
+  /** Shrinks the content vertically towards `shrinkTowards`, which is the bottom by default. */
+  shrinkVertically: (
+    params?: SizeTransitionParams & {
+      /**
+       * The edge of the content that stays visible longest.
+       * @default 'bottom'
+       */
+      shrinkTowards?: VerticalTransitionAlignment;
+    }
+  ) => createExitTransition([{ type: 'shrinkVertically', ...params }]),
   /** Scales the content out to a smaller size. */
-  scaleOut: (params?: { targetScale?: number }) =>
+  scaleOut: (params?: FloatTransitionParams & { targetScale?: number }) =>
     createExitTransition([{ type: 'scaleOut', ...params }]),
 };
 

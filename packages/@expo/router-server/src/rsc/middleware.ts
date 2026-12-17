@@ -31,12 +31,7 @@ function getServerActionManifest(
 ): Record<
   // Input ID
   string,
-  [
-    // Metro ID
-    string,
-    // Chunk location.
-    string,
-  ]
+  [metroId: string, chunk: string, exportNames: string[]]
 > {
   const filePath = `../../rsc/${platform}/action-manifest${serverOutputExtension}`;
   return serverRequire(filePath);
@@ -97,7 +92,7 @@ export async function renderRscWithImportsAsync(
     {
       isExporting: true,
 
-      resolveClientEntry(file: string, isServer: boolean) {
+      resolveClientEntry(file: string, isServer: boolean, name: string) {
         debug('resolveClientEntry', file, { isServer });
 
         if (isServer) {
@@ -105,7 +100,14 @@ export async function renderRscWithImportsAsync(
 
           if (actionManifestFile == null) {
             throw new Error(
-              `Could not find file in server action manifest: ${file}. ${JSON.stringify(actionManifest)}`
+              `Could not call a server function in "${file}": the file has no server functions registered by the compiler.`
+            );
+          }
+
+          // NOTE(@kitten): A manifest from an older CLI has no export names and must fail closed.
+          if (!actionManifestFile[2]?.includes(name)) {
+            throw new Error(
+              `Could not call server function "${file}#${name}": the export is not registered by the compiler as a server function.`
             );
           }
 

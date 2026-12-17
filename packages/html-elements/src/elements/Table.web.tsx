@@ -5,7 +5,7 @@ import type { ViewProps } from '../primitives/View';
 
 function createView(nativeProps: ViewProps & { __element: string }): ComponentType<ViewProps> {
   return function Dom(props: ViewProps) {
-    // @ts-expect-error - View and ViewProps have no properties in common
+    // @ts-expect-error - react-native and react-native-web declare different ViewProps types
     return <View {...nativeProps} {...props} />;
   };
 }

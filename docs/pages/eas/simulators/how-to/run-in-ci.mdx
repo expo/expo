@@ -12,7 +12,9 @@ A CI job can start an Expo Simulators session, install a build, run checks again
 
 ## Set up authentication
 
-Create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) on the account that owns the project. Give it the [Developer role](/accounts/account-types/#manage-access) or higher. Developer is the minimum role that can create and stop sessions. Store its access token in the secret store of your CI system as `EXPO_TOKEN`.
+In [Expo Workflows](/eas/workflows/introduction/), each job has an `EXPO_TOKEN` already, so you do not need to create a token. By default, the token acts with the role of the person or robot that starts the run, up to the Release Manager role. A [`type: agent`](/preview/agent-sessions/agent-job-reference/) job gets the Runner role by default. To set the role of the token, use [`permissions`](/eas/workflows/syntax/#permissions) in the workflow.
+
+In another CI system, such as GitHub Actions, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) on the account that owns the project. Give it the [Runner role](/accounts/account-types/#manage-access) or higher. Runner is the minimum role that can create and stop sessions. Store its access token in the secret store of your CI system as `EXPO_TOKEN`.
 
 CI jobs cannot use `eas login`. EAS CLI reads `EXPO_TOKEN` from the environment.
 
@@ -89,9 +91,9 @@ Yes, a session can wait for available concurrency before it starts. EAS CLI show
 
 <Collapsible summary="Can I run sessions in parallel?">
 
-Yes. Start each session with its own name and tags. `simulator:exec` passes your shell environment to the command. When the **.env.eas-simulator** file in the project directory contains `EAS_SIMULATOR_SESSION_ID`, its values replace the exported connection variables. The file holds one session, so use a separate copy of the project directory for each parallel session. `simulator:get`, `simulator:stop`, `simulator:events`, `simulator:logs`, and `simulator:control` also accept `--id <session-id>`.
+Yes. Start each session with its own name and tags. `simulator:exec` passes your shell environment to the command. When the **.env.eas-simulator** file in the project directory contains `EAS_SIMULATOR_SESSION_ID`, its values replace the exported connection variables. The file holds one session, so use a separate copy of the project directory for each parallel session. Pass `--id <session-id>` to [commands that select a session by ID](/eas/simulators/how-it-works/agent-targeting/#how-a-command-selects-its-session).
 
-With `--out-config-type env`, the start command prints shell exports instead of writing **.env.eas-simulator**. Run the printed `export` lines in the shell of the job before you run controller commands. The exports do not include the session ID, so pass `--id` to `get`, `stop`, `events`, `logs`, and `control`. A leftover **.env.eas-simulator** file in the project directory replaces these exports. Delete the file, or run the job in a separate directory. See [Run parallel sessions](/eas/simulators/how-it-works/agent-targeting/#run-parallel-sessions).
+With `--out-config-type env`, the start command prints shell exports instead of writing **.env.eas-simulator**. Run the printed `export` lines in the shell of the job before you run controller commands. The exports do not include the session ID. A leftover **.env.eas-simulator** file in the project directory replaces these exports. Delete the file, or run the job in a separate directory. See [Run parallel sessions](/eas/simulators/how-it-works/agent-targeting/#run-parallel-sessions).
 
 </Collapsible>
 

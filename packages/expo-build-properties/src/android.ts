@@ -93,6 +93,10 @@ export const withAndroidBuildProperties = createBuildGradlePropsConfigPlugin<Plu
       propValueGetter: (config) => config.android?.useLegacyPackaging?.toString(),
     },
     {
+      propName: 'expo.useOkHttp5',
+      propValueGetter: (config) => config.android?.useOkHttp5?.toString(),
+    },
+    {
       propName: 'android.extraMavenRepos',
       propValueGetter: (config) => {
         const extraMavenRepos = (config.android?.extraMavenRepos ?? []).map((item) => {

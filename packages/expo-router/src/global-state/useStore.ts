@@ -3,7 +3,6 @@
 import Constants from 'expo-constants';
 import type { ComponentType } from 'react';
 import { Fragment, useEffect, useMemo } from 'react';
-import { Platform } from 'react-native';
 
 import type { ExpoLinkingOptions, LinkingConfigOptions } from '../getLinkingConfig';
 import { getLinkingConfig } from '../getLinkingConfig';
@@ -30,7 +29,7 @@ export function useRouterConfig(
       ...config,
       skipGenerated: true,
       ignoreEntryPoints: true,
-      platform: Platform.OS,
+      platform: process.env.EXPO_OS,
       preserveRedirectAndRewrites: true,
     });
 

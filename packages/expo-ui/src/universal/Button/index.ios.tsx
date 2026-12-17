@@ -2,6 +2,7 @@ import { Button as SwiftUIButton } from '@expo/ui/swift-ui';
 import { buttonStyle } from '@expo/ui/swift-ui/modifiers';
 import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { omitUserOverridden } from '../modifierUtils';
 import { transformToModifiers } from '../transformStyle';
 import type { ButtonProps, ButtonVariant } from './types';
@@ -25,6 +26,7 @@ export function Button({
   testID,
   modifiers: extraModifiers,
 }: ButtonProps) {
+  const autoHost = useAutoHost('style', style);
   // A user-supplied buttonStyle modifier replaces the variant's.
   const buttonSpecificModifiers: ModifierConfig[] = omitUserOverridden(
     [buttonStyle(variantButtonStyle[variant])],
@@ -32,7 +34,7 @@ export function Button({
   );
 
   const universalModifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Button' }
@@ -40,7 +42,7 @@ export function Button({
 
   const modifiers = [...buttonSpecificModifiers, ...universalModifiers];
 
-  return (
+  return autoHost.render(
     <SwiftUIButton
       onPress={onPress}
       label={!children ? label : undefined}

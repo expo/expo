@@ -1,0 +1,165 @@
+name: iOS SwiftPM App
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &trigger_paths
+      - .github/workflows/ios-swiftpm-app.yml
+      - .github/scripts/ios-swiftpm-app-launch.sh
+      - apps/minimal-swiftpm/**
+      - packages/**/Package.swift
+      - packages/**/spm.config.json
+      - packages/expo/scripts/spm/**
+      - packages/expo-modules-autolinking/src/**
+      - packages/expo-modules-core/common/**
+      - packages/expo-modules-core/ios/**
+      - packages/expo-modules-jsi/apple/**
+      - packages/expo/Expo.podspec
+      - packages/expo/ios/**
+      - packages/@expo/dom-webview/ios/**
+      - packages/@expo/log-box/ExpoLogBox.podspec
+      - packages/@expo/log-box/ios/**
+      - packages/expo-asset/ios/**
+      - packages/expo-constants/ios/**
+      - packages/expo-crypto/ios/**
+      - packages/expo-file-system/ios/**
+      - packages/expo-font/ios/**
+      - packages/expo-image/ios/**
+      - packages/expo-keep-awake/ios/**
+      - packages/expo-sqlite/ios/**
+      - packages/expo-modules-core/*.podspec
+      - packages/expo/expo-module.config.json
+      - packages/expo-modules-core/expo-module.config.json
+      - packages/expo-modules-jsi/expo-module.config.json
+      - packages/@expo/dom-webview/expo-module.config.json
+      - packages/@expo/log-box/expo-module.config.json
+      - packages/expo-asset/expo-module.config.json
+      - packages/expo-constants/expo-module.config.json
+      - packages/expo-crypto/expo-module.config.json
+      - packages/expo-file-system/expo-module.config.json
+      - packages/expo-font/expo-module.config.json
+      - packages/expo-image/expo-module.config.json
+      - packages/expo-keep-awake/expo-module.config.json
+      - packages/expo-sqlite/expo-module.config.json
+      - packages/expo-modules-core/package.json
+      - packages/expo-modules-jsi/package.json
+      - tools/src/commands/PrebuildPackages.ts
+      - tools/src/prebuilds/**
+  push:
+    branches:
+      - main
+      - 'sdk-*'
+    paths: *trigger_paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Draft pull requests skip this paid macOS job. Marking the pull request ready for review runs it.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: blacksmith-6vcpu-macos-26
+    timeout-minutes: 90
+    steps:
+      - name: 👀 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 🔨 Switch to Xcode 26.4.1
+        run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
+      - name: ➕ Add `bin` to GITHUB_PATH
+        run: echo "$(pwd)/bin" >> "$GITHUB_PATH"
+      - name: 🔨 Install pnpm
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+      - name: 🔨 Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - name: 📦 Install node modules
+        run: pnpm install --frozen-lockfile
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: expo
+      # setup-apple-spm runs autolinking from build/. A build that does not match src/ fails there.
+      - name: 🏗️ Build expo-modules-autolinking
+        working-directory: packages/expo-modules-autolinking
+        run: pnpm build
+      # The precompiled frameworks must match the React Native version the app links.
+      # `et prebuild` would otherwise use the version apps/bare-expo declares.
+      - name: 🔍 Read React Native and Xcode versions
+        id: versions
+        run: |
+          echo "react-native=$(node -p "require('./apps/minimal-swiftpm/node_modules/react-native/package.json').version")" >> "$GITHUB_OUTPUT"
+          echo "xcode=$(xcodebuild -version | awk 'NR == 1 { print $2 }')" >> "$GITHUB_OUTPUT"
+      - name: ♻️ Restore precompiled ExpoModulesCore and ExpoModulesJSI
+        id: precompiled-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/precompile/.build/expo-modules-core/output/*/xcframeworks
+            packages/precompile/.build/expo-modules-jsi/output/*/xcframeworks
+          key: ${{ runner.os }}-swiftpm-precompiled-rn-${{ steps.versions.outputs.react-native }}-xcode-${{ steps.versions.outputs.xcode }}-${{ hashFiles('packages/expo-modules-core/ios/**', 'packages/expo-modules-core/common/**', 'packages/expo-modules-core/package.json', 'packages/expo-modules-core/spm.config.json', 'packages/expo-modules-core/*.podspec', 'packages/expo-modules-jsi/apple/**', 'packages/expo-modules-jsi/package.json', 'packages/expo-modules-jsi/spm.config.json', 'tools/src/prebuilds/**', 'tools/src/commands/PrebuildPackages.ts') }}
+      - name: 🏗️ Precompile ExpoModulesCore and ExpoModulesJSI
+        if: steps.precompiled-cache.outputs.cache-hit != 'true'
+        env:
+          REACT_NATIVE_VERSION: ${{ steps.versions.outputs.react-native }}
+        run: |
+          et prebuild -f Debug --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
+          et prebuild -f Release --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
+      - name: 💾 Save precompiled ExpoModulesCore and ExpoModulesJSI
+        if: steps.precompiled-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sdk-'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/precompile/.build/expo-modules-core/output/*/xcframeworks
+            packages/precompile/.build/expo-modules-jsi/output/*/xcframeworks
+          key: ${{ steps.precompiled-cache.outputs.cache-primary-key }}
+      - name: ♻️ Restore React Native SwiftPM artifacts
+        id: react-native-artifacts-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ReactNative/spm-artifacts/${{ steps.versions.outputs.react-native }}
+          key: ${{ runner.os }}-react-native-spm-artifacts-${{ steps.versions.outputs.react-native }}
+      - name: 📦 Set up SwiftPM packages
+        working-directory: apps/minimal-swiftpm
+        run: node node_modules/react-native/scripts/setup-apple-spm.js update --yes
+      - name: 💾 Save React Native SwiftPM artifacts
+        if: steps.react-native-artifacts-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sdk-'))
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/ReactNative/spm-artifacts/${{ steps.versions.outputs.react-native }}
+          key: ${{ steps.react-native-artifacts-cache.outputs.cache-primary-key }}
+      # The destination selects the simulator. `-sdk iphonesimulator` would also apply to the
+      # host build of the expo-modules-macros plugin and break it.
+      - name: 🍏 Build Debug
+        working-directory: apps/minimal-swiftpm/ios
+        run: xcodebuild build -quiet -project minimalswiftpm.xcodeproj -scheme minimalswiftpm -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: 🍏 Build Release
+        working-directory: apps/minimal-swiftpm/ios
+        run: xcodebuild build -quiet -project minimalswiftpm.xcodeproj -scheme minimalswiftpm -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO
+      - name: 📱 Boot an iPhone simulator
+        id: simulator
+        run: |
+          udid="$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | (.key | capture("iOS-(?<v>[0-9-]+)$").v | split("-") | map(tonumber)) as $version
+              | .value[] | select(.name | startswith("iPhone")) | { udid, $version }]
+            | sort_by(.version) | last | .udid // empty')"
+          if [ -z "$udid" ]; then
+            xcrun simctl list devices available
+            echo "::error::No available iPhone simulator was found. Install an iOS simulator runtime for Xcode ${{ steps.versions.outputs.xcode }}."
+            exit 1
+          fi
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: 🚀 Launch Debug and wait for JavaScript
+        run: bash .github/scripts/ios-swiftpm-app-launch.sh "${{ steps.simulator.outputs.udid }}" Debug "$RUNNER_TEMP/DerivedData"
+      - name: 🚀 Launch Release and wait for JavaScript
+        run: bash .github/scripts/ios-swiftpm-app-launch.sh "${{ steps.simulator.outputs.udid }}" Release "$RUNNER_TEMP/DerivedData"

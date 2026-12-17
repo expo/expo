@@ -17,7 +17,7 @@ import {
   serializeJavaScriptArtifactsAsync,
   TRAILING_BUNDLE_ANNOTATIONS,
 } from './serializeJavaScriptArtifacts';
-import { getModuleReferences, type SerialAsset } from './serializerAssets';
+import { getModuleReferences, type ModuleReferences, type SerialAsset } from './serializerAssets';
 import {
   getSourceMapOptions,
   normalizeExportSourceMapPaths,
@@ -59,7 +59,9 @@ export async function serializeServerBundleAsync(
         typeof bundle.map === 'string'),
     'Serializer did not return expected format. Expected serializer artifacts, JavaScript, or a { code, map } bundle.'
   );
-  const singleBundle = bundle as string | { code: string; map: string };
+  const singleBundle = bundle as
+    | string
+    | { code: string; map: string; metadata?: ModuleReferences };
   const serializerOptions = options.serializerOptions;
   const source = typeof singleBundle === 'string' ? singleBundle : singleBundle.code;
   const annotations = source.match(TRAILING_BUNDLE_ANNOTATIONS)?.[0] ?? '';
@@ -112,7 +114,8 @@ export async function serializeServerBundleAsync(
       source: code,
       metadata: {
         modulePaths: modules.map((module) => module.path),
-        ...getModuleReferences(modules),
+        ...((typeof singleBundle !== 'string' && singleBundle.metadata) ||
+          getModuleReferences(modules, true)),
       },
     },
   });

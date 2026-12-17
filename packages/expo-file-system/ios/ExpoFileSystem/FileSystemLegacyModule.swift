@@ -17,8 +17,7 @@ public final class FileSystemLegacyModule: Module {
   private lazy var backgroundSession: URLSession = {
     let session = createUrlSession(type: .background, delegate: sessionTaskDispatcher)
     if let identifier = session.configuration.identifier {
-      ExpoAppDelegateSubscriberRepository.getSubscriberOfType(FileSystemBackgroundSessionHandler.self)?
-        .registerSession(identifier)
+      FileSystemBackgroundSessionHandler.current?.registerSession(identifier)
     }
     return session
   }()
@@ -243,6 +242,9 @@ public final class FileSystemLegacyModule: Module {
     }
 
     AsyncFunction("uploadTaskStartAsync") { (targetUrl: URL, localUrl: URL, uuid: String, options: UploadOptions, promise: Promise) in
+      guard FileManager.default.fileExists(atPath: localUrl.path) else {
+        throw FileNotExistsException(localUrl.path)
+      }
       let session = options.sessionType == .background ? backgroundSession : foregroundSession
       let task = try createUploadTask(session: session, targetUrl: targetUrl, sourceUrl: localUrl, options: options)
       let onSend: EXUploadDelegateOnSendCallback = { [weak self] _, _, totalBytesSent, totalBytesExpectedToSend in

@@ -9,7 +9,7 @@ internal enum SearchFieldPlacementType: String, Enumerable {
   case sidebar
   case navigationBarDrawer
 
-  var toSearchFieldPlacement: SearchFieldPlacement {
+  func toSearchFieldPlacement(displayMode: NavigationBarDrawerDisplayModeType) -> SearchFieldPlacement {
     switch self {
     case .automatic:
       return .automatic
@@ -27,7 +27,7 @@ internal enum SearchFieldPlacementType: String, Enumerable {
 #endif
     case .navigationBarDrawer:
 #if os(iOS)
-      return .navigationBarDrawer
+      return .navigationBarDrawer(displayMode: displayMode.toNavigationBarDrawerDisplayMode)
 #else
       return .automatic
 #endif
@@ -35,9 +35,26 @@ internal enum SearchFieldPlacementType: String, Enumerable {
   }
 }
 
+internal enum NavigationBarDrawerDisplayModeType: String, Enumerable {
+  case automatic
+  case always
+
+#if os(iOS)
+  var toNavigationBarDrawerDisplayMode: SearchFieldPlacement.NavigationBarDrawerDisplayMode {
+    switch self {
+    case .automatic:
+      return .automatic
+    case .always:
+      return .always
+    }
+  }
+#endif
+}
+
 internal struct SearchableModifier: EventDispatchingViewModifier, Record {
   @Field var text: ObservableState?
   @Field var placement: SearchFieldPlacementType = .automatic
+  @Field var displayMode: NavigationBarDrawerDisplayModeType = .automatic
   @Field var prompt: String?
   var eventDispatcher: EventDispatcher?
 
@@ -49,6 +66,7 @@ internal struct SearchableModifier: EventDispatchingViewModifier, Record {
       SearchableWrapper(
         state: text,
         placement: placement,
+        displayMode: displayMode,
         prompt: prompt,
         eventDispatcher: eventDispatcher
       ) {
@@ -63,6 +81,7 @@ internal struct SearchableModifier: EventDispatchingViewModifier, Record {
 private struct SearchableWrapper<C: View>: View {
   @ObservedObject var state: ObservableState
   let placement: SearchFieldPlacementType
+  let displayMode: NavigationBarDrawerDisplayModeType
   let prompt: String?
   let eventDispatcher: EventDispatcher?
   @ViewBuilder let content: () -> C
@@ -80,10 +99,11 @@ private struct SearchableWrapper<C: View>: View {
         eventDispatcher?(["searchable": ["text": newValue]])
       }
     )
+    let searchFieldPlacement = placement.toSearchFieldPlacement(displayMode: displayMode)
     if let prompt {
-      content().searchable(text: query, placement: placement.toSearchFieldPlacement, prompt: prompt)
+      content().searchable(text: query, placement: searchFieldPlacement, prompt: prompt)
     } else {
-      content().searchable(text: query, placement: placement.toSearchFieldPlacement)
+      content().searchable(text: query, placement: searchFieldPlacement)
     }
   }
 }

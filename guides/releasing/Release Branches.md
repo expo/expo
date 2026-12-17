@@ -67,6 +67,8 @@ When a library change is compatible with an SDK we have already released or plan
 
 Changes requiring a package major bump belong on `main`; major changesets are rejected on `sdk-*` release branches. Major package versions are normally advanced while preparing a new SDK line. Compatible features may use a minor changeset, while fixes use a patch changeset.
 
+When preparing a new SDK on `main`, review independently versioned packages separately from packages whose major version follows the SDK. For example, [SDK 58 preparation](https://github.com/expo/expo/commit/c543a7181fc32e14f42d89550087b80ac5c490f2) included minor bumps for `@expo/env` and `expo-doctor`. Check the version pull request for both groups and add changesets for any missing bumps.
+
 ## Prerelease Versions
 
 During beta, version-package merges from `main` are published under the `next` npm dist-tag. The packages do not all need prerelease suffixes: templates install the intended Expo version, and workspace dependencies are materialized when packages are packed. Canary snapshots are published separately under the configured canary tag.

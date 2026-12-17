@@ -33,10 +33,10 @@ enum ExpoContentType: String, Enumerable {
       return .website
     }
 
-    if lowerMime.starts(with: "image") { return .image }
-    if lowerMime.starts(with: "video") { return .video }
-    if lowerMime.starts(with: "audio") { return .audio }
-    if lowerMime.starts(with: "text") { return .text }
+    if lowerMime.hasPrefix("image") { return .image }
+    if lowerMime.hasPrefix("video") { return .video }
+    if lowerMime.hasPrefix("audio") { return .audio }
+    if lowerMime.hasPrefix("text") { return .text }
 
     return .file
   }

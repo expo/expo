@@ -6,6 +6,7 @@ import path from 'path';
 
 import { getAffectedPackagesAsync } from '../AffectedPackages';
 import * as Directories from '../Directories';
+import { IOS_IGNORED_UNCOMMITTED_PATHS, IOS_INFRA_PATH_PATTERNS } from '../IosUnitTestsAffected';
 import * as Packages from '../Packages';
 
 // Unit tests run against the bare-expo workspace — its Podfile links every package with
@@ -91,6 +92,19 @@ function resolveSchemeFiles(schemes: string[]): Map<string, string> {
   return schemeFiles;
 }
 
+// Longest-running targets first so xcodebuild overlaps them with fast targets instead of leaving a tail.
+const HEAVY_TEST_TARGETS = [
+  'ExpoModulesCore-Unit-Tests',
+  'ExpoModulesJSI-Unit-Tests',
+  'ExpoMediaSession-Unit-Tests',
+  'ExpoCamera-Unit-Tests',
+  'ExpoNetwork-Unit-Tests',
+  'ExpoObserve-Unit-Tests',
+  'EXUpdates-Unit-Tests',
+];
+
+const HEAVY_TEST_TARGET_RANK = new Map(HEAVY_TEST_TARGETS.map((target, index) => [target, index]));
+
 // Merges the per-test-spec schemes into a single scheme so that all targets build and test
 // in one `xcodebuild` invocation — one build graph and one test session instead of paying
 // workspace loading and build-graph computation per target (~1 minute each on CI). The
@@ -98,8 +112,14 @@ function resolveSchemeFiles(schemes: string[]): Map<string, string> {
 // UUIDs), so this just concatenates them — no Xcode project parsing needed.
 // Testables are marked parallelizable so that Xcode distributes them across simulator
 // clones instead of spawning a test runner per bundle sequentially (~15-20s each).
-function generateMergedScheme(schemeFiles: Map<string, string>): string {
-  const testables = [...schemeFiles.entries()]
+export function buildMergedScheme(schemeFiles: Map<string, string>): string {
+  const orderedEntries = [...schemeFiles.entries()].sort(([a], [b]) => {
+    const rankA = HEAVY_TEST_TARGET_RANK.get(a) ?? HEAVY_TEST_TARGETS.length;
+    const rankB = HEAVY_TEST_TARGET_RANK.get(b) ?? HEAVY_TEST_TARGETS.length;
+    return rankA - rankB;
+  });
+
+  const testables = orderedEntries
     .map(([scheme, schemeFile]) => {
       const contents = fs.readFileSync(schemeFile, 'utf8');
       const match = contents.match(/<TestableReference[\s\S]*?<\/TestableReference>/);
@@ -113,7 +133,7 @@ function generateMergedScheme(schemeFiles: Map<string, string>): string {
     })
     .join('\n         ');
 
-  const mergedScheme = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1500" version="1.3">
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
    </BuildAction>
@@ -124,6 +144,10 @@ function generateMergedScheme(schemeFiles: Map<string, string>): string {
    </TestAction>
 </Scheme>
 `;
+}
+
+function generateMergedScheme(schemeFiles: Map<string, string>): string {
+  const mergedScheme = buildMergedScheme(schemeFiles);
   const mergedSchemePath = path.join(
     PODS_PROJECT_DIR,
     'xcshareddata',
@@ -192,23 +216,6 @@ async function isXcbeautifyAvailableAsync(): Promise<boolean> {
 }
 
 const isGithubActions = process.env.GITHUB_ACTIONS === 'true';
-
-// Changes to any of these paths affect how the tests themselves build and run, so
-// affected-packages detection must fall back to testing everything — the infrastructure
-// must not be able to skip its own validation. For `tools/`, only the modules this command
-// is built from are listed (not the whole directory, which changes far too often).
-const INFRA_PATH_PATTERNS = [
-  /^tools\/src\/commands\/(IosNativeUnitTests|NativeUnitTests)\.ts$/,
-  /^tools\/src\/(AffectedPackages|Packages|Directories|CocoaPods)\.ts$/,
-  /^apps\/bare-expo\/ios\//,
-  /^\.github\/workflows\/ios-unit-tests\.yml$/,
-  /^packages\/expo-modules-autolinking\//,
-  /^packages\/@expo\/internal-scripts\//,
-  /^packages\/expo-modules-test-core\//,
-  /^pnpm-lock\.yaml$/,
-  // CocoaPods and xcodeproj come from the bundle, so gem bumps change how pods install.
-  /^Gemfile(\.lock)?$/,
-];
 
 async function runTestsAsync(
   scheme: string,
@@ -464,7 +471,8 @@ export async function iosNativeUnitTests({
     try {
       const result = await getAffectedPackagesAsync({
         scmBase: since,
-        infraPathPatterns: INFRA_PATH_PATTERNS,
+        infraPathPatterns: IOS_INFRA_PATH_PATTERNS,
+        ignoredUncommittedPaths: IOS_IGNORED_UNCOMMITTED_PATHS,
       });
       if (result.type === 'infra-changed') {
         console.log(

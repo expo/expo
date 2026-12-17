@@ -40,18 +40,15 @@ C++ interoperability is enabled with `.interoperabilityMode(.Cxx)`, and `apple/A
 
 The package can't be consumed from sources directly: it relies on Swift/C++ interop, which is a per-target compiler setting. Source distribution would force every Expo module that depends on it, and transitively the host app, to enable Swift/C++ interop too, which is invasive and significantly increases build times for each module. Instead, the sources are compiled into a binary `ExpoModulesJSI.xcframework` that consumers link against, so Swift/C++ interop stays contained inside this package.
 
-The build is wired up in `apple/ExpoModulesJSI.podspec`:
+For SwiftPM apps and framework targets such as expo-brownfield, [Expo’s build phase](../expo/scripts/spm/script-phases.js) runs [the SwiftPM build script](./apple/scripts/build-swiftpm-app-phase.sh) with `RN_DIR` set. Each target links ExpoModulesJSI from `BUILT_PRODUCTS_DIR`. Only app targets (`WRAPPER_EXTENSION=app`) embed and sign it because the App Store rejects frameworks nested inside frameworks or app extensions.
+
+For CocoaPods apps, [the podspec](./apple/ExpoModulesJSI.podspec) configures the build:
 
 - A `script_phase` runs `apple/scripts/build-xcframework.sh` before headers on every build of the host app. The script invokes SPM under the hood, applies hash-based caching to skip rebuilds when sources haven't changed, and produces additive per-platform slices in `apple/Products/ExpoModulesJSI.xcframework`.
-- A `prepare_command` runs `apple/scripts/create-stub-xcframework.sh` so CocoaPods generates the "Copy XCFrameworks" and "Embed Pods Frameworks" build phases even before the real xcframework exists.
+- [Expo Autolinking](../expo-modules-autolinking/scripts/ios/cocoapods/installer.rb) creates a stub so CocoaPods generates the copy and embed phases before the first build. The podspec’s `prepare_command` is a fallback because CocoaPods skips it on cache hits.
 - The xcframework is declared as `vendored_frameworks`, so dependents see it as a regular binary dependency with no interop flags of their own.
 
-You can also build the package directly:
-
-```sh
-pnpm build:xcframework   # rebuild the xcframework outside of a Pods install
-pnpm clean               # remove local build caches and artifacts
-```
+For a manual build, install the [host app’s Pods](#testing) and run `pnpm build:xcframework` in this package. Set `PLATFORM_NAME=iphonesimulator` to build only the simulator slice. Use `pnpm clean` to remove local caches and artifacts.
 
 # Testing
 
@@ -59,10 +56,16 @@ Tests live in `apple/Tests/` and use the Swift Testing framework. Benchmarks liv
 
 ```sh
 pnpm test:integration    # run the test suite on an iOS Simulator
-pnpm benchmark           # run the benchmarks in the Release configuration
+pnpm benchmark           # run the benchmarks in Release on Mac Catalyst
 ```
 
-Both run against an installed host app's `Pods` directory, which defaults to `apps/bare-expo`. Set `PODS_ROOT` to point at a different one and `DESTINATION` to choose another xcodebuild destination. Extra arguments are forwarded to `xcodebuild`, for example `pnpm test:integration -only-testing Tests/JavaScriptValueTests`.
+Both run against an installed host app's `Pods` directory, which defaults to `apps/bare-expo/ios/Pods`. Set `PODS_ROOT` to point at a different one and `DESTINATION` to choose another xcodebuild destination. Extra arguments are forwarded to `xcodebuild`, for example `pnpm test:integration -only-testing Tests/JavaScriptValueTests`.
+
+## Writing benchmarks
+
+Extend the serialized `JSIBenchmarks` suite. Use [`benchmarkCase`](./apple/Benchmarks/BenchmarkRunner.swift) for a fresh runtime in a high-priority task. Run exactly the supplied iteration count in Swift or pass it to a JavaScript driver. [HostFunctionBenchmarks](./apple/Benchmarks/HostFunctionBenchmarks.swift) shows how to measure the driver loop separately.
+
+Prefer Mac Catalyst for more consistent measurements. Past runs varied less on Catalyst than on the iOS Simulator. Compare medians on the same destination and treat differences within normal run-to-run variation as noise.
 
 # Using JSI types from a module
 

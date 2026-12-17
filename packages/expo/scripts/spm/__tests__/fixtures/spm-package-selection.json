@@ -1,0 +1,603 @@
+[
+  {
+    "name": "links every package without an autolinkWhen",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/A.git",
+        "productName": "A",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/B.git",
+        "productName": "B",
+        "version": {
+          "exact": "1.0.0"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "A",
+        "variant": null
+      },
+      {
+        "productName": "B",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "links a gated package when its property is absent",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      },
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a gated package when its property holds the disabled value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.disable-gated": "true"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "links a gated package when its property holds another value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.disable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      },
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "compares the disabled value case-sensitively",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.disable-gated": "TRUE"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      },
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated without a disabled value while its property is absent",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": []
+  },
+  {
+    "name": "links a package gated without a disabled value once its property is set",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.enable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "links an opt-in package when its property holds the equals value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.enable-gated": "true"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      },
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out an opt-in package when its property is absent",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out an opt-in package when its property holds another value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.enable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated on an installed pod",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podName": "ExampleInstalledPod"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated on an installed npm package",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "npmPackage": "example-installed-package"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated on an installed pod even when its property would link it",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podName": "ExampleInstalledPod",
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.disable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "selects a variant whose property is set to its equals",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Flavored.git",
+        "productName": "Flavored",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "variants": [
+          {
+            "name": "lite",
+            "when": {
+              "podfileProperty": "example.flavor",
+              "equals": "lite"
+            },
+            "manifestPatches": [{ "find": "codec", "replace": "" }]
+          }
+        ]
+      }
+    ],
+    "podfileProperties": {
+      "example.flavor": "lite"
+    },
+    "expected": [
+      {
+        "productName": "Flavored",
+        "variant": "lite"
+      }
+    ]
+  },
+  {
+    "name": "selects no variant when its property is absent",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Flavored.git",
+        "productName": "Flavored",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "variants": [
+          {
+            "name": "lite",
+            "when": {
+              "podfileProperty": "example.flavor",
+              "equals": "lite"
+            },
+            "manifestPatches": [{ "find": "codec", "replace": "" }]
+          }
+        ]
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Flavored",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "selects no variant when its property holds another value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Flavored.git",
+        "productName": "Flavored",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "variants": [
+          {
+            "name": "lite",
+            "when": {
+              "podfileProperty": "example.flavor",
+              "equals": "lite"
+            },
+            "manifestPatches": [{ "find": "codec", "replace": "" }]
+          }
+        ]
+      }
+    ],
+    "podfileProperties": {
+      "example.flavor": "full"
+    },
+    "expected": [
+      {
+        "productName": "Flavored",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "expo-image links libavif with libdav1d when expo-image.disable-libdav1d is unset",
+    "spmPackages": [
+      {
+        "url": "https://github.com/SDWebImage/libavif-Xcode.git",
+        "productName": "libavif",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "manifestPatches": [],
+        "variants": [
+          {
+            "name": "core",
+            "when": {
+              "podfileProperty": "expo-image.disable-libdav1d",
+              "equals": "true"
+            },
+            "manifestPatches": [{ "find": "codec", "replace": "" }]
+          }
+        ]
+      },
+      {
+        "url": "https://github.com/SDWebImage/libdav1d-Xcode.git",
+        "productName": "libdav1d",
+        "version": {
+          "exact": "1.2.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "expo-image.disable-libdav1d",
+          "disabledValue": "true"
+        },
+        "manifestPatches": []
+      },
+      {
+        "url": "https://github.com/SDWebImage/libwebp-Xcode.git",
+        "productName": "libwebp",
+        "version": {
+          "exact": "1.6.0"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "libavif",
+        "variant": null
+      },
+      {
+        "productName": "libdav1d",
+        "variant": null
+      },
+      {
+        "productName": "libwebp",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "expo-image builds libavif core and leaves out libdav1d when expo-image.disable-libdav1d is true",
+    "spmPackages": [
+      {
+        "url": "https://github.com/SDWebImage/libavif-Xcode.git",
+        "productName": "libavif",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "manifestPatches": [],
+        "variants": [
+          {
+            "name": "core",
+            "when": {
+              "podfileProperty": "expo-image.disable-libdav1d",
+              "equals": "true"
+            },
+            "manifestPatches": [{ "find": "codec", "replace": "" }]
+          }
+        ]
+      },
+      {
+        "url": "https://github.com/SDWebImage/libdav1d-Xcode.git",
+        "productName": "libdav1d",
+        "version": {
+          "exact": "1.2.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "expo-image.disable-libdav1d",
+          "disabledValue": "true"
+        },
+        "manifestPatches": []
+      },
+      {
+        "url": "https://github.com/SDWebImage/libwebp-Xcode.git",
+        "productName": "libwebp",
+        "version": {
+          "exact": "1.6.0"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "expo-image.disable-libdav1d": "true"
+    },
+    "expected": [
+      {
+        "productName": "libavif",
+        "variant": "core"
+      },
+      {
+        "productName": "libwebp",
+        "variant": null
+      }
+    ]
+  }
+]

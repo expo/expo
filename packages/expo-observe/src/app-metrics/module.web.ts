@@ -76,6 +76,7 @@ class ExpoAppMetricsModule extends NativeModule implements ExpoAppMetricsModuleT
     return [];
   }
   reportError() {}
+  reportLongTask() {}
   reportFeedback() {}
   getMainSession(): Session {
     this.mainSession ??= new WebSession('main');

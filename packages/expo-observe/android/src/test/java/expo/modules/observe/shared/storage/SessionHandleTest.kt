@@ -135,7 +135,7 @@ class SessionHandleTest {
       b.join()
       session.awaitSessionPersisted()
 
-      coVerify(exactly = 1) { spy.startSessionWithIdAt(any(), any(), any(), any()) }
+      coVerify(exactly = 1) { spy.startSessionWithIdAt(any(), any(), any(), any(), any()) }
       assertNotNull(sessionManager.getSessionRow(session.sessionId))
     }
 
@@ -264,7 +264,7 @@ class SessionHandleTest {
       session.getLogs()
 
       // No INSERT was issued and the row still doesn't exist.
-      coVerify(exactly = 0) { spy.startSessionWithIdAt(any(), any(), any(), any()) }
+      coVerify(exactly = 0) { spy.startSessionWithIdAt(any(), any(), any(), any(), any()) }
       assertNull(sessionManager.getSessionRow(session.sessionId))
     }
 

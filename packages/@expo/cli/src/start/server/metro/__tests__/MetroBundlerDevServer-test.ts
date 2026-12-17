@@ -235,6 +235,7 @@ describe('Metro error reporting', () => {
               ? {
                   bundle:
                     '__r(0);\nmodule.exports = __r(1);\n// Custom serializer footer\n//# sourceMappingURL=original.map\n//# debugId=original-id',
+                  metadata: expect.objectContaining({ reactServerReferences: [] }),
                 }
               : format === 'workers'
                 ? { bundle: 'code', map: 'entry map' }
@@ -348,7 +349,7 @@ describe('getStaticRenderFunctionAsync', () => {
     const { renderAsync } = await devServer.getStaticRenderFunctionAsync();
     const options = {
       hydrate: true,
-      loader: { data: { postId: '123' }, key: '/posts/[postId]' },
+      loader: { data: { postId: '123' } },
       assets: { css: [{ type: 'css' as const, href: '/app.css' }], js: ['/app.js'] },
     };
     const runtimeRoute = { contextKey: './posts/[postId].tsx' } as any;
@@ -385,6 +386,46 @@ describe('getStaticRenderFunctionAsync', () => {
         params: {},
         output: 'static',
       }
+    );
+  });
+
+  it('evaluates a loader bundle once for all pages of a route', async () => {
+    jest.mocked(getConfig).mockReturnValue({
+      pkg: {},
+      exp: {
+        name: 'test',
+        slug: 'test',
+        web: { output: 'static' },
+      },
+    } as unknown as ReturnType<typeof getConfig>);
+
+    const devServer = createDevServerForStaticPageTests();
+    const loader = jest.fn(async (_request: unknown, params: Record<string, string>) => params);
+    const ssrLoadModule = jest.fn(
+      async (_filePath: string, options?: { isLoaderBundle?: boolean }) =>
+        options?.isLoaderBundle
+          ? { loader }
+          : {
+              getManifest: async () => ({ screens: {} }),
+              getBuildTimeServerManifestAsync: async () => rawServerManifest,
+            }
+    );
+    devServer['ssrLoadModule'] = ssrLoadModule as unknown as (typeof devServer)['ssrLoadModule'];
+
+    const { createLoaderExecutor } = await devServer.getStaticRenderFunctionAsync();
+    const executeLoaderAsync = createLoaderExecutor('/app/posts/[postId].tsx');
+    const runtimeRoute = { contextKey: './posts/[postId].tsx' } as any;
+    const responses = await Promise.all([
+      executeLoaderAsync('/posts/1', runtimeRoute),
+      executeLoaderAsync('/posts/2', runtimeRoute),
+    ]);
+
+    await expect(Promise.all(responses.map((response) => response?.json()))).resolves.toEqual([
+      { postId: '1' },
+      { postId: '2' },
+    ]);
+    expect(ssrLoadModule.mock.calls.filter(([, options]) => options?.isLoaderBundle)).toHaveLength(
+      1
     );
   });
 });
@@ -559,7 +600,7 @@ describe('API Route output warning', () => {
     jest.mocked(warnInvalidWebOutput).mockClear();
   });
 
-  async function mockMetroStatic() {
+  async function mockMetroStatic({ routerRoot }: { routerRoot?: string } = {}) {
     vol.fromJSON(
       {
         'node_modules/expo-router/package.json': JSON.stringify({}),
@@ -573,6 +614,7 @@ describe('API Route output warning', () => {
           bundler: 'metro',
           output: 'static',
         },
+        extra: routerRoot != null ? { router: { root: routerRoot } } : undefined,
       },
       pkg: { dependencies: { 'expo-router': '*' } },
     });
@@ -603,10 +645,28 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo+api.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
+      rootDir: '/',
+    });
+    expect(warnInvalidWebOutput).toHaveBeenCalled();
+  });
+
+  it(`warns when an API route is created under a router root with a trailing slash`, async () => {
+    mockMetroStatic({ routerRoot: 'src/app/' });
+    const callback = await setupDevServer();
+    callback({
+      changes: {
+        addedDirectories: [],
+        removedDirectories: [],
+        addedFiles: [['src/app/foo+api.ts', { isSymlink: false }]],
+        modifiedFiles: [],
+        removedFiles: [],
+      },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).toHaveBeenCalled();
@@ -621,8 +681,9 @@ describe('API Route output warning', () => {
         removedDirectories: [],
         addedFiles: [],
         modifiedFiles: [],
-        removedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        removedFiles: [['app/foo+api.ts', { isSymlink: false }]],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
@@ -632,10 +693,11 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo+api.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).toHaveBeenCalled();
@@ -648,30 +710,35 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
   });
 
-  it(`does not warn about invalid output when file is outside of routes directory`, async () => {
-    mockMetroStatic();
-    const callback = await setupDevServer();
-    callback({
-      changes: {
-        addedDirectories: [],
-        removedDirectories: [],
-        addedFiles: [['/other/foo+api.js', { isSymlink: false }]],
-        modifiedFiles: [],
-        removedFiles: [],
-      },
-      rootDir: '/',
-    });
-    expect(warnInvalidWebOutput).not.toHaveBeenCalled();
-  });
+  it.each([['../other/foo+api.js'], ['apple/foo+api.js']])(
+    `does not warn about invalid output when file is outside of routes directory (%s)`,
+    async (filePath) => {
+      mockMetroStatic();
+      const callback = await setupDevServer();
+      callback({
+        changes: {
+          addedDirectories: [],
+          removedDirectories: [],
+          addedFiles: [[filePath, { isSymlink: false }]],
+          modifiedFiles: [],
+          removedFiles: [],
+        },
+        pluginChanges: new Map(),
+        rootDir: '/',
+      });
+      expect(warnInvalidWebOutput).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('getStaticPageAsync', () => {
@@ -806,7 +873,7 @@ describe('getStaticPageAsync', () => {
         undefined
       );
       expect(getStreamingContent).toHaveBeenCalledWith(new URL('http://localhost:8081/posts/123'), {
-        loader: { data: { postId: '123' }, key: '/posts/123' },
+        loader: { data: { postId: '123' } },
         metadata: resolvedMetadata,
         route: { file: './posts/[postId].tsx', page: '/posts/[postId]' },
         params: { postId: '123' },
@@ -885,7 +952,6 @@ describe('getStaticPageAsync', () => {
       metadata: { headNodes: [] },
       loader: {
         data: { postId: '123' },
-        key: '/posts/123',
       },
     });
     expect(resolveMetadata).toHaveBeenCalledWith({

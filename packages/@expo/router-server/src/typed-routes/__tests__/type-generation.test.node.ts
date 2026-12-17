@@ -185,6 +185,24 @@ describe(getWatchHandler, () => {
     });
   });
 
+  it('passes router options when a route is added', () => {
+    const ctx = requireContext('FAKE_INPUT', true, /\.[tj]sx?$/, { './index.ts': true });
+    const regenerateFn = jest.fn();
+    const optionsHandler = getWatchHandler('/User/expo/project/types', {
+      ctx,
+      regenerateFn,
+      options: { partialRouteTypes: true },
+    });
+
+    optionsHandler(`${process.env.EXPO_ROUTER_APP_ROOT}/apple.ts`, 'add');
+
+    expect(regenerateFn).toHaveBeenCalledWith(
+      '/User/expo/project/types',
+      { partialRouteTypes: true },
+      ctx
+    );
+  });
+
   it('can delete files', () => {
     handler(`${process.env.EXPO_ROUTER_APP_ROOT}/apple.ts`, 'add');
     handler(`${process.env.EXPO_ROUTER_APP_ROOT}/fruit/banana.ts`, 'add');

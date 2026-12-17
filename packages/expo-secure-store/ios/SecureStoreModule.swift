@@ -43,9 +43,9 @@ public final class SecureStoreModule: Module {
     AsyncFunction("deleteValueWithKeyAsync") { (key: String, options: SecureStoreOptions) in
       // Delete every alias before reporting a failure, so that a failing alias
       // cannot leave the remaining entries behind.
-      var statuses = [SecItemDelete(query(with: key, options: options) as CFDictionary)]
+      var statuses = [SecItemDelete(try query(with: key, options: options) as CFDictionary)]
       for method in AuthenticationMethod.allCases {
-        statuses.append(SecItemDelete(query(with: key, options: options, serviceSuffix: method.serviceSuffix) as CFDictionary))
+        statuses.append(SecItemDelete(try query(with: key, options: options, serviceSuffix: method.serviceSuffix) as CFDictionary))
       }
 
       if let failure = statuses.first(where: { $0 != errSecSuccess && $0 != errSecItemNotFound }) {
@@ -87,7 +87,7 @@ public final class SecureStoreModule: Module {
 
   private func set(value: String, with key: String, options: SecureStoreOptions) throws -> Bool {
     let authenticationMethod = options.requireAuthentication
-    var setItemQuery = query(with: key, options: options, serviceSuffix: authenticationMethod.serviceSuffix)
+    var setItemQuery = try query(with: key, options: options, serviceSuffix: authenticationMethod.serviceSuffix)
 
     let valueData = value.data(using: .utf8)
     setItemQuery[kSecValueData as String] = valueData
@@ -112,9 +112,9 @@ public final class SecureStoreModule: Module {
 
     switch status {
     case errSecSuccess:
-      SecItemDelete(query(with: key, options: options) as CFDictionary)
+      SecItemDelete(try query(with: key, options: options) as CFDictionary)
       for method in AuthenticationMethod.allCases where method != authenticationMethod {
-        SecItemDelete(query(with: key, options: options, serviceSuffix: method.serviceSuffix) as CFDictionary)
+        SecItemDelete(try query(with: key, options: options, serviceSuffix: method.serviceSuffix) as CFDictionary)
       }
       return true
     case errSecDuplicateItem:
@@ -125,7 +125,7 @@ public final class SecureStoreModule: Module {
   }
 
   private func update(value: String, with key: String, options: SecureStoreOptions, authenticationMethod: AuthenticationMethod) throws -> Bool {
-    var query = query(with: key, options: options, serviceSuffix: authenticationMethod.serviceSuffix)
+    var query = try query(with: key, options: options, serviceSuffix: authenticationMethod.serviceSuffix)
 
     let valueData = Data(value.utf8)
 
@@ -154,7 +154,7 @@ public final class SecureStoreModule: Module {
   }
 
   private func searchKeyChain(with key: String, options: SecureStoreOptions, serviceSuffix: String? = nil) throws -> Data? {
-    var query = query(with: key, options: options, serviceSuffix: serviceSuffix)
+    var query = try query(with: key, options: options, serviceSuffix: serviceSuffix)
 
     query[kSecMatchLimit as String] = kSecMatchLimitOne
     query[kSecReturnData as String] = kCFBooleanTrue
@@ -179,8 +179,11 @@ public final class SecureStoreModule: Module {
     }
   }
 
-  private func query(with key: String, options: SecureStoreOptions, serviceSuffix: String? = nil) -> [String: Any] {
-    var service = options.keychainService ?? "app"
+  private func query(with key: String, options: SecureStoreOptions, serviceSuffix: String? = nil) throws -> [String: Any] {
+    guard let appContext else {
+      throw Exceptions.AppContextLost()
+    }
+    var service = appContext.config.keychainService(options.keychainService ?? "app")
     if let serviceSuffix {
       service.append(":\(serviceSuffix)")
     }

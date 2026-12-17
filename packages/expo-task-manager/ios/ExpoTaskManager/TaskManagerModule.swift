@@ -20,15 +20,15 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
 
     Events(EXECUTE_TASK_EVENT_NAME)
 
-    OnCreate {
-      EXTaskService.shared.setTaskManager(self, forAppId: appId, withUrl: findAppUrl())
-    }
-
     Constant("EVENT_NAME") {
       return EXECUTE_TASK_EVENT_NAME
     }
 
     OnStartObserving(EXECUTE_TASK_EVENT_NAME) {
+      // Register here and not in `OnCreate`. A module whose JavaScript never runs must not take the app ID
+      // from the module of the running app.
+      EXTaskService.shared.setTaskManager(self, forAppId: appId, withUrl: findAppUrl())
+
       // When `OnStartObserving` is called, the app is ready to execute new tasks.
       // It sends all events that were queued before this call.
       if let eventsQueue {
@@ -106,10 +106,10 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
   }
 
   public func isRunningInHeadlessMode() -> Bool {
-    return appContext?.constants?.constants()["isHeadless"] as? Bool ?? false
+    return appContext?.constants?.constant(forKey: "isHeadless") as? Bool ?? false
   }
 
   private func findAppUrl() -> String? {
-    return appContext?.constants?.constants()["experienceUrl"] as? String
+    return appContext?.constants?.constant(forKey: "experienceUrl") as? String
   }
 }

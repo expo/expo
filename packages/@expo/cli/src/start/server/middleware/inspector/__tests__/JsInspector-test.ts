@@ -1,10 +1,12 @@
 import nock from 'nock';
+import { stripVTControlCharacters } from 'node:util';
 
 import { pageIsSupported } from '../../../metro/debugging/pageIsSupported';
+import type { MetroInspectorProxyApp } from '../JsInspector';
 import {
+  formatInspectorAppMenu,
   openJsInspector,
   queryAllInspectorAppsAsync,
-  queryInspectorAppAsync,
 } from '../JsInspector';
 import { METRO_INSPECTOR_RESPONSE_FIXTURE } from './fixtures/metroInspectorResponse';
 
@@ -60,16 +62,27 @@ describe(queryAllInspectorAppsAsync, () => {
   });
 });
 
-describe(queryInspectorAppAsync, () => {
-  it('should return specific app entity for given appId', async () => {
-    const scope = nock('http://localhost:8081')
-      .get('/json/list')
-      .reply(200, METRO_INSPECTOR_RESPONSE_FIXTURE);
+describe(formatInspectorAppMenu, () => {
+  function app(id: string, deviceName: string) {
+    return { id, deviceName } as MetroInspectorProxyApp;
+  }
 
-    const appId = 'io.expo.test.devclient';
-    const result = await queryInspectorAppAsync('http://localhost:8081', appId);
+  it('numbers each app by its device name', () => {
+    const menu = formatInspectorAppMenu([app('a-1', 'iPhone 18 Pro'), app('b-1', 'iPhone Duo')]);
 
-    expect(result?.appId).toBe(appId);
-    expect(scope.isDone()).toBe(true);
+    expect(stripVTControlCharacters(menu).split('\n')).toEqual([
+      'Debug target (Hermes only), press a number or Esc to cancel',
+      '   1  iPhone 18 Pro',
+      '   2  iPhone Duo',
+    ]);
+  });
+
+  it('adds the app ID when two devices share a name', () => {
+    const menu = formatInspectorAppMenu([app('a-1', 'iPhone'), app('b-1', 'iPhone')]);
+
+    expect(stripVTControlCharacters(menu).split('\n').slice(1)).toEqual([
+      '   1  iPhone - a-1',
+      '   2  iPhone - b-1',
+    ]);
   });
 });

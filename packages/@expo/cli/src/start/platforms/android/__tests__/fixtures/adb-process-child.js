@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 
 const pidFile = process.argv[2];
+if (!pidFile) throw new Error('Expected a file path as the first argument.');
 fs.writeFileSync(pidFile, String(process.pid));
 
 process.on('SIGTERM', () => {

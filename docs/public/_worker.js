@@ -56,6 +56,84 @@ function listsHtml(accept) {
   return accept.split(",").some(entry => entry.split(";")[0].trim().toLowerCase() === "text/html");
 }
 
+const PAGE_RANGES = ["text/html", "text/markdown", "text/*", "*/*"];
+
+function acceptsPage(accept) {
+  return accept.split(",").some(entry => {
+    const [type, ...params] = entry.split(";");
+    if (!PAGE_RANGES.includes(type.trim().toLowerCase())) return false;
+    const quality = params.map(param => param.split("=")).find(([key]) => key.trim().toLowerCase() === "q");
+    return !quality || Number(quality[1]) > 0;
+  });
+}
+
+async function findMarkdownPathAsync(env, url, pairPath) {
+  const pagePath = `${url.pathname.replace(/\/+$/, "")}/index.md`;
+  for (const candidate of pairPath ? [pairPath, pagePath] : [pagePath]) {
+    const response = await env.ASSETS.fetch(new Request(new URL(candidate, url), { method: "HEAD" }));
+    if (response.ok && (response.headers.get("Content-Type") || "").includes("text/markdown")) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function notAcceptable(request, url, page, accept, markdownPath) {
+  const links = { html: `${url.origin}${url.pathname}${url.search}` };
+  if (markdownPath) links.markdown = `${url.origin}${markdownPath}`;
+  const types = markdownPath ? ["text/html", "text/markdown"] : ["text/html"];
+  const message = `This page is available as ${types.join(" and ")} only. Send an Accept header that includes ${types.join(" or ")}.`;
+  const json = prefersType(accept, "application/json");
+  const headers = new Headers(page.headers);
+  for (const name of [
+    "Content-Length",
+    "Content-Encoding",
+    "Content-Range",
+    "Accept-Ranges",
+    "ETag",
+    "Last-Modified",
+  ]) {
+    headers.delete(name);
+  }
+  headers.set("Content-Type", json ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
+  headers.append("Vary", "Accept");
+  page.body?.cancel().catch(() => {});
+  const body = json
+    ? JSON.stringify({ error: { status: 406, code: "not_acceptable", message }, links })
+    : `${message}\n\ntext/html: ${links.html}\n${markdownPath ? `text/markdown: ${links.markdown}\n` : ""}`;
+  return new Response(request.method === "HEAD" ? null : body, { status: 406, headers });
+}
+
+async function pageCanonicalAsync(env, url) {
+  const pagePath = url.pathname.replace(/(?:\/index)?\.md$/, "/");
+  const page = await env.ASSETS.fetch(new Request(new URL(pagePath, url)));
+  if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) {
+    await page.body?.cancel();
+    return null;
+  }
+  let canonical = null;
+  let bodyStarted = false;
+  const reader = new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element(link) {
+        canonical ??= link.getAttribute("href");
+      },
+    })
+    .on("body", {
+      element() {
+        bodyStarted = true;
+      },
+    })
+    .transform(page)
+    .body.getReader();
+  while (!canonical && !bodyStarted) {
+    const { done } = await reader.read();
+    if (done) break;
+  }
+  await reader.cancel();
+  return canonical;
+}
+
 function upgradeHelperPairPath(url) {
   if (!/^\/bare\/upgrade\/?$/.test(url.pathname)) return null;
 
@@ -67,6 +145,85 @@ function upgradeHelperPairPath(url) {
   }
 
   return `/bare/upgrade/${from}-to-${to}/index.md`;
+}
+
+function markdownToHtmlPath(pathname) {
+  if (pathname.endsWith("/.md")) return null;
+  const htmlPath =
+    pathname === "/index.md"
+      ? "/"
+      : pathname.endsWith("/index.md")
+        ? pathname.slice(0, -"/index.md".length)
+        : pathname.slice(0, -".md".length);
+  if (/\.[a-z]+$/i.test(htmlPath)) return null;
+  return htmlPath.replace(/\/+$/, "") || "/";
+}
+
+function htmlToMarkdownPath(pathname) {
+  if (pathname.startsWith("//")) return null;
+  const trimmed = pathname.replace(/\/+$/, "");
+  if (!trimmed) return "/index.md";
+  if (/\.[a-z]+$/i.test(trimmed)) return null;
+  return `${trimmed}.md`;
+}
+
+async function fetchHtmlRedirectAsync(env, url, htmlPath) {
+  const candidates = htmlPath === "/" ? [htmlPath] : [htmlPath, `${htmlPath}/`];
+  for (const candidate of candidates) {
+    const htmlUrl = new URL(url);
+    htmlUrl.pathname = candidate;
+    const htmlResponse = await env.ASSETS.fetch(
+      new Request(htmlUrl, { method: "HEAD", redirect: "manual" })
+    );
+    htmlResponse.body?.cancel().catch(() => {});
+    if (
+      htmlResponse.status === 301 ||
+      htmlResponse.status === 302 ||
+      htmlResponse.status === 307 ||
+      htmlResponse.status === 308
+    ) {
+      return { htmlUrl, htmlResponse };
+    }
+    if (htmlResponse.status !== 404) {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function mirrorMarkdownRedirectAsync(env, url) {
+  const htmlPath = markdownToHtmlPath(url.pathname);
+  if (!htmlPath) return null;
+
+  const matched = await fetchHtmlRedirectAsync(env, url, htmlPath);
+  if (!matched) return null;
+
+  const { htmlUrl, htmlResponse } = matched;
+
+  const location = htmlResponse.headers.get("Location");
+  if (!location) return null;
+
+  let target;
+  try {
+    target = new URL(location, htmlUrl);
+  } catch {
+    return null;
+  }
+
+  if (target.origin !== url.origin) return null;
+
+  const targetPagePath = target.pathname.replace(/\/+$/, "") || "/";
+  if (targetPagePath === htmlPath) return null;
+
+  const mdPath = htmlToMarkdownPath(target.pathname);
+  if (!mdPath || mdPath === url.pathname) return null;
+
+  const headers = new Headers(htmlResponse.headers);
+  headers.set("Location", `${mdPath}${target.search}${target.hash}`);
+  headers.delete("Content-Length");
+  headers.delete("Content-Type");
+  headers.delete("Content-Encoding");
+  return new Response(null, { status: htmlResponse.status, headers });
 }
 
 export default {
@@ -117,6 +274,19 @@ export default {
 
     if (wantsMarkdown) {
       const passthrough = await env.ASSETS.fetch(request);
+      if (directMarkdown && passthrough.ok) {
+        const canonical = await pageCanonicalAsync(env, url).catch(error => {
+          console.error(
+            "Canonical lookup failed:",
+            error instanceof Error ? error.message : "Unknown error"
+          );
+          return null;
+        });
+        if (!canonical) return passthrough;
+        const response = new Response(passthrough.body, passthrough);
+        response.headers.append("Link", `<${canonical}>; rel="canonical"`);
+        return response;
+      }
       if (
         (directMarkdown && passthrough.status !== 404) ||
         (passthrough.status >= 300 && passthrough.status < 400)
@@ -125,8 +295,18 @@ export default {
       }
 
       if (passthrough.status === 404) {
+        if (directMarkdown) {
+          const redirected = await mirrorMarkdownRedirectAsync(env, url).catch(() => null);
+          if (redirected) {
+            passthrough.body?.cancel().catch(() => {});
+            return redirected;
+          }
+        }
         const recovered = await recoverNotFoundAsync(request, env, true).catch(() => null);
-        if (recovered) return recovered;
+        if (recovered) {
+          passthrough.body?.cancel().catch(() => {});
+          return recovered;
+        }
       }
 
       return new Response(request.method === "HEAD" ? null : NOT_FOUND_MARKDOWN, {
@@ -156,6 +336,16 @@ export default {
           },
         });
       }
+    }
+    if (
+      htmlResponse.ok &&
+      (htmlResponse.headers.get("Content-Type") || "").includes("text/html") &&
+      !offersMarkdown &&
+      accept.trim() &&
+      !acceptsPage(accept)
+    ) {
+      const markdownPath = await findMarkdownPathAsync(env, url, pairPath).catch(() => null);
+      return notAcceptable(request, url, htmlResponse, accept, markdownPath);
     }
     const response = new Response(htmlResponse.body, htmlResponse);
     response.headers.append("Vary", "Accept");

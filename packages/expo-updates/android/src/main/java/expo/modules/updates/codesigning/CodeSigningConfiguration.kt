@@ -1,9 +1,7 @@
 package expo.modules.updates.codesigning
 
 import android.util.Base64
-import expo.modules.structuredheaders.BooleanItem
-import expo.modules.structuredheaders.Dictionary
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.structuredDictionary
 import expo.modules.updates.codesigning.CertificateChain.Companion.expoProjectInformation
 import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updatesinterface.UpdatesLogMessage
@@ -30,17 +28,18 @@ class CodeSigningConfiguration(
   private val includeManifestResponseCertificateChain: Boolean,
   private val allowUnsignedManifests: Boolean
 ) {
-  private val algorithmFromMetadata: CodeSigningAlgorithm by lazy {
-    CodeSigningAlgorithm.parseFromString(
-      codeSigningMetadata?.get(
-        CODE_SIGNING_METADATA_ALGORITHM_KEY
-      )
-    )
-  }
+  private val algorithmFromMetadata: CodeSigningAlgorithm = CodeSigningAlgorithm.parseFromString(
+    codeSigningMetadata?.get(CODE_SIGNING_METADATA_ALGORITHM_KEY)
+  )
 
-  private val keyIdFromMetadata: String by lazy {
+  private val keyIdFromMetadata: String =
     codeSigningMetadata?.get(CODE_SIGNING_METADATA_KEY_ID_KEY) ?: CODE_SIGNING_METADATA_DEFAULT_KEY_ID
-  }
+
+  private val acceptSignatureHeader: String = structuredDictionary {
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_SIGNATURE to true
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_KEY_ID to keyIdFromMetadata
+    CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM to algorithmFromMetadata.algorithmName
+  }.serialize()
 
   fun validateSignature(
     signature: String?,
@@ -112,15 +111,7 @@ class CodeSigningConfiguration(
     )
   }
 
-  fun getAcceptSignatureHeader(): String {
-    return Dictionary.valueOf(
-      mapOf(
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_SIGNATURE to BooleanItem.valueOf(true),
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_KEY_ID to StringItem.valueOf(keyIdFromMetadata),
-        CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM to StringItem.valueOf(algorithmFromMetadata.algorithmName)
-      )
-    ).serialize()
-  }
+  fun getAcceptSignatureHeader(): String = acceptSignatureHeader
 
   companion object {
     fun separateCertificateChain(certificateChainInManifestResponse: String): List<String> {

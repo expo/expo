@@ -18,7 +18,7 @@ extension Data: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Data
   {
     return try decodeJavaScriptUint8Array(value, in: runtime)
@@ -36,7 +36,7 @@ extension Data: JavaScriptCodable {
 @usableFromInline
 @JavaScriptActor
 internal func decodeJavaScriptUint8Array(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Data {
   if expo.hasNativeTypedArraySupport() {
@@ -94,18 +94,14 @@ internal func makeJavaScriptUint8Array(
       return JavaScriptValue(runtimeHandle, expo.createNativeSmallUint8Array(jsiRuntime, data.count, &memory))
     }
   } else {
-    uint8Array = try runtime.withCached(
-      JavaScriptRuntime.CacheKeys.uint8ArrayConstructor,
-      { try runtime.global().getPropertyAsFunction("Uint8Array") },
-      { (constructor: borrowing JavaScriptFunction) in
-        return try capturingCppErrors {
-          return JavaScriptValue(
-            runtimeHandle,
-            expo.createUint8Array(jsiRuntime, constructor.pointee, data.count, &memory)
-          )
-        }
+    uint8Array = try runtime.withCachedFunction(.uint8Array) { (constructor: borrowing JavaScriptFunction) in
+      return try capturingCppErrors {
+        return JavaScriptValue(
+          runtimeHandle,
+          expo.createUint8Array(jsiRuntime, constructor.pointee, data.count, &memory)
+        )
       }
-    )
+    }
   }
   // The memory can be uninitialized, so every byte is written before JavaScript gets the array.
   if let memory {
@@ -126,13 +122,9 @@ internal func makeJavaScriptUint8Array(
   over arrayBuffer: borrowing JavaScriptArrayBuffer,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> JavaScriptValue {
-  return try runtime.withCached(
-    JavaScriptRuntime.CacheKeys.uint8ArrayConstructor,
-    { try runtime.global().getPropertyAsFunction("Uint8Array") },
-    { (constructor: borrowing JavaScriptFunction) in
-      return try constructor.callAsConstructor(argument: arrayBuffer.asValue())
-    }
-  )
+  return try runtime.withCachedFunction(.uint8Array) { (constructor: borrowing JavaScriptFunction) in
+    return try constructor.callAsConstructor(argument: arrayBuffer.asValue())
+  }
 }
 
 /// Thrown when decoding `Data` from a JavaScript value that is not a `Uint8Array`.

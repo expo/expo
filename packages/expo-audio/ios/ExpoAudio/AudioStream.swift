@@ -1,11 +1,24 @@
 import AVFoundation
+import ExpoMediaSession
 import ExpoModulesCore
 
-private let AUDIO_STREAM_BUFFER = "audioStreamBuffer"
-private let AUDIO_STREAM_STATUS = "audioStreamStatus"
+@Record
+struct AudioStreamStatusEvent {
+  var isStreaming: Bool
+}
 
-class AudioStream: SharedObject {
-  let id = UUID().uuidString
+@Record
+struct AudioStreamBufferEvent {
+  var data: ArrayBuffer
+  var sampleRate: Double
+  var channels: Int
+  var timestamp: Double
+}
+
+@SharedObject
+public final class AudioStream: SharedObject, SessionCommandTarget {
+  @JS
+  let id: String = UUID().uuidString
 
   private let requestedSampleRate: Double
   private let requestedChannels: Int
@@ -22,26 +35,110 @@ class AudioStream: SharedObject {
   private var fileWriter: AudioStreamFileWriter?
   private let fileWriterQueue = DispatchQueue(label: "expo.audio.filewrite", qos: .default)
   private var fileWriterError: Error?
+  private var startTask: Task<Void, Error>?
+  var continuesInBackground = false
+  let sessionUse: SessionUseSlot
 
-  init(options: AudioStreamOptions) {
+  @Event("audioStreamStatus")
+  var onAudioStreamStatus: (AudioStreamStatusEvent) -> Void
+
+  @Event("audioStreamBuffer")
+  var onAudioStreamBuffer: (AudioStreamBufferEvent) -> Void
+
+  init(options: AudioStreamOptions, session: any MediaSessionManaging = MediaSessionManager.shared) {
     self.requestedSampleRate = options.sampleRate
     self.requestedChannels = options.channels
     self.encoding = options.encoding
+    self.sessionUse = SessionUseSlot(session: session, label: "stream")
     super.init()
+    sessionUse.client = "expo-audio:stream:\(id)"
+    sessionUse.target = self
   }
 
-  func start(deactivateSessionOnFailure: Bool = true) throws {
-    guard !isStreaming else { return }
-
-    let session = AVAudioSession.sharedInstance()
-    defer {
-      if !isStreaming && deactivateSessionOnFailure {
-        try? session.setActive(false)
+  @JS
+  func start() async throws {
+    #if os(iOS)
+    try AudioRecordingRequester.requirePermission()
+    #endif
+    guard !isStreaming else {
+      return
+    }
+    let starting = Task {
+      let use = sessionUse.sync {
+        sessionUse.begin(sessionRequirements)
+      }
+      do {
+        try await use.activated()
+        try await sessionUse.queue.perform {
+          guard self.sessionUse.isCurrent(use) else {
+            throw AudioStreamException("The stream was stopped while it was starting. Call start() again to stream")
+          }
+          try self.startCapture()
+        }
+      } catch {
+        sessionUse.sync {
+          sessionUse.end(ifCurrent: use)
+        }
+        throw error
       }
     }
-    try session.setCategory(.record, mode: .measurement)
-    try session.setPreferredSampleRate(requestedSampleRate)
-    try session.setActive(true)
+    startTask = starting
+    try await starting.value
+  }
+
+  @JS("sampleRate")
+  var sampleRateFromJS: Double {
+    sampleRate
+  }
+
+  @JS("channels")
+  var channelsFromJS: Int {
+    channels
+  }
+
+  @JS("isStreaming")
+  var isStreamingFromJS: Bool {
+    isStreaming
+  }
+
+  @JS
+  func startFileRecordingAsync(_ options: AudioStreamFileRecordingOptions?) async throws -> AudioStreamFileRecordingStartResult {
+    _ = try? await startTask?.value
+    return try await sessionUse.queue.perform {
+      try self.startFileRecording(options)
+    }
+  }
+
+  private func startFileRecording(_ options: AudioStreamFileRecordingOptions?) throws -> AudioStreamFileRecordingStartResult {
+    let opts = options ?? AudioStreamFileRecordingOptions()
+    let format = opts.format
+    let url: URL
+    if let uri = opts.uri {
+      guard uri.pathExtension.lowercased() == format.fileExtension else {
+        throw AudioStreamFileException(
+          "The URI '\(uri.lastPathComponent)' has extension '.\(uri.pathExtension.lowercased())' but the chosen format is '\(format.rawValue)'. Change the URI extension or the format to match."
+        )
+      }
+      url = uri
+    } else {
+      let baseDir = try AudioUtils.recordingDirectory(for: opts.directory, appContext: appContext)
+      let streamDir = baseDir.appendingPathComponent("AudioStream")
+      try FileManager.default.createDirectory(at: streamDir, withIntermediateDirectories: true)
+      url = streamDir.appendingPathComponent("stream-\(UUID().uuidString).\(format.fileExtension)")
+    }
+    let resolvedUri = try startFileRecording(url: url, format: format)
+    return AudioStreamFileRecordingStartResult(uri: resolvedUri)
+  }
+
+  @JS
+  func stopFileRecordingAsync() async throws -> AudioStreamFileRecordingResult {
+    try await sessionUse.queue.perform {
+      try self.stopFileRecording()
+    }
+  }
+
+  private func startCapture() throws {
+    guard !isStreaming else { return }
 
     let engine = AVAudioEngine()
     let inputNode = engine.inputNode
@@ -106,7 +203,30 @@ class AudioStream: SharedObject {
     }
   }
 
-  func stop() {
+  func setContinuesInBackground(_ continuesInBackground: Bool) {
+    sessionUse.sync {
+      self.continuesInBackground = continuesInBackground
+      sessionUse.update(sessionRequirements)
+    }
+  }
+
+  private var sessionRequirements: SessionRequirements {
+    SessionRequirements(
+      capabilities: .measurement,
+      preferredSampleRate: requestedSampleRate,
+      continuesInBackground: continuesInBackground
+    )
+  }
+
+  @JS
+  nonisolated func stop() {
+    sessionUse.sync {
+      stopCapture()
+      sessionUse.end()
+    }
+  }
+
+  private func stopCapture() {
     guard isStreaming else { return }
     audioEngine?.inputNode.removeTap(onBus: 0)
     audioEngine?.stop()
@@ -229,9 +349,7 @@ class AudioStream: SharedObject {
   }
 
   private func emitStatus() {
-    emit(event: AUDIO_STREAM_STATUS, payload: [
-      "isStreaming": isStreaming
-    ])
+    onAudioStreamStatus(AudioStreamStatusEvent(isStreaming: isStreaming))
   }
 
   private func emitBuffer(buffer: AVAudioPCMBuffer, when: AVAudioTime) {
@@ -277,12 +395,12 @@ class AudioStream: SharedObject {
       return
     }
 
-    emit(event: AUDIO_STREAM_BUFFER, payload: [
-      "data": data,
-      "sampleRate": sampleRate,
-      "channels": channels,
-      "timestamp": timestamp
-    ])
+    onAudioStreamBuffer(AudioStreamBufferEvent(
+      data: data,
+      sampleRate: sampleRate,
+      channels: channels,
+      timestamp: timestamp
+    ))
   }
 
   private func timestampSinceStart(_ when: AVAudioTime) -> Double {
@@ -290,8 +408,30 @@ class AudioStream: SharedObject {
     return AVAudioTime.seconds(forHostTime: when.hostTime) - AVAudioTime.seconds(forHostTime: startTimestamp.hostTime)
   }
 
+  // Deinit can run on the session use queue, so it must not call stop().
   deinit {
-    stop()
+    stopCapture()
+    sessionUse.queue.async { [sessionUse] in
+      sessionUse.end()
+    }
+  }
+
+  func sessionPause(reason: SessionPauseReason) {
+    audioEngine?.pause()
+  }
+
+  func sessionResume() {
+    try? audioEngine?.start()
+  }
+
+  func sessionDuck(_ isDucked: Bool) {}
+
+  func sessionDidFail(_ error: Error) {
+    stopCapture()
+  }
+
+  func sessionDidEnd() {
+    stopCapture()
   }
 }
 

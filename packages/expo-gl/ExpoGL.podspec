@@ -46,5 +46,7 @@ Pod::Spec.new do |s|
     s.source_files = "ios/**/*.{h,m,mm,swift}", "common/**/*.{h,cpp,def}"
   end
 
-  s.public_header_files = ['ios/**/*.h', 'common/EXGLNativeApi.h']
+  # CocoaPods flattens headers, so this forwarder would collide with common/include/ExpoGL/EXGLNativeApi.h.
+  s.exclude_files = 'common/EXGLNativeApi.h'
+  s.public_header_files = ['ios/**/*.h', 'common/include/ExpoGL/EXGLNativeApi.h']
 end

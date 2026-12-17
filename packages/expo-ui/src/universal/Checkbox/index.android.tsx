@@ -5,6 +5,7 @@ import {
   toggleable,
 } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { CheckboxProps } from './types';
 
 // Material's minimum touch target.
@@ -18,6 +19,7 @@ export function Checkbox({
   testID,
   modifiers,
 }: CheckboxProps) {
+  const autoHost = useAutoHost('content');
   const isLabeled = label != null;
   const checkbox = (
     <ComposeCheckbox
@@ -34,9 +36,9 @@ export function Checkbox({
     />
   );
 
-  if (!isLabeled) return checkbox;
+  if (!isLabeled) return autoHost.render(checkbox);
 
-  return (
+  return autoHost.render(
     <Row
       verticalAlignment="center"
       horizontalArrangement={{ spacedBy: 8 }}

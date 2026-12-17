@@ -50,11 +50,13 @@ internal class FileSystemPath: SharedObject {
   func getMoveOrCopyPath(to destination: FileSystemPath) throws -> URL {
     if let destination = destination as? FileSystemDirectory {
       if self is FileSystemFile {
+        try validateSourceNameIsDirectChild(of: destination)
         return destination.url.appendingPathComponent(url.lastPathComponent)
       }
       // self if FileSystemDirectory
       // we match unix behavior https://askubuntu.com/a/763915
       if destination.exists {
+        try validateSourceNameIsDirectChild(of: destination)
         return destination.url.appendingPathComponent(url.lastPathComponent, isDirectory: true)
       }
       return destination.url
@@ -64,6 +66,13 @@ internal class FileSystemPath: SharedObject {
       throw CopyOrMoveDirectoryToFileException()
     }
     return destination.url
+  }
+
+  // Only the destination directory passed the permission check, so the source name has to stay inside it.
+  private func validateSourceNameIsDirectChild(of destination: FileSystemDirectory) throws {
+    guard directChildUrl(of: destination.url, name: url.lastPathComponent) != nil else {
+      throw UnableToCreateException("the source name must be a single path segment")
+    }
   }
 
   // Overwriting deletes the existing destination first. When the destination is the source
@@ -110,6 +119,10 @@ internal class FileSystemPath: SharedObject {
 
   func rename(_ newName: String) throws {
     try validatePermission(.write)
+    // Only the current location passed the permission check, so the new name has to stay in the same directory.
+    guard directChildUrl(of: url.deletingLastPathComponent(), name: newName) != nil else {
+      throw UnableToCreateException("child name must be a single path segment")
+    }
     let newUrl = getRenamedUrl(newName: newName)
     try FileManager.default.moveItem(at: url, to: newUrl)
     // Refetch the URL to ensure it has the correct trailing slash, which differs for directories and files.

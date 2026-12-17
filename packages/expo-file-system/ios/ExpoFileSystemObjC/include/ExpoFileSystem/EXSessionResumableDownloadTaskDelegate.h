@@ -1,7 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-#import <ExpoFileSystem/EXSessionDownloadTaskDelegate.h>
-#import <ExpoFileSystem/EXTaskHandlersManager.h>
+#import "EXSessionDownloadTaskDelegate.h"
+#import "EXTaskHandlersManager.h"
 
 typedef void (^EXDownloadDelegateOnWriteCallback)(NSURLSessionDownloadTask *task, int64_t bytesWritten, int64_t totalBytesWritten, int64_t totalBytesExpectedToWrite);
 

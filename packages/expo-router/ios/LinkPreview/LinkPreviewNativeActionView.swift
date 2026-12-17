@@ -82,9 +82,7 @@ class LinkPreviewNativeActionView: RouterViewWithLogger, LinkPreviewMenuUpdatabl
   }
 
   func updateMenu() {
-    let subActions = subActions.map { subAction in
-      subAction.uiAction
-    }
+    let subActions = subActions.map { $0.menuElement(parentDisabled: disabled && displayInline) }
     var options: UIMenu.Options = []
     if #available(iOS 17.0, *) {
       if displayAsPalette {
@@ -121,6 +119,25 @@ class LinkPreviewNativeActionView: RouterViewWithLogger, LinkPreviewMenuUpdatabl
     parentMenuUpdatable?.updateMenu()
   }
 
+  // `UIMenu` has no disabled attribute. A disabled submenu shows as its disabled action.
+  // A disabled inline section disables its children instead.
+  private func menuElement(parentDisabled: Bool) -> UIMenuElement {
+    if isMenuAction && displayInline {
+      return parentDisabled
+        ? menuAction.replacingChildren(subActions.map { $0.menuElement(parentDisabled: true) })
+        : menuAction
+    }
+    if isMenuAction && disabled {
+      return baseUiAction
+    }
+    // `copy()` returns `Any`; a copy of a `UIAction` is a `UIAction`.
+    guard parentDisabled, let action = baseUiAction.copy() as? UIAction else {
+      return uiAction
+    }
+    action.attributes.insert(.disabled)
+    return action
+  }
+
   func updateUiAction() {
     var attributes: UIMenuElement.Attributes = []
     if destructive == true { attributes.insert(.destructive) }
@@ -138,9 +155,7 @@ class LinkPreviewNativeActionView: RouterViewWithLogger, LinkPreviewMenuUpdatabl
     baseUiAction.attributes = attributes
     baseUiAction.state = isOn == true ? .on : .off
 
-    if let subtitle = subtitle {
-      baseUiAction.subtitle = subtitle
-    }
+    baseUiAction.subtitle = subtitle
     if let label = discoverabilityLabel {
       baseUiAction.discoverabilityTitle = label
     }

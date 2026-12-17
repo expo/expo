@@ -148,7 +148,9 @@ struct JavaScriptTypedArrayTests {
       bytes[2] = 255
     }
 
-    let result = try runtime.eval("val => [val[0], val[1], val[2]]").getFunction().call(arguments: value.refToValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(value.copy(), at: 0)
+    let result = try runtime.eval("val => [val[0], val[1], val[2]]").getFunction().call(arguments: arguments)
       .getArray()
     #expect(result[0].getInt() == 42)
     #expect(result[1].getInt() == 99)
@@ -160,7 +162,9 @@ struct JavaScriptTypedArrayTests {
     let value = try runtime.eval("new Uint8Array([0, 0, 0])")
     let typedArray = value.getTypedArray()
 
-    try runtime.eval("val => { val[1] = 77 }").getFunction().call(arguments: value.refToValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(value.copy(), at: 0)
+    try runtime.eval("val => { val[1] = 77 }").getFunction().call(arguments: arguments)
 
     typedArray.withUnsafeBytes { bytes in
       #expect(bytes[1] == 77)
@@ -205,7 +209,9 @@ struct JavaScriptTypedArrayTests {
       elements[2] = Int32.max
     }
 
-    let result = try runtime.eval("val => [val[0], val[1], val[2]]").getFunction().call(arguments: value.refToValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(value.copy(), at: 0)
+    let result = try runtime.eval("val => [val[0], val[1], val[2]]").getFunction().call(arguments: arguments)
       .getArray()
     #expect(result[0].getInt() == -100)
     #expect(result[1].getInt() == 0)
@@ -300,7 +306,9 @@ struct JavaScriptTypedArrayTests {
     buffer.data()[1] = 99
 
     // Read back through the TypedArray in JS
-    let updated = try runtime.eval("val => val[1]").getFunction().call(arguments: value.refToValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(value.copy(), at: 0)
+    let updated = try runtime.eval("val => val[1]").getFunction().call(arguments: arguments)
     #expect(updated.getInt() == 99)
   }
 
@@ -315,20 +323,21 @@ struct JavaScriptTypedArrayTests {
     #expect(typedArray.length == 3)
     let encoded = try JavaScriptTypedArray.encode(typedArray, in: runtime)
     let isSame = try runtime.eval("(value) => value === globalThis.array").getFunction()
-    #expect(try isSame.call(arguments: encoded.ref()).getBool() == true)
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(encoded, at: 0)
+    let matches = try isSame.call(arguments: arguments).getBool()
+    #expect(matches == true)
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("new Float64Array(2)").ref(),
-      try runtime.eval("new ArrayBuffer(16)").ref()
-    )
-    let typedArray = try JavaScriptTypedArray.decode(buffer.unownedValue(at: 0), in: runtime)
+  func `decodes from a borrowed value`() throws {
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("new Float64Array(2)"), at: 0)
+    buffer.emplace(try runtime.eval("new ArrayBuffer(16)"), at: 1)
+    let typedArray = try JavaScriptTypedArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(typedArray.kind == .Float64Array)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptTypedArray.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptTypedArray.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

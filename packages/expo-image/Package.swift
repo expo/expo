@@ -32,7 +32,6 @@ let package = Package(
         .product(name: "SDWebImageSVGCoder", package: "SDWebImageSVGCoder"),
         .product(name: "SDWebImageWebPCoder", package: "SDWebImageWebPCoder"),
         .product(name: "libavif", package: "libavif-Xcode"),
-        .product(name: "libdav1d", package: "libdav1d-Xcode"),
         .product(name: "libwebp", package: "libwebp-Xcode"),
       ],
       path: "ios/ExpoImage"

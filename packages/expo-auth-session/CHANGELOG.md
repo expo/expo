@@ -1,5 +1,20 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Updated dependencies. ([#54151](https://github.com/expo/expo/pull/54151), [#52560](https://github.com/expo/expo/pull/52560), [#52864](https://github.com/expo/expo/pull/52864), [#52860](https://github.com/expo/expo/pull/52860), [#52676](https://github.com/expo/expo/pull/52676), [#54302](https://github.com/expo/expo/pull/54302), [#53076](https://github.com/expo/expo/pull/53076), [#53087](https://github.com/expo/expo/pull/53087), [#54326](https://github.com/expo/expo/pull/54326), [#53900](https://github.com/expo/expo/pull/53900), [#53527](https://github.com/expo/expo/pull/53527), [#55229](https://github.com/expo/expo/pull/55229), [#53103](https://github.com/expo/expo/pull/53103), [#47524](https://github.com/expo/expo/pull/47524), [#52374](https://github.com/expo/expo/pull/52374))
+  - expo-crypto@59.0.0
+  - expo-application@59.0.0
+  - expo-linking@59.0.0
+  - expo-web-browser@59.0.0
+  - expo-constants@59.0.0
+
 ## 58.0.14
 
 ### Patch Changes

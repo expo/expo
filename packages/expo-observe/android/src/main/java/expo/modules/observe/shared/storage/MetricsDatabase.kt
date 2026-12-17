@@ -24,7 +24,7 @@ internal object MetricsConstants {
 
 @Database(
   entities = [Metric::class, LogRecord::class, Session::class, CrashReportEntity::class, Span::class],
-  version = 18,
+  version = 19,
   exportSchema = false
 )
 internal abstract class MetricsDatabase : RoomDatabase() {
@@ -93,7 +93,9 @@ internal data class Session(
   val reactNativeVersion: String? = null,
   val clientVersion: String? = null,
   // Other
-  val languageTag: String? = null
+  val languageTag: String? = null,
+  // Process that started the session. Used to attribute OS exit records.
+  val processId: Int? = null
 )
 
 @Entity(
@@ -281,14 +283,18 @@ internal interface SessionDao {
   @Query("SELECT * FROM sessions WHERE id IN (:ids)")
   suspend fun getByIds(ids: List<String>): List<Session>
 
-  // The most recent session other than `:currentSessionId` (null matches all
-  // rows, so it returns the latest of any).
+  // A JS reload starts a new session in the same process, so the newest one wins. A session that
+  // ended before `aliveAt` was stopped, or belongs to an earlier process that had the same pid.
+  // After a reboot, the running process can reuse the pid while the clock is behind, so its session
+  // is never a match.
   @Query(
     "SELECT id FROM sessions " +
-      "WHERE :currentSessionId IS NULL OR id != :currentSessionId " +
+      "WHERE processId = :processId AND startTimestamp <= :aliveAt " +
+      "AND (endTimestamp IS NULL OR endTimestamp >= :aliveAt) " +
+      "AND id IS NOT :currentSessionId " +
       "ORDER BY startTimestamp DESC LIMIT 1"
   )
-  suspend fun getPreviousMainSessionId(currentSessionId: String?): String?
+  suspend fun getSessionIdForProcess(processId: Int, aliveAt: String, currentSessionId: String?): String?
 
   @Query("UPDATE sessions SET isActive = 0, endTimestamp = :endTimestamp WHERE id = :id")
   suspend fun stopSessionAt(

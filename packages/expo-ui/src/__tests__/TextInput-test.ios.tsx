@@ -7,7 +7,6 @@ jest.mock('expo', () => jest.requireActual('../__mocks__/expo'));
 jest.mock('../State', () => ({
   useNativeState: (value: string) => ({ value }),
   useWorkletProp: () => null,
-  getStateId: () => undefined,
 }));
 
 describe('TextInput accessibilityLabel', () => {

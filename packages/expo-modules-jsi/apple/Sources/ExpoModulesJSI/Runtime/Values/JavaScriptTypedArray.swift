@@ -46,7 +46,7 @@ public struct JavaScriptTypedArray: ~Copyable {
     let jsiRuntime = runtime.pointee
     return JavaScriptActor.assumeIsolated {
       guard
-        let getters = try? runtime.cached(JavaScriptRuntime.CacheKeys.typedArrayGetters, { try Getters(in: runtime) })
+        let getters = try? Getters.of(runtime)
       else {
         return false
       }
@@ -65,10 +65,7 @@ public struct JavaScriptTypedArray: ~Copyable {
       } else {
         precondition(expo.isTypedArray(jsiRuntime, object), "Value is not a typed array")
         guard
-          let getters = try? runtime.cached(
-            JavaScriptRuntime.CacheKeys.typedArrayGetters,
-            { try Getters(in: runtime) }
-          ),
+          let getters = try? Getters.of(runtime),
           let kind = Kind(
             rawValue: Int(expo.getTypedArrayKind(jsiRuntime, object, getters.toStringTag.pointee).rawValue)
           )
@@ -84,10 +81,7 @@ public struct JavaScriptTypedArray: ~Copyable {
       self.arrayBuffer = expo.getNativeTypedArrayBuffer(jsiRuntime, object)
     } else {
       guard
-        let getters = try? runtime.cached(
-          JavaScriptRuntime.CacheKeys.typedArrayGetters,
-          { try Getters(in: runtime) }
-        ),
+        let getters = try? Getters.of(runtime),
         let kind = Kind(
           rawValue: Int(expo.getTypedArrayKind(jsiRuntime, object, getters.toStringTag.pointee).rawValue)
         )
@@ -126,7 +120,7 @@ public struct JavaScriptTypedArray: ~Copyable {
     let buffer: JavaScriptFunction
 
     @JavaScriptActor
-    init(in runtime: borrowing JavaScriptRuntime) throws {
+    private init(in runtime: borrowing JavaScriptRuntime) throws {
       let array = try runtime.eval(
         """
         (() => {
@@ -141,6 +135,17 @@ public struct JavaScriptTypedArray: ~Copyable {
       self.byteOffset = try array.getValue(at: 2).asFunction()
       self.length = try array.getValue(at: 3).asFunction()
       self.buffer = try array.getValue(at: 4).asFunction()
+    }
+
+    /// Returns the getters of the runtime, and reads them on the first call.
+    @JavaScriptActor
+    static func of(_ runtime: borrowing JavaScriptRuntime) throws -> Getters {
+      if let getters = runtime.cache.typedArrayGetters {
+        return getters
+      }
+      let getters = try Getters(in: runtime)
+      runtime.cache.typedArrayGetters = getters
+      return getters
     }
   }
 
@@ -272,7 +277,7 @@ extension JavaScriptTypedArray: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptTypedArray
   {
     return try value.asTypedArray(in: runtime)

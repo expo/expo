@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { type ViewEvent } from '../../types';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface StepperProps extends CommonViewModifierProps {
   /**
@@ -34,17 +32,11 @@ export interface StepperProps extends CommonViewModifierProps {
 type NativeStepperProps = Omit<StepperProps, 'onValueChange'> &
   ViewEvent<'onValueChange', { value: number }>;
 
-const StepperNativeView: React.ComponentType<NativeStepperProps> = requireNativeView(
-  'ExpoUI',
-  'StepperView'
-);
+const StepperNativeView = requireExpoUIView<NativeStepperProps>('StepperView');
 
 function transformStepperProps(props: StepperProps): NativeStepperProps {
-  const { modifiers, ...restProps } = props;
   return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
+    ...withModifiers(props),
     onValueChange: ({ nativeEvent: { value } }) => {
       props.onValueChange(value);
     },

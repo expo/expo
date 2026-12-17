@@ -6,6 +6,7 @@ const OUTPUT = '.expo-prebuild-android';
 const NATIVE_LIBS_PACKAGE_NAMES = ['expo-modules-core'];
 const NATIVE_LIBS_FILES = ['metadata.json', 'native-libs.tar.xz'];
 
+/** @param {string} packageRoot */
 function validateNativeLibs(packageRoot) {
   for (const file of NATIVE_LIBS_FILES) {
     const filePath = path.join(packageRoot, 'android', 'prebuilt', file);
@@ -15,6 +16,7 @@ function validateNativeLibs(packageRoot) {
   }
 }
 
+/** @param {string} packageRoot */
 function readManifest(packageRoot) {
   const packageJson = JSON.parse(fs.readFileSync(path.join(packageRoot, 'package.json'), 'utf8'));
   if (!packageJson.scripts?.['precompile-android']) {
@@ -63,7 +65,7 @@ export function validateRawAndroidPrebuilds(packageRoot = process.cwd()) {
       throw new Error(`Invalid Android publication: ${coordinate}`);
     }
     const configuredProject = config.android?.projects?.find(
-      (project) => project.name === publication.projectName
+      /** @param {{ name: string }} project */ (project) => project.name === publication.projectName
     );
     const configuredPublication = configuredProject?.publication ?? config.android?.publication;
     if (

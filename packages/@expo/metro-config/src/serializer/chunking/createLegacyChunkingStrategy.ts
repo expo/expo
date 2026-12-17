@@ -20,6 +20,9 @@ export const legacyChunkSerialization: Omit<ChunkingImplementation, 'serializeAs
     for (const module of chunk.deps) {
       for (const dependency of module.dependencies.values()) {
         if (isResolvedDependency(dependency) && dependency.data.data.asyncType) {
+          const isWorker = (dependency.data.data.asyncType as AsyncDependencyType) === 'worker';
+          // A sealed chunk contains the modules that it imports asynchronously.
+          if (chunk.sealed && !isWorker) continue;
           const target = chunksByPath.get(dependency.absolutePath);
           // Merges can leave async imports pointing at eagerly loaded chunks.
           if (target?.isAsync) targets.add(target);
@@ -93,6 +96,8 @@ function getComputedPathsForAsyncDependencies(
     module.dependencies.forEach((dependency) => {
       if (isResolvedDependency(dependency) && dependency.data.data.asyncType) {
         const isWorker = (dependency.data.data.asyncType as AsyncDependencyType) === 'worker';
+        // A sealed chunk contains the modules that it imports asynchronously.
+        if (chunk.sealed && !isWorker) return;
         const chunkContainingModule = chunksByPath.get(dependency.absolutePath);
         assert(
           chunkContainingModule,

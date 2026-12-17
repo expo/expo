@@ -23,3 +23,9 @@ it('mocks the views that @expo/ui reads from its package object', () => {
   const { GridRowView } = requireNative('@expo/ui');
   expect(GridRowView.displayName).toBe('GridRowView');
 });
+
+it('mocks the views that expo-live-photo reads from its package object', () => {
+  const { requireNative } = require('expo-modules-core');
+  const { LivePhotoView } = requireNative('expo-live-photo');
+  expect(LivePhotoView.displayName).toBe('LivePhotoView');
+});

@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import * as TaskManager from 'expo-task-manager';
 import { EventEmitter, EventSubscription } from 'fbemitter';
 import * as React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import Button from '../../components/Button';
 import Colors from '../../constants/Colors';
@@ -28,8 +28,9 @@ export default function BackgroundMotionActivityScreen() {
   if (!permission) {
     return (
       <Text style={styles.errorText}>
-        Motion & Fitness permission is required in order to use this feature. You can manually
-        enable it at any time in the Settings app.
+        {Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'} permission is
+        required in order to use this feature. You can manually enable it at any time in the
+        Settings app.
       </Text>
     );
   }

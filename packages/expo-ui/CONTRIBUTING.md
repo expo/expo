@@ -4,18 +4,24 @@
 
 ## Before opening a PR
 
-- [ ] Verified the package builds and passes checks: `et check-packages @expo/ui` (or `pnpm build && pnpm typecheck && pnpm test` from `packages/expo-ui/`)
+- [ ] Run [package checks](../../CONTRIBUTING.md#common-package-scripts) for `@expo/ui` and `pnpm lint --max-warnings 0` in this package. Use `@expo/ui` for [changesets](../../CONTRIBUTING.md#-recording-package-changes).
+- [ ] Update the relevant [UI pages](../../docs/pages/versions/unversioned/sdk/ui/) for new features. Include an example for each new or updated component.
+- [ ] For new or updated components and modifiers, add examples in Native Component List ([native](../../apps/native-component-list/src/screens/UI/) or [universal](../../apps/native-component-list/src/screens/UIUniversal/)).
+- [ ] Add new component entry points to [`uiPackagesMapping`](../../tools/src/commands/GenerateDocsAPIData.ts).
+- [ ] For public type or TSDoc changes, [regenerate and commit API data](../../docs/README.md#which-data-to-update-and-when). For cherry-picks, follow the [released SDK workflow](../../docs/README.md#update-the-reference-of-a-released-sdk).
 
-### When adding or updating a component
+From the repository root, run `et gdad -p <key>` for each affected page.
 
-- [ ] Added an example to the relevant screen in `apps/native-component-list/src/screens/UI/`
-- [ ] Regenerated docs (from repo root): `et gdad -p "expo-ui/swift-ui/<component>"` and/or `et gdad -p "expo-ui/jetpack-compose/<component>"`
-- [ ] Added an example in the relevant docs page
+| Page                      | Example key                         |
+| ------------------------- | ----------------------------------- |
+| SwiftUI component         | `expo-ui/swift-ui/button`           |
+| Jetpack Compose component | `expo-ui/jetpack-compose/button`    |
+| Universal component       | `expo-ui/universal/button`          |
+| Community wrapper         | `expo-ui/community/bottom-sheet`    |
+| SwiftUI modifiers         | `expo-ui/swift-ui/modifiers`        |
+| Jetpack Compose modifiers | `expo-ui/jetpack-compose/modifiers` |
 
-### When adding or updating a modifier
-
-- [ ] Added an example to the relevant screen in `apps/native-component-list/src/screens/UI/`
-- [ ] Regenerated docs (from repo root): `et gdad -p "expo-ui/swift-ui/modifiers"` and/or `et gdad -p "expo-ui/jetpack-compose/modifiers"`
+Use `et gdad -p expo-ui` only for shared changes that affect the whole package.
 
 ## Project structure
 
