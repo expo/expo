@@ -91,7 +91,8 @@ class FileSystemDirectory(uri: Uri) : FileSystemPath(uri) {
     validateType()
     validatePermission(FilePermissionService.Permission.WRITE)
     validateChildTarget(fileName)
-    val newDirectory = file.createDirectory(fileName)
+    // `JavaFile.createDirectory` ignores the `mkdir()` result, for example when this directory does not exist.
+    val newDirectory = file.createDirectory(fileName)?.takeIf { it.isDirectory() }
       ?: throw UnableToCreateException("directory could not be created")
     return FileSystemDirectory(newDirectory.uri)
   }

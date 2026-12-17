@@ -761,6 +761,18 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
       expect(new File(directory, 'file.txt').exists).toBe(false);
     });
 
+    it('Throws an error while creating a directory with Directory.createDirectory in a missing directory', () => {
+      const directory = new Directory(testDirectory, 'missingDirectory');
+      let error: any = null;
+      try {
+        directory.createDirectory('child');
+      } catch (e) {
+        error = e;
+      }
+      expect(error?.code).toBe('ERR_UNABLE_TO_CREATE');
+      expect(new Directory(directory, 'child').exists).toBe(false);
+    });
+
     it('Throws an error if the file exists', () => {
       const file = new File(testDirectory, 'newFolder');
       file.create();

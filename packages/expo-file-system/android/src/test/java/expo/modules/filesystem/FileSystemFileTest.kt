@@ -73,6 +73,47 @@ class FileSystemFileTest {
   }
 
   @Test
+  fun directoryCreateDirectoryInMissingDirectoryThrowsUnableToCreate() {
+    val missingDirectory = File(temporaryFolder.root, "missingDirectory")
+    val directory = FileSystemDirectory(Uri.fromFile(missingDirectory))
+      .withAppContext(permissionServiceReturning(EnumSet.allOf(FilePermissionService.Permission::class.java)))
+
+    val exception = assertThrows(UnableToCreateException::class.java) {
+      directory.createDirectory("child")
+    }
+    assertEquals("ERR_UNABLE_TO_CREATE", exception.code)
+    assertFalse(File(missingDirectory, "child").exists())
+  }
+
+  @Test
+  fun directoryCreateDirectoryOverAnExistingFileThrowsUnableToCreate() {
+    // `mkdir()` fails and nothing is created, so it must throw like iOS does.
+    val parent = temporaryFolder.newFolder("parent")
+    val existingFile = File(parent, "child").apply { createNewFile() }
+    val directory = FileSystemDirectory(Uri.fromFile(parent))
+      .withAppContext(permissionServiceReturning(EnumSet.allOf(FilePermissionService.Permission::class.java)))
+
+    val exception = assertThrows(UnableToCreateException::class.java) {
+      directory.createDirectory("child")
+    }
+    assertEquals("ERR_UNABLE_TO_CREATE", exception.code)
+    assertTrue(existingFile.isFile)
+  }
+
+  @Test
+  fun directoryCreateDirectoryKeepsReturningAnExistingChildDirectory() {
+    // Only the missing-parent case throws. What an existing child should do is a separate decision.
+    val parent = temporaryFolder.newFolder("parent")
+    File(parent, "child").mkdir()
+    val directory = FileSystemDirectory(Uri.fromFile(parent))
+      .withAppContext(permissionServiceReturning(EnumSet.allOf(FilePermissionService.Permission::class.java)))
+
+    val child = directory.createDirectory("child")
+
+    assertEquals(File(parent, "child").path, child.uri.path?.trimEnd('/'))
+  }
+
+  @Test
   fun fileModeRequiredPermissionsMatchHandleAccess() {
     assertEquals(listOf(FilePermissionService.Permission.READ), FileMode.READ.requiredPermissions())
     assertEquals(listOf(FilePermissionService.Permission.WRITE), FileMode.WRITE.requiredPermissions())
