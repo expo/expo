@@ -11,8 +11,7 @@ export type Platform = 'ios' | 'android';
 
 export type OutputType = 'app' | 'ipa' | 'apk' | 'aab';
 
-/** The ABIs React Native builds for, as accepted by `reactNativeArchitectures`. */
-const ANDROID_ARCHITECTURES = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'];
+export const ANDROID_ARCHITECTURES = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'];
 
 const platforms: Record<Platform, { installable: OutputType; store: OutputType }> = {
   ios: { installable: 'app', store: 'ipa' },
@@ -37,7 +36,6 @@ export type ResolvedOptions = {
   buildCache: boolean;
   device?: string;
   port?: number;
-  /** Android ABIs to build for, from `--arch`. */
   architectures?: string[];
 };
 
@@ -64,6 +62,12 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
   }
   const architectures =
     options.arch != null ? resolveArchitectures(platform, options.arch) : undefined;
+  if (architectures && options.device) {
+    throw new CommandError(
+      'BAD_ARGS',
+      "The --arch option can't be used with --device. Omit --device to build for those ABIs, or omit --arch to build for the device."
+    );
+  }
   return {
     mode,
     outputDir: options['output-dir'],
