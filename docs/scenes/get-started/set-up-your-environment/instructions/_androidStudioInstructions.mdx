@@ -264,7 +264,7 @@ Finally, make sure that you can run `adb` from the PowerShell. For example, run 
 
 <Tab label="Linux">
 
-> **info** Android Studio supports Linux on 64-bit Intel and AMD CPUs only. Linux machines with ARM-based CPUs aren't supported. For the full list of requirements, see [Android Studio system requirements for Linux](https://developer.android.com/studio/install#linux).
+> **info** Android Studio does not support Linux on ARM-based CPUs. For the full list of requirements, see [Android Studio system requirements for Linux](https://developer.android.com/studio/install#linux).
 
 <Step label="1">
 
@@ -276,7 +276,7 @@ If you use a 64-bit version of Ubuntu or Fedora, first install the [required lib
 
 <Step label="2">
 
-Open a terminal, go to the **android-studio/bin/** directory, and run `studio`:
+Open a terminal, go to the **android-studio/bin/** directory inside the location from step 1, and run `studio`. For example, if you unpacked Android Studio to **/usr/local/**:
 
 <Terminal cmd={['$ cd /usr/local/android-studio/bin', '$ ./studio']} />
 
@@ -298,7 +298,7 @@ Verify the settings and click **Next**. Then, accept the license agreement and c
 
 By default, Android Studio installs the latest version of the Android SDK. However, compiling a React Native app requires the Android 17 (CinnamonBun) SDK.
 
-Open Android Studio, go to **Settings** &gt; **Languages & Frameworks** &gt; **Android SDK**. From the **SDK Platforms** tab, select **Show package details**. Then, under the **Android 17.0 ("CinnamonBun")** group with API level 37.0, select **Android SDK Platform 37.0** and **Sources for Android 37.0**.
+Open Android Studio, go to **Tools** &gt; **SDK Manager**. From the **SDK Platforms** tab, select **Show package details**. Then, under the **Android 17.0 ("CinnamonBun")** group with API level 37.0, select **Android SDK Platform 37.0** and **Sources for Android 37.0**.
 
 <ContentSpotlight
   alt="Android SDK Platforms"
@@ -328,7 +328,7 @@ Copy or remember the path listed in the box that says **Android SDK Location**.
 
 <Step label="6">
 
-Add the following lines to your **~/.bashrc** or **~/.bash_profile** (if you are using zsh, then **~/.zprofile** or **~/.zshrc**) config file. If your **Android SDK Location** is not **~/Android/Sdk**, use your path for `ANDROID_HOME`:
+Add the following lines to your **~/.bashrc** file (if you are using zsh, then **~/.zshrc**). If your **Android SDK Location** is not **~/Android/Sdk**, use your path for `ANDROID_HOME`:
 
 <Terminal
   cmd={[
@@ -363,10 +363,12 @@ The Android Emulator on Linux needs KVM (Kernel-based Virtual Machine) for hardw
 
 <Terminal cmd={['$ emulator -accel-check']} />
 
-If KVM is not usable, install it. On Ubuntu 18.10 or later, run:
+If KVM is not usable, install it. On Ubuntu 20.04 or later, run:
 
 <Terminal
-  cmd={['$ sudo apt-get install qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils']}
+  cmd={[
+    '$ sudo apt-get install qemu-system-x86 libvirt-daemon-system libvirt-clients bridge-utils',
+  ]}
 />
 
 For other distributions and for user permissions, see [Configure VM acceleration on Linux](https://developer.android.com/studio/run/emulator-acceleration#vm-linux).
