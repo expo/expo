@@ -253,7 +253,7 @@ export async function loader() {
 
 Use `public` only for data that can be shared between users. For personalized data, use `private` or `no-store` as appropriate. See [Caching and revalidation](#caching-and-revalidation) for how these headers affect navigation and static exports.
 
-**In SDK 59 and later**, use `json()` from `expo-server` to preserve the response body's type in `useLoaderData<typeof loader>()`:
+**In SDK 59 and later**, use [`json()`](/versions/latest/sdk/server/#jsondata-init) from `expo-server` to preserve the response body's type in `useLoaderData<typeof loader>()`:
 
 ```tsx src/app/profile.tsx
 import { useLoaderData } from 'expo-router';
