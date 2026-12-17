@@ -110,9 +110,9 @@ class AppContext(
   internal var legacyModulesProxyHolder: WeakReference<NativeModulesProxy>? = null
 
   private val activityResultsManager = ActivityResultsManager(this)
-  internal val appContextActivityResultCaller = DefaultAppContextActivityResultCaller(
-    activityResultsManager
-  )
+
+  internal fun createActivityResultCaller(moduleName: String) =
+    DefaultAppContextActivityResultCaller(activityResultsManager, moduleName)
 
   init {
     requireNotNull(reactContextHolder.get()) {
@@ -284,6 +284,8 @@ class AppContext(
       removeActivityEventListener(reactLifecycleDelegate)
     }
 
+    activityResultsManager.onDestroy()
+
     with(registry) {
       post(EventName.MODULE_DESTROY)
       cleanUp()
@@ -311,13 +313,14 @@ class AppContext(
       "Current Activity is of incorrect class, expected AppCompatActivity, received ${currentActivity?.localClassName}"
     }
 
+    activityResultsManager.onHostResume(activity)
+
     // We need to re-register activity contracts when reusing AppContext with new Activity after host destruction.
     if (hostWasDestroyed) {
       hostWasDestroyed = false
       registry.registerActivityContracts()
     }
 
-    activityResultsManager.onHostResume(activity)
     registry.post(EventName.ACTIVITY_ENTERS_FOREGROUND)
   }
 
@@ -330,13 +333,6 @@ class AppContext(
   }
 
   internal fun onHostDestroy() {
-    currentActivity?.let {
-      check(it is AppCompatActivity) {
-        "Current Activity is of incorrect class, expected AppCompatActivity, received ${currentActivity?.localClassName}"
-      }
-
-      activityResultsManager.onHostDestroy(it)
-    }
     registry.post(EventName.ACTIVITY_DESTROYS)
     // The host (Activity) was destroyed, but it doesn't mean that modules will be destroyed too.
     // So we save that information, and we will re-register activity contracts when the host will be resumed with new Activity.
@@ -349,7 +345,7 @@ class AppContext(
     resultCode: Int,
     data: Intent?
   ) {
-    activityResultsManager.onActivityResult(requestCode, resultCode, data)
+    activityResultsManager.onActivityResult(activity, requestCode, resultCode, data)
     registry.post(
       EventName.ON_ACTIVITY_RESULT,
       activity,

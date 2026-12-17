@@ -24,6 +24,7 @@ import com.facebook.react.modules.core.PermissionListener
 import expo.modules.core.interfaces.ReactActivityHandler.DelayLoadAppHandler
 import expo.modules.core.interfaces.ReactActivityLifecycleListener
 import expo.modules.kotlin.Utils
+import expo.modules.kotlin.activityresult.ActivityResultsManager
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -237,6 +238,12 @@ class ReactActivityDelegateWrapper(
   }
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    try {
+      ActivityResultsManager.captureActivityResult(activity, requestCode, resultCode, data)
+    } catch (e: Exception) {
+      Log.e(TAG, "Exception occurred during activity result capture", e)
+    }
+
     /**
      * Workaround for a problem when results from [onActivityResult] are not properly delivered to modules.
      * It happens when Android kills the [Activity] upon low memory scenario and recreates it later on.
