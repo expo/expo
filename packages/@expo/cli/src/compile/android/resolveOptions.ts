@@ -29,9 +29,9 @@ export async function resolveOptionsAsync(
     );
   }
 
-  const architecture =
-    options.architectures?.join(',') ??
-    (options.device ? await resolveDeviceArchitectureAsync(options.device) : undefined);
+  const architecture = options.device
+    ? await resolveDeviceArchitectureAsync(options.device)
+    : options.architectures?.join(',');
 
   return {
     ...options,
