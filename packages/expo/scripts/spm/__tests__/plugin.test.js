@@ -227,7 +227,7 @@ function restoreModuleMocks() {
 
 // The plugin reads these variables, so a value exported in the shell must not decide what a test
 // sees.
-const pluginEnvNames = ['EXPO_USE_PRECOMPILED_MODULES', 'EXPO_IMAGE_DISABLE_LIBDAV1D'];
+const pluginEnvNames = ['EXPO_USE_PRECOMPILED_MODULES', 'EXPO_IMAGE_ENABLE_LIBDAV1D'];
 const shellPluginEnv = Object.fromEntries(pluginEnvNames.map((name) => [name, process.env[name]]));
 beforeEach(() => {
   for (const name of pluginEnvNames) delete process.env[name];
@@ -1142,7 +1142,7 @@ describe('the SwiftPM packages a precompiled module links', () => {
   });
 });
 
-// expo-image's podspec drops libdav1d, and with it libavif's dav1d codec, under this property.
+// Synthetic property used to test autolinkWhen and variant selection.
 const DISABLE_LIBDAV1D = 'expo-image.disable-libdav1d';
 const libdav1dDisabled = { [DISABLE_LIBDAV1D]: 'true' };
 
@@ -1234,19 +1234,6 @@ describe('the SwiftPM packages a precompiled module links under Podfile properti
       expect(consumer.spmDependencyVariants ?? {}).toEqual({});
     }
   });
-
-  it.each(['1', 'true'])(
-    'leaves out libdav1d when EXPO_IMAGE_DISABLE_LIBDAV1D is "%s" and there is no key',
-    (value) => {
-      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = value;
-      expect(imageConsumer(null)).toEqual(
-        expect.objectContaining({
-          spmDependencies: ['SDWebImage', 'libavif'],
-          spmDependencyVariants: { libavif: { name: 'core', podfileProperty: DISABLE_LIBDAV1D } },
-        })
-      );
-    }
-  );
 
   it('names the linked packages that declare variants, whichever variant is selected', () => {
     for (const properties of [null, libdav1dDisabled]) {
@@ -1935,10 +1922,14 @@ describe('a module with a checked-in manifest', () => {
       ]);
     });
 
-    it('does not warn about EXPO_IMAGE_DISABLE_LIBDAV1D, which the plugin reads', () => {
-      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = '1';
+    it('warns about EXPO_IMAGE_ENABLE_LIBDAV1D', () => {
+      process.env.EXPO_IMAGE_ENABLE_LIBDAV1D = '1';
       sync({ onCoreHeaders: true, precompiled: true });
-      expect(podfileOnlyWarnings()).toEqual([]);
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'EXPO_IMAGE_ENABLE_LIBDAV1D = "1" (environment variable)',
+        ]),
+      ]);
     });
 
     it('warns about the autolinking flags the resolved modules carry', () => {
