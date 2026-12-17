@@ -185,6 +185,24 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   XCTAssertEqual(view.updateCount, 1);
 }
 
+- (void)testANewFontSizeMultiplierLaysOutTheViewAgain
+{
+  RecordingNativeViewObjC *view = [RecordingNativeViewObjC new];
+  react::LayoutMetrics layoutMetrics;
+  layoutMetrics.frame = react::Rect{.origin = {0, 0}, .size = {100, 20}};
+  [view updateLayoutMetrics:layoutMetrics oldLayoutMetrics:react::EmptyLayoutMetrics];
+  [view layoutIfNeeded];
+  XCTAssertEqual(view.fontSizeMultiplier, 1);
+
+  // The frame stays the same, so only the new multiplier can make the view lay out again.
+  auto scaledLayoutMetrics = layoutMetrics;
+  scaledLayoutMetrics.fontSizeMultiplier = 1.5;
+  [view updateLayoutMetrics:scaledLayoutMetrics oldLayoutMetrics:layoutMetrics];
+
+  XCTAssertEqual(view.fontSizeMultiplier, 1.5);
+  XCTAssertTrue(view.layer.needsLayout);
+}
+
 - (void)testOnlySwiftUIViewsKeepTheirDirectChildren
 {
   [ExpoNativeViewObjC registerComponentViewClass:[TestSwiftUIViewObjC class]

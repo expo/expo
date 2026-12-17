@@ -67,6 +67,13 @@ typedef CGSize (^EXViewMeasureContentBlock)(
 - (void)updateDecodedProps:(nullable const void *)decodedProps NS_SWIFT_NONISOLATED;
 
 /**
+ The multiplier of font sizes in the layout of the view, for the text size that the user chose in the system settings.
+ Yoga measures a `MeasurableNativeView` with it, so that view draws its content with it too. When the multiplier
+ changes, UIKit calls `layoutSubviews` of the view. It's 1 before the first layout.
+ */
+@property (nonatomic, readonly) CGFloat fontSizeMultiplier;
+
+/**
  Runs the block. The events that views of Expo Modules v2 dispatch on the current thread during the block are
  synchronous: React Native handles them, and mounts the updates of their handlers, before the current frame is
  displayed. Call it on the main thread. Swift code calls `ExpoNativeView.withSynchronousEvents(_:)` instead.

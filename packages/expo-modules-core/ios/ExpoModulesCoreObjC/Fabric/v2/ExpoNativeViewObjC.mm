@@ -166,6 +166,22 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
   [super updateEventEmitter:eventEmitter];
 }
 
+- (void)updateLayoutMetrics:(const react::LayoutMetrics &)layoutMetrics
+           oldLayoutMetrics:(const react::LayoutMetrics &)oldLayoutMetrics
+{
+  BOOL fontSizeMultiplierChanged = layoutMetrics.fontSizeMultiplier != _layoutMetrics.fontSizeMultiplier;
+  [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
+  // A new multiplier can leave the frame the same, and then UIKit doesn't lay out the view again.
+  if (fontSizeMultiplierChanged) {
+    [self setNeedsLayout];
+  }
+}
+
+- (CGFloat)fontSizeMultiplier
+{
+  return _layoutMetrics.fontSizeMultiplier;
+}
+
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
