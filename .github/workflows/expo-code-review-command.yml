@@ -12,7 +12,10 @@ name: AI code review (command)
 #                            The autonomous review of every changed file, for any
 #                            package. expo-bot approves the PR or requests changes.
 #                            The commenter needs write access, and the PR must
-#                            target the default branch.
+#                            target the default branch. A review request for
+#                            expo-bot from a person with write access starts it
+#                            too: expo-code-review-request.yml dispatches this
+#                            workflow with `agents: autonomous`.
 #   @expo-bot check          the review half of "verify + review from one
 #                            comment" (verify-comment.yml owns the verify
 #                            half). Any tail belongs to verify (--fix), so
@@ -23,7 +26,8 @@ name: AI code review (command)
 #
 # Also dispatchable manually (Actions → this workflow → Run workflow) with a PR
 # number. Dispatch requires write access, so it carries the same maintainers-only
-# gate as the comment path.
+# gate as the comment path. expo-code-review-request.yml dispatches with
+# GITHUB_TOKEN, and it checks the requester's write access before it does.
 
 on:
   issue_comment:
@@ -35,7 +39,7 @@ on:
         type: number
         required: true
       agents:
-        description: "Agent ids (comma-separated), 'all' for every agent, or empty to let the router pick"
+        description: "Agent ids (comma-separated), 'all' for every agent, 'autonomous' for the autonomous review, or empty to let the router pick"
         type: string
         required: false
         default: ''
@@ -94,12 +98,17 @@ jobs:
           DISPATCH_AGENTS: ${{ inputs.agents }}
         run: |
           # Manual dispatch: agent selection comes from inputs, with the same
-          # sanitization as the comment path below.
+          # sanitization as the comment path below. expo-code-review-request.yml
+          # dispatches `autonomous` for a review request from a person with write
+          # access.
           if [ "$DISPATCH" = "true" ]; then
             agents=""
             route=false
+            autonomous=false
             if [ -z "$DISPATCH_AGENTS" ]; then
               route=true
+            elif [ "$DISPATCH_AGENTS" = "autonomous" ]; then
+              autonomous=true
             elif [ "$DISPATCH_AGENTS" != "all" ]; then
               agents=$(printf '%s' "$DISPATCH_AGENTS" | tr ' ' ',' | tr -cd 'a-zA-Z0-9,_-')
             fi
@@ -107,6 +116,7 @@ jobs:
               echo "run=true"
               echo "agents=$agents"
               echo "route=$route"
+              echo "autonomous=$autonomous"
             } >> "$GITHUB_OUTPUT"
             exit 0
           fi
