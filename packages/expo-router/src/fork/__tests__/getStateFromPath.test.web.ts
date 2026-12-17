@@ -153,6 +153,25 @@ describe(stripBaseUrl, () => {
   });
 });
 
+describe('stripBaseUrl path segments', () => {
+  it.each([
+    { path: '/menu', baseUrl: '/m', result: '/menu' },
+    { path: '/one/twothree', baseUrl: '/one/two', result: '/one/twothree' },
+    { path: '/m/menu', baseUrl: '/m', result: '/menu' },
+    { path: '/m', baseUrl: '/m', result: '' },
+    { path: '/m?foo=bar', baseUrl: '/m', result: '?foo=bar' },
+    { path: '/m#hash', baseUrl: '/m', result: '#hash' },
+    { path: '/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/', baseUrl: '/m/', result: '/' },
+    { path: '/m', baseUrl: '/m/', result: '' },
+    { path: '/one/two/three', baseUrl: '/one/two//', result: '/three' },
+    { path: '/menu', baseUrl: '/', result: '/menu' },
+  ])('returns "$result" for path "$path" with baseUrl "$baseUrl"', ({ path, baseUrl, result }) => {
+    expect(stripBaseUrl(path, baseUrl)).toBe(result);
+  });
+});
+
 describe('baseUrl', () => {
   beforeEach(() => {
     delete process.env.EXPO_BASE_URL;
@@ -207,6 +226,31 @@ describe('baseUrl', () => {
     });
     expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/expo/bar');
   });
+
+  it.each(['/menu', '/m/menu'])(
+    'resolves "%s" to the menu route when baseUrl is a string prefix of the route name',
+    (path) => {
+      process.env.EXPO_BASE_URL = '/m';
+      const config = getMockConfig(['_layout.tsx', 'menu.tsx', 'index.tsx']);
+
+      expect(getStateFromPath<object>(path, config)).toEqual({
+        routes: [
+          {
+            name: '__root',
+            state: {
+              routes: [
+                {
+                  name: 'menu',
+                  path: '/menu',
+                },
+              ],
+            },
+          },
+        ],
+      });
+      expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/m/menu');
+    }
+  );
 });
 
 describe(getUrlWithReactNavigationConcessions, () => {
