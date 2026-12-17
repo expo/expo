@@ -121,7 +121,7 @@ Hinge actions return an error on a device that does not fold.
 
 <Terminal cmd={['$ eas simulator:control app.install ./MyApp.app --id <session-id>']} />
 
-EAS CLI compresses a **.app** folder before the upload. A device **.ipa** build and a **.zip** archive do not install.
+EAS CLI compresses a **.app** folder before the upload. It refuses any **.ipa** or **.zip** file, including an **.ipa** that contains an iOS Simulator build. To install such an **.ipa**, unzip it and pass the **.app** folder inside its **Payload** folder.
 
 A controller can also install a **.app** folder. See [Install a local build](/eas/simulators/how-to/install-your-app/#install-a-local-build).
 
