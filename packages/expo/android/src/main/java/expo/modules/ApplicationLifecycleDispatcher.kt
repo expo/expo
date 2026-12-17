@@ -23,15 +23,13 @@ object ApplicationLifecycleDispatcher {
   @JvmStatic
   fun onApplicationCreate(application: Application) {
     getCachedListeners(application).forEach { it.onCreate(application) }
-    // Must run after the listeners: expo-dev-launcher and expo-updates set up there before the
-    // ReactHost is created. Debug builds skip it, so the dev launcher can choose the bundle.
+    // Must run after the listeners. Debug skips it for the dev launcher.
     if (!ReactBuildConfig.DEBUG && isStartedForActivity(application)) {
       (application as? ReactApplication)?.reactHost?.start()
     }
   }
 
-  // A process started for a push, a broadcast or a background job must not create the React instance.
-  // Before Android 15, the start reason is not available, so the host is not started early.
+  // Skips push, broadcast and job starts. Needs Android 15 for the start reason.
   private fun isStartedForActivity(application: Application): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
       return false
