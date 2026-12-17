@@ -17,3 +17,9 @@ struct IncreaseCounterInBackgroundIntent: AppIntent {
     return .result(dialog: "\(message)")
   }
 }
+
+#if canImport(AppIntents, _version: 301.2) // iOS 27.3 SDK
+/// Lets Siri call the intent as a tool, because it runs without opening the app.
+@available(iOS 27.3, macOS 27.3, *)
+extension IncreaseCounterInBackgroundIntent: ToolIntent {}
+#endif
