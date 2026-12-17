@@ -3,6 +3,11 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import {
+  DeviceABI,
+  getAttachedDevicesAsync,
+  getDeviceABIsAsync,
+} from '../../../start/platforms/android/adb';
 import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
@@ -12,6 +17,11 @@ import { expoCompileAndroid } from '../index';
 
 jest.mock('../../../log');
 jest.mock('../../../start/detectDevClient');
+jest.mock('../../../start/platforms/android/adb', () => ({
+  DeviceABI: jest.requireActual('../../../start/platforms/android/adb').DeviceABI,
+  getAttachedDevicesAsync: jest.fn(),
+  getDeviceABIsAsync: jest.fn(),
+}));
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -266,17 +276,73 @@ it('builds a production aab by default', async () => {
   });
 });
 
-it('refuses unsupported flags before finding the project', async () => {
-  vol.reset();
+describe('--device', () => {
+  const device = {
+    pid: 'emulator-5554',
+    name: 'Pixel_9',
+    type: 'emulator',
+    isBooted: true,
+    isAuthorized: true,
+  } as const;
 
-  await expect(expoCompileAndroid(['--device', 'emulator-5554'])).rejects.toThrow(/EXIT_CALLED/);
+  it('builds only the ABI of the device', async () => {
+    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
+    jest.mocked(getDeviceABIsAsync).mockResolvedValue([DeviceABI.arm64v8a, DeviceABI.x8664]);
 
-  expect(Log.exit).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message: 'Device builds are not supported yet. Omit --device to build for all architectures.',
-    })
-  );
-  expect(loadEnvFiles).not.toHaveBeenCalled();
+    await expect(expoCompileAndroid(['--device', 'Pixel_9'])).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      '/app/android/gradlew',
+      expect.arrayContaining(['-PreactNativeArchitectures=arm64-v8a']),
+      expect.anything()
+    );
+  });
+
+  it('refuses --device in production', async () => {
+    vol.reset();
+
+    await expect(expoCompileAndroid(['--prod', '--device', 'Pixel_9'])).rejects.toThrow(
+      /EXIT_CALLED/
+    );
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'The --device option only applies to development builds. Build with --dev, or omit --device.',
+      })
+    );
+    expect(loadEnvFiles).not.toHaveBeenCalled();
+  });
+
+  it('refuses a device that is not running', async () => {
+    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
+
+    await expect(expoCompileAndroid(['--device', 'Pixel_7'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'No connected Android device or emulator matched "Pixel_7" by serial or name.\nAvailable devices:\n  Pixel_9 (emulator-5554, emulator)\nPass a device serial from `adb devices` or a name from the list above to --device.',
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
+  it(`refuses a device adb doesn't report as ready`, async () => {
+    jest
+      .mocked(getAttachedDevicesAsync)
+      .mockResolvedValue([{ ...device, state: 'offline', isAuthorized: false, isBooted: false }]);
+
+    await expect(expoCompileAndroid(['--device', 'Pixel_9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          "Pixel_9 (emulator-5554) isn't ready, adb reports it as offline.\nWait until ADB reports the emulator as ready, then try again.",
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
 });
 
 it('reports a failed build', async () => {

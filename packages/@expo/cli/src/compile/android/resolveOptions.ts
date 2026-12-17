@@ -5,9 +5,11 @@ import { hasRequiredAndroidFilesAsync } from '../../prebuild/clearNativeFolder';
 import { CommandError } from '../../utils/errors';
 import type { ResolvedOptions } from '../resolveOptions';
 import { resolveOutputDir } from '../resolveOptions';
+import { resolveDeviceArchitectureAsync } from './resolveDevice';
 
 export type BuildProps = ResolvedOptions & {
   variant: string;
+  architecture?: string;
 };
 
 export async function resolveOptionsAsync(
@@ -27,9 +29,14 @@ export async function resolveOptionsAsync(
     );
   }
 
+  const architecture = options.device
+    ? await resolveDeviceArchitectureAsync(options.device)
+    : undefined;
+
   return {
     ...options,
     outputDir: resolveOutputDir(projectRoot, options.outputDir),
     variant: options.mode === 'production' ? 'release' : 'debug',
+    architecture,
   };
 }

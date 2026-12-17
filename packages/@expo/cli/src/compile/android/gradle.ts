@@ -9,7 +9,7 @@ import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getGradleArgs(
-  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache' | 'port'>
+  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache' | 'port' | 'architecture'>
 ): string[] {
   const task = props.variant.charAt(0).toUpperCase() + props.variant.slice(1);
   return [
@@ -21,12 +21,16 @@ export function getGradleArgs(
     '--configure-on-demand',
     props.buildCache ? '--build-cache' : '--no-build-cache',
     ...(props.port ? [`-PreactNativeDevServerPort=${props.port}`] : []),
+    ...(props.architecture ? [`-PreactNativeArchitectures=${props.architecture}`] : []),
   ];
 }
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache' | 'mode' | 'port'>
+  props: Pick<
+    BuildProps,
+    'variant' | 'outputType' | 'buildCache' | 'mode' | 'port' | 'architecture'
+  >
 ): Promise<void> {
   const androidProjectRoot = path.join(projectRoot, 'android');
   const failurePath = createTempFilePath('build-failure.txt');
