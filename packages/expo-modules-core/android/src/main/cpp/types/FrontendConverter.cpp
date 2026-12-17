@@ -21,12 +21,69 @@
 
 #include <utility>
 #include <algorithm>
+#include <stdexcept>
+#include <vector>
 
 namespace jni = facebook::jni;
 namespace jsi = facebook::jsi;
 namespace react = facebook::react;
 
 namespace expo {
+
+namespace {
+
+// `jsi::dynamicFromValue` keeps no record of the objects it has visited, so a cyclic argument
+// never finishes converting and eventually aborts the process when memory runs out.
+// Nothing passed to a native function is legitimately nested this deep.
+constexpr size_t kMaxArgumentDepth = 64;
+
+/**
+ * Throws if `value` is cyclic or nested deeper than `kMaxArgumentDepth` levels.
+ * The walk is depth-first, so a cycle hits the limit after a few dozen objects
+ * instead of after the whole unrolled graph.
+ */
+void assertConvertible(jsi::Runtime &rt, const jsi::Value &value) {
+  if (!value.isObject()) {
+    return;
+  }
+  std::vector<std::pair<jsi::Object, size_t>> stack;
+  stack.emplace_back(value.getObject(rt), 1);
+  while (!stack.empty()) {
+    auto [object, depth] = std::move(stack.back());
+    stack.pop_back();
+    if (depth > kMaxArgumentDepth) {
+      throw std::runtime_error(
+        "The value is cyclic or nested deeper than 64 levels, so it cannot be passed to native code."
+      );
+    }
+    // `dynamicFromValue` converts a function to null without looking inside it.
+    if (object.isFunction(rt)) {
+      continue;
+    }
+    if (object.isArray(rt)) {
+      jsi::Array array = object.getArray(rt);
+      const size_t size = array.size(rt);
+      for (size_t i = 0; i < size; i++) {
+        jsi::Value element = array.getValueAtIndex(rt, i);
+        if (element.isObject()) {
+          stack.emplace_back(element.getObject(rt), depth + 1);
+        }
+      }
+      continue;
+    }
+    jsi::Array names = object.getPropertyNames(rt);
+    const size_t size = names.size(rt);
+    for (size_t i = 0; i < size; i++) {
+      jsi::Value property = object.getProperty(rt, names.getValueAtIndex(rt, i).getString(rt));
+      if (property.isObject()) {
+        stack.emplace_back(property.getObject(rt), depth + 1);
+      }
+    }
+  }
+}
+
+} // namespace
+
 jobject IntegerFrontendConverter::convert(
   jsi::Runtime &rt,
   JNIEnv *env,
@@ -144,6 +201,7 @@ jobject ReadableNativeArrayFrontendConverter::convert(
   JNIEnv *env,
   const jsi::Value &value
 ) const {
+  assertConvertible(rt, value);
   auto dynamic = jsi::dynamicFromValue(rt, value);
   return react::ReadableNativeArray::newObjectCxxArgs(std::move(dynamic)).release();
 }
@@ -160,6 +218,7 @@ jobject ReadableNativeMapArrayFrontendConverter::convert(
   JNIEnv *env,
   const jsi::Value &value
 ) const {
+  assertConvertible(rt, value);
   auto dynamic = jsi::dynamicFromValue(rt, value);
   return react::ReadableNativeMap::createWithContents(std::move(dynamic)).release();
 }
