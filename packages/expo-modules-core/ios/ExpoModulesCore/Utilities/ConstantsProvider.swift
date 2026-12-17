@@ -1,7 +1,15 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
-internal final class ConstantsProvider: EXConstantsInterface {
-  nonisolated(unsafe) static let shared = ConstantsProvider()
+internal final class ConstantsProvider: EXConstantsInterface, Sendable {
+  static let shared = ConstantsProvider()
+
+  private enum ManifestState {
+    case notRead
+    case read([String: Any]?)
+  }
+
+  /// The embedded app config doesn't change while the app runs, so it's read and parsed only once.
+  private let manifestState = Mutex(ManifestState.notRead)
 
   func constants() -> [AnyHashable: Any] {
     // Some constants can be safely read only on the main thread
@@ -12,18 +20,47 @@ internal final class ConstantsProvider: EXConstantsInterface {
         getSystemFontNames()
       )
     }
+    var result = cheapConstants()
+    result["statusBarHeight"] = statusBarHeight
+    result["deviceName"] = deviceName
+    result["systemFonts"] = systemFonts
+
+    // Deprecated, but still used internally. We need to check if the manifest is set, otherwise it will result in
+    // an error where the whole manifest is null since we cannot wrap an Optional null in JS correctly.
+    if let manifest = readManifest() {
+      result["manifest"] = manifest
+    }
+    return result
+  }
+
+  /// Returns the value of one constant, or `nil` when there is no constant with this key. Unlike `constants()`,
+  /// it doesn't compute the other constants, such as the list of system fonts.
+  func constant(forKey key: String) -> Any? {
+    switch key {
+    case "statusBarHeight":
+      return performSynchronouslyOnMainActor { getStatusBarHeight() }
+    case "deviceName":
+      return performSynchronouslyOnMainActor { getDeviceName() }
+    case "systemFonts":
+      return performSynchronouslyOnMainActor { getSystemFontNames() }
+    case "manifest":
+      return readManifest()
+    default:
+      return cheapConstants()[key]
+    }
+  }
+
+  /// The constants that are cheap to compute and can be read on any thread.
+  private func cheapConstants() -> [AnyHashable: Any] {
     #if DEBUG
     let isDebugXcodeScheme = true
     #else
     let isDebugXcodeScheme = false
     #endif
 
-    var result: [AnyHashable: Any] = [
+    return [
       "sessionId": UUID().uuidString,
       "executionEnvironment": "bare",
-      "statusBarHeight": statusBarHeight,
-      "deviceName": deviceName,
-      "systemFonts": systemFonts,
       "debugMode": isDebugXcodeScheme,
       "isHeadless": false,
       "platform": [
@@ -32,12 +69,31 @@ internal final class ConstantsProvider: EXConstantsInterface {
         ]
       ]
     ]
-    // Deprecated, but still used internally. We need to check if the manifest is set, otherwise it will result in
-    // an error where the whole manifest is null since we cannot wrap an Optional null in JS correctly.
-    if let manifest = getManifest() {
-      result["manifest"] = manifest
+  }
+
+  private func readManifest() -> [String: Any]? {
+    return manifestState.withLock { state in
+      if case .read(let manifest) = state {
+        return manifest
+      }
+      let manifest = getManifest()
+      state = .read(manifest)
+      return manifest
     }
-    return result
+  }
+}
+
+extension EXConstantsInterface {
+  /**
+   Returns the value of the constant with the given key, or `nil` when the provider has no constant with this key.
+   The default provider computes only the requested constant. A custom provider, such as the one in Expo Go,
+   computes all its constants and returns one of them.
+   */
+  public func constant(forKey key: String) -> Any? {
+    if let provider = self as? ConstantsProvider {
+      return provider.constant(forKey: key)
+    }
+    return constants()[key]
   }
 }
 

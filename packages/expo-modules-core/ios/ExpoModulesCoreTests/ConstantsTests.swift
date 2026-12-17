@@ -58,6 +58,31 @@ struct ConstantsTests {
     }
   }
 
+  @Test
+  func `constant for key returns the value from all constants`() {
+    let provider: EXConstantsInterface = ConstantsProvider.shared
+    let constants = ConstantsProvider.shared.constants() as NSDictionary
+    let keys = [
+      "executionEnvironment", "statusBarHeight", "deviceName", "systemFonts", "debugMode", "isHeadless", "platform", "manifest",
+    ]
+
+    for key in keys {
+      let value = provider.constant(forKey: key).map { $0 as AnyObject }
+      #expect(value?.isEqual(constants[key]) ?? (constants[key] == nil), "Value for key '\(key)' differs from constants()")
+    }
+    #expect(provider.constant(forKey: "sessionId") is String)
+    #expect(provider.constant(forKey: "unknown") == nil)
+  }
+
+  @Test
+  func `constant for key reads all constants of a custom provider`() {
+    let provider: EXConstantsInterface = CustomConstantsProvider()
+
+    #expect(provider.constant(forKey: "executionEnvironment") as? String == "storeClient")
+    #expect(provider.constant(forKey: "linkingUri") as? String == "exp://")
+    #expect(provider.constant(forKey: "systemFonts") == nil)
+  }
+
   struct TestRecord: Record {
     @Field var name: String = "expo"
     @Field var version: Int = 55
@@ -212,5 +237,11 @@ struct ConstantsTests {
       #expect(try size.getObject().getProperty("width").asDouble() == 100)
       #expect(try size.getObject().getProperty("height").asDouble() == 200)
     }
+  }
+}
+
+private final class CustomConstantsProvider: EXConstantsInterface {
+  func constants() -> [AnyHashable: Any] {
+    return ["executionEnvironment": "storeClient", "linkingUri": "exp://"]
   }
 }
