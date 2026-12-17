@@ -1,3 +1,5 @@
+import { Platform, UnavailabilityError } from 'expo';
+
 import { NativeLocationUpdatesHandle } from '../native';
 import type { NativeLocationUpdatesHandleClass } from '../native';
 import type {
@@ -82,6 +84,9 @@ export class LocationUpdatesHandle {
    * @platform android
    */
   status(): BackgroundTaskStatus {
+    if (Platform.OS !== 'android') {
+      throw new UnavailabilityError('expo-location', 'LocationUpdatesHandle.status');
+    }
     return this.nativeHandle.status();
   }
 }

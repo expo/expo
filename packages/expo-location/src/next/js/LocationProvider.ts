@@ -1,3 +1,4 @@
+import { Platform, UnavailabilityError } from 'expo';
 import type { SharedRef } from 'expo';
 
 import { NativeLocationModuleNext, NativeLocationProvider } from '../native';
@@ -18,6 +19,9 @@ export class LocationProvider {
    * @platform android
    */
   static Gms(): SharedRef<LocationProviderRefType> {
+    if (Platform.OS !== 'android') {
+      throw new UnavailabilityError('expo-location', 'LocationProvider.Gms');
+    }
     return NativeLocationProvider.Gms();
   }
 
@@ -27,6 +31,9 @@ export class LocationProvider {
    * @platform android
    */
   static Android(): SharedRef<LocationProviderRefType> {
+    if (Platform.OS !== 'android') {
+      throw new UnavailabilityError('expo-location', 'LocationProvider.Android');
+    }
     return NativeLocationProvider.Android();
   }
 
@@ -39,6 +46,9 @@ export class LocationProvider {
   static Fallback(
     providers: SharedRef<LocationProviderRefType>[]
   ): SharedRef<LocationProviderRefType> {
+    if (Platform.OS !== 'android') {
+      throw new UnavailabilityError('expo-location', 'LocationProvider.Fallback');
+    }
     return NativeLocationProvider.Fallback(providers);
   }
 }
@@ -50,6 +60,9 @@ export class LocationProvider {
  * @platform android
  */
 export function setLocationProvider(provider: SharedRef<LocationProviderRefType>): void {
+  if (Platform.OS !== 'android') {
+    throw new UnavailabilityError('expo-location', 'setLocationProvider');
+  }
   NativeLocationModuleNext.setLocationProvider(provider);
 }
 
@@ -60,5 +73,8 @@ export function setLocationProvider(provider: SharedRef<LocationProviderRefType>
  * @platform android
  */
 export function getSelectedLocationProviderName(): string {
+  if (Platform.OS !== 'android') {
+    throw new UnavailabilityError('expo-location', 'getSelectedLocationProviderName');
+  }
   return NativeLocationModuleNext.getSelectedLocationProviderName();
 }
