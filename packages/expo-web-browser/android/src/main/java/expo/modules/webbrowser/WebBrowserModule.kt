@@ -103,7 +103,14 @@ class WebBrowserModule : Module() {
           throw NoMatchingActivityException()
         }
 
-        if (options.browserPackage.isNullOrEmpty() && tabsIntent.intent.`package` == null) {
+        // Pin the Custom Tab to a browser only when the URL would otherwise open this app (its own
+        // App Link), so Android can't hand it straight back to us. Pinning in every case stops Chrome
+        // from handing a later redirect to an App Link over to the app, which auth sessions rely on.
+        if (
+          options.browserPackage.isNullOrEmpty() &&
+          tabsIntent.intent.`package` == null &&
+          customTabsResolver.isHandledByCurrentApp(uri)
+        ) {
           customTabsResolver.getPreferredCustomTabsResolvingActivity(null)?.let {
             tabsIntent.intent.setPackage(it)
           }
