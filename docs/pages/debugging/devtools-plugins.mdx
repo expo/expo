@@ -12,7 +12,7 @@ Dev tools plugins are similar to Flipper plugins that are available in Developme
 
 ## Add a dev tools plugin to a project
 
-To add a dev tool plugin to your app, install it as a package and add a small snippet to connect the code to your app. This code is invoked from the app's root component to establish a two-way communication between your app and the plugin. Then, the plugin can inspect aspects of your app for the entire time your app runs in development mode.
+To add a dev tool plugin to your app, install it as a package. If the plugin needs to connect to your app, add the code it provides to your root component. The plugin can then inspect your app while it runs in development mode.
 
 All [Expo dev tools plugins](#expo-dev-tools-plugins) and plugins created with [our creation tool](/debugging/create-devtools-plugins) export a hook that you can use to connect the plugin to your app. The hook and any functions returned from it will no-op when the app is not running in development mode.
 
@@ -29,7 +29,7 @@ export default App() {
 }
 ```
 
-In some cases, you may need to interact with a plugin directly. All plugins communicate through exports from `expo/devtools`, and you can send and listen to messages through `useDevToolsPluginClient`. Be sure to pass the same plugin name to `useDevToolsPluginClient` as is used by the plugin's web user interface:
+To exchange messages between your app and a plugin directly, use `useDevToolsPluginClient` from `expo/devtools`. Pass the same plugin name that the plugin's web interface uses:
 
 ```jsx App.js
 import { useDevToolsPluginClient } from 'expo/devtools';
@@ -60,6 +60,8 @@ For example, a dev tools plugin that inspects [React Native Firebase](/guides/us
 After installing the dev tools plugin and adding the connecting required code to your project, you can start the dev server up with `npx expo start`. Then press <kbd>Shift</kbd> + <kbd>M</kbd> to open the list of available dev tools plugins. Select the plugin you want to use, and it will open in a new Chrome window.
 
 > When starting the dev server with the Expo CLI, there is an option to press <kbd>?</kbd> to **show all commands**. This shows additional commands, including the shortcut to open **more tools**. Dev tools plugins can also be selected in this menu.
+
+If you're creating a plugin, you can [show its link in the Expo CLI startup banner](/debugging/create-devtools-plugins/#show-a-banner-in-expo-cli) and [add a server handler](/debugging/create-devtools-plugins/#add-a-server-handler) for HTTP requests and dynamic WebSocket routes.
 
 ## Expo dev tools plugins
 
