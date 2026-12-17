@@ -105,11 +105,12 @@ export type CameraCapturedPicture = {
    */
   format: 'jpg' | 'png';
   /**
-   * On web, the value of `uri` is the same as `base64` because file system URLs are not supported in the browser.
+   * On web, `uri` is a base64 `data:` URI by default; pass `base64: false` in `CameraPictureOptions`
+   * to receive a `blob:` object URL instead (revoke it with `URL.revokeObjectURL` when done).
    */
   uri: string;
   /**
-   * A Base64 representation of the image.
+   * A Base64 representation of the image. Omitted on web when `base64: false` is passed.
    */
   base64?: string;
   /**
@@ -128,6 +129,9 @@ export type CameraPictureOptions = {
   quality?: number;
   /**
    * Whether to also include the image data in Base64 format.
+   * On web, passing `false` skips base64 encoding and returns a `blob:` object URL in `uri`
+   * (using `canvas.toBlob()`). The caller should revoke the URL with `URL.revokeObjectURL`
+   * once it is no longer needed.
    */
   base64?: boolean;
   /**
