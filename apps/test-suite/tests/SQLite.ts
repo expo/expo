@@ -1185,6 +1185,24 @@ CREATE TABLE foo (a INTEGER PRIMARY KEY NOT NULL, b INTEGER);
   });
 
   describe('Error handling', () => {
+    nativeIt('exec reports the SQLite result code', async () => {
+      const db = await SQLite.openDatabaseAsync(':memory:');
+      try {
+        let asyncError: unknown;
+        try {
+          await db.execAsync('INSERT INTO missing_table VALUES (1)');
+        } catch (error) {
+          asyncError = error;
+        }
+        expect(String(asyncError)).toMatch(/Error code 1: no such table: missing_table/);
+        expect(() => db.execSync('INSERT INTO missing_table VALUES (1)')).toThrowError(
+          /Error code 1: no such table: missing_table/
+        );
+      } finally {
+        await db.closeAsync();
+      }
+    });
+
     nativeIt(
       'automatic cleanup invalidates statement wrappers, including column metadata',
       async () => {

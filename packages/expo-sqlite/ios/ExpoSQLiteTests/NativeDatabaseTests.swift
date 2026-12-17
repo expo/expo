@@ -40,6 +40,14 @@ final class NativeDatabaseTests {
   }
 
   @Test
+  func `exec reports the SQLite result code`() {
+    let error = #expect(throws: SQLiteErrorException.self) {
+      try database.execSync(source: "NOT VALID SQL")
+    }
+    #expect(error?.reason == "Error code 1: near \"NOT\": syntax error")
+  }
+
+  @Test
   func `prepare rejects a finalized statement`() throws {
     let statement = NativeStatement()
     statement.isFinalized = true

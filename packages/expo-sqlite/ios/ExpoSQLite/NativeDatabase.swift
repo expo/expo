@@ -117,12 +117,11 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
 
   private func exec(source: String) throws {
     try ensureOpen()
-    var error: UnsafeMutablePointer<CChar>?
-    let ret = exsqlite3_exec(pointer, source, nil, nil, &error)
-    if ret != SQLITE_OK, let error = error {
-      let errorString = String(cString: error)
-      exsqlite3_free(error)
-      throw SQLiteErrorException(errorString)
+    let result = sqliteResult(for: pointer) {
+      exsqlite3_exec(pointer, source, nil, nil, nil)
+    }
+    if let message = result.message {
+      throw SQLiteErrorException(message)
     }
   }
 
