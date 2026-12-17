@@ -28,7 +28,8 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
   private var recordingDelegate: RecordingDelegate?
   private var startTimestamp = 0
   private var totalRecordedDuration = 0
-  private var currentState: RecordingState = .idle
+  internal var currentState: RecordingState = .idle
+  private var reportedEncodeError = false
   var allowsRecording = false
   private var isPausedBySystem = false
   weak var owningRegistry: AudioComponentRegistry?
@@ -248,6 +249,7 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
       currentOptions = options
       ref.delegate = nil
       ref = newRecorder
+      reportedEncodeError = false
       ref.delegate = recordingDelegate
     }
 
@@ -427,9 +429,14 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
   }
 
   func didFinish(_ recorder: AVAudioRecorder, successfully flag: Bool) {
+    // The encoder already reported this recorder's failure with its own description.
+    if !flag && recorder === ref && reportedEncodeError {
+      return
+    }
+
     // A stop() or a new prepare already reset the state, and a later use may be live.
     if recorder === ref && (currentState == .recording || currentState == .paused) {
-      currentState = .stopped
+      currentState = flag ? .stopped : .error
       resetDurationTracking()
       durationLimitSeconds = nil
       endSessionUseLater()
@@ -438,15 +445,16 @@ public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHan
     onRecordingStatusUpdate(RecordingStatusEvent(
       id: id,
       isFinished: true,
-      hasError: false,
-      error: nil,
-      url: recorder.url.absoluteString,
+      hasError: !flag,
+      error: flag ? nil : "The recording did not finish successfully. Prepare the recorder and record again.",
+      url: flag ? recorder.url.absoluteString : nil,
       mediaServicesDidReset: false
     ))
   }
 
   func encodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
     if recorder === ref {
+      reportedEncodeError = true
       currentState = .error
       resetDurationTracking()
       durationLimitSeconds = nil
