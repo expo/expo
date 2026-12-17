@@ -6,6 +6,7 @@ internal import ExpoAppIntents
 /// use. The task is defined in `AppIntentBackgroundTasks.ts`.
 struct GetCurrentTimeIntent: AppIntent {
   static let title: LocalizedStringResource = "Get Current Time"
+  static let description = IntentDescription("Returns the current time and day of the week in a time zone.")
   static let openAppWhenRun: Bool = false
 
   @Parameter(title: "Time Zone", description: "An IANA time zone name, such as Europe/Warsaw.", default: "UTC")

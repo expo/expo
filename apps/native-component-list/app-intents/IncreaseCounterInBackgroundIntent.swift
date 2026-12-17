@@ -5,6 +5,7 @@ internal import ExpoAppIntents
 /// waits for the message it returns. The task is defined in `AppIntentBackgroundTasks.ts`.
 struct IncreaseCounterInBackgroundIntent: AppIntent {
   static let title: LocalizedStringResource = "Increase Counter in Background"
+  static let description = IntentDescription("Adds one to the counter in the app without opening it.")
   static let openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
