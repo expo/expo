@@ -694,6 +694,8 @@ function createProfilePreflight(
         : undefined,
     jsxImportSource: hasExplicitJsxExtension || mayContainJsx ? 'react' : undefined,
     helpers: helperPolicy(input),
+    // Metro can resolve the same package to different exports for import and require.
+    // Keep authored ESM imports distinct from compiler-injected runtime helpers.
     injectedDependencies: 'require',
     // Metro's dependency pass still needs ordinary string literals. Compacting at
     // this boundary can turn them into template literals, so output compaction
