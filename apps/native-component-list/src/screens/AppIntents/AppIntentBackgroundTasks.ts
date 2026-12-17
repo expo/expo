@@ -1,7 +1,8 @@
 import type { AppIntentInvocation } from 'expo-app-intents';
 import * as TaskManager from 'expo-task-manager';
 
-import { recordBackgroundCounterInvocation } from './AppIntentsStore';
+import { addNote, recordBackgroundCounterInvocation, setNoteText } from './AppIntentsStore';
+import { syncNoteCatalogAsync } from './syncNoteCatalogAsync';
 
 /** Run by `IncreaseCounterInBackgroundIntent` in Swift, which waits for the message it returns. */
 export const increaseCounterInBackgroundTaskName = 'app-intents-increase-counter-in-background';
@@ -54,3 +55,37 @@ TaskManager.defineTask<AppIntentInvocation>(
     }
   }
 );
+
+function stringParam(invocation: AppIntentInvocation, name: string): string {
+  const value = invocation.params[name];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// The note tools return the note whose id these tasks resolve with. Swift reads that note from the
+// catalog, so each task publishes the catalog before it returns. Siri tells the person the message
+// of an error that a task throws.
+
+/** Run by `AddNoteIntent` in Swift. */
+TaskManager.defineTask<AppIntentInvocation>('addNote', async ({ data: invocation }) => {
+  const title = stringParam(invocation, 'title');
+  if (!title) {
+    throw new Error('A note needs a title.');
+  }
+  const note = await addNote(invocation, title, stringParam(invocation, 'text'));
+  await syncNoteCatalogAsync();
+  return note.id;
+});
+
+/** Run by `UpdateNoteIntent` in Swift. */
+TaskManager.defineTask<AppIntentInvocation>('updateNote', async ({ data: invocation }) => {
+  const text = stringParam(invocation, 'text');
+  if (!text) {
+    throw new Error('The new text of a note cannot be empty.');
+  }
+  const note = await setNoteText(stringParam(invocation, 'id'), text);
+  if (!note) {
+    throw new Error('That note no longer exists.');
+  }
+  await syncNoteCatalogAsync();
+  return note.id;
+});

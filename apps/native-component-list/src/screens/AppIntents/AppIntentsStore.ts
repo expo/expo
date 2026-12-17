@@ -4,6 +4,7 @@ import type { AppIntentEntity } from 'expo-app-intents';
 const counterStateKey = 'native-component-list:app-intents:counter';
 const latestOrderKey = 'native-component-list:app-intents:latest-order';
 const mailDraftsKey = 'native-component-list:app-intents:mail-drafts';
+const notesKey = 'native-component-list:app-intents:notes';
 
 export type AppIntentInvocationLike = {
   id: string;
@@ -45,6 +46,14 @@ export type AppIntentMailDraft = {
    * expo-app-intents does not know about it — the app-target query is what honours it.
    */
   hideInSuggestions?: boolean;
+};
+
+/** A note that Siri saves and changes with the Add Note and Update Note tools. */
+export type AppIntentNote = {
+  id: string;
+  title: string;
+  text: string;
+  updatedAt: number;
 };
 
 export type AppIntentRoute = 'counter' | 'order' | 'mail';
@@ -481,6 +490,45 @@ async function removeMailDrafts(invocations: AppIntentInvocationLike[]): Promise
   if (remainingDrafts.length !== existingDrafts.length) {
     await writeJson<AppIntentMailDraft[]>(mailDraftsKey, remainingDrafts);
   }
+}
+
+export async function getNotes(): Promise<AppIntentNote[]> {
+  return readJson<AppIntentNote[]>(notesKey, []);
+}
+
+/** Saves a new note under the id of the invocation that asked for it, and returns the note. */
+export async function addNote(
+  invocation: AppIntentInvocationLike,
+  title: string,
+  text: string
+): Promise<AppIntentNote> {
+  return withSerializedStateUpdate(async () => {
+    const note = { id: invocation.id, title, text, updatedAt: invocation.createdAt };
+    await writeJson<AppIntentNote[]>(notesKey, [note, ...(await getNotes())]);
+    return note;
+  });
+}
+
+/** Replaces the text of a note and returns the note, or `null` when no note has the id. */
+export async function setNoteText(id: string, text: string): Promise<AppIntentNote | null> {
+  return withSerializedStateUpdate(async () => {
+    const notes = await getNotes();
+    const note = notes.find((candidate) => candidate.id === id);
+    if (!note) {
+      return null;
+    }
+    const updated = { ...note, text, updatedAt: Date.now() };
+    await writeJson<AppIntentNote[]>(
+      notesKey,
+      notes.map((candidate) => (candidate.id === id ? updated : candidate))
+    );
+    return updated;
+  });
+}
+
+/** Projects the notes into the shape the native `NoteEntity.init(record:)` reads. */
+export function notesToEntityCatalog(notes: AppIntentNote[]): AppIntentEntity[] {
+  return notes.map((note) => ({ id: note.id, title: note.title, subtitle: note.text }));
 }
 
 type AppIntentHandlerDescriptor = {
