@@ -30,6 +30,12 @@ const TEMPLATES = {
   'examples/donations/OrderFoodIntent+Donation.swift': 'restaurant donation',
   'examples/donations/CreateDraftIntent+Donation.swift': 'mail donation',
   'examples/donations/OpenMailDraftIntent+Donation.swift': 'vi donation',
+  'examples/notes/AddNoteIntent.swift': 'notes add intent',
+  'examples/notes/UpdateNoteIntent.swift': 'notes update intent',
+  'examples/notes/Entities/NoteEntity.swift': 'note entity',
+  'examples/notes/Entities/NewNote.swift': 'new note entity',
+  'examples/notes/Queries/NoteEntityQuery.swift': 'note query',
+  'examples/notes/skills/notes/SKILL.md': 'notes skill',
 };
 
 describe(resolveExamples, () => {
@@ -51,7 +57,7 @@ describe(resolveExamples, () => {
   });
 
   it('expands all to every non-minimal example', () => {
-    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail']);
+    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail', 'notes']);
   });
 
   it('throws for an unknown example listed next to all', () => {
@@ -958,6 +964,73 @@ describe(runInit, () => {
     await runInit(options);
     warn.mockClear();
     await runInit(options);
+
+    expect(messages(warn)).toBe('');
+  });
+
+  it('scaffolds the notes tools with their skill and registers the note entity', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['notes'], templatesDir });
+
+    expect(read('app-intents/AddNoteIntent.swift')).toBe('notes add intent');
+    expect(read('app-intents/UpdateNoteIntent.swift')).toBe('notes update intent');
+    expect(read('app-intents/Entities/NoteEntity.swift')).toBe('note entity');
+    expect(read('app-intents/Entities/NewNote.swift')).toBe('new note entity');
+    expect(read('app-intents/Queries/NoteEntityQuery.swift')).toBe('note query');
+    // The config plugin compiles `<directory>/skills/<name>/SKILL.md` into the skills bundle.
+    expect(read('app-intents/skills/notes/SKILL.md')).toBe('notes skill');
+    // Siri calls tools without a phrase, so the example adds no shortcuts provider.
+    expect(exists('app-intents/AppShortcuts.swift')).toBe(false);
+
+    const setup = read('app-intents/AppIntentsSetup.swift');
+    expect(setup).toContain('#if canImport(AppIntents, _version: 301.2)');
+    expect(setup).toContain(
+      'AppEntityIdentifierRegistry.shared.registerIndexed("note", as: NoteEntity.self)'
+    );
+
+    // The tools run JavaScript tasks that no scaffolded file defines, so init prints them.
+    const logged = messages(log);
+    expect(logged).toContain('expo-task-manager');
+    expect(logged).toContain("TaskManager.defineTask<AppIntentInvocation>('addNote'");
+    expect(logged).toContain("TaskManager.defineTask<AppIntentInvocation>('updateNote'");
+    expect(logged).toContain("setEntityCatalogAsync('note'");
+  });
+
+  it('does not overwrite an existing notes skill', async () => {
+    writeProject(staticConfig());
+    write({ 'project/app-intents/skills/notes/SKILL.md': 'user-owned skill' });
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['notes'], templatesDir });
+
+    expect(read('app-intents/skills/notes/SKILL.md')).toBe('user-owned skill');
+    expect(messages(log)).toContain('Skipped existing files: skills/notes/SKILL.md');
+  });
+
+  // `init` never overwrites AppIntentsSetup.swift, so adding notes to an existing setup copies the
+  // tools but leaves the note entity out of Spotlight, which is the only way Siri finds a note.
+  it('warns when notes is added to an existing setup module', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['mail'], templatesDir });
+    warn.mockClear();
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['notes'], templatesDir });
+
+    expect(read('app-intents/AppIntentsSetup.swift')).not.toContain('NoteEntity');
+    const warned = messages(warn);
+    expect(warned).toContain('AppIntentsSetup.swift');
+    expect(warned).toContain('OnCreate {');
+    expect(warned).toContain(
+      'AppEntityIdentifierRegistry.shared.registerIndexed("note", as: NoteEntity.self)'
+    );
+  });
+
+  it('does not warn about the note registration that the existing setup module has', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['notes'], templatesDir });
+    warn.mockClear();
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['notes'], templatesDir });
 
     expect(messages(warn)).toBe('');
   });
