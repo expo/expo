@@ -33,54 +33,43 @@ const require = createRequire(__dirname);
 // NODE_BINARY is set for Xcode builds via the `with-node.sh` script.
 const nodePath = process.env.NODE_BINARY || 'node';
 const outputDir = path.join(__dirname, '../bundle/build');
-const defaultBundleOutput = path.join(outputDir, 'ExpoWidgets.bundle');
+// The widget extension on iOS evaluates Hermes bytecode, so the bundle is compiled there.
+const isBytecode = platform === 'ios';
+const defaultBundleOutput = path.join(
+  outputDir,
+  isBytecode ? 'ExpoWidgets.hbc' : 'ExpoWidgets.bundle'
+);
 const appBundlePath = path.resolve(projectRoot, bundleOutput ?? defaultBundleOutput);
 
 await fs.promises.rm(appBundlePath, { recursive: true, force: true });
 await fs.promises.mkdir(path.dirname(appBundlePath), { recursive: true });
 
-function exportBundle(outputPath, extraArguments = []) {
-  return spawn(
-    nodePath,
-    [
-      require.resolve('expo/bin/cli'),
-      'export:embed',
-      '--platform',
-      platform,
-      '--bundle-output',
-      outputPath,
-      '--entry-file',
-      path.join(__dirname, '../bundle/index.ts'),
-      '--dev',
-      'false',
-      '--skip-server',
-      ...extraArguments,
-    ],
-    {
-      stdio: 'inherit',
-      cwd: projectRoot,
-      env: {
-        ...process.env,
-        EXPO_OVERRIDE_METRO_CONFIG: path.join(__dirname, '../metro.config.js'),
-      },
-    }
-  );
-}
-
-const result = await exportBundle(appBundlePath);
+const result = await spawn(
+  nodePath,
+  [
+    require.resolve('expo/bin/cli'),
+    'export:embed',
+    '--platform',
+    platform,
+    '--bundle-output',
+    appBundlePath,
+    '--entry-file',
+    path.join(__dirname, '../bundle/index.ts'),
+    '--dev',
+    'false',
+    '--skip-server',
+    ...(isBytecode ? ['--bytecode'] : []),
+  ],
+  {
+    stdio: 'inherit',
+    cwd: projectRoot,
+    env: {
+      ...process.env,
+      EXPO_OVERRIDE_METRO_CONFIG: path.join(__dirname, '../metro.config.js'),
+    },
+  }
+);
 
 if (result.error) {
   process.exit(1);
-}
-
-if (platform === 'ios') {
-  const bytecodePath = path.join(path.dirname(appBundlePath), 'ExpoWidgets.hbc');
-  await fs.promises.rm(bytecodePath, { force: true });
-  try {
-    await exportBundle(bytecodePath, ['--bytecode']);
-  } catch (error) {
-    console.warn(
-      `expo-widgets: The widget runtime bundle could not be compiled to Hermes bytecode (${error.message}). The build continues without ExpoWidgets.hbc. See the output of expo export:embed above for the cause.`
-    );
-  }
 }

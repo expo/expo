@@ -44,7 +44,7 @@ Pod::Spec.new do |s|
     :name => 'Prepare ExpoWidgets Resources',
     :script => %Q{
       echo "Preparing ExpoWidgets.bundle..."
-      source="#{__dir__}/../bundle/build/ExpoWidgets.bundle"
+      source="#{__dir__}/../bundle/build/ExpoWidgets.hbc"
       registry_source="#{__dir__}/../bundle/build/ExpoWidgetsLayoutRegistry.json"
       dest="${BUILT_PRODUCTS_DIR}/ExpoWidgets.bundle"
       mkdir -p "${dest}"
@@ -52,15 +52,10 @@ Pod::Spec.new do |s|
       cp "${source}" "${dest}"
       echo "Copying ${registry_source} to ${dest}/ExpoWidgetsLayoutRegistry.json"
       cp "${registry_source}" "${dest}/ExpoWidgetsLayoutRegistry.json"
-      bytecode_source="#{__dir__}/../bundle/build/ExpoWidgets.hbc"
-      rm -f "${dest}/ExpoWidgets.hbc"
-      if [ -f "${bytecode_source}" ]; then
-        cp "${bytecode_source}" "${dest}/ExpoWidgets.hbc"
-      fi
     },
     :execution_position => :before_compile,
     :input_files  => [
-      "#{__dir__}/../bundle/build/ExpoWidgets.bundle",
+      "#{__dir__}/../bundle/build/ExpoWidgets.hbc",
       "#{__dir__}/../bundle/build/ExpoWidgetsLayoutRegistry.json",
     ]
   }
