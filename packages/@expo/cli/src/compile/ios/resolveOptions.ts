@@ -6,17 +6,19 @@ import { hasRequiredIOSFilesAsync } from '../../prebuild/clearNativeFolder';
 import type { ProjectInfo, XcodeConfiguration } from '../../run/ios/XcodeBuild.types';
 import { resolveNativeSchemePropsAsync } from '../../run/ios/options/resolveNativeScheme';
 import { resolveXcodeProject } from '../../run/ios/options/resolveXcodeProject';
-import type { OSType } from '../../start/platforms/ios/simctl';
+import type { Device, OSType } from '../../start/platforms/ios/simctl';
 import { isOSType } from '../../start/platforms/ios/simctl';
 import { CommandError } from '../../utils/errors';
 import type { ResolvedOptions } from '../resolveOptions';
 import { resolveOutputDir } from '../resolveOptions';
+import { resolveSimulatorAsync } from './resolveSimulator';
 
 export type BuildProps = ResolvedOptions & {
   configuration: XcodeConfiguration;
   xcodeProject: ProjectInfo;
   scheme: string;
   osType: OSType;
+  simulator?: Device;
 };
 
 export async function resolveOptionsAsync(
@@ -69,5 +71,6 @@ export async function resolveOptionsAsync(
     xcodeProject,
     scheme,
     osType,
+    simulator: options.device ? await resolveSimulatorAsync(options.device) : undefined,
   };
 }

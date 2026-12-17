@@ -141,6 +141,80 @@ it('cleans before building with --no-build-cache', async () => {
   );
 });
 
+describe('--device', () => {
+  const simulator = (name: string, udid: string) => ({
+    name,
+    udid,
+    isAvailable: true,
+    state: 'Shutdown',
+    deviceTypeIdentifier: 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro',
+  });
+  const devices = {
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+        simulator('iPhone 18 Pro', 'AAAA'),
+        simulator('iPad Air', 'BBBB'),
+      ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-26-4': [simulator('iPad Air', 'CCCC')],
+    },
+  };
+
+  beforeEach(() => {
+    jest.mocked(spawnAsync).mockImplementation(
+      (command, args) =>
+        Promise.resolve({
+          stdout: args?.includes('simctl')
+            ? JSON.stringify(devices)
+            : args?.includes('-showBuildSettings')
+              ? JSON.stringify([
+                  {
+                    target: 'ReactNativeProject',
+                    buildSettings: {
+                      TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
+                      WRAPPER_NAME: 'ReactNativeProject.app',
+                    },
+                  },
+                ])
+              : '',
+        }) as any
+    );
+  });
+
+  it('builds for the simulator with that name', async () => {
+    await expect(expoCompileIos(['--device', 'iphone 18 pro'])).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      'xcodebuild',
+      expect.arrayContaining(['-destination', 'id=AAAA']),
+      expect.anything()
+    );
+  });
+
+  it('refuses a name that several simulators share', async () => {
+    await expect(expoCompileIos(['--device', 'iPad Air'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Several simulators are named "iPad Air". Pass one of their UDIDs to --device:\n  iPad Air (27.2) BBBB\n  iPad Air (26.4) CCCC',
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalledWith('xcodebuild', expect.anything(), expect.anything());
+  });
+
+  it('refuses a name no simulator has', async () => {
+    await expect(expoCompileIos(['--device', 'Pixel 9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'No simulator UDID or name matching "Pixel 9". Pass one of these to --device:\n  iPhone 18 Pro (27.2) AAAA'
+        ),
+      })
+    );
+  });
+});
+
 it('reports working while building and done after', async () => {
   const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   let writesWhileBuilding: unknown[][] = [];
