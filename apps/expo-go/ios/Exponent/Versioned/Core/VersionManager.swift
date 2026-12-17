@@ -64,11 +64,16 @@ final class VersionManager: EXVersionManagerObjC {
 
     registerExpoModules(appContext)
 
+    let updatesKernelService = (params["services"] as? [AnyHashable: Any])?["EXUpdatesManager"] as? UpdatesBindingDelegate
+    let allowedLocalAssetPaths = updatesKernelService?.assetFilesMapForScopeKey(manifest.scopeKey())?.values
+      .compactMap { $0 as? String } ?? []
+
     let webViewDataStoreIdentifier = params["webViewDataStoreIdentifier"] as? UUID
       ?? ExperienceStorageScope.webViewDataStoreIdentifier(forScopeKey: manifest.scopeKey())
     let scope = WebViewScope(
       websiteDataStoreIdentifier: webViewDataStoreIdentifier,
-      appContext: appContext
+      appContext: appContext,
+      allowedLocalAssetPaths: allowedLocalAssetPaths
     )
     self.webViewScope = scope
     DispatchQueue.main.async {

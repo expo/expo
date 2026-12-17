@@ -11,47 +11,47 @@
 
 #if __has_include(<react_native_webview/RNCWebViewImpl.h>)
 #import <react_native_webview/RNCWebViewImpl.h>
-#define EXPO_HAS_RNC_WEBVIEW 1
 #elif __has_include(<RNCWebViewImpl.h>)
 #import <RNCWebViewImpl.h>
-#define EXPO_HAS_RNC_WEBVIEW 1
+#else
+#error "RNCWebViewImpl.h is required for Expo Go WebView scoping"
 #endif
 
 
 @implementation ExpoGoReactNativeFactory
 
-+ (void)_registerWebViewScopeProviderIfNeeded
++ (void)_registerWebViewScopeProvider
 {
-#if EXPO_HAS_RNC_WEBVIEW
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
-    [RNCWebViewImpl setScopeProvider:^RNCWebViewScopeConfig * _Nullable{
-      if (![NSThread isMainThread]) {
-        return nil;
-      }
-      EXWebViewScope *scope = [EXWebViewScopeRegistry currentScopeForNewViews];
-      if (!scope) {
-        return nil;
-      }
+    [RNCWebViewImpl setScopeProvider:^RNCWebViewScopeConfig * _Nonnull{
       RNCWebViewScopeConfig *config = [RNCWebViewScopeConfig new];
+      config.disallowSharedCookies = YES;
+
+      EXWebViewScope *scope = [NSThread isMainThread]
+        ? [EXWebViewScopeRegistry currentScopeForNewViews]
+        : nil;
+      if (!scope) {
+        config.useNonPersistentDataStore = YES;
+        config.canAccessFileURL = ^BOOL(NSURL *url) {
+          return !url.isFileURL;
+        };
+        return config;
+      }
+
       config.websiteDataStoreIdentifier = scope.websiteDataStoreIdentifier;
-      config.disallowSharedCookies = scope.disallowSharedCookies;
       config.canAccessFileURL = ^BOOL(NSURL *url) {
         return [scope canAccessFileURL:url];
-      };
-      config.canAllowReadAccessToURL = ^BOOL(NSURL *url) {
-        return [scope canAllowReadAccessToURL:url];
       };
       return config;
     }];
   });
-#endif
 }
 
 - (instancetype)initWithDelegate:(id<RCTReactNativeFactoryDelegate>)delegate
 {
   if (self = [super initWithDelegate:delegate]) {
-    [ExpoGoReactNativeFactory _registerWebViewScopeProviderIfNeeded];
+    [ExpoGoReactNativeFactory _registerWebViewScopeProvider];
   }
   return self;
 }
@@ -99,7 +99,6 @@
 
 - (void)host:(nonnull RCTHost *)host didInitializeRuntime:(facebook::jsi::Runtime &)runtime
 {
-  [ExpoGoReactNativeFactory _registerWebViewScopeProviderIfNeeded];
   ExpoAppInstance *appInstance = (ExpoAppInstance *)self.delegate;
   EXAppContext *appContext = [appInstance createExpoGoAppContext];
 
@@ -114,11 +113,161 @@
             dispatchTask:schedulerHandle ? reinterpret_cast<const void *>(&expo::dispatchOnReactScheduler) : nullptr];
   EXHostWrapper *hostWrapper = [[EXHostWrapper alloc] initWithHost:host];
   [appContext setHostWrapper:hostWrapper];
-  if ([appInstance respondsToSelector:@selector(observeWebViewMounting:)]) {
-    [appInstance observeWebViewMounting:hostWrapper];
-  }
+  [appInstance observeWebViewMounting:hostWrapper];
 
   [appContext registerNativeModules];
 }
 
 @end
+
+#ifdef DEBUG
+
+@interface RNCWebViewImpl (ExpoGoWebViewScopeTesting)
+- (WKWebViewConfiguration *)setUpWkWebViewConfig;
+- (BOOL)isSharedCookiesEffective;
+- (nullable NSURL *)normalizedScopedFileURL:(NSURL *)url;
+- (NSURL *)sanitizedReadAccessURLForFileURL:(NSURL *)fileURL
+                    allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL;
+- (nullable NSURL *)sanitizedHTMLBaseURL:(nullable NSURL *)baseURL;
+- (void)visitSource;
+- (void)                  webView:(WKWebView *)webView
+  decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
+                  decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler;
+@end
+
+@interface EXFakeWKNavigationAction : NSObject
+@property (nonatomic, copy) NSURLRequest *mockRequest;
+@end
+
+@implementation EXFakeWKNavigationAction
+- (NSURLRequest *)request
+{
+  return self.mockRequest;
+}
+- (WKNavigationType)navigationType
+{
+  return WKNavigationTypeOther;
+}
+- (WKFrameInfo *)targetFrame
+{
+  return nil;
+}
+@end
+
+@implementation EXWebViewScopeTestSupport
+
++ (void)registerWebViewScopeProvider
+{
+  [ExpoGoReactNativeFactory _registerWebViewScopeProvider];
+}
+
++ (RNCWebViewImpl *)_configuredWebViewImpl
+{
+  [self registerWebViewScopeProvider];
+  RNCWebViewImpl *view = [[RNCWebViewImpl alloc] initWithFrame:CGRectZero];
+  RNCWebViewScopeProvider provider = [RNCWebViewImpl scopeProvider];
+  view.scopeConfig = provider ? provider() : nil;
+  return view;
+}
+
++ (NSDictionary<NSString *, id> *)providerSnapshotForURL:(NSURL *)url
+{
+  [self registerWebViewScopeProvider];
+  RNCWebViewScopeProvider provider = [RNCWebViewImpl scopeProvider];
+  RNCWebViewScopeConfig *config = provider ? provider() : nil;
+  if (!config) {
+    return @{};
+  }
+  NSMutableDictionary<NSString *, id> *result = [@{
+    @"useNonPersistentDataStore": @(config.useNonPersistentDataStore),
+    @"disallowSharedCookies": @(config.disallowSharedCookies),
+    @"canAccessURL": @(config.canAccessFileURL ? config.canAccessFileURL(url) : YES),
+  } mutableCopy];
+  if (config.websiteDataStoreIdentifier) {
+    result[@"websiteDataStoreIdentifier"] = config.websiteDataStoreIdentifier.UUIDString;
+  }
+  return result;
+}
+
++ (NSDictionary<NSString *, id> *)dataStorePropertiesFromProvider
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  WKWebViewConfiguration *wkConfig = [view setUpWkWebViewConfig];
+  WKWebsiteDataStore *store = wkConfig.websiteDataStore;
+  NSMutableDictionary<NSString *, id> *result = [@{
+    @"isPersistent": @(store.isPersistent),
+  } mutableCopy];
+  if (@available(iOS 17.0, *)) {
+    if (store.identifier) {
+      result[@"identifier"] = store.identifier.UUIDString;
+    }
+  }
+  return result;
+}
+
++ (NSURL *)sanitizedReadAccessURLForFileURL:(NSURL *)fileURL
+                    allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  return [view sanitizedReadAccessURLForFileURL:fileURL allowingReadAccessToURL:allowingReadAccessToURL];
+}
+
++ (nullable NSURL *)sanitizedHTMLBaseURL:(nullable NSURL *)baseURL
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  return [view sanitizedHTMLBaseURL:baseURL];
+}
+
++ (nullable NSURL *)normalizedScopedFileURL:(NSURL *)url
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  return [view normalizedScopedFileURL:url];
+}
+
++ (NSDictionary<NSString *, id> *)visitBlockedFileSourceWithURLString:(NSString *)urlString
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  __block NSDictionary *capturedError = nil;
+  view.onLoadingError = ^(NSDictionary *body) {
+    capturedError = [body copy];
+  };
+  view.source = @{ @"uri": urlString };
+  [view visitSource];
+  return capturedError ?: @{};
+}
+
++ (NSDictionary<NSString *, id> *)decidePolicyForFileNavigationWithURL:(NSURL *)url
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  __block NSDictionary *capturedError = nil;
+  view.onLoadingError = ^(NSDictionary *body) {
+    capturedError = [body copy];
+  };
+  EXFakeWKNavigationAction *action = [EXFakeWKNavigationAction new];
+  action.mockRequest = [NSURLRequest requestWithURL:url];
+  __block NSInteger policyValue = -1;
+  WKWebView * _Nullable nilWebView = nil;
+  [view webView:nilWebView
+decidePolicyForNavigationAction:(WKNavigationAction *)action
+                  decisionHandler:^(WKNavigationActionPolicy policy) {
+                    policyValue = policy;
+                  }];
+  NSMutableDictionary<NSString *, id> *result = [@{
+    @"cancelled": @(policyValue == WKNavigationActionPolicyCancel),
+  } mutableCopy];
+  if (capturedError) {
+    result[@"error"] = capturedError;
+  }
+  return result;
+}
+
++ (BOOL)isSharedCookiesEffectiveWhenEnabled
+{
+  RNCWebViewImpl *view = [self _configuredWebViewImpl];
+  view.sharedCookiesEnabled = YES;
+  return [view isSharedCookiesEffective] || [view isSharedCookiesEffective];
+}
+
+@end
+
+#endif

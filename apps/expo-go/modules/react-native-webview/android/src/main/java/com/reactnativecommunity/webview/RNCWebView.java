@@ -120,6 +120,10 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
         profileCookieManager = cookieManager;
     }
 
+    public boolean hasBoundProfile() {
+        return profileCookieManager != null;
+    }
+
     public boolean isInitialPropsApplied() {
         return initialPropsApplied;
     }

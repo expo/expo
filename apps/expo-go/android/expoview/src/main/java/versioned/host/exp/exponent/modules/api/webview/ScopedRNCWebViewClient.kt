@@ -30,6 +30,7 @@ class ScopedRNCWebViewClient(
   override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
     if (!fileAccessPolicy.isUrlAllowed(url)) {
       EXL.w(TAG, "Blocked WebView navigation outside project scope: $url")
+      ScopedRNCWebViewManager.dispatchBlockedFileError(view, url)
       return true
     }
     return super.shouldOverrideUrlLoading(view, url)

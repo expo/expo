@@ -31,9 +31,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RNCWebViewScopeConfig : NSObject
 
 @property (nonatomic, copy, nullable) NSUUID *websiteDataStoreIdentifier;
+@property (nonatomic, assign) BOOL useNonPersistentDataStore;
 @property (nonatomic, assign) BOOL disallowSharedCookies;
 @property (nonatomic, copy, nullable) BOOL (^canAccessFileURL)(NSURL *url);
-@property (nonatomic, copy, nullable) BOOL (^canAllowReadAccessToURL)(NSURL *url);
 
 @end
 

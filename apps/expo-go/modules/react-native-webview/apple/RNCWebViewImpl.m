@@ -154,6 +154,7 @@ RCTAutoInsetsProtocol>
   UIScrollViewContentInsetAdjustmentBehavior _savedContentInsetAdjustmentBehavior;
   BOOL _savedAutomaticallyAdjustsScrollIndicatorInsets;
 #endif // !TARGET_OS_OSX
+  BOOL _didWarnSharedCookiesDisabled;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -453,11 +454,19 @@ RCTAutoInsetsProtocol>
   }
   if (_incognito) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+  } else if (_scopeConfig && _scopeConfig.useNonPersistentDataStore) {
+    wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
   } else if (_scopeConfig.websiteDataStoreIdentifier != nil) {
     if (@available(iOS 17.0, *)) {
       wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:_scopeConfig.websiteDataStoreIdentifier];
-    } else if (_cacheEnabled) {
-      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+    } else {
+      static dispatch_once_t ios16FallbackWarnToken;
+      dispatch_once(&ios16FallbackWarnToken, ^{
+        RCTLogWarn(@"Per-project WebView storage isolation requires iOS 17+; falling back to shared WebView storage on this iOS version.");
+      });
+      if (_cacheEnabled) {
+        wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+      }
     }
   } else if (_cacheEnabled) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
@@ -815,7 +824,33 @@ RCTAutoInsetsProtocol>
 
 - (BOOL)isSharedCookiesEffective
 {
-  return _sharedCookiesEnabled && !(_scopeConfig && _scopeConfig.disallowSharedCookies);
+  if (_sharedCookiesEnabled && _scopeConfig && _scopeConfig.disallowSharedCookies) {
+    if (!_didWarnSharedCookiesDisabled) {
+      _didWarnSharedCookiesDisabled = YES;
+      RCTLogWarn(@"sharedCookiesEnabled is disabled in Expo Go to keep WebView cookies isolated per project.");
+    }
+    return NO;
+  }
+  return _sharedCookiesEnabled;
+}
+
+- (nullable NSURL *)normalizedScopedFileURL:(NSURL *)url
+{
+  if (!url || !url.isFileURL) {
+    return nil;
+  }
+  if (!url.host.length) {
+    return url;
+  }
+  if ([url.host caseInsensitiveCompare:@"localhost"] != NSOrderedSame) {
+    return nil;
+  }
+  NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+  if (!components) {
+    return nil;
+  }
+  components.host = @"";
+  return components.URL;
 }
 
 - (BOOL)isFileURLAllowed:(NSURL *)url
@@ -829,20 +864,75 @@ RCTAutoInsetsProtocol>
   return YES;
 }
 
-- (BOOL)isReadAccessURLAllowed:(NSURL *)url
+- (NSURL *)sanitizedReadAccessURLForFileURL:(NSURL *)fileURL
+                    allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
 {
-  if (!url || !url.isFileURL) {
-    return YES;
+  if (!allowingReadAccessToURL) {
+    return fileURL;
   }
-  if (_scopeConfig && _scopeConfig.canAllowReadAccessToURL) {
-    return _scopeConfig.canAllowReadAccessToURL(url);
+  NSURL *readAccessUrl = [RCTConvert NSURL:allowingReadAccessToURL];
+  if (!readAccessUrl) {
+    return fileURL;
   }
-  return YES;
+  if (!readAccessUrl.isFileURL) {
+    return readAccessUrl;
+  }
+  NSURL *normalizedReadAccessUrl = [self normalizedScopedFileURL:readAccessUrl];
+  if (normalizedReadAccessUrl && [self isFileURLAllowed:normalizedReadAccessUrl]) {
+    return normalizedReadAccessUrl;
+  }
+  RCTLogWarn(@"Blocked WebView allowingReadAccessToURL outside the project's storage scope: %@", readAccessUrl.path ?: readAccessUrl.absoluteString);
+  NSURL *parentDirectory = fileURL.URLByDeletingLastPathComponent;
+  if (parentDirectory && parentDirectory.isFileURL && [self isFileURLAllowed:parentDirectory]) {
+    return parentDirectory;
+  }
+  return fileURL;
+}
+
+- (nullable NSURL *)sanitizedHTMLBaseURL:(nullable NSURL *)baseURL
+{
+  if (!baseURL || !baseURL.isFileURL || !_scopeConfig) {
+    return baseURL;
+  }
+  NSURL *normalized = [self normalizedScopedFileURL:baseURL];
+  if (!normalized || ![self isFileURLAllowed:normalized]) {
+    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", baseURL.path ?: baseURL.absoluteString);
+    return nil;
+  }
+  NSString *path = normalized.path;
+  BOOL isDirectory = NO;
+  BOOL exists = path.length > 0 && [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
+  if (isDirectory) {
+    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
+  }
+  NSURL *parentDirectory = normalized.URLByDeletingLastPathComponent;
+  if (!exists && ![self isFileURLAllowed:parentDirectory]) {
+    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
+  }
+  if (exists && !isDirectory && ![self isFileURLAllowed:parentDirectory]) {
+    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", path);
+    return nil;
+  }
+  return normalized;
+}
+
+- (void)loadScopedFileURL:(NSURL *)fileURL
+                onWebView:(WKWebView *)webView
+  allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
+{
+  NSURL *normalizedFileURL = [self normalizedScopedFileURL:fileURL];
+  if (!normalizedFileURL || ![self isFileURLAllowed:normalizedFileURL]) {
+    [self reportBlockedFileURLError:fileURL];
+    return;
+  }
+  NSURL *readAccessUrl = [self sanitizedReadAccessURLForFileURL:normalizedFileURL
+                                         allowingReadAccessToURL:allowingReadAccessToURL];
+  [webView loadFileURL:normalizedFileURL allowingReadAccessToURL:readAccessUrl];
 }
 
 - (void)reportBlockedFileURLError:(NSURL *)url
 {
-  RCTLogWarn(@"Blocked WebView access to file URL outside the project's storage scope: %@", url.path);
+  RCTLogWarn(@"Blocked WebView access to file URL outside the project's storage scope: %@", url.path ?: url.absoluteString);
   if (_onLoadingError) {
     NSMutableDictionary<NSString *, id> *event = [self baseEvent];
     [event addEntriesFromDictionary:@{
@@ -859,11 +949,7 @@ RCTAutoInsetsProtocol>
   // Check for a static html source first
   NSString *html = [RCTConvert NSString:_source[@"html"]];
   if (html) {
-    NSURL *baseURL = [RCTConvert NSURL:_source[@"baseUrl"]];
-    if (baseURL && baseURL.isFileURL && ![self isReadAccessURLAllowed:baseURL]) {
-      RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", baseURL.path);
-      baseURL = nil;
-    }
+    NSURL *baseURL = [self sanitizedHTMLBaseURL:[RCTConvert NSURL:_source[@"baseUrl"]]];
     if (!baseURL) {
       baseURL = [NSURL URLWithString:@"about:blank"];
     }
@@ -901,8 +987,8 @@ RCTAutoInsetsProtocol>
       [webView loadHTMLString:@"" baseURL:nil];
       return;
     }
-    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
-      [self reportBlockedFileURLError:request.URL];
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      [self loadScopedFileURL:request.URL onWebView:webView allowingReadAccessToURL:allowingReadAccessToURL];
       return;
     }
     if (request.URL.host) {
@@ -910,10 +996,6 @@ RCTAutoInsetsProtocol>
     }
     else {
       NSURL* readAccessUrl = allowingReadAccessToURL ? [RCTConvert NSURL:allowingReadAccessToURL] : request.URL;
-      if (readAccessUrl.isFileURL && ![self isReadAccessURLAllowed:readAccessUrl]) {
-        RCTLogWarn(@"Blocked WebView allowingReadAccessToURL outside the project's storage scope: %@", readAccessUrl.path);
-        readAccessUrl = request.URL;
-      }
       [webView loadFileURL:request.URL allowingReadAccessToURL:readAccessUrl];
     }
   }];
@@ -1390,10 +1472,13 @@ RCTAutoInsetsProtocol>
 
     WKNavigationType navigationType = navigationAction.navigationType;
     NSURLRequest *request = navigationAction.request;
-    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
-      RCTLogWarn(@"Blocked WebView navigation to file URL outside the project's storage scope: %@", request.URL.path);
-      decisionHandler(WKNavigationActionPolicyCancel);
-      return;
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      NSURL *normalizedURL = [self normalizedScopedFileURL:request.URL];
+      if (!normalizedURL || ![self isFileURLAllowed:normalizedURL]) {
+        [self reportBlockedFileURLError:request.URL];
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+      }
     }
     BOOL isTopFrame = [request.URL isEqual:request.mainDocumentURL];
     BOOL hasTargetFrame = navigationAction.targetFrame != nil;
@@ -1661,8 +1746,8 @@ didFinishNavigation:(WKNavigation *)navigation
   NSURLRequest *request = [self requestForSource:self.source];
 
   if (request.URL && !_webView.URL.absoluteString.length) {
-    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
-      [self reportBlockedFileURLError:request.URL];
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      [self loadScopedFileURL:request.URL onWebView:_webView allowingReadAccessToURL:_allowingReadAccessToURL];
       return;
     }
     [_webView loadRequest:request];

@@ -14,11 +14,15 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import androidx.core.content.ContextCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.LifecycleEventListener;
@@ -86,6 +90,22 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
     public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
 
         final WebView newWebView = new WebView(view.getContext());
+        newWebView.getSettings().setAllowFileAccess(false);
+        newWebView.getSettings().setAllowContentAccess(false);
+        newWebView.getSettings().setAllowFileAccessFromFileURLs(false);
+        newWebView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+
+        final RNCWebView parentWebView = view instanceof RNCWebView ? (RNCWebView) view : null;
+        if (parentWebView != null
+                && parentWebView.hasBoundProfile()
+                && parentWebView.getProfile() != null
+                && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            try {
+                WebViewCompat.setProfile(newWebView, parentWebView.getProfile());
+            } catch (IllegalStateException ignored) {
+                // Best-effort profile binding before the transport attaches the popup.
+            }
+        }
 
         if(mHasOnOpenWindowEvent) {
             newWebView.setWebViewClient(new WebViewClient(){
@@ -101,6 +121,19 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
 
                 return true;
             }
+            });
+        } else if (parentWebView != null && parentWebView.getRNCWebViewClient() != null) {
+            final RNCWebViewClient parentClient = parentWebView.getRNCWebViewClient();
+            newWebView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView subview, WebResourceRequest request) {
+                    return parentClient.shouldInterceptRequest(parentWebView, request);
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView subview, WebResourceRequest request) {
+                    return parentClient.shouldInterceptRequest(parentWebView, request) != null;
+                }
             });
         }
 

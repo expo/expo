@@ -12,7 +12,6 @@ import com.reactcommunity.rndatetimepicker.RNDateTimePickerPackage
 import com.reactnativecommunity.netinfo.NetInfoModule
 import com.reactnativecommunity.picker.RNCPickerPackage
 import com.reactnativecommunity.slider.ReactSliderPackage
-import com.reactnativecommunity.webview.RNCWebViewManager
 import com.reactnativekeyboardcontroller.KeyboardControllerModule
 import com.reactnativekeyboardcontroller.KeyboardControllerPackage
 import com.reactnativepagerview.PagerViewPackage
@@ -32,6 +31,8 @@ import expo.modules.manifests.core.Manifest
 import fr.greweb.reactnativeviewshot.RNViewShotModule
 import host.exp.exponent.analytics.EXL
 import host.exp.exponent.kernel.ExperienceKey
+import host.exp.exponent.kernel.KernelConstants
+import host.exp.exponent.kernel.KernelProvider
 import host.exp.exponent.utils.ScopedContext
 import org.json.JSONException
 import org.reactnative.maskedview.RNCMaskedViewPackage
@@ -164,23 +165,24 @@ class ExponentPackage : ReactPackage {
         KeyboardControllerPackage()
       )
     )
-    if (!isKernel) {
-      try {
-        val experienceKey = ExperienceKey.fromManifest(manifest)
-        val scopedContext = ScopedContext(reactContext, experienceKey)
-        viewManagers.add(
-          ScopedRNCWebViewManager(
-            experienceKey,
-            ScopedWebViewFileAccessPolicy(scopedContext, experienceKey)
-          )
-        )
-      } catch (e: JSONException) {
-        EXL.e(TAG, e.toString())
-      } catch (e: UnsupportedEncodingException) {
-        EXL.e(TAG, e.toString())
+    try {
+      val experienceKey = ExperienceKey.fromManifest(manifest)
+      val scopedContext = ScopedContext(reactContext, experienceKey)
+      val manifestUrl = experienceProperties[KernelConstants.MANIFEST_URL_KEY] as? String
+      val localAssetFiles = manifestUrl?.let { url ->
+        runCatching { KernelProvider.instance.getAppLoaderForManifestUrl(url)?.launcher?.localAssetFiles }.getOrNull()
       }
-    } else {
-      viewManagers.add(RNCWebViewManager())
+      val allowedAssetFiles = ScopedWebViewFileAccessPolicy.filesFromLocalAssetMap(localAssetFiles)
+      viewManagers.add(
+        ScopedRNCWebViewManager(
+          experienceKey,
+          ScopedWebViewFileAccessPolicy(scopedContext, experienceKey, allowedAssetFiles)
+        )
+      )
+    } catch (e: JSONException) {
+      EXL.e(TAG, e.toString())
+    } catch (e: UnsupportedEncodingException) {
+      EXL.e(TAG, e.toString())
     }
     viewManagers.addAll(moduleRegistryAdapter.createViewManagers(reactContext))
     return viewManagers

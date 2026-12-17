@@ -471,7 +471,7 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
         view.webView.isIncognito = value
     }
 
-    private fun applyIncognito(webView: RNCWebView) {
+    protected open fun applyIncognito(webView: RNCWebView) {
         if (webView.isInitialPropsApplied || !webView.isIncognito) return
 
         // Remove all previous cookies from this WebView's cookie jar (its profile's, if one is bound).

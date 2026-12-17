@@ -6,14 +6,48 @@ import Foundation
 
 @objc(EXWebViewScope)
 final class WebViewScope: NSObject {
+  private static let registrationLock = NSLock()
+  private static var nextRegistrationOrder: UInt64 = 0
+
   @objc let websiteDataStoreIdentifier: UUID
   @objc let disallowSharedCookies: Bool = true
+  let registrationOrder: UInt64
   private weak var appContext: AppContext?
+  private let allowedLocalAssetPaths: Set<String>
 
-  init(websiteDataStoreIdentifier: UUID, appContext: AppContext) {
+  init(
+    websiteDataStoreIdentifier: UUID,
+    appContext: AppContext,
+    allowedLocalAssetPaths: [String] = []
+  ) {
+    Self.registrationLock.lock()
+    Self.nextRegistrationOrder += 1
+    self.registrationOrder = Self.nextRegistrationOrder
+    Self.registrationLock.unlock()
+
     self.websiteDataStoreIdentifier = websiteDataStoreIdentifier
     self.appContext = appContext
+    self.allowedLocalAssetPaths = Set(
+      allowedLocalAssetPaths.compactMap { Self.canonicalFilePath(fromPathOrURLString: $0) }
+    )
     super.init()
+  }
+
+  private static func canonicalFilePath(fromPathOrURLString value: String) -> String? {
+    guard !value.isEmpty else {
+      return nil
+    }
+    let url: URL
+    if let parsed = URL(string: value), parsed.isFileURL {
+      url = parsed
+    } else {
+      url = URL(fileURLWithPath: value)
+    }
+    return canonicalFilePath(for: url)
+  }
+
+  private static func canonicalFilePath(for url: URL) -> String {
+    return url.standardizedFileURL.resolvingSymlinksInPath().path
   }
 
   @objc
@@ -24,21 +58,17 @@ final class WebViewScope: NSObject {
     guard let appContext else {
       return false
     }
-    return FileSystemUtilities.getInternalPathPermissions(appContext, for: url).contains(.read)
-  }
-
-  @objc
-  func canAllowReadAccessToURL(_ url: URL) -> Bool {
-    guard url.isFileURL else {
+    if !allowedLocalAssetPaths.isEmpty && allowedLocalAssetPaths.contains(Self.canonicalFilePath(for: url)) {
       return true
     }
-    guard let appContext else {
-      return false
-    }
     return FileSystemUtilities.getInternalPathPermissions(appContext, for: url).contains(.read)
   }
 
-  internal static func makeForTesting(storageScope: ExperienceStorageScope) -> (scope: WebViewScope, keepAlive: AnyObject) {
+#if DEBUG
+  internal static func makeForTesting(
+    storageScope: ExperienceStorageScope,
+    allowedLocalAssetPaths: [String] = []
+  ) -> (scope: WebViewScope, keepAlive: AnyObject) {
     let config = AppContextConfig(
       scopedDocumentDirectory: URL(fileURLWithPath: storageScope.documentDirectory, isDirectory: true),
       cacheDirectory: URL(fileURLWithPath: storageScope.cachesDirectory, isDirectory: true),
@@ -50,10 +80,12 @@ final class WebViewScope: NSObject {
     let appContext = AppContext(config: config)
     let scope = WebViewScope(
       websiteDataStoreIdentifier: storageScope.webViewDataStoreIdentifier,
-      appContext: appContext
+      appContext: appContext,
+      allowedLocalAssetPaths: allowedLocalAssetPaths
     )
     return (scope, appContext)
   }
+#endif
 }
 
 /// Tracks which Expo Go experience is currently mounting Fabric component views on the main thread
@@ -90,7 +122,9 @@ final class WebViewScopeRegistry: NSObject {
       return nil
     }
     let observer = WebViewSurfacePresenterObserver(scope: scope)
-    observer.observe(surfacePresenter)
+    guard observer.observe(surfacePresenter) else {
+      return nil
+    }
     return observer
   }
 
@@ -110,6 +144,7 @@ final class WebViewSurfacePresenterObserver {
   private static let observersBySurfacePresenter = NSMapTable<AnyObject, WebViewSurfacePresenterObserver>.weakToWeakObjects()
 
   private weak var scope: WebViewScope?
+  private let scopeRegistrationOrder: UInt64
   private weak var surfacePresenter: RCTSurfacePresenterStub?
   private weak var previousMountingScope: WebViewScope?
   private lazy var proxy = WebViewSurfacePresenterObserverProxy(owner: self)
@@ -118,16 +153,22 @@ final class WebViewSurfacePresenterObserver {
 
   init(scope: WebViewScope) {
     self.scope = scope
+    self.scopeRegistrationOrder = scope.registrationOrder
   }
 
-  func observe(_ surfacePresenter: RCTSurfacePresenterStub) {
+  @discardableResult
+  func observe(_ surfacePresenter: RCTSurfacePresenterStub) -> Bool {
     if let existingObserver = Self.observersBySurfacePresenter.object(forKey: surfacePresenter),
       existingObserver !== self {
+      if existingObserver.scopeRegistrationOrder > scopeRegistrationOrder {
+        return false
+      }
       existingObserver.invalidate()
     }
     Self.observersBySurfacePresenter.setObject(self, forKey: surfacePresenter)
     self.surfacePresenter = surfacePresenter
     surfacePresenter.add(proxy)
+    return true
   }
 
   func invalidate() {
@@ -195,3 +236,97 @@ private final class WebViewSurfacePresenterObserverProxy: NSObject, @preconcurre
     owner?.didMountComponents(withRootTag: rootTag)
   }
 }
+
+#if DEBUG
+import UIKit
+
+@MainActor
+private final class MockSurfacePresenterStub: NSObject, @preconcurrency RCTSurfacePresenterStub {
+  private(set) var observers: [Any] = []
+
+  func add(_ observer: any RCTSurfacePresenterObserver) {
+    observers.append(observer)
+  }
+
+  func remove(_ observer: any RCTSurfacePresenterObserver) {
+    observers.removeAll { ($0 as AnyObject) === (observer as AnyObject) }
+  }
+
+  func createFabricSurface(forModuleName moduleName: String, initialProperties: [AnyHashable: Any]) -> RCTSurfaceProtocol {
+    fatalError("Not used in tests")
+  }
+
+  func findComponentView(withTag_DO_NOT_USE_DEPRECATED tag: Int) -> UIView? {
+    return nil
+  }
+
+  func synchronouslyUpdateView(onUIThread reactTag: NSNumber, props: [AnyHashable: Any]) {}
+}
+
+@MainActor
+internal enum WebViewScopeTestSupport {
+  static func exerciseObserverPrecedence(
+    newerScope: WebViewScope,
+    olderScope: WebViewScope
+  ) -> (newerAttached: Bool, olderAttached: Bool, activeScopeDuringMount: WebViewScope?) {
+    let presenter = MockSurfacePresenterStub()
+    let newerObserver = WebViewSurfacePresenterObserver(scope: newerScope)
+    let olderObserver = WebViewSurfacePresenterObserver(scope: olderScope)
+
+    let newerAttached = newerObserver.observe(presenter)
+    let olderAttached = olderObserver.observe(presenter)
+
+    for case let observer as RCTSurfacePresenterObserver in presenter.observers {
+      observer.willMountComponents?(withRootTag: 1)
+    }
+    let activeScopeDuringMount = WebViewScopeRegistry.currentScopeForNewViews
+    for case let observer as RCTSurfacePresenterObserver in presenter.observers {
+      observer.didMountComponents?(withRootTag: 1)
+    }
+
+    newerObserver.invalidate()
+    olderObserver.invalidate()
+    return (newerAttached, olderAttached, activeScopeDuringMount)
+  }
+
+  static func registerWebViewScopeProvider() {
+    EXWebViewScopeTestSupport.registerWebViewScopeProvider()
+  }
+
+  static func providerSnapshotOnCurrentThread() -> [String: Any] {
+    return EXWebViewScopeTestSupport.providerSnapshot(for: URL(fileURLWithPath: "/etc/passwd"))
+  }
+
+  nonisolated static func providerSnapshot(testingFileURL url: URL) -> [String: Any] {
+    return EXWebViewScopeTestSupport.providerSnapshot(for: url)
+  }
+
+  static func dataStorePropertiesFromProvider() -> [String: Any] {
+    return EXWebViewScopeTestSupport.dataStorePropertiesFromProvider()
+  }
+
+  static func sanitizedReadAccessURL(fileURL: URL, allowingReadAccessToURL: String?) -> URL {
+    return EXWebViewScopeTestSupport.sanitizedReadAccessURL(forFileURL: fileURL, allowingReadAccessToURL: allowingReadAccessToURL)
+  }
+
+  static func sanitizedHTMLBaseURL(_ baseURL: URL?) -> URL? {
+    return EXWebViewScopeTestSupport.sanitizedHTMLBaseURL(baseURL)
+  }
+
+  static func normalizedScopedFileURL(_ url: URL) -> URL? {
+    return EXWebViewScopeTestSupport.normalizedScopedFileURL(url)
+  }
+
+  static func visitBlockedFileSource(urlString: String) -> [String: Any] {
+    return EXWebViewScopeTestSupport.visitBlockedFileSource(withURLString: urlString)
+  }
+
+  static func decidePolicyForFileNavigation(url: URL) -> [String: Any] {
+    return EXWebViewScopeTestSupport.decidePolicyForFileNavigation(with: url)
+  }
+
+  static func isSharedCookiesEffectiveWhenEnabled() -> Bool {
+    return EXWebViewScopeTestSupport.isSharedCookiesEffectiveWhenEnabled()
+  }
+}
+#endif
