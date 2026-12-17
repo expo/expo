@@ -65,8 +65,11 @@ class SpeechModule : Module() {
   internal fun getVoices(promise: Promise) {
     val staleTts = synchronized(this) {
       if (ttsState == TtsState.READY) {
-        promise.resolve(getVoices())
-        return
+        // null means the engine died, so it gets a new instance like a failed speak
+        readVoices()?.let {
+          promise.resolve(it)
+          return
+        }
       }
       queueUntilInit { delayedGetVoices.add(promise) }
     }
@@ -94,9 +97,10 @@ class SpeechModule : Module() {
     return staleTts
   }
 
-  private fun getVoices(): List<VoiceRecord> {
+  // Returns null when the instance is no longer bound to the engine
+  private fun readVoices(): List<VoiceRecord>? {
     val nativeVoices = try {
-      textToSpeech.voices.toList()
+      textToSpeech.voices ?: return null
     } catch (err: Exception) {
       throw SpeechUnableToGetVoicesException(err)
     }
@@ -220,7 +224,12 @@ class SpeechModule : Module() {
             }
           }
           for (promise in delayedGetVoices) {
-            promise.resolve(getVoices())
+            // Rejects instead of throwing on the main thread, and does not rebuild the instance a second time
+            try {
+              promise.resolve(readVoices() ?: throw SpeechUnableToGetVoicesException())
+            } catch (err: SpeechUnableToGetVoicesException) {
+              promise.reject(err)
+            }
           }
           delayedUtterances.clear()
           delayedGetVoices.clear()
