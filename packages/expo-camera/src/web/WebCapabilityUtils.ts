@@ -29,11 +29,11 @@ export function convertWhiteBalanceJSONToNative(input: string): MeteringMode | u
 
 export function convertAutoFocusJSONToNative(input: string): MeteringMode | undefined {
   switch (input) {
-    case 'on':
-    case 'auto':
-      return 'continuous';
     case 'off':
-      return 'manual';
+    case 'auto':
+    case 'continuous':
+      return 'continuous';
+    case 'on':
     case 'singleShot':
       return 'single-shot';
     default:
