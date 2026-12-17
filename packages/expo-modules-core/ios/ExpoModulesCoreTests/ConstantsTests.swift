@@ -83,6 +83,15 @@ struct ConstantsTests {
     #expect(provider.constant(forKey: "systemFonts") == nil)
   }
 
+  @Test
+  func `only the default provider computes constants separately`() {
+    let defaultProvider: EXConstantsInterface = ConstantsProvider.shared
+    let customProvider: EXConstantsInterface = CustomConstantsProvider()
+
+    #expect(defaultProvider.computesConstantsSeparately)
+    #expect(!customProvider.computesConstantsSeparately)
+  }
+
   struct TestRecord: Record {
     @Field var name: String = "expo"
     @Field var version: Int = 55
