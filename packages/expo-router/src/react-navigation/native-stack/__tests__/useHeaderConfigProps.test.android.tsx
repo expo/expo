@@ -183,6 +183,36 @@ describe('headerLeft and headerRight receive backgroundColor', () => {
   });
 });
 
+// ─── letter spacing ─────────────────────────────────────────────────────────────
+
+describe('letter spacing', () => {
+  test('titleLetterSpacing from headerTitleStyle', async () => {
+    const { result } = await renderHook(() =>
+      useHeaderConfigProps(defaultProps({ headerTitleStyle: { letterSpacing: -0.5 } }))
+    );
+    expect(result.current.titleLetterSpacing).toBe(-0.5);
+  });
+
+  test('titleLetterSpacing is undefined when not set', async () => {
+    const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
+    expect(result.current.titleLetterSpacing).toBeUndefined();
+  });
+
+  test('applies headerTitleStyle letterSpacing to the centered title', async () => {
+    const { result } = await renderHook(() =>
+      useHeaderConfigProps(
+        defaultProps({
+          title: 'Spaced',
+          headerTitleAlign: 'center',
+          headerTitleStyle: { letterSpacing: -0.5 },
+        })
+      )
+    );
+    const { getByText } = await render(<>{result.current.children}</>);
+    expect(getByText('Spaced').props.style).toMatchObject({ letterSpacing: -0.5 });
+  });
+});
+
 // ─── children rendering (Android) ───────────────────────────────────────────────
 
 describe('children rendering', () => {
