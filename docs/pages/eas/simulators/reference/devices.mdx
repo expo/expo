@@ -53,9 +53,11 @@ Pass the device name or its unique device identifier (UDID) to `--device`:
 | `iPhone 17 Pro Max` |                                            |
 | `iPhone Air`        |                                            |
 | `iPhone 17e`        |                                            |
+| `iPhone 18 Pro`     | Uses Xcode 27.1.                           |
+| `iPhone 18 Pro Max` | Uses Xcode 27.1.                           |
 | `iPhone Duo`        | Not in the default image. Uses Xcode 27.1. |
 
-iOS sessions use a macOS Tahoe 26.5 image with Xcode 26.6. Sessions on iPhone Duo use a different image with Xcode 27.1.
+iPhone 18 Pro, iPhone 18 Pro Max, and iPhone Duo use Xcode 27.1.
 
 <Terminal
   cmd={[
@@ -106,7 +108,7 @@ No. Expo Simulators runs only Android Emulators and iOS Simulators. Use local de
 
 <Collapsible summary="Can I select an iOS version?">
 
-No. The iOS version comes from the session image. Only iPhone Duo uses a different image.
+No. You cannot select an iOS version directly. iPhone 18 Pro, iPhone 18 Pro Max, and iPhone Duo use Xcode 27.1. See [iOS Simulator devices](#ios-simulator-devices).
 
 </Collapsible>
 

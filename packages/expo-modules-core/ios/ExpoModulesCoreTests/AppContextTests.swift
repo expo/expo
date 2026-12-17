@@ -481,13 +481,24 @@ struct AppContextTests {
 
     @Test
     func `gives an empty module object for a module without macro members in an attached runtime`() throws {
-      appContext.moduleRegistry.register(holder: mockModuleHolder(appContext) {
+      appContext.moduleRegistry.register(holder: mockWorkletModuleHolder(appContext) {
         Name("DefinitionOnly")
         Function("ping") { "pong" }
       })
       let attachedRuntime = try attachRuntime()
       #expect(try attachedRuntime.eval("typeof expo.modules.DefinitionOnly").asString() == "object")
       #expect(try attachedRuntime.eval("typeof expo.modules.DefinitionOnly.ping").asString() == "undefined")
+    }
+
+    @Test
+    func `gives no module object for a module that isn't available in worklets in an attached runtime`() throws {
+      appContext.moduleRegistry.register(holder: mockModuleHolder(appContext) {
+        Name("MainRuntimeOnly")
+        Function("ping") { "pong" }
+      })
+      let attachedRuntime = try attachRuntime()
+      #expect(try appContext.runtime.eval("typeof expo.modules.MainRuntimeOnly").asString() == "object")
+      #expect(try attachedRuntime.eval("typeof expo.modules.MainRuntimeOnly").asString() == "undefined")
     }
 
     @Test

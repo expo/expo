@@ -11,6 +11,7 @@ import {
   validateRawIosPrebuilds,
 } from './iosPrebuilds.js';
 
+/** @param {import('./iosPrebuilds.js').IosProduct[]} [products] */
 function fixture(products = [{ name: 'ExpoOne' }]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-prebuilds-'));
   fs.writeFileSync(
@@ -24,6 +25,11 @@ function fixture(products = [{ name: 'ExpoOne' }]) {
   return root;
 }
 
+/**
+ * @param {string} root
+ * @param {string} product
+ * @param {string} flavor
+ */
 function framework(root, product, flavor) {
   const output = path.join(
     root,
@@ -47,10 +53,12 @@ function flaggedFixture() {
 const REBUILD_HINT =
   'Run `et prebuild-package-for-publish` in this package to rebuild the prebuilds.';
 
+/** @param {string} root */
 function stagedHeadersTarball(root) {
   return path.join(root, 'prebuilds/output/headers/xcframeworks/ExpoOneHeaders.tar.gz');
 }
 
+/** @param {string} tarball */
 function tarListing(tarball) {
   const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' });
   assert.equal(listing.status, 0, listing.stderr);
@@ -164,7 +172,9 @@ test('refuses a variant name that is not one directory name before it builds a p
       framework(root, 'ExpoOne', flavor);
       framework(root, 'libavif', flavor);
     }
+    /** @param {unknown} error */
     const refusesName = (error) =>
+      error instanceof Error &&
       error.message.includes(
         `libavif SPM dependency declares the variant name ${JSON.stringify(name)}`
       );
@@ -238,6 +248,10 @@ const customBuild = { script: 'build.sh', output: 'Products/ExpoOne.xcframework'
 
 const ABI_FILE = 'arm64-apple-ios-simulator.abi.json';
 
+/**
+ * @param {string} root
+ * @param {string} product
+ */
 function rawAbiFile(root, product) {
   return path.join(
     root,
@@ -251,6 +265,10 @@ function rawAbiFile(root, product) {
   );
 }
 
+/**
+ * @param {string} root
+ * @param {string} product
+ */
 function writeRawAbiFile(root, product) {
   const file = rawAbiFile(root, product);
   fs.mkdirSync(path.dirname(file), { recursive: true });

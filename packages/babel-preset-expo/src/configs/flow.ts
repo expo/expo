@@ -1,9 +1,9 @@
 import type { PluginItem } from '@babel/core';
 
 /**
- * Returns the Flow/Hermes config fragment to be composed into environment configs.
+ * Returns the Flow config fragment to be composed into environment configs.
  * - `overrides`: flow-strip-types override (must precede class properties)
- * - `plugins`: hermes-parser and flow-enums plugins
+ * - `plugins`: flow-enums plugin
  */
 export function getConfig(options: { disableFlowStripTypesTransform: boolean }) {
   return {

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'expo.modules.asset'
-version = '59.0.0'
+version = '59.0.1'
 
 expoModule {
   v2 true
@@ -14,7 +14,7 @@ android {
   namespace "expo.modules.asset"
   defaultConfig {
     versionCode 1
-    versionName "59.0.0"
+    versionName "59.0.1"
   }
 }
 

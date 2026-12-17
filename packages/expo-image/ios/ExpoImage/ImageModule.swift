@@ -2,8 +2,11 @@
 
 import ExpoModulesCore
 internal import SDWebImage
-internal import SDWebImageAVIFCoder
 internal import SDWebImageSVGCoder
+
+#if canImport(SDWebImageAVIFCoder)
+internal import SDWebImageAVIFCoder
+#endif
 
 public final class ImageModule: Module {
   // Loads through `SDImageLoadersManager`, like `<Image>`, so prefetches use the same loaders.
@@ -379,7 +382,12 @@ public final class ImageModule: Module {
   static func registerCoders() {
     SDImageCodersManager.shared.addCoder(WebPCoder.shared)
     SDImageCodersManager.shared.addCoder(PSDCoder.shared)
+    #if canImport(SDWebImageAVIFCoder)
+    // Present only when the app links libdav1d.
     SDImageCodersManager.shared.addCoder(SDImageAVIFCoder.shared)
+    #else
+    SDImageCodersManager.shared.addCoder(AVIFCoder.shared)
+    #endif
     SDImageCodersManager.shared.addCoder(SVGCoder.shared)
     SDImageCodersManager.shared.addCoder(SDImageHEICCoder.shared)
   }

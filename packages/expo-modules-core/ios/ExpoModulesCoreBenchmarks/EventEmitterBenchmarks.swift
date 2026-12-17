@@ -299,7 +299,7 @@ private struct ProgressPayload {
 
 private final class EventPayloadObject: SharedObject {}
 
-@ExpoModule
+@ExpoModule(.availableInWorklets)
 private final class EventBenchmarkModule: Module {
   @Event
   var onPing: () -> Void

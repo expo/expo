@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config@59.0.2
+
+## 59.0.2
+
+### Patch Changes
+
+- Update Noxcturnal to 0.2.3 to fix a native abort on class static blocks that write to a read-only binding. ([#55598](https://github.com/expo/expo/pull/55598) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Internal] Parse widget functions with `flow-parser` in the experimental noxcturnal `expo-widgets` plugin and remove the `hermes-parser` dependency. ([#54847](https://github.com/expo/expo/pull/54847) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Fix `hermesc` rejecting bundles built with the `unstable_staticHermesOptimizedRequire` custom transform option. The serializer now writes each module's ID into its Static Hermes module factory. ([#55567](https://github.com/expo/expo/pull/55567) by [@vzaidman](https://github.com/vzaidman))
+- Updated dependencies.
+  - @expo/config@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

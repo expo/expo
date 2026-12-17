@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-types@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- `IOSConfig.SwiftPackageManager.isSwiftPMEnabled` now returns `true` unless the app config sets `"ios": { "useCocoaPods": true }`. It no longer reads `experiments.swiftPackageManager`. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Add `IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath` and `getSwiftPMMarkerPaths`, which find the marker that React Native writes into each Xcode project it sets up for Swift Package Manager. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389))
+  - @expo/config-types@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

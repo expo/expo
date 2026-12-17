@@ -8,6 +8,7 @@ import okhttp3.Call
 import okhttp3.Headers
 import okhttp3.Interceptor
 import okhttp3.MediaType
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
@@ -19,6 +20,7 @@ import okio.Source
 import okio.buffer
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The React Native DevTools request id of an OkHttp request, set as a request tag. An id created
@@ -32,6 +34,10 @@ class DevToolsRequestId(val value: String)
  * reporter (`InspectorNetworkReporter`), which backs the React Native DevTools Network panel and
  * the Web Performance APIs. For networking stacks that bypass React Native's `NetworkingModule`.
  *
+ * Add it with [addExpoNetworkReporter], which also reports each redirect a request follows. A
+ * redirect served from the HTTP cache is not reported, so DevTools shows the redirect after it as
+ * the response to the request before it.
+ *
  * A request tagged with [DevToolsRequestId] is reported under that id. Requests reported here are
  * skipped by Expo's network inspector, so they reach DevTools once.
  */
@@ -40,9 +46,30 @@ class ExpoNetworkReporter internal constructor(
 ) : Interceptor {
   constructor() : this(InspectorSink)
 
+  private val pendingRedirects = ConcurrentHashMap<String, Response>()
+
+  internal val redirectInterceptor = Interceptor { chain ->
+    val request = chain.request()
+    val requestId = request.tag(DevToolsRequestId::class.java)?.value
+    if (requestId == null || !isReported(request)) {
+      return@Interceptor chain.proceed(request)
+    }
+    pendingRedirects.remove(requestId)?.let { redirectResponse ->
+      sink.willFollowRedirect(requestId, request, redirectResponse)
+    }
+    val response = chain.proceed(request)
+    if (response.isRedirect) {
+      pendingRedirects[requestId] = response
+    }
+    response
+  }
+
   override fun intercept(chain: Interceptor.Chain): Response {
-    val request = chain.request().newBuilder().tag(Reported::class.java, Reported).build()
-    val requestId = request.tag(DevToolsRequestId::class.java)?.value ?: UUID.randomUUID().toString()
+    val requestId = chain.request().tag(DevToolsRequestId::class.java)?.value ?: UUID.randomUUID().toString()
+    val request = chain.request().newBuilder()
+      .tag(Reported::class.java, Reported)
+      .tag(DevToolsRequestId::class.java, DevToolsRequestId(requestId))
+      .build()
 
     sink.willSendRequest(requestId, request)
     val response = try {
@@ -50,6 +77,8 @@ class ExpoNetworkReporter internal constructor(
     } catch (e: IOException) {
       sink.didFailLoading(requestId, cancelled = chain.call().isCanceled())
       throw e
+    } finally {
+      pendingRedirects.remove(requestId)
     }
     sink.didReceiveResponse(requestId, response)
 
@@ -69,6 +98,7 @@ class ExpoNetworkReporter internal constructor(
    */
   internal interface Sink {
     fun willSendRequest(requestId: String, request: Request)
+    fun willFollowRedirect(requestId: String, request: Request, redirectResponse: Response)
     fun didReceiveResponse(requestId: String, response: Response)
     fun didReceiveData(requestId: String, dataLength: Int)
     fun didFinishLoading(requestId: String, encodedDataLength: Long, body: StoredBody?)
@@ -94,6 +124,22 @@ class ExpoNetworkReporter internal constructor(
         headers,
         requestBodyPreview(request.body),
         0
+      )
+      InspectorNetworkReporter.reportConnectionTiming(requestId, headers)
+    }
+
+    override fun willFollowRedirect(requestId: String, request: Request, redirectResponse: Response) {
+      val headers = request.headers.toMap()
+      InspectorNetworkReporter.reportRequestStart(
+        requestId,
+        request.url.toString(),
+        request.method,
+        headers,
+        requestBodyPreview(request.body),
+        0,
+        redirectResponse.request.url.toString(),
+        redirectResponse.code,
+        redirectResponse.headers.toMap()
       )
       InspectorNetworkReporter.reportConnectionTiming(requestId, headers)
     }
@@ -180,6 +226,21 @@ class ExpoNetworkReporter internal constructor(
       }
     }
   }
+}
+
+/**
+ * Adds an [ExpoNetworkReporter] to this client at [index] among its application interceptors,
+ * along with the network interceptor that reports the redirects its requests follow.
+ */
+fun OkHttpClient.Builder.addExpoNetworkReporter(index: Int = interceptors().size): OkHttpClient.Builder =
+  addExpoNetworkReporter(ExpoNetworkReporter(), index)
+
+internal fun OkHttpClient.Builder.addExpoNetworkReporter(
+  reporter: ExpoNetworkReporter,
+  index: Int = interceptors().size
+): OkHttpClient.Builder {
+  interceptors().add(index, reporter)
+  return addNetworkInterceptor(reporter.redirectInterceptor)
 }
 
 /**

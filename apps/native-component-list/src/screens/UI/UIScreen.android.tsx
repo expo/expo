@@ -11,6 +11,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'BackHandler component',
+    route: 'ui/back-handler',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./BackHandlerScreen'));
+    },
+  },
+  {
     name: 'Badge component',
     route: 'ui/badge',
     options: {},

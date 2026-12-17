@@ -240,6 +240,7 @@ export const copyXCFrameworks = async (config: IosConfig, dest: string) => {
             fs.promises.cp(xcframework.path, path.join(dest, `${xcframework.name}.xcframework`), {
               force: true,
               recursive: true,
+              verbatimSymlinks: true,
             }),
           loaderMessage: `Copying ${xcframework.name} to the artifacts directory...`,
           successMessage: `Copying ${xcframework.name} to the artifacts directory succeeded`,

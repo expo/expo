@@ -18,8 +18,7 @@ npx install-expo-modules
 After that, you can add other expo-modules you need, e.g. `expo-device`:
 
 ```sh
-expo install expo-device
-# the expo command is from expo-cli. if you don't have this, run `npm -g install expo-cli` to install.
+npx expo install expo-device
 ```
 
 # What did `install-expo-modules` do for your project
@@ -31,10 +30,12 @@ expo install expo-device
 
 # Contributing
 
-To contribute a change and test it with a RNC CLI app, follow these steps:
+After each change, run `pnpm build` in `packages/install-expo-modules`. Use a disposable React Native Community CLI app because the installer changes project files and installs dependencies.
 
-1. `pnpm watch` to start building the project in watch mode.
-2. make your changes.
-3. run `node path_to_expo/packages/install-expo-modules/bin/install-expo-modules.js .` in your RNC CLI project.
+From the app root, run the installer by its absolute path.
 
-Don't forget to write unit tests for your changes.
+```sh
+node /path/to/expo/packages/install-expo-modules/bin/install-expo-modules.js .
+```
+
+Write unit tests for your changes and run them with `pnpm test` in `packages/install-expo-modules`.

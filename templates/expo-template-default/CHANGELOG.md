@@ -1,5 +1,30 @@
 # expo-template-default
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55685](https://github.com/expo/expo/pull/55685), [#54210](https://github.com/expo/expo/pull/54210), [#55622](https://github.com/expo/expo/pull/55622), [#54209](https://github.com/expo/expo/pull/54209), [#54488](https://github.com/expo/expo/pull/54488), [#55388](https://github.com/expo/expo/pull/55388), [#55651](https://github.com/expo/expo/pull/55651), [#55601](https://github.com/expo/expo/pull/55601), [#55647](https://github.com/expo/expo/pull/55647), [#55620](https://github.com/expo/expo/pull/55620))
+  - expo@59.0.3
+  - expo-image@59.0.2
+  - @expo/ui@59.0.3
+  - expo-font@59.0.1
+  - expo-router@59.0.3
+  - expo-splash-screen@59.0.2
+
+## 59.0.2
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+- Updated dependencies. ([#55461](https://github.com/expo/expo/pull/55461), [#55410](https://github.com/expo/expo/pull/55410), [#55515](https://github.com/expo/expo/pull/55515), [#55450](https://github.com/expo/expo/pull/55450), [#54735](https://github.com/expo/expo/pull/54735), [#54389](https://github.com/expo/expo/pull/54389), [#54849](https://github.com/expo/expo/pull/54849), [#55467](https://github.com/expo/expo/pull/55467), [#55589](https://github.com/expo/expo/pull/55589), [#55492](https://github.com/expo/expo/pull/55492), [#55499](https://github.com/expo/expo/pull/55499), [#55439](https://github.com/expo/expo/pull/55439), [#55614](https://github.com/expo/expo/pull/55614), [#54788](https://github.com/expo/expo/pull/54788), [#55536](https://github.com/expo/expo/pull/55536), [#55516](https://github.com/expo/expo/pull/55516), [#55538](https://github.com/expo/expo/pull/55538), [#55530](https://github.com/expo/expo/pull/55530), [#55514](https://github.com/expo/expo/pull/55514))
+  - expo@59.0.2
+  - @expo/ui@59.0.2
+  - expo-router@59.0.2
+  - expo-image@59.0.1
+  - expo-splash-screen@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

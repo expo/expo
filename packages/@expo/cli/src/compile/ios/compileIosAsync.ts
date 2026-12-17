@@ -20,9 +20,15 @@ export async function compileIosAsync(projectRoot: string, options: ResolvedOpti
   });
 
   const doneBuild = event.span();
+  let binaryPath: string;
   try {
-    await withProgramStatus({ state: 'working', msg: 'Building iOS app' }, () =>
-      buildAsync(projectRoot, props)
+    binaryPath = await withProgramStatus(
+      { state: 'working', msg: 'Building iOS app' },
+      async () => {
+        const appPath = await getAppPathAsync(props);
+        await buildAsync(projectRoot, props);
+        return appPath;
+      }
     );
   } catch (error) {
     event('build:failed', { platform: 'ios', error: event.error(error as Error) });
@@ -30,7 +36,6 @@ export async function compileIosAsync(projectRoot: string, options: ResolvedOpti
   }
   doneBuild('build:done', { platform: 'ios', mode: props.mode });
 
-  let binaryPath = await getAppPathAsync(props);
   if (props.outputDir) {
     binaryPath = await copyBinaryToOutputAsync(binaryPath, props.outputDir);
   }

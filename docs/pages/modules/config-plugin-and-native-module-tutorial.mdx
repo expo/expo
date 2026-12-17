@@ -25,14 +25,14 @@ Start by initializing a new Expo module project with `create-expo-module`. This 
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-native-configuration'],
-    yarn: ['$ yarn create expo-module expo-native-configuration'],
-    pnpm: ['$ pnpm create expo-module expo-native-configuration'],
-    bun: ['$ bun create expo-module expo-native-configuration'],
+    npm: ['$ npx create-expo-module expo-native-configuration --modules-api v2'],
+    yarn: ['$ yarn create expo-module expo-native-configuration --modules-api v2'],
+    pnpm: ['$ pnpm create expo-module expo-native-configuration --modules-api v2'],
+    bun: ['$ bun create expo-module expo-native-configuration --modules-api v2'],
   }}
 />
 
-This guide uses the name `expo-native-configuration`/`ExpoNativeConfiguration` for the module project. However, you can choose any name you prefer.
+This tutorial uses the [Expo Modules API 2.0](/more/create-expo-module/#--modules-api) templates, which require Expo SDK 59 or later. Accept the default values at the prompts and leave the feature selection empty.
 
 </Step>
 
@@ -40,41 +40,36 @@ This guide uses the name `expo-native-configuration`/`ExpoNativeConfiguration` f
 
 ## Set up workspace
 
-In this example, you don't need the view module included by `create-expo-module`. Clean up the default module with the following command:
+In this example, you don't need the types file and the web module included by `create-expo-module`. Clean up the default module with the following command:
 
 <Terminal
-  cmdCopy="cd expo-native-configuration && rm ios/ExpoNativeConfigurationView.swift && rm android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationView.kt && rm src/ExpoNativeConfigurationView.tsx src/ExpoNativeConfiguration.types.ts && rm src/ExpoNativeConfigurationView.web.tsx src/ExpoNativeConfigurationModule.web.ts"
+  cmdCopy="cd expo-native-configuration && rm src/ExpoNativeConfiguration.types.ts src/ExpoNativeConfigurationModule.web.ts"
   cmd={[
     '$ cd expo-native-configuration',
-    '$ rm android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationView.kt',
-    '$ rm ios/ExpoNativeConfigurationView.swift',
-    '$ rm src/ExpoNativeConfigurationView.tsx src/ExpoNativeConfiguration.types.ts',
-    '$ rm src/ExpoNativeConfigurationView.web.tsx src/ExpoNativeConfigurationModule.web.ts',
+    '$ rm src/ExpoNativeConfiguration.types.ts src/ExpoNativeConfigurationModule.web.ts',
   ]}
 />
 
-Locate the following files and replace them with the provided minimal boilerplate:
+Locate the following files and replace them with the provided minimal boilerplate. The native module uses the Expo Modules API 2.0: the `@ExpoModule` attribute registers the class as a module, and the `@JS` attribute exposes a function to JavaScript.
 
 - **android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt**
 - **ios/ExpoNativeConfigurationModule.swift**
 - **src/ExpoNativeConfigurationModule.ts**
 - **src/index.ts**
 - **example/App.tsx**
-- **package.json**
 
 ```kotlin android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt
 package expo.modules.nativeconfiguration
 
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
 
+@ExpoModule("ExpoNativeConfiguration")
 class ExpoNativeConfigurationModule : Module() {
-  override fun definition() = ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") {
-      return@Function "api-key"
-    }
+  @JS
+  fun getApiKey(): String {
+    return "api-key"
   }
 }
 ```
@@ -82,13 +77,11 @@ class ExpoNativeConfigurationModule : Module() {
 ```swift ios/ExpoNativeConfigurationModule.swift
 import ExpoModulesCore
 
+@ExpoModule("ExpoNativeConfiguration")
 public class ExpoNativeConfigurationModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") { () -> String in
-      "api-key"
-    }
+  @JS
+  func getApiKey() -> String {
+    return "api-key"
   }
 }
 ```
@@ -97,7 +90,7 @@ public class ExpoNativeConfigurationModule: Module {
 import { NativeModule, requireNativeModule } from 'expo';
 
 declare class ExpoNativeConfigurationModule extends NativeModule {
-  getApiKey(): string;
+  getApiKey(): string | null;
 }
 
 // This call loads the native module object from the JSI.
@@ -107,7 +100,7 @@ export default requireNativeModule<ExpoNativeConfigurationModule>('ExpoNativeCon
 ```ts src/index.ts
 import ExpoNativeConfigurationModule from './ExpoNativeConfigurationModule';
 
-export function getApiKey(): string {
+export function getApiKey(): string | null {
   return ExpoNativeConfigurationModule.getApiKey();
 }
 ```
@@ -119,20 +112,9 @@ import { Text, View } from 'react-native';
 export default function App() {
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>API key: {ExpoNativeConfiguration.getApiKey()}</Text>
+      <Text>API key: {ExpoNativeConfiguration.getApiKey() ?? 'Missing API key'}</Text>
     </View>
   );
-}
-```
-
-{/* prettier-ignore */}
-```json package.json
-{
-  /* @hide ... */ /* @end */
-  "dependencies": {
-    "expo-native-configuration": "file:.."
-    /* @hide ... */ /* @end */
-  }
 }
 ```
 
@@ -173,9 +155,6 @@ In another terminal window, compile and run the example app:
       '# Navigate to the example project',
       '$ cd example',
       '',
-      '# Reinstall the dependencies',
-      '$ rm -rf node_modules && npm install',
-      '',
       '# Run the example app on Android',
       '$ npx expo run:android',
       '',
@@ -185,9 +164,6 @@ In another terminal window, compile and run the example app:
     yarn: [
       '# Navigate to the example project',
       '$ cd example',
-      '',
-      '# Reinstall the dependencies',
-      '$ rm -rf node_modules && yarn install',
       '',
       '# Run the example app on Android',
       '$ yarn expo run:android',
@@ -199,9 +175,6 @@ In another terminal window, compile and run the example app:
       '# Navigate to the example project',
       '$ cd example',
       '',
-      '# Reinstall the dependencies',
-      '$ rm -rf node_modules && pnpm install',
-      '',
       '# Run the example app on Android',
       '$ pnpm expo run:android',
       '',
@@ -211,9 +184,6 @@ In another terminal window, compile and run the example app:
     bun: [
       '# Navigate to the example project',
       '$ cd example',
-      '',
-      '# Reinstall the dependencies',
-      '$ rm -rf node_modules && bun install',
       '',
       '# Run the example app on Android',
       '$ bun expo run:android',
@@ -249,7 +219,7 @@ When writing config plugins, follow these considerations:
 - Plugins must be synchronous, and their return value must be serializable, except for any `mods` that are added.
 - `plugins` are invoked whenever the `getConfig` method from `expo/config` reads the configuration. In contrast, `mods` are invoked only during the "syncing" phase of `npx expo prebuild`.
 
-> Although optional, use [`expo-module-scripts`](https://www.npmjs.com/package/expo-module-scripts) to simplify plugin development. It provides a recommended default configuration for TypeScript and Jest. For more information, see the [config plugins guide](https://github.com/expo/expo/tree/main/packages/expo-module-scripts#-config-plugin).
+The generated module includes a build script for the plugin. Configure TypeScript to compile the plugin separately from the module so that Node.js can load it during Prebuild.
 
 Start creating your plugin with this minimal boilerplate. Create a **plugin** directory for writing the plugin in TypeScript and add an **app.plugin.js** file in the project root, which will be the plugin's entry point.
 
@@ -257,8 +227,11 @@ Start creating your plugin with this minimal boilerplate. Create a **plugin** di
 
 ```json plugin/tsconfig.json
 {
-  "extends": "expo-module-scripts/tsconfig.plugin",
   "compilerOptions": {
+    "module": "Node16",
+    "target": "ES2022",
+    "strict": true,
+    "skipLibCheck": true,
     "outDir": "build",
     "rootDir": "src"
   },
@@ -377,14 +350,14 @@ const withMyApiKey: ConfigPlugin<{ apiKey: string }> = (config, { apiKey }) => {
 export default withMyApiKey;
 ```
 
-With the plugin ready to use, update the example app to pass your API key to the plugin as a configuration option. Modify the `plugins` field in **example/app.json** as shown below:
+Use a public API key for this example. Anyone with a copy of the app can read the values in **AndroidManifest.xml** and **Info.plist**. Pass the key to the plugin in **example/app.json**.
 
 {/* prettier-ignore */}
 ```json example/app.json
 {
   "expo": {
     /* @hide ... */ /* @end */
-    "plugins": [["../app.plugin.js", { "apiKey": "custom_secret_api" }]]
+    "plugins": [["../app.plugin.js", { "apiKey": "example-api-key" }]]
   }
 }
 ```
@@ -404,19 +377,19 @@ On Android, access metadata information from the **AndroidManifest.xml** file us
 ```kotlin android/src/main/java/expo/modules/nativeconfiguration/ExpoNativeConfigurationModule.kt
 package expo.modules.nativeconfiguration
 
-import expo.modules.kotlin.modules.Module
-import expo.modules.kotlin.modules.ModuleDefinition
 import android.content.pm.PackageManager
+import io.github.expo.modules.v2.ExpoModule
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.react.androidContext
 
-class ExpoNativeConfigurationModule() : Module() {
-  override fun definition() = ModuleDefinition {
-    Name("ExpoNativeConfiguration")
+@ExpoModule("ExpoNativeConfiguration")
+class ExpoNativeConfigurationModule : Module() {
+  @JS
+  fun getApiKey(): String? {
+    val applicationInfo = androidContext.packageManager.getApplicationInfo(androidContext.packageName, PackageManager.GET_META_DATA)
 
-    Function("getApiKey") {
-      val applicationInfo = appContext?.reactContext?.packageManager?.getApplicationInfo(appContext?.reactContext?.packageName.toString(), PackageManager.GET_META_DATA)
-
-      return@Function applicationInfo?.metaData?.getString("MY_CUSTOM_API_KEY")
-    }
+    return applicationInfo.metaData?.getString("MY_CUSTOM_API_KEY")
   }
 }
 ```
@@ -426,13 +399,11 @@ On iOS, you can read the content of an **Info.plist** property using the `Bundle
 ```swift ios/ExpoNativeConfigurationModule.swift
 import ExpoModulesCore
 
+@ExpoModule("ExpoNativeConfiguration")
 public class ExpoNativeConfigurationModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoNativeConfiguration")
-
-    Function("getApiKey") {
-     return Bundle.main.object(forInfoDictionaryKey: "MY_CUSTOM_API_KEY") as? String
-    }
+  @JS
+  func getApiKey() -> String? {
+    return Bundle.main.object(forInfoDictionaryKey: "MY_CUSTOM_API_KEY") as? String
   }
 }
 ```
@@ -443,7 +414,7 @@ public class ExpoNativeConfigurationModule: Module {
 
 ## Run your module
 
-With your native modules reading the fields added to the native files, you can now run the example app and access your custom API key using the `ExamplePlugin.getApiKey()` function.
+Rebuild the example app. The call to `ExpoNativeConfiguration.getApiKey()` in **example/App.tsx** now returns `"example-api-key"`. If the key is missing, it returns `null`.
 
 <Terminal
   cmd={{
@@ -507,8 +478,8 @@ Congratulations, you have created a config plugin that interacts with an Expo mo
 If you want to challenge yourself and make the plugin more versatile, this exercise is open for you. Modify the plugin to allow any arbitrary set of config keys and values to be passed in, and add functionality to read arbitrary keys from the module.
 
 <BoxLink
-  title="Expo Modules API Reference"
-  description="A reference to create native modules using Kotlin and Swift."
+  title="Module DSL reference"
+  description="Explore the Expo Modules API 1.0 syntax for defining modules in Kotlin and Swift."
   href="/modules/module-api/"
   Icon={CpuChip01Icon}
 />

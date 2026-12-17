@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove unused React Native deep-import modules and type declarations, and reference `react-native` root types in `expo-dev-client`. ([#55599](https://github.com/expo/expo/pull/55599) by [@huntie](https://github.com/huntie))
+- [Internal] Drop `RCTModalHostViewNativeComponent` and `LogBoxLog` deep `react-native/Libraries/*` imports from `logbox-rn-polyfill`. ([#55602](https://github.com/expo/expo/pull/55602) by [@huntie](https://github.com/huntie))
+
+## 59.0.2
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+
 ## 59.0.1
 
 ### Patch Changes

@@ -8,6 +8,8 @@ const {
   dumpModuleManifest,
   emitDirectPackage,
   headersStandInsOf,
+  rnLibraryPlaceholdersOf,
+  RN_LIBRARY_PLACEHOLDERS,
   settingsPackagesOf,
 } = require('../direct');
 const { gateProducts, indexAutolinkConditions } = require('../plugin');
@@ -75,6 +77,7 @@ const DIRECT_MANIFESTS = [
     ['ExpoModulesCoreHeaders', 'EASClientHeaders', 'EXUpdatesInterfaceHeaders'],
   ],
   ['expo-print', 'ExpoPrint', CORE_ONLY],
+  ['expo-router', 'ExpoRouter', CORE_ONLY],
   ['expo-secure-store', 'ExpoSecureStore', CORE_ONLY],
   ['expo-sensors', 'ExpoSensors', CORE_ONLY],
   ['expo-sms', 'ExpoSMS', CORE_ONLY],
@@ -108,6 +111,10 @@ const SETTINGS_PACKAGES_OF = {
   'expo-updates': ['ExpoUpdatesSettings'],
 };
 
+const RN_LIBRARY_PLACEHOLDERS_OF = {
+  'expo-router': ['RNScreensHeaders'],
+};
+
 // These run the real `swift package dump-package`, so they read the checked-in manifests as
 // SwiftPM does rather than a recorded dump of them.
 it.each(DIRECT_MANIFESTS)(
@@ -122,8 +129,16 @@ it.each(DIRECT_MANIFESTS)(
     expect(headersStandInsOf(manifest)).toEqual(standIns);
     const settingsPackages = settingsPackagesOf(manifest);
     expect(settingsPackages).toEqual(SETTINGS_PACKAGES_OF[packageName] ?? []);
+    const placeholders = rnLibraryPlaceholdersOf(manifest);
+    expect(placeholders).toEqual(RN_LIBRARY_PLACEHOLDERS_OF[packageName] ?? []);
 
     const outDir = path.join(tmp, 'out');
+    const reactNativeLibsDir = path.join(tmp, 'libs');
+    for (const name of placeholders) {
+      fs.mkdirSync(path.join(reactNativeLibsDir, RN_LIBRARY_PLACEHOLDERS[name].productName), {
+        recursive: true,
+      });
+    }
     const headersXCFrameworks = Object.fromEntries(
       standIns.map((name) => [name, path.join(tmp, 'headers', `${name}.xcframework`)])
     );
@@ -144,6 +159,8 @@ it.each(DIRECT_MANIFESTS)(
       headersXCFrameworks,
       jsiHeadersPkgPath: path.join(outDir, 'ExpoModulesJSIHeaders'),
       macrosPackageRoot,
+      placeholders,
+      reactNativeLibsDir,
       settingsPackages,
       settingsInputs: {
         env: {},
@@ -164,7 +181,7 @@ it.each(DIRECT_MANIFESTS)(
       [productNames].flat().map((name) => ({ name, package: swiftPackageName }))
     );
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
-    for (const name of settingsPackages) {
+    for (const name of [...placeholders, ...settingsPackages]) {
       expect(fs.existsSync(path.join(outDir, 'direct', name, 'Package.swift'))).toBe(true);
     }
   },
@@ -356,6 +373,95 @@ describe('the real packages behind the headers stand-ins', () => {
           .filter(([, passed]) => !passed)
           .map(([check]) => `${productName} (${packageName}): ${check}`);
       });
+    expect(problems).toEqual([]);
+  });
+});
+
+function workspacePackageRoots() {
+  const packagesDir = path.join(REPO_ROOT, 'packages');
+  const roots = [];
+  for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const fullPath = path.join(packagesDir, entry.name);
+    if (entry.name.startsWith('@')) {
+      for (const scoped of fs.readdirSync(fullPath, { withFileTypes: true })) {
+        if (scoped.isDirectory()) roots.push(path.join(fullPath, scoped.name));
+      }
+    } else {
+      roots.push(fullPath);
+    }
+  }
+  return roots;
+}
+
+// The SwiftPM plugin requires a Debug + Release-stub XCFramework pair for every debug-only module,
+// with no source fallback, so every debug-only Apple package with spm.config.json must publish
+// iOS prebuilds and declare its precompile-ios Turbo dependencies.
+describe('the real debug-only Apple packages', () => {
+  it('publish the iOS prebuilds required by SwiftPM', () => {
+    const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+    const debugOnlyRoots = workspacePackageRoots().filter((root) => {
+      const moduleConfigPath = path.join(root, 'expo-module.config.json');
+      const spmConfigPath = path.join(root, 'spm.config.json');
+      if (!fs.existsSync(moduleConfigPath) || !fs.existsSync(spmConfigPath)) return false;
+      const moduleConfig = readJson(moduleConfigPath);
+      return (moduleConfig.apple ?? moduleConfig.ios)?.debugOnly === true;
+    });
+    expect(debugOnlyRoots.length).toBeGreaterThan(0);
+
+    const rootTurbo = readJson(path.join(REPO_ROOT, 'turbo.json'));
+    const defaultTurboDependsOn = rootTurbo.tasks?.['precompile-ios']?.dependsOn ?? [];
+
+    const problems = debugOnlyRoots.flatMap((root) => {
+      const config = readJson(path.join(root, 'spm.config.json'));
+      const pkg = readJson(path.join(root, 'package.json'));
+      const packageTurboPath = path.join(root, 'turbo.json');
+      const packageTurbo = fs.existsSync(packageTurboPath) ? readJson(packageTurboPath) : null;
+      const turboDependsOn =
+        packageTurbo?.tasks?.['precompile-ios']?.dependsOn ?? defaultTurboDependsOn;
+
+      const packageChecks = {
+        publishPrebuilds: config.publishPrebuilds === true,
+        'precompile-ios': pkg.scripts?.['precompile-ios'] === 'et prebuild-package-for-publish',
+        prepack: pkg.scripts?.prepack === 'expo-module prepack',
+        '.npmignore': fs.existsSync(path.join(root, '.npmignore')),
+        'react-native': Boolean(
+          pkg.devDependencies?.['react-native'] || pkg.peerDependencies?.['react-native']
+        ),
+        '@expo/internal-scripts': Boolean(pkg.devDependencies?.['@expo/internal-scripts']),
+      };
+      const packageProblems = Object.entries(packageChecks)
+        .filter(([, passed]) => !passed)
+        .map(([check]) => `${pkg.name}: ${check}`);
+
+      const productProblems = (config.products ?? []).flatMap((product) => {
+        const expoDepPackages = [
+          ...new Set(
+            (product.externalDependencies ?? [])
+              .filter((dep) => dep.includes('/'))
+              .map((dep) => {
+                const parts = dep.split('/');
+                return parts[0].startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0];
+              })
+          ),
+        ];
+        const productChecks = {
+          'binary build': product.sourceOnly !== true && product.customBuild === undefined,
+          ...Object.fromEntries(
+            expoDepPackages.map((depPackage) => [
+              `turbo dependsOn ${depPackage}#precompile-ios`,
+              turboDependsOn.includes(`${depPackage}#precompile-ios`),
+            ])
+          ),
+        };
+        return Object.entries(productChecks)
+          .filter(([, passed]) => !passed)
+          .map(([check]) => `${product.name} (${pkg.name}): ${check}`);
+      });
+
+      return [...packageProblems, ...productProblems];
+    });
+
     expect(problems).toEqual([]);
   });
 });

@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Internal] Remove the no-op `FontProcessor` private `ReactNativeStyleAttributes` import in native-stack headers. ([#55601](https://github.com/expo/expo/pull/55601) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55600](https://github.com/expo/expo/pull/55600))
+  - @expo/log-box@59.0.3
+  - @expo/metro-runtime@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Declare the react-native-screens dependency for Swift Package Manager, so ExpoRouter can import RNScreens. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Export the `ToolbarAxisBehavior` type from `expo-router/stack`. The `axisBehavior` prop of `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` uses it. ([#55530](https://github.com/expo/expo/pull/55530) by [@amandeepmittal](https://github.com/amandeepmittal))
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371), [#55516](https://github.com/expo/expo/pull/55516))
+  - expo-server@59.0.1
+  - @expo/log-box@59.0.2
+  - @expo/metro-runtime@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

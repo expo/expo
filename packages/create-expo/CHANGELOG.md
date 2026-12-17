@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.2.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 5.2.1
+
+### Patch Changes
+
+- Use Swift Package Manager for iOS by default. Add `--cocoapods` to keep CocoaPods. `--swiftpm` has no effect and prints a warning. Templates and examples with React Native older than 0.88 stay on CocoaPods. If the installed react-native is older than 0.88, create-expo does not run the Swift Package Manager setup and prints how to continue. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+
 ## 5.2.0
 
 ### Minor Changes

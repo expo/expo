@@ -1,5 +1,25 @@
 # expo-template-bare-minimum
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Apps now use OkHttp 5 by default. **android/app/build.gradle** adds `com.squareup.okhttp3:okhttp` and `com.squareup.okhttp3:okhttp-urlconnection` 5.5.1 when `expo.useOkHttp5` is `true` in **android/gradle.properties**, and Gradle uses that version in place of the OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default.
+
+  A library that does not work with OkHttp 5 can fail to build or fail at runtime. To stay on OkHttp 4, set `android.useOkHttp5` to `false` in the `expo-build-properties` config plugin, or set `expo.useOkHttp5=false` in **android/gradle.properties**.
+
+  ([#55615](https://github.com/expo/expo/pull/55615) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+- Updated dependencies. ([#55685](https://github.com/expo/expo/pull/55685), [#54210](https://github.com/expo/expo/pull/54210), [#54209](https://github.com/expo/expo/pull/54209), [#55651](https://github.com/expo/expo/pull/55651), [#55647](https://github.com/expo/expo/pull/55647))
+  - expo@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55461](https://github.com/expo/expo/pull/55461), [#55450](https://github.com/expo/expo/pull/55450), [#54735](https://github.com/expo/expo/pull/54735), [#54849](https://github.com/expo/expo/pull/54849), [#54389](https://github.com/expo/expo/pull/54389), [#55467](https://github.com/expo/expo/pull/55467), [#55516](https://github.com/expo/expo/pull/55516))
+  - expo@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

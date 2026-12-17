@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Report the redirects that `expo/fetch`, `expo-image` and `expo-asset` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. Add `OkHttpClient.Builder.addExpoNetworkReporter()`, which adds `ExpoNetworkReporter` to a client along with its redirect reporting. ([#54210](https://github.com/expo/expo/pull/54210) by [@huntie](https://github.com/huntie))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Decode GIFs at their own size when `allowDownscaling` is `false`. Before, GIFs were still downscaled to the size of the view. ([#54788](https://github.com/expo/expo/pull/54788) by [@behenate](https://github.com/behenate))
+
 ## 59.0.0
 
 ### Major Changes
