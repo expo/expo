@@ -81,13 +81,27 @@ if (ExponentConstants && ExponentConstants.manifest) {
 type RawManifest = UpdatesManifest | DevLauncherManifest | ExpoConfig;
 let rawManifest: RawManifest | null = rawUpdatesManifest ?? rawDevLauncherManifest ?? rawAppConfig;
 
-const { name, appOwnership, ...nativeConstants } = (ExponentConstants || {}) as any;
+const NATIVE_CONSTANTS_READ_ON_ACCESS = ['systemFonts'];
 
-const constants: Constants = {
+const nativeConstants: Record<string, any> = {};
+for (const key of Object.keys(ExponentConstants ?? {})) {
+  if (key !== 'name' && key !== 'appOwnership' && !NATIVE_CONSTANTS_READ_ON_ACCESS.includes(key)) {
+    nativeConstants[key] = ExponentConstants[key];
+  }
+}
+
+const constants = {
   ...nativeConstants,
   // Ensure this is null in bare workflow
-  appOwnership: appOwnership ?? null,
-};
+  appOwnership: ExponentConstants?.appOwnership ?? null,
+} as Constants;
+
+for (const key of NATIVE_CONSTANTS_READ_ON_ACCESS) {
+  Object.defineProperty(constants, key, {
+    get: () => ExponentConstants?.[key],
+    enumerable: true,
+  });
+}
 
 Object.defineProperties(constants, {
   /**

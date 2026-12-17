@@ -5,11 +5,10 @@ internal final class ConstantsProvider: EXConstantsInterface {
 
   func constants() -> [AnyHashable: Any] {
     // Some constants can be safely read only on the main thread
-    let (statusBarHeight, deviceName, systemFonts) = performSynchronouslyOnMainActor {
+    let (statusBarHeight, deviceName) = performSynchronouslyOnMainActor {
       return (
         getStatusBarHeight(),
-        getDeviceName(),
-        getSystemFontNames()
+        getDeviceName()
       )
     }
     #if DEBUG
@@ -23,7 +22,6 @@ internal final class ConstantsProvider: EXConstantsInterface {
       "executionEnvironment": "bare",
       "statusBarHeight": statusBarHeight,
       "deviceName": deviceName,
-      "systemFonts": systemFonts,
       "debugMode": isDebugXcodeScheme,
       "isHeadless": false,
       "platform": [
@@ -52,29 +50,6 @@ private func getStatusBarHeight() -> Double {
   return min(statusBarSize.width, statusBarSize.height)
   #else
   return 0
-  #endif
-}
-
-@MainActor
-private func getSystemFontNames() -> [String] {
-  #if os(iOS) || os(tvOS)
-  let familyNames = UIFont.familyNames
-  var fontNames = Set<String>()
-
-  // "System Font" is added to `UIFont.familyNames` in iOS 15, and the font names that
-  // correspond with it are dot prefixed .SFUI-* fonts which log the following warning
-  // when passed in to `UIFont.fontNames(forFamilyName:)`:
-  // > CoreText note: Client requested name “.SFUI-HeavyItalic”, it will get TimesNewRomanPSMT rather than the intended font.
-  // All system UI font access should be through proper APIs such as `CTFontCreateUIFontForLanguage()` or `UIFont.systemFont(ofSize:)`.
-  for familyName in familyNames where familyName != "System Font" {
-    fontNames.insert(familyName)
-    UIFont.fontNames(forFamilyName: familyName).forEach { fontName in
-      fontNames.insert(fontName)
-    }
-  }
-  return fontNames.sorted()
-  #elseif os(macOS)
-  return NSFontManager.shared.availableFontFamilies
   #endif
 }
 

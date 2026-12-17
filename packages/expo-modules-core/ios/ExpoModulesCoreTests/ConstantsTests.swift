@@ -47,6 +47,11 @@ struct ConstantsTests {
   }
 
   @Test
+  func `constants provider leaves the system fonts to the constants module`() {
+    #expect(ConstantsProvider.shared.constants()["systemFonts"] == nil)
+  }
+
+  @Test
   func `nested constants provider values are not double-wrapped optionals`() {
     let constants = ConstantsProvider.shared.constants()
     if let platform = constants["platform"] as? [String: Any],
