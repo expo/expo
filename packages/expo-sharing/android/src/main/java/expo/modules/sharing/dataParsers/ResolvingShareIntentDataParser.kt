@@ -35,7 +35,7 @@ class ResolvingShareIntentDataParser {
     }
 
     private fun extractTextPayload(intent: Intent, hasStream: Boolean): List<ResolvedSharePayload> {
-      val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeUnless { hasStream && it.isBlank() } ?: return emptyList()
+      val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeUnless { hasStream && it.isBlank() } ?: return emptyList()
 
       if (android.util.Patterns.WEB_URL.matcher(text).matches()) {
         return listOf(

@@ -3,6 +3,7 @@ package expo.modules.sharing
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.SpannableString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -72,6 +73,15 @@ class ShareIntentDataParserTest {
 
     assertEquals(listOf(ShareType.Text to "<b>Hello</b>"), parse(intent))
     assertEquals(listOf(ShareType.Text to "<b>Hello</b>"), resolve(intent).map { it.shareType to it.value })
+  }
+
+  @Test
+  fun `styled text is kept`() {
+    // `ShareCompat.IntentBuilder.setHtmlText()` puts a `Spanned` into `EXTRA_TEXT`.
+    val intent = sendIntent("text/html", text = SpannableString("Hello"))
+
+    assertEquals(listOf(ShareType.Text to "Hello"), parse(intent))
+    assertEquals(listOf(ShareType.Text to "Hello"), resolve(intent).map { it.shareType to it.value })
   }
 
   @Test

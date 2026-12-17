@@ -18,7 +18,7 @@ internal class SimpleShareIntentDataParser {
 
     private fun handleSendAction(context: Context, intent: Intent, type: String): List<SharePayload> {
       val uri = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
-      val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeUnless { uri != null && it.isBlank() }
+      val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeUnless { uri != null && it.isBlank() }
 
       return listOfNotNull(
         text?.let { createTextPayload(it) },
