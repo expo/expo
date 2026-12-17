@@ -23,6 +23,11 @@ class SpeechModule : Module() {
   private val delayedGetVoices: Queue<Promise> = ArrayDeque()
   private var ttsState = TtsState.PENDING
 
+  // Replaced in unit tests, which run without an Android context
+  internal var ttsFactory: (onInit: (Int) -> Unit) -> TextToSpeech = { onInit ->
+    TextToSpeech(appContext.reactContext, onInit)
+  }
+
   override fun definition() = ModuleDefinition {
     Name("ExpoSpeech")
 
@@ -95,14 +100,18 @@ class SpeechModule : Module() {
     }
     // Outside the lock, like shutdown(): an instance still in onInit holds its own lock while it waits for ours
     tts?.stop()
-    // Android sends onStop for every utterance stop() drops from its queue, so the ones waiting here get it too
+    // Android also sends onStop for each utterance stop() flushes from its queue
     dropped.forEach { sendEvent(speakingStoppedEvent, idToMap(it.id)) }
   }
 
   // Call with the lock held. Returns the replaced instance, for the caller to shut down after releasing the lock.
   private inline fun queueUntilInit(enqueue: () -> Unit): TextToSpeech? {
-    // A dead engine or a failed bind gets one new instance per call, since the bind can fail while the engine restarts
-    val staleTts = if (ttsState == TtsState.PENDING) null else detachTextToSpeech()
+    // FAILED gets a new instance too: a bind can fail while the engine restarts
+    val staleTts = if (ttsState == TtsState.PENDING) {
+      null
+    } else {
+      detachTextToSpeech()
+    }
     // Queue before creating the instance: when no engine is installed, onInit runs inside the constructor
     enqueue()
     textToSpeech
@@ -182,7 +191,7 @@ class SpeechModule : Module() {
   private val textToSpeech: TextToSpeech
     get() = synchronized(this) { _textToSpeech ?: createTextToSpeech() }
 
-  private fun resetTextToSpeech() {
+  internal fun resetTextToSpeech() {
     detachTextToSpeech()?.shutdown()
   }
 
@@ -195,7 +204,7 @@ class SpeechModule : Module() {
 
   private fun createTextToSpeech(): TextToSpeech {
     val generation = ttsGeneration
-    val newTtsInstance = TextToSpeech(appContext.reactContext) { status: Int ->
+    val newTtsInstance = ttsFactory { status: Int ->
       if (status == TextToSpeech.SUCCESS) {
         // synchronize because in some cases this runs on another thread and _textToSpeech is null
         synchronized(this@SpeechModule) {
