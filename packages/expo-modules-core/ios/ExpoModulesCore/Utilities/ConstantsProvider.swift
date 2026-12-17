@@ -1,17 +1,77 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
-internal final class ConstantsProvider: EXConstantsInterface {
-  nonisolated(unsafe) static let shared = ConstantsProvider()
+internal final class ConstantsProvider: NSObject, EXConstantsInterface, @unchecked Sendable {
+  static let shared = ConstantsProvider()
+
+  private enum CacheState<Value> {
+    case uncached
+    case cached(Value)
+  }
+
+  private let sessionId = UUID().uuidString
+  private let manifestCache = Mutex<CacheState<[String: Any]?>>(.uncached)
+  private let systemFontsCache = Mutex<[String]?>(nil)
+  private let deviceNameCache = Mutex<String?>(nil)
+
+  func manifest() -> [AnyHashable: Any]? {
+    return cachedManifest()
+  }
+
+  func systemFontNames() -> [String] {
+    if let cached = systemFontsCache.withLock({ $0 }) {
+      return cached
+    }
+    let fonts = performSynchronouslyOnMainActor {
+      getSystemFontNames()
+    }
+    return systemFontsCache.withLock { cached in
+      if let cached {
+        return cached
+      }
+      cached = fonts
+      return fonts
+    }
+  }
 
   func constants() -> [AnyHashable: Any] {
+    return constants(includeSystemFonts: true)
+  }
+
+  internal func constants(includeSystemFonts: Bool) -> [AnyHashable: Any] {
+    let cachedDeviceName = deviceNameCache.withLock { $0 }
+    let cachedSystemFonts = includeSystemFonts ? systemFontsCache.withLock({ $0 }) : nil
+    let needsSystemFonts = includeSystemFonts && cachedSystemFonts == nil
+
     // Some constants can be safely read only on the main thread
-    let (statusBarHeight, deviceName, systemFonts) = performSynchronouslyOnMainActor {
+    let (statusBarHeight, deviceName, fetchedSystemFonts) = performSynchronouslyOnMainActor {
       return (
         getStatusBarHeight(),
-        getDeviceName(),
-        getSystemFontNames()
+        cachedDeviceName ?? getDeviceName(),
+        needsSystemFonts ? getSystemFontNames() : nil
       )
     }
+
+    if cachedDeviceName == nil {
+      deviceNameCache.withLock { cached in
+        if cached == nil {
+          cached = deviceName
+        }
+      }
+    }
+
+    let resolvedSystemFonts: [String]?
+    if let fetchedSystemFonts {
+      resolvedSystemFonts = systemFontsCache.withLock { cached in
+        if let cached {
+          return cached
+        }
+        cached = fetchedSystemFonts
+        return fetchedSystemFonts
+      }
+    } else {
+      resolvedSystemFonts = cachedSystemFonts
+    }
+
     #if DEBUG
     let isDebugXcodeScheme = true
     #else
@@ -19,11 +79,10 @@ internal final class ConstantsProvider: EXConstantsInterface {
     #endif
 
     var result: [AnyHashable: Any] = [
-      "sessionId": UUID().uuidString,
+      "sessionId": sessionId,
       "executionEnvironment": "bare",
       "statusBarHeight": statusBarHeight,
       "deviceName": deviceName,
-      "systemFonts": systemFonts,
       "debugMode": isDebugXcodeScheme,
       "isHeadless": false,
       "platform": [
@@ -32,12 +91,52 @@ internal final class ConstantsProvider: EXConstantsInterface {
         ]
       ]
     ]
+    if let resolvedSystemFonts {
+      result["systemFonts"] = resolvedSystemFonts
+    }
     // Deprecated, but still used internally. We need to check if the manifest is set, otherwise it will result in
     // an error where the whole manifest is null since we cannot wrap an Optional null in JS correctly.
-    if let manifest = getManifest() {
+    if let manifest = cachedManifest() {
       result["manifest"] = manifest
     }
     return result
+  }
+
+  private func cachedManifest() -> [String: Any]? {
+    if case .cached(let manifest) = manifestCache.withLock({ $0 }) {
+      return manifest
+    }
+    let manifest = getManifest()
+    return manifestCache.withLock { state in
+      if case .cached(let existing) = state {
+        return existing
+      }
+      state = .cached(manifest)
+      return manifest
+    }
+  }
+}
+
+public extension EXConstantsInterface {
+  func appManifest() -> [String: Any]? {
+    if let manifest = self.manifest {
+      return manifest() as? [String: Any]
+    }
+    return constants()["manifest"] as? [String: Any]
+  }
+
+  func constantsExcludingSystemFonts() -> [String: Any]? {
+    guard let provider = self as? ConstantsProvider else {
+      return nil
+    }
+    return provider.constants(includeSystemFonts: false) as? [String: Any]
+  }
+
+  func resolvedSystemFontNames() -> [String] {
+    if let systemFontNames = self.systemFontNames {
+      return systemFontNames() ?? []
+    }
+    return constants()["systemFonts"] as? [String] ?? []
   }
 }
 

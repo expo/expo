@@ -106,10 +106,17 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
   }
 
   public func isRunningInHeadlessMode() -> Bool {
-    return appContext?.constants?.constants()["isHeadless"] as? Bool ?? false
+    return currentConstants()["isHeadless"] as? Bool ?? false
   }
 
   private func findAppUrl() -> String? {
-    return appContext?.constants?.constants()["experienceUrl"] as? String
+    return currentConstants()["experienceUrl"] as? String
+  }
+
+  private func currentConstants() -> [String: Any] {
+    guard let provider = appContext?.constants else {
+      return [:]
+    }
+    return provider.constantsExcludingSystemFonts() ?? (provider.constants() as? [String: Any]) ?? [:]
   }
 }

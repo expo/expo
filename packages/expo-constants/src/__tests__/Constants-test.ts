@@ -194,4 +194,26 @@ describe(`manifest`, () => {
       });
     });
   }
+
+  test(`does not evaluate systemFonts getter on module import`, () => {
+    const getSystemFonts = jest.fn(() => ['Helvetica', 'Menlo']);
+    jest.doMock('../ExponentConstants', () => {
+      const ExponentConstants = jest.requireActual('../ExponentConstants');
+      const mocked = { ...ExponentConstants };
+      Object.defineProperty(mocked, 'systemFonts', {
+        get: getSystemFonts,
+        enumerable: true,
+        configurable: true,
+      });
+      return mocked;
+    });
+
+    const ConstantsWithMock = require('../Constants').default;
+
+    expect(getSystemFonts).not.toHaveBeenCalled();
+    expect(Object.keys(ConstantsWithMock)).toContain('systemFonts');
+    expect(getSystemFonts).not.toHaveBeenCalled();
+    expect(ConstantsWithMock.systemFonts).toEqual(['Helvetica', 'Menlo']);
+    expect(getSystemFonts).toHaveBeenCalledTimes(1);
+  });
 });
