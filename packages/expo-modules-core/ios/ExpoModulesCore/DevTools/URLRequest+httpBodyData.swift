@@ -32,6 +32,14 @@ extension URLRequest {
     var data = Data()
     while stream.hasBytesAvailable {
       let chunkSize = stream.read(buffer, maxLength: bufferSize)
+      // `hasBytesAvailable` is only a hint, and some streams keep it true at the end.
+      // A read of 0 is the end of the body, and a negative read is an error.
+      if chunkSize < 0 {
+        return nil
+      }
+      if chunkSize == 0 {
+        break
+      }
       if data.count + chunkSize > limit {
         return nil
       }
