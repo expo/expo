@@ -95,6 +95,14 @@ extension EXConstantsInterface {
     }
     return constants()[key]
   }
+
+  /**
+   Whether the provider computes each constant separately in `constant(forKey:)`, as the default provider does.
+   A custom provider, such as the one in Expo Go, computes all its constants at once, so read them once with `constants()`.
+   */
+  public var computesConstantsSeparately: Bool {
+    return self is ConstantsProvider
+  }
 }
 
 private func getBuildVersion() -> String? {
