@@ -51,11 +51,11 @@ Some data is available only on certain plans. When your account's plan does not 
 | `eas observe:errors`              | Errors grouped by fingerprint, or the occurrences of one error                            |
 | `eas observe:feedback`            | User feedback sent with `Observe.reportFeedback`, per feedback ID or as a list of reports |
 | `eas observe:feedback:view`       | One feedback report, looked up by ID                                                      |
-| `eas observe:feedback:set-status` | Sets a feedback report to new, reviewed, or done                                          |
+| `eas observe:feedback:set-status` | One feedback report, set to `new`, `reviewed`, or `done`                                  |
 | `eas observe:event`               | One metric, event, or error, looked up by ID                                              |
 | `eas observe:versions`            | App versions with their build numbers and update IDs                                      |
 
-Every command accepts these flags, except `observe:event`, `observe:feedback:view`, and `observe:feedback:set-status`. These accept only `--project-id`, `--json`, and `--non-interactive`, and `observe:feedback:set-status` also accepts `--notes`:
+Most commands accept the following flags.
 
 - `--platform android` or `--platform ios`: filter by platform. Both are included by default. Not available on `observe:session`, which already targets one session.
 - `--days <number>`: show data from the last N days.
@@ -64,6 +64,8 @@ Every command accepts these flags, except `observe:event`, `observe:feedback:vie
 - `--project-id <id>`: query a project without running inside its directory.
 - `--json`: machine-readable output. Implies `--non-interactive`.
 - `--non-interactive`: fail instead of prompting.
+
+Of these flags, `observe:event`, `observe:feedback:view`, and `observe:feedback:set-status` accept only `--project-id`, `--json`, and `--non-interactive`.
 
 When no time range is given, commands return the last 60 days.
 
@@ -255,6 +257,8 @@ Command flags:
 
 Shows [user feedback](/eas/observe/feedback/) sent with `Observe.reportFeedback`. With no arguments, it lists each feedback ID with its counts of reports, messages, and ratings, its average rating, and when it was last seen. Pass a feedback ID to list its reports.
 
+> **info** `observe:feedback`, `observe:feedback:view`, and `observe:feedback:set-status` require EAS CLI 28.5.0 or later.
+
 <Terminal
   cmd={[
     '# Feedback IDs with report counts and average ratings',
@@ -267,7 +271,7 @@ Shows [user feedback](/eas/observe/feedback/) sent with `Observe.reportFeedback`
     '$ eas observe:feedback checkout --has-message --rating 1 --rating-scale 1-5',
     '',
     '# New reports across all feedback IDs',
-    '$ eas observe:feedback --all-reports --status new',
+    '$ eas observe:feedback --status new',
   ]}
 />
 
@@ -279,13 +283,15 @@ Command flags:
 - `--rating-scale <min-max>`: only reports rated on this scale, such as `1-5` or `0-1`.
 - `--status <status>`: one of `new`, `reviewed`, or `done`.
 - `--session-id <id>`: only reports sent in one session.
-- `--attribute <key=value>`: only reports with this attribute. Repeat the flag for several attributes, up to 5 times, or 4 times with a feedback ID.
+- `--attribute <key=value>`: reports must match every attribute you specify. Use this flag up to 5 times, or 4 times with a feedback ID. Each key can appear only once.
 - `--app-version <version>` and `--build-number <number>`: filter to one release.
 - `--update-id <id>`: filter by Expo Update ID.
 - `--limit <number>`: reports per page. Defaults to 20, capped at 100.
 - `--after <cursor>`: the `endCursor` from a previous run.
 
-Without a feedback ID, any report filter also lists reports across all feedback IDs. `--limit` and `--after` require a feedback ID, `--all-reports`, or a report filter. The report list includes the ID of each report, which `observe:feedback:view` and `observe:feedback:set-status` take.
+Without a feedback ID, `--all-reports` or any report filter lists reports across all feedback IDs. The report filters are `--has-message`, `--has-rating`, `--rating`, `--rating-scale`, `--status`, `--session-id`, and `--attribute`. Other filters, such as `--app-version`, still show a summary when used alone.
+
+`--limit` and `--after` require a feedback ID, `--all-reports`, or a report filter. Use the report IDs in the list with `observe:feedback:view` and `observe:feedback:set-status`.
 
 ## `eas observe:feedback:view`
 
@@ -315,7 +321,7 @@ Command flags:
 
 - `--notes <text>`: notes for `reviewed` or `done`, up to 2048 characters. Pass `""` to remove the saved notes. Leave the flag out to keep them.
 
-Setting `new` clears who set the earlier status, when, and the notes. This command needs the Developer role or above and a user login. Robot users cannot run it.
+Setting the status to `new` clears the notes and the record of who set the previous status and when. This command needs the Developer role or above and a user login. Robot users cannot run it.
 
 ## `eas observe:event`
 
