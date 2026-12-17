@@ -35,6 +35,9 @@ PODS:
     - ExpoModulesTestCore
   - EXConstants (59.0.0):
     - ExpoModulesCore
+  - EXConstants/Tests (59.0.0):
+    - ExpoModulesCore
+    - ExpoModulesTestCore
   - EXJSONUtils (59.0.0)
   - EXJSONUtils/Tests (59.0.0)
   - EXManifests (59.0.0):
@@ -3683,6 +3686,7 @@ DEPENDENCIES:
   - EASClient (from `../../../packages/expo-eas-client/ios`)
   - EASClient/Tests (from `../../../packages/expo-eas-client/ios`)
   - EXConstants (from `../../../packages/expo-constants/ios`)
+  - EXConstants/Tests (from `../../../packages/expo-constants/ios`)
   - EXJSONUtils (from `../../../packages/expo-json-utils/ios`)
   - EXJSONUtils/Tests (from `../../../packages/expo-json-utils/ios`)
   - EXManifests (from `../../../packages/expo-manifests/ios`)
@@ -4453,7 +4457,7 @@ SPEC CHECKSUMS:
   boost: 8502bfdc46e2804408af2e163049ece181009af4
   DoubleConversion: 501a575c40c0b50c89685762dd3e415e6bb26fb0
   EASClient: 07d09df72836b90102c11f2e44204f0f51bfdd06
-  EXConstants: bedb31f509ecc91f032212fa7f107d204139e910
+  EXConstants: c7130a2ebf6498eae5e6ec1a7d2ff7f9ef06b073
   EXJSONUtils: 122042130542701a468e2e8ab446b0052f56ab42
   EXManifests: c81d56958d3b11035425feacde3e08ce9e268fdf
   Expo: 178def1669bb93c69295334f38c3ef4a5d9cfbae
