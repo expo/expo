@@ -4,6 +4,7 @@ import type { AppIntentEntity } from 'expo-app-intents';
 const counterStateKey = 'native-component-list:app-intents:counter';
 const latestOrderKey = 'native-component-list:app-intents:latest-order';
 const mailDraftsKey = 'native-component-list:app-intents:mail-drafts';
+const memoriesKey = 'native-component-list:app-intents:memories';
 
 export type AppIntentInvocationLike = {
   id: string;
@@ -45,6 +46,14 @@ export type AppIntentMailDraft = {
    * expo-app-intents does not know about it — the app-target query is what honours it.
    */
   hideInSuggestions?: boolean;
+};
+
+/** A fact the person asked the app to remember. Siri saves and changes it with the memory tools. */
+export type AppIntentMemory = {
+  id: string;
+  title: string;
+  text: string;
+  updatedAt: number;
 };
 
 export type AppIntentRoute = 'counter' | 'order' | 'mail';
@@ -481,6 +490,45 @@ async function removeMailDrafts(invocations: AppIntentInvocationLike[]): Promise
   if (remainingDrafts.length !== existingDrafts.length) {
     await writeJson<AppIntentMailDraft[]>(mailDraftsKey, remainingDrafts);
   }
+}
+
+export async function getMemories(): Promise<AppIntentMemory[]> {
+  return readJson<AppIntentMemory[]>(memoriesKey, []);
+}
+
+/** Saves a new memory under the id of the invocation that asked for it, and returns the memory. */
+export async function addMemory(
+  invocation: AppIntentInvocationLike,
+  title: string,
+  text: string
+): Promise<AppIntentMemory> {
+  return withSerializedStateUpdate(async () => {
+    const memory = { id: invocation.id, title, text, updatedAt: invocation.createdAt };
+    await writeJson<AppIntentMemory[]>(memoriesKey, [memory, ...(await getMemories())]);
+    return memory;
+  });
+}
+
+/** Replaces the text of a memory and returns the memory, or `null` when no memory has the id. */
+export async function setMemoryText(id: string, text: string): Promise<AppIntentMemory | null> {
+  return withSerializedStateUpdate(async () => {
+    const memories = await getMemories();
+    const memory = memories.find((candidate) => candidate.id === id);
+    if (!memory) {
+      return null;
+    }
+    const updated = { ...memory, text, updatedAt: Date.now() };
+    await writeJson<AppIntentMemory[]>(
+      memoriesKey,
+      memories.map((candidate) => (candidate.id === id ? updated : candidate))
+    );
+    return updated;
+  });
+}
+
+/** Projects the memories into the shape the native `MemoryEntity.init(record:)` reads. */
+export function memoriesToEntityCatalog(memories: AppIntentMemory[]): AppIntentEntity[] {
+  return memories.map(({ id, title, text }) => ({ id, title, subtitle: text }));
 }
 
 type AppIntentHandlerDescriptor = {

@@ -279,7 +279,7 @@ The command also asks which examples to include and preselects only `minimal`. T
 
 <Terminal cmd={['$ npx expo-app-intents init --examples counter restaurant mail']} />
 
-`--examples` accepts `minimal`, `counter`, `restaurant`, `mail`, or `all`. The `all` option selects the three examples described on this page. The command runs non-interactively when `CI` is set to `1` or `true`, `EXPO_NONINTERACTIVE` has a value, or standard input is not attached to an interactive terminal. In these cases, the command scaffolds `minimal` without prompting.
+`--examples` accepts `minimal`, `counter`, `restaurant`, `mail`, `memories`, or `all`. The `all` option selects every example except `minimal`. The `memories` example adds tools that Siri can call. Its Swift files compile only with the iOS 27.3 SDK, and its JavaScript tasks need `expo-task-manager`. The command runs non-interactively when `CI` is set to `1` or `true`, `EXPO_NONINTERACTIVE` has a value, or standard input is not attached to an interactive terminal. In these cases, the command scaffolds `minimal` without prompting.
 
 `init` keeps any Swift files that are already in the selected directory. If you run it again to add another example, review the command's warnings before rebuilding. Some existing files may need a small manual update.
 

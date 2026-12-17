@@ -30,6 +30,12 @@ const TEMPLATES = {
   'examples/donations/OrderFoodIntent+Donation.swift': 'restaurant donation',
   'examples/donations/CreateDraftIntent+Donation.swift': 'mail donation',
   'examples/donations/OpenMailDraftIntent+Donation.swift': 'vi donation',
+  'examples/memories/AddMemoryIntent.swift': 'memories add intent',
+  'examples/memories/UpdateMemoryIntent.swift': 'memories update intent',
+  'examples/memories/Entities/MemoryEntity.swift': 'memory entity',
+  'examples/memories/Entities/NewMemory.swift': 'new memory entity',
+  'examples/memories/Queries/MemoryEntityQuery.swift': 'memory query',
+  'examples/memories/skills/memories/SKILL.md': 'memories skill',
 };
 
 describe(resolveExamples, () => {
@@ -51,7 +57,7 @@ describe(resolveExamples, () => {
   });
 
   it('expands all to every non-minimal example', () => {
-    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail']);
+    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail', 'memories']);
   });
 
   it('throws for an unknown example listed next to all', () => {
@@ -958,6 +964,76 @@ describe(runInit, () => {
     await runInit(options);
     warn.mockClear();
     await runInit(options);
+
+    expect(messages(warn)).toBe('');
+  });
+
+  it('scaffolds the memories tools with their skill and registers the memory entity', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
+
+    expect(read('app-intents/AddMemoryIntent.swift')).toBe('memories add intent');
+    expect(read('app-intents/UpdateMemoryIntent.swift')).toBe('memories update intent');
+    expect(read('app-intents/Entities/MemoryEntity.swift')).toBe('memory entity');
+    expect(read('app-intents/Entities/NewMemory.swift')).toBe('new memory entity');
+    expect(read('app-intents/Queries/MemoryEntityQuery.swift')).toBe('memory query');
+    expect(read('app-intents-skills/memories/SKILL.md')).toBe('memories skill');
+    expect(exists('app-intents/skills')).toBe(false);
+    expect(messages(log)).toContain('Created in app-intents-skills/: memories/SKILL.md');
+    // Siri calls tools without a phrase, so the example adds no shortcuts provider.
+    expect(exists('app-intents/AppShortcuts.swift')).toBe(false);
+
+    const setup = read('app-intents/AppIntentsSetup.swift');
+    expect(setup).toContain('#if canImport(AppIntents, _version: 301.2)');
+    expect(setup).toContain(
+      'AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)'
+    );
+
+    // The tools run JavaScript tasks that no scaffolded file defines, so init prints them.
+    const logged = messages(log);
+    expect(logged).toContain('expo-task-manager');
+    expect(logged).toContain("TaskManager.defineTask<AppIntentInvocation>('addMemory'");
+    expect(logged).toContain("TaskManager.defineTask<AppIntentInvocation>('updateMemory'");
+    expect(logged).toContain("setEntityCatalogAsync('memory'");
+  });
+
+  it('does not overwrite an existing memories skill', async () => {
+    writeProject(staticConfig());
+    write({ 'project/app-intents-skills/memories/SKILL.md': 'user-owned skill' });
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
+
+    expect(read('app-intents-skills/memories/SKILL.md')).toBe('user-owned skill');
+    expect(messages(log)).toContain(
+      'Skipped existing files in app-intents-skills/: memories/SKILL.md'
+    );
+  });
+
+  // `init` never overwrites AppIntentsSetup.swift, so adding memories to an existing setup copies the
+  // tools but leaves the memory entity out of Spotlight, which is the only way Siri finds a memory.
+  it('warns when memories is added to an existing setup module', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['mail'], templatesDir });
+    warn.mockClear();
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
+
+    expect(read('app-intents/AppIntentsSetup.swift')).not.toContain('MemoryEntity');
+    const warned = messages(warn);
+    expect(warned).toContain('AppIntentsSetup.swift');
+    expect(warned).toContain('OnCreate {');
+    expect(warned).toContain(
+      'AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)'
+    );
+  });
+
+  it('does not warn about the memory registration that the existing setup module has', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
+    warn.mockClear();
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
 
     expect(messages(warn)).toBe('');
   });

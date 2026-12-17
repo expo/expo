@@ -1,7 +1,8 @@
 import type { AppIntentInvocation } from 'expo-app-intents';
 import * as TaskManager from 'expo-task-manager';
 
-import { recordBackgroundCounterInvocation } from './AppIntentsStore';
+import { addMemory, recordBackgroundCounterInvocation, setMemoryText } from './AppIntentsStore';
+import { syncMemoryCatalogAsync } from './syncMemoryCatalogAsync';
 
 /** Run by `IncreaseCounterInBackgroundIntent` in Swift, which waits for the message it returns. */
 export const increaseCounterInBackgroundTaskName = 'app-intents-increase-counter-in-background';
@@ -54,3 +55,37 @@ TaskManager.defineTask<AppIntentInvocation>(
     }
   }
 );
+
+function stringParam(invocation: AppIntentInvocation, name: string): string {
+  const value = invocation.params[name];
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// The memory tools return the memory whose id these tasks resolve with. Swift reads that memory
+// from the catalog, so each task publishes the catalog before it returns. Siri tells the person the
+// message of an error that a task throws.
+
+/** Run by `AddMemoryIntent` in Swift. */
+TaskManager.defineTask<AppIntentInvocation>('addMemory', async ({ data: invocation }) => {
+  const title = stringParam(invocation, 'title');
+  if (!title) {
+    throw new Error('A memory needs a title.');
+  }
+  const memory = await addMemory(invocation, title, stringParam(invocation, 'text'));
+  await syncMemoryCatalogAsync();
+  return memory.id;
+});
+
+/** Run by `UpdateMemoryIntent` in Swift. */
+TaskManager.defineTask<AppIntentInvocation>('updateMemory', async ({ data: invocation }) => {
+  const text = stringParam(invocation, 'text');
+  if (!text) {
+    throw new Error('The new text of a memory cannot be empty.');
+  }
+  const memory = await setMemoryText(stringParam(invocation, 'id'), text);
+  if (!memory) {
+    throw new Error('That memory no longer exists.');
+  }
+  await syncMemoryCatalogAsync();
+  return memory.id;
+});

@@ -38,7 +38,7 @@ npx expo install expo-app-intents
 npx expo-app-intents init --examples minimal
 ```
 
-`minimal` creates the setup module without demo intents or a shortcut provider. When a template materially helps, choose `counter`, `restaurant`, or `mail` explicitly, then adapt it to the app. `--examples` avoids the interactive picker. Use `--dir existing-directory` when extending an existing setup.
+`minimal` creates the setup module without demo intents or a shortcut provider. When a template materially helps, choose `counter`, `restaurant`, `mail`, or `memories` (Siri tools; iOS 27.3 SDK and expo-task-manager) explicitly, then adapt it to the app. `--examples` avoids the interactive picker. Use `--dir existing-directory` when extending an existing setup.
 
 Merge this configuration into the existing config, preserving its other plugins, experiments, and watched directories:
 

@@ -5,6 +5,7 @@ internal import ExpoAppIntents
 /// waits for the message it returns. The task is defined in `AppIntentBackgroundTasks.ts`.
 struct IncreaseCounterInBackgroundIntent: AppIntent {
   static let title: LocalizedStringResource = "Increase Counter in Background"
+  static let description = IntentDescription("Adds one to the counter in the app without opening it.")
   static let openAppWhenRun: Bool = false
 
   func perform() async throws -> some IntentResult & ProvidesDialog {
@@ -17,3 +18,9 @@ struct IncreaseCounterInBackgroundIntent: AppIntent {
     return .result(dialog: "\(message)")
   }
 }
+
+#if canImport(AppIntents, _version: 301.2) // iOS 27.3 SDK
+/// Lets Siri call the intent as a tool, because it runs without opening the app.
+@available(iOS 27.3, macOS 27.3, *)
+extension IncreaseCounterInBackgroundIntent: ToolIntent {}
+#endif

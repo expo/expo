@@ -19,6 +19,7 @@
 		D7D1CD9FF756FCC49A9B873F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 638290664253FC5AFF306E0F /* PrivacyInfo.xcprivacy */; };
 		F11748342CFB46210044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748332CFB461C0044C1D9 /* AppDelegate.swift */; };
 		F11748362CFB46210044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748352CFB461C0044C1D9 /* SceneDelegate.swift */; };
+		15248AEE4F0A45B29BC29D2A /* Skills.skillsbundle in Resources */ = {isa = PBXBuildFile; fileRef = 5066C1D0BA3745D08C836085 /* Skills.skillsbundle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +46,7 @@
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F11748332CFB461C0044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		F11748352CFB461C0044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		5066C1D0BA3745D08C836085 /* Skills.skillsbundle */ = {isa = PBXFileReference; name = "Skills.skillsbundle"; path = "BareExpo/Skills.skillsbundle"; sourceTree = "<group>"; lastKnownFileType = wrapper.skillsbundle; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -123,6 +125,7 @@
 				5011CACA040B4EC49D327CB1 /* BareExpo-Bridging-Header.h */,
 				6F906615D6F7426F93226251 /* notification.wav */,
 				638290664253FC5AFF306E0F /* PrivacyInfo.xcprivacy */,
+				5066C1D0BA3745D08C836085 /* Skills.skillsbundle */,
 			);
 			name = BareExpo;
 			sourceTree = "<group>";
@@ -323,6 +326,7 @@
 				47A7E3329B8846E5A11CF543 /* icomoon.ttf in Resources */,
 				D7D1CD9FF756FCC49A9B873F /* PrivacyInfo.xcprivacy in Resources */,
 				40D522852D01F86E00C1F086 /* SplashScreen.storyboard in Resources */,
+				15248AEE4F0A45B29BC29D2A /* Skills.skillsbundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
