@@ -327,6 +327,22 @@ describe('--device', () => {
     );
     expect(spawnAsync).not.toHaveBeenCalled();
   });
+
+  it(`refuses a device adb doesn't report as ready`, async () => {
+    jest
+      .mocked(getAttachedDevicesAsync)
+      .mockResolvedValue([{ ...device, state: 'offline', isAuthorized: false, isBooted: false }]);
+
+    await expect(expoCompileAndroid(['--device', 'Pixel_9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          "Pixel_9 (emulator-5554) isn't ready, adb reports it as offline.\nWait until ADB reports the emulator as ready, then try again.",
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
 });
 
 it('reports a failed build', async () => {
