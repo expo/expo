@@ -477,6 +477,11 @@ export type CameraViewProps = ViewProps & {
    * If not specified or if the value doesn't match an available lens, the default camera for the
    * current position (front/back) is used.
    *
+   * On Android, an ultra-wide lens is exposed as a zoom ratio below 1x on the current camera rather than
+   * as a separate device. When the camera supports it, `AVCaptureDeviceTypeBuiltInUltraWideCamera` is
+   * listed as an available lens, and selecting it sets the camera to its minimum zoom ratio, ignoring
+   * the `zoom` prop until it is cleared. No other values are available on Android.
+   *
    * You can read more about device types in the [Apple documentation](https://developer.apple.com/documentation/avfoundation/avcapturedevice/devicetype-swift.struct).
    *
    * @example
@@ -488,6 +493,7 @@ export type CameraViewProps = ViewProps & {
    * }
    * ```
    *
+   * @platform android
    * @platform ios
    */
   selectedLens?: string;
@@ -557,6 +563,7 @@ export type CameraViewProps = ViewProps & {
   /**
    * Callback invoked when the cameras available lenses change.
    * @param event result object that contains a `lenses` property containing an array of available lenses.
+   * @platform android
    * @platform ios
    */
   onAvailableLensesChanged?: (event: AvailableLenses) => void;
