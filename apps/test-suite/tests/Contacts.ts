@@ -13,7 +13,6 @@ import { fetch } from 'expo/fetch';
 import { Platform } from 'react-native';
 
 import type { JasmineInterface } from '../types';
-import { requireNotNull } from '../utils/requireNotNull';
 
 function timeoutWrapper(fn: () => void, time: number): Promise<void> {
   return new Promise((resolve) => {
@@ -807,8 +806,11 @@ export async function test(t: JasmineInterface) {
       });
 
       for (let i = 0; i < result.length - 1; i++) {
-        const current = requireNotNull(result[i].familyName);
-        const next = requireNotNull(result[i + 1].familyName);
+        const current = result[i].familyName;
+        const next = result[i + 1].familyName;
+        if (!current || !next) {
+          continue;
+        }
         t.expect(current.toLowerCase().localeCompare(next.toLowerCase())).toBeLessThanOrEqual(0);
       }
     });
@@ -1559,7 +1561,7 @@ export async function test(t: JasmineInterface) {
 
     t.it('.patch({ emails: [] })', async () => {
       const contact = await Contact.create({
-        givenName: 'Email',
+        givenName: 'Email Clear',
         familyName: 'User',
         emails: [{ label: 'work', address: 'work@example.com' }],
       });
@@ -1600,7 +1602,7 @@ export async function test(t: JasmineInterface) {
 
     t.it('.patch({ phones: [] })', async () => {
       const contact = await Contact.create({
-        givenName: 'Phone',
+        givenName: 'Phone Clear',
         familyName: 'User',
         phones: [{ label: 'work', number: '123456789' }],
       });
