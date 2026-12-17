@@ -129,6 +129,25 @@ class UpdatesBuildDataTests {
   }
 
   @Test
+  func `build data is not written again when build data is consistent but not identical`() throws {
+    // Without `EXUpdatesHasEmbeddedUpdate`, the stored build data is consistent with the config
+    // because that key defaults to true. Writing the build data again would add the key.
+    var storedBuildData = UpdatesBuildData.getBuildDataFromConfig(configChannelTest)
+    storedBuildData.removeValue(forKey: "EXUpdatesHasEmbeddedUpdate")
+    db.databaseQueue.sync {
+      try! db.setStaticBuildData(storedBuildData, withScopeKey: configChannelTest.scopeKey)
+    }
+
+    UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: db, config: configChannelTest, logger: logger)
+
+    db.databaseQueue.sync {
+      let staticBuildData = try! db.staticBuildData(withScopeKey: scopeKey)
+      #expect(NSDictionary(dictionary: staticBuildData!).isEqual(to: storedBuildData) == true)
+      #expect(try! db.allUpdates(withConfig: configChannelTest).count == 1)
+    }
+  }
+
+  @Test
   func `updates are cleared and build data is set when build data is inconsistent with channel`() throws {
     db.databaseQueue.sync {
       #expect(try! db.allUpdates(withConfig: configChannelTest).count == 1)

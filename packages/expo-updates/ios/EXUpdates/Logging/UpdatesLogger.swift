@@ -50,6 +50,9 @@ public final class UpdatesLogger: NSObject {
     updateId: String?,
     assetId: String?
   ) {
+    guard isEnabled(.trace) else {
+      return
+    }
     let entry = logEntryString(
       message: message, code: code, level: .trace,
       duration: nil, updateId: updateId, assetId: assetId
@@ -74,6 +77,9 @@ public final class UpdatesLogger: NSObject {
     updateId: String?,
     assetId: String?
   ) {
+    guard isEnabled(.debug) else {
+      return
+    }
     let entry = logEntryString(
       message: message, code: code, level: .debug,
       duration: nil, updateId: updateId, assetId: assetId
@@ -98,6 +104,9 @@ public final class UpdatesLogger: NSObject {
     updateId: String?,
     assetId: String?
   ) {
+    guard isEnabled(.info) else {
+      return
+    }
     let entry = logEntryString(
       message: message, code: code, level: .info,
       duration: nil, updateId: updateId, assetId: assetId
@@ -114,6 +123,14 @@ public final class UpdatesLogger: NSObject {
 
   func info(message: String) {
     info(message: message, code: .none)
+  }
+
+  /**
+   Whether the logger passes logs of `type` to its handlers. Check it before building a log entry,
+   because building the entry encodes it as JSON.
+   */
+  private func isEnabled(_ type: LogType) -> Bool {
+    return type.rawValue >= logger.minLevel.rawValue
   }
 
   // MARK: - Logging by message key
