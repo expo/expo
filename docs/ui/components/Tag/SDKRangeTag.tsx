@@ -1,8 +1,7 @@
-import { mergeClasses } from '@expo/styleguide';
+import { mergeClasses, TooltipContent, TooltipRoot, TooltipTrigger } from '@expo/styleguide';
 import type { HTMLAttributes } from 'react';
 
 import { FOOTNOTE } from '~/ui/components/Text';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 type SDKRangeTagProps = {
   // Minimum SDK version (e.g., 54 renders "SDK 54+")
@@ -31,8 +30,8 @@ export const SDKRangeTag = ({ min, max, exact, className, ...rest }: SDKRangeTag
   }
 
   return (
-    <Tooltip.Root>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot>
+      <TooltipTrigger asChild>
         <div
           className={mergeClasses(
             'inline-flex min-h-5.25 items-center gap-1 rounded-full border border-default bg-element px-1.75 py-0.5 align-middle select-none',
@@ -52,12 +51,12 @@ export const SDKRangeTag = ({ min, max, exact, className, ...rest }: SDKRangeTag
             {label}
           </span>
         </div>
-      </Tooltip.Trigger>
+      </TooltipTrigger>
       {tooltip && (
-        <Tooltip.Content side="bottom" align="start">
+        <TooltipContent side="bottom" align="start">
           <FOOTNOTE>{tooltip}</FOOTNOTE>
-        </Tooltip.Content>
+        </TooltipContent>
       )}
-    </Tooltip.Root>
+    </TooltipRoot>
   );
 };
