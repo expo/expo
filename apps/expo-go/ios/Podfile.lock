@@ -3956,7 +3956,7 @@ PODS:
     - React-logger (= 0.89.1)
     - React-perflogger (= 0.89.1)
     - SocketRocket
-  - RNCAsyncStorage (2.2.0):
+  - RNCAsyncStorage (2.2.1):
     - boost
     - DoubleConversion
     - fast_float
@@ -5366,7 +5366,7 @@ SPEC CHECKSUMS:
   ReactAppDependencyProvider: ba0e4cd45ffe1042f507906dd1527471e8d01553
   ReactCodegen: 1cd41504f3508c56a511d01a5e66c8726e1336b5
   ReactCommon: 385703ef72f6fcc63bdfccace43c6176bd5d3afc
-  RNCAsyncStorage: 8b9685dbb17ceb097cc492ae399c2505ed5eab4d
+  RNCAsyncStorage: c62afb144c022d73d1459bf2d784ed1b590c2f1f
   RNCMaskedView: a11f20e9d3a9a3c6e8faad2a1cdb355d2d60ca5a
   RNCPicker: d625073d0b98fe6b7c964ad6c4cdb0b5ed6e2c76
   RNDateTimePicker: 388c01e6351ebd2b85fcd531ae015ba77e8793f3

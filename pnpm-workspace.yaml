@@ -24,6 +24,7 @@ minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
   - hermes-compiler@260318099.0.9
+  - '@react-native-async-storage/async-storage@2.2.1'
   - '@expo/*'
   - '@noxcturnal/*'
   - '@react-native/*'
