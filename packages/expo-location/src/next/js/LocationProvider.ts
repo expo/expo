@@ -54,14 +54,14 @@ export class LocationProvider {
 }
 
 /**
- * Selects the provider that serves all later location requests.
+ * Selects the provider that serves all later location requests. Does nothing on iOS.
  *
  * @param provider A provider from `LocationProvider`.
  * @platform android
  */
 export function setLocationProvider(provider: SharedRef<LocationProviderRefType>): void {
-  if (Platform.OS !== 'android') {
-    throw new UnavailabilityError('expo-location', 'setLocationProvider');
+  if (Platform.OS === 'ios') {
+    return;
   }
   NativeLocationModuleNext.setLocationProvider(provider);
 }

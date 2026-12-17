@@ -2,4 +2,4 @@
 'expo-location': patch
 ---
 
-[next][iOS] Throw `UnavailabilityError` from the Android-only functions of `expo-location/next` instead of a `TypeError`: the background session functions, `LocationProvider`, `setLocationProvider`, `getSelectedLocationProviderName` and `LocationUpdatesHandle.status`.
+[next][iOS] Make the Android-only `ensureBackgroundSessionStarted`, `stopBackgroundSession` and `setLocationProvider` do nothing on iOS. The other Android-only functions of `expo-location/next` now throw `UnavailabilityError` instead of a `TypeError`: `getBackgroundSessionStatus`, the `LocationProvider` functions, `getSelectedLocationProviderName` and `LocationUpdatesHandle.status`.
