@@ -9,10 +9,9 @@ import CoreGraphics
 ///     final class LabelView: ExpoNativeView, MeasurableNativeView {
 ///       nonisolated static func measure(_ props: LabelProps, constraints: ViewMeasureConstraints) -> CGSize {
 ///         let font = UIFont.systemFont(ofSize: props.fontSize * constraints.fontSizeMultiplier)
-///         let bounds = NSAttributedString(string: props.text, attributes: [.font: font])
+///         return NSAttributedString(string: props.text, attributes: [.font: font])
 ///           .boundingRect(with: constraints.maximumSize, options: .usesLineFragmentOrigin, context: nil)
-///         let scale = constraints.displayScale
-///         return CGSize(width: ceil(bounds.width * scale) / scale, height: ceil(bounds.height * scale) / scale)
+///           .size
 ///       }
 ///     }
 ///
@@ -24,6 +23,7 @@ public protocol MeasurableNativeView: AnyNativeUIKitView {
   /// thread that lays out the tree: the JavaScript thread, or the main thread for synchronous updates. It can call it
   /// more than once in one layout, and on two threads at the same time. So it must be thread-safe, and it must not
   /// access the views. A size outside of the constraints is clamped to them, and a dimension that isn't finite is 0.
+  /// Yoga rounds the frame of the view out to whole pixels, so the frame is never smaller than the size.
   nonisolated static func measure(_ props: Props, constraints: ViewMeasureConstraints) -> CGSize
 }
 
@@ -34,13 +34,8 @@ extension MeasurableNativeView {
     // The metatype isn't `Sendable`, but the function uses only its nonisolated `measure`.
     nonisolated(unsafe) let viewType = Self.self
 
-    return { decodedPropsPointer, minimumSize, maximumSize, fontSizeMultiplier, displayScale in
-      let constraints = ViewMeasureConstraints(
-        minimumSize: minimumSize,
-        maximumSize: maximumSize,
-        fontSizeMultiplier: fontSizeMultiplier,
-        displayScale: displayScale
-      )
+    return { decodedPropsPointer, maximumSize, fontSizeMultiplier in
+      let constraints = ViewMeasureConstraints(maximumSize: maximumSize, fontSizeMultiplier: fontSizeMultiplier)
       if let decodedProps = decodedViewProps(Props.self, at: decodedPropsPointer) {
         return viewType.measure(decodedProps.props, constraints: constraints)
       }
@@ -52,34 +47,21 @@ extension MeasurableNativeView {
 
 /// The constraints of a measurement of a ``MeasurableNativeView``.
 public struct ViewMeasureConstraints: Sendable, Equatable {
-  /// The smallest size of the content. A dimension that the layout sets exactly has the same minimum and maximum.
-  public let minimumSize: CGSize
-
-  /// The largest size of the content. A dimension without a limit is `.infinity`.
+  /// The largest size of the content. A dimension without a limit is `.infinity`. A dimension that the layout sets
+  /// exactly is that dimension.
   public let maximumSize: CGSize
 
   /// The multiplier of font sizes for the text size that the user chose in the system settings. React Native's text
   /// multiplies its font sizes by it, unless its `allowFontScaling` prop is `false`.
   public let fontSizeMultiplier: CGFloat
 
-  /// The number of pixels in a point of the screen (React Native's `pointScaleFactor`). Yoga rounds the layout to
-  /// whole pixels, so a size that must not get smaller, like the size of text, is rounded up to whole pixels with it.
-  public let displayScale: CGFloat
-
-  public init(
-    minimumSize: CGSize = .zero,
-    maximumSize: CGSize,
-    fontSizeMultiplier: CGFloat = 1,
-    displayScale: CGFloat = 1
-  ) {
-    self.minimumSize = minimumSize
+  public init(maximumSize: CGSize, fontSizeMultiplier: CGFloat = 1) {
     self.maximumSize = maximumSize
     self.fontSizeMultiplier = fontSizeMultiplier
-    self.displayScale = displayScale
   }
 }
 
 /// Measures the content of a view for Yoga: the arguments are the unretained decoded props (or `nil` before the
-/// first decode), the minimum and the maximum size, the font size multiplier and the display scale.
+/// first decode), the maximum size and the font size multiplier.
 /// Framework-internal (leading underscore): the component descriptor of a ``MeasurableNativeView`` calls it.
-public typealias _ViewContentMeasurer = @Sendable (UnsafeRawPointer?, CGSize, CGSize, CGFloat, CGFloat) -> CGSize
+public typealias _ViewContentMeasurer = @Sendable (UnsafeRawPointer?, CGSize, CGFloat) -> CGSize

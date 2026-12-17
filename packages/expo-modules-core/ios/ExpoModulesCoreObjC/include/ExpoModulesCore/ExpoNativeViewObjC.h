@@ -45,17 +45,14 @@
 
 /**
  Measures the content of a view for Yoga: returns the size of the view for its decoded props (an unretained
- `DecodedViewProps`, or `NULL` when no props of the view were decoded yet), from `minimumSize` to `maximumSize`. A
- dimension without a limit has an infinite maximum. `fontSizeMultiplier` is the multiplier of font sizes for the
- accessibility text size, and `displayScale` is the number of pixels in a point. Yoga calls it on the thread that lays
- out the tree, so it must be thread-safe.
+ `DecodedViewProps`, or `NULL` when no props of the view were decoded yet), up to `maximumSize`. A dimension without a
+ limit has an infinite maximum. `fontSizeMultiplier` is the multiplier of font sizes for the accessibility text size.
+ Yoga calls it on the thread that lays out the tree, so it must be thread-safe.
  */
 typedef CGSize (^EXViewMeasureContentBlock)(
   const void *_Nullable decodedProps,
-  CGSize minimumSize,
   CGSize maximumSize,
-  CGFloat fontSizeMultiplier,
-  CGFloat displayScale
+  CGFloat fontSizeMultiplier
 );
 
 // Addition to the interface that is visible in both Swift and Objective-C

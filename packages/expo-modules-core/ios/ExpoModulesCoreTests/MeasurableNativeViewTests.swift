@@ -11,17 +11,15 @@ private struct LabelProps {
   var lineHeight: Double = 20
 }
 
-/// Lays out the text in lines no wider than the maximum width, with 10 points for each character. The height is
-/// rounded up to whole pixels.
+/// Lays out the text in lines no wider than the maximum width, with 10 points for each character.
 @ExpoView<LabelProps>
 private final class MeasuredLabelView: ExpoNativeView, MeasurableNativeView {
   nonisolated static func measure(_ props: LabelProps, constraints: ViewMeasureConstraints) -> CGSize {
     let width = Double(props.text.count) * 10
     let lines = max(1, (width / constraints.maximumSize.width).rounded(.up))
-    let height = lines * props.lineHeight * constraints.fontSizeMultiplier
     return CGSize(
       width: min(width, constraints.maximumSize.width),
-      height: (height * constraints.displayScale).rounded(.up) / constraints.displayScale
+      height: lines * props.lineHeight * constraints.fontSizeMultiplier
     )
   }
 }
@@ -64,7 +62,7 @@ struct MeasurableNativeViewTests {
   }
 
   @Test
-  func `a measurable view gets the font size multiplier and the display scale of the layout`() throws {
+  func `a measurable view gets the font size multiplier, and Yoga rounds its size up to whole pixels`() throws {
     let descriptor = makeMeasuredLabelDescriptor()
     try update(descriptor, "{ text: 'Hello', lineHeight: 18 }")
 
@@ -72,7 +70,7 @@ struct MeasurableNativeViewTests {
     let size = descriptor.layoutSize(
       maximumSize: CGSize(width: 60, height: CGFloat.infinity),
       fontSizeMultiplier: 1.0625,
-      displayScale: 2
+      pointScaleFactor: 2
     )
     #expect(size == CGSize(width: 50, height: 19.5))
   }

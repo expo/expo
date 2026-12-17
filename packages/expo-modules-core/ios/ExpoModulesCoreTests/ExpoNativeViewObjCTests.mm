@@ -234,7 +234,7 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   [ExpoNativeViewObjC registerComponentViewClass:[MeasuredNativeViewObjC class]
                                    componentName:@"MeasuredNativeViewObjC"
                                 makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
-                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat, CGFloat) {
+                                  measureContent:^CGSize(const void *, CGSize, CGFloat) {
                                     return CGSizeMake(10, 10);
                                   }];
   auto contextContainer = std::make_shared<react::ContextContainer>();
@@ -298,7 +298,7 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   [ExpoNativeViewObjC registerComponentViewClass:[SizedNativeViewObjC class]
                                    componentName:@"SizedNativeViewObjC"
                                 makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
-                                  measureContent:^CGSize(const void *, CGSize, CGSize, CGFloat, CGFloat) {
+                                  measureContent:^CGSize(const void *, CGSize, CGFloat) {
                                     return *measuredSize;
                                   }];
   auto contextContainer = std::make_shared<react::ContextContainer>();

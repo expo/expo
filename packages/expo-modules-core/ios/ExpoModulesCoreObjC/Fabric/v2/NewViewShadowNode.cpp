@@ -50,7 +50,8 @@ void NewViewShadowNode::completeClone(
 ) {
   ConcreteViewShadowNode::completeClone(sourceShadowNode, fragment);
 
-  if (fragment.props && getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode)) {
+  // Every clone of every view runs this, so it reads `traits_`: `getTraits()` isn't inline.
+  if (fragment.props && traits_.check(react::ShadowNodeTraits::Trait::MeasurableYogaNode)) {
     const auto &sourceProps = static_cast<const NewViewProps &>(*sourceShadowNode.getProps());
     if (getConcreteProps().decodedProps != sourceProps.decodedProps) {
       dirtyLayout();

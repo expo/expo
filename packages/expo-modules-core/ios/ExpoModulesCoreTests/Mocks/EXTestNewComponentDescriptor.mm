@@ -102,12 +102,12 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
 
 - (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
 {
-  return [self layoutSizeWithMaximumSize:maximumSize fontSizeMultiplier:1 displayScale:1];
+  return [self layoutSizeWithMaximumSize:maximumSize fontSizeMultiplier:1 pointScaleFactor:1];
 }
 
 - (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
                  fontSizeMultiplier:(CGFloat)fontSizeMultiplier
-                       displayScale:(CGFloat)displayScale
+                   pointScaleFactor:(CGFloat)pointScaleFactor
 {
   react::PropsParserContext context{-1, *_contextContainer};
   auto props = _props ?: _descriptor->cloneProps(context, nullptr, react::RawProps());
@@ -115,7 +115,7 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
   auto node = _descriptor->createShadowNode({.props = props}, family);
   auto &layoutableNode = static_cast<react::LayoutableShadowNode &>(*node);
   layoutableNode.layoutTree(
-    react::LayoutContext{.pointScaleFactor = displayScale, .fontSizeMultiplier = fontSizeMultiplier},
+    react::LayoutContext{.pointScaleFactor = pointScaleFactor, .fontSizeMultiplier = fontSizeMultiplier},
     react::LayoutConstraints{.maximumSize = {.width = maximumSize.width, .height = maximumSize.height}}
   );
   auto size = layoutableNode.getLayoutMetrics().frame.size;
