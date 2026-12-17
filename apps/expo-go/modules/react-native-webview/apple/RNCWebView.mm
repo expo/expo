@@ -89,6 +89,10 @@ static inline std::string nullSafeStringWithLength(id value) {
         _props = defaultProps;
 
         _view = [[RNCWebViewImpl alloc] init];
+        RNCWebViewScopeProvider scopeProvider = [RNCWebViewImpl scopeProvider];
+        if (scopeProvider) {
+            _view.scopeConfig = scopeProvider();
+        }
 
         _view.onShouldStartLoadWithRequest = [self](NSDictionary* dictionary) {
             if (_eventEmitter) {

@@ -12,6 +12,8 @@ import EXManifests
 final class VersionManager: EXVersionManagerObjC {
   var appContext: AppContext?
   var legacyModuleRegistry: EXModuleRegistry?
+  private var webViewScope: WebViewScope?
+  private var webViewSurfacePresenterObserver: WebViewSurfacePresenterObserver?
 
   let params: [AnyHashable: Any]
 
@@ -62,13 +64,52 @@ final class VersionManager: EXVersionManagerObjC {
 
     registerExpoModules(appContext)
 
+    let webViewDataStoreIdentifier = params["webViewDataStoreIdentifier"] as? UUID
+      ?? ExperienceStorageScope.webViewDataStoreIdentifier(forScopeKey: manifest.scopeKey())
+    let scope = WebViewScope(
+      websiteDataStoreIdentifier: webViewDataStoreIdentifier,
+      appContext: appContext
+    )
+    self.webViewScope = scope
+    DispatchQueue.main.async {
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+    }
+
     return appContext
+  }
+
+  @objc
+  override func observeWebViewMounting(_ hostWrapper: ExpoHostWrapper) {
+    DispatchQueue.main.async { [weak self, weak hostWrapper] in
+      guard let self, let hostWrapper, let scope = self.webViewScope else {
+        return
+      }
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+      self.webViewSurfacePresenterObserver = WebViewScopeRegistry.observe(hostWrapper: hostWrapper, scope: scope)
+    }
   }
 
   /**
    Invalidates the app context when the bridge is about to be rebuilt.
    */
   override func invalidate() {
+    let observer = webViewSurfacePresenterObserver
+    let scope = webViewScope
+    webViewSurfacePresenterObserver = nil
+    webViewScope = nil
+    if observer != nil || scope != nil {
+      let cleanup = {
+        MainActor.assumeIsolated {
+          observer?.invalidate()
+          WebViewScopeRegistry.clearLastRegisteredScope(ifMatching: scope)
+        }
+      }
+      if Thread.isMainThread {
+        cleanup()
+      } else {
+        DispatchQueue.main.async(execute: cleanup)
+      }
+    }
     appContext = nil
     super.invalidate()
   }

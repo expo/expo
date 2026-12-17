@@ -677,7 +677,17 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
 
     @ReactProp(name = "thirdPartyCookiesEnabled")
     override fun setThirdPartyCookiesEnabled(view: RNCWebViewWrapper, value: Boolean) {
-        CookieManager.getInstance().setAcceptThirdPartyCookies(view.webView, value)
+        view.webView.thirdPartyCookiesEnabled = value
+        if (view.webView.isInitialPropsApplied) {
+            view.webView.cookieManager.setAcceptThirdPartyCookies(view.webView, value)
+        }
+    }
+
+    private fun applyThirdPartyCookiesEnabled(webView: RNCWebView) {
+        if (webView.isInitialPropsApplied) return
+        webView.thirdPartyCookiesEnabled?.let { enabled ->
+            webView.cookieManager.setAcceptThirdPartyCookies(webView, enabled)
+        }
     }
 
     @ReactProp(name = "webviewDebuggingEnabled")
@@ -857,8 +867,10 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
         super.onAfterUpdateTransaction(view)
         val webView = view.webView
         // The profile has to be bound before the WebView loads a page or runs JavaScript, so it
-        // comes first. Incognito comes next so that it clears the bound profile's cookies.
+        // comes first. Third-party cookies and incognito come next so that they target the
+        // bound profile's CookieManager rather than the default one.
         bindProfile(webView)
+        applyThirdPartyCookiesEnabled(webView)
         applyIncognito(webView)
         // Done here rather than in the prop setters: Fabric sets props in no particular
         // order, and this needs the final value of javaScriptEnabled. It also has to come

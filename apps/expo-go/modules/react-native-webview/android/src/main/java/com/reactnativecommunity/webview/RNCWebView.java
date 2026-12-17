@@ -89,6 +89,16 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
     private boolean initialPropsApplied = false;
     // Value of the incognito prop, applied by RNCWebViewManager on mount once the profile is bound.
     private boolean incognito = false;
+    // Value of the thirdPartyCookiesEnabled prop, applied on mount after the profile is bound.
+    private @Nullable Boolean thirdPartyCookiesEnabled = null;
+
+    public @Nullable Boolean getThirdPartyCookiesEnabled() {
+        return thirdPartyCookiesEnabled;
+    }
+
+    public void setThirdPartyCookiesEnabled(@Nullable Boolean value) {
+        thirdPartyCookiesEnabled = value;
+    }
 
     public boolean isIncognito() {
         return incognito;

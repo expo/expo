@@ -28,6 +28,17 @@ typedef enum RNCWebViewPermissionGrantType : NSUInteger {
 
 NS_ASSUME_NONNULL_BEGIN
 
+@interface RNCWebViewScopeConfig : NSObject
+
+@property (nonatomic, copy, nullable) NSUUID *websiteDataStoreIdentifier;
+@property (nonatomic, assign) BOOL disallowSharedCookies;
+@property (nonatomic, copy, nullable) BOOL (^canAccessFileURL)(NSURL *url);
+@property (nonatomic, copy, nullable) BOOL (^canAllowReadAccessToURL)(NSURL *url);
+
+@end
+
+typedef RNCWebViewScopeConfig * _Nullable (^RNCWebViewScopeProvider)(void);
+
 @protocol RNCWebViewDelegate <NSObject>
 
 - (BOOL)webView:(RNCWebViewImpl *)webView
@@ -133,6 +144,10 @@ shouldStartLoadForRequest:(NSMutableDictionary<NSString *, id> *)request
 #if !TARGET_OS_OSX
 - (void)setContentInsetAdjustmentBehavior:(UIScrollViewContentInsetAdjustmentBehavior)behavior;
 #endif  // !TARGET_OS_OSX
+
++ (void)setScopeProvider:(nullable RNCWebViewScopeProvider)scopeProvider;
++ (nullable RNCWebViewScopeProvider)scopeProvider;
+@property (nonatomic, strong, nullable) RNCWebViewScopeConfig *scopeConfig;
 
 + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential;
 + (void)setCustomCertificatesForHost:(nullable NSDictionary *)certificates;

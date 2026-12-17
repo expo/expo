@@ -22,6 +22,10 @@ static NSString *const HistoryShimName = @"ReactNativeHistoryShim";
 static NSString *const MessageHandlerName = @"ReactNativeWebView";
 static NSURLCredential* clientAuthenticationCredential;
 static NSDictionary* customCertificatesForHost;
+static RNCWebViewScopeProvider sScopeProvider;
+
+@implementation RNCWebViewScopeConfig
+@end
 
 NSString *const CUSTOM_SELECTOR = @"_CUSTOM_SELECTOR_";
 
@@ -449,6 +453,12 @@ RCTAutoInsetsProtocol>
   }
   if (_incognito) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+  } else if (_scopeConfig.websiteDataStoreIdentifier != nil) {
+    if (@available(iOS 17.0, *)) {
+      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:_scopeConfig.websiteDataStoreIdentifier];
+    } else if (_cacheEnabled) {
+      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+    }
   } else if (_cacheEnabled) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
   }
@@ -803,12 +813,57 @@ RCTAutoInsetsProtocol>
 }
 
 
+- (BOOL)isSharedCookiesEffective
+{
+  return _sharedCookiesEnabled && !(_scopeConfig && _scopeConfig.disallowSharedCookies);
+}
+
+- (BOOL)isFileURLAllowed:(NSURL *)url
+{
+  if (!url || !url.isFileURL) {
+    return YES;
+  }
+  if (_scopeConfig && _scopeConfig.canAccessFileURL) {
+    return _scopeConfig.canAccessFileURL(url);
+  }
+  return YES;
+}
+
+- (BOOL)isReadAccessURLAllowed:(NSURL *)url
+{
+  if (!url || !url.isFileURL) {
+    return YES;
+  }
+  if (_scopeConfig && _scopeConfig.canAllowReadAccessToURL) {
+    return _scopeConfig.canAllowReadAccessToURL(url);
+  }
+  return YES;
+}
+
+- (void)reportBlockedFileURLError:(NSURL *)url
+{
+  RCTLogWarn(@"Blocked WebView access to file URL outside the project's storage scope: %@", url.path);
+  if (_onLoadingError) {
+    NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+    [event addEntriesFromDictionary:@{
+      @"domain": NSURLErrorDomain,
+      @"code": @(NSURLErrorNoPermissionsToReadFile),
+      @"description": @"Access to file URL outside the project's storage scope is denied.",
+    }];
+    _onLoadingError(event);
+  }
+}
+
 - (void)visitSource
 {
   // Check for a static html source first
   NSString *html = [RCTConvert NSString:_source[@"html"]];
   if (html) {
     NSURL *baseURL = [RCTConvert NSURL:_source[@"baseUrl"]];
+    if (baseURL && baseURL.isFileURL && ![self isReadAccessURLAllowed:baseURL]) {
+      RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", baseURL.path);
+      baseURL = nil;
+    }
     if (!baseURL) {
       baseURL = [NSURL URLWithString:@"about:blank"];
     }
@@ -830,7 +885,9 @@ RCTAutoInsetsProtocol>
 
   [self syncCookiesToWebView:^{
     // Add observer to sync cookies from webview to sharedHTTPCookieStorage
-    [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
+    if ([self isSharedCookiesEffective]) {
+      [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
+    }
 
     // Because of the way React works, as pages redirect, we actually end up
     // passing the redirect urls back here, so we ignore them if trying to load
@@ -844,11 +901,19 @@ RCTAutoInsetsProtocol>
       [webView loadHTMLString:@"" baseURL:nil];
       return;
     }
+    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
+      [self reportBlockedFileURLError:request.URL];
+      return;
+    }
     if (request.URL.host) {
       [webView loadRequest:request];
     }
     else {
       NSURL* readAccessUrl = allowingReadAccessToURL ? [RCTConvert NSURL:allowingReadAccessToURL] : request.URL;
+      if (readAccessUrl.isFileURL && ![self isReadAccessURLAllowed:readAccessUrl]) {
+        RCTLogWarn(@"Blocked WebView allowingReadAccessToURL outside the project's storage scope: %@", readAccessUrl.path);
+        readAccessUrl = request.URL;
+      }
       [webView loadFileURL:request.URL allowingReadAccessToURL:readAccessUrl];
     }
   }];
@@ -1111,6 +1176,18 @@ RCTAutoInsetsProtocol>
   return [[NSMutableDictionary alloc] initWithDictionary: event];
 }
 
++ (void)setScopeProvider:(nullable RNCWebViewScopeProvider)scopeProvider {
+  @synchronized(self) {
+    sScopeProvider = [scopeProvider copy];
+  }
+}
+
++ (nullable RNCWebViewScopeProvider)scopeProvider {
+  @synchronized(self) {
+    return sScopeProvider;
+  }
+}
+
 + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential {
   clientAuthenticationCredential = credential;
 }
@@ -1313,6 +1390,11 @@ RCTAutoInsetsProtocol>
 
     WKNavigationType navigationType = navigationAction.navigationType;
     NSURLRequest *request = navigationAction.request;
+    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
+      RCTLogWarn(@"Blocked WebView navigation to file URL outside the project's storage scope: %@", request.URL.path);
+      decisionHandler(WKNavigationActionPolicyCancel);
+      return;
+    }
     BOOL isTopFrame = [request.URL isEqual:request.mainDocumentURL];
     BOOL hasTargetFrame = navigationAction.targetFrame != nil;
 
@@ -1544,7 +1626,7 @@ didFinishNavigation:(WKNavigation *)navigation
 
 - (void)cookiesDidChangeInCookieStore:(WKHTTPCookieStore *)cookieStore
 {
-  if(_sharedCookiesEnabled) {
+  if([self isSharedCookiesEffective]) {
     // Write all cookies from WKWebView back to sharedHTTPCookieStorage
     [cookieStore getAllCookies:^(NSArray* cookies) {
       for (NSHTTPCookie *cookie in cookies) {
@@ -1579,6 +1661,10 @@ didFinishNavigation:(WKNavigation *)navigation
   NSURLRequest *request = [self requestForSource:self.source];
 
   if (request.URL && !_webView.URL.absoluteString.length) {
+    if (request.URL.isFileURL && ![self isFileURLAllowed:request.URL]) {
+      [self reportBlockedFileURLError:request.URL];
+      return;
+    }
     [_webView loadRequest:request];
   } else {
     [_webView reload];
@@ -1782,6 +1868,12 @@ didFinishNavigation:(WKNavigation *)navigation
 }
 
 - (void)syncCookiesToWebView:(void (^)(void))completion {
+  if (![self isSharedCookiesEffective]) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
   NSArray<NSHTTPCookie *> *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies];
   [self writeCookiesToWebView:cookies completion:completion];
 }
@@ -1820,7 +1912,7 @@ didFinishNavigation:(WKNavigation *)navigation
   WKUserScript *userScript = [[WKUserScript alloc] initWithSource:html5HistoryAPIShimSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES];
   [wkWebViewConfig.userContentController addUserScript:userScript];
 
-  if(_sharedCookiesEnabled) {
+  if([self isSharedCookiesEffective]) {
     // More info to sending cookies with WKWebView
     // https://stackoverflow.com/questions/26573137/can-i-set-the-cookies-to-be-used-by-a-wkwebview/26577303#26577303
     // Initialize websiteDataStore before setting cookies.

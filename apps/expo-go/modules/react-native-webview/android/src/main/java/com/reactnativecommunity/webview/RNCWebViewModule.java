@@ -150,7 +150,7 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
 
     protected static final ShouldOverrideUrlLoadingLock shouldOverrideUrlLoadingLock = new ShouldOverrideUrlLoadingLock();
 
-    private enum MimeType {
+    protected enum MimeType {
         DEFAULT("*/*"),
         IMAGE("image"),
         VIDEO("video");
@@ -459,6 +459,10 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
         return FileProvider.getUriForFile(mContext, packageName + ".fileprovider", capturedFile);
     }
 
+    protected @Nullable File getCaptureStorageDir() {
+        return mContext.getExternalFilesDir(null);
+    }
+
     public File getCapturedFile(MimeType mimeType) throws IOException {
         String prefix = "";
         String suffix = "";
@@ -477,7 +481,7 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
                 break;
         }
 
-        File storageDir = mContext.getExternalFilesDir(null);
+        File storageDir = getCaptureStorageDir();
 
         return File.createTempFile(prefix, suffix, storageDir);
     }

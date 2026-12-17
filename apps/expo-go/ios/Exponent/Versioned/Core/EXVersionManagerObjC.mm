@@ -126,6 +126,9 @@ RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(vo
   self.networkInterceptor = nil;
 }
 
+- (void)observeWebViewMounting:(EXHostWrapper *)hostWrapper {
+}
+
 - (RCTDevSettings *) devSettings:(id)host {
   return (RCTDevSettings *)[self _moduleInstanceForHost:host named:@"DevSettings"];
 }
