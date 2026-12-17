@@ -4,7 +4,8 @@ import Foundation
 extension Data {
   init?(hexEncoded: String) {
     let hex = hexEncoded.replacingOccurrences(of: "0x", with: "")
-    guard hex.count.isMultiple(of: 2) else {
+    // `UInt8(_:radix:)` accepts a leading sign, so check the characters before parsing the pairs.
+    guard hex.count.isMultiple(of: 2), hex.allSatisfy({ $0.isASCII && $0.isHexDigit }) else {
       return nil
     }
 
@@ -13,7 +14,6 @@ extension Data {
       .map { String(chars[$0]) + String(chars[$0 + 1]) }
       .compactMap { UInt8($0, radix: 16) }
 
-    guard hex.count / bytes.count == 2 else { return nil }
     self.init(bytes)
   }
 
