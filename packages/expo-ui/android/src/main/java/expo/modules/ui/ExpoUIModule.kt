@@ -60,24 +60,18 @@ import expo.modules.ui.menu.ExposedDropdownMenuProps
 import expo.modules.ui.menu.SelectableDropdownMenuItemContent
 import expo.modules.ui.menu.SelectableDropdownMenuItemProps
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 
 class ExpoUIModule : Module() {
-  var okHttpClient: OkHttpClient? = null
-    private set
-  var imageLoader: ImageLoader? = null
-    private set
+  private val imageLoaderDelegate = lazy {
+    val context = requireNotNull(appContext.reactContext) {
+      "ExpoUIModule requires an active React context"
+    }
+    ImageLoader(context, appContext.okHttpClient)
+  }
+  val imageLoader: ImageLoader by imageLoaderDelegate
 
   override fun definition() = ModuleDefinition {
     Name("ExpoUI")
-
-    OnCreate {
-      val context = requireNotNull(appContext.reactContext) {
-        "ExpoUIModule requires an active React context"
-      }
-      okHttpClient = appContext.createOkHttpClientBuilder().build()
-      imageLoader = ImageLoader(context, requireNotNull(okHttpClient))
-    }
 
     OnDestroy {
       // `RNHostView` publishes its content origin into a process-global registry keyed by view tag.
@@ -87,12 +81,9 @@ class ExpoUIModule : Module() {
       // React Native destroys modules on a background thread, but `ZeroContentOrigins` is UI-thread only.
       Handler(Looper.getMainLooper()).post { ZeroContentOrigins.clear() }
 
-      imageLoader?.close()
-      imageLoader = null
-      okHttpClient?.dispatcher?.executorService?.shutdown()
-      okHttpClient?.connectionPool?.evictAll()
-      okHttpClient?.cache?.close()
-      okHttpClient = null
+      if (imageLoaderDelegate.isInitialized()) {
+        imageLoader.close()
+      }
     }
 
     // MARK: - Observable State
