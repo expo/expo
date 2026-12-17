@@ -16,10 +16,25 @@ const localScript = `${projectRoot}/node_modules/react-native/scripts/setup-appl
 const configCommandJson =
   '["node","--no-warnings","--eval","require(\'expo/bin/autolinking\')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]';
 const quotedConfigCommand = `'["node","--no-warnings","--eval","require('\\''expo/bin/autolinking'\\'')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]'`;
-const addArgs = ['add', '--deintegrate', '--yes', '--config-command', configCommandJson];
-const updateArgs = ['update', '--yes', '--config-command', configCommandJson];
+const addArgs = [
+  'add',
+  '--deintegrate',
+  '--product-name',
+  'App',
+  '--yes',
+  '--config-command',
+  configCommandJson,
+];
+const updateArgs = [
+  'update',
+  '--product-name',
+  'App',
+  '--yes',
+  '--config-command',
+  configCommandJson,
+];
 const printedNodeScript = 'node node_modules/react-native/scripts/setup-apple-spm.js';
-const printedAddCommand = `${printedNodeScript} add --deintegrate --yes --config-command ${quotedConfigCommand}`;
+const printedAddCommand = `${printedNodeScript} add --deintegrate --product-name App --yes --config-command ${quotedConfigCommand}`;
 const marker = `${projectRoot}/ios/App.xcodeproj/.spm-injected.json`;
 
 const pbxprojPath = `${projectRoot}/ios/App.xcodeproj/project.pbxproj`;
@@ -429,7 +444,7 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(
       /Could not sync the Swift Package Manager packages for iOS/
     );
-    await expect(result).rejects.toThrow(`${printedNodeScript} update --yes`);
+    await expect(result).rejects.toThrow(`${printedNodeScript} update --product-name App --yes`);
     await expect(result).rejects.not.toThrow(/set up/);
   });
 
@@ -510,7 +525,9 @@ describe(setupSwiftPMAsync, () => {
     await setupSwiftPMAsync(projectRoot, { install: true });
 
     expect(spawnAsync).not.toHaveBeenCalled();
-    expect(loggedOutput()).toContain(`${printedNodeScript} add --deintegrate --yes`);
+    expect(loggedOutput()).toContain(
+      `${printedNodeScript} add --deintegrate --product-name App --yes`
+    );
     expect(loggedOutput()).toMatch(/macOS/);
   });
 

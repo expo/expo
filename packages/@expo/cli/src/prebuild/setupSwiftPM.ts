@@ -159,8 +159,14 @@ export async function setupSwiftPMAsync(
         done: 'Set up Swift Package Manager for iOS',
         skipped: 'Skipped setting up Swift Package Manager for iOS',
       };
+  const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
+  // Prebuild names the Xcode project after the app target. setup-apple-spm.js fails without
+  // `--product-name` when the project has another application target, such as an App Clip.
+  const appTargetName = path.basename(path.dirname(pbxprojPath), '.xcodeproj');
   const args = [
     ...(isSync ? ['update'] : ['add', '--deintegrate']),
+    '--product-name',
+    appTargetName,
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,
@@ -172,7 +178,7 @@ export async function setupSwiftPMAsync(
       : 'node_modules/react-native/scripts/setup-apple-spm.js',
     ...args,
   ]);
-  const hasFrameworkTargetsToWire = mentionsInheritAppWiring(getSwiftPMPbxprojPath(projectRoot));
+  const hasFrameworkTargetsToWire = mentionsInheritAppWiring(pbxprojPath);
 
   const isMacOS = process.platform === 'darwin';
   // With `--no-install`, the packages may not be installed yet, so a missing react-native is not an error.
