@@ -28,6 +28,7 @@ on:
     paths: *trigger_paths
   schedule:
     - cron: 0 14 * * *
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -176,6 +177,7 @@ jobs:
 
   jest-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
     # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
@@ -313,6 +315,7 @@ jobs:
 
   playwright-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
     # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
