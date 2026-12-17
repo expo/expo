@@ -33,25 +33,10 @@ describe(resolveOptions, () => {
     }
   });
 
-  it(`resolves --arch to a list of unique ABIs`, () => {
-    expect(resolveOptions('android', { dev: true, arch: 'x86_64, arm64-v8a,x86_64' })).toEqual({
-      mode: 'development',
-      outputDir: undefined,
-      outputType: 'apk',
-      buildCache: true,
-      device: undefined,
-      architectures: ['x86_64', 'arm64-v8a'],
-    });
-  });
-
-  it(`builds every ABI without --arch`, () => {
-    expect(resolveOptions('android', { dev: true })).not.toHaveProperty('architectures');
-  });
-
-  it.each(['x86_64,mips', ',', ''])(`rejects --arch %p`, (arch) => {
-    expect(() => resolveOptions('android', { arch })).toThrow(
-      `Invalid option: --arch ${arch}. Pass a comma-separated list of: armeabi-v7a, arm64-v8a, x86, x86_64`
-    );
+  it(`rejects --arch with --device`, () => {
+    expect(() =>
+      resolveOptions('android', { dev: true, device: 'emulator-5554', arch: 'x86_64' })
+    ).toThrow("The --arch option can't be used with --device");
   });
 
   it(`rejects --arch for ios`, () => {

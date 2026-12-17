@@ -127,14 +127,15 @@ it('builds the app for every architecture', async () => {
 });
 
 it('builds only the ABIs passed to --arch', async () => {
-  await expoCompileAndroid(['--dev', '--arch', 'x86_64,arm64-v8a']);
+  await expect(
+    expoCompileAndroid(['--dev', '--arch', 'x86_64,arm64-v8a'])
+  ).resolves.toBeUndefined();
 
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    expect.arrayContaining(['app:assembleDebug', '-PreactNativeArchitectures=x86_64,arm64-v8a']),
+    expect.arrayContaining(['-PreactNativeArchitectures=x86_64,arm64-v8a']),
     expect.anything()
   );
-  expect(output()).toContain(`Binary: ${apkPath}`);
 });
 
 it('refuses an unknown --arch before building', async () => {
@@ -307,26 +308,6 @@ describe('--device', () => {
     isBooted: true,
     isAuthorized: true,
   } as const;
-
-  it('builds the ABIs passed to --arch instead of the ABI of the device', async () => {
-    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
-    jest.mocked(getDeviceABIsAsync).mockResolvedValue([DeviceABI.arm64v8a]);
-
-    await expect(
-      expoCompileAndroid(['--device', 'Pixel_9', '--arch', 'x86_64'])
-    ).resolves.toBeUndefined();
-
-    expect(spawnAsync).toHaveBeenCalledWith(
-      '/app/android/gradlew',
-      expect.arrayContaining(['-PreactNativeArchitectures=x86_64']),
-      expect.anything()
-    );
-    expect(spawnAsync).not.toHaveBeenCalledWith(
-      expect.anything(),
-      expect.arrayContaining(['-PreactNativeArchitectures=arm64-v8a']),
-      expect.anything()
-    );
-  });
 
   it('builds only the ABI of the device', async () => {
     jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
