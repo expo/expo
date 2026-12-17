@@ -64,6 +64,21 @@ final class TaskRunnerTests: XCTestCase {
     XCTAssertTrue(notDefinedMessage.contains("TaskManager.defineTask('log-water'"), notDefinedMessage)
   }
 
+  func testHandsNativeCallersTheMessageJavaScriptThrew() throws {
+    let threw = expectOutcome(of: "log-water")
+    let notDefined = expectOutcome(of: "log-water")
+
+    try answer(event: 0, with: ["error": ["code": "ERR_TASK_EXECUTION_FAILED", "message": "Disk is full."]])
+    try answer(event: 1, with: ["error": ["code": "ERR_TASK_NOT_DEFINED", "message": "Not defined."]])
+
+    wait(for: [threw.expectation, notDefined.expectation], timeout: 2)
+    let threwError = try XCTUnwrap(threw.error) as NSError
+    XCTAssertEqual(threwError.userInfo[EXTaskRunnerJavaScriptMessageKey] as? String, "Disk is full.")
+    XCTAssertTrue(threwError.localizedDescription.contains("threw an error in JavaScript"), threwError.localizedDescription)
+    let notDefinedError = try XCTUnwrap(notDefined.error) as NSError
+    XCTAssertNil(notDefinedError.userInfo[EXTaskRunnerJavaScriptMessageKey])
+  }
+
   func testRejectsANameRegisteredWithAnotherConsumer() throws {
     service.registerTask(withName: "sync", appId: appId, appUrl: nil, consumerClass: OtherConsumer.self, options: nil)
     let registered = service.getOrRegisterTask(

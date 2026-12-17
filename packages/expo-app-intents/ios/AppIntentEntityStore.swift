@@ -151,6 +151,43 @@ public actor AppIntentEntityStore {
     return try entities(ofKind: kind).filter { identifierSet.contains($0.id) }
   }
 
+  /// Returns the entity of the given kind with the given id, throwing an error that Siri can show when
+  /// the catalog does not have it.
+  public func entity(ofKind kind: String, id: String) throws -> AppIntentEntityRecord {
+    guard let entity = try entities(ofKind: kind).first(where: { $0.id == id }) else {
+      throw AppIntentEntityResolutionException(
+        """
+        expo-app-intents could not find the '\(kind)' entity with the id '\(id)', because the catalog \
+        of that kind has no entity with this id. Add the entity with setEntityCatalogAsync('\(kind)', ...) \
+        before the intent runs, or return the id of an entity in the catalog.
+        """
+      )
+    }
+    return entity
+  }
+
+  /// Returns the entity of the given kind that a background task result names: the entity's id as a
+  /// string, or an object with a string `id` field. Lets a tool that returns an entity turn the value of
+  /// `AppIntentDispatcher.runBackgroundTask(name:params:timeout:)` into the record of that entity.
+  public func entity(ofKind kind: String, from value: AppIntentValue) throws -> AppIntentEntityRecord {
+    switch value {
+    case .string(let id):
+      return try entity(ofKind: kind, id: id)
+    case .object(let fields):
+      if case .string(let id)? = fields["id"] {
+        return try entity(ofKind: kind, id: id)
+      }
+    default:
+      break
+    }
+    throw AppIntentEntityResolutionException(
+      """
+      expo-app-intents could not find the '\(kind)' entity that the background task returned, because \
+      the result is not an entity id. Return the id as a string, or an object with a string 'id' field.
+      """
+    )
+  }
+
   /// Replaces the catalog for the given kind and reports whether anything changed, so callers can
   /// skip work that only makes sense for a new catalog. Throws rather than leaving the previous
   /// catalog in place without saying so.
@@ -254,5 +291,27 @@ internal final class AppIntentEntityDuplicateIdException: GenericException<Strin
 internal final class AppIntentEntityCatalogEncodingException: GenericException<String>, @unchecked Sendable {
   override var reason: String {
     return param
+  }
+}
+
+/// Intents rethrow it from `perform()`, where Siri and Shortcuts show `localizedStringResource`. A missing
+/// entity is an app bug the person cannot fix, so Siri says a short line and `localizedDescription` keeps
+/// the developer text. Apps translate the line under the key `expo-app-intents.entity-not-available`.
+internal final class AppIntentEntityResolutionException: GenericException<String>, LocalizedError,
+  CustomLocalizedStringResourceConvertible, @unchecked Sendable
+{
+  override var reason: String {
+    return param
+  }
+
+  var errorDescription: String? {
+    return param
+  }
+
+  var localizedStringResource: LocalizedStringResource {
+    return LocalizedStringResource(
+      "expo-app-intents.entity-not-available",
+      defaultValue: "That item is not available."
+    )
   }
 }
