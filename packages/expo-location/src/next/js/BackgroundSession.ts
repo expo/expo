@@ -1,3 +1,5 @@
+import { Platform, UnavailabilityError } from 'expo';
+
 import { NativeBackgroundSession } from '../native';
 import type { BackgroundSessionOptions, BackgroundSessionStatus } from '../types';
 
@@ -30,6 +32,9 @@ import type { BackgroundSessionOptions, BackgroundSessionStatus } from '../types
 export async function ensureBackgroundSessionStarted(
   options?: BackgroundSessionOptions
 ): Promise<void> {
+  if (Platform.OS !== 'android') {
+    throw new UnavailabilityError('expo-location', 'ensureBackgroundSessionStarted');
+  }
   await NativeBackgroundSession.ensureStarted(options);
 }
 
@@ -41,6 +46,9 @@ export async function ensureBackgroundSessionStarted(
  * @platform android
  */
 export async function stopBackgroundSession(): Promise<void> {
+  if (Platform.OS !== 'android') {
+    throw new UnavailabilityError('expo-location', 'stopBackgroundSession');
+  }
   await NativeBackgroundSession.stop();
 }
 
@@ -52,5 +60,8 @@ export async function stopBackgroundSession(): Promise<void> {
  * @platform android
  */
 export function getBackgroundSessionStatus(): BackgroundSessionStatus {
+  if (Platform.OS !== 'android') {
+    throw new UnavailabilityError('expo-location', 'getBackgroundSessionStatus');
+  }
   return NativeBackgroundSession.status();
 }
