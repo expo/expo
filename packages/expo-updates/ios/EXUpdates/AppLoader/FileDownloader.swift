@@ -1227,6 +1227,12 @@ public final class FileDownloader {
         return
       }
 
+      // The task can fail after the response headers arrive. The body is then incomplete.
+      if let error {
+        errorBlock(UpdatesError.fileDownloaderUnknownError(cause: error))
+        return
+      }
+
       successBlock(data, response)
     }
 

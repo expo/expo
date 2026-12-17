@@ -14,6 +14,8 @@ private final class TestURLProtocol: URLProtocol {
   static var lastRequest: URLRequest?
   static var requests: [URLRequest] = []
   static var requestHandler: ((URLRequest) throws -> (HTTPURLResponse, Data?))?
+  // When set, the load fails with this error after the response and its data are delivered.
+  static var errorAfterResponse: Error?
 
   override class func canInit(with request: URLRequest) -> Bool {
     return true
@@ -37,6 +39,10 @@ private final class TestURLProtocol: URLProtocol {
       if let data {
         client?.urlProtocol(self, didLoad: data)
       }
+      if let error = TestURLProtocol.errorAfterResponse {
+        client?.urlProtocol(self, didFailWithError: error)
+        return
+      }
       client?.urlProtocolDidFinishLoading(self)
     } catch {
       client?.urlProtocol(self, didFailWithError: error)
@@ -51,6 +57,7 @@ private final class TestURLProtocol: URLProtocol {
     lastRequest = nil
     requests = []
     requestHandler = nil
+    errorAfterResponse = nil
   }
 }
 
@@ -590,6 +597,89 @@ class FileDownloaderTests {
     #expect(error != nil)
     let errors = try await errorLogEntries(newerThan: since)
     #expect(errors.isEmpty, "Expected no error entries, got: \(errors)")
+  }
+
+  // MARK: - connection lost after the response headers
+
+  private func makeDownloaderForConnectionLostAfterHeaders(updateUrl: String) throws -> (FileDownloader, UpdatesConfig) {
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: updateUrl,
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0.0",
+      UpdatesConfig.EXUpdatesConfigScopeKeyKey: "test-scope"
+    ])
+
+    let sessionConfiguration = URLSessionConfiguration.ephemeral
+    sessionConfiguration.protocolClasses = [TestURLProtocol.self]
+
+    TestURLProtocol.requestHandler = { request in
+      let url = try #require(request.url)
+      let response = try #require(HTTPURLResponse(
+        url: url,
+        statusCode: 200,
+        httpVersion: nil,
+        headerFields: ["expo-protocol-version": "1", "Content-Type": "application/json", "Content-Length": "2000"]
+      ))
+      return (response, Data("{\"id\":".utf8))
+    }
+    TestURLProtocol.errorAfterResponse = URLError(.networkConnectionLost)
+
+    let downloader = FileDownloader(
+      config: config,
+      urlSessionConfiguration: sessionConfiguration,
+      logger: logger,
+      updatesDirectory: updatesDirectory,
+      database: db
+    )
+
+    return (downloader, config)
+  }
+
+  @Test
+  func `fails a remote update download when the connection is lost after the response headers`() async throws {
+    TestURLProtocol.reset()
+
+    let (downloader, config) = try makeDownloaderForConnectionLostAfterHeaders(
+      updateUrl: "https://u.expo.dev/77777777-7777-7777-7777-777777777777"
+    )
+
+    guard let error = await remoteUpdateError(downloader: downloader, config: config) else {
+      Issue.record("Expected the remote update download to fail")
+      return
+    }
+
+    #expect((error.cause as? URLError)?.code == .networkConnectionLost, "Expected the connection error, got: \(error)")
+  }
+
+  @Test
+  func `fails an asset download with the connection error when the connection is lost after the response headers`() async throws {
+    TestURLProtocol.reset()
+
+    let (downloader, _) = try makeDownloaderForConnectionLostAfterHeaders(
+      updateUrl: "https://u.expo.dev/88888888-8888-8888-8888-888888888888"
+    )
+    let assetUrl = try #require(URL(string: "https://example.com/asset.png"))
+    let asset = UpdateAsset(key: "asset-key", type: "png")
+    asset.url = assetUrl
+
+    let error: UpdatesError? = await withCheckedContinuation { continuation in
+      downloader.downloadAsset(
+        asset: asset,
+        fromURL: assetUrl,
+        verifyingHash: nil,
+        toPath: updatesDirectory.appendingPathComponent("asset.png").path,
+        extraHeaders: [:],
+        progressBlock: nil,
+        successBlock: { _, _, _ in
+          continuation.resume(returning: nil)
+        },
+        errorBlock: { error in
+          continuation.resume(returning: error)
+        }
+      )
+    }
+
+    let assetError = try #require(error, "Expected the asset download to fail")
+    #expect((assetError.cause as? URLError)?.code == .networkConnectionLost, "Expected the connection error, got: \(assetError)")
   }
 
   /// The log handler writes asynchronously, so wait before reading.
