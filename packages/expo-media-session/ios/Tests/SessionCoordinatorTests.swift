@@ -128,6 +128,19 @@ struct SessionCoordinatorTests {
   }
 
   @Test
+  func testEndingAUseWhileAHoldIsLiveKeepsTheSessionActive() {
+    let hold = manager.hold(client: "owner")
+    manager.beginUse(client: "a").end()
+
+    scheduler.advance(milliseconds: 2000)
+    #expect(deactivations == 0)
+
+    hold.release()
+    scheduler.advance(milliseconds: 1000)
+    #expect(deactivations == 1)
+  }
+
+  @Test
   func testRecordOnlyUseReleasesAndRestoresThePolicyCategory() throws {
     try manager.setPolicy(AudioPolicyUpdate(playsInSilentMode: false, interruptionMode: .mixWithOthers))
     manager.beginUse(client: "a", requirements: SessionRequirements(capabilities: .record)).end()

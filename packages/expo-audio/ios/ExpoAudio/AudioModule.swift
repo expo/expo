@@ -7,6 +7,9 @@ public final class AudioModule: Module {
   var session: any MediaSessionManaging = MediaSessionManager.shared
   private var observerRegistration: (any ObserverRegistration)?
   private let audioEnabled = Mutex(true)
+  // Held while another module, such as expo-video, plays through the shared session without being a media
+  // session client, so ending this module's uses doesn't deactivate the session under it.
+  private let sessionOwnerHold = Mutex<(any SessionHold)?>(nil)
   private let mode = Mutex<AudioMode?>(nil)
 
   var lastConfiguredMode: AudioMode? {
@@ -35,6 +38,7 @@ public final class AudioModule: Module {
 
   public override func willDestroy() {
     observerRegistration?.remove()
+    releaseSessionOwnerHold()
     registry.allPlayables.forEach { $0.endSessionUse() }
     registry.allPlayers.values.forEach { $0.releaseHold() }
     #if os(iOS)
@@ -80,6 +84,20 @@ public final class AudioModule: Module {
     }
     registry.allPlayables.forEach { $0.pause() }
     registry.allPlayers.values.forEach { $0.releaseHold() }
+  }
+
+  @JS
+  func setAudioSessionOwner(_ owned: Bool) {
+    guard !owned else {
+      sessionOwnerHold.withLock { hold in
+        if hold == nil {
+          hold = session.hold(client: "expo-audio:session-owner")
+        }
+      }
+      return
+    }
+    releaseSessionOwnerHold()
+    registry.allPlayers.values.forEach { $0.releaseKeptSession() }
   }
 
   @JS
@@ -178,8 +196,8 @@ public final class AudioModule: Module {
         }
       }
 
-      Function("pause") { player in
-        player.pause()
+      Function("pause") { (player: AudioPlayer, deactivateSession: Bool?) in
+        player.pause(deactivatingSession: deactivateSession ?? true)
       }
 
       Function("remove") { player in
@@ -271,6 +289,13 @@ public final class AudioModule: Module {
       playlist.sessionUse.sync {
         playlist.handleMediaServicesReset()
       }
+    }
+  }
+
+  private func releaseSessionOwnerHold() {
+    sessionOwnerHold.withLock { hold in
+      hold?.release()
+      hold = nil
     }
   }
 

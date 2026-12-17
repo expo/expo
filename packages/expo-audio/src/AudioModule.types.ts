@@ -24,6 +24,7 @@ import type { AudioStream } from './AudioStream.types';
  */
 export declare class NativeAudioModule extends NativeModule {
   setIsAudioActiveAsync(active: boolean): Promise<void>;
+  setAudioSessionOwner?(owned: boolean): void;
   setAudioModeAsync(category: Partial<AudioMode>): Promise<void>;
   requestRecordingPermissionsAsync(): Promise<PermissionResponse>;
   requestNotificationPermissionsAsync(): Promise<PermissionResponse>;
@@ -182,8 +183,14 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
 
   /**
    * Pauses the player.
+   *
+   * @param deactivateSession On iOS, whether this pause may release the audio session. Pass `false`
+   * when another module, such as `expo-video`, is about to play, so the pause doesn't interrupt it.
+   * The session then stays active until this player plays or pauses again, is released, or
+   * [`setAudioSessionOwner(false)`](#setaudiosessionownerowned) is called. Ignored on other platforms
+   * and when the player was created with `keepAudioSessionActive`. Defaults to `true`.
    */
-  pause(): void;
+  pause(deactivateSession?: boolean): void;
 
   /**
    * Replaces the current audio source with a new one.
