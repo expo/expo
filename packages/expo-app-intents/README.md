@@ -45,6 +45,22 @@ export function AppIntentHandler() {
 }
 ```
 
+## Checking the App Intents metadata
+
+After you build the app, run Apple's Siri metadata analyzer on it:
+
+```sh
+npx expo-app-intents analyze
+```
+
+The command finds the newest iOS build of the app in `ios/build` and in Xcode's DerivedData folder. It prints the analyzer's findings. The analyzer ships with Xcode 27.3 and later. Select that Xcode with `sudo xcode-select -s <path to Xcode.app>`, or set `DEVELOPER_DIR` for one run.
+
+- `--app <path>` analyzes this `.app`, `Metadata.appintents` folder, or `extract.actionsdata` file.
+- `--language <code>` analyzes the metadata for one language, such as `de`.
+- `--format <format>` sets the output format: `text`, `json`, `diagnostics`, or `preview`.
+
+The analyzer exits with code 0 when the analysis completes, even when it reports findings. It exits with code 1 only when the analysis fails.
+
 ## Running a background task as the intent handler
 
 When the answer to an intent comes from JavaScript, run a JavaScript task from `perform()` and wait for its result. This requires [`expo-task-manager`](https://docs.expo.dev/versions/latest/sdk/task-manager) (`npx expo install expo-task-manager`), so it is available on iOS and tvOS. Define the task in the global scope of a module that your app imports at startup, because no component is mounted when the intent launches the app in the background:
