@@ -51,19 +51,17 @@ function expoInlineEnvVars(api) {
                 path.replaceWith(t.valueToNode(process.env[key]));
             }
             else {
-                path.replaceWith(t.memberExpression(addEnvImport(), t.identifier(key)));
+                const env = addNamedImportOnce(state.file.path, 'env', 'expo/virtual/env');
+                path.replaceWith(t.memberExpression(env, t.identifier(key)));
             }
         }
     }
-    let addEnvImport;
+    let addNamedImportOnce;
     const publicEnvVars = new Set();
     return {
         name: 'expo-inline-or-reference-env-vars',
-        pre(file) {
-            const addNamedImportOnce = (0, common_1.createAddNamedImportOnce)(t);
-            addEnvImport = () => {
-                return addNamedImportOnce(file.path, 'env', 'expo/virtual/env');
-            };
+        pre() {
+            addNamedImportOnce = (0, common_1.createAddNamedImportOnce)(t);
         },
         visitor: {
             OptionalMemberExpression: memberExpressionVisitor,
