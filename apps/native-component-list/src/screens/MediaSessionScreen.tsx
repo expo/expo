@@ -27,6 +27,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import HeadingText from '../components/HeadingText';
 import TitledSwitch from '../components/TitledSwitch';
+import { createWavHeader } from '../utilities/createWavHeader';
 
 const interruptionModes: InterruptionMode[] = [
   'mixWithOthers',
@@ -52,22 +53,7 @@ async function silentToneUri(): Promise<string> {
   const sampleRate = 8000;
   const dataSize = sampleRate * 2;
   const bytes = new Uint8Array(44 + dataSize);
-  const view = new DataView(bytes.buffer);
-  const ascii = (offset: number, text: string) =>
-    [...text].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
-  ascii(0, 'RIFF');
-  view.setUint32(4, 36 + dataSize, true);
-  ascii(8, 'WAVE');
-  ascii(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  ascii(36, 'data');
-  view.setUint32(40, dataSize, true);
+  bytes.set(createWavHeader({ size: dataSize, sampleRate, channels: 1, encoding: 'int16' }));
   if (Platform.OS === 'web') {
     return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
   }
