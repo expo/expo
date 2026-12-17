@@ -152,6 +152,19 @@ describe('Siri skills bundle', () => {
     expect(readProject().writeSync()).not.toContain('Skills.skillsbundle');
   });
 
+  it('finds the app folder when AppDelegate is directly in ios/', async () => {
+    fs.rmSync(path.join(projectRoot, 'ios/HelloWorld/AppDelegate.swift'));
+    writeFile('ios/AppDelegate.swift', '');
+    writeSkill('find-notes');
+
+    await prebuild();
+
+    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+    const references = skillsBundleReferences(readProject());
+    expect(references).toHaveLength(1);
+    expect(references[0]!.path).toBe('"HelloWorld/Skills.skillsbundle"');
+  });
+
   it('ignores a broken symlink in the skills directory', async () => {
     writeSkill('find-notes');
     fs.symlinkSync(

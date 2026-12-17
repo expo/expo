@@ -192,8 +192,14 @@ function setSkillsBundle(
   {
     projectRoot,
     platformProjectRoot,
+    projectName,
     skillsDirectory,
-  }: { projectRoot: string; platformProjectRoot: string; skillsDirectory: string }
+  }: {
+    projectRoot: string;
+    platformProjectRoot: string;
+    projectName: string;
+    skillsDirectory: string;
+  }
 ): XcodeProject {
   const skillDirectories = findSkillFolders(skillsDirectory).map((folder) =>
     path.join(skillsDirectory, folder)
@@ -202,7 +208,6 @@ function setSkillsBundle(
     validateSkill(projectRoot, skillDirectory);
   }
 
-  const projectName = IOSConfig.XcodeUtils.getProjectName(projectRoot);
   const bundlePath = path.join(platformProjectRoot, projectName, SKILLS_BUNDLE);
   fs.rmSync(bundlePath, { recursive: true, force: true });
   if (!skillDirectories.length) {
@@ -231,10 +236,11 @@ export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
     return config;
   }
   return withXcodeProject(config, (config) => {
-    const { projectRoot, platformProjectRoot } = config.modRequest;
+    const { projectRoot, platformProjectRoot, projectName } = config.modRequest;
     config.modResults = setSkillsBundle(config.modResults, {
       projectRoot,
       platformProjectRoot,
+      projectName: projectName!,
       skillsDirectory,
     });
     return config;
