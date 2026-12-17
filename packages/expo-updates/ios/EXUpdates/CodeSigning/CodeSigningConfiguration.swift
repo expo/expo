@@ -65,6 +65,17 @@ public final class CodeSigningConfiguration: NSObject {
     return acceptSignatureHeader
   }
 
+  /**
+   * Whether an update is accepted only with a valid ML-DSA-87 signature.
+   *
+   * That is the case when the metadata names ML-DSA-87 and the signing certificate is the embedded
+   * one. A certificate chain served with the manifest is verified with RSA whatever the metadata
+   * says, and a configuration that allows unsigned manifests accepts updates without a signature.
+   */
+  internal var requiresMLDSA87Signature: Bool {
+    return algorithmFromMetadata == .ML_DSA_87 && !includeManifestResponseCertificateChain && !allowUnsignedManifests
+  }
+
   internal func validateSignature(
     logger: UpdatesLogger,
     signature: String?,
