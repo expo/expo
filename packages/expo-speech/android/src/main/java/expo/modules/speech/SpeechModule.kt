@@ -47,6 +47,23 @@ class SpeechModule : Module() {
     }
 
     AsyncFunction("getVoices") { promise: Promise ->
+      getVoices(promise)
+    }
+
+    AsyncFunction<Unit>("stop") {
+      textToSpeech.stop()
+    }
+
+    AsyncFunction("speak") { id: String, text: String, options: SpeechOptions ->
+      if (text.length > TextToSpeech.getMaxSpeechInputLength()) {
+        throw SpeechInputIsToLongException()
+      }
+      speak(id, text, options)
+    }
+  }
+
+  internal fun getVoices(promise: Promise) {
+    synchronized(this) {
       when (ttsState) {
         TtsState.READY -> promise.resolve(getVoices())
         TtsState.FAILED -> promise.resolve(emptyList<VoiceRecord>())
@@ -58,33 +75,35 @@ class SpeechModule : Module() {
         }
       }
     }
+  }
 
-    AsyncFunction<Unit>("stop") {
-      textToSpeech.stop()
-    }
-
-    AsyncFunction("speak") { id: String, text: String, options: SpeechOptions ->
-      if (text.length > TextToSpeech.getMaxSpeechInputLength()) {
-        throw SpeechInputIsToLongException()
-      }
-
+  internal fun speak(id: String, text: String, options: SpeechOptions) {
+    val staleTts = synchronized(this) {
       when (ttsState) {
-        TtsState.READY -> if (speakOut(id, text, options) == TextToSpeech.ERROR) {
+        TtsState.READY -> {
+          if (speakOut(id, text, options) != TextToSpeech.ERROR) {
+            return
+          }
           // The engine died and TextToSpeech never reconnects, so retry with a new instance
-          resetTextToSpeech()
+          val oldTts = detachTextToSpeech()
           delayedUtterances.add(Utterance(id, text, options))
           textToSpeech
+          oldTts
         }
-        TtsState.FAILED -> sendEvent(speakingErrorEvent, idToMap(id))
+        TtsState.FAILED -> {
+          sendEvent(speakingErrorEvent, idToMap(id))
+          null
+        }
         TtsState.PENDING -> {
           delayedUtterances.add(Utterance(id, text, options))
 
           // init TTS, speaking will be available only after onInit
           textToSpeech
+          null
         }
       }
-      Unit
     }
+    staleTts?.shutdown()
   }
 
   private fun getVoices(): List<VoiceRecord> {
@@ -159,13 +178,14 @@ class SpeechModule : Module() {
     get() = synchronized(this) { _textToSpeech ?: createTextToSpeech() }
 
   private fun resetTextToSpeech() {
-    val oldTtsInstance = synchronized(this) {
-      ttsState = TtsState.PENDING
-      ttsGeneration++
-      _textToSpeech.also { _textToSpeech = null }
-    }
-    // Called outside the lock to avoid a deadlock with the init callback
-    oldTtsInstance?.shutdown()
+    detachTextToSpeech()?.shutdown()
+  }
+
+  // Shut the returned instance down outside the lock: onInit holds that instance's lock while it waits for ours
+  private fun detachTextToSpeech(): TextToSpeech? = synchronized(this) {
+    ttsState = TtsState.PENDING
+    ttsGeneration++
+    _textToSpeech.also { _textToSpeech = null }
   }
 
   private fun createTextToSpeech(): TextToSpeech {
