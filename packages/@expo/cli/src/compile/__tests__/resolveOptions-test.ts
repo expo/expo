@@ -32,6 +32,33 @@ describe(resolveOptions, () => {
       delete process.env.RCT_METRO_PORT;
     }
   });
+
+  it(`resolves --arch to a list of unique ABIs`, () => {
+    expect(resolveOptions('android', { dev: true, arch: 'x86_64, arm64-v8a,x86_64' })).toEqual({
+      mode: 'development',
+      outputDir: undefined,
+      outputType: 'apk',
+      buildCache: true,
+      device: undefined,
+      architectures: ['x86_64', 'arm64-v8a'],
+    });
+  });
+
+  it(`builds every ABI without --arch`, () => {
+    expect(resolveOptions('android', { dev: true })).not.toHaveProperty('architectures');
+  });
+
+  it.each(['x86_64,mips', ',', ''])(`rejects --arch %p`, (arch) => {
+    expect(() => resolveOptions('android', { arch })).toThrow(
+      `Invalid option: --arch ${arch}. Pass a comma-separated list of: armeabi-v7a, arm64-v8a, x86, x86_64`
+    );
+  });
+
+  it(`rejects --arch for ios`, () => {
+    expect(() => resolveOptions('ios', { dev: true, arch: 'arm64-v8a' })).toThrow(
+      '--arch is only supported for Android. Use `npx expo compile:android --arch` instead.'
+    );
+  });
 });
 
 describe(resolveOutputDir, () => {

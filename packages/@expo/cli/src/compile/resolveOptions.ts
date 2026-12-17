@@ -11,6 +11,9 @@ export type Platform = 'ios' | 'android';
 
 export type OutputType = 'app' | 'ipa' | 'apk' | 'aab';
 
+/** The ABIs React Native builds for, as accepted by `reactNativeArchitectures`. */
+const ANDROID_ARCHITECTURES = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'];
+
 const platforms: Record<Platform, { installable: OutputType; store: OutputType }> = {
   ios: { installable: 'app', store: 'ipa' },
   android: { installable: 'apk', store: 'aab' },
@@ -20,6 +23,7 @@ export type Options = {
   dev?: boolean;
   prod?: boolean;
   device?: string;
+  arch?: string;
   'output-dir'?: string;
   'output-type'?: string;
   'no-build-cache'?: boolean;
@@ -33,6 +37,8 @@ export type ResolvedOptions = {
   buildCache: boolean;
   device?: string;
   port?: number;
+  /** Android ABIs to build for, from `--arch`. */
+  architectures?: string[];
 };
 
 export function resolveOptions(platform: Platform, options: Options): ResolvedOptions {
@@ -56,6 +62,8 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
       `Building an ${outputType} is not supported yet. Pass --output-type ${installable} to build an ${installable}.`
     );
   }
+  const architectures =
+    options.arch != null ? resolveArchitectures(platform, options.arch) : undefined;
   return {
     mode,
     outputDir: options['output-dir'],
@@ -63,6 +71,7 @@ export function resolveOptions(platform: Platform, options: Options): ResolvedOp
     buildCache: !options['no-build-cache'],
     device: options.device,
     port: resolvePort(mode, options.port),
+    ...(architectures ? { architectures } : {}),
   };
 }
 
@@ -110,6 +119,31 @@ export function resolveOutputDir(projectRoot: string, outputDir?: string): strin
     );
   }
   return realOutputDir;
+}
+
+function resolveArchitectures(platform: Platform, arch: string): string[] {
+  if (platform !== 'android') {
+    throw new CommandError(
+      'BAD_ARGS',
+      '--arch is only supported for Android. Use `npx expo compile:android --arch` instead.'
+    );
+  }
+  const architectures = [
+    ...new Set(
+      arch
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ),
+  ];
+  const invalid = architectures.filter((value) => !ANDROID_ARCHITECTURES.includes(value));
+  if (!architectures.length || invalid.length) {
+    throw new CommandError(
+      'BAD_ARGS',
+      `Invalid option: --arch ${arch}. Pass a comma-separated list of: ${ANDROID_ARCHITECTURES.join(', ')}`
+    );
+  }
+  return architectures;
 }
 
 function resolveOutputType({

@@ -29,9 +29,11 @@ export async function resolveOptionsAsync(
     );
   }
 
-  const architecture = options.device
+  const deviceArchitecture = options.device
     ? await resolveDeviceArchitectureAsync(options.device)
     : undefined;
+  // `--arch` takes precedence over the ABI of the `--device` target.
+  const architecture = options.architectures?.join(',') ?? deviceArchitecture;
 
   return {
     ...options,

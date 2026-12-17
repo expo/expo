@@ -126,6 +126,29 @@ it('builds the app for every architecture', async () => {
   });
 });
 
+it('builds only the ABIs passed to --arch', async () => {
+  await expoCompileAndroid(['--dev', '--arch', 'x86_64,arm64-v8a']);
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['app:assembleDebug', '-PreactNativeArchitectures=x86_64,arm64-v8a']),
+    expect.anything()
+  );
+  expect(output()).toContain(`Binary: ${apkPath}`);
+});
+
+it('refuses an unknown --arch before building', async () => {
+  await expect(expoCompileAndroid(['--dev', '--arch', 'mips'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Invalid option: --arch mips. Pass a comma-separated list of: armeabi-v7a, arm64-v8a, x86, x86_64',
+    })
+  );
+  expect(spawnAsync).not.toHaveBeenCalled();
+});
+
 it(`turns off Gradle's build cache with --no-build-cache`, async () => {
   await expoCompileAndroid(['--dev', '--no-build-cache']);
 
@@ -284,6 +307,26 @@ describe('--device', () => {
     isBooted: true,
     isAuthorized: true,
   } as const;
+
+  it('builds the ABIs passed to --arch instead of the ABI of the device', async () => {
+    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
+    jest.mocked(getDeviceABIsAsync).mockResolvedValue([DeviceABI.arm64v8a]);
+
+    await expect(
+      expoCompileAndroid(['--device', 'Pixel_9', '--arch', 'x86_64'])
+    ).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      '/app/android/gradlew',
+      expect.arrayContaining(['-PreactNativeArchitectures=x86_64']),
+      expect.anything()
+    );
+    expect(spawnAsync).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.arrayContaining(['-PreactNativeArchitectures=arm64-v8a']),
+      expect.anything()
+    );
+  });
 
   it('builds only the ABI of the device', async () => {
     jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
