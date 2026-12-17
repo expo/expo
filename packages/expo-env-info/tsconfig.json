@@ -1,8 +1,6 @@
 {
-  "extends": "@expo/internal-scripts/tsconfig.node",
+  "extends": "@expo/internal-scripts/tsconfig.ncc",
   "compilerOptions": {
-    "allowJs": false,
-    "checkJs": false,
     "noEmit": true,
     "rootDir": "src",
     "types": ["node", "jest"]

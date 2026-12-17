@@ -16,7 +16,7 @@ The package provides:
 
 - `expo-build` for compiling JavaScript and TypeScript with SWC.
 - `expo-module` for shared tasks such as configuration, dependency checking, formatting, cleaning, and publishing.
-- TypeScript configurations: `@expo/internal-scripts/tsconfig.base`, `tsconfig.node`, and `tsconfig.plugin`.
+- TypeScript configurations: `@expo/internal-scripts/tsconfig.base`, `tsconfig.node`, `tsconfig.ncc`, and `tsconfig.plugin`.
 - The shared lint configuration at `@expo/internal-scripts/oxlint.config.base`.
 - [Linting guardrails](./oxlint-rules/README.md) for code patterns that have repeatedly led you or other agents down the wrong path.
 - Jest presets and helpers for internal module, Node, and config plugin tests.
@@ -28,6 +28,8 @@ Use the default `esm` target for modules bundled by Metro. Use `mjs` for ES modu
 Keep relative imports extensionless in shared TypeScript sources. Metro may fail to resolve `./helper.js` when only `helper.ts` exists. The [`mjs` target](./bin/expo-build) rewrites `./helper` to `./helper.mjs` so Node.js can load it directly.
 
 ## Tests and source resolution
+
+Packages built with `ncc` extend `@expo/internal-scripts/tsconfig.ncc`. This preset disables JavaScript compilation because `ncc` can include JavaScript dependencies in the TypeScript project on Windows. Write tests and mocks in TypeScript to keep them in the typecheck.
 
 For module tests, use `@expo/internal-scripts` as the Jest preset. For Node or config plugin tests, use `@expo/internal-scripts/jest-preset-cli` or `@expo/internal-scripts/jest-preset-plugin`. Packages with multiple test targets can use `@expo/internal-scripts/createCompositeJestPreset`.
 
