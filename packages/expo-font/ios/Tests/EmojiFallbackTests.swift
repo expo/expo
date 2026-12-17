@@ -29,6 +29,16 @@ struct EmojiFallbackTests {
   }
 
   @Test
+  func `emoji fall back to the emoji font of the system font`() throws {
+    let font = try #require(UIFont(name: "Courier", size: 15))
+    let emojiFont = fallbackFontName(.systemFont(ofSize: 15), for: "😀")
+    // Menlo comes before the emoji font in the default fallback list of Courier and has ☕ and ♥.
+    for string in ["😀", "☕", "⚡", "♥️", "1️⃣", "🇬🇧", "👩‍⚕️", "👍🏽"] {
+      #expect(fallbackFontName(font, for: string) == emojiFont)
+    }
+  }
+
+  @Test
   func `a font made from its descriptor keeps the emoji fallback`() throws {
     let font = try #require(UIFont(name: "Courier", size: 15))
     // React Native adds font features and variations to the descriptor of the font.
@@ -45,7 +55,8 @@ struct EmojiFallbackTests {
   func `the fallback for other characters does not change`() throws {
     let font = try #require(UIFont(name: "Courier", size: 15))
     let unchanged = CTFontCreateWithName("Courier" as CFString, 15, nil)
-    for string in ["漢", "ש", "ก"] {
+    // The emoji font also has these symbols, but they must keep their text glyphs.
+    for string in ["漢", "ש", "ก", "↔", "♥", "▶", "♠", "☺", "☀", "✔", "⚠"] {
       #expect(fallbackFontName(font, for: string) == fallbackFontName(unchanged, for: string))
     }
   }
