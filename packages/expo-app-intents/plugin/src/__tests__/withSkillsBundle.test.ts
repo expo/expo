@@ -35,17 +35,17 @@ function writeSkill(name: string, frontMatter = `name: ${name}\ndescription: Doe
   writeFile(`app-intents/skills/${name}/SKILL.md`, `---\n${frontMatter}\n---\n\n# ${name}\n`);
 }
 
-function appConfig() {
+function appConfig(name = 'HelloWorld') {
   return {
-    name: 'HelloWorld',
+    name,
     slug: 'hello-world',
     experiments: { inlineModules: { watchedDirectories: ['app-intents'] } },
     _internal: { projectRoot },
   };
 }
 
-async function prebuild() {
-  const config = withAppIntents(appConfig());
+async function prebuild(name?: string) {
+  const config = withAppIntents(appConfig(name));
   await compileModsAsync(config, { projectRoot, platforms: ['ios'] });
 }
 
@@ -157,7 +157,7 @@ describe('Siri skills bundle', () => {
     writeFile('ios/AppDelegate.swift', '');
     writeSkill('find-notes');
 
-    await prebuild();
+    await prebuild('Hello World App');
 
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
     const references = skillsBundleReferences(readProject());

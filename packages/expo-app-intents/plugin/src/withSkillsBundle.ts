@@ -236,11 +236,11 @@ export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
     return config;
   }
   return withXcodeProject(config, (config) => {
-    const { projectRoot, platformProjectRoot, projectName } = config.modRequest;
+    const { projectRoot, platformProjectRoot } = config.modRequest;
     config.modResults = setSkillsBundle(config.modResults, {
       projectRoot,
       platformProjectRoot,
-      projectName: projectName!,
+      projectName: path.basename(IOSConfig.Paths.getXcodeProjectPath(projectRoot), '.xcodeproj'),
       skillsDirectory,
     });
     return config;

@@ -127,7 +127,11 @@ async function publishMemoriesAsync() {
 }
 
 TaskManager.defineTask<AppIntentInvocation>('addMemory', async ({ data: { params } }) => {
-  const memory = await addMemoryAsync(String(params.title), String(params.text));
+  const title = String(params.title ?? '').trim();
+  if (!title) {
+    throw new Error('A memory needs a title.');
+  }
+  const memory = await addMemoryAsync(title, String(params.text ?? ''));
   await publishMemoriesAsync();
   return memory.id;
 });
