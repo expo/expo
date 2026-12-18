@@ -11,3 +11,5 @@ On iOS, tvOS and macOS, ML-DSA-87 needs version 26 or later. On earlier versions
 An app whose code signing configuration cannot be used also starts with updates disabled, and logs the reason. That is the case on Android when `alg` is `ml-dsa-87` and Bouncy Castle is missing, and on both platforms when `ml-dsa-87` is combined with `codeSigningAllowUnsignedManifests` or `codeSigningIncludeManifestResponseCertificateChain`, which are only for RSA development certificates. On iOS, an invalid code signing configuration, such as an unknown `alg`, previously raised an exception at launch.
 
 An app configured with `ml-dsa-87` rejects an update whose `expo-signature` header does not have `alg="ml-dsa-87"`, and an ML-DSA-87 certificate that has a critical extension other than key usage, extended key usage and basic constraints.
+
+With any code signing algorithm, an app rejects a signed directive that has a field other than `type`, `parameters` and `extra`. The signature covers the body of a response part and not its name, so a signed update manifest that also had directive fields could be served as a directive.

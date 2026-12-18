@@ -69,6 +69,15 @@ object CertificateFixtures {
 
   const val testDirectiveNoUpdateAvailableIncorrectProjectId = "{\"type\":\"noUpdateAvailable\",\"extra\":{\"signingInfo\":{\"projectId\":\"485dc9ca-a25d-4f60-93be-36dc312266d8\",\"scopeKey\":\"@test/app\"}}}"
   const val testDirectiveNoUpdateAvailableValidChainLeafSignatureIncorrectProjectId = "sig=\"a0k2BPevnRlBWK7w1vODW2s5iK7kt11THgawNWn4gTnwkRr/M3g4tIRsReyiRPF7+Ka5hkt9eq7LRfNuyVwaxXoJT8PrZtrrYCFfZ6ShozDH43rnE39bjkz0ORAfkUrpAoe0feZi28Vod4XCJ5LVElENULXrAxm03vYjDljMWEnW81ODm4Wp5K/9XyUYGwzKfsIMpA1pJ7J5t56I8zNFskyzH8UASlkLYHJtnu9Irpt2DppePCYdKke/dDWyokg4vl5G+k4mysbQ4osoIJNXzD8brwMXSc3dxTc5ZkTX2mGUmsjOa0lcNwCb0zbBbp4tUIJEf29zMxt2MOhfdE0DJQ==\""
+
+  // The signatures of the next two bodies are made with the key of test.pem:
+  // `openssl dgst -sha256 -sign privatekeys/test-privateKey.pem | base64`.
+  const val testDirectiveRollBackToEmbedded = "{\"type\":\"rollBackToEmbedded\",\"parameters\":{\"commitTime\":\"2021-11-23T00:57:14.437Z\"},\"extra\":{\"signingInfo\":{\"projectId\":\"285dc9ca-a25d-4f60-93be-36dc312266d7\",\"scopeKey\":\"@test/app\"}}}"
+  const val testDirectiveRollBackToEmbeddedSignature = "sig=\"OU1uggdxQeI3S3XSa+HsYA9MIQG8QtXJMNZFyEBVcI5r0K9/LRzPERmuKI4IDveP6UsJnzDQPxlAD9aAY/UBJ14k6CEl+OSu3B4sUZ0GWVm9UHGV+3MNZ/HdnH/eZgiHHszSN8lLO41lPC8LSmsY6hQsAnTnvNp9miEEzWOJPLE8sKN9ntWRSZJqpN1LSGC9hgZOV9cXRhOLxYF9x1lsQYlz5MmiamFaYmS6L7HRy9+rdx4F5iLlQQGPeLsblXuEvNGqV2o/ZkatetM3AO+kTq2yJ0JGpXHXRfU5uO5GxPdrZtJlKHSYNRlCafmmlExSaF3JuCQ3cehGKvwFfPiwNA==\""
+
+  // An update manifest that also has the `type` and `parameters` fields of a directive.
+  const val testExpoUpdatesManifestBodyWithDirectiveFields = "{\"id\":\"0754dad0-d200-d634-113c-ef1f26106028\",\"createdAt\":\"2021-11-23T00:57:14.437Z\",\"runtimeVersion\":\"1\",\"launchAsset\":{\"hash\":\"cb65fafb5ed456fc3ed8a726cf4087d37b875184eba96f33f6d99104e6e2266d\",\"key\":\"489ea2f19fa850b65653ab445637a181\",\"contentType\":\"application/javascript\",\"url\":\"https://example.com/bundle.js\"},\"assets\":[],\"metadata\":{},\"extra\":{},\"type\":\"rollBackToEmbedded\",\"parameters\":{\"commitTime\":\"2021-11-23T00:57:14.437Z\"}}"
+  const val testExpoUpdatesManifestBodyWithDirectiveFieldsSignature = "sig=\"Po5V9nEg80zxiOM3irCoJFP6xpz2wR6eZBMHIVcWsgXMAR6NOienhVj/begpqCxjSsXc8HaAClZX/NCeF1OroeLQFNtsTv1sVvzuC7C74NlFIw6mX90Rxs9hAVDlRg7rTS6Q+47AONCWabzSOzU7DuZ6a8WOHyMcCS6jrYxrOnKrLHyP+KDe5oK3TTwr9mcxJaRD6Iv3sB5jwKVV+wvg4O+o3z+hiVCNOLk2q6fsZDSv7iOUOjGZaW7QECVuf9MYkFeRIg8P8yFqP44yE5kgSrzcSBm9B242D9DxFFFRuTdyIXz8+GdJ7AUkZXgMeAw0e8suj6YK3uDu63VTOwQ31w==\""
 }
 
 object TestUtils {
