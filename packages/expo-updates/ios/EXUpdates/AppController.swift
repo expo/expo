@@ -266,12 +266,22 @@ public class AppController: NSObject {
           .configDisabledInvalidConfiguration,
           values: ["reason": updatesConfigurationValidationResult.logReason, "cause": "Ensure a runtime version is supplied."]
         )
+      case let .InvalidCodeSigningConfiguration(cause):
+        logger.warn(
+          .configDisabledInvalidConfiguration,
+          values: ["reason": updatesConfigurationValidationResult.logReason, "cause": cause]
+        )
       }
       return nil
     }()
     // swiftlint:enable closure_body_length
 
     if let config = config {
+      if let disabledController = disabledAppController(forUnsupportedCodeSigningIn: config, logger: logger) {
+        _sharedInstance = disabledController
+        return
+      }
+
       let updatesDatabase = UpdatesDatabase()
       do {
         let directory = try initializeUpdatesDirectory()
@@ -290,6 +300,40 @@ public class AppController: NSObject {
       _sharedInstance = DisabledAppController(error: nil)
     }
   }
+
+  /**
+   * Returns a disabled controller when no update could pass code signing on this device, and nil
+   * when updates can work.
+   *
+   * ML-DSA-87 signatures can be verified from iOS 26, tvOS 26 and macOS 26. On an earlier version,
+   * a configuration that requires them would reject every update after downloading its manifest.
+   * Updates are disabled instead, so the app runs its embedded update and makes no update requests.
+   * This is a property of the device and not a failure, so it is not an emergency launch.
+   */
+  internal static func disabledAppController(
+    forUnsupportedCodeSigningIn config: UpdatesConfig,
+    isMLDSA87Supported: Bool = MLDSA87CodeSigningCertificate.isSupported,
+    logger: UpdatesLogger
+  ) -> DisabledAppController? {
+    guard let codeSigningConfiguration = config.codeSigningConfiguration,
+      codeSigningConfiguration.requiresMLDSA87Signature,
+      !isMLDSA87Supported else {
+      return nil
+    }
+
+    logger.warn(
+      .configDisabledInvalidConfiguration,
+      values: ["reason": unsupportedCodeSigningAlgorithmLogReason, "cause": unsupportedCodeSigningAlgorithmLogCause]
+    )
+    return DisabledAppController(error: nil)
+  }
+
+  internal static let unsupportedCodeSigningAlgorithmLogReason = "codeSigningAlgorithmUnsupported"
+  internal static let unsupportedCodeSigningAlgorithmLogCause =
+    "Code signing is configured with the algorithm \"\(CodeSigningAlgorithm.ML_DSA_87.rawValue)\", " +
+    "which this version of the operating system cannot verify. " +
+    "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so this device does not request updates. " +
+    "Update the operating system, or sign updates with \"\(CodeSigningAlgorithm.RSA_SHA256.rawValue)\" for apps that support earlier versions."
 
   public static func overrideConfiguration(configuration: [String: Any]?) {
     if _sharedInstance != nil {

@@ -121,6 +121,29 @@ struct UpdatesConfigTests {
     }
   }
 
+  // Before, this configuration raised an exception when the app started. Now updates are disabled.
+  @Test
+  func `validation rejects a code signing configuration that cannot be created`() {
+    let dictionary: [String: Any] = [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
+      UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey: getTestCertificate(.test),
+      UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: ["keyid": "test", "alg": "fake"]
+    ]
+    #expect(
+      UpdatesConfig.getUpdatesConfigurationValidationResult(fromDictionary: dictionary, configOverride: nil) ==
+        .InvalidCodeSigningConfiguration(cause: CodeSigningError.AlgorithmParseError.localizedDescription)
+    )
+    #expect {
+      try UpdatesConfig.config(fromDictionary: dictionary)
+    } throws: { error in
+      guard case CodeSigningError.AlgorithmParseError = error else {
+        return false
+      }
+      return true
+    }
+  }
+
   @Test
   func `validation accepts default and valid retention`() {
     for value in [nil, 2, 3] as [Int?] {

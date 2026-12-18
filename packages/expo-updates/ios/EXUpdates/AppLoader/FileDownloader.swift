@@ -1017,6 +1017,22 @@ public final class FileDownloader {
       }
 
       if signatureValidationResult.validationResult != .skipped {
+        let unexpectedFields: [String]
+        do {
+          unexpectedFields = try UpdateDirective.unexpectedFieldsInSignedDirective(responsePartInfo.body)
+        } catch {
+          let cause = UpdatesError.fileDownloaderDirectiveParseFailed(cause: error)
+          errorBlock(cause)
+          return
+        }
+
+        if !unexpectedFields.isEmpty {
+          let cause = UpdatesError.fileDownloaderCodeSigningError(cause: .SignedDirectiveUnexpectedFieldsError(fields: unexpectedFields))
+          logger.error(.systemCodeSigningVerificationFailed, cause: cause, values: ["kind": "directive"])
+          errorBlock(cause)
+          return
+        }
+
         if let expoProjectInformation = signatureValidationResult.expoProjectInformation {
           let directive: UpdateDirective
           do {

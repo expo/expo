@@ -45,13 +45,14 @@ public enum UpdatesConfigError: Error, Sendable, LocalizedError {
   }
 }
 
-public enum UpdatesConfigurationValidationResult {
+public enum UpdatesConfigurationValidationResult: Equatable {
   case Valid
   case InvalidNotEnabled
   case InvalidPlistError
   case InvalidMissingURL
   case InvalidMissingRuntimeVersion
   case InvalidMaxUpdatesToKeep
+  case InvalidCodeSigningConfiguration(cause: String)
 
   /**
    The `reason` value of the configuration log entries, the same on iOS and Android.
@@ -70,6 +71,8 @@ public enum UpdatesConfigurationValidationResult {
       return "missingRuntimeVersion"
     case .InvalidMaxUpdatesToKeep:
       return "invalidMaxUpdatesToKeep"
+    case .InvalidCodeSigningConfiguration:
+      return "codeSigningConfigurationInvalid"
     }
   }
 }
@@ -254,6 +257,12 @@ public final class UpdatesConfig: NSObject {
       return .InvalidMaxUpdatesToKeep
     }
 
+    do {
+      _ = try getCodeSigningConfiguration(fromDictionary: dictionary)
+    } catch {
+      return .InvalidCodeSigningConfiguration(cause: error.localizedDescription)
+    }
+
     return UpdatesConfigurationValidationResult.Valid
   }
 
@@ -317,20 +326,7 @@ public final class UpdatesConfig: NSObject {
     let hasEmbeddedUpdate = getHasEmbeddedUpdate(fromDictionary: config, configOverride: configOverride)
     let originalHasEmbeddedUpdate = getOriginalHasEmbeddedUpdate(fromDictionary: config)
 
-    let codeSigningConfiguration = config.optionalValue(forKey: EXUpdatesConfigCodeSigningCertificateKey).let { (certificateString: String) in
-      let codeSigningMetadata: [String: String] = config.requiredValue(forKey: EXUpdatesConfigCodeSigningMetadataKey)
-      let codeSigningIncludeManifestResponseCertificateChain: Bool = config.optionalValue(
-        forKey: EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey
-      ) ?? false
-      let codeSigningAllowUnsignedManifests: Bool = config.optionalValue(forKey: EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey) ?? false
-
-      return (try? UpdatesConfig.codeSigningConfigurationForCodeSigningCertificate(
-        certificateString,
-        codeSigningMetadata: codeSigningMetadata,
-        codeSigningIncludeManifestResponseCertificateChain: codeSigningIncludeManifestResponseCertificateChain,
-        codeSigningAllowUnsignedManifests: codeSigningAllowUnsignedManifests
-      )).require("Invalid code signing configuration")
-    }
+    let codeSigningConfiguration = try getCodeSigningConfiguration(fromDictionary: config)
 
     let enableExpoUpdatesProtocolV0CompatibilityMode = config.optionalValue(forKey: EXUpdatesConfigEnableExpoUpdatesProtocolV0CompatibilityModeKey) ?? false
     let enableBsdiffPatchSupport = config.optionalValue(forKey: EXUpdatesConfigEnableBsdiffPatchSupportKey) ?? true
@@ -365,17 +361,35 @@ public final class UpdatesConfig: NSObject {
     return try UpdatesConfig.config(fromDictionary: config.cachedConfigDictionary, configOverride: configOverride)
   }
 
-  private static func codeSigningConfigurationForCodeSigningCertificate(
-    _ codeSigningCertificate: String,
-    codeSigningMetadata: [String: String],
-    codeSigningIncludeManifestResponseCertificateChain: Bool,
-    codeSigningAllowUnsignedManifests: Bool
-  ) throws -> CodeSigningConfiguration? {
+  private static func getCodeSigningConfiguration(fromDictionary config: [String: Any]) throws -> CodeSigningConfiguration? {
+    let certificate = config[EXUpdatesConfigCodeSigningCertificateKey]
+    let metadata = config[EXUpdatesConfigCodeSigningMetadataKey]
+    if certificate == nil && metadata == nil {
+      return nil
+    }
+
+    // requiredValue and optionalValue raise Objective-C exceptions that Swift cannot catch.
+    guard let certificate = certificate as? String,
+      !certificate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw CodeSigningError.InvalidConfigurationField(EXUpdatesConfigCodeSigningCertificateKey)
+    }
+    guard let metadata = metadata as? [String: String] else {
+      throw CodeSigningError.InvalidConfigurationField(EXUpdatesConfigCodeSigningMetadataKey)
+    }
+    func option(_ key: String) throws -> Bool {
+      guard let value = config[key] else {
+        return false
+      }
+      guard let enabled = value as? Bool else {
+        throw CodeSigningError.InvalidConfigurationField(key)
+      }
+      return enabled
+    }
     return try CodeSigningConfiguration(
-      embeddedCertificateString: codeSigningCertificate,
-      metadata: codeSigningMetadata,
-      includeManifestResponseCertificateChain: codeSigningIncludeManifestResponseCertificateChain,
-      allowUnsignedManifests: codeSigningAllowUnsignedManifests
+      embeddedCertificateString: certificate,
+      metadata: metadata,
+      includeManifestResponseCertificateChain: option(EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey),
+      allowUnsignedManifests: option(EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey)
     )
   }
 
