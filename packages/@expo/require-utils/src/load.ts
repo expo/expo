@@ -372,7 +372,7 @@ function containsModuleSyntax(code: string): boolean {
     return false;
   }
   try {
-    vm.compileFunction(code, CJS_WRAP_PARAMS);
+    vm.compileFunction(code, CJS_WRAP_PARAMS, { contextExtensions: [Object.create(null)] });
     return false;
   } catch {
     return true;
@@ -440,7 +440,7 @@ function evalModule(
     inputCode = toCommonJS(filename, code);
   }
 
-  // Checking for ESM syntax compiles the source and can leave it in V8's cache.
+  // Uncached Node evaluations only support CommonJS, so skip the ESM fallback.
   if (
     !uncached &&
     format.legacy &&
