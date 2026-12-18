@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3
+
+### Patch Changes
+
+- Fix `build()` writing the whole underlying buffer for a typed array that views only part of it, such as a `subarray()`, instead of only the bytes it views. ([#51012](https://github.com/expo/expo/pull/51012) by [@pucedoteth](https://github.com/pucedoteth))
+
 ## 0.10.2
 
 ### Patch Changes

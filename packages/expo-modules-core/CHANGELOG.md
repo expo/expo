@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.2.4
+
+### Patch Changes
+
+- [Android] Fix `installOnUIRuntime` deadlocking when it is called from the main thread. ([#53871](https://github.com/expo/expo/pull/53871) by [@ammarahm-ed](https://github.com/ammarahm-ed))
+- [Android] Fixed the `Cannot return shared object: its JavaScript instance is no longer available` error when a function returns a shared object whose JavaScript object was garbage collected. ([#55262](https://github.com/expo/expo/pull/55262) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 58.2.3
 
 ### Patch Changes

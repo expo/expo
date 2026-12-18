@@ -1,5 +1,14 @@
 # Changelog
 
+## 58.0.35
+
+### Patch Changes
+
+- [iOS] Stop the `ExpoWidgets` checksum in `Podfile.lock` from changing with the project path. The resource copy phase now uses `${PODS_TARGET_SRCROOT}` instead of an absolute path. ([#52143](https://github.com/expo/expo/pull/52143) by [@martintreurnicht](https://github.com/martintreurnicht))
+- Updated dependencies. ([#55753](https://github.com/expo/expo/pull/55753), [#55719](https://github.com/expo/expo/pull/55719), [#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/ui@58.2.1
+  - @expo/plist@0.10.3
+
 ## 58.0.34
 
 ### Patch Changes
