@@ -443,6 +443,14 @@ export type ImagePickerOptions = {
    */
   quality?: number;
   /**
+   * Specify the quality of the JPEG an image is converted to when its format can't be returned as is,
+   * from `0` to `1`, e.g. an Apple ProRAW photo (a DNG). An image in a format returned as is
+   * (e.g. JPEG, HEIC) is not affected, unless `quality` is below `1`.
+   * @default the value of `quality`
+   * @platform ios
+   */
+  conversionQuality?: number;
+  /**
    * Choose what type of media to pick.
    * @default 'images'
    */

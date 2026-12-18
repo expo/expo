@@ -14,7 +14,10 @@ internal extension NSItemProvider {
     }
   }
 
-  func loadImageDataRepresentation() async throws -> Data {
+  /**
+   Loads the data of the first image type the provider has, and returns it with that type.
+   */
+  func loadImageDataRepresentation() async throws -> (data: Data, typeIdentifier: String) {
     return try await withCheckedThrowingContinuation { continuation in
       let preferredTypeIdentifier = self.registeredTypeIdentifiers()
         .compactMap { UTType($0) }
@@ -22,7 +25,7 @@ internal extension NSItemProvider {
         .identifier ?? UTType.image.identifier
       loadDataRepresentation(forTypeIdentifier: preferredTypeIdentifier) { data, error in
         if let data {
-          continuation.resume(returning: data)
+          continuation.resume(returning: (data, preferredTypeIdentifier))
         } else {
           continuation.resume(throwing: FailedToReadImageException().causedBy(error))
         }

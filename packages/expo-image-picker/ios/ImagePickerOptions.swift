@@ -19,6 +19,11 @@ internal struct ImagePickerOptions: Record {
   @Field
   var quality: Double = 1.0
 
+  // The quality of the JPEG an image is converted to when its type can't be returned as is,
+  // e.g. an Apple ProRAW photo. `quality` when nil.
+  @Field
+  var conversionQuality: Double?
+
   @Field
   var mediaTypes: [MediaType] = [.images]
 
