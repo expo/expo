@@ -2919,7 +2919,7 @@ importers:
         specifier: ^7.20.0
         version: 7.29.7
       '@babel/generator':
-        specifier: ^7.21.0
+        specifier: ^7.20.5
         version: 7.29.13
       '@expo/config':
         specifier: workspace:~

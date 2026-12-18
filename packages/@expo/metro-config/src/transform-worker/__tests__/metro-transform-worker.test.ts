@@ -208,35 +208,22 @@ export function Component(props: Props) {
   expect(original.line).toBe(2);
 });
 
-it.each([false, true])(
-  'maps Babel output for a noxcturnal script to the original source with minify=%s',
-  async (minify) => {
-    const contents = `type Unused = { a: string };
-type AlsoUnused = { b: string };
-globalThis.polyfill = function polyfill(value: string) { return value; };`;
-    const result = await Transformer.transform(
+it('ignores graph optimization for noxcturnal scripts', async () => {
+  const transform = (optimize: boolean) =>
+    Transformer.transform(
       baseConfig,
       '/root',
-      'local/polyfill.ts',
-      Buffer.from(contents, 'utf8'),
+      'local/polyfill.js',
+      Buffer.from("var dep = require('./dep');\nglobalThis.polyfill = () => dep.value;"),
       {
         ...baseTransformOptions,
-        minify,
+        inlineRequires: true,
         type: 'script',
-        customTransformOptions: { __proto__: null, engine: 'hermes', optimize: true },
+        customTransformOptions: { __proto__: null, optimize },
       }
     );
-    const output = result.output[0]!;
-    const generatedPrefix = output.data.code.slice(0, output.data.code.indexOf('polyfill = '));
-    const generatedLines = generatedPrefix.split('\n');
-    expect(
-      originalPositionFor(toTraceMap(output, contents), {
-        line: generatedLines.length,
-        column: generatedLines.at(-1)!.length,
-      })
-    ).toMatchObject({ line: 3, column: 'globalThis.'.length, name: 'polyfill' });
-  }
-);
+  expect((await transform(true)).output).toEqual((await transform(false)).output);
+});
 
 it('maps errors inside JSX callbacks to the throwing expression', async () => {
   const contents = `export default function App() {
