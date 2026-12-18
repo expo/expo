@@ -2955,9 +2955,6 @@ importers:
       '@expo/spawn-async':
         specifier: ^1.8.0
         version: 1.8.0
-      '@jridgewell/gen-mapping':
-        specifier: ^0.3.13
-        version: 0.3.13
       '@jridgewell/remapping':
         specifier: ^2.3.5
         version: 2.3.5
@@ -3019,6 +3016,9 @@ importers:
       '@expo/internal-scripts':
         specifier: workspace:*
         version: link:../internal-scripts
+      '@jridgewell/gen-mapping':
+        specifier: ^0.3.13
+        version: 0.3.13
       '@types/babel__code-frame':
         specifier: ^7.27.0
         version: 7.27.0

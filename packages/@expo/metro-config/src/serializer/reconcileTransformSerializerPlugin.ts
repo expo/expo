@@ -37,7 +37,6 @@ import {
   vlqMapFromDecodedMap,
   vlqMapFromEncodedMap,
   type BabelDecodedMap,
-  type BabelSourceMapSegment,
   type EncodedMappings,
   type VlqMap,
 } from './sourceMap';
@@ -281,7 +280,7 @@ export async function reconcileTransformSerializerPlugin(
         sourceFileName: value.path,
         sourceMaps: true,
       },
-      outputItem.data.code
+      reconcile.minify ? value.getSource().toString('utf-8') : undefined
     );
 
     let code = result.code;
@@ -289,18 +288,12 @@ export async function reconcileTransformSerializerPlugin(
     let map: VlqMap;
 
     if (reconcile.minify) {
-      const source = value.getSource().toString('utf-8');
-      // `rawMappings` is omitted from `@types/babel__generator`'s
-      // `GeneratorResult`, but Babel emits it whenever `sourceMaps: true`.
-      const rawMappings = (result as { rawMappings?: BabelSourceMapSegment[] }).rawMappings ?? [];
-
       let minifiedMap: EncodedMappings;
       ({ map: minifiedMap, code } = await minifyCode(
         reconcile.minify,
         value.path,
         result.code,
-        source,
-        rawMappings,
+        result.map,
         reserved
       ));
       ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
