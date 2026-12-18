@@ -19,6 +19,10 @@ public final class ImageView: ExpoView {
 
   let sdImageView = SDAnimatedImageView(frame: .zero)
 
+  #if os(iOS)
+  weak var dragItem: UIDragItem?
+  #endif
+
   // Custom image manager doesn't use shared loaders managers by default,
   // so make sure it is provided here.
   let imageManager = SDWebImageManager(
@@ -48,6 +52,11 @@ public final class ImageView: ExpoView {
    */
   var sourceImage: UIImage? {
     didSet {
+      #if os(iOS)
+      if oldValue !== sourceImage, dragItem != nil {
+        resetDrag()
+      }
+      #endif
       if sourceImage !== renderedImage?.image {
         renderedImage = nil
       }

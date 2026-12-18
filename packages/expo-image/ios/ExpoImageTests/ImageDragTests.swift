@@ -67,11 +67,54 @@ struct ImageDragTests {
     view.renderImageRef(try #require(UIImage(systemName: "star")))
     #expect(delegate.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
   }
+
+  @Test(arguments: [UIDropOperation.copy, .cancel, .forbidden])
+  func `only an active drag hides the thumbnail`(operation: UIDropOperation) throws {
+    try setProp("draggable", to: true)
+    let interaction = try #require(interactions.first)
+    let delegate = try #require(interaction.delegate)
+    let thumbnail = try #require(view.subviews.first { $0 is UIImageView })
+    view.renderImageRef(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in })
+    let session = DragSession()
+    session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
+    #expect(!thumbnail.isHidden)
+    delegate.dragInteraction?(interaction, sessionWillBegin: session)
+    #expect(thumbnail.isHidden)
+    #expect(!view.isHidden)
+    delegate.dragInteraction?(interaction, session: session, didEndWith: operation)
+    #expect(!thumbnail.isHidden)
+  }
+
+  @Test
+  func `recycling or disabling dragging restores the thumbnail`() throws {
+    try setProp("draggable", to: true)
+    let interaction = try #require(interactions.first)
+    let delegate = try #require(interaction.delegate)
+    let thumbnail = try #require(view.subviews.first { $0 is UIImageView })
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
+    view.recyclingKey = "first"
+    view.renderImageRef(image)
+    let first = DragSession()
+    first.items = delegate.dragInteraction(interaction, itemsForBeginning: first)
+    delegate.dragInteraction?(interaction, sessionWillBegin: first)
+    #expect(thumbnail.isHidden)
+
+    view.recyclingKey = "second"
+    view.renderImageRef(image)
+    #expect(!thumbnail.isHidden)
+    let second = DragSession()
+    second.items = delegate.dragInteraction(interaction, itemsForBeginning: second)
+    delegate.dragInteraction?(interaction, sessionWillBegin: second)
+    delegate.dragInteraction?(interaction, session: first, didEndWith: .cancel)
+    #expect(thumbnail.isHidden)
+    try setProp("draggable", to: false)
+    #expect(!thumbnail.isHidden)
+  }
 }
 
 private final class DragSession: NSObject, UIDragSession {
   var localContext: Any?
-  let items: [UIDragItem] = []
+  var items: [UIDragItem] = []
   let allowsMoveOperation = false
   let isRestrictedToDraggingApplication = false
 
