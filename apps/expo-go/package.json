@@ -63,6 +63,7 @@
     "expo-mail-composer": "workspace:*",
     "expo-maps": "workspace:*",
     "expo-media-library": "workspace:*",
+    "expo-media-session": "workspace:*",
     "expo-mesh-gradient": "workspace:*",
     "expo-navigation-bar": "workspace:*",
     "expo-network": "workspace:*",
