@@ -102,6 +102,12 @@ public final class ImageModule: Module {
         view.cachePolicy = cachePolicy ?? .disk
       }
 
+      #if os(iOS)
+      Prop("draggable", false) { (view, draggable: Bool) in
+        view.setDraggable(draggable)
+      }
+      #endif
+
       Prop("enableLiveTextInteraction") { (view, enableLiveTextInteraction: Bool?) in
         #if !os(tvOS)
         view.enableLiveTextInteraction = enableLiveTextInteraction ?? false
