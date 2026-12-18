@@ -45,6 +45,17 @@ enum RNScreensTabCompat {
     return vc?.tabBarController
   }
 
+  // A tab bar built from `UITab`s leaves `viewControllers` nil.
+  static func tabViewControllers(of tabBarController: UITabBarController) -> [UIViewController] {
+    if let viewControllers = tabBarController.viewControllers {
+      return viewControllers
+    }
+    if #available(iOS 18.0, tvOS 18.0, *) {
+      return tabBarController.tabs.compactMap(\.viewController)
+    }
+    return []
+  }
+
   static func tabBarController(fromTabHost view: UIView) -> UITabBarController? {
     guard view.responds(to: controllerSelector) else { return nil }
     return view.value(forKey: controllerName) as? UITabBarController
