@@ -222,19 +222,7 @@ Web is comparatively well-tested in CI, so a few manual smoke tests suffice for 
 
 # Stage 2 - Expo Go
 
-## 2.1. Publish home
-
-**Why:** We need to publish a new version of home in order to embed it in the Expo Go apps before building them.
-
-**How:**
-
-- Update `version` and `sdkVersion` in `apps/expo-go/app.json`. Commit this change.
-- Make sure to run `yarn` in `apps/expo-go`.
-- Publish dev home first by running `et publish-dev-home`. Commit the change to `dev-home-config.json`; do not commit any other changes from the script (in particular, if it changes `home/app.json`, do not commit those changes).
-- Run a debug build of both the iOS and Android versions of Expo Go to smoke test the newly published dev home.
-- To publish production home, log into eas-cli with the `exponent` account (credentials in 1P). Then publish home with `et publish-prod-home`. This will publish home to production (update is unused in production) and write to two manifests and bundles (one each for iOS and Android) in the repo to be embedded in builds of Expo Go. Commit these changes.
-
-## 2.2. Build and submit
+## 2.1. Build and submit
 
 | Prerequisites      |
 | ------------------ |
@@ -258,11 +246,11 @@ Web is comparatively well-tested in CI, so a few manual smoke tests suffice for 
   - Run `et dispatch client-android-eas-release` and wait for EAS Build to finish the APK building.
   - Download the APK and do a quick smoke test: install it in your local emulator or on a device and open a project.
 
-## 2.3. Make a simulator/emulator build
+## 2.2. Make a simulator/emulator build
 
 | Prerequisites                                 |
 | --------------------------------------------- |
-| [2.2. Build and submit](#22-build-and-submit) |
+| [2.1. Build and submit](#21-build-and-submit) |
 
 **Why:** To allow developers to install Expo Go on the simulator (which doesn't have an App Store) we need to make a build for it, upload it to S3 servers and save its url and version on the versions endpoint. These builds are then downloaded and installed by the users using `expo client:install:ios`.
 
@@ -377,7 +365,7 @@ Once everything above is completed and Apple has approved Expo Go (iOS) for the 
 
 **How:**
 
-- If needed, refer back to [2.2. Build and submit](#22-build-and-submit) to create a new build and upload it to the App Store. Wait for it to finish processing.
+- If needed, refer back to [2.1. Build and submit](#21-build-and-submit) to create a new build and upload it to the App Store. Wait for it to finish processing.
 - In [App Store Connect](https://appstoreconnect.apple.com), select the build you previously uploaded and released to TestFlight, glance through the metadata to verify that it's what you want, and save the changes if any.
   - Fill in "What's New in This Version" with something like "This version contains minor improvements and adds support for SDK XX".
 - Click Submit to send the new binary to Apple.
@@ -404,7 +392,7 @@ Once everything above is completed and Apple has approved Expo Go (iOS) for the 
 - **iOS**:
   - Log into [App Store Connect](https://appstoreconnect.apple.com) and release the approved version.
 - **Android**:
-  - Download the APK from (step [2.2.](#22-build-and-submit)) and do a smoke test -- install it on a fresh Android device, turn on airplane mode, and make sure Home loads.
+  - Download the APK from (step [2.1.](#21-build-and-submit)) and do a smoke test -- install it on a fresh Android device, turn on airplane mode, and make sure Home loads.
   - Run `et eas android-client-build-and-submit` to trigger appropriate job on EAS Build. About 60 minutes later the update should be **downloadable** via Play Store.
 
 ## 5.2. Promote packages to latest on NPM registry
