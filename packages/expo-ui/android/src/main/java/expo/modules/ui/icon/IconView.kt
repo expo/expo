@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,8 @@ class IconView(context: Context, appContext: AppContext) :
     // Convert to Painter (prioritize ImageVector over Drawable)
     val painter = imageVector?.let { rememberVectorPainter(it) }
       ?: rememberDrawablePainter(drawable)
+      // An icon with a known size keeps its place without a drawing, so its neighbors don't move when one loads
+      ?: iconSize?.let { remember { ColorPainter(androidx.compose.ui.graphics.Color.Transparent) } }
 
     // Render icon if painter available
     if (painter != null) {
