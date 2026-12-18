@@ -24,13 +24,10 @@ import type {
   SerializerOptions as MetroSerializerOptions,
   TransformInputOptions,
 } from '@expo/metro/metro/DeltaBundler/types';
-import type {
-  default as MetroHmrServer,
-  Client as MetroHmrClient,
-} from '@expo/metro/metro/HmrServer';
 import type { GraphRevision } from '@expo/metro/metro/IncrementalBundler';
 import type MetroServer from '@expo/metro/metro/Server';
 import bundleToString from '@expo/metro/metro/lib/bundleToString';
+import debounceAsyncQueue from '@expo/metro/metro/lib/debounceAsyncQueue';
 import getGraphId from '@expo/metro/metro/lib/getGraphId';
 import { RESERVED_STRING } from '@expo/metro/metro/lib/reservedString';
 import type { GetStreamingContentOptions } from '@expo/router-server/build/server/renderStreamingContent';
@@ -149,7 +146,7 @@ type MetroModuleOptions = Pick<MetroSerializerOptions, 'sourceMapUrl' | 'getSour
 interface BundleDirectResult {
   numModifiedFiles: number;
   lastModifiedDate: Date;
-  nextRevId: string;
+  revision: GraphRevision;
   bundle: string;
   map: string;
   /** Defined for single-bundle output; artifacts carry these references in their own metadata. */
@@ -167,7 +164,7 @@ interface SSRModuleContentsResult extends Omit<BundleDirectResult, 'bundle'> {
   filename: string;
   src: string;
   map: string;
-  /** Runs the bundle in the server runtime. `hot` registers it for SSR HMR. */
+  /** Runs the bundle in the server runtime. `hot` reloads clients when the bundle changes. */
   evaluate<T extends Record<string, any>>(extras?: { hot?: boolean }): T;
 }
 
@@ -199,8 +196,7 @@ export const event = events('devserver');
 export class MetroBundlerDevServer extends BundlerDevServer {
   private metro: MetroServer | null = null;
   private terminalReporter: MetroTerminalReporter | null = null;
-  private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
-  private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
+  private rscGraphs: Map<string, GraphRevision['graph']> = new Map();
   private loaderGraphListeners: Map<string, () => void> = new Map();
   private pendingLoaderInvalidationChangeIds: Set<string> = new Set();
   isReactServerComponentsEnabled?: boolean;
@@ -1031,11 +1027,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           extras.hot &&
           this.instanceMetroOptions.isExporting !== true
         ) {
-          // Register SSR HMR
-          const serverRoot = getMetroServerRoot(this.projectRoot);
-          const relativePath = toPosixPath(path.relative(serverRoot, filename));
-          const url = new URL(relativePath, this.getDevServerUrlOrAssert());
-          this.setupHmr(url);
+          this.setupRscGraphListener(rest.revision);
         }
         return evalMetroAndWrapFunctions(
           this.projectRoot,
@@ -1399,7 +1391,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       exporting: !!options.isExporting,
     });
 
-    const { metro, hmrServer, address, server, middleware, messageSocket, reporter } =
+    const { metro, address, server, middleware, messageSocket, reporter } =
       await instantiateMetroAsync(this, parsedOptions, {
         isExporting: !!options.isExporting,
         exp,
@@ -1669,8 +1661,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         this.instance = null;
         this.metro = null;
         this.terminalReporter = null;
-        this.hmrServer = null;
-        this.ssrHmrClients = new Map();
+        this.rscGraphs.clear();
         for (const unlisten of this.loaderGraphListeners.values()) {
           unlisten();
         }
@@ -1682,7 +1673,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 
     this.metro = metro;
     this.terminalReporter = reporter;
-    this.hmrServer = hmrServer;
     return {
       server,
       location: {
@@ -1699,95 +1689,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   }
 
   private onReloadRscEvent: ((platform: string) => void) | null = null;
-
-  private async registerSsrHmrAsync(url: string, onReload: (platform: string[]) => void) {
-    if (!this.hmrServer || this.ssrHmrClients.has(url)) {
-      return;
-    }
-
-    debugEvent('ssr_hmr_registered', { url });
-
-    const sendFn = (message: string) => {
-      const data = JSON.parse(String(message)) as { type: string; body: any };
-
-      switch (data.type) {
-        case 'bundle-registered':
-        case 'update-done':
-        case 'update-start':
-          break;
-        case 'update':
-          {
-            const update = data.body;
-            const {
-              isInitialUpdate,
-              added,
-              modified,
-              deleted,
-            }: {
-              isInitialUpdate?: boolean;
-              added: {
-                module: [number | string, string];
-                sourceURL: string;
-                sourceMappingURL: string;
-              }[];
-              modified: {
-                module: [number | string, string];
-                sourceURL: string;
-                sourceMappingURL: string;
-              }[];
-              deleted: (number | string)[];
-            } = update;
-
-            const hasUpdate = added.length || modified.length || deleted.length;
-
-            // NOTE: We throw away the updates and instead simply send a trigger to the client to re-fetch the server route.
-            if (!isInitialUpdate && hasUpdate) {
-              // Clear all SSR modules before sending the reload event. This ensures that the next event will rebuild the in-memory state from scratch.
-              this.clearServerModules();
-
-              const allModuleIds = new Set(
-                [...added, ...modified].map((m) => m.module[0]).concat(deleted)
-              );
-
-              const platforms = unique(
-                Array.from(allModuleIds)
-                  .map((moduleId) => {
-                    if (typeof moduleId !== 'string') {
-                      return null;
-                    }
-                    // Extract platforms from the module IDs.
-                    return moduleId.match(/[?&]platform=([\w]+)/)?.[1] ?? null;
-                  })
-                  .filter(Boolean)
-              ) as string[];
-
-              onReload(platforms);
-            }
-          }
-          break;
-        case 'error':
-          // GraphNotFound can mean that we have an issue in metroOptions where the URL doesn't match the object props.
-          Log.error('[SSR] HMR Error: ' + JSON.stringify(data, null, 2));
-
-          if (data.body?.type === 'GraphNotFoundError') {
-            Log.error(
-              'Available SSR HMR keys:',
-              `${this.metro?._bundler._revisionsByGraphId.keys()}`
-            );
-          }
-          break;
-        default:
-          debugEvent('ssr_hmr_unknown_message', { type: data.type });
-          break;
-      }
-    };
-
-    const client = await this.hmrServer!.onClientConnect(url, sendFn);
-    this.ssrHmrClients.set(url, client);
-    // Opt in...
-    client.optedIntoHMR = true;
-    await this.hmrServer!._registerEntryPoint(client, url, sendFn);
-  }
 
   public async waitForTypeScriptAsync(): Promise<boolean> {
     if (!this.instance) {
@@ -2106,30 +2007,53 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     });
   }
 
-  // Metro HMR
+  // Subscribe to the graph of an RSC bundle loaded with `hot` (the router and server functions), so
+  // that a change reaching it broadcasts `rsc-reload`. Each load builds a new graph, so only the
+  // first for each graph ID is tracked.
+  private setupRscGraphListener({ graphId, graph }: GraphRevision) {
+    if (this.rscGraphs.has(graphId) || !this.metro) {
+      return;
+    }
 
-  private setupHmr(url: URL) {
-    const onReload = (platforms: string[] = []) => {
-      // Send reload command to client from Fast Refresh code.
+    debugEvent('ssr_hmr_registered', {
+      path: [...graph.entryPoints][0]!,
+      platform: graph.transformOptions.platform!,
+    });
 
-      if (!platforms.length) {
-        // TODO: When is this called?
-        this.broadcastMessage('sendDevCommand', {
-          name: 'rsc-reload',
-        });
-      } else {
-        for (const platform of platforms) {
-          this.onReloadRscEvent?.(platform);
-          this.broadcastMessage('sendDevCommand', {
-            name: 'rsc-reload',
-            platform,
-          });
-        }
-      }
-    };
-
-    this.registerSsrHmrAsync(url.toString(), onReload);
+    this.metro.getBundler().getDeltaBundler().listen(graph, this.queueRscGraphsUpdate);
+    this.rscGraphs.set(graphId, graph);
+    // Pick up changes made while the bundle was building.
+    this.queueRscGraphsUpdate();
   }
+
+  // Every graph emits each batch of file changes, so update them all once per batch.
+  private queueRscGraphsUpdate = debounceAsyncQueue(async () => {
+    const reloadedPlatforms = new Set<string>();
+    await Promise.all(
+      Array.from(this.rscGraphs.values(), async (graph) => {
+        const platform = graph.transformOptions.platform!;
+        try {
+          const { added, modified, deleted } = await this.metro!.getBundler()
+            .getDeltaBundler()
+            .getDelta(graph, { reset: false, shallow: false });
+          const hasUpdate = added.size || modified.size || deleted.size;
+          // The next request builds its own graph, so reload on the platform's first changed graph.
+          if (!hasUpdate || reloadedPlatforms.has(platform)) {
+            return;
+          }
+        } catch (error: any) {
+          // The graph keeps its pending changes, so the next change retries them.
+          this.metro?._reporter.update({ type: 'bundling_error', error });
+          return;
+        }
+
+        reloadedPlatforms.add(platform);
+        this.clearServerModules();
+        this.onReloadRscEvent?.(platform);
+        this.broadcastMessage('sendDevCommand', { name: 'rsc-reload', platform });
+      })
+    );
+  }, 50);
 
   // Subscribe to a loader bundle's Metro graph so we can broadcast `loader-invalidate` and
   // drop the SSR module eval cache when the loader's dependency graph is dirtied. This avoids
@@ -2463,7 +2387,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           ? delta.added.size + revision.prepend.length
           : delta.added.size + delta.modified.size + delta.deleted.size,
         lastModifiedDate: revision.date,
-        nextRevId: revision.id,
+        revision,
         bundle: bundleCode,
         map: bundleMap,
         metadata,

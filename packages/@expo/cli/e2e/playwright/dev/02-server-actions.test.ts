@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test';
+import path from 'node:path';
 
 import { clearEnv, restoreEnv } from '../../__tests__/export/export-side-effects';
 import { getRouterE2ERoot } from '../../__tests__/utils';
 import { createExpoStart } from '../../utils/expo';
+import { mutateFile } from '../../utils/hmr';
 import { sanitizeRSCPayloadString } from '../../utils/rsc';
 import { pageCollectErrors, replayRequestText } from '../page';
 
@@ -12,6 +14,12 @@ test.afterAll(() => restoreEnv());
 const projectRoot = getRouterE2ERoot();
 const testName = '02-server-actions';
 const inputDir = 'dist-' + testName;
+const actionsFile = path.join(
+  projectRoot,
+  '__e2e__',
+  testName,
+  'components/server-actions-in-file.tsx'
+);
 
 test.describe(inputDir, () => {
   test.describe.configure({ mode: 'serial' });
@@ -157,5 +165,31 @@ test.describe(inputDir, () => {
     expect(response.status).toBe(500);
     expect(body).toContain('Could not find server action');
     expect(body).not.toMatch(/is not a function/);
+  });
+
+  test('refetches server components once after an edit to a server function file', async ({
+    page,
+  }) => {
+    await page.goto(expoStart.url.href);
+    // Wait for a server function result, so that the edited file is in two loaded server bundles
+    await expect(page.getByTestId('server-action-headers')).toBeVisible();
+
+    const refetches: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/_flight/web/index.txt') {
+        refetches.push(request.url());
+      }
+    });
+
+    try {
+      await mutateFile(actionsFile, (contents) => contents.replace('>Hey<', '>Hey again<'));
+
+      await expect(page.getByText('Hey again')).toBeVisible();
+      // Leave time for a duplicate refetch
+      await page.waitForTimeout(750);
+      expect(refetches).toHaveLength(1);
+    } finally {
+      await mutateFile(actionsFile, (contents) => contents.replace('>Hey again<', '>Hey<'));
+    }
   });
 });

@@ -1231,3 +1231,127 @@ it('defaults server output extensions while preserving client requests and expli
     );
   }
 });
+
+describe('RSC graph listeners', () => {
+  type FakeGraph = { entryPoints: Set<string>; transformOptions: { platform: string } };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  function setup() {
+    const listeners: (() => void)[] = [];
+    const changed = new Set<FakeGraph>();
+    const getDelta = jest.fn(async (graph: FakeGraph) => ({
+      added: new Map(),
+      modified: new Map(changed.delete(graph) ? [['/changed.js', {}]] : []),
+      deleted: new Set(),
+    }));
+    const listen = (_graph: FakeGraph, listener: () => void) => listeners.push(listener);
+    const updateReporter = jest.fn();
+
+    const devServer = createDevServerForStaticPageTests();
+    devServer['metro'] = {
+      getBundler: () => ({ getDeltaBundler: () => ({ getDelta, listen }) }),
+      _reporter: { update: updateReporter },
+    } as any;
+    const clearServerModules = (devServer['clearServerModules'] = jest.fn());
+    const onReloadRscEvent = (devServer['onReloadRscEvent'] = jest.fn());
+    const broadcastMessage = (devServer.broadcastMessage = jest.fn());
+
+    return {
+      changed,
+      getDelta,
+      updateReporter,
+      clearServerModules,
+      onReloadRscEvent,
+      broadcastMessage,
+      async loadHot(graphId: string, platform: string) {
+        const graph = { entryPoints: new Set(['/entry.js']), transformOptions: { platform } };
+        jest.spyOn(devServer as any, 'metroLoadModuleContents').mockResolvedValue({
+          revision: { graphId, graph },
+          filename: '/entry.js',
+          bundle: '',
+          map: '',
+        });
+        await devServer['ssrLoadModule']('/entry.js', { platform }, { hot: true });
+        return graph;
+      },
+      // Every graph emits each batch of file changes, whether or not it contains a changed file.
+      emitChange(...graphs: FakeGraph[]) {
+        graphs.forEach((graph) => changed.add(graph));
+        listeners.forEach((listener) => listener());
+      },
+    };
+  }
+
+  it('reloads a platform once for a burst of changes to its graphs', async () => {
+    const server = setup();
+    const graphs = [await server.loadHot('a', 'web'), await server.loadHot('b', 'web')];
+    await server.loadHot('c', 'ios');
+
+    server.emitChange();
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.getDelta).toHaveBeenCalledTimes(3);
+    expect(server.clearServerModules).not.toHaveBeenCalled();
+    expect(server.broadcastMessage).not.toHaveBeenCalled();
+
+    server.emitChange(...graphs);
+    server.emitChange();
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.getDelta).toHaveBeenCalledTimes(6);
+    expect(server.clearServerModules).toHaveBeenCalledTimes(1);
+    expect(server.onReloadRscEvent.mock.calls).toEqual([['web']]);
+    expect(server.broadcastMessage.mock.calls).toEqual([
+      ['sendDevCommand', { name: 'rsc-reload', platform: 'web' }],
+    ]);
+  });
+
+  it('reloads for a change made while the bundle was building', async () => {
+    const server = setup();
+    server.changed.add(await server.loadHot('a', 'web'));
+
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.broadcastMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks only the first graph for a graph ID', async () => {
+    const server = setup();
+    const first = await server.loadHot('a', 'web');
+    await server.loadHot('a', 'web');
+
+    server.emitChange();
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.getDelta).toHaveBeenCalledTimes(1);
+    expect(server.getDelta.mock.calls[0]![0]).toBe(first);
+  });
+
+  it('reloads without waiting for the other graphs to update', async () => {
+    const server = setup();
+    const graphs = [await server.loadHot('a', 'ios'), await server.loadHot('b', 'web')];
+    server.getDelta.mockReturnValueOnce(new Promise(() => {}));
+
+    server.emitChange(...graphs);
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.broadcastMessage.mock.calls).toEqual([
+      ['sendDevCommand', { name: 'rsc-reload', platform: 'web' }],
+    ]);
+  });
+
+  it('reports a graph that fails to update and still reloads for the others', async () => {
+    const server = setup();
+    const graphs = [await server.loadHot('a', 'web'), await server.loadHot('b', 'ios')];
+    const error = new Error('SyntaxError');
+    server.getDelta.mockRejectedValueOnce(error);
+
+    server.emitChange(...graphs);
+    await jest.advanceTimersByTimeAsync(50);
+    expect(server.updateReporter).toHaveBeenCalledWith({ type: 'bundling_error', error });
+    expect(server.broadcastMessage.mock.calls).toEqual([
+      ['sendDevCommand', { name: 'rsc-reload', platform: 'ios' }],
+    ]);
+  });
+});
