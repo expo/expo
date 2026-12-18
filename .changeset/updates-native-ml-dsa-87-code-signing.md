@@ -5,7 +5,7 @@
 
 Verify updates that are signed with ML-DSA-87 (FIPS 204). Set `updates.codeSigningMetadata.alg` to `ml-dsa-87` and embed an ML-DSA-87 code signing certificate. The default, `rsa-v1_5-sha256`, is unchanged.
 
-On Android, ML-DSA-87 needs Bouncy Castle, which is only added to the app when the Gradle property `EX_UPDATES_ML_DSA_87_CODE_SIGNING` is `true`. Apps that don't set it don't get Bouncy Castle.
+On Android, ML-DSA-87 needs Bouncy Castle, which is only added to the app when the Gradle property `EX_UPDATES_ML_DSA_87_CODE_SIGNING` is `true`. Apps that don't set it don't get Bouncy Castle. If the signing algorithm is omitted, Android only enables updates when the embedded signing certificate has an RSA public key. Apps without code signing are unaffected.
 
 On iOS, tvOS and macOS, version 26 and later use CryptoKit. Apps using ML-DSA-87 that support earlier versions bundle a verifier for those devices. If you maintain your own native project, set `expo.updates.useMLDSA87` to `"true"` in `Podfile.properties.json` and reinstall native dependencies. Without the verifier, earlier devices run the embedded update with updates disabled.
 
