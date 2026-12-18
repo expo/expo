@@ -70,6 +70,16 @@ export async function configureCodeSigningAsync(
   projectRoot: string,
   { certificateInput, keyInput, keyid }: Options
 ) {
+  if (
+    keyid !== undefined &&
+    (!keyid.trim() || /[^\x20-\x7E]/.test(keyid) || keyid === 'expo-root' || keyid === 'expo-go')
+  ) {
+    throw new CommandError(
+      'INVALID_KEY_ID',
+      'Invalid --keyid. Use a nonblank printable ASCII string such as "main". The IDs "expo-root" and "expo-go" are reserved for Expo Go.'
+    );
+  }
+
   const certificateInputDir = path.resolve(projectRoot, certificateInput);
   const keyInputDir = path.resolve(projectRoot, keyInput);
 

@@ -28,6 +28,19 @@ describe('codesigning:configure', () => {
     vol.reset();
   });
 
+  it.each(['expo-root', 'expo-go', ' ', 'bad\nkey'])(
+    'rejects invalid project key ID %j before reading files',
+    async (keyid) => {
+      await expect(
+        configureCodeSigningAsync('/app', {
+          certificateInput: 'certificates',
+          keyInput: 'keys',
+          keyid,
+        })
+      ).rejects.toThrow('keyid');
+    }
+  );
+
   describe.each([
     { keyid: undefined, expectedKeyId: 'main' },
     { keyid: 'blah', expectedKeyId: 'blah' },

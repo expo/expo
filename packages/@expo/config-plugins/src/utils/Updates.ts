@@ -225,7 +225,31 @@ export function getUpdatesCodeSigningCertificate(
     throw new Error(`File not found at \`updates.codeSigningCertificate\` path: ${finalPath}`);
   }
 
-  return fs.readFileSync(finalPath, 'utf8');
+  const certificate = fs.readFileSync(finalPath, 'utf8');
+  if (!certificate.trim()) {
+    throw new Error(
+      `The code signing certificate at ${finalPath} is empty. Supply a valid certificate before building the app.`
+    );
+  }
+
+  const { alg, keyid } = config.updates?.codeSigningMetadata ?? {};
+  if (alg !== 'rsa-v1_5-sha256' && alg !== 'ml-dsa-87') {
+    throw new Error(
+      'Set `updates.codeSigningMetadata.alg` to the algorithm of the certificate: rsa-v1_5-sha256 or ml-dsa-87.'
+    );
+  }
+  if (
+    typeof keyid !== 'string' ||
+    !keyid.trim() ||
+    /[^\x20-\x7E]/.test(keyid) ||
+    keyid === 'expo-root' ||
+    keyid === 'expo-go'
+  ) {
+    throw new Error(
+      'Invalid updates.codeSigningMetadata.keyid. Use a nonblank printable ASCII string such as "main". The IDs "expo-root" and "expo-go" are reserved for Expo Go.'
+    );
+  }
+  return certificate;
 }
 
 export function getUpdatesCodeSigningMetadata(
