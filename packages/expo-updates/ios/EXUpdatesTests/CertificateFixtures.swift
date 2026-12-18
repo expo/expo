@@ -35,6 +35,8 @@ enum TestCertificate : String {
   case mldsa87NoKeyUsage = "mldsa87NoKeyUsage"
   // Made with the key of `mldsa87OpenSSL`, with the Expo project information extension added.
   case mldsa87ExpoProjectInformation = "mldsa87ExpoProjectInformation"
+  // Has its own key. Its extension 1.2.3.4 is critical.
+  case mldsa87UnknownCriticalExtension = "mldsa87UnknownCriticalExtension"
 }
 
 class ForBundle {}

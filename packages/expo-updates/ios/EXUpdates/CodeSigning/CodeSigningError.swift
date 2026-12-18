@@ -53,6 +53,8 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
   case CertificateSelfSignatureInvalidError
   case MLDSA87CertificateFormatError(reason: String)
   case MLDSA87NotSupportedError
+  case MLDSA87DevelopmentOptionsError(options: [String])
+  case SignatureAlgorithmMismatchError(expectedAlgorithm: String, receivedAlgorithm: String?)
 
   public var errorDescription: String? {
     switch self {
@@ -112,6 +114,17 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "Code signing is configured with the algorithm \"ml-dsa-87\", which this version of the operating system cannot verify. " +
         "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so updates are not applied on this device. " +
         "Update the operating system, or sign updates with \"rsa-v1_5-sha256\" for apps that support earlier versions."
+    case let .MLDSA87DevelopmentOptionsError(options):
+      let optionNames = options.joined(separator: " and ")
+      return "Code signing is configured with the algorithm \"ml-dsa-87\" and with \(optionNames), which cannot be combined: " +
+        "an update could then be accepted without a valid ML-DSA-87 signature. These options are only for RSA development " +
+        "certificates, such as those of Expo Go. Remove \(optionNames) from Expo.plist and from any configuration override, " +
+        "or configure code signing with an RSA certificate and \"rsa-v1_5-sha256\". Then rebuild the app."
+    case let .SignatureAlgorithmMismatchError(expectedAlgorithm, receivedAlgorithm):
+      let received = receivedAlgorithm.map { "alg=\"\($0)\"" } ?? "no alg"
+      return "The expo-signature header must have alg=\"\(expectedAlgorithm)\", because code signing is configured with that algorithm, " +
+        "but it has \(received). The update was probably signed with another algorithm. Sign updates with the " +
+        "\"\(expectedAlgorithm)\" key of the embedded certificate and send alg=\"\(expectedAlgorithm)\" in the expo-signature header."
     }
   }
 }

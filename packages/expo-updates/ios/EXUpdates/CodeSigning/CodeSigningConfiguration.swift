@@ -45,6 +45,22 @@ public final class CodeSigningConfiguration: NSObject {
     self.embeddedCertificateString = embeddedCertificateString
     let keyId = metadata[CodeSigningMetadataFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId
     let algorithm = try CodeSigningAlgorithm.parseFromString(metadata[CodeSigningMetadataFields.AlgorithmFieldKey])
+    // Both options exist for Expo Go and development certificates, which are RSA. A certificate chain
+    // served with the manifest is verified with RSA whatever the metadata says, and a configuration
+    // that allows unsigned manifests accepts an update without a signature. With ML-DSA-87, either
+    // would let an update through without a valid ML-DSA-87 signature.
+    if algorithm == .ML_DSA_87 {
+      var developmentOptions: [String] = []
+      if includeManifestResponseCertificateChain {
+        developmentOptions.append(UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey)
+      }
+      if allowUnsignedManifests {
+        developmentOptions.append(UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey)
+      }
+      if !developmentOptions.isEmpty {
+        throw CodeSigningError.MLDSA87DevelopmentOptionsError(options: developmentOptions)
+      }
+    }
     self.keyIdFromMetadata = keyId
     self.algorithmFromMetadata = algorithm
     self.includeManifestResponseCertificateChain = includeManifestResponseCertificateChain
@@ -68,12 +84,11 @@ public final class CodeSigningConfiguration: NSObject {
   /**
    * Whether an update is accepted only with a valid ML-DSA-87 signature.
    *
-   * That is the case when the metadata names ML-DSA-87 and the signing certificate is the embedded
-   * one. A certificate chain served with the manifest is verified with RSA whatever the metadata
-   * says, and a configuration that allows unsigned manifests accepts updates without a signature.
+   * That is the case whenever the metadata names ML-DSA-87. The initializer rejects the options
+   * that would accept an update in another way.
    */
   internal var requiresMLDSA87Signature: Bool {
-    return algorithmFromMetadata == .ML_DSA_87 && !includeManifestResponseCertificateChain && !allowUnsignedManifests
+    return algorithmFromMetadata == .ML_DSA_87
   }
 
   internal func validateSignature(
@@ -117,9 +132,18 @@ public final class CodeSigningConfiguration: NSObject {
         throw CodeSigningError.KeyIdMismatchError
       }
 
-      // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
-      // algorithm specified in the configuration
       if signatureHeaderInfo.algorithm != self.algorithmFromMetadata {
+        // An app configured with ML-DSA-87 only accepts a signature that is declared as ML-DSA-87.
+        // A header without alg is read as RSA, so it is rejected here too.
+        if self.algorithmFromMetadata == .ML_DSA_87 {
+          throw CodeSigningError.SignatureAlgorithmMismatchError(
+            expectedAlgorithm: self.algorithmFromMetadata.rawValue,
+            receivedAlgorithm: signatureHeaderInfo.hasAlgorithm ? signatureHeaderInfo.algorithm.rawValue : nil
+          )
+        }
+
+        // note that for RSA a mismatched algorithm doesn't fail early. it still tries to verify the signature
+        // with the algorithm specified in the configuration
         logger.warn(.systemCodeSigningAlgorithmMismatch, values: ["alg": "\(signatureHeaderInfo.algorithm)"])
       }
 

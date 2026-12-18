@@ -7,13 +7,13 @@ import Testing
 
 @Suite("AppController code signing support")
 struct AppControllerCodeSigningSupportTests {
-  private static func config(
+  private static func configDictionary(
     certificate: TestCertificate,
     algorithm: String,
     includeManifestResponseCertificateChain: Bool = false,
     allowUnsignedManifests: Bool = false
-  ) throws -> UpdatesConfig {
-    return try UpdatesConfig.config(fromDictionary: [
+  ) -> [String: Any] {
+    return [
       UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
       UpdatesConfig.EXUpdatesConfigScopeKeyKey: "dummyScope",
       UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
@@ -22,7 +22,11 @@ struct AppControllerCodeSigningSupportTests {
       UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: ["keyid": "test", "alg": algorithm],
       UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey: includeManifestResponseCertificateChain,
       UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey: allowUnsignedManifests
-    ])
+    ]
+  }
+
+  private static func config(certificate: TestCertificate, algorithm: String) throws -> UpdatesConfig {
+    return try UpdatesConfig.config(fromDictionary: configDictionary(certificate: certificate, algorithm: algorithm))
   }
 
   private static func disabledAppController(
@@ -74,18 +78,63 @@ struct AppControllerCodeSigningSupportTests {
   }
 
   // A certificate chain served with the manifest is verified with RSA, and unsigned manifests need
-  // no verification, so neither configuration depends on ML-DSA-87.
+  // no verification. Both are for RSA development certificates. With ML-DSA-87 they would accept an
+  // update without an ML-DSA-87 signature, so the configuration is invalid and updates are disabled.
   @Test
-  func `keeps updates enabled when an update can be accepted without an ML-DSA-87 signature`() throws {
-    let chainConfig = try Self.config(
-      certificate: .chainRoot,
-      algorithm: "ml-dsa-87",
-      includeManifestResponseCertificateChain: true
-    )
-    #expect(Self.disabledAppController(for: chainConfig, isMLDSA87Supported: false) == nil)
+  func `rejects ML-DSA-87 code signing with an option for RSA development certificates`() {
+    let chainOption = UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey
+    let unsignedOption = UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey
+    let cases: [(certificate: TestCertificate, includeChain: Bool, allowUnsigned: Bool, options: [String])] = [
+      (.chainRoot, true, false, [chainOption]),
+      (.mldsa87Test, false, true, [unsignedOption]),
+      (.mldsa87Test, true, true, [chainOption, unsignedOption])
+    ]
+    for (certificate, includeChain, allowUnsigned, options) in cases {
+      let dictionary = Self.configDictionary(
+        certificate: certificate,
+        algorithm: "ml-dsa-87",
+        includeManifestResponseCertificateChain: includeChain,
+        allowUnsignedManifests: allowUnsigned
+      )
+      let expectedCause = CodeSigningError.MLDSA87DevelopmentOptionsError(options: options).localizedDescription
 
-    let unsignedConfig = try Self.config(certificate: .mldsa87Test, algorithm: "ml-dsa-87", allowUnsignedManifests: true)
-    #expect(Self.disabledAppController(for: unsignedConfig, isMLDSA87Supported: false) == nil)
+      // The validation result is what makes a release build start with updates disabled and log the cause.
+      let result = UpdatesConfig.getUpdatesConfigurationValidationResult(fromDictionary: dictionary, configOverride: nil)
+      #expect(result == .InvalidCodeSigningConfiguration(cause: expectedCause))
+      #expect(result.logReason == "codeSigningConfigurationInvalid")
+
+      #expect {
+        try UpdatesConfig.config(fromDictionary: dictionary)
+      } throws: { error in
+        guard case CodeSigningError.MLDSA87DevelopmentOptionsError = error else {
+          return false
+        }
+        return error.localizedDescription == expectedCause
+      }
+    }
+
+    // The same options stay valid with RSA, which is how Expo Go configures code signing.
+    let rsaDictionary = Self.configDictionary(
+      certificate: .chainRoot,
+      algorithm: "rsa-v1_5-sha256",
+      includeManifestResponseCertificateChain: true,
+      allowUnsignedManifests: true
+    )
+    #expect(UpdatesConfig.getUpdatesConfigurationValidationResult(fromDictionary: rsaDictionary, configOverride: nil) == .Valid)
+  }
+
+  @Test
+  func `explains why ML-DSA-87 cannot be combined with an option for RSA development certificates`() {
+    #expect(
+      CodeSigningError.MLDSA87DevelopmentOptionsError(
+        options: [UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey]
+      ).localizedDescription ==
+        "Code signing is configured with the algorithm \"ml-dsa-87\" and with EXUpdatesConfigCodeSigningAllowUnsignedManifests, " +
+        "which cannot be combined: an update could then be accepted without a valid ML-DSA-87 signature. " +
+        "These options are only for RSA development certificates, such as those of Expo Go. " +
+        "Remove EXUpdatesConfigCodeSigningAllowUnsignedManifests from Expo.plist and from any configuration override, " +
+        "or configure code signing with an RSA certificate and \"rsa-v1_5-sha256\". Then rebuild the app."
+    )
   }
 
   // Runs against the operating system's own availability, so on a simulator below version 26 this
