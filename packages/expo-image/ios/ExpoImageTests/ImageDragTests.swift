@@ -135,30 +135,46 @@ struct ImageDragTests {
   }
 
   @Test
-  func `dragging and disabling dragging preserve a manual pause`() throws {
+  func `dragging and disabling dragging preserve a manual pause`() async throws {
     let gif = try #require(Data(
       base64Encoded: "R0lGODlhCgAKAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAACgAKAAAIEgABCBxIsKDBgwgT" +
         "KlzIsGHCgAAh+QQBFAABACwAAAAACgAKAIEAAP8AAAAAAAAAAAAIEgABCBxIsKDBgwgTKlzIsGHCgAA7"
     ))
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).gif")
+    try gif.write(to: url)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let definition = try #require(ImageModule(appContext: context).definition().views["ImageView"])
+    let view = try #require(definition.createView(appContext: context)?.toUIView() as? ImageView)
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
     view.frame = window.bounds
     window.addSubview(view)
     defer { view.removeFromSuperview() }
-    view.renderImageRef(try #require(SDAnimatedImage(data: gif, scale: 1)))
+    let source = [["uri": url.absoluteString]]
+    view.updateProps(["source": source, "draggable": true])
+    view.viewDidUpdateProps()
     let thumbnail = view.sdImageView
+    for _ in 0..<200 where !thumbnail.isAnimating {
+      try await Task.sleep(for: .milliseconds(10))
+    }
     try #require(thumbnail.isAnimating)
     thumbnail.stopAnimating()
 
-    let (interaction, delegate) = try enableDragging()
+    let interaction = try #require(view.interactions.compactMap { $0 as? UIDragInteraction }.first)
+    let delegate = try #require(interaction.delegate)
     let session = DragSession()
     session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
     try #require(session.items.count == 1)
     delegate.dragInteraction?(interaction, sessionWillBegin: session)
     delegate.dragInteraction?(interaction, session: session, didEndWith: .cancel)
     #expect(!thumbnail.isAnimating)
-    thumbnail.stopAnimating()
-    try setProp("draggable", to: false)
+    let operation = try #require(view.pendingOperation)
+    view.updateProps(["source": source, "draggable": false])
+    view.viewDidUpdateProps()
+    #expect(view.pendingOperation === operation)
     #expect(!thumbnail.isAnimating)
+    view.updateProps(["source": source, "draggable": true, "allowDownscaling": false])
+    view.viewDidUpdateProps()
+    #expect(view.pendingOperation !== operation)
   }
 
   @Test

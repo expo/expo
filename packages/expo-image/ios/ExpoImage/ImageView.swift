@@ -112,6 +112,9 @@ public final class ImageView: ExpoView {
 
   var allowDownscaling: Bool = true
 
+  // Fabric calls OnViewDidUpdateProps even if only an interaction or accessibility prop changed.
+  var needsReload = false
+
   var lockResource: Bool = false
 
   var enforceEarlyResizing: Bool = false
@@ -212,6 +215,7 @@ public final class ImageView: ExpoView {
     if lockResource && !force {
       return
     }
+    needsReload = false
     cancelPendingOperation()
     if isViewEmpty {
       if placeholderImage != nil {
