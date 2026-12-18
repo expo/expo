@@ -96,8 +96,12 @@ struct ImageDragTests {
   func `only an active drag hides the thumbnail`(operation: UIDropOperation) throws {
     let (interaction, delegate) = try enableDragging()
     view.renderImageRef(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in })
+    let abandoned = DragSession()
+    abandoned.items = delegate.dragInteraction(interaction, itemsForBeginning: abandoned)
     let session = DragSession()
     session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
+    try #require(session.items.count == 1)
+    delegate.dragInteraction?(interaction, sessionWillBegin: abandoned)
     #expect(!view.sdImageView.layer.isHidden)
     delegate.dragInteraction?(interaction, sessionWillBegin: session)
     #expect(view.sdImageView.layer.isHidden)
@@ -134,8 +138,8 @@ struct ImageDragTests {
     #expect(delegate.dragInteraction?(interaction, previewForCancelling: item, withDefault: preview) == nil)
   }
 
-  @Test
-  func `dragging and disabling dragging preserve a manual pause`() async throws {
+  @Test(arguments: [true, false])
+  func `dragging preserves playback across image reloads`(paused: Bool) async throws {
     let gif = try #require(Data(
       base64Encoded: "R0lGODlhCgAKAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAACgAKAAAIEgABCBxIsKDBgwgT" +
         "KlzIsGHCgAAh+QQBFAABACwAAAAACgAKAIEAAP8AAAAAAAAAAAAIEgABCBxIsKDBgwgTKlzIsGHCgAA7"
@@ -157,7 +161,9 @@ struct ImageDragTests {
       try await Task.sleep(for: .milliseconds(10))
     }
     try #require(thumbnail.isAnimating)
-    thumbnail.stopAnimating()
+    if paused {
+      thumbnail.stopAnimating()
+    }
 
     let interaction = try #require(view.interactions.compactMap { $0 as? UIDragInteraction }.first)
     let delegate = try #require(interaction.delegate)
@@ -165,13 +171,14 @@ struct ImageDragTests {
     session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
     try #require(session.items.count == 1)
     delegate.dragInteraction?(interaction, sessionWillBegin: session)
+    view.renderSourceImage(try #require(SDAnimatedImage(data: gif, scale: 1)))
     delegate.dragInteraction?(interaction, session: session, didEndWith: .cancel)
-    #expect(!thumbnail.isAnimating)
+    #expect(thumbnail.isAnimating == !paused)
     let operation = try #require(view.pendingOperation)
     view.updateProps(["source": source, "draggable": false])
     view.viewDidUpdateProps()
     #expect(view.pendingOperation === operation)
-    #expect(!thumbnail.isAnimating)
+    #expect(thumbnail.isAnimating == !paused)
     view.updateProps(["source": source, "draggable": true, "allowDownscaling": false])
     view.viewDidUpdateProps()
     #expect(view.pendingOperation !== operation)

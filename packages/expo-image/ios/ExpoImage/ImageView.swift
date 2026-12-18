@@ -46,7 +46,7 @@ public final class ImageView: ExpoView {
       // A locked view skips reload(), even when the source is cleared or replaced.
       cancelPendingOperation()
       selectedSourceIndex = nil
-      renderedImage = nil
+      sourceImage = nil
     }
   }
 
@@ -768,7 +768,9 @@ public final class ImageView: ExpoView {
 
   /// Displays the image of an image ref. A running load doesn't replace it, also in a locked view.
   func renderImageRef(_ image: UIImage) {
-    sources = nil
+    if sources != nil {
+      sources = nil
+    }
     renderSourceImage(image)
   }
 

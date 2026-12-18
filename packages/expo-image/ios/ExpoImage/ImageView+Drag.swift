@@ -19,6 +19,7 @@ extension ImageView {
 final class ImageDragDelegate: NSObject, UIDragInteractionDelegate {
   private(set) lazy var interaction = UIDragInteraction(delegate: self)
   private weak var dragItem: UIDragItem?
+  private var wasAnimating = false
 
   private var imageView: ImageView? {
     interaction.view as? ImageView
@@ -26,12 +27,21 @@ final class ImageDragDelegate: NSObject, UIDragInteractionDelegate {
 
   func reset() {
     dragItem = nil
-    imageView?.sdImageView.layer.isHidden = false
+    guard let thumbnail = imageView?.sdImageView, thumbnail.isHidden else {
+      return
+    }
+    if wasAnimating {
+      thumbnail.isHidden = false
+    } else {
+      // SDAnimatedImageView.setHidden(false) would restart a manually paused animation.
+      thumbnail.layer.isHidden = false
+    }
   }
 
   func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
     // The image view can still show a placeholder or a previous source while loading.
-    guard dragItem == nil, let image = imageView?.sourceImage, !image.isSymbolImage, let bitmap = image.cgImage else {
+    guard let imageView, !imageView.sdImageView.isHidden,
+      let image = imageView.sourceImage, !image.isSymbolImage, let bitmap = image.cgImage else {
       return []
     }
     // UIKit can encode a named image as an asset reference that the receiving app can't resolve.
@@ -43,9 +53,9 @@ final class ImageDragDelegate: NSObject, UIDragInteractionDelegate {
 
   func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: UIDragSession) {
     // Wait until the lift is complete so a long press can still present a context menu.
-    if let dragItem, session.items.first === dragItem {
-      // Setting SDAnimatedImageView.isHidden restarts manually paused animations on restore.
-      imageView?.sdImageView.layer.isHidden = true
+    if let dragItem, session.items.first === dragItem, let thumbnail = imageView?.sdImageView {
+      wasAnimating = thumbnail.isAnimating
+      thumbnail.isHidden = true
     }
   }
 

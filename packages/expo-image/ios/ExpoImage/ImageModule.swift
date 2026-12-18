@@ -48,7 +48,6 @@ public final class ImageModule: Module {
         } else {
           // Update an array of sources. Image will start loading once the all props are updated.
           view.sources = sources?.get()
-          view.sourceImage = nil
         }
       }
 
