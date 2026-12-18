@@ -17,6 +17,7 @@ import {
 
 export interface Options {
   readonly performConstantFolding?: boolean;
+  readonly inlineRequires?: boolean;
   readonly resolve: boolean;
   readonly out?: {
     isESModule: boolean;
@@ -38,8 +39,16 @@ interface ModuleSpecifiers {
   [ImportDeclarationKind.REQUIRE]?: ID;
   [ImportDeclarationKind.IMPORT_DEFAULT]?: ID;
   [ImportDeclarationKind.IMPORT_NAMESPACE]?: ID;
-  /** Marks that the require call should be kept due to a side-effect */
-  sideEffect?: boolean;
+  /**
+   * Keep a bare `require` when no bindings are used. This applies to explicit
+   * side-effect imports and to unused imports when constant folding is disabled.
+   */
+  sideEffectImport?: boolean;
+  /**
+   * An `import 'x'` or `export {} from 'x'` requires eager evaluation even
+   * when Metro inlines all references to bindings from the same module.
+   */
+  explicitSideEffect?: boolean;
 }
 
 /** Instruction for how to replace an expression when inlining */
@@ -82,10 +91,10 @@ interface State {
   importDeclarations: ImportDeclaration[];
 }
 
-export function importExportLiveBindingsPlugin({
-  template,
-  types: t,
-}: ConfigAPI & typeof import('@babel/core')): PluginObj<State> {
+export function importExportLiveBindingsPlugin(
+  { template, types: t }: ConfigAPI & typeof import('@babel/core'),
+  { inlineRequires }: Options
+): PluginObj<State> {
   const addModuleSpecifiers = (state: State, source: ModuleRequest): ModuleSpecifiers => {
     let moduleSpecifiers = state.importSpecifiers.get(source.value);
     if (!moduleSpecifiers) {
@@ -99,11 +108,12 @@ export function importExportLiveBindingsPlugin({
     path: NodePath,
     state: State,
     source: ModuleRequest,
-    sideEffect: boolean = false
+    explicitSideEffect: boolean = false
   ): ID => {
     const moduleSpecifiers = addModuleSpecifiers(state, source);
-    if (sideEffect || !state.opts.performConstantFolding) {
-      moduleSpecifiers.sideEffect = true;
+    if (inlineRequires && explicitSideEffect) moduleSpecifiers.explicitSideEffect = true;
+    if (explicitSideEffect || !state.opts.performConstantFolding) {
+      moduleSpecifiers.sideEffectImport = true;
     }
     let id = moduleSpecifiers[ImportDeclarationKind.REQUIRE];
     if (!id) {
@@ -544,7 +554,7 @@ export function importExportLiveBindingsPlugin({
               // We check for REQUIRE, to make sure we only ever add a single side-effect require
               if (
                 importDeclaration.kind === ImportDeclarationKind.REQUIRE &&
-                moduleSpecifiers.sideEffect
+                moduleSpecifiers.sideEffectImport
               ) {
                 esmStatements.push(
                   withLocation(sideEffectRequireCall(t, source), importDeclaration.loc)
@@ -566,6 +576,14 @@ export function importExportLiveBindingsPlugin({
             }
             importStatement = withLocation(importStatement, importDeclaration.loc);
             esmStatements.push(importStatement);
+            if (
+              inlineRequires &&
+              importDeclaration.kind === ImportDeclarationKind.REQUIRE &&
+              moduleSpecifiers.explicitSideEffect
+            ) {
+              // Keep a top-level use for a bare import even when Metro inlines the binding.
+              esmStatements.push(t.expressionStatement(t.identifier(local)));
+            }
             const exportAllStatement = state.exportAll.get(local);
             if (exportAllStatement != null) {
               esmStatements.push(exportAllStatement);
