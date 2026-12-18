@@ -166,6 +166,7 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
   [super updateEventEmitter:eventEmitter];
 }
 
+#if REACT_NATIVE_TARGET_VERSION >= 87
 - (void)updateLayoutMetrics:(const react::LayoutMetrics &)layoutMetrics
            oldLayoutMetrics:(const react::LayoutMetrics &)oldLayoutMetrics
 {
@@ -181,6 +182,13 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
 {
   return _layoutMetrics.fontSizeMultiplier;
 }
+#else
+// The layout metrics of React Native before 0.87 don't have the multiplier.
+- (CGFloat)fontSizeMultiplier
+{
+  return 1;
+}
+#endif
 
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {

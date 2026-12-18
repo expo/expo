@@ -185,6 +185,7 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   XCTAssertEqual(view.updateCount, 1);
 }
 
+#if REACT_NATIVE_TARGET_VERSION >= 87
 - (void)testANewFontSizeMultiplierLaysOutTheViewAgain
 {
   RecordingNativeViewObjC *view = [RecordingNativeViewObjC new];
@@ -202,6 +203,7 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   XCTAssertEqual(view.fontSizeMultiplier, 1.5);
   XCTAssertTrue(view.layer.needsLayout);
 }
+#endif
 
 - (void)testOnlySwiftUIViewsKeepTheirDirectChildren
 {

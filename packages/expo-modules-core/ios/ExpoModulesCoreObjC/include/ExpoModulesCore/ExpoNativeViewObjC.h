@@ -69,7 +69,8 @@ typedef CGSize (^EXViewMeasureContentBlock)(
 /**
  The multiplier of font sizes in the layout of the view, for the text size that the user chose in the system settings.
  Yoga measures a `MeasurableNativeView` with it, so that view draws its content with it too. When the multiplier
- changes, UIKit calls `layoutSubviews` of the view. It's 1 before the first layout.
+ changes, UIKit calls `layoutSubviews` of the view. It's 1 before the first layout, and always with React Native before
+ 0.87.
  */
 @property (nonatomic, readonly) CGFloat fontSizeMultiplier;
 
