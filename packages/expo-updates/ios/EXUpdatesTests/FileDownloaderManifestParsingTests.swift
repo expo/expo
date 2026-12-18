@@ -656,6 +656,113 @@ struct FileDownloaderManifestParsingTests {
     #expect(resultUpdateResponse != nil)
   }
 
+  @Test
+  func `signed directive with every directive field`() {
+    let (updateResponse, error) = parseDirectiveResponse(
+      config: Self.configWithCodeSigning(),
+      directive: CertificateFixtures.testDirectiveRollBackToEmbedded,
+      directiveSignature: CertificateFixtures.testDirectiveRollBackToEmbeddedSignature
+    )
+
+    #expect(error == nil)
+    #expect(updateResponse?.directiveUpdateResponsePart?.updateDirective is RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  func `signed manifest as directive is a code signing failure`() {
+    let (updateResponse, error) = parseDirectiveResponse(
+      config: Self.configWithCodeSigning(),
+      directive: CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields,
+      directiveSignature: CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFieldsSignature
+    )
+
+    #expect(updateResponse == nil)
+    #expect(error?.localizedDescription == "Code signature validation failed: The signed directive has unexpected fields: assets, createdAt, id, launchAsset, metadata, runtimeVersion. A signed directive may only have these fields: type, parameters, extra. The response was probably built from a signed update manifest, or the update server sent a malformed directive. Check the directive part of the update server's response.")
+  }
+
+  @Test
+  func `unsigned directive with other fields`() {
+    let config = try! UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://exp.host/@test/test",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
+    ])
+    let (updateResponse, error) = parseDirectiveResponse(
+      config: config,
+      directive: CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields,
+      directiveSignature: nil
+    )
+
+    #expect(error == nil)
+    #expect(updateResponse?.directiveUpdateResponsePart?.updateDirective is RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  func `unsigned directive with other fields signature optional`() {
+    let (updateResponse, error) = parseDirectiveResponse(
+      config: Self.configWithCodeSigning(allowUnsignedManifests: true),
+      directive: CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields,
+      directiveSignature: nil
+    )
+
+    #expect(error == nil)
+    #expect(updateResponse?.directiveUpdateResponsePart?.updateDirective is RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  func `unexpected fields in signed directive`() throws {
+    #expect(try UpdateDirective.unexpectedFieldsInSignedDirective(
+      CertificateFixtures.testDirectiveRollBackToEmbedded.data(using: .utf8)!
+    ) == [])
+    #expect(try UpdateDirective.unexpectedFieldsInSignedDirective(
+      CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields.data(using: .utf8)!
+    ) == ["assets", "createdAt", "id", "launchAsset", "metadata", "runtimeVersion"])
+  }
+
+  private static func configWithCodeSigning(allowUnsignedManifests: Bool = false) -> UpdatesConfig {
+    return try! UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://exp.host/@test/test",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
+      UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey: getTestCertificate(.test),
+      UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: [:],
+      UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey: allowUnsignedManifests
+    ])
+  }
+
+  private func parseDirectiveResponse(
+    config: UpdatesConfig,
+    directive: String,
+    directiveSignature: String?
+  ) -> (updateResponse: UpdateResponse?, error: (any Error)?) {
+    let boundary = "blah"
+    let response = HTTPURLResponse(
+      url: URL(string: "https://exp.host/@test/test")!,
+      statusCode: 200,
+      httpVersion: "HTTP/1.1",
+      headerFields: [
+        "expo-protocol-version": "1",
+        "content-type": "multipart/mixed; boundary=\(boundary)"
+      ]
+    )!
+
+    let bodyData = Self.mutlipartData(
+      boundary: boundary,
+      manifest: nil,
+      manifestSignature: nil,
+      certificateChain: nil,
+      directive: directive,
+      directiveSignature: directiveSignature
+    )
+
+    var resultUpdateResponse: UpdateResponse? = nil
+    var errorOccurred: (any Error)? = nil
+    createDownloader(config: config).parseManifestResponse(response, withData: bodyData, database: database) { updateResponse in
+      resultUpdateResponse = updateResponse
+    } errorBlock: { error in
+      errorOccurred = error
+    }
+    return (resultUpdateResponse, errorOccurred)
+  }
+
   private static func mutlipartData(
     boundary: String,
     manifest: String?,

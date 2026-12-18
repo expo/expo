@@ -55,6 +55,7 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
   case MLDSA87NotSupportedError
   case MLDSA87DevelopmentOptionsError(options: [String])
   case SignatureAlgorithmMismatchError(expectedAlgorithm: String, receivedAlgorithm: String?)
+  case SignedDirectiveUnexpectedFieldsError(fields: [String])
 
   public var errorDescription: String? {
     switch self {
@@ -125,6 +126,11 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "The expo-signature header must have alg=\"\(expectedAlgorithm)\", because code signing is configured with that algorithm, " +
         "but it has \(received). The update was probably signed with another algorithm. Sign updates with the " +
         "\"\(expectedAlgorithm)\" key of the embedded certificate and send alg=\"\(expectedAlgorithm)\" in the expo-signature header."
+    case let .SignedDirectiveUnexpectedFieldsError(fields):
+      return "The signed directive has unexpected fields: \(fields.joined(separator: ", ")). " +
+        "A signed directive may only have these fields: \(UpdateDirective.signedDirectiveFields.joined(separator: ", ")). " +
+        "The response was probably built from a signed update manifest, or the update server sent a malformed directive. " +
+        "Check the directive part of the update server's response."
     }
   }
 }
