@@ -30,6 +30,7 @@ import {
   InvalidRequireCallError,
   minifyCode,
 } from '../transform-worker/metro-transform-worker';
+import { forkGraph } from './forkGraph';
 import type { ExpoJsOutput } from './jsOutput';
 import { isExpoJsOutput } from './jsOutput';
 import { hasSideEffectWithDebugTrace } from './sideEffects';
@@ -148,13 +149,16 @@ export async function reconcileTransformSerializerPlugin(
     return [entryPoint, preModules, graph, options];
   }
 
+  // Reconciling edits ASTs and replaces outputs in place.
+  graph = forkGraph(graph);
+
   // Convert all remaining AST and dependencies to standard output that Metro expects.
   // This is normally done in the transformer, but we skipped it so we could perform graph analysis (tree-shake).
   for (const value of graph.dependencies.values()) {
     for (const index in value.output) {
       const output = value.output[index];
       if (isExpoJsOutput(output)) {
-        // @ts-expect-error: Typed as readonly
+        // @ts-expect-error: Typed as readonly, but this is the fork's own output array
         value.output[index] =
           //
           await transformDependencyOutput(value, output);
