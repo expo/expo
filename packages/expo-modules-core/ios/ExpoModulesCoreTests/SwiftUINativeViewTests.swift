@@ -196,6 +196,13 @@ struct SwiftUINativeViewTests {
     return try #require(view as? SwiftUINativeView<Content>)
   }
 
+  /// Loads the app defines that the `expo` package loads when the app starts. `EXAppDefines` loads them only once, so
+  /// its private `_unload` resets them first.
+  private func reloadAppDefines(_ defines: [AnyHashable: Any]) {
+    EXAppDefines.perform(NSSelectorFromString("_unload"))
+    EXAppDefines.load(defines)
+  }
+
   @Test
   func `registers the component view class`() throws {
     let componentName = "swiftui_native_view_tests_SwiftUICardView"
@@ -204,6 +211,22 @@ struct SwiftUINativeViewTests {
     let viewClass: AnyClass = SwiftUICardView._componentViewBaseClass
     #expect(EXTestNewComponentDescriptor(viewClass: viewClass).componentName == componentName)
     #expect(try newComponentView(of: viewClass) is any ExpoSwiftUI.AnyChild)
+  }
+
+  // The test has no suspension point, so the other tests on the main actor don't see the defines that it loads. When
+  // no defines were loaded before, it leaves empty defines, which also give the release class.
+  @Test
+  func `debug builds register the component view class of debug builds`() {
+    let previousDefines = EXAppDefines.getAllDefines()
+    defer {
+      reloadAppDefines(previousDefines)
+    }
+
+    reloadAppDefines(["APP_RCT_DEV": true])
+    #expect(SwiftUICardView._componentViewBaseClass == SwiftUINativeViewDev<SwiftUICardView>.self)
+
+    reloadAppDefines(["APP_RCT_DEV": false])
+    #expect(SwiftUICardView._componentViewBaseClass == SwiftUINativeView<SwiftUICardView>.self)
   }
 
   @Test
