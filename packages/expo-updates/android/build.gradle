@@ -131,9 +131,6 @@ android {
     unitTests.includeAndroidResources = true
 
     packagingOptions {
-      pickFirst "**/libfbjni.so"
-      pickFirst "**/libc++_shared.so"
-
       resources.excludes.add("META-INF/LICENSE.md")
       resources.excludes.add("META-INF/LICENSE-notice.md")
     }
@@ -148,6 +145,12 @@ android {
     main.assets.srcDirs += files("$projectDir/src/main/certificates".toString())
     androidTest.assets.srcDirs += files("$projectDir/src/androidTest/schemas".toString())
     androidTest.assets.srcDirs += files("$projectDir/src/androidTest/certificates".toString())
+  }
+}
+
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    variant.androidTest?.packaging?.jniLibs?.pickFirsts?.addAll(["**/libc++_shared.so", "**/libfbjni.so"])
   }
 }
 
