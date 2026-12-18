@@ -67,6 +67,27 @@ struct AppControllerCodeSigningSupportTests {
   }
 
   @Test
+  func `rejects incomplete or malformed signing settings without raising an exception`() {
+    let certificate = UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey
+    let metadata = UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey
+    let invalid: [(String, Any?)] = [
+      (certificate, nil), (certificate, "  "), (certificate, 1),
+      (metadata, nil), (metadata, ["alg": 42]),
+      (UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey, "true"),
+      (UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey, "true")
+    ]
+    for (key, value) in invalid {
+      var dictionary = Self.configDictionary(certificate: .mldsa87Test, algorithm: "ml-dsa-87")
+      dictionary[key] = value
+      let result = UpdatesConfig.getUpdatesConfigurationValidationResult(fromDictionary: dictionary, configOverride: nil)
+      #expect(result.logReason == "codeSigningConfigurationInvalid")
+      #expect(throws: CodeSigningError.self) {
+        _ = try UpdatesConfig.config(fromDictionary: dictionary)
+      }
+    }
+  }
+
+  @Test
   func `keeps updates enabled without code signing`() throws {
     let config = try UpdatesConfig.config(fromDictionary: [
       UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",

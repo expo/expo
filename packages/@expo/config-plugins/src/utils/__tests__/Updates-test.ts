@@ -57,6 +57,46 @@ describe('shared config getters', () => {
     );
   });
 
+  it.each(['', '   \n'])('rejects a blank signing certificate (%j)', (contents) => {
+    vol.fromJSON({ '/app/cert.pem': contents });
+    expect(() =>
+      getUpdatesCodeSigningCertificate('/app', {
+        updates: {
+          codeSigningCertificate: 'cert.pem',
+          codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+        },
+      })
+    ).toThrow('empty');
+  });
+
+  it('rejects a certificate without signing metadata', () => {
+    vol.fromJSON({
+      '/app/cert.pem': fsReal.readFileSync(sampleCodeSigningCertificatePath, 'utf8'),
+    });
+    expect(() =>
+      getUpdatesCodeSigningCertificate('/app', {
+        updates: { codeSigningCertificate: 'cert.pem' },
+      })
+    ).toThrow('codeSigningMetadata');
+  });
+
+  it.each(['expo-root', 'expo-go', ' ', 'bad\nkey'])(
+    'rejects invalid project key ID %j',
+    (keyid) => {
+      vol.fromJSON({
+        '/app/cert.pem': fsReal.readFileSync(sampleCodeSigningCertificatePath, 'utf8'),
+      });
+      expect(() =>
+        getUpdatesCodeSigningCertificate('/app', {
+          updates: {
+            codeSigningCertificate: 'cert.pem',
+            codeSigningMetadata: { keyid, alg: 'rsa-v1_5-sha256' },
+          },
+        })
+      ).toThrow('keyid');
+    }
+  );
+
   it(`returns correct value from all getters if value provided`, () => {
     vol.fromJSON({
       '/app/hello': fsReal.readFileSync(sampleCodeSigningCertificatePath, 'utf-8'),
@@ -84,6 +124,7 @@ describe('shared config getters', () => {
       getUpdatesCodeSigningCertificate('/app', {
         updates: {
           codeSigningCertificate: 'hello',
+          codeSigningMetadata: { alg: 'rsa-v1_5-sha256', keyid: 'test' },
         },
       })
     ).toBe(fsReal.readFileSync(sampleCodeSigningCertificatePath, 'utf-8'));

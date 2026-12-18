@@ -28,6 +28,7 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
     }
   }
 
+  case InvalidConfigurationField(String)
   case CertificateEncodingError
   case CertificateDERDecodeError
   case CertificateValidityError
@@ -59,6 +60,8 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
 
   public var errorDescription: String? {
     switch self {
+    case let .InvalidConfigurationField(key):
+      return "Missing or invalid \(key). Check the certificate, metadata and signing options in Expo.plist and rebuild the app."
     case .CertificateEncodingError:
       return "Code signing certificate could not be encoded in a lossless manner using utf8 encoding"
     case .CertificateDERDecodeError:
