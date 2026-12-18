@@ -43,6 +43,8 @@ public final class ImageView: ExpoView {
    */
   var sources: [ImageSource]? {
     didSet {
+      // A locked view skips reload(), even when the source is cleared or replaced.
+      cancelPendingOperation()
       renderedImage = nil
     }
   }
@@ -119,8 +121,7 @@ public final class ImageView: ExpoView {
         sdImageView.image = nil
         placeholderImage = nil
         sourceImage = nil
-        // `reload()` returns early in a locked view, so a running load must not show its image here.
-        latestLoadID += 1
+        cancelPendingOperation()
       }
     }
   }
@@ -210,8 +211,7 @@ public final class ImageView: ExpoView {
     if lockResource && !force {
       return
     }
-    // Before the early returns, so that a downscale that is still running for the previous source is dropped.
-    latestLoadID += 1
+    cancelPendingOperation()
     if isViewEmpty {
       if placeholderImage != nil {
         displayPlaceholderIfNecessary()
@@ -231,9 +231,6 @@ public final class ImageView: ExpoView {
       sdImageView.contentMode = contentFit.toContentMode()
     }
     var context = createBaseImageContext(source: source)
-
-    // Cancel currently running load requests.
-    cancelPendingOperation()
 
     if blurRadius > 0 {
       context[.imageTransformer] = createTransformPipeline()
@@ -318,6 +315,10 @@ public final class ImageView: ExpoView {
     _ imageUrl: URL?,
     load: SourceLoad
   ) {
+    // SDWebImage can still deliver a completion after cancellation.
+    guard load.id == latestLoadID else {
+      return
+    }
     if let error = error {
       let code = (error as NSError).code
 
@@ -452,9 +453,8 @@ public final class ImageView: ExpoView {
 
   private func renderLoadedImage(_ image: UIImage?, sourcePixelSize: CGSize, cacheType: SDImageCacheType, load: SourceLoad) {
     renderSourceImage(image, cacheType: ImageCacheType.fromSdCacheType(cacheType))
-    // SDWebImage can complete a cancelled load after `reload()` starts the next one.
     // A thumbnail and an animated image depend on the view's size at load time.
-    if let image, load.id == latestLoadID, !load.isThumbnail, !image.sd_isAnimated {
+    if let image, !load.isThumbnail, !image.sd_isAnimated {
       renderedImage = RenderedImage(image: image, sourceIndex: load.sourceIndex, sourcePixelSize: sourcePixelSize)
     }
   }
@@ -758,7 +758,7 @@ public final class ImageView: ExpoView {
 
   /// Displays the image of an image ref. A running load doesn't replace it, also in a locked view.
   func renderImageRef(_ image: UIImage) {
-    latestLoadID += 1
+    sources = nil
     renderSourceImage(image)
   }
 
@@ -1006,7 +1006,8 @@ public final class ImageView: ExpoView {
     }
   }
 
-  func cancelPendingOperation() {
+  private func cancelPendingOperation() {
+    latestLoadID += 1
     pendingOperation?.cancel()
     pendingOperation = nil
     pendingSVGVariablesTask?.cancel()

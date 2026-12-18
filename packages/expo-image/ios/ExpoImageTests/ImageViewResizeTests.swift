@@ -127,12 +127,12 @@ struct ImageViewResizeTests {
 @MainActor
 @Suite("ImageView late images")
 struct ImageViewLateImageTests {
-  /// Starts to load an image that the view downscales off the main thread.
-  private func startLoad(recyclingKey: String? = nil) throws -> (view: ImageView, url: URL) {
+  private func startLoad(allowDownscaling: Bool, recyclingKey: String? = nil) throws -> (view: ImageView, url: URL) {
     let view = ImageView()
     let url = try makeImageFile(pixelSize: square(400).size * view.screenScale)
     var source = ImageSource()
     source.uri = url
+    view.allowDownscaling = allowDownscaling
     view.recyclingKey = recyclingKey
     view.sources = [source]
     view.bounds = square(100)
@@ -146,11 +146,12 @@ struct ImageViewLateImageTests {
     }
   }
 
-  @Test
-  func `drops the image of a load that ends after the source is removed`() async throws {
-    let (view, url) = try startLoad()
+  @Test(arguments: [true, false], [true, false])
+  func `drops the image of a load that ends after the source is removed`(downscale: Bool, locked: Bool) async throws {
+    let (view, url) = try startLoad(allowDownscaling: downscale)
     defer { try? FileManager.default.removeItem(at: url) }
 
+    view.lockResource = locked
     view.sources = nil
     view.reload()
 
@@ -158,9 +159,9 @@ struct ImageViewLateImageTests {
     #expect(view.sourceImage == nil)
   }
 
-  @Test
-  func `drops the image of a load that ends after a locked view gets a new recycling key`() async throws {
-    let (view, url) = try startLoad(recyclingKey: "a")
+  @Test(arguments: [true, false])
+  func `drops the image of a load that ends after a locked view gets a new recycling key`(downscale: Bool) async throws {
+    let (view, url) = try startLoad(allowDownscaling: downscale, recyclingKey: "a")
     defer { try? FileManager.default.removeItem(at: url) }
 
     view.lockResource = true
@@ -171,14 +172,13 @@ struct ImageViewLateImageTests {
     #expect(view.sourceImage == nil)
   }
 
-  @Test
-  func `keeps an image ref that a locked view gets while it loads`() async throws {
-    let (view, url) = try startLoad()
+  @Test(arguments: [true, false])
+  func `keeps an image ref that a locked view gets while it loads`(downscale: Bool) async throws {
+    let (view, url) = try startLoad(allowDownscaling: downscale)
     defer { try? FileManager.default.removeItem(at: url) }
     let ref = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { _ in }
 
     view.lockResource = true
-    view.sources = nil
     view.renderImageRef(ref)
     view.reload()
 
