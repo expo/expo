@@ -176,8 +176,11 @@ function spreadParamsAcrossAllStates(state, params) {
 }
 function stripBaseUrl(path, baseUrl = process.env.EXPO_BASE_URL) {
     if (process.env.NODE_ENV !== 'development') {
-        if (baseUrl) {
-            return path.replace(/^\/+/g, '/').replace(new RegExp(`^\\/?${(0, escape_string_regexp_1.default)(baseUrl)}`, 'g'), '');
+        const baseUrlWithoutTrailingSlashes = baseUrl?.replace(/\/+$/, '');
+        if (baseUrlWithoutTrailingSlashes) {
+            // For the base URL `/m`: /^\/?\/m(?=[/?#]|$)/
+            const baseUrlRegexp = new RegExp(`^\\/?${(0, escape_string_regexp_1.default)(baseUrlWithoutTrailingSlashes)}(?=[/?#]|$)`);
+            return path.replace(/^\/+/g, '/').replace(baseUrlRegexp, '');
         }
     }
     return path;
