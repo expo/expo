@@ -2,4 +2,4 @@
 'expo': patch
 ---
 
-[Android] Add the opt-in `expo.modules.START_REACT_HOST_EARLY` manifest meta-data. When it is `true`, the ReactHost starts in `Application.onCreate` on Android 15 and later if an Activity launches the process, so the React instance is created while the first Activity is created.
+[Android] Start the ReactHost in `Application.onCreate` in release builds on Android 15 and later when an Activity launches the process, so the React instance is created while the first Activity is created. To turn it off, set the `expo.modules.START_REACT_HOST_EARLY` manifest meta-data to `false`.

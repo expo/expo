@@ -33,21 +33,21 @@ object ApplicationLifecycleDispatcher {
     }
   }
 
-  // Opt-in with the START_REACT_HOST_EARLY meta-data. Skips push, broadcast and job starts.
+  // Opt-out with the START_REACT_HOST_EARLY meta-data set to false. Skips push, broadcast and job starts.
   private fun shouldStartReactHostEarly(application: Application): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
       return false
     }
     return runCatching {
-      isOptedIn(application) && isStartedForActivity(application)
+      !isOptedOut(application) && isStartedForActivity(application)
     }.getOrDefault(false)
   }
 
-  private fun isOptedIn(application: Application): Boolean =
+  private fun isOptedOut(application: Application): Boolean =
     application.packageManager
       .getApplicationInfo(application.packageName, PackageManager.GET_META_DATA)
       .metaData
-      ?.getBoolean(START_REACT_HOST_EARLY_KEY) == true
+      ?.getBoolean(START_REACT_HOST_EARLY_KEY, true) == false
 
   @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
   private fun isStartedForActivity(application: Application): Boolean {
