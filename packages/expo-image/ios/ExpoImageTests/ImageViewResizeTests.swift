@@ -153,12 +153,78 @@ struct ImageViewResizeTests {
 @MainActor
 @Suite("ImageView late images")
 struct ImageViewLateImageTests {
-  private func startLoad(allowDownscaling: Bool, recyclingKey: String? = nil) throws -> (view: ImageView, url: URL) {
+  enum Change: CaseIterable {
+    case none, clear, replace, recycle, imageRef
+  }
+
+  private func queueCompletion(on view: ImageView, cachedImage: UIImage?) async throws {
+    // Queue a memory hit or an invalid URL error on the next main queue turn, even on the main thread.
+    let queue = SDCallbackQueue(dispatchQueue: .main)
+    queue.policy = .dispatch
+    view.imageManager.optionsProcessor = SDWebImageOptionsProcessor { _, options, context in
+      var context = context ?? [:]
+      context[.callbackQueue] = queue
+      return SDWebImageOptionsResult(options: options, context: context)
+    }
+
+    let source = ImageSource()
+    let url = try #require(URL(string: "https://example.com/\(UUID().uuidString).png"))
+    if let cachedImage {
+      source.uri = url
+      await SDImageCache.shared.store(cachedImage, forKey: url.absoluteString, toDisk: false)
+    }
+    defer { SDImageCache.shared.removeImageFromMemory(forKey: url.absoluteString) }
+
+    view.cachePolicy = .memory
+    view.allowDownscaling = false
+    view.recyclingKey = "first"
+    view.sources = [source]
+    view.bounds = square(100)
+  }
+
+  @Test(arguments: Change.allCases, [true, false])
+  func `only the current source can display an image or report a result`(change: Change, success: Bool) async throws {
+    let view = ImageView()
+    let renderer = UIGraphicsImageRenderer(size: square(10).size)
+    let cached = success ? renderer.image { _ in } : nil
+    var didLoad = false
+    var didFail = false
+    view.onLoad.onEventSent = { _ in didLoad = true }
+    view.onError.onEventSent = { _ in didFail = true }
+    try await queueCompletion(on: view, cachedImage: cached)
+    try #require(!didLoad && !didFail && view.sourceImage == nil)
+
+    view.lockResource = true
+    var expected: UIImage?
+    switch change {
+    case .none:
+      expected = cached
+    case .clear:
+      view.sources = nil
+    case .replace:
+      view.sources = [ImageSource()]
+    case .recycle:
+      view.recyclingKey = "second"
+    case .imageRef:
+      let ref = renderer.image { _ in }
+      view.renderImageRef(ref)
+      expected = ref
+    }
+
+    await withCheckedContinuation { done in
+      DispatchQueue.main.async { done.resume() }
+    }
+    #expect(view.sourceImage === expected)
+    #expect(didLoad == (change == .none && success))
+    #expect(didFail == (change == .none && !success))
+  }
+
+  /// Starts to load an image that the view downscales off the main thread.
+  private func startLoad(recyclingKey: String? = nil) throws -> (view: ImageView, url: URL) {
     let view = ImageView()
     let url = try makeImageFile(pixelSize: square(400).size * view.screenScale)
     var source = ImageSource()
     source.uri = url
-    view.allowDownscaling = allowDownscaling
     view.recyclingKey = recyclingKey
     view.sources = [source]
     view.bounds = square(100)
@@ -173,26 +239,10 @@ struct ImageViewLateImageTests {
   }
 
   @Test
-  func `replacing the source cancels the previous request even when locked`() throws {
-    let (view, url) = try startLoad(allowDownscaling: false)
-    defer { try? FileManager.default.removeItem(at: url) }
-    let operation = try #require(view.pendingOperation)
-    view.lockResource = true
-    let replacement = ImageSource()
-    replacement.uri = URL(string: "https://example.com/replacement.png")
-    view.sources = [replacement]
-    view.reload()
-
-    #expect(operation.isCancelled)
-    #expect(view.pendingOperation == nil)
-  }
-
-  @Test(arguments: [true, false], [true, false])
-  func `drops the image of a load that ends after the source is removed`(downscale: Bool, locked: Bool) async throws {
-    let (view, url) = try startLoad(allowDownscaling: downscale)
+  func `drops the image of a load that ends after the source is removed`() async throws {
+    let (view, url) = try startLoad()
     defer { try? FileManager.default.removeItem(at: url) }
 
-    view.lockResource = locked
     view.sources = nil
     view.reload()
 
@@ -200,9 +250,9 @@ struct ImageViewLateImageTests {
     #expect(view.sourceImage == nil)
   }
 
-  @Test(arguments: [true, false])
-  func `drops the image of a load that ends after a locked view gets a new recycling key`(downscale: Bool) async throws {
-    let (view, url) = try startLoad(allowDownscaling: downscale, recyclingKey: "a")
+  @Test
+  func `drops the image of a load that ends after a locked view gets a new recycling key`() async throws {
+    let (view, url) = try startLoad(recyclingKey: "a")
     defer { try? FileManager.default.removeItem(at: url) }
 
     view.lockResource = true
@@ -213,9 +263,9 @@ struct ImageViewLateImageTests {
     #expect(view.sourceImage == nil)
   }
 
-  @Test(arguments: [true, false])
-  func `keeps an image ref that a locked view gets while it loads`(downscale: Bool) async throws {
-    let (view, url) = try startLoad(allowDownscaling: downscale)
+  @Test
+  func `keeps an image ref that a locked view gets while it loads`() async throws {
+    let (view, url) = try startLoad()
     defer { try? FileManager.default.removeItem(at: url) }
     let ref = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { _ in }
 
