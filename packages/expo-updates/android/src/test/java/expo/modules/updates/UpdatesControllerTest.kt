@@ -82,6 +82,21 @@ class UpdatesControllerTest {
   }
 
   @Test
+  fun `only RSA certificates can use the default signing algorithm`() {
+    val certificate = UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE
+    val metadata = UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_METADATA
+    val mlDsaCertificate = getTestCertificate(TestCertificateType.MLDSA87_VALID)
+    val rsaCertificate = getTestCertificate(TestCertificateType.RSA_WITH_MLDSA87_OBJECT_IDENTIFIER_EXTENSION)
+    for (values in listOf(emptyMap(), mapOf(metadata to mapOf("keyid" to "main")))) {
+      val mlDsa = createConfiguration(values + (certificate to mlDsaCertificate))
+      assertFalse(UpdatesController.hasValidCodeSigningConfiguration(mlDsa, logger))
+
+      val rsa = createConfiguration(values + (certificate to rsaCertificate))
+      assertTrue(UpdatesController.hasValidCodeSigningConfiguration(rsa, logger))
+    }
+  }
+
+  @Test
   fun `hasValidCodeSigningConfiguration is true for valid code signing`() {
     val codeSigningValues = listOf(
       createCodeSigningValues(TestCertificateType.VALID, "rsa-v1_5-sha256"),

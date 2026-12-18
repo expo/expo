@@ -33,7 +33,7 @@ class CertificateChain(private val certificateStrings: List<String>) {
       throw CertificateException("No code signing certificates provided")
     }
 
-    val certificateChain = certificateStrings.map { constructCertificate(it) }
+    val certificateChain = certificateStrings.map { parseCertificate(it).apply { checkValidity() } }
     certificateChain.validateChain()
     val leafCertificate = certificateChain[0]
     if (!leafCertificate.isCodeSigningCertificate()) {
@@ -43,13 +43,9 @@ class CertificateChain(private val certificateStrings: List<String>) {
   }
 
   companion object {
-    private fun constructCertificate(certificateString: String): X509Certificate {
-      return (
-        CertificateFactory.getInstance("X.509")
-          .generateCertificate(certificateString.byteInputStream()) as X509Certificate
-        ).apply {
-        checkValidity()
-      }
+    internal fun parseCertificate(certificateString: String): X509Certificate {
+      return CertificateFactory.getInstance("X.509")
+        .generateCertificate(certificateString.byteInputStream()) as X509Certificate
     }
 
     private fun X509Certificate.isCodeSigningCertificate(): Boolean {
