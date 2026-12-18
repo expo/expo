@@ -42,7 +42,7 @@ struct NetworkModuleTests {
     // `evalAsync` resumes off the JavaScript thread, so the result is read on it.
     let state = try decodeState(try await runtime.execute { try result.take().asString() })
 
-    #expect(state.keys == ["isConnected", "isInternetReachable", "type"])
+    #expect(state.keys == ["isConnected", "isConnectionExpensive", "isInternetReachable", "type"])
     #expect(["NONE", "UNKNOWN", "CELLULAR", "WIFI", "ETHERNET"].contains(state.type))
     #expect(state.isInternetReachable == state.isConnected)
     #expect((state.type == "NONE") == !state.isConnected)
