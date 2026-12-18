@@ -48,10 +48,33 @@ class CodeSigningConfiguration internal constructor(
   )
 
   init {
-    // Like an unknown algorithm, this makes the configuration invalid: no update is requested or
-    // applied. Only ML-DSA-87 needs Bouncy Castle, so other algorithms never look for it.
-    if (algorithmFromMetadata == CodeSigningAlgorithm.ML_DSA_87 && !isMLDSA87VerifierAvailable()) {
-      throw Exception(ML_DSA_87_VERIFIER_UNAVAILABLE_MESSAGE)
+    // Like an unknown algorithm, each of these makes the configuration invalid: no update is
+    // requested or applied. Other algorithms skip all of them, so they never look for Bouncy Castle.
+    if (algorithmFromMetadata == CodeSigningAlgorithm.ML_DSA_87) {
+      // Both options exist for Expo Go and development certificates, which are RSA. With either
+      // of them, an update could be accepted without a valid ML-DSA-87 signature. The certificate
+      // chain is checked first, so that a configuration with both always gets the same error.
+      if (includeManifestResponseCertificateChain) {
+        throw Exception(
+          mlDSA87UnsupportedOptionMessage(
+            "codeSigningIncludeManifestResponseCertificateChain",
+            "expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN",
+            "a certificate chain in the manifest response is verified with RSA whatever the algorithm is"
+          )
+        )
+      }
+      if (allowUnsignedManifests) {
+        throw Exception(
+          mlDSA87UnsupportedOptionMessage(
+            "codeSigningAllowUnsignedManifests",
+            "expo.modules.updates.CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS",
+            "an update without a signature would be accepted"
+          )
+        )
+      }
+      if (!isMLDSA87VerifierAvailable()) {
+        throw Exception(ML_DSA_87_VERIFIER_UNAVAILABLE_MESSAGE)
+      }
     }
   }
 
@@ -112,22 +135,45 @@ class CodeSigningConfiguration internal constructor(
       throw Exception("Key with keyid=${info.keyId} from signature not found in client configuration")
     }
 
-    // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
-    // algorithm specified in the configuration
     if (info.algorithm != algorithmFromMetadata) {
+      // An app configured with ML-DSA-87 only accepts a signature that is declared as ML-DSA-87.
+      // A header without alg is read as RSA, so it is rejected here too.
+      if (algorithmFromMetadata == CodeSigningAlgorithm.ML_DSA_87) {
+        val expectedAlgorithm = "alg=\"${algorithmFromMetadata.algorithmName}\""
+        val receivedAlgorithm = if (info.hasAlgorithm) {
+          "alg=\"${info.algorithm.algorithmName}\""
+        } else {
+          "no alg"
+        }
+        throw Exception(
+          "The expo-signature header must have $expectedAlgorithm, because code signing is configured with that algorithm, but it has $receivedAlgorithm. " +
+            "The update was probably signed with another algorithm. " +
+            "Sign updates with the ML-DSA-87 key and send $expectedAlgorithm in the expo-signature header."
+        )
+      }
+
+      // note that for RSA a mismatched algorithm doesn't fail early. it still tries to verify the signature with
+      // the algorithm specified in the configuration
       logger.warn(UpdatesLogMessage.SystemCodeSigningAlgorithmMismatch, values = mapOf("alg" to info.algorithm.toString()))
     }
 
     return when (algorithmFromMetadata) {
       CodeSigningAlgorithm.RSA_SHA256 -> {
-        if (namesMLDSA87Algorithm(embeddedCertificateString)) {
-          throw CertificateException(
-            "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"${algorithmFromMetadata.algorithmName}\" (the default when alg is not set). " +
-              "The certificate was probably replaced without updating alg. " +
-              "Set alg to \"${CodeSigningAlgorithm.ML_DSA_87.algorithmName}\", or embed an RSA certificate, then rebuild the app."
-          )
+        try {
+          validateRSASHA256Signature(CertificateChain(listOf(embeddedCertificateString)), info, bodyBytes)
+        } catch (e: Exception) {
+          // The check for ML-DSA-87 can match a valid RSA certificate, so it only runs after RSA
+          // validation has failed, to replace an error that doesn't point at the algorithm.
+          if (namesMLDSA87Algorithm(embeddedCertificateString)) {
+            throw CertificateException(
+              "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"${algorithmFromMetadata.algorithmName}\" (the default when alg is not set). " +
+                "The certificate was probably replaced without updating alg. " +
+                "Set alg to \"${CodeSigningAlgorithm.ML_DSA_87.algorithmName}\", or embed an RSA certificate, then rebuild the app.",
+              e
+            )
+          }
+          throw e
         }
-        validateRSASHA256Signature(CertificateChain(listOf(embeddedCertificateString)), info, bodyBytes)
       }
       CodeSigningAlgorithm.ML_DSA_87 -> validateMLDSA87Signature(info, bodyBytes)
     }
@@ -179,14 +225,22 @@ class CodeSigningConfiguration internal constructor(
       0x06, 0x09, 0x60, 0x86.toByte(), 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13
     )
 
+    private fun mlDSA87UnsupportedOptionMessage(optionName: String, manifestMetadataName: String, consequence: String): String {
+      return "Code signing is configured with the algorithm \"${CodeSigningAlgorithm.ML_DSA_87.algorithmName}\" and with $optionName, which cannot be combined: $consequence. " +
+        "That option is only for RSA development certificates, such as those of Expo Go. " +
+        "Turn off $optionName ($manifestMetadataName in AndroidManifest.xml), or configure code signing with an RSA certificate, then rebuild the app."
+    }
+
     /**
-     * Whether the certificate names ML-DSA-87 as the algorithm of its key or of its signature.
+     * Whether the encoded object identifier of ML-DSA-87 appears anywhere in the certificate.
      *
      * This runs for apps that are configured with another algorithm. Those apps may not contain
-     * Bouncy Castle, so the certificate can't be parsed with it. This looks for the encoded object
-     * identifier instead. It only decides which error is reported: a certificate that names
-     * ML-DSA-87 can't pass RSA verification. Returns false for anything that can't be read, so
-     * that other certificates keep their existing error handling.
+     * Bouncy Castle, so the certificate can't be parsed with it. This looks for the bytes of the
+     * object identifier instead, without checking that they are the algorithm of the key or of the
+     * signature. A valid RSA certificate can contain them too, for example in an extension, so
+     * this must not decide whether a certificate is accepted. It only refines the error after RSA
+     * validation has already failed. Returns false for anything that can't be read, so that other
+     * certificates keep their existing error.
      */
     internal fun namesMLDSA87Algorithm(certificateString: String): Boolean {
       val startIndex = certificateString.indexOf(PEM_CERTIFICATE_START_DELIMITER)

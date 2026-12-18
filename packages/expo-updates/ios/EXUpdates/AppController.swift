@@ -266,6 +266,11 @@ public class AppController: NSObject {
           .configDisabledInvalidConfiguration,
           values: ["reason": updatesConfigurationValidationResult.logReason, "cause": "Ensure a runtime version is supplied."]
         )
+      case let .InvalidCodeSigningConfiguration(cause):
+        logger.warn(
+          .configDisabledInvalidConfiguration,
+          values: ["reason": updatesConfigurationValidationResult.logReason, "cause": cause]
+        )
       }
       return nil
     }()

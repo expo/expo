@@ -138,6 +138,34 @@ struct CodeSigningConfigurationTests {
     }
   }
 
+  // MARK: - ML-DSA-87 with options for RSA development certificates
+
+  @Test
+  func `throws for ML-DSA-87 with an option for RSA development certificates`() {
+    let chainOption = UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey
+    let unsignedOption = UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey
+    let cases: [(includeChain: Bool, allowUnsigned: Bool, options: [String])] = [
+      (true, false, [chainOption]),
+      (false, true, [unsignedOption]),
+      (true, true, [chainOption, unsignedOption])
+    ]
+    for (includeChain, allowUnsigned, expectedOptions) in cases {
+      #expect {
+        _ = try CodeSigningConfiguration(
+          embeddedCertificateString: getTestCertificate(.mldsa87Test),
+          metadata: [CodeSigningMetadataFields.AlgorithmFieldKey: CodeSigningAlgorithm.ML_DSA_87.rawValue],
+          includeManifestResponseCertificateChain: includeChain,
+          allowUnsignedManifests: allowUnsigned
+        )
+      } throws: { error in
+        guard case let CodeSigningError.MLDSA87DevelopmentOptionsError(options) = error else {
+          return false
+        }
+        return options == expectedOptions && expectedOptions.allSatisfy { error.localizedDescription.contains($0) }
+      }
+    }
+  }
+
   // MARK: - validateSignature
 
   @Suite("validateSignature")
@@ -294,6 +322,24 @@ struct CodeSigningConfigurationTests {
       #expect(signatureValidationResult.validationResult == ValidationResult.invalid)
       #expect(signatureValidationResult.expoProjectInformation == nil)
     }
+
+    @Test
+    func `verifies with RSA when the signature header names another algorithm`() throws {
+      // An RSA configuration logs a warning about the mismatch and still verifies with RSA.
+      let configuration = try CodeSigningConfiguration(
+        embeddedCertificateString: getTestCertificate(TestCertificate.test),
+        metadata: [:],
+        includeManifestResponseCertificateChain: false,
+        allowUnsignedManifests: false
+      )
+      let signatureValidationResult = try configuration.validateSignature(
+        logger: UpdatesLogger(),
+        signature: CertificateFixtures.testExpoUpdatesManifestBodySignature + ", alg=\"ml-dsa-87\"",
+        signedData: CertificateFixtures.testExpoUpdatesManifestBody.data(using: .utf8)!,
+        manifestResponseCertificateChain: nil
+      )
+      #expect(signatureValidationResult.validationResult == ValidationResult.valid)
+    }
   }
 
   // MARK: - validateSignature with ML-DSA-87
@@ -304,6 +350,8 @@ struct CodeSigningConfigurationTests {
     private static let manifestBody = Data(CertificateFixtures.testExpoUpdatesManifestBody.utf8)
     // The RSA signature of the manifest body, with the key id that these tests configure.
     private static let rsaSignature = CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\""
+    // The same signature in a header that names ML-DSA-87, as the configuration requires.
+    private static let rsaSignatureNamedMLDSA87 = rsaSignature + ", alg=\"ml-dsa-87\""
 
     private static func createConfiguration(
       certificate: TestCertificate,
@@ -392,21 +440,47 @@ struct CodeSigningConfigurationTests {
 
     @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
     func `returns invalid when the signature is not an ML-DSA-87 signature`() throws {
-      let rsaResult = try Self.validate(certificate: .mldsa87Test, signature: Self.rsaSignature)
+      let rsaResult = try Self.validate(certificate: .mldsa87Test, signature: Self.rsaSignatureNamedMLDSA87)
       #expect(rsaResult.validationResult == ValidationResult.invalid)
 
-      let shortResult = try Self.validate(certificate: .mldsa87Test, signature: "sig=\"aGVsbG8=\", keyid=\"test\"")
+      let shortResult = try Self.validate(
+        certificate: .mldsa87Test,
+        signature: "sig=\"aGVsbG8=\", keyid=\"test\", alg=\"ml-dsa-87\""
+      )
       #expect(shortResult.validationResult == ValidationResult.invalid)
     }
 
-    @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
-    func `verifies with the configured algorithm when the signature header names another`() throws {
-      // Without `alg`, the header is read as rsa-v1_5-sha256. That logs a warning and does not change the verification.
+    // The header is rejected before the signature is verified, so this does not depend on the operating system.
+    @Test
+    func `throws when the signature header does not name an algorithm`() {
+      // The signature itself is valid. Without `alg`, the header is read as rsa-v1_5-sha256.
       let signatureWithoutAlgorithm = CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
         .replacingOccurrences(of: ", alg=\"ml-dsa-87\"", with: "")
       #expect(signatureWithoutAlgorithm != CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature)
-      let result = try Self.validate(certificate: .mldsa87Test, signature: signatureWithoutAlgorithm)
-      #expect(result.validationResult == ValidationResult.valid)
+      #expect {
+        try Self.validate(certificate: .mldsa87Test, signature: signatureWithoutAlgorithm)
+      } throws: { error in
+        guard case let CodeSigningError.SignatureAlgorithmMismatchError(expectedAlgorithm, receivedAlgorithm) = error else {
+          return false
+        }
+        return expectedAlgorithm == "ml-dsa-87" && receivedAlgorithm == nil && error.localizedDescription.contains("but it has no alg.")
+      }
+    }
+
+    @Test
+    func `throws when the signature header names another algorithm`() {
+      let signatureNamedRSA = CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+        .replacingOccurrences(of: "alg=\"ml-dsa-87\"", with: "alg=\"rsa-v1_5-sha256\"")
+      #expect(signatureNamedRSA != CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature)
+      #expect {
+        try Self.validate(certificate: .mldsa87Test, signature: signatureNamedRSA)
+      } throws: { error in
+        guard case let CodeSigningError.SignatureAlgorithmMismatchError(expectedAlgorithm, receivedAlgorithm) = error else {
+          return false
+        }
+        return expectedAlgorithm == "ml-dsa-87" && receivedAlgorithm == "rsa-v1_5-sha256" &&
+          error.localizedDescription.contains("but it has alg=\"rsa-v1_5-sha256\".")
+      }
     }
 
     @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
@@ -439,7 +513,7 @@ struct CodeSigningConfigurationTests {
     @Test
     func `throws when the algorithm is ML-DSA-87 and the certificate has an RSA key`() {
       #expect {
-        try Self.validate(certificate: .test, signature: Self.rsaSignature)
+        try Self.validate(certificate: .test, signature: Self.rsaSignatureNamedMLDSA87)
       } throws: { error in
         guard case let CodeSigningError.CertificateAlgorithmMismatchError(algorithm, certificateKeyDescription) = error else {
           return false

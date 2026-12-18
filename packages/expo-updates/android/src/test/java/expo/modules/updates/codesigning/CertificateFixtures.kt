@@ -22,14 +22,20 @@ enum class TestCertificateType(val certName: String) {
 
   // ML-DSA-87 certificates. MLDSA87_VALID and MLDSA87_VALIDITY_EXPIRED are generated with
   // @expo/code-signing-certificates, and MLDSA87_SIGNATURE_INVALID is MLDSA87_VALID with its last
-  // byte changed. The others are generated with the OpenSSL 3.6.1 CLI and share one key.
+  // byte changed. The others are generated with the OpenSSL 3.6.1 CLI and share one key, except
+  // MLDSA87_UNKNOWN_CRITICAL_EXTENSION, which has its own key. Its extension 1.2.3.4 is critical.
   MLDSA87_VALID("mldsa87Test"),
   MLDSA87_OPENSSL("mldsa87OpenSSL"),
   MLDSA87_VALIDITY_EXPIRED("mldsa87ValidityExpired"),
   MLDSA87_SIGNATURE_INVALID("mldsa87SignatureInvalid"),
   MLDSA87_NOT_CODE_SIGNING_EXTENDED_USAGE("mldsa87NoCodeSigningExtendedUsage"),
   MLDSA87_NO_KEY_USAGE("mldsa87NoKeyUsage"),
-  MLDSA87_EXPO_PROJECT_INFORMATION("mldsa87ExpoProjectInformation")
+  MLDSA87_EXPO_PROJECT_INFORMATION("mldsa87ExpoProjectInformation"),
+  MLDSA87_UNKNOWN_CRITICAL_EXTENSION("mldsa87UnknownCriticalExtension"),
+
+  // An RSA certificate with the key of VALID, generated with the OpenSSL 3.6.1 CLI. Its extension
+  // 1.2.3.4.5 is not critical, and its value is the encoded object identifier of ML-DSA-87.
+  RSA_WITH_MLDSA87_OBJECT_IDENTIFIER_EXTENSION("rsaWithMLDSA87ObjectIdentifierExtension")
 }
 
 fun getTestCertificate(testCertificateType: TestCertificateType): String {

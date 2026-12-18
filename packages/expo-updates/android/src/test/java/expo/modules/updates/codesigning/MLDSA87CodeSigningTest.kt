@@ -2,6 +2,8 @@ package expo.modules.updates.codesigning
 
 import android.util.Base64
 import expo.modules.updates.logging.UpdatesLogger
+import expo.modules.updatesinterface.UpdatesLogEntryListener
+import expo.modules.updatesinterface.UpdatesLogEntryListenerRegistry
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
 import org.bouncycastle.asn1.ASN1Sequence
 import org.bouncycastle.asn1.DERNull
@@ -16,10 +18,12 @@ import java.security.SignatureException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateNotYetValidException
+import java.util.Collections
 import java.util.Date
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -41,7 +45,9 @@ class MLDSA87CodeSigningTest {
 
   private fun createConfiguration(
     certificateType: TestCertificateType,
-    algorithmName: String? = "ml-dsa-87"
+    algorithmName: String? = "ml-dsa-87",
+    includeManifestResponseCertificateChain: Boolean = false,
+    allowUnsignedManifests: Boolean = false
   ): CodeSigningConfiguration {
     return CodeSigningConfiguration(
       getTestCertificate(certificateType),
@@ -49,8 +55,8 @@ class MLDSA87CodeSigningTest {
         algorithmName?.let { CODE_SIGNING_METADATA_ALGORITHM_KEY to it },
         CODE_SIGNING_METADATA_KEY_ID_KEY to "test"
       ).toMap(),
-      includeManifestResponseCertificateChain = false,
-      allowUnsignedManifests = false
+      includeManifestResponseCertificateChain,
+      allowUnsignedManifests
     )
   }
 
@@ -131,16 +137,55 @@ class MLDSA87CodeSigningTest {
   }
 
   @Test
-  fun testValidateSignature_UsesConfiguredAlgorithmWhenSignatureHeaderHasAnotherAlgorithm() {
+  fun testValidateSignature_ThrowsWhenSignatureHeaderHasAnotherAlgorithm() {
     val configuration = createConfiguration(TestCertificateType.MLDSA87_VALID)
     val signatureWithRSAAlgorithm = CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
       .replace("alg=\"ml-dsa-87\"", "alg=\"rsa-v1_5-sha256\"")
+    val exception = assertFailsWith<Exception> {
+      validate(configuration, signatureWithRSAAlgorithm)
+    }
     assertEquals(
-      CodeSigningAlgorithm.RSA_SHA256,
-      SignatureHeaderInfo.parseSignatureHeader(signatureWithRSAAlgorithm).algorithm
+      "The expo-signature header must have alg=\"ml-dsa-87\", because code signing is configured with that algorithm, but it has alg=\"rsa-v1_5-sha256\". " +
+        "The update was probably signed with another algorithm. " +
+        "Sign updates with the ML-DSA-87 key and send alg=\"ml-dsa-87\" in the expo-signature header.",
+      exception.message
     )
-    val result = validate(configuration, signatureWithRSAAlgorithm)
+  }
+
+  @Test
+  fun testValidateSignature_ThrowsWhenSignatureHeaderHasNoAlgorithm() {
+    val configuration = createConfiguration(TestCertificateType.MLDSA87_VALID)
+    val signatureWithoutAlgorithm = CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature
+      .replace(", alg=\"ml-dsa-87\"", "")
+    assertFalse(signatureWithoutAlgorithm.contains("alg="))
+    val exception = assertFailsWith<Exception> {
+      validate(configuration, signatureWithoutAlgorithm)
+    }
+    assertEquals(
+      "The expo-signature header must have alg=\"ml-dsa-87\", because code signing is configured with that algorithm, but it has no alg. " +
+        "The update was probably signed with another algorithm. " +
+        "Sign updates with the ML-DSA-87 key and send alg=\"ml-dsa-87\" in the expo-signature header.",
+      exception.message
+    )
+  }
+
+  @Test
+  fun testValidateSignature_RSAOnlyWarnsWhenSignatureHeaderHasAnotherAlgorithm() {
+    val configuration = createConfiguration(TestCertificateType.VALID, "rsa-v1_5-sha256")
+    val warnings: MutableList<Map<String, Any>> = Collections.synchronizedList(mutableListOf())
+    val listener = UpdatesLogEntryListener { entry ->
+      if (entry["key"] == "system.codeSigningAlgorithmMismatch") {
+        warnings.add(entry)
+      }
+    }
+    UpdatesLogEntryListenerRegistry.add(listener)
+    val result = try {
+      validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\", alg=\"ml-dsa-87\"")
+    } finally {
+      UpdatesLogEntryListenerRegistry.remove(listener)
+    }
     assertEquals(SignatureValidationResult(ValidationResult.VALID, null), result)
+    assertEquals(listOf("warn"), warnings.map { it["level"] })
   }
 
   @Test
@@ -210,6 +255,8 @@ class MLDSA87CodeSigningTest {
           "Set alg to \"ml-dsa-87\", or embed an RSA certificate, then rebuild the app.",
         exception.message
       )
+      // The error of the RSA validation that failed first
+      assertNotNull(exception.cause)
     }
   }
 
@@ -217,7 +264,7 @@ class MLDSA87CodeSigningTest {
   fun testValidateSignature_ThrowsWhenAlgorithmIsMLDSA87AndCertificateIsRSA() {
     val configuration = createConfiguration(TestCertificateType.VALID)
     val exception = assertFailsWith<CertificateException> {
-      validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\"")
+      validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\", alg=\"ml-dsa-87\"")
     }
     assertEquals(
       "The code signing certificate does not contain an ML-DSA-87 public key (its key algorithm is 1.2.840.113549.1.1.1), " +
@@ -233,6 +280,67 @@ class MLDSA87CodeSigningTest {
     val configuration = createConfiguration(TestCertificateType.VALID, "rsa-v1_5-sha256")
     val result = validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\"")
     assertEquals(SignatureValidationResult(ValidationResult.VALID, null), result)
+  }
+
+  @Test
+  fun testValidateSignature_RSAValidWhenCertificateHasMLDSA87ObjectIdentifierInExtension() {
+    val certificate = getTestCertificate(TestCertificateType.RSA_WITH_MLDSA87_OBJECT_IDENTIFIER_EXTENSION)
+    assertTrue(CodeSigningConfiguration.namesMLDSA87Algorithm(certificate))
+
+    // null means that alg is not set, which defaults to RSA
+    for (algorithmName in listOf("rsa-v1_5-sha256", null)) {
+      val configuration = createConfiguration(TestCertificateType.RSA_WITH_MLDSA87_OBJECT_IDENTIFIER_EXTENSION, algorithmName)
+      val result = validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\"")
+      assertEquals(SignatureValidationResult(ValidationResult.VALID, null), result)
+    }
+  }
+
+  @Test
+  fun testConstructor_ThrowsWhenAlgorithmIsMLDSA87AndCertificateChainIsIncluded() {
+    // The certificate chain is reported first when both options are set.
+    for (allowUnsignedManifests in listOf(false, true)) {
+      val exception = assertFailsWith<Exception> {
+        createConfiguration(
+          TestCertificateType.MLDSA87_VALID,
+          includeManifestResponseCertificateChain = true,
+          allowUnsignedManifests = allowUnsignedManifests
+        )
+      }
+      assertEquals(
+        "Code signing is configured with the algorithm \"ml-dsa-87\" and with codeSigningIncludeManifestResponseCertificateChain, which cannot be combined: a certificate chain in the manifest response is verified with RSA whatever the algorithm is. " +
+          "That option is only for RSA development certificates, such as those of Expo Go. " +
+          "Turn off codeSigningIncludeManifestResponseCertificateChain (expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN in AndroidManifest.xml), or configure code signing with an RSA certificate, then rebuild the app.",
+        exception.message
+      )
+    }
+  }
+
+  @Test
+  fun testConstructor_ThrowsWhenAlgorithmIsMLDSA87AndUnsignedManifestsAreAllowed() {
+    val exception = assertFailsWith<Exception> {
+      createConfiguration(TestCertificateType.MLDSA87_VALID, allowUnsignedManifests = true)
+    }
+    assertEquals(
+      "Code signing is configured with the algorithm \"ml-dsa-87\" and with codeSigningAllowUnsignedManifests, which cannot be combined: an update without a signature would be accepted. " +
+        "That option is only for RSA development certificates, such as those of Expo Go. " +
+        "Turn off codeSigningAllowUnsignedManifests (expo.modules.updates.CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS in AndroidManifest.xml), or configure code signing with an RSA certificate, then rebuild the app.",
+      exception.message
+    )
+  }
+
+  @Test
+  fun testRSA_AllowsCertificateChainAndUnsignedManifests() {
+    // null means that alg is not set, which defaults to RSA
+    for (algorithmName in listOf("rsa-v1_5-sha256", null)) {
+      val configuration = createConfiguration(
+        TestCertificateType.CHAIN_ROOT,
+        algorithmName,
+        includeManifestResponseCertificateChain = true,
+        allowUnsignedManifests = true
+      )
+      val result = configuration.validateSignature(null, manifestBody, null, logger)
+      assertEquals(SignatureValidationResult(ValidationResult.SKIPPED, null), result)
+    }
   }
 
   @Test
@@ -255,6 +363,34 @@ class MLDSA87CodeSigningTest {
       MLDSA87Certificate.createValidated("not a certificate")
     }
     assertEquals("Code signing certificate is not a PEM-encoded X.509 certificate", exception.message)
+  }
+
+  @Test
+  fun testCreateValidated_ThrowsWhenThereIsMoreThanOneCertificate() {
+    val exception = assertFailsWith<CertificateException> {
+      MLDSA87Certificate.createValidated(
+        getTestCertificate(TestCertificateType.MLDSA87_VALID) + getTestCertificate(TestCertificateType.MLDSA87_OPENSSL)
+      )
+    }
+    assertEquals(
+      "Code signing certificate contains more than one certificate, but ML-DSA-87 code signing uses a single self-signed certificate. " +
+        "The certificate file probably contains a certificate chain. " +
+        "Embed a file with only the ML-DSA-87 code signing certificate, then rebuild the app.",
+      exception.message
+    )
+  }
+
+  @Test
+  fun testCreateValidated_ThrowsWhenCertificateHasUnknownCriticalExtension() {
+    val exception = assertFailsWith<CertificateException> {
+      MLDSA87Certificate.createValidated(getTestCertificate(TestCertificateType.MLDSA87_UNKNOWN_CRITICAL_EXTENSION))
+    }
+    assertEquals(
+      "ML-DSA-87 code signing certificate is invalid: it has a critical extension that expo-updates does not process (1.2.3.4), and such a certificate must be rejected. " +
+        "The certificate was probably generated with extensions that are not needed for code signing. " +
+        "Generate the certificate without that extension, or without marking it critical, then rebuild the app.",
+      exception.message
+    )
   }
 
   @Test

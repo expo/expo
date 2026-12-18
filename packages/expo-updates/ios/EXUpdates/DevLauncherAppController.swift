@@ -15,6 +15,7 @@ enum DevLauncherAppControllerError: Int, Error, LocalizedError {
   case updateLaunchFailed
   case configFailed
   case invalidMaxUpdatesToKeep
+  case invalidCodeSigningConfiguration
 
   var errorDescription: String? {
     switch self {
@@ -30,6 +31,8 @@ enum DevLauncherAppControllerError: Int, Error, LocalizedError {
       return "Failed to launch update with an unknown error"
     case .invalidMaxUpdatesToKeep:
       return "Failed to read stored updates: EXUpdatesMaxUpdatesToKeep must be an integer of at least 2"
+    case .invalidCodeSigningConfiguration:
+      return "Cannot load configuration: the code signing certificate, metadata and options cannot be used together. Check the code signing values in the configuration object and in Expo.plist."
     case .configFailed:
       return "Cannot load configuration from Expo.plist. Please ensure you've followed the setup and installation instructions for expo-updates to create Expo.plist and add it to your Xcode project."
     }
@@ -258,6 +261,8 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
       throw DevLauncherAppControllerError.invalidMaxUpdatesToKeep
     case .InvalidMissingRuntimeVersion:
       throw DevLauncherAppControllerError.invalidRuntimeVersion
+    case .InvalidCodeSigningConfiguration:
+      throw DevLauncherAppControllerError.invalidCodeSigningConfiguration
     }
 
     let updatesConfiguration: UpdatesConfig

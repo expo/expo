@@ -70,6 +70,18 @@ struct MLDSA87CodeSigningCertificateTests {
     }
   }
 
+  @Test(.enabled(if: MLDSA87CodeSigningCertificate.isSupported))
+  func `throws when the certificate has a critical extension that is not processed`() {
+    #expect {
+      try MLDSA87CodeSigningCertificate(certificateString: getTestCertificate(.mldsa87UnknownCriticalExtension))
+    } throws: { error in
+      guard case let CodeSigningError.MLDSA87CertificateFormatError(reason) = error else {
+        return false
+      }
+      return reason.contains("(1.2.3.4)")
+    }
+  }
+
   @Test
   func `throws when the certificate has an RSA key`() {
     #expect {

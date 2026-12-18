@@ -225,8 +225,8 @@ internal struct DERCertificateFields {
  * A self-signed ML-DSA-87 (FIPS 204) code signing certificate, in the X.509 form of RFC 9881.
  *
  * The Security framework is not used for these certificates. The certificate is checked here
- * instead: validity period, issuer equal to subject, the certificate's own signature, and the
- * code signing key usages.
+ * instead: validity period, issuer equal to subject, the certificate's own signature, critical
+ * extensions, and the code signing key usages.
  */
 internal final class MLDSA87CodeSigningCertificate {
   static let publicKeyByteCount = 2592
@@ -236,6 +236,16 @@ internal final class MLDSA87CodeSigningCertificate {
   static let algorithmObjectIdentifier = Data([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13])
   // DER content of the OBJECT IDENTIFIER rsaEncryption, 1.2.840.113549.1.1.1.
   private static let rsaEncryptionObjectIdentifier = Data([0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01])
+
+  // The extensions that may be critical. The basic constraints are among them because OpenSSL marks
+  // them critical in a self-signed certificate. They have no effect on this certificate, which signs
+  // updates and no other certificate.
+  private static let processedCriticalExtensionObjectIdentifiers: Set<String> = [
+    OID.keyUsage.rawValue,
+    OID.extKeyUsage.rawValue,
+    OID.basicConstraints.rawValue,
+    CertificateChain.CodeSigningCertificateExpoProjectInformationOID
+  ]
 
   /**
    * Whether this operating system version can verify ML-DSA-87 signatures.
@@ -318,6 +328,17 @@ internal final class MLDSA87CodeSigningCertificate {
     )
     guard isSelfSignatureValid else {
       throw CodeSigningError.CertificateSelfSignatureInvalidError
+    }
+
+    // RFC 5280 requires rejecting a certificate that has a critical extension which is not processed.
+    // The Security framework does that for RSA certificates, and it is not used here.
+    let unprocessedCriticalExtensions = x509Certificate.criticalExtensionOIDs.filter { objectIdentifier in
+      !MLDSA87CodeSigningCertificate.processedCriticalExtensionObjectIdentifiers.contains(objectIdentifier)
+    }
+    guard unprocessedCriticalExtensions.isEmpty else {
+      throw CodeSigningError.MLDSA87CertificateFormatError(
+        reason: "it has a critical extension that expo-updates does not process (\(unprocessedCriticalExtensions.joined(separator: ", ")))"
+      )
     }
 
     guard x509Certificate.isCodeSigningCertificate() else {
