@@ -1,5 +1,5 @@
 import { render, renderHook, within } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useHeaderConfigProps } from '../views/useHeaderConfigProps';
 import {
@@ -33,8 +33,6 @@ jest.mock('../../native', () => ({
 }));
 
 jest.mock('../../elements', () => {
-  const MockedReact = require('react');
-  const RN = require('react-native');
   return {
     getHeaderTitle: (
       options: { title?: string; headerTitle?: string | ((...args: any[]) => any) },
@@ -45,9 +43,7 @@ jest.mock('../../elements', () => {
         : options.title !== undefined
           ? options.title
           : fallback,
-    HeaderTitle: jest.fn(({ children, ...props }: any) =>
-      MockedReact.createElement(RN.Text, props, children)
-    ),
+    HeaderTitle: jest.requireActual('../../elements/Header/HeaderTitle').HeaderTitle,
   };
 });
 
@@ -198,18 +194,30 @@ describe('letter spacing', () => {
     expect(result.current.titleLetterSpacing).toBeUndefined();
   });
 
-  test('applies headerTitleStyle letterSpacing to the centered title', async () => {
+  test.each([
+    {
+      name: 'the centered title',
+      options: { headerTitleAlign: 'center' as const },
+      container: 'ScreenStackHeaderCenterView',
+    },
+    {
+      name: 'the title next to headerLeft',
+      options: { headerLeft: () => <View testID="left" /> },
+      container: 'ScreenStackHeaderLeftView',
+    },
+  ])('applies headerTitleStyle letterSpacing to $name', async ({ options, container }) => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(
         defaultProps({
           title: 'Spaced',
-          headerTitleAlign: 'center',
           headerTitleStyle: { letterSpacing: -0.5 },
+          ...options,
         })
       )
     );
-    const { getByText } = await render(<>{result.current.children}</>);
-    expect(getByText('Spaced').props.style).toMatchObject({ letterSpacing: -0.5 });
+    const { getByTestId } = await render(<>{result.current.children}</>);
+    const title = within(getByTestId(container)).getByRole('heading', { name: 'Spaced' });
+    expect(StyleSheet.flatten(title.props.style)).toMatchObject({ letterSpacing: -0.5 });
   });
 });
 
