@@ -587,7 +587,9 @@ static const NSTimeInterval EXDevLauncherDefaultRequestTimeout = 10.0;
 #if RCT_DEV
     // Release the old interceptor first: its deinit clears the shared delegate that the new one sets.
     self.networkInterceptor = nil;
-    self.networkInterceptor = [[EXDevLauncherNetworkInterceptor alloc] initWithBundleUrl:bundleUrl];
+    if ([EXDevLauncherNetworkInspectorSettings isEnabledWithInfoDictionary:NSBundle.mainBundle.infoDictionary]) {
+      self.networkInterceptor = [[EXDevLauncherNetworkInterceptor alloc] initWithBundleUrl:bundleUrl];
+    }
 #endif
 
 #if !TARGET_OS_OSX

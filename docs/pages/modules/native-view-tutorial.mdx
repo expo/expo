@@ -22,12 +22,14 @@ Create a new module by running the following command and name the example module
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-web-view'],
-    yarn: ['$ yarn create expo-module expo-web-view'],
-    pnpm: ['$ pnpm create expo-module expo-web-view'],
-    bun: ['$ bun create expo-module expo-web-view'],
+    npm: ['$ npx create-expo-module expo-web-view --features View --modules-api v1'],
+    yarn: ['$ yarn create expo-module expo-web-view --features View --modules-api v1'],
+    pnpm: ['$ pnpm create expo-module expo-web-view --features View --modules-api v1'],
+    bun: ['$ bun create expo-module expo-web-view --features View --modules-api v1'],
   }}
 />
+
+The [`--features View`](/more/create-expo-module/#--features) option adds an example native view. The [`--modules-api v1`](/more/create-expo-module/#--modules-api) option generates the Module DSL code used in this tutorial.
 
 > **info** Since this is an example library and won't be published, press <kbd>Return</kbd> for all prompts to accept the default values.
 
@@ -79,12 +81,12 @@ public class ExpoWebViewModule: Module {
 
 ```tsx src/ExpoWebView.tsx
 import { ViewProps } from 'react-native';
-import { requireNativeViewManager } from 'expo-modules-core';
+import { requireNativeView } from 'expo';
 import * as React from 'react';
 
 export type Props = ViewProps;
 
-const NativeView: React.ComponentType<Props> = requireNativeViewManager('ExpoWebView');
+const NativeView: React.ComponentType<Props> = requireNativeView('ExpoWebView');
 
 export default function ExpoWebView(props: Props) {
   return <NativeView {...props} />;
@@ -99,7 +101,7 @@ export { default as WebView, Props as WebViewProps } from './ExpoWebView';
 import { WebView } from 'expo-web-view';
 
 export default function App() {
-  return <WebView style={{ flex: 1, backgroundColor: 'purple' }} />;
+  return <WebView style={{ flex: 1 }} />;
 }
 ```
 
@@ -169,7 +171,7 @@ To ensure everything is working, start the TypeScript compiler to watch for chan
   }}
 />
 
-You should now see a blank purple screen. While it's not very exciting, it's a good start. Next, turn it into a WebView.
+You should now see the label **ExpoWebView - native view** on a blue-gray background. Next, replace this example view with a WebView.
 
 </Step>
 
@@ -334,14 +336,14 @@ Next, add the `url` prop to the `Props` type.
 
 ```tsx src/ExpoWebView.tsx
 import { ViewProps } from 'react-native';
-import { requireNativeViewManager } from 'expo-modules-core';
+import { requireNativeView } from 'expo';
 import * as React from 'react';
 
 export type Props = {
   url?: string;
 } & ViewProps;
 
-const NativeView: React.ComponentType<Props> = requireNativeViewManager('ExpoWebView');
+const NativeView: React.ComponentType<Props> = requireNativeView('ExpoWebView');
 
 export default function ExpoWebView(props: Props) {
   return <NativeView {...props} />;
@@ -525,7 +527,7 @@ Event payloads are included within the `nativeEvent` property of the event. To a
 
 ```tsx src/ExpoWebView.tsx
 import { ViewProps } from 'react-native';
-import { requireNativeViewManager } from 'expo-modules-core';
+import { requireNativeView } from 'expo';
 import * as React from 'react';
 
 export type OnLoadEvent = {
@@ -537,7 +539,7 @@ export type Props = {
   onLoad?: (event: { nativeEvent: OnLoadEvent }) => void;
 } & ViewProps;
 
-const NativeView: React.ComponentType<Props> = requireNativeViewManager('ExpoWebView');
+const NativeView: React.ComponentType<Props> = requireNativeView('ExpoWebView');
 
 export default function ExpoWebView(props: Props) {
   return <NativeView {...props} />;

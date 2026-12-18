@@ -15,29 +15,6 @@ import org.junit.Test
 
 class SharedObjectTest {
   @Test
-  fun returning_stale_shared_object_throws_instead_of_aborting() = withSingleModule({
-    Function("staleSharedObject") {
-      SharedObjectExampleClass().apply {
-        sharedObjectId = SharedObjectId(Int.MAX_VALUE)
-      }
-    }
-  }) {
-    val message = evaluateScript(
-      """
-      (() => {
-        try {
-          $moduleRef.staleSharedObject();
-          return 'No error';
-        } catch (error) {
-          return error.message;
-        }
-      })()
-      """.trimIndent()
-    ).getString()
-    Truth.assertThat(message).contains("its JavaScript instance is no longer available")
-  }
-
-  @Test
   fun shared_object_class_should_exists() = withJSIInterop {
     val sharedObjectClass = evaluateScript("expo.SharedObject")
     Truth.assertThat(sharedObjectClass.isFunction()).isTrue()
@@ -317,6 +294,46 @@ class SharedObjectTest {
       Truth.assertWithMessage("Hermes did not collect the JS object").that(jsObjectCollected).isTrue()
       Truth.assertWithMessage("The registry still holds the pair").that(registrySize).isEqualTo(0)
       Truth.assertThat(ReleaseTrackingSharedObject.releaseCount).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun returns_a_new_js_object_when_the_previous_one_was_collected_but_not_released() {
+    ReleaseTrackingSharedObject.releaseCount = 0
+    val sharedObject = ReleaseTrackingSharedObject()
+
+    withSingleModule({
+      Class(ReleaseTrackingSharedObject::class) {
+        Constructor { ReleaseTrackingSharedObject() }
+      }
+      Function("getSharedObject") { sharedObject }
+    }) {
+      evaluateScript("(() => { $moduleRef.getSharedObject(); })()")
+      val registry = requireNotNull(jsiInterop.runtimeHolder.get()?.sharedObjectRegistry)
+      val staleId = sharedObject.sharedObjectId
+      val collectedJsObject = registry.pairs.getValue(staleId).second
+
+      collectGarbage()
+      Truth.assertWithMessage("Hermes did not collect the JS object").that(collectedJsObject.lock()).isNull()
+
+      // Hermes can clear the weak reference in an earlier collection than the one that releases the native state.
+      // This restores the state between these two collections.
+      sharedObject.sharedObjectId = staleId
+      registry.pairs[staleId] = sharedObject to collectedJsObject
+      val releaseCount = ReleaseTrackingSharedObject.releaseCount
+
+      evaluateScript("global.sharedObject = $moduleRef.getSharedObject()")
+      val newId = sharedObject.sharedObjectId
+
+      Truth.assertThat(evaluateScript("global.sharedObject instanceof $moduleRef.ReleaseTrackingSharedObject").getBool()).isTrue()
+      Truth.assertThat(newId).isNotEqualTo(staleId)
+
+      // The release of the collected JS object comes after the new pairing.
+      registry.delete(staleId)
+
+      Truth.assertThat(sharedObject.sharedObjectId).isEqualTo(newId)
+      Truth.assertThat(ReleaseTrackingSharedObject.releaseCount).isEqualTo(releaseCount)
+      Truth.assertThat(evaluateScript("global.sharedObject === $moduleRef.getSharedObject()").getBool()).isTrue()
     }
   }
 

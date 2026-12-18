@@ -12,8 +12,6 @@ import com.reactcommunity.rndatetimepicker.RNDateTimePickerPackage
 import com.reactnativecommunity.netinfo.NetInfoModule
 import com.reactnativecommunity.picker.RNCPickerPackage
 import com.reactnativecommunity.slider.ReactSliderPackage
-import com.reactnativecommunity.webview.RNCWebViewModule
-import com.reactnativecommunity.webview.RNCWebViewPackage
 import com.reactnativekeyboardcontroller.KeyboardControllerModule
 import com.reactnativekeyboardcontroller.KeyboardControllerPackage
 import com.reactnativepagerview.PagerViewPackage
@@ -33,8 +31,8 @@ import expo.modules.manifests.core.Manifest
 import fr.greweb.reactnativeviewshot.RNViewShotModule
 import host.exp.exponent.analytics.EXL
 import host.exp.exponent.kernel.ExperienceKey
-import host.exp.exponent.kernel.ExponentKernelModuleProvider
 import host.exp.exponent.kernel.KernelConstants
+import host.exp.exponent.kernel.KernelProvider
 import host.exp.exponent.utils.ScopedContext
 import org.json.JSONException
 import org.reactnative.maskedview.RNCMaskedViewPackage
@@ -43,6 +41,9 @@ import versioned.host.exp.exponent.modules.api.PedometerModule
 import versioned.host.exp.exponent.modules.api.ScreenOrientationModule
 import versioned.host.exp.exponent.modules.api.URLHandlerModule
 import versioned.host.exp.exponent.modules.api.notifications.NotificationsModule
+import versioned.host.exp.exponent.modules.api.webview.ScopedRNCWebViewManager
+import versioned.host.exp.exponent.modules.api.webview.ScopedRNCWebViewModule
+import versioned.host.exp.exponent.modules.api.webview.ScopedWebViewFileAccessPolicy
 import versioned.host.exp.exponent.modules.internal.ExponentAsyncStorageModule
 import versioned.host.exp.exponent.modules.internal.ExponentUnsignedAsyncStorageModule
 import versioned.host.exp.exponent.modules.test.ExponentTestNativeModule
@@ -52,22 +53,9 @@ import java.io.UnsupportedEncodingException
 
 // This is an Expo module but not a unimodule
 class ExponentPackage : ReactPackage {
-  private val isKernel: Boolean
   private val experienceProperties: Map<String, Any?>
   private val manifest: Manifest
   private val moduleRegistryAdapter: ScopedModuleRegistryAdapter
-
-  private constructor(
-    isKernel: Boolean,
-    experienceProperties: Map<String, Any?>,
-    manifest: Manifest,
-    singletonModules: List<SingletonModule>?
-  ) {
-    this.isKernel = isKernel
-    this.experienceProperties = experienceProperties
-    this.manifest = manifest
-    moduleRegistryAdapter = createDefaultModuleRegistryAdapterForPackages(emptyList(), singletonModules, null)
-  }
 
   constructor(
     experienceProperties: Map<String, Any?>,
@@ -76,7 +64,6 @@ class ExponentPackage : ReactPackage {
     delegate: ExponentPackageDelegate?,
     singletonModules: List<SingletonModule>
   ) {
-    isKernel = false
     this.experienceProperties = experienceProperties
     this.manifest = manifest
     val packages = expoPackages ?: ExperiencePackagePicker.packages(manifest)
@@ -113,10 +100,6 @@ class ExponentPackage : ReactPackage {
       }
     )
 
-    if (isKernel) {
-      nativeModules.add((ExponentKernelModuleProvider.newInstance(reactContext) as NativeModule?)!!)
-    }
-
     if (isVerified) {
       try {
         val experienceKey = ExperienceKey.fromManifest(manifest)
@@ -128,7 +111,7 @@ class ExponentPackage : ReactPackage {
         nativeModules.add(SafeAreaContextModule(reactContext))
         nativeModules.add(ScreenOrientationModule(reactContext))
         nativeModules.add(RNGestureHandlerModule(reactContext))
-        nativeModules.add(RNCWebViewModule(reactContext))
+        nativeModules.add(ScopedRNCWebViewModule(reactContext, experienceKey))
         nativeModules.add(NetInfoModule(reactContext))
         nativeModules.add(KeyboardControllerModule(reactContext))
         nativeModules.addAll(svgPackage.getReactModuleInfoProvider().getReactModuleInfos().values.mapNotNull { svgPackage.getModule(it.name, reactContext) })
@@ -171,7 +154,6 @@ class ExponentPackage : ReactPackage {
         MapsPackage(),
         RNGestureHandlerPackage(),
         RNScreensPackage(),
-        RNCWebViewPackage(),
         RNDateTimePickerPackage(),
         RNCMaskedViewPackage(),
         RNCPickerPackage(),
@@ -183,6 +165,25 @@ class ExponentPackage : ReactPackage {
         KeyboardControllerPackage()
       )
     )
+    try {
+      val experienceKey = ExperienceKey.fromManifest(manifest)
+      val scopedContext = ScopedContext(reactContext, experienceKey)
+      val manifestUrl = experienceProperties[KernelConstants.MANIFEST_URL_KEY] as? String
+      val localAssetFiles = manifestUrl?.let { url ->
+        runCatching { KernelProvider.instance.getAppLoaderForManifestUrl(url)?.launcher?.localAssetFiles }.getOrNull()
+      }
+      val allowedAssetFiles = ScopedWebViewFileAccessPolicy.filesFromLocalAssetMap(localAssetFiles)
+      viewManagers.add(
+        ScopedRNCWebViewManager(
+          experienceKey,
+          ScopedWebViewFileAccessPolicy(scopedContext, experienceKey, allowedAssetFiles)
+        )
+      )
+    } catch (e: JSONException) {
+      EXL.e(TAG, e.toString())
+    } catch (e: UnsupportedEncodingException) {
+      EXL.e(TAG, e.toString())
+    }
     viewManagers.addAll(moduleRegistryAdapter.createViewManagers(reactContext))
     return viewManagers
   }
@@ -217,28 +218,6 @@ class ExponentPackage : ReactPackage {
     private val mapsPackage = MapsPackage()
     private val dateTimePackage = RNDateTimePickerPackage()
     private val svgPackage = SvgPackage()
-
-    fun kernelExponentPackage(
-      context: Context,
-      manifest: Manifest,
-      initialURL: String?
-    ): ExponentPackage {
-      val kernelExperienceProperties = mutableMapOf(
-        KernelConstants.LINKING_URI_KEY to "exp://",
-        KernelConstants.IS_HEADLESS_KEY to false
-      ).apply {
-        if (initialURL != null) {
-          this[KernelConstants.INTENT_URI_KEY] = initialURL
-        }
-      }
-      val singletonModules = getOrCreateSingletonModules(context, manifest, null)
-      return ExponentPackage(
-        true,
-        kernelExperienceProperties,
-        manifest,
-        singletonModules
-      )
-    }
 
     fun getOrCreateSingletonModules(
       context: Context?,

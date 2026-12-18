@@ -44,9 +44,11 @@ it('runs `npx expo compile:ios --help`', async () => {
       Options
         --dev                    Build in development mode
         --prod                   Build in production mode (default)
-        --device <device>        Device name or ID to build the app for
+        --device <device>        Simulator name or UDID to build the app for
         --output-dir <dir>       Directory to copy the built app to
         --output-type <app|ipa>  Type of app binary to build
+        --no-build-cache         Clean the Xcode build before building
+        --port <port>            Dev server port the app connects to. Default: 8081
         -h, --help               Usage info
 
       Build the app in development mode:

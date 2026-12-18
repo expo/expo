@@ -2,7 +2,15 @@ import { mergeClasses } from '@expo/styleguide';
 import { breakpoints } from '@expo/styleguide-base';
 import { useRouter } from 'next/compat/router';
 import dynamic from 'next/dynamic';
-import { useEffect, useState, type PropsWithChildren, useRef, useCallback, useMemo } from 'react';
+import {
+  useEffect,
+  useState,
+  type PropsWithChildren,
+  type RefObject,
+  useRef,
+  useCallback,
+  useSyncExternalStore,
+} from 'react';
 
 import { trackServicesPageClick } from '~/common/click-tracking';
 import { getLocaleFromPath } from '~/common/i18n';
@@ -21,9 +29,15 @@ import DocumentationNestedScrollLayout, {
 } from '~/components/DocumentationNestedScrollLayout';
 import { buildBreadcrumbListSchema, buildTechArticleSchema } from '~/constants/structured-data';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { PageMetadata } from '~/types/common';
 import { AskPageAILoading } from '~/ui/components/AskPageAI/AskPageAILoading';
+import {
+  getAskAIVisibilityServerSnapshot,
+  getAskAIVisibilitySnapshot,
+  setAskAIVisibility,
+  subscribeAskAIVisibility,
+} from '~/ui/components/AskPageAI/askAIVisibilityStore';
 import { Breadcrumbs } from '~/ui/components/Breadcrumbs';
 import { Footer } from '~/ui/components/Footer';
 import { Header } from '~/ui/components/Header';
@@ -46,6 +60,17 @@ const AskPageAILazyMount = dynamic(() => import('~/ui/components/AskPageAI/AskPa
   loading: () => <AskPageAILoading />,
 });
 
+const throttledContentScroll = throttle(
+  (tableOfContentsRef: RefObject<TableOfContentsHandles | null>, contentScrollPosition: number) => {
+    window.requestAnimationFrame(() => {
+      if (tableOfContentsRef.current?.handleContentScroll) {
+        tableOfContentsRef.current.handleContentScroll(contentScrollPosition);
+      }
+    });
+  },
+  150
+);
+
 export type DocPageProps = PropsWithChildren<PageMetadata>;
 
 export default function DocumentationPage({
@@ -64,7 +89,11 @@ export default function DocumentationPage({
   searchPosition,
 }: DocPageProps) {
   const [isMobileMenuVisible, setMobileMenuVisible] = useState(false);
-  const [isAskAIVisible, setAskAIVisible] = useState(false);
+  const isAskAIVisible = useSyncExternalStore(
+    subscribeAskAIVisibility,
+    getAskAIVisibilitySnapshot,
+    getAskAIVisibilityServerSnapshot
+  );
   const [hasActivatedAskAI, setHasActivatedAskAI] = useState(false);
   const [isSidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isAskAIExpanded, setAskAIExpanded] = useState(false);
@@ -132,18 +161,25 @@ export default function DocumentationPage({
 
   useEffect(() => {
     if (!isAskAIEligiblePage && isAskAIVisible) {
-      setAskAIVisible(false);
-      handleAskAIExpandedChange(false);
+      setAskAIVisibility(false);
     }
-  }, [handleAskAIExpandedChange, isAskAIEligiblePage, isAskAIVisible]);
+  }, [isAskAIEligiblePage, isAskAIVisible]);
+
+  if (!isAskAIVisible && isAskAIExpanded) {
+    handleAskAIExpandedChange(false);
+  }
+
+  if (isAskAIVisible && !hasActivatedAskAI) {
+    setHasActivatedAskAI(true);
+  }
 
   const handleAskAIChatClose = () => {
     handleAskAIExpandedChange(false);
-    setAskAIVisible(false);
+    setAskAIVisibility(false);
   };
   const handleAskAIMinimize = () => {
     handleAskAIExpandedChange(false);
-    setAskAIVisible(false);
+    setAskAIVisibility(false);
   };
   const handleAskAIToggle = () => {
     if (!isAskAIEligiblePage) {
@@ -151,7 +187,7 @@ export default function DocumentationPage({
     }
 
     const nextVisibility = !isAskAIVisible;
-    setAskAIVisible(nextVisibility);
+    setAskAIVisibility(nextVisibility);
     handleAskAIExpandedChange(false);
   };
 
@@ -192,29 +228,6 @@ export default function DocumentationPage({
   }, [enterImmersiveMode, exitImmersiveMode, isImmersiveMode, isSidebarCollapsed]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const stored = window.sessionStorage.getItem('expo-docs-ask-ai-visible');
-    if (stored === 'true') {
-      setAskAIVisible(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    window.sessionStorage.setItem('expo-docs-ask-ai-visible', String(isAskAIVisible));
-  }, [isAskAIVisible]);
-
-  useEffect(() => {
-    if (isAskAIVisible) {
-      setHasActivatedAskAI(true);
-    }
-  }, [isAskAIVisible]);
-
-  useEffect(() => {
     const appRoot = document.getElementById('__next');
     appRoot?.addEventListener('click', trackServicesPageClick);
     return () => {
@@ -241,6 +254,13 @@ export default function DocumentationPage({
       }
     };
 
+    const handleResize = () => {
+      if (WindowUtils.getViewportSize().width >= breakpoints.medium + 124) {
+        setMobileMenuVisible(false);
+        window.scrollTo(0, 0);
+      }
+    };
+
     router?.events.on('routeChangeStart', handleRouteChangeStart);
     window.addEventListener('resize', handleResize);
 
@@ -250,24 +270,9 @@ export default function DocumentationPage({
     };
   }, [layoutRef, tableOfContentsRef, router?.events, pathname]);
 
-  const handleResize = () => {
-    if (WindowUtils.getViewportSize().width >= breakpoints.medium + 124) {
-      setMobileMenuVisible(false);
-      window.scrollTo(0, 0);
-    }
-  };
-
-  const handleContentScroll = useMemo(
-    () =>
-      throttle((contentScrollPosition: number) => {
-        window.requestAnimationFrame(() => {
-          if (tableOfContentsRef.current?.handleContentScroll) {
-            tableOfContentsRef.current.handleContentScroll(contentScrollPosition);
-          }
-        });
-      }, 150),
-    []
-  );
+  const handleContentScroll = useCallback((contentScrollPosition: number) => {
+    throttledContentScroll(tableOfContentsRef, contentScrollPosition);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') {

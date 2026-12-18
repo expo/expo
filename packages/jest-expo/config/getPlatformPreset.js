@@ -7,10 +7,12 @@ const { resolveBabelOptions } = require('../src/resolveBabelOptions');
 
 const babelJestPath = require.resolve('babel-jest');
 
+/** @param {unknown} transformer */
 function isBabelJest(transformer) {
   return transformer === 'babel-jest' || transformer === babelJestPath;
 }
 
+/** @param {NonNullable<import('jest').Config['transform']>} transform */
 function getUpstreamBabelJest(transform) {
   const upstreamBabelJest = Object.keys(transform).find((key) =>
     Array.isArray(transform[key]) ? isBabelJest(transform[key][0]) : isBabelJest(transform[key])
@@ -18,6 +20,12 @@ function getUpstreamBabelJest(transform) {
   return upstreamBabelJest;
 }
 
+/**
+ * @param {Exclude<import('jest').Config['displayName'], string | undefined>} displayOptions
+ * @param {string[]} extensions
+ * @param {string} platform
+ * @param {{ isServer?: boolean, isReactServer?: boolean }} [options]
+ */
 function getPlatformPreset(displayOptions, extensions, platform, { isServer, isReactServer } = {}) {
   const moduleFileExtensions = getBareExtensions(extensions, {
     isTS: true,
@@ -51,6 +59,7 @@ function getPlatformPreset(displayOptions, extensions, platform, { isServer, isR
     displayOptions.name = `rsc/${extensions[0]}`;
   }
 
+  /** @type {import('jest').Config} */
   const preset = withWatchPlugins({
     transform: {
       ...expoPreset.transform,
@@ -157,6 +166,10 @@ function getBaseWebPreset() {
 // through the `^react-native/setup-env$` alias, and `withTypescriptMapping` adds the aliases from
 // the project's `tsconfig.json` `paths`. Merge them back for every platform preset, keeping the
 // platform mappers last so platform-specific entries still win.
+/**
+ * @param {import('jest').Config} basePreset
+ * @param {import('jest').Config} platformPreset
+ */
 function withBaseModuleNameMapper(basePreset, platformPreset) {
   return {
     ...basePreset,
@@ -169,6 +182,7 @@ function withBaseModuleNameMapper(basePreset, platformPreset) {
 }
 
 module.exports = {
+  /** @param {{ isReactServer?: boolean }} [options] */
   getWebPreset({ isReactServer } = {}) {
     return withBaseModuleNameMapper(
       { ...getBaseWebPreset(), testEnvironment: 'jsdom' },
@@ -185,6 +199,7 @@ module.exports = {
       })
     );
   },
+  /** @param {{ isReactServer?: boolean }} [options] */
   getIOSPreset({ isReactServer } = {}) {
     return withBaseModuleNameMapper(
       expoPreset,
@@ -193,6 +208,7 @@ module.exports = {
       })
     );
   },
+  /** @param {{ isReactServer?: boolean }} [options] */
   getAndroidPreset({ isReactServer } = {}) {
     return withBaseModuleNameMapper(
       expoPreset,

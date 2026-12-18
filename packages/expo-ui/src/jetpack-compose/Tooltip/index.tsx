@@ -110,6 +110,10 @@ function PlainTooltipComponent(props: PlainTooltipProps) {
 // --- RichTooltip (compound component of TooltipBox) ---
 
 export interface RichTooltipProps {
+  /**
+   * Shows the Material caret and centers the tooltip above its anchor when set to `'default'`.
+   */
+  caretShape?: 'default';
   containerColor?: ColorValue;
   contentColor?: ColorValue;
   titleContentColor?: ColorValue;

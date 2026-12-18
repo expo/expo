@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../ExpoHeader.pch"
-#include "ExpoViewProps.h"
+#include <ExpoModulesCore/ExpoViewProps.h>
 
 #include <react/renderer/core/RawValue.h>
 

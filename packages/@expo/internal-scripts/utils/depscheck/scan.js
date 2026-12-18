@@ -111,6 +111,7 @@ function collectTypescriptImports(node, sourceFile, imports) {
   } else if (
     ts.isCallExpression(node) &&
     node.expression.getText() === 'require' &&
+    node.arguments[0] &&
     node.arguments.every((arg) => ts.isStringLiteral(arg)) // Filter `require(requireFrom(...))`
   ) {
     const isSideEffect = ts.isExpressionStatement(node.parent);
@@ -121,6 +122,7 @@ function collectTypescriptImports(node, sourceFile, imports) {
     ts.isCallExpression(node) &&
     node.expression.getText() === 'require.resolve' &&
     node.arguments.length === 1 && // Filter out `require.resolve('', { paths: ... })`
+    node.arguments[0] &&
     ts.isStringLiteral(node.arguments[0]) // Filter `require(requireFrom(...))`
   ) {
     const line = ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
@@ -194,7 +196,7 @@ function createTypescriptImportRef(
     };
   }
 
-  const [packageName, ...packagePath] = importValue.split('/');
+  const [packageName = '', ...packagePath] = importValue.split('/');
   return {
     type: 'external',
     importValue,

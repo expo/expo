@@ -30,7 +30,7 @@ import {
 } from '~/components/plugins/api/APISectionUtils';
 import { type ApiSectionData, useApiSectionData } from '~/providers/api-data';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { WithTestRequire } from '~/types/common';
 import { P } from '~/ui/components/Text';
 
@@ -109,6 +109,7 @@ const PROP_EXCEPTIONS = new Set([
   'BottomSheetBackgroundProps',
   'BottomSheetFooterProps',
   'BottomSheetHandleProps',
+  'DrawerSheetProps',
   'StackHeaderItemSharedProps',
 ]);
 

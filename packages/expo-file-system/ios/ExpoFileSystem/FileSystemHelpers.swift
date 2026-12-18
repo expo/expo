@@ -5,6 +5,19 @@ import Photos
 
 private let assetIdentifier = "ph://"
 
+/**
+ Returns the URL of `name` directly inside `directory`, or `nil` when `name` is not a single path segment.
+
+ Use it for every name that the caller did not check itself, such as a name taken from a URL or a response.
+ The permission check covers the directory, so the write has to stay in it.
+ */
+internal func directChildUrl(of directory: URL, name: String) -> URL? {
+  if name.isEmpty || name == "." || name == ".." || name.contains("/") {
+    return nil
+  }
+  return directory.appendingPathComponent(name)
+}
+
 internal func ensureFileDirectoryExists(_ fileUrl: URL) throws {
   let directoryPath = fileUrl.deletingLastPathComponent()
 

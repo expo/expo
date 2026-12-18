@@ -4,11 +4,17 @@ import React, {
   ReactElement,
   useCallback,
   useEffect,
+  useId,
   useImperativeHandle,
   useRef,
 } from 'react';
-import { Image, View, ImageSourcePropType, HostComponent } from 'react-native';
-import BatchedBridge from 'react-native/Libraries/BatchedBridge/BatchedBridge';
+import {
+  Image,
+  View,
+  ImageSourcePropType,
+  HostComponent,
+  registerCallableModule,
+} from 'react-native';
 import EventEmitter from 'react-native/Libraries/vendor/emitter/EventEmitter';
 
 import RNCWebViewModule from './NativeRNCWebViewModule';
@@ -31,13 +37,6 @@ const resolveAssetSource = (source: ImageSourcePropType) => Image.resolveAssetSo
 
 const directEventEmitter = new EventEmitter();
 
-const registerCallableModule: (name: string, module: object) => void =
-  // `registerCallableModule()` is available in React Native 0.74 and above.
-  // Fallback to use `BatchedBridge.registerCallableModule()` for older versions.
-
-  require('react-native').registerCallableModule ??
-  BatchedBridge.registerCallableModule.bind(BatchedBridge);
-
 registerCallableModule('RNCWebViewMessagingModule', {
   onShouldStartLoadWithRequest: (
     event: ShouldStartLoadRequestEvent & { messagingModuleName?: string }
@@ -48,11 +47,6 @@ registerCallableModule('RNCWebViewMessagingModule', {
     directEventEmitter.emit('onMessage', event);
   },
 });
-
-/**
- * A simple counter to uniquely identify WebView instances. Do not use this for anything else.
- */
-let uniqueRef = 0;
 
 const WebViewComponent = forwardRef<unknown, AndroidWebViewProps>(
   (
@@ -95,7 +89,8 @@ const WebViewComponent = forwardRef<unknown, AndroidWebViewProps>(
     },
     ref
   ) => {
-    const messagingModuleName = useRef<string>(`WebViewMessageHandler${(uniqueRef += 1)}`).current;
+    const id = useId();
+    const messagingModuleName = `WebViewMessageHandler${id}`;
     const webViewRef = useRef<React.ComponentRef<HostComponent<NativeProps>> | null>(null);
 
     const onShouldStartLoadWithRequestCallback = useCallback(
@@ -254,6 +249,10 @@ const WebViewComponent = forwardRef<unknown, AndroidWebViewProps>(
       <NativeWebView
         key="webViewKey"
         {...otherProps}
+        // decelerationRate is iOS-only but may arrive through untyped props;
+        // the codegen spec types it as a Double, so forwarding the "normal" /
+        // "fast" string shortcuts would throw during Fabric prop conversion.
+        decelerationRate={undefined}
         messagingEnabled={typeof onMessageProp === 'function'}
         messagingModuleName={messagingModuleName}
         hasOnScroll={!!otherProps.onScroll}
@@ -269,9 +268,6 @@ const WebViewComponent = forwardRef<unknown, AndroidWebViewProps>(
         hasOnOpenWindowEvent={onOpenWindowProp !== undefined}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
         ref={webViewRef}
-        // TODO: find a better way to type this.
-        // @ts-expect-error source is old arch
-        source={sourceResolved}
         newSource={newSource}
         style={webViewStyles}
         overScrollMode={overScrollMode}

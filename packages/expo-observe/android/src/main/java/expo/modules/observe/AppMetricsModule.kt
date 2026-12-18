@@ -154,6 +154,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           validateDisplayName(options?.displayName)
         )
         val severity = options?.severity?.toSeverity() ?: Severity.INFO
+        val record = LogRecord(
+          sessionId = mainSession.sessionId,
+          timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
+          name = validatedName,
+          body = validatedBody,
+          severity = severity.rawValue,
+          attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
+          droppedAttributesCount = sanitized.droppedCount
+        )
 
         scope.launch {
           // Attach any pending startup metrics first so the session has them
@@ -164,19 +173,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           // Globals merge happens inside `sessionManager.addLogs` so every
           // persistence path picks them up. The session waits for its row
           // before inserting.
-          mainSession.addLogs(
-            listOf(
-              LogRecord(
-                sessionId = mainSession.sessionId,
-                timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
-                name = validatedName,
-                body = validatedBody,
-                severity = severity.rawValue,
-                attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
-                droppedAttributesCount = sanitized.droppedCount
-              )
-            )
-          )
+          mainSession.addLogs(listOf(record))
         }
       }
 
@@ -466,8 +463,9 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         if (report.isFatal) {
           PendingErrorStore.write(context, report.toPendingError(mainSession.sessionId))
         } else {
+          val logRecord = report.toLogRecord(mainSession.sessionId)
           scope.launch {
-            mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
+            mainSession.addLogs(listOf(logRecord))
           }
         }
       }
@@ -650,7 +648,8 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false
+  @Field val isFatal: Boolean = false,
+  @Field val attributes: Map<String, Any?>? = null
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -658,7 +657,8 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal
+    isFatal = isFatal,
+    attributes = attributes
   )
 }
 

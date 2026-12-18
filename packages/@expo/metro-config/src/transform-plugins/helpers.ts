@@ -30,6 +30,25 @@ export const namespaceWrapHelper = (
   `)({ name });
 };
 
+/** Interop wrappers always return an object, so a truthy cache means it has been initialized. */
+export const lazyInteropExpression = (
+  t: typeof types,
+  local: string,
+  init: types.CallExpression
+): types.LogicalExpression =>
+  t.logicalExpression(
+    '||',
+    t.identifier(local),
+    t.assignmentExpression('=', t.identifier(local), init)
+  );
+
+export const lazyInteropGetter = (
+  t: typeof types,
+  getter: types.Identifier,
+  cache: types.LogicalExpression
+): types.FunctionDeclaration =>
+  t.functionDeclaration(getter, [], t.blockStatement([t.returnStatement(cache)]));
+
 export const liveExportAllHelper = (
   { statement }: typeof template,
   id: string
@@ -114,7 +133,7 @@ export const varDeclaratorCallHelper = (
   id: string,
   fn: string,
   arg: string
-): types.Statement =>
+): types.VariableDeclaration =>
   t.variableDeclaration('var', [
     t.variableDeclarator(t.identifier(id), t.callExpression(t.identifier(fn), [t.identifier(arg)])),
   ]);

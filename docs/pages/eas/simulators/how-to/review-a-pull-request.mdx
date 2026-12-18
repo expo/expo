@@ -2,12 +2,14 @@
 title: Review a pull request on a remote Android Emulator or iOS Simulator
 sidebar_title: Review a pull request
 description: Add a link to a pull request that opens the change on an Expo Simulators session in the browser, so reviewers can test it without building it.
+hasVideoLink: true
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 A reviewer can test a pull request in the browser without a local build. Create a simulator-compatible build for the pull request, then add a **create session link** to the pull request. When the reviewer opens the link, Expo Simulators starts a session with the build and shows the browser preview. On iOS, use an iOS Simulator build. On Android, use an APK build.
 
@@ -61,6 +63,13 @@ Add the link to the pull request description or to a comment from your CI system
 
 To return to the same session, the reviewer opens it from the project's **Simulator sessions** page. Opening the link again starts a new session.
 
+<VideoBoxLink
+  videoId="tjFAbLKUVKs"
+  time={204}
+  title="TestFlight feedback to open PR: Bug triage on Expo"
+  description="Open a preview from a pull request, try the fix on a simulator, and review the session recording."
+/>
+
 ## Let an agent review the change
 
 An agent can also test the pull request and post evidence. Ask the agent to use the Expo Simulators skill and start a session with the pull request build. Then ask it to run the changed flow and attach screenshots or a recording. See [Let an AI coding agent verify a change on a remote simulator](/eas/simulators/how-to/verify-a-change-with-an-agent/). Callstack's [agent-device Expo Workflows template](https://github.com/callstackincubator/eas-agent-device/blob/main/.eas/workflows/agent-qa-mobile.yml) shows a similar flow in Expo Workflows, with its own emulator and simulator instead of Expo Simulators sessions.
@@ -77,7 +86,7 @@ Yes. Create session links support Android and iOS. Use the build ID of an Androi
 
 <Collapsible summary="Does the link work for people outside my team?">
 
-No. The person must sign in to an Expo account that can access the project. To start a session, the account needs the Developer role or higher.
+No. The person must sign in to an Expo account that can access the project. To start a session, the account needs the Runner role or higher.
 
 </Collapsible>
 

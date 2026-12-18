@@ -8,6 +8,7 @@ public struct TabProps {
   var value: String = ""
   var label: String?
   var systemImage: String?
+  var assetName: String?
 }
 
 // Marker view whose props are read by the enclosing TabView to build
@@ -20,7 +21,13 @@ public struct TabComponent: View {
     } else {
       children
         .tabItem {
-          if let label = props.label, let systemImage = props.systemImage {
+          if let assetName = props.assetName {
+            if let label = props.label {
+              Label(label, image: assetName)
+            } else {
+              Image(assetName)
+            }
+          } else if let label = props.label, let systemImage = props.systemImage {
             Label(label, systemImage: systemImage)
           } else if let label = props.label {
             Text(label)

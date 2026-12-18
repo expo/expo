@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix `authenticateAsync` crashing on Android 9 and 10 when `biometricsSecurityLevel` is `'strong'` and the device fallback is enabled. On those versions, the system can't offer the device's screen lock in the same prompt as strong biometrics, so the prompt now accepts only strong biometrics and shows a button that opens the system's screen lock confirmation. Use `fallbackLabel` to customize the button label. On Android 10, that screen can first offer any biometric the system exposes, so set `disableDeviceFallback: true` to accept only strong biometrics. ([#48723](https://github.com/expo/expo/pull/48723) by [@sbaiahmed1](https://github.com/sbaiahmed1))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.2
 
 ### Patch Changes

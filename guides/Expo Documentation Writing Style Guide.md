@@ -149,7 +149,7 @@ Do not add extra space between preceding and succeeding words and "/" just to em
 
 Try splitting phrases into separate sentences. Our goal is to make documentation easier to read and understand.
 
-In rare cases when it is necessary to split phrases, [use em dashes](#use-mdash) (—) or use connections (such as then, however, and so on) rather than commas to split phrases that read as separate sentences.
+In rare cases when it is necessary to split phrases, use em dashes (—) or use connections (such as then, however, and so on) rather than commas to split phrases that read as separate sentences.
 
 - Correct: JavaScript has come a long way since it was originally written in 10 days.
 - Incorrect: JavaScript has come a long way, it was originally written in 10 days.

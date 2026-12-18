@@ -98,6 +98,7 @@ export const StackToolbarButton: React.FC<StackToolbarButtonProps> = (props) => 
     <NativeToolbarButton
       {...sharedProps}
       axisBehavior={props.axisBehavior}
+      disabledTintColor={props.disabledTintColor}
       icon={icon}
       source={source}
       xcassetName={xcassetName}

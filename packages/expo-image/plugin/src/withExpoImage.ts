@@ -4,18 +4,27 @@ const pkg = require('../../package.json');
 
 export type Props = {
   /**
-   * Disable linking the included libdav1d decoder. Useful when another dependency already provides it.
+   * Whether to decode AVIF images with the libdav1d decoder in place of the system decoder.
+   * This needs `expo-image` built from source with CocoaPods.
    * @default false
+   * @platform ios
+   */
+  enableLibdav1d?: boolean;
+  /**
+   * @deprecated This option has no effect. The app does not link libdav1d unless `enableLibdav1d` is `true`.
    * @platform ios
    */
   disableLibdav1d?: boolean;
 };
 
 const withExpoImage: ConfigPlugin<Props | void> = (config, props) => {
-  const disableLibdav1d = props?.disableLibdav1d ?? false;
-
   return withPodfileProperties(config, (config) => {
-    config.modResults['expo-image.disable-libdav1d'] = disableLibdav1d ? 'true' : 'false';
+    if (props?.enableLibdav1d === undefined) {
+      delete config.modResults['expo-image.enable-libdav1d'];
+    } else {
+      config.modResults['expo-image.enable-libdav1d'] = props.enableLibdav1d ? 'true' : 'false';
+    }
+    delete config.modResults['expo-image.disable-libdav1d'];
     return config;
   });
 };

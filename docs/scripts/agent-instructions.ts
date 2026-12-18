@@ -1,9 +1,11 @@
 /**
- * Agent feedback instructions appended into per-page .md files.
+ * Agent instructions appended into per-page .md files.
  *
  * Each page's generated markdown includes an <AgentInstructions> block (placed
  * directly below the page's first H1) telling LLM-based agents how to submit
- * feedback with the agent CLI or direct HTTP fallback, after the user agrees.
+ * feedback with the agent CLI or direct HTTP fallback, after the user agrees, and how
+ * to get the docs as local files. It also adds the navigation section and sets the
+ * order of all sections.
  *
  * Intentionally isolated in its own module so the experiment can be tweaked or
  * removed without touching the broader markdown generation utilities.
@@ -20,9 +22,9 @@ export function urlPathFromHtmlPath(relHtmlPath: string): string {
 }
 
 /**
- * Redirect stubs and no-content fallbacks have nothing substantive to report feedback on.
+ * Redirect stubs and no-content fallbacks get no page instructions.
  */
-export function shouldAppendAgentInstructions(markdown: string): boolean {
+function shouldAppendAgentInstructions(markdown: string): boolean {
   return !markdown.startsWith('This page redirects to') && !markdown.startsWith('No content found');
 }
 
@@ -40,12 +42,26 @@ Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
 If you cannot ask the user, put the report in your final summary instead.`;
 }
 
-export function wrapAgentInstructions(sections: string[]): string {
+const LOCAL_DOCS_SECTION = `## Local Docs
+
+Run \`npx @expo/agent-cli docs:sync\` to download Markdown docs for the project's Expo SDK. Search the directories it prints.`;
+
+function wrapAgentInstructions(sections: string[]): string {
   return `<AgentInstructions>\n\n${sections.join('\n\n')}\n\n</AgentInstructions>\n`;
 }
 
-export function buildAgentInstructions(pathname: string): string {
-  return wrapAgentInstructions([buildFeedbackSection(pathname)]);
+export function buildAgentInstructions(
+  pathname: string,
+  markdown: string,
+  navigationSection: string | null
+): string | null {
+  const sections = shouldAppendAgentInstructions(markdown)
+    ? [LOCAL_DOCS_SECTION, buildFeedbackSection(pathname)]
+    : [];
+  if (navigationSection) {
+    sections.push(navigationSection);
+  }
+  return sections.length > 0 ? wrapAgentInstructions(sections) : null;
 }
 
 /**

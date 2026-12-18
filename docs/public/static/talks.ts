@@ -193,10 +193,63 @@ export const TALKS = [
 
 export const PODCASTS = [
   {
+    title: 'Is React Native Actually Dead? James Ide on the Future of Mobile',
+    event: 'The Programming Podcast',
+    description: 'James Ide',
+    videoId: 'waHr_ZPuhwM',
+    uploadDate: '2026-12-15',
+  },
+  {
+    title: 'SwiftPM for React Native',
+    event: 'React Native Radio #378',
+    description: 'Christian Falch',
+    videoId: 'Lo8BE8KYvnU',
+    uploadDate: '2026-12-04',
+    link: 'https://infinite.red/react-native-radio/rnr-378-swiftpm-for-react-native',
+  },
+  {
     title: 'State of React Native',
     event: 'This Dot Media',
+    description: 'Charlie Cheever',
     videoId: 'dx-5GCUX14o',
     uploadDate: '2026-09-30',
+  },
+  {
+    title: 'React Foundation, AI Agents, and the Future of Frameworks',
+    event: 'Whiskey Web and Whatnot',
+    description: 'Seth Webster',
+    videoId: 'LZa3GIpX4l4',
+    uploadDate: '2026-05-26',
+    link: 'https://www.whiskey.fm/react-foundation-ai-agents-and-the-future-of-frameworks-w-seth-webster',
+  },
+  {
+    title: 'How Expo and the React Foundation Are Shaping Modern Development',
+    event: 'RedMonk Conversations',
+    description: 'Seth Webster',
+    videoId: 'Si7sMLr9hKw',
+    uploadDate: '2026-05-14',
+  },
+  {
+    title: 'React Native at Scale with Kadi Kraman',
+    event: 'Señors at Scale',
+    description: 'Kadi Kraman',
+    videoId: '77XmpG83h-c',
+    uploadDate: '2026-05-03',
+  },
+  {
+    title: 'Expo Launch with Cedric van Putten',
+    event: 'React Native Radio #352',
+    description: 'Cedric van Putten',
+    videoId: 'TsY4qMm4P4A',
+    uploadDate: '2026-01-30',
+    link: 'https://infinite.red/react-native-radio/rnr-352-expo-launch-with-cedric-van-putten',
+  },
+  {
+    title: 'Expo, AI, and the Future of Mobile Development',
+    event: 'Better Stack Podcast #6',
+    description: 'Alberto Moedano',
+    videoId: 'kIU7rdHz2XE',
+    uploadDate: '2025-10-22',
   },
   {
     title: 'Expo SDK 54, Expo Router v6 & Expo UI Beta for iOS with Beto Moedano',
@@ -214,11 +267,35 @@ export const PODCASTS = [
     link: 'https://infinite.red/react-native-radio/rnr-340-rn-web-vs-react-strict-dom-part-2-with-evan-bacon-and-james-ide',
   },
   {
+    title: 'Building Apps Faster: How AI and React Native are Changing the Game',
+    event: 'Sub Club',
+    description: 'Charlie Cheever',
+    videoId: '1AX89fxL5FU',
+    uploadDate: '2025-06-11',
+    link: 'https://subclub.com/episode/building-apps-faster-how-ai-and-react-native-are-changing-the-game-charlie-cheever-expo',
+  },
+  {
     title: 'Expo Atlas with Cedric van Putten',
     event: 'React Native Radio #333',
     description: 'Cedric van Putten',
     thumbnail: 'rnr-333.jpg',
     link: 'https://infinite.red/react-native-radio/rnr-333-expo-atlas-with-cedric-van-putten',
+  },
+  {
+    title: 'Navigation, Styling & The State of React Native',
+    event: 'Rocket Ship #062',
+    description: 'Alberto Moedano',
+    videoId: 'rzF89dA2vko',
+    uploadDate: '2025-03-10',
+    link: 'https://podcast.galaxies.dev/episodes/062-navigation-styling-the-state-of-react-native-with-beto',
+  },
+  {
+    title: 'Expo DOM with Evan Bacon',
+    event: 'React Native Radio #321',
+    description: 'Evan Bacon',
+    videoId: 'scJpQ-L3TAI',
+    uploadDate: '2025-02-07',
+    link: 'https://infinite.red/react-native-radio/rnr-321-expo-dom-with-evan-bacon',
   },
   {
     title: 'Expo Router, RSC & DOM Components',
@@ -273,6 +350,13 @@ export const PODCASTS = [
     link: 'https://www.callstack.com/podcasts/how-to-handle-app-center-retirement',
   },
   {
+    title: "React Native and Expo's Evolution",
+    event: 'Frontend Masters Podcast #19',
+    description: 'Kadi Kraman',
+    videoId: 'fJ8jFbBfl9I',
+    uploadDate: '2024-09-10',
+  },
+  {
     title: 'Using RSCs in Expo Router',
     event: 'PodRocket Season 4',
     description: 'Evan Bacon',
@@ -294,6 +378,14 @@ export const PODCASTS = [
     videoId: 'eutgpu2dgF4',
     uploadDate: '2024-03-28',
     link: 'https://www.callstack.com/podcasts/react-native-performance-in-2024-challenges-solutions-forecasts',
+  },
+  {
+    title: 'Special Guest: Charlie Cheever',
+    event: 'React Native Radio #287',
+    description: 'Charlie Cheever',
+    videoId: 'jgYN75F1b-Y',
+    uploadDate: '2024-03-07',
+    link: 'https://infinite.red/react-native-radio/rnr-287-special-guest-charlie-cheever',
   },
   {
     title: 'Expo Router & Universal React Native Apps',
@@ -552,6 +644,18 @@ export const LIVE_STREAMS = [
 ] as Talk[];
 
 export const YOUTUBE_VIDEOS = [
+  {
+    title: 'QA Swarm: Test your app with a swarm of AI agents',
+    event: 'Expo Tutorials',
+    videoId: 'z2_-A6EgLsA',
+    uploadDate: '2026-12-12',
+  },
+  {
+    title: 'The agentic guide to Expo Observe',
+    event: 'Expo Tutorials',
+    videoId: 'HjXhj14U0Iw',
+    uploadDate: '2026-12-10',
+  },
   {
     title: "You don't need a laptop to ship anymore",
     event: 'Expo Tutorials',

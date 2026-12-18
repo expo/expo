@@ -13,8 +13,9 @@ internal fun resolveKotlinVersion(kotlinGradlePluginVersion: String?, catalogVer
 // The first Kotlin version that works with KSP releases that aren't tied to a specific Kotlin version.
 private val firstKotlinVersionWithLatestKsp = KotlinVersion(2, 3, 0)
 
-internal fun resolveKspVersion(kotlinVersion: String): String {
-  KSPLookup[kotlinVersion]?.let { return it }
+internal fun resolveKspVersion(kotlinVersion: String, builtInKotlin: Boolean = false): String {
+  // The KSP releases tied to a Kotlin version fail when AGP compiles Kotlin itself.
+  KSPLookup[kotlinVersion]?.let { return if (builtInKotlin) latestKspVersion else it }
   val parsedKotlinVersion = parseKotlinVersion(kotlinVersion)
   if (parsedKotlinVersion != null && parsedKotlinVersion >= firstKotlinVersionWithLatestKsp) {
     return latestKspVersion
@@ -58,4 +59,11 @@ internal fun Project.kotlinGradlePluginVersionOrNull(): String? {
     logger.debug("Couldn't determine the Kotlin Gradle plugin version", e)
     null
   }
+}
+
+/**
+ * Whether AGP compiles Kotlin itself. AGP 9 does that by default unless the project opts out with `android.builtInKotlin=false`.
+ */
+internal fun Project.usesBuiltInKotlin(): Boolean {
+  return providers.gradleProperty("android.builtInKotlin").orNull?.toBoolean() ?: true
 }

@@ -141,7 +141,9 @@ export function AgentPrompt({
             size="sm"
             leftSlot={<ClipboardIcon aria-hidden="true" className="icon-sm" />}
             className="w-40 shrink-0 justify-center max-sm:w-full"
-            onClick={() => void onCopyAsync(prompt ?? selectedPromptText(contentRef.current))}>
+            onClick={() => {
+              void onCopyAsync(prompt ?? selectedPromptText(contentRef.current));
+            }}>
             {copiedIsVisible ? 'Copied!' : 'Copy prompt'}
           </Button>
         </div>

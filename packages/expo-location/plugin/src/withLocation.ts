@@ -166,19 +166,19 @@ const withReducedAccuracyDefault: ConfigPlugin = (config) => {
 export type Props = {
   /**
    * A string to set the `NSLocationAlwaysAndWhenInUseUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationAlwaysAndWhenInUsePermission?: string | false;
   /**
    * A string to set the `NSLocationAlwaysUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationAlwaysPermission?: string | false;
   /**
    * A string to set the `NSLocationWhenInUseUsageDescription` permission message.
-   * @default "Allow $(PRODUCT_NAME) to use your location"
+   * @default "Allow $(PRODUCT_NAME) to access your location"
    * @platform ios
    */
   locationWhenInUsePermission?: string | false;

@@ -48,44 +48,17 @@ public struct SectionView: View {
 
   @ViewBuilder
   private var regularSection: some View {
-    if let title = props.title, !title.isEmpty {
-      if let footerView {
-        Section {
-          contentChildren
-        } header: {
-          Text(title)
-        } footer: {
-          footerView
-        }
+    // A single `Section` keeps the content identity stable when the header or footer appears or disappears.
+    Section {
+      contentChildren
+    } header: {
+      if let title = props.title, !title.isEmpty {
+        Text(title)
       } else {
-        Section(title) {
-          contentChildren
-        }
-      }
-    } else if let headerView, let footerView {
-      Section {
-        contentChildren
-      } header: {
-        headerView
-      } footer: {
-        footerView
-      }
-    } else if let headerView {
-      Section {
-        contentChildren
-      } header: {
         headerView
       }
-    } else if let footerView {
-      Section {
-        contentChildren
-      } footer: {
-        footerView
-      }
-    } else {
-      Section {
-        contentChildren
-      }
+    } footer: {
+      footerView
     }
   }
 

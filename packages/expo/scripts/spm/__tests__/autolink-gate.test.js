@@ -4,7 +4,11 @@ const {
   autolinkConditionKey,
   autolinkConditionLabel,
   autolinkConditionMet,
+  selectSpmPackages,
+  spmPackageDuplicateProblem,
+  spmPackageSwitchProblem,
 } = require('../autolink-gate');
+const SELECTION_CASES = require('./fixtures/spm-package-selection.json');
 
 /** expo-camera's barcode scanner, the only gated product shipping today. */
 const BARCODE_SCANNER = {
@@ -200,5 +204,161 @@ describe('the key that decides a condition', () => {
   it('is null when it names nothing', () => {
     expect(autolinkConditionKey({ disabledValue: 'false' })).toBeNull();
     expect(autolinkConditionKey(undefined)).toBeNull();
+  });
+});
+
+describe('selecting the SPM packages an app links', () => {
+  it.each(SELECTION_CASES)('$name', ({ spmPackages, podfileProperties, expected }) => {
+    expect(
+      selectSpmPackages(spmPackages, podfileProperties).map(({ pkg, variant }) => ({
+        productName: pkg.productName,
+        variant: variant?.name ?? null,
+      }))
+    ).toEqual(expected);
+  });
+});
+
+describe('whether the gates and variants on one Podfile property agree', () => {
+  const P = 'expo-image.disable-libdav1d';
+  const gated = (productName, autolinkWhen) => ({ productName, autolinkWhen });
+  const withVariants = (productName, ...equalsValues) => ({
+    productName,
+    variants: equalsValues.map((equals, index) => ({
+      name: `v${index}`,
+      when: { podfileProperty: P, equals },
+      manifestPatches: [],
+    })),
+  });
+  const optOut = { podfileProperty: P, disabledValue: 'true' };
+
+  it.each([
+    [
+      'a gate that leaves its package out for the value that selects the variant',
+      [gated('libdav1d', optOut), withVariants('libavif', 'true')],
+    ],
+    ['a variant without a gate', [withVariants('libavif', 'true')]],
+    [
+      'an opt-in gate without a variant',
+      [gated('libdav1d', { podfileProperty: P, equals: 'true' })],
+    ],
+    ['two gates with the same condition', [gated('A', optOut), gated('B', optOut)]],
+    ['two variants with the same value', [withVariants('A', 'true'), withVariants('B', 'true')]],
+    [
+      'a gate and a variant on different properties',
+      [
+        gated('libdav1d', { podfileProperty: 'other', equals: 'true' }),
+        withVariants('libavif', 'true'),
+      ],
+    ],
+    ['packages without gates or variants', [{ productName: 'A' }]],
+    // Without a variant on the property, each gate decides its own package alone.
+    [
+      'two gates that leave their packages out for different values',
+      [gated('A', optOut), gated('B', { podfileProperty: P, disabledValue: 'yes' })],
+    ],
+    [
+      'an opt-in and an opt-out gate on the same value',
+      [gated('A', optOut), gated('B', { podfileProperty: P, equals: 'true' })],
+    ],
+    [
+      'two opt-in gates on different values',
+      [
+        gated('A', { podfileProperty: P, equals: 'av1' }),
+        gated('B', { podfileProperty: P, equals: 'h264' }),
+      ],
+    ],
+  ])('accepts %s', (_, spmPackages) => {
+    expect(spmPackageSwitchProblem(spmPackages)).toBeNull();
+  });
+
+  it.each([
+    [
+      'a variant selected by another value than the one that leaves out the gated package',
+      [gated('libdav1d', optOut), withVariants('libavif', 'false')],
+      ['libdav1d', 'libavif', '"v0"', `${P} is "true"`, 'is "false"'],
+    ],
+    [
+      'a variant beside a gate that leaves its package out while the property is unset',
+      [gated('libdav1d', { podfileProperty: P }), withVariants('libavif', 'true')],
+      ['libdav1d', 'libavif', `${P} is unset`],
+    ],
+    [
+      'a variant beside an opt-in gate',
+      [gated('libdav1d', { podfileProperty: P, equals: 'true' }), withVariants('libavif', 'true')],
+      ['libdav1d', 'libavif', 'not supported'],
+    ],
+    [
+      'a variant beside a second gate that leaves its package out for another value',
+      [
+        gated('A', optOut),
+        gated('B', { podfileProperty: P, disabledValue: 'yes' }),
+        withVariants('libavif', 'true'),
+      ],
+      ['B', '"yes"', 'libavif', '"v0"'],
+    ],
+    [
+      'variants of two packages selected by different values',
+      [withVariants('A', 'true'), withVariants('B', 'false')],
+      ['A', 'B', '"true"', '"false"'],
+    ],
+    [
+      'a variant of the gated package selected by the value that leaves the package out',
+      [{ ...gated('libdav1d', optOut), ...withVariants('libdav1d', 'true') }],
+      ['libdav1d', '"v0"', `${P} is "true"`, 'never'],
+    ],
+  ])('refuses %s', (_, spmPackages, parts) => {
+    const problem = spmPackageSwitchProblem(spmPackages);
+
+    expect(problem).toEqual(expect.any(String));
+    for (const part of parts) expect(problem).toContain(part);
+    expect(problem).toContain(P);
+  });
+});
+
+describe('whether a product declares one Swift package twice', () => {
+  const DAV1D_URL = 'https://github.com/SDWebImage/libdav1d-Xcode.git';
+  const dav1d = (fields) => ({
+    url: DAV1D_URL,
+    productName: 'libdav1d',
+    version: { exact: '1.2.0' },
+    ...fields,
+  });
+  const P = 'expo-image.disable-libdav1d';
+  const core = { name: 'core', when: { podfileProperty: P, equals: 'true' }, manifestPatches: [] };
+
+  it.each([
+    [
+      'a gated and an ungated entry',
+      [dav1d({ autolinkWhen: { podfileProperty: P, disabledValue: 'true' } }), dav1d()],
+      'the Swift package libdav1d-xcode',
+    ],
+    [
+      'two entries that each declare one variant',
+      [dav1d({ variants: [core] }), dav1d({ variants: [{ ...core, name: 'lite' }] })],
+      'the Swift package libdav1d-xcode',
+    ],
+    [
+      'two URLs that differ only in letter case, a trailing slash and a .git suffix',
+      [dav1d(), dav1d({ url: 'https://github.com/sdwebimage/LIBDAV1D-xcode/' })],
+      'the Swift package libdav1d-xcode',
+    ],
+    [
+      'one product from two packages',
+      [dav1d(), dav1d({ url: 'https://github.com/example/dav1d-fork.git' })],
+      'the package product libdav1d',
+    ],
+  ])('refuses %s', (_, spmPackages, shared) => {
+    const problem = spmPackageDuplicateProblem([
+      { url: 'https://github.com/SDWebImage/SDWebImage.git', productName: 'SDWebImage' },
+      ...spmPackages,
+    ]);
+
+    expect(problem).toContain(`spmPackages[1] and spmPackages[2] both declare ${shared}`);
+  });
+
+  it('accepts distinct packages, and an entry without a URL', () => {
+    expect(
+      spmPackageDuplicateProblem([dav1d(), { productName: 'libavif' }, { productName: 'libwebp' }])
+    ).toBeNull();
   });
 });

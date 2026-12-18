@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { fixtureOrigin } from '@/utils/fixtureHost';
 import { useTheme } from '@/utils/theme';
 
 type LedgerEntry = {
@@ -71,6 +72,26 @@ export default function Traces() {
     }
   }
 
+  // A child span that fails ends with an error status. Its parent ends normally.
+  async function runFailingChildFlow() {
+    await Observe.withSpan('import-contacts', async (span) => {
+      try {
+        await Observe.withSpan(
+          'parse-contacts',
+          async () => {
+            await delay(40);
+            throw new Error('contacts file is malformed');
+          },
+          { parent: span }
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        pushEntry({ name: 'parse-contacts', detail: message, status: 'error' });
+      }
+    });
+    pushEntry({ name: 'import-contacts', detail: 'parent of parse-contacts', status: 'unset' });
+  }
+
   // Manual lifecycle: hold the handle, enrich it, end it yourself.
   async function runManualSpan() {
     const span = Observe.startSpan('image-decode', {
@@ -107,26 +128,34 @@ export default function Traces() {
 
   // Network requests below are captured by the network producer as client spans (when capture
   // is enabled), independently of the fetch result handling here.
-  async function fetchWithStatus(label: string, run: () => Promise<unknown>) {
+  async function fetchWithStatus(label: string, run: () => Promise<Response | void>) {
     setNetworkStatus(`${label}...`);
     try {
-      await run();
-      setNetworkStatus(
-        `${label}: done${captureEnabled ? ', span recorded natively' : ', capture disabled'}`
-      );
+      const response = await run();
+      const result = response ? `HTTP ${response.status}` : 'done';
+      // A `networkTraces` filter can drop the span, so this does not say that a span was recorded.
+      setNetworkStatus(`${label}: ${result}${captureEnabled ? '' : ', capture disabled'}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setNetworkStatus(`${label}: ${message}`);
     }
   }
 
+  // The span reports the URL with the value of `sig` redacted.
   function fetchOk() {
-    return fetchWithStatus('GET 200', () => fetch('https://httpbin.io/get'));
+    return fetchWithStatus('GET 200', () => fetch(`${fixtureOrigin}/status/200?sig=deadbeef`));
   }
 
   function fetchNotFound() {
     // A 4xx response makes the span an error with `error.type` = the status code.
-    return fetchWithStatus('GET 404', () => fetch('https://httpbin.io/status/404'));
+    return fetchWithStatus('GET 404', () => fetch(`${fixtureOrigin}/status/404?sig=deadbeef`));
+  }
+
+  // A `networkTraces` filter that allows only GET drops this request.
+  function fetchHead() {
+    return fetchWithStatus('HEAD 200', () =>
+      fetch(`${fixtureOrigin}/status/200`, { method: 'HEAD' })
+    );
   }
 
   function fetchRedirects() {
@@ -162,6 +191,7 @@ export default function Traces() {
       <Text style={[styles.heading, { color: theme.text.default }]}>Custom spans</Text>
       <Button
         title="Checkout flow"
+        testID="traces-checkout"
         description="withSpan wrapping async work, an event, and a nested child span"
         onPress={runCheckoutFlow}
       />
@@ -171,12 +201,19 @@ export default function Traces() {
         onPress={runFailingFlow}
       />
       <Button
+        title="Failing child span"
+        description="A child span ends with an error status, and its parent ends normally"
+        testID="traces-failing-child"
+        onPress={runFailingChildFlow}
+      />
+      <Button
         title="Manual span"
         description="startSpan, enrich the handle, end it yourself"
         onPress={runManualSpan}
       />
       <Button
         title="Pre-measured span"
+        testID="traces-recorded"
         description="recordSpan with an explicit start and end time"
         onPress={runRecordSpan}
       />
@@ -187,19 +224,24 @@ export default function Traces() {
         </Text>
         <Switch value={captureEnabled} onValueChange={toggleNetworkCapture} />
       </View>
-      <Button title="GET 200" onPress={fetchOk} />
-      <Button title="GET 404 (error span)" onPress={fetchNotFound} />
+      {networkStatus ? (
+        <Text testID="traces-network-status" style={[styles.status, { color: theme.text.default }]}>
+          {networkStatus}
+        </Text>
+      ) : null}
+      <Button title="GET 200" testID="traces-get-200" onPress={fetchOk} />
+      <Button title="GET 404 (error span)" testID="traces-get-404" onPress={fetchNotFound} />
+      <Button title="HEAD 200" testID="traces-head-200" onPress={fetchHead} />
       <Button title="Redirect chain (span events)" onPress={fetchRedirects} />
       <Button title="Aborted request (stays unset)" onPress={fetchAborted} />
-      {networkStatus ? (
-        <Text style={[styles.status, { color: theme.text.default }]}>{networkStatus}</Text>
-      ) : null}
       {ledger.length > 0 ? (
         <>
           <Text style={[styles.heading, { color: theme.text.default }]}>Ended spans</Text>
           {ledger.map((entry, index) => (
             <View key={`${entry.name}-${index}`} style={styles.ledgerRow}>
-              <Text style={[styles.ledgerName, { color: theme.text.default }]}>
+              <Text
+                testID={`traces-ended-${entry.name}`}
+                style={[styles.ledgerName, { color: theme.text.default }]}>
                 {entry.name}
                 {entry.status !== 'unset' ? ` (${entry.status})` : ''}
               </Text>
@@ -244,7 +286,7 @@ const styles = StyleSheet.create({
   status: {
     fontSize: 14,
     fontWeight: '600',
-    marginTop: 8,
+    marginBottom: 8,
   },
   ledgerRow: {
     marginBottom: 8,

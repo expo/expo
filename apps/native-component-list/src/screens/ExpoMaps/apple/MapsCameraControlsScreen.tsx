@@ -3,6 +3,7 @@ import { Picker } from '@react-native-picker/picker';
 import { AppleMaps } from 'expo-maps';
 import { useState } from 'react';
 import { Platform, View, StyleSheet, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const cameraCoordinates = [
   {
@@ -26,7 +27,7 @@ export default function MapsBasicScreen() {
   const [currentSourceIndex, setCurrentSourceIndex] = useState(1);
   const [zoom, setZoom] = useState(10);
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={{ flex: 1 }}>
         <AppleMaps.View
           style={styles.map}
@@ -58,7 +59,7 @@ export default function MapsBasicScreen() {
           onValueChange={(v) => setZoom(parseFloat(v.toFixed(1)))}
         />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

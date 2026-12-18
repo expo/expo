@@ -178,40 +178,29 @@ If the app is in a subdirectory of the repository, such as **apps/my-app**, set 
 
 <Step label="3">
 
-## Create a robot token
+## Add the agent key to Expo Services
 
-The jobs start sessions with the access token of a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens). A robot user cannot sign in to Expo, and it can do only what its role allows.
-
-In the account that owns the project, open [**Access tokens**](https://expo.dev/accounts/[account]/settings/access-tokens). Under **Robot users**, create a robot user with the [Developer role](/accounts/account-types/#manage-access). The Developer role is the lowest role that can start and stop sessions. Then create a token for the robot user. See [What the agent can do](#what-the-agent-can-do) for more information.
-
-Keep this token and the key of your agent out of files, logs, and chat.
-
-</Step>
-
-<Step label="4">
-
-## Add the tokens to Expo Services
-
-In the project dashboard, open **Project settings** > [**Environment variables**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables). Select **Add Variables**. Add these variables with the **Secret** visibility:
+In the project dashboard, open **Project settings** > [**Environment variables**](https://expo.dev/accounts/[account]/projects/[project]/environment-variables). Select **Add Variables**. Add the key of your agent with the **Secret** visibility:
 
 | Name                                                                                                | Value                 |
 | --------------------------------------------------------------------------------------------------- | --------------------- |
-| `EXPO_TOKEN_SIMULATOR`                                                                              | The robot token       |
 | `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CODEX_API_KEY`, `CURSOR_API_KEY`, or `XAI_API_KEY` | The key of your agent |
 
-Add the variables to the **preview** environment. The workflows use **preview** for the builds and for the agent, and the agent can read each variable of that environment. So keep no other secrets in **preview**. Values that are not secret, such as `EXPO_PUBLIC_` variables, can stay, because they are in the app already. If **preview** must have another secret, such as an `NPM_TOKEN` for private packages, the agent can read that secret too.
+Add the variable to the **preview** environment. The workflows use **preview** for the builds and for the agent, and the agent can read each variable of that environment. So keep no other secrets in **preview**. Values that are not secret, such as `EXPO_PUBLIC_` variables, can stay, because they are in the app already. If **preview** must have another secret, such as an `NPM_TOKEN` for private packages, the agent can read that secret too.
+
+Keep the key of your agent out of files, logs, and chat.
 
 If **preview** has a `SENTRY_AUTH_TOKEN`, remove it from **preview**, and add `SENTRY_DISABLE_AUTO_UPLOAD` with the value `true`. Then the builds do not upload source maps or debug files to Sentry.
 
 On the Enterprise and Production plans, you can [create a custom environment](/eas/environment-variables/manage/#custom-environments) for the agent. Then change `environment: preview` to the name of that environment in the build profile and in each workflow file.
 
-Check that the list has the variables:
+Check that the list has the variable:
 
 <Terminal cmd={['$ eas env:list --environment preview']} />
 
 </Step>
 
-<Step label="5">
+<Step label="4">
 
 ## Add the agent runner
 
@@ -325,7 +314,7 @@ The `change` mode allows only `npx tsc --noEmit`, so the agent cannot run the te
 
 </Step>
 
-<Step label="6">
+<Step label="5">
 
 ## Add the device controller
 
@@ -352,7 +341,6 @@ APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs
 : "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
 mkdir -p agent-output/evidence
 
-export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
 npx --yes eas-cli@latest simulator:start --platform "$1" --type agent-device \
   --build-id "$2" --name "$3" --tag "$4" \
   --max-duration-minutes 30 --json > /tmp/session.json
@@ -409,7 +397,6 @@ APP_ID=$(npx expo config --json | node -e 'const config = JSON.parse(require("fs
 : "${APP_ID:?The app config has no app ID for $1. Add it to app.json or app.config.js.}"
 mkdir -p agent-output/evidence
 
-export EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR"
 npx --yes eas-cli@latest simulator:start --platform "$1" --type argent \
   --build-id "$2" --name "$3" --tag "$4" \
   --max-duration-minutes 30 --json > /tmp/session.json
@@ -475,7 +462,7 @@ Each session starts on a new install of the app. If the agent needs facts about 
 
 </Step>
 
-<Step label="7">
+<Step label="6">
 
 ## Push the files
 
@@ -500,7 +487,7 @@ If you changed **app.json**, also add it. If you use Cursor, also add **.cursor/
 
 </Step>
 
-<Step label="8">
+<Step label="7">
 
 ## Add a GitHub token to Expo Services
 
@@ -568,7 +555,7 @@ The job script of Issue to PR finds the root of the repository and the app direc
 
 The agent reads text from PRs, issues, and TestFlight feedback. Another person can write instructions for the agent in that text. These workflows limit what the agent can do:
 
-- The agent can read each variable of the environment that the job uses, and the session file **.env.eas-simulator**. This file has a token for the current session. Keep no other secrets in that environment. See [Add the tokens to Expo Services](#add-the-tokens-to-expo-services).
+- The agent can read each variable of the environment that the job uses, and the session file **.env.eas-simulator**. This file has a token for the current session. Keep no other secrets in that environment. See [Add the agent key to Expo Services](#add-the-agent-key-to-expo-services).
 - Expo Workflows does not start `pull_request` workflows for PRs from forks.
 
 Each agent also has its own limits:
@@ -581,6 +568,6 @@ Each agent also has its own limits:
 | Grok             | `--allow` allows file changes and the commands of one mode. The `device` mode allows agent-device through `eas simulator:exec`, and the Argent CLI. The `change` mode allows `npx tsc --noEmit`. Grok also runs its read-only commands, such as `ls` and `cat`. It does not run other commands. |
 | Other&nbsp;agent | The limits depend on the permission settings of its command-line tool.                                                                                                                                                                                                                          |
 
-The code of a branch also runs in some workflows. In Agentic CI, the `check` job checks out the PR. In QA Swarm, each lane checks out the branch of `--ref`. So the code of that branch can change **.eas/agents/run-agent.sh** and the workflow files, and read `EXPO_TOKEN_SIMULATOR` and the key of your agent. It can also read `GITHUB_TOKEN` if you did [Add a GitHub token to Expo Services](#add-a-github-token-to-expo-services). Each person who can push a branch to the repository can add such code.
+The code of a branch also runs in some workflows. In Agentic CI, the `check` job checks out the PR. In QA Swarm, each lane checks out the branch of `--ref`. So the code of that branch can change **.eas/agents/run-agent.sh** and the workflow files, and read the `EXPO_TOKEN` of the job and the key of your agent. It can also read `GITHUB_TOKEN` if you did [Add a GitHub token to Expo Services](#add-a-github-token-to-expo-services). Each person who can push a branch to the repository can add such code.
 
-So use a robot token with the Developer role, not your personal access token. A PR that reads the robot token can do only what the Developer role allows.
+Each workflow in the guides sets [`permissions`](/eas/workflows/syntax/#permissions) to the Developer [role](/accounts/account-types/#manage-access). So the `EXPO_TOKEN` of a job can do only what the Developer role allows, even when an Admin starts the run. The person or robot that starts the run must have the Developer role or higher. Runs that start from GitHub events or App Store Connect events act as the [GitHub App robot](/accounts/programmatic-access/#github-app-robot), which has the Developer role by default.

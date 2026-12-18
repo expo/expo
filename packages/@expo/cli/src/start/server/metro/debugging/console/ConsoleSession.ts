@@ -6,10 +6,15 @@ import type { ConsoleApiCall, ConsoleEntry, ConsoleTarget } from './types';
 interface ConsoleSessionOptions {
   target: ConsoleTarget;
   serverBaseUrl: string;
-  // Entries at or before this timestamp were delivered by an earlier session with the same app.
+  // Entries at or before this device-clock timestamp were delivered by an earlier session.
   seenUntil?: number;
+  // When the CLI started, on the host clock. Without `seenUntil`, replayed entries from before it
+  // are dropped.
+  startedAt: number;
   onEntry(entry: ConsoleEntry): void;
-  onClose(): void;
+  onReload?(): void;
+  // `displaced` when another debugger opened the app on an inspector proxy that allows only one.
+  onClose(closed: { displaced: boolean }): void;
 }
 
 export interface ConsoleSession {
@@ -22,18 +27,25 @@ export interface ConsoleSession {
 }
 
 const HOST_NOTICE_CONTEXT_SUFFIX = '#InstanceAgent';
+const NEW_DEBUGGER_OPENED_REASON = '[NEW_DEBUGGER_OPENED]';
+const DEVICE_CLOCK_TIMEOUT_MS = 1000;
 
 /**
  * Opens a CDP session with an app and reports each console call it makes.
  *
  * The session enables only the `Runtime` domain. React Native treats a session with both `Runtime`
  * and `Log` enabled as an attached debugger, which hides LogBox warnings in the app.
+ *
+ * Enabling `Runtime` replays the console calls the app buffered before it responds. Only those are
+ * compared with `seenUntil`, on the device's clock, which can differ from the host's.
  */
 export function openConsoleSession({
   target,
   serverBaseUrl,
-  seenUntil = 0,
+  seenUntil,
+  startedAt,
   onEntry,
+  onReload,
   onClose,
 }: ConsoleSessionOptions): ConsoleSession {
   const socket = new WebSocket(target.webSocketDebuggerUrl, {
@@ -44,10 +56,11 @@ export function openConsoleSession({
     { resolve(result: unknown): void; reject(error: Error): void }
   >();
   let lastRequestId = 0;
+  let pendingEnables = 0;
 
   const session: ConsoleSession & { seenUntil: number } = {
     target,
-    seenUntil,
+    seenUntil: seenUntil ?? -Infinity,
     send(method, params = {}) {
       return new Promise((resolve, reject) => {
         if (socket.readyState !== WebSocket.OPEN) {
@@ -60,12 +73,61 @@ export function openConsoleSession({
       });
     },
     enable() {
-      session.send('Runtime.enable').catch(() => {});
+      startMarkAligned
+        .then(() => {
+          pendingEnables++;
+          return session.send('Runtime.enable').finally(() => pendingEnables--);
+        })
+        .catch(() => {});
     },
     close() {
       socket.close();
     },
   };
+
+  const startMarkAligned = new Promise<void>((resolve) => socket.once('open', resolve)).then(() =>
+    seenUntil == null ? alignStartMarkAsync() : undefined
+  );
+
+  async function alignStartMarkAsync() {
+    const sentAt = Date.now();
+    try {
+      const deviceNow = await readDeviceClockAsync();
+      const offsetMs = deviceNow - (sentAt + Date.now()) / 2;
+      session.seenUntil = startedAt + offsetMs;
+      event('console_clock_offset', { device: target.deviceName, offsetMs: Math.round(offsetMs) });
+    } catch (error) {
+      event('console_clock_failed', {
+        device: target.deviceName,
+        error: event.error(error as Error),
+      });
+    }
+  }
+
+  async function readDeviceClockAsync(): Promise<number> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('The app did not report its clock in time.')),
+        DEVICE_CLOCK_TIMEOUT_MS
+      );
+    });
+    try {
+      const { result } = await Promise.race([
+        session.send<{ result: { value?: unknown } }>('Runtime.evaluate', {
+          expression: 'Date.now()',
+          returnByValue: true,
+        }),
+        timeout,
+      ]);
+      if (typeof result.value !== 'number') {
+        throw new Error('The app reported its clock as a non-number.');
+      }
+      return result.value;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   socket.on('open', () => {
     event('console_session_opened', { title: target.title, device: target.deviceName });
@@ -91,14 +153,20 @@ export function openConsoleSession({
       return;
     }
 
+    if (message.method === 'Runtime.executionContextsCleared') {
+      event('console_app_reloaded', { title: target.title, device: target.deviceName });
+      onReload?.();
+      return;
+    }
     if (message.method !== 'Runtime.consoleAPICalled' || !message.params) {
       return;
     }
     const call = message.params;
-    if (call.context?.endsWith(HOST_NOTICE_CONTEXT_SUFFIX) || call.timestamp <= session.seenUntil) {
+    const isReplayed = pendingEnables > 0 && call.timestamp <= session.seenUntil;
+    if (call.context?.endsWith(HOST_NOTICE_CONTEXT_SUFFIX) || isReplayed) {
       return;
     }
-    session.seenUntil = call.timestamp;
+    session.seenUntil = Math.max(session.seenUntil, call.timestamp);
     onEntry({
       target,
       session,
@@ -113,13 +181,17 @@ export function openConsoleSession({
     event('console_session_failed', { title: target.title, error: event.error(error) });
   });
 
-  socket.on('close', () => {
-    event('console_session_closed', { title: target.title, device: target.deviceName });
+  socket.on('close', (_code, reason) => {
+    const displaced = reason.toString().startsWith(NEW_DEBUGGER_OPENED_REASON);
+    event(displaced ? 'console_session_displaced' : 'console_session_closed', {
+      title: target.title,
+      device: target.deviceName,
+    });
     for (const request of pendingRequests.values()) {
       request.reject(new Error(`The console session with ${target.title} closed.`));
     }
     pendingRequests.clear();
-    onClose();
+    onClose({ displaced });
   });
 
   return session;

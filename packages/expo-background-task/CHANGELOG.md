@@ -1,5 +1,34 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Fix a crash on launch and failed background tasks in release builds with R8 enabled. ([#52414](https://github.com/expo/expo/pull/52414) by [@SectionTN](https://github.com/SectionTN))
+- [iOS] Fix `addExpirationListener` never being called. The task expiration handler posts its notification with an empty `userInfo`, but the module only forwarded it to JavaScript when `userInfo["url"]` was a `URL`, so every expiration was dropped. ([#52829](https://github.com/expo/expo/pull/52829) by [@zyad87](https://github.com/zyad87))
+- Updated dependencies. ([#54451](https://github.com/expo/expo/pull/54451), [#55708](https://github.com/expo/expo/pull/55708))
+  - expo-task-manager@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#45029](https://github.com/expo/expo/pull/45029), [#55498](https://github.com/expo/expo/pull/55498))
+  - expo-task-manager@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Upgrade WorkManager to 2.10.5 so minified release builds retain the input merger constructor without package-local keep rules. ([#52507](https://github.com/expo/expo/pull/52507) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#53275](https://github.com/expo/expo/pull/53275), [#53972](https://github.com/expo/expo/pull/53972), [#52630](https://github.com/expo/expo/pull/52630), [#51701](https://github.com/expo/expo/pull/51701), [#55229](https://github.com/expo/expo/pull/55229), [#51306](https://github.com/expo/expo/pull/51306), [#54355](https://github.com/expo/expo/pull/54355), [#51594](https://github.com/expo/expo/pull/51594), [#54475](https://github.com/expo/expo/pull/54475), [#51592](https://github.com/expo/expo/pull/51592), [#51593](https://github.com/expo/expo/pull/51593))
+  - expo-task-manager@59.0.0
+
 ## 58.0.11
 
 ### Patch Changes

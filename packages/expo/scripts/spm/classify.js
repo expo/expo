@@ -16,6 +16,12 @@ const CORE_REACT_PRODUCTS = new Set(['ExpoModulesCore', 'ExpoModulesJSI', 'ExpoM
 // Directories classification never looks into: tests, vendored deps, build output.
 const IGNORED_DIR_RX = /^(Tests?|__tests__|node_modules|build|\.build)$/;
 
+// A subdirectory with its own Package.swift is a separate package (for example a React Native
+// library that ships beside the Expo module). SwiftPM does not skip it on its own.
+function isIgnoredDir(parent, name) {
+  return IGNORED_DIR_RX.test(name) || fs.existsSync(path.join(parent, name, 'Package.swift'));
+}
+
 // Where a module keeps its Apple sources, in the order they are looked for.
 const APPLE_SOURCE_DIRS = ['ios', 'apple'];
 
@@ -103,7 +109,7 @@ function walkSourceTree(dir) {
     for (const e of entries) {
       const rel = prefix ? `${prefix}/${e.name}` : e.name;
       if (!e.isDirectory()) files.push(path.join(current, e.name));
-      else if (IGNORED_DIR_RX.test(e.name)) ignoredDirs.push(rel);
+      else if (isIgnoredDir(current, e.name)) ignoredDirs.push(rel);
       else visit(path.join(current, e.name), rel);
     }
   };
@@ -113,6 +119,7 @@ function walkSourceTree(dir) {
 
 const REACT_SCANNED_RX = /\.(swift|m|mm|c|h|hpp|cpp|cc)$/;
 const NON_SWIFT_SOURCE_RX = /\.(m|mm|c|cpp|cc)$/;
+const PODSPEC_RX = /\.podspec(\.json)?$/;
 
 function fileImportsReact(file) {
   try {
@@ -128,10 +135,12 @@ function fileImportsReact(file) {
  * generated target compiles: it must exclude exactly what classification skipped,
  * or its production library compiles test sources (and their `@testable` imports
  * and mocks). React is looked for in `common/` too, which a module shares across
- * platforms.
+ * platforms. `hasSources` needs a file other than a podspec, not just a source
+ * directory: an umbrella module such as expo-dev-client keeps only its podspec there.
  */
 function scanAppleSources(moduleRoot) {
   const sourceDir = appleSourceDir(moduleRoot);
+  let hasSources = false;
   let pureSwift = true;
   let importsReact = false;
   let ignoredDirs = [];
@@ -140,11 +149,12 @@ function scanAppleSources(moduleRoot) {
     const tree = walkSourceTree(dir);
     if (dir === sourceDir) ignoredDirs = tree.ignoredDirs;
     for (const file of tree.files) {
+      if (sub !== 'common' && !PODSPEC_RX.test(file)) hasSources = true;
       if (sub !== 'common' && NON_SWIFT_SOURCE_RX.test(file)) pureSwift = false;
       if (!importsReact && REACT_SCANNED_RX.test(file)) importsReact = fileImportsReact(file);
     }
   }
-  return { hasSources: sourceDir != null, pureSwift, importsReact, ignoredDirs };
+  return { hasSourceDir: sourceDir != null, hasSources, pureSwift, importsReact, ignoredDirs };
 }
 
 /**

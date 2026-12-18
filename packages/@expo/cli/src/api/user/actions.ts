@@ -6,7 +6,6 @@ import { env } from '../../utils/env';
 import { CommandError } from '../../utils/errors';
 import { isInteractive } from '../../utils/interactive';
 import { learnMore } from '../../utils/link';
-import type { Question } from '../../utils/prompts';
 import promptAsync, { selectAsync } from '../../utils/prompts';
 import { ApiV2Error } from '../rest/client';
 import { retryUsernamePasswordAuthWithOTPAsync } from './otp';
@@ -63,27 +62,21 @@ export async function showLoginPromptAsync({
   let password = options.password;
 
   if (!hasCredentials) {
-    const resolved = await promptAsync(
-      [
-        !options.username && {
-          type: 'text',
-          name: 'username',
-          message: 'Email or username',
-        },
-        !options.password && {
-          type: 'password',
-          name: 'password',
-          message: 'Password',
-        },
-      ].filter(Boolean) as Question<string>[],
-      {
-        nonInteractiveHelp: `Use the EXPO_TOKEN environment variable to authenticate in CI (${learnMore(
-          'https://docs.expo.dev/accounts/programmatic-access/'
-        )})`,
-      }
-    );
-    username ??= resolved.username;
-    password ??= resolved.password;
+    const nonInteractiveHelp = `Use the EXPO_TOKEN environment variable to authenticate in CI (${learnMore(
+      'https://docs.expo.dev/accounts/programmatic-access/'
+    )})`;
+    if (!username) {
+      ({ username } = await promptAsync(
+        { type: 'text', name: 'username', message: 'Email or username' },
+        { nonInteractiveHelp, programStatusKind: 'auth' }
+      ));
+    }
+    if (!password) {
+      ({ password } = await promptAsync(
+        { type: 'password', name: 'password', message: 'Password' },
+        { nonInteractiveHelp }
+      ));
+    }
   }
   // This is just for the types.
   assert(username && password);

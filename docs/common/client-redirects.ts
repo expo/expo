@@ -1,4 +1,4 @@
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 export function getRedirectPath(redirectPath: string): string {
   // Collapse leading slashes so the path can't become a protocol-relative
@@ -361,7 +361,8 @@ const RENAMED_PAGES: Record<string, string> = {
   // Redirects for removed API docs based on Sentry
   '/versions/latest/sdk/facebook/': '/guides/authentication/',
   '/versions/latest/sdk/taskmanager/': '/versions/latest/sdk/task-manager/',
-  '/versions/latest/sdk/videothumbnails/': '/versions/latest/sdk/video-thumbnails/',
+  '/versions/latest/sdk/videothumbnails/': '/versions/v58.0.0/sdk/video-thumbnails/',
+  '/versions/latest/sdk/video-thumbnails/': '/versions/v58.0.0/sdk/video-thumbnails/',
   '/versions/latest/sdk/appearance/': '/versions/latest/react-native/appearance/',
   '/versions/latest/sdk/app-loading/': '/versions/latest/sdk/splash-screen/',
   '/versions/latest/sdk/app-auth/': '/guides/authentication/',
@@ -667,4 +668,7 @@ const RENAMED_PAGES: Record<string, string> = {
   // After merging Handle platform differences into Take a screenshot
   '/tutorial/platform-differences/': '/tutorial/screenshot/#save-the-screenshot-on-the-web',
   '/ja/tutorial/platform-differences/': '/ja/tutorial/screenshot/',
+
+  // Common agent guesses for Expo ImagePicker
+  '/versions/latest/sdk/image-picker/': '/versions/latest/sdk/imagepicker/',
 };

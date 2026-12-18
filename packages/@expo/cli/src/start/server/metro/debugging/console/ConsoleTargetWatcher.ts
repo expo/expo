@@ -10,11 +10,18 @@ interface ConsoleTargetWatcherOptions {
   serverBaseUrl: string;
   deviceSocketServer: WebSocketServer;
   onEntry(entry: ConsoleEntry): void;
+  onReload?(target: ConsoleTarget): void;
+  onDisplaced?(target: ConsoleTarget): void;
+  onResumed?(target: ConsoleTarget): void;
   enableIntervalMs?: number;
+  reloadTimeoutMs?: number;
 }
 
 export interface ConsoleTargetWatcher {
   readonly targets: ReadonlyMap<string, ConsoleTarget>;
+  // Drops the console calls of each connected app until it reloads or `reloadTimeoutMs` passes, and
+  // leaves that reload out of `onReload`.
+  expectReloads(): void;
   close(): void;
 }
 
@@ -36,16 +43,25 @@ const PAGE_LIST_MARKER = '"event":"getPages"';
  *
  * Each session is enabled again when its device reconnects, and at an interval. The inspector proxy
  * moves an open session to a device that reconnects under the same ID, where nothing is enabled.
+ *
+ * A session closed by another debugger, on an inspector proxy that allows one debugger per app, is
+ * not opened again until its device reconnects, since the proxy reports no debugger leaving.
  */
 export function watchConsoleTargets({
   serverBaseUrl,
   deviceSocketServer,
   onEntry,
+  onReload,
+  onDisplaced,
+  onResumed,
   enableIntervalMs = 5000,
+  reloadTimeoutMs = 5000,
 }: ConsoleTargetWatcherOptions): ConsoleTargetWatcher {
   const sessions = new Map<string, ConsoleSession>();
   const targets = new Map<string, ConsoleTarget>();
+  const displacedTargets = new Map<string, ConsoleTarget>();
   const seenUntilByDevice = new Map<string, number>();
+  const reloadTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
   const startedAt = Date.now();
   let enabledAt = startedAt;
   let isClosed = false;
@@ -57,24 +73,49 @@ export function watchConsoleTargets({
         session.close();
       }
     }
+    for (const [id, target] of displacedTargets) {
+      if (target.logicalDeviceId === deviceId && !targetIds.has(id)) {
+        displacedTargets.delete(id);
+      }
+    }
     for (const target of deviceTargets) {
-      if (!sessions.has(target.id)) {
+      if (!sessions.has(target.id) && !displacedTargets.has(target.id)) {
         openSession(target);
       }
     }
+  }
+
+  function stopExpectingReload(targetId: string): boolean {
+    clearTimeout(reloadTimeouts.get(targetId));
+    return reloadTimeouts.delete(targetId);
   }
 
   function openSession(target: ConsoleTarget) {
     const session = openConsoleSession({
       target,
       serverBaseUrl,
-      seenUntil: seenUntilByDevice.get(target.logicalDeviceId) ?? startedAt,
-      onEntry,
-      onClose() {
+      seenUntil: seenUntilByDevice.get(target.logicalDeviceId),
+      startedAt,
+      onEntry(entry) {
+        if (!reloadTimeouts.has(target.id)) {
+          onEntry(entry);
+        }
+      },
+      onReload() {
+        if (!stopExpectingReload(target.id)) {
+          onReload?.(target);
+        }
+      },
+      onClose({ displaced }) {
+        stopExpectingReload(target.id);
         seenUntilByDevice.set(target.logicalDeviceId, session.seenUntil);
         if (sessions.get(target.id) === session) {
           sessions.delete(target.id);
           targets.delete(target.id);
+        }
+        if (displaced && !isClosed) {
+          displacedTargets.set(target.id, target);
+          onDisplaced?.(target);
         }
       },
     });
@@ -111,6 +152,12 @@ export function watchConsoleTargets({
       event('console_device_reconnected', { device: deviceName, sessions: deviceSessions.length });
       deviceSessions.forEach((session) => session.enable());
     }
+    for (const [id, target] of displacedTargets) {
+      if (target.logicalDeviceId === deviceId) {
+        displacedTargets.delete(id);
+        onResumed?.(target);
+      }
+    }
     socket.on('message', (data) => onDeviceMessage(deviceId, deviceName, data));
   }
 
@@ -118,8 +165,18 @@ export function watchConsoleTargets({
 
   return {
     targets,
+    expectReloads() {
+      for (const id of targets.keys()) {
+        stopExpectingReload(id);
+        reloadTimeouts.set(
+          id,
+          setTimeout(() => reloadTimeouts.delete(id), reloadTimeoutMs)
+        );
+      }
+    },
     close() {
       isClosed = true;
+      [...reloadTimeouts.keys()].forEach(stopExpectingReload);
       deviceSocketServer.off('connection', onDeviceConnection);
       for (const session of sessions.values()) {
         session.close();

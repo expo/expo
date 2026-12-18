@@ -11,8 +11,9 @@ import wrapAnsi from 'wrap-ansi';
 import { env } from '../../../utils/env';
 import { isInteractive, shouldReduceLogs } from '../../../utils/interactive';
 import { learnMore } from '../../../utils/link';
+import { reportProgramIdle, startProgramStatus } from '../../../utils/programStatus';
 import {
-  logLikeMetro,
+  printConsoleCallWithChip,
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
   parseErrorStringToObject,
 } from '../serverLogLikeMetro';
@@ -49,10 +50,21 @@ const SERVER_LOG_MODE = 'server';
 const SERVER_LABEL = 'Server';
 const SOURCE_COLORS = [chalk.cyan, chalk.magenta, chalk.green, chalk.blueBright];
 
-// Level chips are padded to the widest one, ` ERROR `, so messages start in one column.
-const LEVEL_CHIP_WIDTH = 7;
+// One width for every chip, so messages start in one column.
+const LEVEL_CHIPS: Record<ClientLogLevel, string> = {
+  log: 'LOG',
+  info: 'INF',
+  debug: 'DBG',
+  warn: 'WRN',
+  error: 'ERR',
+  trace: 'TRC',
+  group: 'GRP',
+  groupCollapsed: 'GRP',
+  groupEnd: 'GRP',
+};
 const MIN_MESSAGE_WIDTH = 20;
 const DIM_BACKGROUND = 237;
+const DIVIDER_MAX_WIDTH = 120;
 
 interface RepeatedLog {
   key: string;
@@ -138,6 +150,7 @@ const LIGHT_BLOCK_CHAR = '\u2591';
  */
 export class MetroTerminalReporter extends TerminalReporter {
   #lastFailedBuildID: string | undefined;
+  #failedBundles = new Map<string, string>();
   #bundleSpans = new Map<
     string,
     {
@@ -147,12 +160,15 @@ export class MetroTerminalReporter extends TerminalReporter {
       // When the last progress event was emitted, from `performance.now()`
       progressTime: number;
       start: { id: string; platform: null | string; environment: null | string; entry: string };
+      label: string;
+      status?: ReturnType<typeof startProgramStatus>;
     }
   >();
 
   constructor(
     public serverRoot: string,
-    terminal: Terminal
+    terminal: Terminal,
+    private isExporting = false
   ) {
     super(terminal);
   }
@@ -335,6 +351,12 @@ export class MetroTerminalReporter extends TerminalReporter {
     return this.#labelSource(key, name);
   }
 
+  /** Prints a full-width divider that marks an event, such as a reload, in one app or in all. */
+  logDivider(message: string, device?: string): void {
+    this.#repeatedLog = null;
+    this.terminal.log('%s', formatDivider(message, device));
+  }
+
   #consoleDeviceNames: () => string[] = () => [];
   #staticDeviceLabels = new Set<string>();
 
@@ -359,7 +381,7 @@ export class MetroTerminalReporter extends TerminalReporter {
       return undefined;
     }
     const deviceColumn = this.deviceColumnWidth();
-    const gutter = (deviceColumn && deviceColumn + 1) + LEVEL_CHIP_WIDTH + 1;
+    const gutter = (deviceColumn && deviceColumn + 1) + ` ${LEVEL_CHIPS.log}  `.length;
     return Math.max(MIN_MESSAGE_WIDTH, process.stdout.columns - gutter);
   }
 
@@ -417,6 +439,14 @@ export class MetroTerminalReporter extends TerminalReporter {
    */
   _logBundleBuildFailed(buildID: string): void {
     this.#lastFailedBuildID = buildID;
+    const span = this.#bundleSpans.get(buildID);
+    if (span?.status) {
+      span.status.clear();
+      this.#reportFailedBundle(
+        `${span.label} ${span.start.entry}`,
+        `${span.label} Bundling failed ${span.start.entry}`
+      );
+    }
     this.#bundleSpans.delete(buildID);
     super._logBundleBuildFailed(buildID);
   }
@@ -465,6 +495,18 @@ export class MetroTerminalReporter extends TerminalReporter {
       }
 
       return super._logBundlingError(error);
+    }
+  }
+
+  #reportFailedBundle(key: string, msg: string) {
+    this.#failedBundles.delete(key);
+    this.#failedBundles.set(key, msg);
+    reportProgramIdle(msg);
+  }
+
+  #clearFailedBundle(key: string) {
+    if (this.#failedBundles.delete(key)) {
+      reportProgramIdle([...this.#failedBundles.values()].at(-1));
     }
   }
 
@@ -536,7 +578,9 @@ export class MetroTerminalReporter extends TerminalReporter {
               } else if (!(parsed[index] as { message: string }).message) {
                 fallbackIndices.push(index);
               }
-              return s.value.stack;
+              return usesDeviceColumn(evt.mode)
+                ? s.value.stack.replace(/^\n\n/, '\n')
+                : s.value.stack;
             }
           });
 
@@ -569,7 +613,8 @@ export class MetroTerminalReporter extends TerminalReporter {
     const terminal = this.terminal;
     if (!usesDeviceColumn(mode) || isGroupLevel(level)) {
       this.#repeatedLog = null;
-      logLikeMetro(terminal.log.bind(terminal), level, platformTag, ...data);
+      const chip = usesDeviceColumn(mode) ? LEVEL_CHIPS[level] : null;
+      printConsoleCallWithChip(terminal.log.bind(terminal), level, chip, platformTag, ...data);
       return;
     }
     if (!(terminal instanceof LiveLineTerminal)) {
@@ -616,6 +661,10 @@ export class MetroTerminalReporter extends TerminalReporter {
           customTransformOptions.dom.includes(path.sep)
             ? customTransformOptions.dom.replace(/^(\.?\.[\\/])+/, '')
             : this.#normalizePath(evt.bundleDetails.entryFile);
+        const label = stripVTControlCharacters(
+          getEnvironmentForBuildDetails(evt.bundleDetails) ||
+            getPlatformTagForBuildDetails(evt.bundleDetails)
+        ).trim();
         this.#bundleSpans.set(evt.buildID, {
           end: event.span(),
           total: 1,
@@ -627,6 +676,15 @@ export class MetroTerminalReporter extends TerminalReporter {
             environment: customTransformOptions?.environment ?? null,
             entry,
           },
+          label,
+          status:
+            this.isExporting || this.shouldFilterBundleEvent(evt)
+              ? undefined
+              : startProgramStatus({
+                  state: 'working',
+                  msg: `${label} Bundling ${entry}`,
+                  progress: 0,
+                }),
         });
         event('bundling:start', {
           id: evt.buildID ?? null,
@@ -651,6 +709,11 @@ export class MetroTerminalReporter extends TerminalReporter {
           const now = performance.now();
           if (now - span.progressTime >= PROGRESS_EVENT_INTERVAL_MS) {
             span.progressTime = now;
+            span.status?.update({
+              state: 'working',
+              msg: `${span.label} Bundling ${span.start.entry}`,
+              progress: span.ratio * 100,
+            });
             event('bundling:progress', {
               id: evt.buildID,
               progress: span.ratio,
@@ -666,6 +729,10 @@ export class MetroTerminalReporter extends TerminalReporter {
         if (span) {
           this.#bundleSpans.delete(evt.buildID);
           span.end('bundling:done', { ...span.start, total: span.total });
+          span.status?.clear();
+          if (span.status) {
+            this.#clearFailedBundle(`${span.label} ${span.start.entry}`);
+          }
         }
         return;
       }
@@ -809,7 +876,7 @@ function isGroupLevel(level: ClientLogLevel): boolean {
 }
 
 /**
- * Formats a CDP, web or DOM log as `logLikeMetro` does, with its level chip padded, its lines
+ * Formats a CDP, web or DOM log as `printConsoleCall` does, with a three-letter level chip, its lines
  * wrapped and indented to the message column, and a repeat count badge.
  *
  * @returns `undefined` inside a collapsed group, which prints nothing.
@@ -822,19 +889,18 @@ function formatClientLog(
 ): FormattedClientLog | undefined {
   let formatted: FormattedClientLog | undefined;
   const badge = count > 1 ? [formatRepeatBadge(level, count)] : [];
-  logLikeMetro(
+  printConsoleCallWithChip(
     (prefix: string, ...args: unknown[]) => {
-      const paddedPrefix =
-        prefix + ' '.repeat(Math.max(0, LEVEL_CHIP_WIDTH - levelChipWidth(level)));
-      const messageColumn = stripVTControlCharacters(paddedPrefix).length + 1;
-      const message = utilFormat(paddedPrefix, ...args).slice(paddedPrefix.length + 1);
+      const messageColumn = stripVTControlCharacters(prefix).length + 1;
+      const message = utilFormat(prefix, ...args).slice(prefix.length + 1);
       const wrapped = process.stdout.isTTY
         ? wrapLines(message, Math.max(MIN_MESSAGE_WIDTH, process.stdout.columns - messageColumn))
         : message.replace(/ +$/gm, '');
-      const text = `${paddedPrefix} ${wrapped.replaceAll('\n', '\n' + ' '.repeat(messageColumn))}`;
+      const text = `${prefix} ${wrapped.replaceAll('\n', '\n' + ' '.repeat(messageColumn))}`;
       formatted = { text, messageColumn };
     },
     level,
+    LEVEL_CHIPS[level],
     platformTag,
     ...badge,
     ...data
@@ -870,8 +936,16 @@ function wrapLines(message: string, width: number): string {
     .join('\n');
 }
 
-function levelChipWidth(level: ClientLogLevel): number {
-  return ` ${level === 'trace' ? 'log' : level} `.length;
+function formatDivider(message: string, device?: string): string {
+  const width = Math.min(process.stdout.columns ?? 80, DIVIDER_MAX_WIDTH);
+  const prefix = device ? `${device}: ` : '';
+  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(prefix)}${message} `.length);
+  const left = Math.floor(dashes / 2);
+  return chalk.bgAnsi256(DIM_BACKGROUND)(
+    chalk.dim('-'.repeat(left) + ' ') +
+      (device ? chalk.bold(device) + chalk.dim(': ') : '') +
+      chalk.dim(`${message} ` + '-'.repeat(dashes - left))
+  );
 }
 
 function formatRepeatBadge(level: ClientLogLevel, count: number): string {
@@ -927,7 +1001,9 @@ function getPlatformTagForClientLog(mode?: string): string | null {
 }
 
 /** @returns platform specific tag for a `BundleDetails` object */
-function getPlatformTagForBuildDetails(bundleDetails?: BundleDetails | null): string {
+function getPlatformTagForBuildDetails(
+  bundleDetails?: Pick<BundleDetails, 'platform'> | null
+): string {
   const platform = bundleDetails?.platform ?? null;
   if (platform) {
     let formatted: string;
@@ -953,7 +1029,9 @@ function getPlatformTagForBuildDetails(bundleDetails?: BundleDetails | null): st
   return '';
 }
 /** @returns platform specific tag for a `BundleDetails` object */
-function getEnvironmentForBuildDetails(bundleDetails?: BundleDetails | null): string {
+function getEnvironmentForBuildDetails(
+  bundleDetails?: Pick<BundleDetails, 'platform' | 'customTransformOptions'> | null
+): string {
   // Expo CLI will pass `customTransformOptions.environment = 'node'` when bundling for the server.
   const customTransformOptions = bundleDetails?.customTransformOptions as
     | ExpoCustomTransformOptions

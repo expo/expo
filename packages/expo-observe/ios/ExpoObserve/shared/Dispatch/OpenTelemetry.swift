@@ -296,11 +296,12 @@ extension Event.Log {
     var encodeTimeDrops = 0
     if let userDict = self.attributes?.value as? [String: Any] {
       let (typed, dropped) = otAttributesFromUserDict(userDict)
-      // The ingest keeps only the first `maxLogAttributeCount` attributes, so SDK `expo.*` keys go first.
+      // The ingest keeps only the first `maxLogAttributeCount` attributes, so SDK keys go first.
       // Sorting also makes the cut deterministic, because dictionary order is random.
+      let isSdkKey = { (key: String) in key.hasPrefix("expo.") || exceptionAttributeKeys.contains(key) }
       let sorted = typed.sorted {
-        let (lhsIsExpo, rhsIsExpo) = ($0.key.hasPrefix("expo."), $1.key.hasPrefix("expo."))
-        return lhsIsExpo != rhsIsExpo ? lhsIsExpo : $0.key < $1.key
+        let (lhsIsSdk, rhsIsSdk) = (isSdkKey($0.key), isSdkKey($1.key))
+        return lhsIsSdk != rhsIsSdk ? lhsIsSdk : $0.key < $1.key
       }
       attributes.append(contentsOf: sorted)
       encodeTimeDrops = dropped

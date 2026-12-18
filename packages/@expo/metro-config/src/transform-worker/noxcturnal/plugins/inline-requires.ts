@@ -104,7 +104,6 @@ type ReferencePath = Parameters<
   >
 >[0];
 interface InlineRequiresState {
-  ignored: ReadonlySet<string>;
   declarations: DeclarationPath[];
   references: Map<number, ReferencePath>;
   expressions: Map<number, ExpressionFacts>;
@@ -129,6 +128,19 @@ const inlineableCalls = new Set([
   '__noxcturnalImportDefault',
   '__noxcturnalImportAll',
 ]);
+
+export function isIgnoredRequire(context: { pluginData: unknown }, moduleName: string): boolean {
+  // Metro always excludes Babel runtime helpers, even with an empty ignore list.
+  // https://github.com/facebook/metro/blob/v0.88.2/packages/metro-transform-plugins/src/inline-requires-plugin.js#L645-L648
+  if (moduleName.startsWith('@babel/runtime/')) return true;
+
+  // Share the lookup between ESM lowering and require inlining for this transform.
+  const data = expoPluginData(context);
+  const { nonInlinedRequires } = data.input.options;
+  if (!nonInlinedRequires?.length) return false;
+  data.ignoredRequires ??= new Set(nonInlinedRequires);
+  return data.ignoredRequires.has(moduleName);
+}
 
 function readInitializer(
   init: ContractPath<typeof initializerContract.route, typeof initializerContract>,
@@ -221,9 +233,8 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
     name: 'metro-inline-requires',
     editEffect: 'bindings',
     contract: { syntax: { anyOf: ['VariableDeclaration'] } },
-    createState(context) {
+    createState() {
       return {
-        ignored: new Set(expoPluginData(context).input.options.nonInlinedRequires ?? []),
         declarations: [],
         references: new Map(),
         expressions: new Map(),
@@ -382,8 +393,7 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
             !call.global ||
             !inlineableCalls.has(callee ?? '') ||
             typeof moduleName !== 'string' ||
-            state.ignored.has(moduleName) ||
-            moduleName.startsWith('@babel/runtime/')
+            isIgnoredRequire(context, moduleName)
           )
             continue;
           const property = child(facts, 'propertyId');

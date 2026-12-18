@@ -2,19 +2,23 @@
  * The Podfile properties of ExpoSQLite.podspec under Swift Package Manager. The ExpoSQLiteConfig
  * settings package carries them into the build. This module warns about the properties it cannot
  * honor, and fails the sync when SQLCipher is on but expo-sqlite is built without that package.
- * The warnings are printed here, not where the package is generated: the plugin calls this once
+ * The warnings are reported here, not where the package is generated: the plugin calls this once
  * a sync, but can generate the package in more than one round.
  */
 
 'use strict';
 
-const { BUILD_FROM_SOURCE_OPTION, pluginError, rerunSpmUpdate } = require('./diagnostics');
+const {
+  BUILD_FROM_SOURCE_OPTION,
+  immediateDiagnostics,
+  pluginError,
+  rerunSpmUpdate,
+} = require('./diagnostics');
 const { expoSQLiteConfig } = require('./settings-packages');
 
 const PACKAGE = 'expo-sqlite';
 const SETTINGS_PACKAGE = 'ExpoSQLiteConfig';
 const VEC_PRODUCT = 'ExpoSQLiteVec';
-const WARNING = '[expo-spm-plugin] WARNING:';
 
 const UPDATE_EXPO_SQLITE =
   'Update expo-sqlite to the version that matches expo with `npx expo install --fix`, or build this app with CocoaPods.';
@@ -41,11 +45,12 @@ const PLAIN_SQLITE_ROUTES = {
   },
 };
 
-function warnSQLiteProperties(inputs) {
+/** @param diagnostics where the warnings go; they print at once when omitted. */
+function warnSQLiteProperties(inputs, diagnostics = immediateDiagnostics) {
   const { autolinkedPackages } = inputs;
   if (!autolinkedPackages.has(PACKAGE)) return;
   for (const warning of expoSQLiteConfig(inputs).warnings) {
-    console.warn(`${WARNING} ${warning}`);
+    diagnostics.warning({ what: warning });
   }
 }
 
@@ -64,11 +69,13 @@ function linkedSQLite(linked) {
  *
  * @param linked `{ identity, linkedAs, emission }` for each module the sync links.
  * @param productDependencies the products the app links, after `autolinkWhen` gating.
+ * @param diagnostics where the warning goes; it prints at once when omitted.
  */
 function warnUnlinkedSQLiteVec(
   { podfileProperties, autolinkedPackages },
   linked,
-  productDependencies
+  productDependencies,
+  diagnostics = immediateDiagnostics
 ) {
   // Compared as a string, as ExpoSQLite.podspec compares it.
   if (
@@ -82,9 +89,11 @@ function warnUnlinkedSQLiteVec(
   const why = sqlite?.emission?.productDeps.some(({ name }) => name === VEC_PRODUCT)
     ? `The spm.config.json of the installed expo-sqlite gates its ${VEC_PRODUCT} product on a different autolinkWhen condition, so the sync leaves the product out.`
     : route.vecWhy;
-  console.warn(
-    `${WARNING} Podfile.properties.json sets \`expo.sqlite.withSQLiteVecExtension\` to "true", but the app cannot load the sqlite-vec extension. ${why} ${route.how} ${rerunSpmUpdate()} If the app does not use sqlite-vec, remove the property.`
-  );
+  diagnostics.warning({
+    what: 'Podfile.properties.json sets `expo.sqlite.withSQLiteVecExtension` to "true", but the app cannot load the sqlite-vec extension.',
+    why,
+    next: `${route.how} ${rerunSpmUpdate()} If the app does not use sqlite-vec, remove the property.`,
+  });
 }
 
 /**

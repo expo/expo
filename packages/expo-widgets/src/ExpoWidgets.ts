@@ -37,6 +37,9 @@ class LiveActivityStub {
   getId(): string {
     return '';
   }
+  getProps(): Record<string, any> {
+    return {};
+  }
   async update(_props: string, _options: NativeLiveActivityUpdateOptions): Promise<void> {}
   async end(
     _dismissalPolicy?: string,

@@ -6,8 +6,8 @@ import { env } from '../../utils/env';
 import { isInteractive } from '../../utils/interactive';
 import type { GatewayInfo } from '../../utils/ip';
 import { getGateway, getGatewayAsync } from '../../utils/ip';
+import type { ForwardedRequestInfo } from '../../utils/net';
 import { debugEvent } from './events';
-import type { ForwardedRequestInfo } from './middleware/resolveForwarded';
 
 export interface CreateURLOptions {
   /** URL scheme to use when opening apps in custom runtimes. */

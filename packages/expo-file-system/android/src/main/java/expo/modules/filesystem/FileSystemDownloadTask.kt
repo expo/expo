@@ -1,6 +1,5 @@
 package expo.modules.filesystem
 
-import android.net.Uri
 import androidx.core.net.toUri
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.filesystem.unifiedfile.JavaFile
@@ -320,10 +319,8 @@ class FileSystemDownloadTask : SharedObject() {
 
 val URI.filename: String
   get() {
-    val urlPath = path.orEmpty()
-    val filename = urlPath.substringAfterLast('/').ifBlank {
-      Uri.parse(toString()).lastPathSegment.orEmpty()
-    }
+    // `path` is already percent-decoded, so the last segment cannot contain a decoded "%2f".
+    val filename = path.orEmpty().trimEnd('/').substringAfterLast('/')
     return filename.ifBlank { "download" }
   }
 
@@ -346,6 +343,9 @@ fun resolveDownloadDestination(to: FileSystemPath, url: URI): UnifiedFileInterfa
       val filename = url.filename
       when (val directory = to.file) {
         is SAFDocumentFile -> {
+          if (!isSinglePathSegment(filename)) {
+            throw UnableToDownloadException("the URL does not give a valid file name")
+          }
           directory.findFile(filename)
             ?: directory.createFile(
               URLConnection.guessContentTypeFromName(filename) ?: "application/octet-stream",
@@ -353,7 +353,11 @@ fun resolveDownloadDestination(to: FileSystemPath, url: URI): UnifiedFileInterfa
             )
             ?: throw UnableToDownloadException("Unable to create destination file")
         }
-        is JavaFile -> JavaFile(java.io.File(directory, filename).toUri())
+        is JavaFile -> {
+          val destination = directory.directChildOrNull(filename)
+            ?: throw UnableToDownloadException("the URL does not give a valid file name")
+          JavaFile(destination.toUri())
+        }
         else -> throw UnableToDownloadException("Invalid destination directory type")
       }
     }

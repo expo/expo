@@ -21,6 +21,10 @@ inputs:
     description: 'Dismiss SystemUI dialogs and set immersive mode before running the script'
     required: false
     default: 'true'
+  cores:
+    description: 'Number of CPU cores for the Android emulator'
+    required: false
+    default: '4'
 
 outputs:
   avd-hit:
@@ -48,6 +52,7 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.
@@ -68,6 +73,7 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.
@@ -87,6 +93,7 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.

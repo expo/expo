@@ -49,7 +49,7 @@ class ProfileViewModel : ViewModel() {
         UserState.Fetching -> _state.update { ProfileState.Fetching }
         is UserState.LoggedIn -> _state.update {
           ProfileState.LoggedIn(
-            accounts = newUserState.data.meUserActor?.accounts?.map { account ->
+            accounts = newUserState.data.meActor?.accounts?.map { account ->
               Account(
                 id = account.id,
                 name = account.name,

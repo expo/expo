@@ -1,10 +1,14 @@
 import { Cache } from '@expo/metro/metro-cache';
-import { getDefaultConfig as getDefaultMetroConfig, mergeConfig } from '@expo/metro/metro-config';
+import { mergeConfig } from '@expo/metro/metro-config';
 import { vol } from 'memfs';
 import os from 'os';
 import path from 'path';
 
-import { getDefaultConfig, createStableModuleIdFactory } from '../ExpoMetroConfig';
+import {
+  getDefaultConfig,
+  createStableModuleIdFactory,
+  type MetroConfig,
+} from '../ExpoMetroConfig';
 import { FileStore } from '../binary-file-store';
 
 const projectRoot = '/';
@@ -155,21 +159,25 @@ describe(getDefaultConfig, () => {
     expect(config.resolver.useWatchman).toBe(true);
   });
 
+  it('defaults minifierConfig compress.arrows to false while preserving Metro defaults', () => {
+    const config: MetroConfig = getDefaultConfig(projectRoot);
+    expect(config.transformer.minifierConfig).toMatchObject({
+      compress: {
+        reduce_funcs: false,
+        arrows: false,
+      },
+    });
+  });
+
   it(`defaults the empty module to a file path`, () => {
     const { emptyModulePath } = getDefaultConfig(projectRoot).resolver;
     expect(path.isAbsolute(emptyModulePath)).toBe(true);
     expect(emptyModulePath).toMatch(/[\\/]metro-runtime[\\/]src[\\/]modules[\\/]empty-module\.js$/);
   });
 
-  it('leaves the run statement to the Metro that loads the config', () => {
-    const hostDefaults = getDefaultMetroConfig.getDefaultValues(projectRoot);
-    const getRunModuleStatement = () => '';
-    // As Metro's `loadConfig` puts its own defaults under the config
-    const config = mergeConfig(
-      { ...hostDefaults, serializer: { ...hostDefaults.serializer, getRunModuleStatement } },
-      getDefaultConfig(projectRoot)
-    );
-    expect(config.serializer.getRunModuleStatement).toBe(getRunModuleStatement);
+  it(`uses Metro's run statement, which calls the prefixed require`, () => {
+    const { getRunModuleStatement } = getDefaultConfig(projectRoot).serializer;
+    expect(getRunModuleStatement(1, 'gp_')).toBe('gp___r(1);');
   });
 
   describe('file map extensions', () => {
