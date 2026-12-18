@@ -39,7 +39,8 @@ export async function withDevServerTransactionAsync<T>(
       return null;
     }
   };
-  const renewLease = () => post('begin', { id, label, ttlMs: LEASE_MS }, BEGIN_TIMEOUT_MS);
+  const renewLease = () =>
+    post('begin', { id, label, agent: 'Expo CLI', ttlMs: LEASE_MS }, BEGIN_TIMEOUT_MS);
 
   // A dev server without transactions answers unknown paths with its manifest.
   const lease = await renewLease();

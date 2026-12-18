@@ -7,6 +7,7 @@ import type { ServerNext, ServerRequest, ServerResponse } from './server.types';
 const BEGIN_PATH = '/_expo/transaction/begin';
 const END_PATH = '/_expo/transaction/end';
 const FLUSH_PATH = '/_expo/transaction/flush';
+const MAX_AGENT_LENGTH = 20;
 const MAX_LABEL_LENGTH = 50;
 
 interface TransactionMiddlewareOptions {
@@ -28,17 +29,22 @@ async function readJsonBody(req: ServerRequest): Promise<Record<string, unknown>
   return body as Record<string, unknown>;
 }
 
-function parseBeginInput({ id, ttlMs, label }: Record<string, unknown>): BeginInput {
+function parseBeginInput({ id, ttlMs, label, agent }: Record<string, unknown>): BeginInput {
   if (id !== undefined && (typeof id !== 'string' || !id)) {
     throw new Error('Expected "id" in body to be a non-empty string');
   }
   if (ttlMs !== undefined && (typeof ttlMs !== 'number' || !Number.isFinite(ttlMs) || ttlMs <= 0)) {
     throw new Error('Expected "ttlMs" in body to be a positive number');
   }
-  return { id, ttlMs, label: parseName(label, 'label', MAX_LABEL_LENGTH) };
+  return {
+    id,
+    ttlMs,
+    label: parseName(label, 'label', MAX_LABEL_LENGTH),
+    agent: parseName(agent, 'agent', MAX_AGENT_LENGTH),
+  };
 }
 
-// A label is shown on one line in the terminal.
+// Names are shown on one line: `label` in the terminal, `agent` in the app's banner.
 function parseName(value: unknown, field: string, maxLength: number): string | undefined {
   if (value === undefined) {
     return undefined;
@@ -61,9 +67,11 @@ function parseEndInput({ id }: Record<string, unknown>): string {
  * Middleware for holding Fast Refresh while a tool changes the project. It serves `POST`
  * requests from this device only.
  *
- * - `/_expo/transaction/begin` with an optional `{ id, ttlMs, label }` returns `{ id, expiresAt }`.
- *   Beginning again with the same `id` renews the lease. `label` says what holds Fast Refresh in
- *   the terminal.
+ * - `/_expo/transaction/begin` with an optional `{ id, ttlMs, label, agent }` returns
+ *   `{ id, expiresAt }`. Beginning again with the same `id` renews the lease. `label` says what
+ *   holds Fast Refresh in the terminal. `agent` is the name a person knows the tool by, such as
+ *   "Claude" or "Codex", of at most 20 characters, and the app's banner names it as the one
+ *   making changes.
  * - `/_expo/transaction/end` with `{ id }` responds once held updates were sent, or at once
  *   while another transaction is open.
  * - `/_expo/transaction/flush` sends held updates and keeps transactions open.
