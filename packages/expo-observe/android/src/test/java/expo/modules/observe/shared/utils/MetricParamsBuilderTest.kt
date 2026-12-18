@@ -5,7 +5,12 @@ import expo.modules.observe.shared.networkrequests.NetworkRequestSummary
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(manifest = Config.NONE, sdk = [28])
 class MetricParamsBuilderTest {
   @Test
   fun `emits empty map with no inputs`() {
@@ -89,12 +94,13 @@ class MetricParamsBuilderTest {
   }
 
   @Test
-  fun `framework-emitted keys override user-supplied keys on collision`() {
+  fun `drops user-supplied keys under the reserved expo namespace`() {
     val params = MetricParamsBuilder.build(
-      userParams = mapOf("expo.device.lowPowerMode" to "user-supplied"),
-      deviceState = DeviceState(lowPowerMode = true)
+      userParams = mapOf("expo.device.lowPowerMode" to "user-supplied", "expo.custom" to 1, "tenant" to "acme")
     )
-    assertEquals(true, params["expo.device.lowPowerMode"])
+    assertNull(params["expo.device.lowPowerMode"])
+    assertNull(params["expo.custom"])
+    assertEquals("acme", params["tenant"])
   }
 
   @Test
