@@ -319,7 +319,7 @@ class CodeSigningConfigurationTest {
     val exception = assertFailsWith(
       exceptionClass = CertificateException::class,
       block = {
-        configuration.validateSignature(CertificateFixtures.testExpoUpdatesManifestBodySignature + ", keyid=\"test\"", CertificateFixtures.testExpoUpdatesManifestBody.toByteArray(), null, logger)
+        configuration.validateSignature(CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature, CertificateFixtures.testExpoUpdatesManifestBody.toByteArray(), null, logger)
       }
     )
     assertTrue { exception.message!!.startsWith("The code signing certificate does not contain an ML-DSA-87 public key (its key algorithm is 1.2.840.113549.1.1.1)") }
