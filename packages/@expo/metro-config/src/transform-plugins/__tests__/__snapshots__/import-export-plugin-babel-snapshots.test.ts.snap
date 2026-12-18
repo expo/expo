@@ -57,51 +57,22 @@ exports[`importInterop-none export-from 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
 Object.defineProperty(exports, "default", {
   enumerable: true,
   get: function () {
     return _foo2.default;
   }
 });
-var _foo = require('foo');
-var _foo2 = _interopDefault(_foo);"
+var _foo2 = _$$_IMPORT_ALL('foo');"
 `;
 
 exports[`importInterop-none import-default-only 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-var _foo = require("foo");
-var foo = _interopDefault(_foo);
+"var foo = _$$_IMPORT_ALL("foo");
 (0, foo.default)();"
 `;
 
 exports[`importInterop-none import-wildcard 1`] = `
-"function _interopNamespace(e) {
-  if (e && e.__esModule) return e;
-  var n = {};
-  if (e) Object.keys(e).forEach(function (k) {
-    if (k === 'default') return;
-    var d = Object.getOwnPropertyDescriptor(e, k);
-    Object.defineProperty(n, k, d.get ? d : {
-      enumerable: true,
-      get: function () {
-        return e[k];
-      }
-    });
-  });
-  n.default = e;
-  return n;
-}
-var _foo = require('foo');
-var foo = _interopNamespace(_foo);
+"var foo = _$$_IMPORT_ALL('foo');
 foo.bar();
 foo.baz();"
 `;
@@ -110,11 +81,6 @@ exports[`interop export-all 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
 Object.defineProperty(exports, "default", {
   enumerable: true,
   get: function () {
@@ -132,7 +98,7 @@ Object.keys(_react).forEach(function (k) {
     });
   }
 });
-var _default = _interopDefault(_react);
+var _default = _$$_IMPORT_ALL('react');
 // The fact that this exports both a normal default, and all of the names via
 // re-export is an edge case that is important not to miss. See
 // https://github.com/babel/babel/issues/8306 as an example.
@@ -431,19 +397,13 @@ exports[`interop export-from-7 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
 Object.defineProperty(exports, "foo", {
   enumerable: true,
   get: function () {
     return _foo2.default;
   }
 });
-var _foo = require("foo");
-var _foo2 = _interopDefault(_foo);"
+var _foo2 = _$$_IMPORT_ALL("foo");"
 `;
 
 exports[`interop export-from-8 1`] = `
@@ -1304,13 +1264,7 @@ require("./directory/foo-bar");"
 `;
 
 exports[`interop imports-default 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-var _foo = require("foo");
-var foo = _interopDefault(_foo);
+"var foo = _$$_IMPORT_ALL("foo");
 foo.default;
 foo.default;"
 `;
@@ -1320,13 +1274,8 @@ exports[`interop imports-glob 1`] = `"require("foo");"`;
 exports[`interop imports-hoisting 1`] = `"tag\`foo\`;"`;
 
 exports[`interop imports-mixing 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-var _foo = require("foo");
-var foo = _interopDefault(_foo);
+"var _foo = require("foo");
+var foo = _$$_IMPORT_ALL("foo");
 foo.default;
 _foo.baz;"
 `;
@@ -1367,11 +1316,6 @@ exports[`interop overview 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
 Object.defineProperty(exports, "test", {
   enumerable: true,
   get: function () {
@@ -1387,8 +1331,7 @@ Object.defineProperty(exports, "test2", {
 require("foo");
 require("foo-bar");
 require("./directory/foo-bar");
-var _foo2 = require("foo2");
-var foo = _interopDefault(_foo2);
+var foo = _$$_IMPORT_ALL("foo2");
 require("foo3");
 var _foo4 = require("foo4");
 var _foo5 = require("foo5");
@@ -1469,11 +1412,6 @@ exports[`misc copy-getters-setters 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
 Object.defineProperty(exports, "Foo", {
   enumerable: true,
   get: function () {
@@ -1487,37 +1425,20 @@ Object.defineProperty(exports, "baz", {
   }
 });
 var _moduleWithGetter = require("./moduleWithGetter");
-var Foo = _interopDefault(_moduleWithGetter);"
+var Foo = _$$_IMPORT_ALL("./moduleWithGetter");"
 `;
 
 exports[`misc copy-getters-setters-star 1`] = `
 "Object.defineProperty(exports, '__esModule', {
   value: true
 });
-function _interopNamespace(e) {
-  if (e && e.__esModule) return e;
-  var n = {};
-  if (e) Object.keys(e).forEach(function (k) {
-    if (k === 'default') return;
-    var d = Object.getOwnPropertyDescriptor(e, k);
-    Object.defineProperty(n, k, d.get ? d : {
-      enumerable: true,
-      get: function () {
-        return e[k];
-      }
-    });
-  });
-  n.default = e;
-  return n;
-}
 Object.defineProperty(exports, "foo", {
   enumerable: true,
   get: function () {
     return foo;
   }
 });
-var _moduleWithGetter = require("./moduleWithGetter");
-var foo = _interopNamespace(_moduleWithGetter);"
+var foo = _$$_IMPORT_ALL("./moduleWithGetter");"
 `;
 
 exports[`misc export-expr-with-same-name 1`] = `
@@ -1691,31 +1612,8 @@ for (foo of []);
 `;
 
 exports[`misc import-const-throw 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-function _interopNamespace(e) {
-  if (e && e.__esModule) return e;
-  var n = {};
-  if (e) Object.keys(e).forEach(function (k) {
-    if (k === 'default') return;
-    var d = Object.getOwnPropertyDescriptor(e, k);
-    Object.defineProperty(n, k, d.get ? d : {
-      enumerable: true,
-      get: function () {
-        return e[k];
-      }
-    });
-  });
-  n.default = e;
-  return n;
-}
-var _foo = require("foo");
-var Foo = _interopDefault(_foo);
-var _bar = require("bar");
-var Bar = _interopNamespace(_bar);
+"var Foo = _$$_IMPORT_ALL("foo");
+var Bar = _$$_IMPORT_ALL("bar");
 var _baz = require("baz");
 Foo = 42;
 Bar = 43;
@@ -1938,33 +1836,10 @@ module.prop = "";"
 `;
 
 exports[`misc reference-source-map 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-function _interopNamespace(e) {
-  if (e && e.__esModule) return e;
-  var n = {};
-  if (e) Object.keys(e).forEach(function (k) {
-    if (k === 'default') return;
-    var d = Object.getOwnPropertyDescriptor(e, k);
-    Object.defineProperty(n, k, d.get ? d : {
-      enumerable: true,
-      get: function () {
-        return e[k];
-      }
-    });
-  });
-  n.default = e;
-  return n;
-}
-var _one = require("one");
-var aDefault = _interopDefault(_one);
+"var aDefault = _$$_IMPORT_ALL("one");
 var _two = require("two");
 var _three = require("three");
-var _four = require("four");
-var aNamespace = _interopNamespace(_four);
+var aNamespace = _$$_IMPORT_ALL("four");
 console.log(aDefault.default);
 console.log(_two.aNamed);
 console.log(_three.orig);
@@ -1976,13 +1851,7 @@ console.log((0, aNamespace)());"
 `;
 
 exports[`shadowed-namespace-import transformed-name 1`] = `
-"function _interopDefault(e) {
-  return e && e.__esModule ? e : {
-    default: e
-  };
-}
-var _mod = require("mod");
-var t = _interopDefault(_mod);
+"var t = _$$_IMPORT_ALL("mod");
 const foo = e => {
   return {
     amount: t.default.format(1)

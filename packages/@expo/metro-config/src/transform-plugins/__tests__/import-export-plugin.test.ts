@@ -1,3 +1,5 @@
+import { inlineRequiresPlugin } from '@expo/metro/metro-transform-plugins';
+
 import { importExportLiveBindingsPlugin, importExportPlugin } from '../index';
 import { compare } from './__mocks__/test-helpers-upstream';
 import { showTransformedDeps } from './utils';
@@ -194,11 +196,6 @@ it('imports multiple members from another module and export them in separate sta
 
   const expected = `
     Object.defineProperty(exports, '__esModule', {value: true});
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     Object.defineProperty(exports, "bar", {
       enumerable: true,
       get: function () {
@@ -218,13 +215,15 @@ it('imports multiple members from another module and export them in separate sta
       }
     });
     var _bar = require('bar');
-    var bar = _interopDefault(_bar);
+    var bar = _$$_IMPORT_ALL('bar');
   `;
 
   compare([importExportLiveBindingsPlugin], code, expected, { ...opts });
 
   expect(showTransformedDeps(code, [importExportLiveBindingsPlugin])).toMatchInlineSnapshot(`
     "
+    > 2 |     import bar, { foo, baz } from 'bar';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #0 (bar)
     > 2 |     import bar, { foo, baz } from 'bar';
         |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #0 (bar)"
   `);
@@ -267,31 +266,8 @@ it('transforms and extracts "import" statements as live bindings', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
-    function _interopNamespace(e) {
-      if (e && e.__esModule) return e;
-      var n = {};
-      if (e) Object.keys(e).forEach(function (k) {
-        if (k === 'default') return;
-        var d = Object.getOwnPropertyDescriptor(e, k);
-        Object.defineProperty(n, k, d.get ? d : {
-          enumerable: true,
-          get: function () {
-            return e[k];
-          }
-        });
-      });
-      n.default = e;
-      return n;
-    }
-    var _foo = require('foo');
-    var v = _interopDefault(_foo);
-    var _bar = require('bar');
-    var w = _interopNamespace(_bar);
+    var v = _$$_IMPORT_ALL('foo');
+    var w = _$$_IMPORT_ALL('bar');
     var _baz = require('baz');
     var _qux = require('qux');
     require('side-effect');
@@ -424,30 +400,13 @@ it('does not transform import all as export as live bindings', () => {
     Object.defineProperty(exports, '__esModule', {
       value: true
     });
-    function _interopNamespace(e) {
-      if (e && e.__esModule) return e;
-      var n = {};
-      if (e) Object.keys(e).forEach(function (k) {
-        if (k === 'default') return;
-        var d = Object.getOwnPropertyDescriptor(e, k);
-        Object.defineProperty(n, k, d.get ? d : {
-          enumerable: true,
-          get: function () {
-            return e[k];
-          }
-        });
-      });
-      n.default = e;
-      return n;
-    }
     Object.defineProperty(exports, "foo", {
       enumerable: true,
       get: function () {
         return foo;
       }
     });
-    var _bar = require('bar');
-    var foo = _interopNamespace(_bar);
+    var foo = _$$_IMPORT_ALL('bar');
   `;
 
   compare([importExportLiveBindingsPlugin], code, expected, { ...opts });
@@ -491,19 +450,13 @@ it('does not transform direct export default as live binding', () => {
     Object.defineProperty(exports, '__esModule', {
       value: true
     });
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     Object.defineProperty(exports, "default", {
       enumerable: true,
       get: function () {
         return _default;
       },
     });
-    var _bar = require('bar');
-    var foo = _interopDefault(_bar);
+    var foo = _$$_IMPORT_ALL('bar');
     var _default = foo.default;
   `;
 
@@ -567,19 +520,13 @@ it('transforms export default as local with live binding', () => {
     Object.defineProperty(exports, '__esModule', {
       value: true
     });
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     Object.defineProperty(exports, "foo", {
       enumerable: true,
       get: function () {
         return _bar2.default;
       }
     });
-    var _bar = require('bar');
-    var _bar2 = _interopDefault(_bar);
+    var _bar2 = _$$_IMPORT_ALL('bar');
   `;
 
   compare([importExportLiveBindingsPlugin], code, expected, { ...opts });
@@ -596,11 +543,6 @@ it('transforms export default as local then >1 locals with live binding', () => 
     Object.defineProperty(exports, '__esModule', {
       value: true
     });
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     Object.defineProperty(exports, "b", {
       enumerable: true,
       get: function () {
@@ -620,7 +562,7 @@ it('transforms export default as local then >1 locals with live binding', () => 
       }
     });
     var _bar = require('bar');
-    var _bar2 = _interopDefault(_bar);
+    var _bar2 = _$$_IMPORT_ALL('bar');
   `;
 
   compare([importExportLiveBindingsPlugin], code, expected, { ...opts });
@@ -633,13 +575,7 @@ it('transforms import default as local with live binding', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
-    var _bar = require('bar');
-    var foo = _interopDefault(_bar);
+    var foo = _$$_IMPORT_ALL('bar');
     test(foo.default);
   `;
 
@@ -654,13 +590,8 @@ it('transforms import default as local then >1 locals with live binding', () => 
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     var _bar = require('bar');
-    var b = _interopDefault(_bar);
+    var b = _$$_IMPORT_ALL('bar');
 
     test(b.default, _bar.c, _bar.d)
   `;
@@ -675,13 +606,8 @@ it('transforms import default and named as local with live binding', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     var _bar = require('bar');
-    var foo = _interopDefault(_bar);
+    var foo = _$$_IMPORT_ALL('bar');
     console.log(foo.default, _bar.baz);
   `;
 
@@ -700,4 +626,89 @@ it('hoists declarations to the top with live bindings', () => {
   `;
 
   compare([importExportLiveBindingsPlugin], code, expected, { ...opts });
+});
+
+it('inlines default, namespace, and re-exported imports with live bindings and inline requires', () => {
+  const code = `
+    import foo, { baz } from 'bar';
+    import * as ns from 'ns';
+    export { default as qux } from 'qux';
+    export * as all from 'all';
+    export const run = () => [foo(), baz, ns.value];
+  `;
+
+  const expected = `
+    Object.defineProperty(exports, '__esModule', {value: true});
+    Object.defineProperty(exports, "qux", {
+      enumerable: true,
+      get: function () {
+        return _$$_IMPORT_ALL('qux').default;
+      }
+    });
+    Object.defineProperty(exports, "all", {
+      enumerable: true,
+      get: function () {
+        return _$$_IMPORT_ALL('all');
+      }
+    });
+    Object.defineProperty(exports, "run", {
+      enumerable: true,
+      get: function () {
+        return run;
+      }
+    });
+    const run = () => [
+      (0, _$$_IMPORT_ALL('bar').default)(),
+      require('bar').baz,
+      _$$_IMPORT_ALL('ns').value,
+    ];
+  `;
+
+  const inlineOpts = { ...opts, inlineableCalls: [opts.importDefault, opts.importAll] };
+  compare([importExportLiveBindingsPlugin, inlineRequiresPlugin], code, expected, inlineOpts);
+
+  expect(
+    showTransformedDeps(code, [importExportLiveBindingsPlugin, inlineRequiresPlugin], inlineOpts)
+  ).toMatchInlineSnapshot(`
+    "
+    > 4 |     export { default as qux } from 'qux';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #0 (qux)
+    > 5 |     export * as all from 'all';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #1 (all)
+    > 2 |     import foo, { baz } from 'bar';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #2 (bar)
+    > 2 |     import foo, { baz } from 'bar';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ dep #2 (bar)
+    > 3 |     import * as ns from 'ns';
+        |     ^^^^^^^^^^^^^^^^^^^^^^^^^ dep #3 (ns)"
+  `);
+});
+
+it('keeps unreferenced, non-inlined, and @babel/runtime imports eager with live bindings and inline requires', () => {
+  const code = `
+    import unused from 'unused';
+    import ignored from 'ignored';
+    import helper from '@babel/runtime/helpers/helper';
+    export const run = () => [ignored, helper];
+  `;
+
+  const expected = `
+    Object.defineProperty(exports, '__esModule', {value: true});
+    Object.defineProperty(exports, "run", {
+      enumerable: true,
+      get: function () {
+        return run;
+      }
+    });
+    require('unused');
+    var ignored = _$$_IMPORT_ALL('ignored');
+    var helper = _$$_IMPORT_ALL('@babel/runtime/helpers/helper');
+    const run = () => [ignored.default, helper.default];
+  `;
+
+  compare([importExportLiveBindingsPlugin, inlineRequiresPlugin], code, expected, {
+    ...opts,
+    inlineableCalls: [opts.importDefault, opts.importAll],
+    ignoredRequires: ['ignored'],
+  });
 });

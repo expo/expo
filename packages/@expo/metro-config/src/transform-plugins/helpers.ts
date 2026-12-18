@@ -102,6 +102,20 @@ export const requireCall = (
     t.variableDeclarator(t.identifier(id), t.callExpression(t.identifier('require'), [source])),
   ]);
 
+/** `var %id% = %fn%("%source%");` */
+export const varDeclaratorImportCallHelper = (
+  t: typeof types,
+  id: string,
+  fn: string,
+  source: types.StringLiteral
+): types.VariableDeclaration =>
+  t.variableDeclaration('var', [
+    t.variableDeclarator(
+      t.identifier(id),
+      t.callExpression(t.identifier(fn), [t.cloneNode(source)])
+    ),
+  ]);
+
 /** `require("%source%");` */
 export const sideEffectRequireCall = (
   t: typeof types,

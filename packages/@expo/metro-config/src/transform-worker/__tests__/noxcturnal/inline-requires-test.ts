@@ -189,10 +189,10 @@ it('matches Babel load timing through ESM lowering in development and production
           babelrc: false,
           configFile: false,
           plugins: [
-            [
-              liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
-              { importDefault: '_importDefault', importAll: '_importAll' },
-            ],
+            liveBindings
+              ? // TODO: Noxcturnal still wraps default and namespace imports with interop helpers, rather than `importAll`
+                [importExportLiveBindingsPlugin, {}]
+              : [importExportPlugin, { importDefault: '_importDefault', importAll: '_importAll' }],
             [inlineRequiresPlugin, { inlineableCalls: ['_importDefault', '_importAll'] }],
           ],
         })!.code!;

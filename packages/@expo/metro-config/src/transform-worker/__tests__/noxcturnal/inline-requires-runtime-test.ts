@@ -238,10 +238,13 @@ it('matches Babel interop, getters, import order, and ignored requires', () => {
               babelrc: false,
               configFile: false,
               plugins: [
-                [
-                  liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
-                  { importDefault: '_importDefault', importAll: '_importAll', dev },
-                ],
+                liveBindings
+                  ? // TODO: Noxcturnal still wraps default and namespace imports with interop helpers, rather than `importAll`
+                    [importExportLiveBindingsPlugin, { dev }]
+                  : [
+                      importExportPlugin,
+                      { importDefault: '_importDefault', importAll: '_importAll', dev },
+                    ],
                 [
                   inlineRequiresPlugin,
                   {

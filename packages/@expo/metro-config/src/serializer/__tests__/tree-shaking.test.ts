@@ -692,19 +692,13 @@ it(`export var with trailing exports`, async () => {
       Object.defineProperty(exports, '__esModule', {
         value: true
       });
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
       Object.defineProperty(exports, "add", {
         enumerable: true,
         get: function () {
           return add;
         }
       });
-      var client = _interopDefault(require(_dependencyMap[0]));
-      var add = client.default.add;
+      var add = _$$_IMPORT_ALL(_dependencyMap[0]).default.add;
     },"/app/lib.js",["/app/b.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1078,18 +1072,12 @@ export { Worm as default };
       Object.defineProperty(exports, '__esModule', {
         value: true
       });
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
       Object.defineProperty(exports, "AArrowDown", {
         enumerable: true,
         get: function () {
-          return _aArrowDownJs2.default;
+          return _$$_IMPORT_ALL(_dependencyMap[0]).default;
         }
       });
-      var _aArrowDownJs2 = _interopDefault(require(_dependencyMap[0]));
     },"/app/lucide.js",["/app/a-arrow-down.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1097,19 +1085,13 @@ export { Worm as default };
       Object.defineProperty(exports, '__esModule', {
         value: true
       });
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
       Object.defineProperty(exports, "default", {
         enumerable: true,
         get: function () {
           return AArrowDown;
         }
       });
-      var createLucideIcon = _interopDefault(require(_dependencyMap[0]));
-      const AArrowDown = (0, createLucideIcon.default)();
+      const AArrowDown = (0, _$$_IMPORT_ALL(_dependencyMap[0]).default)();
     },"/app/a-arrow-down.js",["/app/createLucideIcon.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1490,13 +1472,7 @@ it(`recursively expands unused with overlapping exports`, async () => {
     "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
 
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
-      var m = _interopDefault(require(_dependencyMap[0]));
-      console.log(m.default.z1, DDD);
+      console.log(_$$_IMPORT_ALL(_dependencyMap[0]).default.z1, DDD);
     },"/app/index.js",["/app/x0.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1504,19 +1480,12 @@ it(`recursively expands unused with overlapping exports`, async () => {
       Object.defineProperty(exports, '__esModule', {
         value: true
       });
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
       Object.defineProperty(exports, "default", {
         enumerable: true,
         get: function () {
-          return _default;
+          return _$$_IMPORT_ALL(_dependencyMap[0]).default;
         }
       });
-      var X = _interopDefault(require(_dependencyMap[0]));
-      var _default = X.default;
     },"/app/x0.js",["/app/x1.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1593,11 +1562,6 @@ it(`TODO: removes default export with overlapping exports (export-all and defaul
       Object.defineProperty(exports, '__esModule', {
         value: true
       });
-      function _interopDefault(e) {
-        return e && e.__esModule ? e : {
-          default: e
-        };
-      }
       Object.defineProperty(exports, "z1", {
         enumerable: true,
         get: function () {
@@ -1607,11 +1571,9 @@ it(`TODO: removes default export with overlapping exports (export-all and defaul
       Object.defineProperty(exports, "default", {
         enumerable: true,
         get: function () {
-          return _default;
+          return _$$_IMPORT_ALL(_dependencyMap[0]).default;
         }
       });
-      var X = _interopDefault(require(_dependencyMap[0]));
-      var _default = X.default;
     },"/app/x0.js",["/app/x1.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1874,24 +1836,7 @@ it(`recursively expands export all statements while omitting existing and defaul
     "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
 
-      function _interopNamespace(e) {
-        if (e && e.__esModule) return e;
-        var n = {};
-        if (e) Object.keys(e).forEach(function (k) {
-          if (k === 'default') return;
-          var d = Object.getOwnPropertyDescriptor(e, k);
-          Object.defineProperty(n, k, d.get ? d : {
-            enumerable: true,
-            get: function () {
-              return e[k];
-            }
-          });
-        });
-        n.default = e;
-        return n;
-      }
-      var _all = _interopNamespace(require(_dependencyMap[0]));
-      console.log(_all);
+      console.log(_$$_IMPORT_ALL(_dependencyMap[0]));
     },"/app/index.js",["/app/x0.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";

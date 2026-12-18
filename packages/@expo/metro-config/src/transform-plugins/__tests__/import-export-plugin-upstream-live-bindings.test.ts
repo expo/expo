@@ -28,31 +28,8 @@ it('correctly transforms and extracts "import" statements', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
-    function _interopNamespace(e) {
-      if (e && e.__esModule) return e;
-      var n = {};
-      if (e) Object.keys(e).forEach(function (k) {
-        if (k === 'default') return;
-        var d = Object.getOwnPropertyDescriptor(e, k);
-        Object.defineProperty(n, k, d.get ? d : {
-          enumerable: true,
-          get: function () {
-            return e[k];
-          }
-        });
-      });
-      n.default = e;
-      return n;
-    }
-    var _foo = require('foo');
-    var v = _interopDefault(_foo);
-    var _bar = require('bar');
-    var w = _interopNamespace(_bar);
+    var v = _$$_IMPORT_ALL('foo');
+    var w = _$$_IMPORT_ALL('bar');
     var _baz = require('baz');
     var _qux = require('qux');
     require('side-effect');
@@ -92,33 +69,11 @@ it('correctly transforms complex patterns', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
-    function _interopNamespace(e) {
-      if (e && e.__esModule) return e;
-      var n = {};
-      if (e) Object.keys(e).forEach(function (k) {
-        if (k === 'default') return;
-        var d = Object.getOwnPropertyDescriptor(e, k);
-        Object.defineProperty(n, k, d.get ? d : {
-          enumerable: true,
-          get: function () {
-            return e[k];
-          }
-        });
-      });
-      n.default = e;
-      return n;
-    }
     require('first-with-side-effect');
-    var _second = require('second');
-    var a = _interopDefault(_second);
-    var b = _interopNamespace(_second);
+    var a = _$$_IMPORT_ALL('second');
+    var b = _$$_IMPORT_ALL('second');
     var _third = require('third');
-    var c = _interopDefault(_third);
+    var c = _$$_IMPORT_ALL('third');
     require('fourth-with-side-effect');
     var _fifth = require('fifth');
     a.default;
@@ -179,19 +134,13 @@ it('exports members of another module directly from an import (as named)', () =>
 
   const expected = `
     Object.defineProperty(exports, '__esModule', {value: true});
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     Object.defineProperty(exports, "foo", {
       enumerable: true,
       get: function () {
         return _bar2.default;
       }
     });
-    var _bar = require('bar');
-    var _bar2 = _interopDefault(_bar);
+    var _bar2 = _$$_IMPORT_ALL('bar');
   `;
 
   compare([importExportPlugin], code, expected, opts);
@@ -390,13 +339,8 @@ it('supports `import {default as LocalName}`', () => {
   `;
 
   const expected = `
-    function _interopDefault(e) {
-      return e && e.__esModule ? e : {
-        default: e
-      };
-    }
     var _reactNative = require('react-native');
-    var ReactNative = _interopDefault(_reactNative);
+    var ReactNative = _$$_IMPORT_ALL('react-native');
     _reactNative.Platform;
     ReactNative.default;
   `;

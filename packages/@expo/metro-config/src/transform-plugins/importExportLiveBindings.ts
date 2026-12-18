@@ -10,6 +10,7 @@ import {
   varDeclaratorHelper,
   esModuleExportTemplate,
   varDeclaratorCallHelper,
+  varDeclaratorImportCallHelper,
   withLocation,
   sideEffectRequireCall,
   nullBoundExpression,
@@ -18,6 +19,11 @@ import {
 export interface Options {
   readonly performConstantFolding?: boolean;
   readonly resolve: boolean;
+  /**
+   * Name of Metro's `importAll` runtime function. When set, default and namespace imports are
+   * emitted as `var x = importAll('source')`, which Metro's inline requires plugin can inline.
+   */
+  readonly importAll?: string;
   readonly out?: {
     isESModule: boolean;
   };
@@ -490,6 +496,18 @@ export function importExportLiveBindingsPlugin({
           const preambleStatements: t.Statement[] = [];
           const esmStatements: t.Statement[] = [];
 
+          // NOTE: Metro's inline requires plugin can't inline `var x = _interopDefault(_y)`, so default and
+          // namespace imports would always be evaluated eagerly. When we're given the runtime's `importAll`,
+          // we call it instead, since it's inlineable. Expo's `importAll` returns the same namespace object
+          // as `namespaceWrapHelper`, and the namespace's `default` matches `defaultWrapHelper`'s
+          const importAll = state.opts.importAll;
+          const isImportAllReferenced = (moduleSpecifiers: ModuleSpecifiers) =>
+            !!importAll &&
+            [
+              moduleSpecifiers[ImportDeclarationKind.IMPORT_DEFAULT],
+              moduleSpecifiers[ImportDeclarationKind.IMPORT_NAMESPACE],
+            ].some((local) => local != null && state.referencedLocals.has(local));
+
           let _defaultWrapName: string | null;
           const wrapDefault = (localId: string, sourceId: string) => {
             if (!_defaultWrapName) {
@@ -530,7 +548,7 @@ export function importExportLiveBindingsPlugin({
             const local = addModuleSpecifiers(state, source)[importDeclaration.kind];
             if (!local || !state.referencedLocals.has(local)) {
               continue;
-            } else if (importDeclaration.local) {
+            } else if (importDeclaration.local && !importAll) {
               state.referencedLocals.add(importDeclaration.local);
             }
           }
@@ -544,7 +562,8 @@ export function importExportLiveBindingsPlugin({
               // We check for REQUIRE, to make sure we only ever add a single side-effect require
               if (
                 importDeclaration.kind === ImportDeclarationKind.REQUIRE &&
-                moduleSpecifiers.sideEffect
+                moduleSpecifiers.sideEffect &&
+                !isImportAllReferenced(moduleSpecifiers)
               ) {
                 esmStatements.push(
                   withLocation(sideEffectRequireCall(t, source), importDeclaration.loc)
@@ -558,10 +577,14 @@ export function importExportLiveBindingsPlugin({
                 importStatement = requireCall(t, local, source);
                 break;
               case ImportDeclarationKind.IMPORT_DEFAULT:
-                importStatement = wrapDefault(local, importDeclaration.local!);
+                importStatement = importAll
+                  ? varDeclaratorImportCallHelper(t, local, importAll, source)
+                  : wrapDefault(local, importDeclaration.local!);
                 break;
               case ImportDeclarationKind.IMPORT_NAMESPACE:
-                importStatement = wrapNamespace(local, importDeclaration.local!);
+                importStatement = importAll
+                  ? varDeclaratorImportCallHelper(t, local, importAll, source)
+                  : wrapNamespace(local, importDeclaration.local!);
                 break;
             }
             importStatement = withLocation(importStatement, importDeclaration.loc);
