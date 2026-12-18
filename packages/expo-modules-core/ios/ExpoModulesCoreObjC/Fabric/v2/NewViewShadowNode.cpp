@@ -28,11 +28,15 @@ react::Size NewViewShadowNode::measureContent(
   const react::LayoutContext &layoutContext,
   const react::LayoutConstraints &layoutConstraints
 ) const {
-  const auto &measure = componentFlavor().measureContent;
-  if (!measure) {
+  const auto &flavor = componentFlavor();
+  react::Size size;
+  if (flavor.measureContent) {
+    size = flavor.measureContent(getConcreteProps().decodedProps, layoutConstraints, layoutContext);
+  } else if (flavor.reportsIntrinsicContentSize) {
+    size = state_ ? getStateData().intrinsicContentSize : react::Size{};
+  } else {
     return ConcreteViewShadowNode::measureContent(layoutContext, layoutConstraints);
   }
-  auto size = measure(getConcreteProps().decodedProps, layoutConstraints, layoutContext);
   // `clamp` would make `NaN` the maximum, and Yoga reads an infinite size as undefined.
   if (!std::isfinite(size.width)) {
     size.width = 0;
@@ -51,9 +55,21 @@ void NewViewShadowNode::completeClone(
   ConcreteViewShadowNode::completeClone(sourceShadowNode, fragment);
 
   // Every clone of every view runs this, so it reads `traits_`: `getTraits()` isn't inline.
-  if (fragment.props && traits_.check(react::ShadowNodeTraits::Trait::MeasurableYogaNode)) {
+  if (!(fragment.props || fragment.state) || !traits_.check(react::ShadowNodeTraits::Trait::MeasurableYogaNode)) {
+    return;
+  }
+  if (fragment.props) {
     const auto &sourceProps = static_cast<const NewViewProps &>(*sourceShadowNode.getProps());
     if (getConcreteProps().decodedProps != sourceProps.decodedProps) {
+      dirtyLayout();
+      return;
+    }
+  }
+  if (fragment.state && state_ != sourceShadowNode.getState()) {
+    const auto &sourceState = sourceShadowNode.getState();
+    if (!sourceState ||
+        static_cast<const ConcreteState &>(*sourceState).getData().intrinsicContentSize !=
+          getStateData().intrinsicContentSize) {
       dirtyLayout();
     }
   }

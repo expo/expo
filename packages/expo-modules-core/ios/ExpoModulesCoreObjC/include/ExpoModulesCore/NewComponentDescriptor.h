@@ -25,8 +25,8 @@
 namespace expo::views {
 
 /**
- What tells the descriptors of different view types apart: the component name, the props decoder, and whether Fabric
- keeps the direct children of the views.
+ What tells the descriptors of different view types apart: the component name, the props decoder, whether Fabric
+ keeps the direct children of the views, and how Yoga sizes the views.
  Fabric uses `name.c_str()` as the component handle. For a short name, that buffer is inside the flavor
  object itself, so the flavor must stay alive at the same address, and `name` must not change, for as
  long as views of its type can exist, also across reloads.
@@ -56,6 +56,12 @@ struct NewComponentFlavor {
     const facebook::react::LayoutContext &context
   )>
     measureContent;
+  /**
+   The native views report their intrinsic content size in the state of their shadow nodes, and Yoga measures the
+   views with it. With it, the views are leaves of the Yoga tree, so Yoga doesn't lay out their children. A flavor
+   with a measure function ignores it. The views of the other flavors have no state.
+   */
+  bool reportsIntrinsicContentSize = false;
 };
 
 /**
@@ -77,6 +83,15 @@ public:
   facebook::react::ComponentName getComponentName() const override;
 
   facebook::react::ShadowNodeTraits getTraits() const override;
+
+  /**
+   Returns the state of a new view whose flavor reports the intrinsic content size and has no measure function, and
+   `nullptr` for the other views.
+   */
+  facebook::react::State::Shared createInitialState(
+    const facebook::react::Props::Shared &props,
+    const facebook::react::ShadowNodeFamily::Shared &family
+  ) const override;
 
   facebook::react::Props::Shared cloneProps(
     const facebook::react::PropsParserContext &context,

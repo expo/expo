@@ -96,14 +96,17 @@ typedef CGSize (^EXViewMeasureContentBlock)(
 /**
  Registers the given view class in the global `RCTComponentViewFactory` as the component with the given name. The
  decoder is created with `makePropsDecoder` when the props of the view type are first decoded, on the thread that
- decodes them. With `measureContent`, Yoga measures the views with it and doesn't lay out their children. A class can
- be one component only, because React Native asks the class for the descriptor of its component. Returns `NO` when the
- class is already another component, and `YES` when the class is now, or already was, this component.
+ decodes them. With `measureContent`, Yoga measures the views with it and doesn't lay out their children. With
+ `reportsIntrinsicContentSize` and without `measureContent`, the views send their `intrinsicContentSize` to their shadow
+ nodes when they are mounted and when it's invalidated, and Yoga measures the views with it and doesn't lay out their
+ children. A class can be one component only, because React Native asks the class for the descriptor of its component.
+ Returns `NO` when the class is already another component, and `YES` when the class is now, or already was, this
+ component.
  */
 + (BOOL)registerComponentViewClass:(nonnull Class)viewClass
                      componentName:(nonnull NSString *)componentName
                   makePropsDecoder:(id<EXViewPropsDecoding> _Nonnull (^ _Nonnull NS_SWIFT_SENDABLE)(void))makePropsDecoder
                     measureContent:(nullable NS_SWIFT_SENDABLE EXViewMeasureContentBlock)measureContent
-    NS_SWIFT_UI_ACTOR;
+       reportsIntrinsicContentSize:(BOOL)reportsIntrinsicContentSize NS_SWIFT_UI_ACTOR;
 
 @end

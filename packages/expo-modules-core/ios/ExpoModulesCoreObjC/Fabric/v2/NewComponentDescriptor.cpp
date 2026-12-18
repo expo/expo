@@ -88,12 +88,23 @@ react::ShadowNodeTraits NewComponentDescriptor::getTraits() const {
   if (componentFlavor().keepsDirectChildren) {
     traits.set(react::ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   }
-  if (componentFlavor().measureContent) {
+  if (componentFlavor().measureContent || componentFlavor().reportsIntrinsicContentSize) {
     // Yoga accepts a measure function only on a node without children.
     traits.set(react::ShadowNodeTraits::Trait::LeafYogaNode);
     traits.set(react::ShadowNodeTraits::Trait::MeasurableYogaNode);
   }
   return traits;
+}
+
+react::State::Shared NewComponentDescriptor::createInitialState(
+  const react::Props::Shared &props,
+  const react::ShadowNodeFamily::Shared &family
+) const {
+  // Yoga measures the views of a flavor with a measure function only with it, so their state would only cost commits.
+  if (!componentFlavor().reportsIntrinsicContentSize || componentFlavor().measureContent) {
+    return nullptr;
+  }
+  return ConcreteComponentDescriptor::createInitialState(props, family);
 }
 
 react::Props::Shared NewComponentDescriptor::cloneProps(
