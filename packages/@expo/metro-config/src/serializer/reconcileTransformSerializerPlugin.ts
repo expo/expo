@@ -280,7 +280,7 @@ export async function reconcileTransformSerializerPlugin(
         sourceFileName: value.path,
         sourceMaps: true,
       },
-      value.getSource().toString('utf-8')
+      reconcile.minify ? value.getSource().toString('utf-8') : undefined
     );
 
     let code = result.code;
