@@ -128,6 +128,20 @@ export function importExportLiveBindingsPlugin(
     }
     return id;
   };
+
+  // Aliases share one wrapper. A parameter can shadow the first alias at a use of the
+  // second, so post needs a distinct binding to find all reads of the lazy cache.
+  const getWrapperId = (path: NodePath, parentImportLocal: ID, name?: string): ID => {
+    const base = name ?? parentImportLocal;
+    if (inlineRequires) {
+      return path.scope.generateUid(base);
+    } else if (name && t.isValidIdentifier(name)) {
+      return name;
+    } else {
+      return path.scope.generateUid(base);
+    }
+  };
+
   const addDefaultImport = (
     path: NodePath,
     state: State,
@@ -137,13 +151,8 @@ export function importExportLiveBindingsPlugin(
     const moduleSpecifiers = addModuleSpecifiers(state, source);
     let id = moduleSpecifiers[ImportDeclarationKind.IMPORT_DEFAULT];
     if (!id) {
-      // Use the given name, if possible, or generate one. If no initial name is given,
-      // we'll create one based on the parent import
       const parentImportLocal = addImport(path, state, source);
-      id =
-        !name || !t.isValidIdentifier(name)
-          ? path.scope.generateUid(name ?? parentImportLocal)
-          : name;
+      id = getWrapperId(path, parentImportLocal, name);
       moduleSpecifiers[ImportDeclarationKind.IMPORT_DEFAULT] = id;
       state.importDeclarations.push({
         kind: ImportDeclarationKind.IMPORT_DEFAULT,
@@ -163,13 +172,8 @@ export function importExportLiveBindingsPlugin(
     const moduleSpecifiers = addModuleSpecifiers(state, source);
     let id = moduleSpecifiers[ImportDeclarationKind.IMPORT_NAMESPACE];
     if (!id) {
-      // Use the given name, if possible, or generate one. If no initial name is given,
-      // we'll create one based on the parent import
       const parentImportLocal = addImport(path, state, source);
-      id =
-        !name || !t.isValidIdentifier(name)
-          ? path.scope.generateUid(name ?? parentImportLocal)
-          : name;
+      id = getWrapperId(path, parentImportLocal, name);
       moduleSpecifiers[ImportDeclarationKind.IMPORT_NAMESPACE] = id;
       state.importDeclarations.push({
         kind: ImportDeclarationKind.IMPORT_NAMESPACE,
@@ -500,10 +504,11 @@ export function importExportLiveBindingsPlugin(
           const preambleStatements: t.Statement[] = [];
           const esmStatements: t.Statement[] = [];
 
+          // A cache for an import named interopDefault can itself be named _interopDefault.
           let _defaultWrapName: string | null;
           const wrapDefault = (localId: string, sourceId: string) => {
             if (!_defaultWrapName) {
-              _defaultWrapName = '_interopDefault';
+              _defaultWrapName = path.scope.generateUid('interopDefault');
               preambleStatements.push(defaultWrapHelper(template, _defaultWrapName));
             }
             return varDeclaratorCallHelper(t, localId, _defaultWrapName, sourceId);
@@ -512,7 +517,7 @@ export function importExportLiveBindingsPlugin(
           let _namespaceWrapName: string | null;
           const wrapNamespace = (localId: string, sourceId: string) => {
             if (!_namespaceWrapName) {
-              _namespaceWrapName = '_interopNamespace';
+              _namespaceWrapName = path.scope.generateUid('interopNamespace');
               preambleStatements.push(namespaceWrapHelper(template, _namespaceWrapName));
             }
             return varDeclaratorCallHelper(t, localId, _namespaceWrapName, sourceId);
