@@ -199,7 +199,12 @@ export function importExportLiveBindingsPlugin(
      * still sees the current export value.
      */
     const replaceRead = (ref: NodePath, expression: t.Expression) => {
-      ref.replaceWith(expression);
+      // Traversal is over, so member reads can be updated without requeuing paths.
+      if (t.isMemberExpression(ref.parent) && ref.parent.object === ref.node) {
+        ref.parent.object = expression;
+      } else {
+        ref.replaceWith(expression);
+      }
     };
 
     /**
