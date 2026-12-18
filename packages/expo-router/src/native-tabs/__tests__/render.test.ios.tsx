@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react-native';
 import React, { use } from 'react';
-import { Button, View } from 'react-native';
+import { Button, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Tabs, type TabsHostProps, type TabsScreenProps } from 'react-native-screens';
 
 import { usePathname } from '../../hooks';
@@ -39,18 +40,6 @@ jest.mock('../NativeTabsView', () => {
   return {
     ...originalModule,
     NativeTabsView: jest.fn((props) => <originalModule.NativeTabsView {...props} />),
-  };
-});
-
-jest.mock('react-native-safe-area-context', () => {
-  const actualModule = jest.requireActual(
-    'react-native-safe-area-context'
-  ) as typeof import('react-native-safe-area-context');
-  return {
-    ...actualModule,
-    SafeAreaProvider: jest.fn(({ ...props }) => (
-      <actualModule.SafeAreaProvider {...props} testID="SafeAreaProvider" />
-    )),
   };
 });
 
@@ -981,22 +970,67 @@ describe('Misc', () => {
   });
 });
 
-describe('SafeAreaProvider', () => {
-  it('wraps tab content with SafeAreaProvider on iOS', async () => {
+describe('safe area', () => {
+  function BottomInset({ testID }: { testID: string }) {
+    return <Text testID={testID}>{useSafeAreaInsets().bottom}</Text>;
+  }
+
+  it('gives every tab the safe area that the tab in the window reports', async () => {
     await renderRouter({
       _layout: () => (
         <NativeTabs>
           <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="second" />
         </NativeTabs>
       ),
-      index: () => <View testID="index" />,
+      index: () => <BottomInset testID="index" />,
+      second: () => <BottomInset testID="second" />,
     });
 
-    expect(screen.getByTestId('index')).toBeVisible();
-    const providers = screen.getAllByTestId('SafeAreaProvider');
-    // Root SAP + Tab SAP
-    expect(providers.length).toBe(2);
-    expect(providers[0]).toBeVisible();
-    expect(providers[1]).toBeVisible();
+    // The event bubbles from the tab content to the native safe area view of the "index" tab.
+    await act(() =>
+      fireEvent(screen.getByTestId('index'), 'insetsChange', {
+        nativeEvent: {
+          insets: { top: 62, right: 0, bottom: 83, left: 0 },
+          frame: { x: 0, y: 0, width: 402, height: 874 },
+        },
+      })
+    );
+
+    expect(screen.getByTestId('index')).toHaveTextContent('83');
+    expect(screen.getByTestId('second')).toHaveTextContent('83');
+  });
+
+  it('ignores the zero safe area that a tab outside the window reports', async () => {
+    await renderRouter({
+      _layout: () => (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="second" />
+        </NativeTabs>
+      ),
+      index: () => <BottomInset testID="index" />,
+      second: () => <BottomInset testID="second" />,
+    });
+
+    await act(() =>
+      fireEvent(screen.getByTestId('index'), 'insetsChange', {
+        nativeEvent: {
+          insets: { top: 62, right: 0, bottom: 83, left: 0 },
+          frame: { x: 0, y: 0, width: 402, height: 874 },
+        },
+      })
+    );
+    await act(() =>
+      fireEvent(screen.getByTestId('second'), 'insetsChange', {
+        nativeEvent: {
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+          frame: { x: 0, y: 0, width: 402, height: 874 },
+        },
+      })
+    );
+
+    expect(screen.getByTestId('index')).toHaveTextContent('83');
+    expect(screen.getByTestId('second')).toHaveTextContent('83');
   });
 });
