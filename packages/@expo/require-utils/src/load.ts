@@ -226,8 +226,6 @@ function compileModuleSource(
   const compileFilename = mod.filename;
   const uncached = isUncachedNodeModule(opts);
   let body: ReturnType<typeof vm.compileFunction> | undefined;
-  let sourceMap = opts.sourceMap;
-  let mapUrl: string | undefined;
 
   // Precise coverage already retains scripts and needs the real source lengths
   // from Node's loader. A wrapper would report a second script at the same URL.
@@ -238,14 +236,15 @@ function compileModuleSource(
       contextExtensions: [Object.create(null)],
       importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
     });
-    if (!sourceMap && getSourceMapsState().enabled) {
-      const { sourceMappingURL: mappingURL } = readSourceDirectives(code);
-      if (mappingURL && /^data:/i.test(mappingURL)) {
-        sourceMap = readInlineSourceMap(mappingURL.slice('data:'.length), compileFilename);
-      } else {
-        mapUrl = mappingURL;
-      }
-    }
+  }
+
+  const { sourceURL, sourceMappingURL } =
+    body && (opts.sourceMap || getSourceMapsState().enabled) ? readSourceDirectives(code) : {};
+  let sourceMap = opts.sourceMap;
+  let mapUrl = sourceMap ? undefined : sourceMappingURL;
+  if (mapUrl && /^data:/i.test(mapUrl)) {
+    sourceMap = readInlineSourceMap(mapUrl.slice('data:'.length), compileFilename);
+    mapUrl = undefined;
   }
 
   const mapPath = writeSourceMap(compileFilename, sourceMap);
@@ -270,7 +269,12 @@ function compileModuleSource(
     if (body) {
       // Use Node's require and map registration. Mapless bundles share one native wrapper.
       const wrapperFilename = mapUrl ? compileFilename : __filename;
-      const localRequire = mod._compile('return require;' + directive, wrapperFilename, 'commonjs');
+      const alias = mapUrl && sourceURL ? `\n//# sourceURL=${sourceURL}` : '';
+      const localRequire = mod._compile(
+        'return require;' + directive + alias,
+        wrapperFilename,
+        'commonjs'
+      );
       body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
     } else {
       const mode = uncached ? 'commonjs' : toFormat(filename, false).mode;

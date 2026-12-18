@@ -1,4 +1,5 @@
 import Module, { findSourceMap } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import * as path from 'path';
 
 import { evalModule } from '../load';
@@ -124,6 +125,21 @@ describe('evalModule', () => {
     } finally {
       delete require.cache[filename];
     }
+  });
+
+  it('registers a supplied map under the sourceURL alias', () => {
+    const alias = pathToFileURL(path.join(basepath, 'alias.js')).href;
+    const mod = evalModule(
+      `module.exports = module;\n//# sourceURL=${alias}`,
+      path.join(basepath, 'alias.bundle'),
+      {
+        cache: false,
+        sourceMap: '{"version":3,"sources":["a.ts"],"names":[],"mappings":"AAAA"}',
+      }
+    );
+    const map = findSourceMap(mod.filename);
+    expect(map).toBeDefined();
+    expect(findSourceMap(alias)).toBe(map);
   });
 
   it('releases the source line after annotating an uncached syntax error', () => {
