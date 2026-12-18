@@ -103,7 +103,18 @@ internal class ExpoRuntimeInstaller {
         throw ReadOnlyExpoModulesPropertyException(propertyName)
       },
       getPropertyNames: { [weak appContext] in
-        return appContext?.getModuleNames() ?? []
+        guard let appContext else {
+          return []
+        }
+        if isMainRuntime {
+          return appContext.getModuleNames()
+        }
+        // A module without the `.availableInWorklets` option is `undefined` in this runtime, so its name is left out.
+        // Then `Object.keys(expo.modules)` lists only the modules that a worklet can use, and a spread of
+        // `expo.modules` doesn't log a warning for each other module.
+        return appContext.moduleRegistry.compactMap { holder in
+          type(of: holder.module)._isAvailableInWorklets ? holder.name : nil
+        }
       }
     )
 

@@ -511,6 +511,19 @@ private struct MacroModuleTests {
   }
 
   @Test
+  func `lists only the modules with the availableInWorklets option in an attached runtime`() throws {
+    register(MacroGreeter(appContext: appContext))
+    register(MacroRenamed(appContext: appContext))
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+
+    let attachedKeys = try attachedRuntime.eval("Object.keys(expo.modules)").asArray().map { try $0.asString() }
+    #expect(attachedKeys.contains("MacroGreeter"))
+    #expect(!attachedKeys.contains("RenamedMacroModule"))
+    #expect(try runtime.eval("Object.keys(expo.modules).includes('RenamedMacroModule')").asBool())
+  }
+
+  @Test
   func `rebuilds the module object in an attached runtime when the module is replaced`() throws {
     register(MacroGreeter(appContext: appContext))
     let attachedRuntime = JavaScriptRuntime()
