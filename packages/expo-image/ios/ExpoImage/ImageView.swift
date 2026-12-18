@@ -45,6 +45,7 @@ public final class ImageView: ExpoView {
     didSet {
       // A locked view skips reload(), even when the source is cleared or replaced.
       cancelPendingOperation()
+      selectedSourceIndex = nil
       renderedImage = nil
     }
   }
@@ -70,16 +71,15 @@ public final class ImageView: ExpoView {
 
   private struct SourceLoad {
     let id: Int
-    let sourceIndex: Int
     let isThumbnail: Bool
   }
 
   private struct RenderedImage {
     let image: UIImage
-    let sourceIndex: Int
     let sourcePixelSize: CGSize
   }
 
+  private var selectedSourceIndex: Int?
   private var latestLoadID = 0
   private var renderedImage: RenderedImage?
 
@@ -225,6 +225,11 @@ public final class ImageView: ExpoView {
       return
     }
 
+    if let selectedSourceIndex, selectedSourceIndex != sourceIndex {
+      sourceImage = nil
+    }
+    selectedSourceIndex = sourceIndex
+
     // Track if this is an SF Symbol source for animation handling
     isSFSymbolSource = source.isSFSymbol
 
@@ -244,7 +249,7 @@ public final class ImageView: ExpoView {
     }
 
     renderedImage = nil
-    let load = SourceLoad(id: latestLoadID, sourceIndex: sourceIndex, isThumbnail: thumbnailPixelSize != nil)
+    let load = SourceLoad(id: latestLoadID, isThumbnail: thumbnailPixelSize != nil)
 
     // Some loaders (e.g. PhotoLibraryAssetLoader) may need to know the screen scale.
     context[ImageView.screenScaleKey] = screenScale
@@ -456,7 +461,7 @@ public final class ImageView: ExpoView {
     renderSourceImage(image, cacheType: ImageCacheType.fromSdCacheType(cacheType))
     // A thumbnail and an animated image depend on the view's size at load time.
     if let image, !load.isThumbnail, !image.sd_isAnimated {
-      renderedImage = RenderedImage(image: image, sourceIndex: load.sourceIndex, sourcePixelSize: sourcePixelSize)
+      renderedImage = RenderedImage(image: image, sourcePixelSize: sourcePixelSize)
     }
   }
 
@@ -661,7 +666,7 @@ public final class ImageView: ExpoView {
   }
 
   private func reusableRenderedImage() -> RenderedImage? {
-    guard let renderedImage, renderedImage.sourceIndex == bestSourceIndex else {
+    guard let renderedImage, selectedSourceIndex == bestSourceIndex else {
       return nil
     }
     let image = renderedImage.image

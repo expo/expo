@@ -62,6 +62,32 @@ private struct LoadedView {
 @Suite("ImageView resizing")
 struct ImageViewResizeTests {
   @Test
+  func `a resize invalidates the old bitmap while a different source loads`() async throws {
+    let view = ImageView()
+    let url = try makeImageFile(pixelSize: square(100).size)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let small = ImageSource()
+    small.uri = url
+    small.width = 100 * view.screenScale
+    small.height = small.width
+    let large = ImageSource()
+    let largeURL = try makeImageFile(pixelSize: square(200).size)
+    defer { try? FileManager.default.removeItem(at: largeURL) }
+    large.uri = largeURL
+    large.width = 200 * view.screenScale
+    large.height = large.width
+    view.sources = [small, large]
+    view.bounds = square(100)
+    try await waitUntil { view.sourceImage != nil }
+    try #require(view.sourceImage?.cgImage != nil)
+
+    view.bounds = square(200)
+    #expect(view.sourceImage == nil)
+    try await waitUntil { view.sourceImage != nil }
+    #expect(view.sourceImage?.cgImage?.width == 200)
+  }
+
+  @Test
   func `keeps the rendered image when the view shrinks`() async throws {
     let loaded = try await LoadedView(imageSize: square(200).size, bounds: square(100))
     defer { loaded.removeFile() }
@@ -144,6 +170,21 @@ struct ImageViewLateImageTests {
     for _ in 0..<100 where !isShown() {
       try await Task.sleep(for: .milliseconds(10))
     }
+  }
+
+  @Test
+  func `replacing the source cancels the previous request even when locked`() throws {
+    let (view, url) = try startLoad(allowDownscaling: false)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let operation = try #require(view.pendingOperation)
+    view.lockResource = true
+    let replacement = ImageSource()
+    replacement.uri = URL(string: "https://example.com/replacement.png")
+    view.sources = [replacement]
+    view.reload()
+
+    #expect(operation.isCancelled)
+    #expect(view.pendingOperation == nil)
   }
 
   @Test(arguments: [true, false], [true, false])
