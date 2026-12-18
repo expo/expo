@@ -3,6 +3,8 @@ import type { ConfigAPI, PluginObj, NodePath, types as t } from '@babel/core';
 import {
   defaultWrapHelper,
   namespaceWrapHelper,
+  lazyInteropExpression,
+  lazyInteropGetter,
   requireCall,
   liveExportAllHelper,
   liveExportHelper,
@@ -73,6 +75,9 @@ interface ExportDeclaration {
 
 interface State {
   readonly opts: Options;
+
+  /** Generated wrapper declarations that Metro may inline requires into. */
+  interopNodes: Set<t.Node>;
 
   importSpecifiers: Map<ModuleSource, ModuleSpecifiers>;
 
@@ -186,7 +191,68 @@ export function importExportLiveBindingsPlugin(
     return id;
   };
 
+  let post: PluginObj<State>['post'];
+  if (inlineRequires) {
+    /**
+     * Replaces one read of an interop wrapper with the expression that loads it.
+     * For example, `item.default` becomes `itemGetter().default` so each read
+     * still sees the current export value.
+     */
+    const replaceRead = (ref: NodePath, expression: t.Expression) => {
+      ref.replaceWith(expression);
+    };
+
+    /**
+     * Defers the require and interop call until the first read of a default or
+     * namespace import. Reuses the original variable to cache the wrapper.
+     *
+     * @returns The getter to emit beside the declaration, or `undefined` if the
+     * import stays eager.
+     */
+    const deferInterop = (
+      declaration: t.VariableDeclarator,
+      scope: NodePath['scope']
+    ): t.FunctionDeclaration | undefined => {
+      // Metro's Program.exit only moves eligible requires into the interop call.
+      const { id, init } = declaration;
+      if (!t.isIdentifier(id) || !t.isCallExpression(init)) return;
+      const source = init.arguments[0];
+      if (!t.isCallExpression(source) || !t.isIdentifier(source.callee, { name: 'require' })) {
+        return;
+      }
+
+      // Reuse Metro's bindings. JSX tag names cannot contain calls.
+      const refs = scope.getBinding(id.name)?.referencePaths;
+      if (!refs || refs.some((ref) => ref.isJSXIdentifier())) return;
+
+      // Move the original initializer so Metro retains its import location.
+      const cache = lazyInteropExpression(t, id.name, init);
+      declaration.init = null;
+
+      const getter = scope.generateUidIdentifier(id.name + 'Getter');
+      for (const ref of refs) {
+        replaceRead(ref, t.callExpression(t.identifier(getter.name), []));
+      }
+      return lazyInteropGetter(t, getter, cache);
+    };
+
+    post = function (file) {
+      const { interopNodes } = this;
+      if (!interopNodes.size) return;
+      const { node, scope } = file.path;
+      const body: t.Statement[] = [];
+      for (const statement of node.body) {
+        body.push(statement);
+        if (!interopNodes.has(statement) || !t.isVariableDeclaration(statement)) continue;
+        const getter = deferInterop(statement.declarations[0]!, scope);
+        if (getter) body.push(getter);
+      }
+      node.body = body;
+    };
+  }
+
   return {
+    post,
     visitor: {
       // (1): Scan imports and prepare require calls
       ImportDeclaration(path, state) {
@@ -374,6 +440,9 @@ export function importExportLiveBindingsPlugin(
           state.exportDeclarations = [];
           state.exportAll = new Map();
           state.importDeclarations = [];
+
+          // Only inlineRequires uses these nodes to defer interop in post.
+          state.interopNodes = new Set();
 
           // Ensure the iife "globals" don't have conflicting variables in the module.
           ['global', 'require', 'module', 'exports'].forEach((name) => {
@@ -568,7 +637,7 @@ export function importExportLiveBindingsPlugin(
               }
               continue;
             }
-            let importStatement: t.Statement;
+            let importStatement: t.VariableDeclaration;
             switch (importDeclaration.kind) {
               case ImportDeclarationKind.REQUIRE:
                 importStatement = requireCall(t, local, source);
@@ -582,13 +651,13 @@ export function importExportLiveBindingsPlugin(
             }
             importStatement = withLocation(importStatement, importDeclaration.loc);
             esmStatements.push(importStatement);
-            if (
-              inlineRequires &&
-              importDeclaration.kind === ImportDeclarationKind.REQUIRE &&
-              moduleSpecifiers.explicitSideEffect
-            ) {
-              // Keep a top-level use for a bare import even when Metro inlines the binding.
-              esmStatements.push(t.expressionStatement(t.identifier(local)));
+            if (inlineRequires) {
+              if (importDeclaration.kind !== ImportDeclarationKind.REQUIRE) {
+                state.interopNodes.add(importStatement);
+              } else if (moduleSpecifiers.explicitSideEffect) {
+                // Keep a top-level use for a bare import even when Metro inlines the binding.
+                esmStatements.push(t.expressionStatement(t.identifier(local)));
+              }
             }
             const exportAllStatement = state.exportAll.get(local);
             if (exportAllStatement != null) {
