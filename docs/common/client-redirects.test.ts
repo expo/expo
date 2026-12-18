@@ -137,3 +137,15 @@ test('redirects hyphenated image-picker alias to imagepicker', () => {
     '/versions/latest/sdk/imagepicker/'
   );
 });
+
+test('routes removed SDK 55 paths to the latest rename in two hops', () => {
+  const routerFirstHop = getRedirectPath('/versions/v55.0.0/sdk/router-ui/');
+  expect(routerFirstHop).toEqual('/versions/latest/sdk/router-ui/');
+  expect(getRedirectPath(routerFirstHop)).toEqual('/versions/latest/sdk/router/ui/');
+
+  const textInputFirstHop = getRedirectPath('/versions/v55.0.0/sdk/ui/jetpack-compose/textinput/');
+  expect(textInputFirstHop).toEqual('/versions/latest/sdk/ui/jetpack-compose/textinput/');
+  expect(getRedirectPath(textInputFirstHop)).toEqual(
+    '/versions/latest/sdk/ui/jetpack-compose/textfield/'
+  );
+});

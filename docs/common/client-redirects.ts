@@ -201,16 +201,12 @@ const RENAMED_PAGES: Record<string, string> = {
     '/versions/latest/sdk/ui/jetpack-compose/segmentedbutton/',
   '/versions/unversioned/sdk/ui/jetpack-compose/picker/':
     '/versions/unversioned/sdk/ui/jetpack-compose/segmentedbutton/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/picker/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/segmentedbutton/',
 
   // TextInput renamed to TextField
   '/versions/latest/sdk/ui/jetpack-compose/textinput/':
     '/versions/latest/sdk/ui/jetpack-compose/textfield/',
   '/versions/unversioned/sdk/ui/jetpack-compose/textinput/':
     '/versions/unversioned/sdk/ui/jetpack-compose/textfield/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/textinput/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/textfield/',
 
   // Expo UI guides merged into the versioned reference
   '/guides/expo-ui-swift-ui/': '/versions/latest/sdk/ui/swift-ui/',
@@ -584,9 +580,6 @@ const RENAMED_PAGES: Record<string, string> = {
   '/versions/unversioned/sdk/router-ui/': '/versions/unversioned/sdk/router/ui/',
   '/versions/unversioned/sdk/router-native-tabs/': '/versions/unversioned/sdk/router/native-tabs/',
   '/versions/unversioned/sdk/router-split-view/': '/versions/unversioned/sdk/router/split-view/',
-  '/versions/v55.0.0/sdk/router-ui/': '/versions/v55.0.0/sdk/router/ui/',
-  '/versions/v55.0.0/sdk/router-native-tabs/': '/versions/v55.0.0/sdk/router/native-tabs/',
-  '/versions/v55.0.0/sdk/router-split-view/': '/versions/v55.0.0/sdk/router/split-view/',
   '/versions/latest/sdk/router-ui/': '/versions/latest/sdk/router/ui/',
   '/versions/latest/sdk/router-native-tabs/': '/versions/latest/sdk/router/native-tabs/',
   '/versions/latest/sdk/router-split-view/': '/versions/latest/sdk/router/split-view/',
@@ -597,24 +590,18 @@ const RENAMED_PAGES: Record<string, string> = {
   // After renaming ContextMenu to DropdownMenu in expo-ui (Android)
   '/versions/unversioned/sdk/ui/jetpack-compose/contextmenu/':
     '/versions/unversioned/sdk/ui/jetpack-compose/dropdownmenu/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/contextmenu/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/dropdownmenu/',
   '/versions/latest/sdk/ui/jetpack-compose/contextmenu/':
     '/versions/latest/sdk/ui/jetpack-compose/dropdownmenu/',
 
   // After merging FilterChip into Chip in expo-ui (Android)
   '/versions/unversioned/sdk/ui/jetpack-compose/filterchip/':
     '/versions/unversioned/sdk/ui/jetpack-compose/chip/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/filterchip/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/chip/',
   '/versions/latest/sdk/ui/jetpack-compose/filterchip/':
     '/versions/latest/sdk/ui/jetpack-compose/chip/',
 
   // After removing TextButton and merging into Button in expo-ui (Android)
   '/versions/unversioned/sdk/ui/jetpack-compose/textbutton/':
     '/versions/unversioned/sdk/ui/jetpack-compose/button/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/textbutton/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/button/',
   '/versions/latest/sdk/ui/jetpack-compose/textbutton/':
     '/versions/latest/sdk/ui/jetpack-compose/button/',
 
@@ -623,10 +610,6 @@ const RENAMED_PAGES: Record<string, string> = {
     '/versions/unversioned/sdk/ui/jetpack-compose/progress/',
   '/versions/unversioned/sdk/ui/jetpack-compose/circularprogress/':
     '/versions/unversioned/sdk/ui/jetpack-compose/progress/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/linearprogress/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/progress/',
-  '/versions/v55.0.0/sdk/ui/jetpack-compose/circularprogress/':
-    '/versions/v55.0.0/sdk/ui/jetpack-compose/progress/',
   '/versions/latest/sdk/ui/jetpack-compose/linearprogress/':
     '/versions/latest/sdk/ui/jetpack-compose/progress/',
   '/versions/latest/sdk/ui/jetpack-compose/circularprogress/':
