@@ -6,9 +6,11 @@ import android.content.ContentValues
 import android.provider.CalendarContract
 import expo.modules.calendar.exceptions.EventNotSavedException
 import expo.modules.calendar.next.domain.dto.event.EventExceptionInput
-import expo.modules.calendar.next.domain.model.event.EventEntity
 import expo.modules.calendar.next.domain.dto.event.EventInput
 import expo.modules.calendar.next.domain.dto.event.EventUpdate
+import expo.modules.calendar.next.domain.model.event.EventEntity
+import expo.modules.calendar.next.domain.model.event.RecurrenceRule
+import expo.modules.calendar.next.domain.model.event.occurrenceEnd
 import expo.modules.calendar.next.domain.repositories.safeDelete
 import expo.modules.calendar.next.domain.repositories.safeInsert
 import expo.modules.calendar.next.domain.repositories.safeQuery
@@ -17,7 +19,6 @@ import expo.modules.calendar.next.domain.wrappers.EventId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.TimeZone
-import kotlin.time.Duration.Companion.milliseconds
 
 class EventRepository(private val contentResolver: ContentResolver) {
   suspend fun findById(id: EventId): EventEntity? = withContext(Dispatchers.IO) {
@@ -44,9 +45,10 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   suspend fun update(id: EventId, eventUpdate: EventUpdate): Boolean = withContext(Dispatchers.IO) {
+    val timing = eventUpdate.resolveTiming(id) ?: return@withContext false
     contentResolver.safeUpdate(
       uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id.value),
-      values = eventUpdate.toContentValues()
+      values = eventUpdate.toContentValues(timing)
     ) > 0
   }
 
@@ -75,15 +77,7 @@ class EventRepository(private val contentResolver: ContentResolver) {
         return@let
       }
 
-      if (recurrence.endDate == null && recurrence.occurrence == null) {
-        val eventStartDate = requireNotNull(dtStart)
-        val eventEndDate = requireNotNull(dtEnd)
-        val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
-
-        putNull(CalendarContract.Events.LAST_DATE)
-        putNull(CalendarContract.Events.DTEND)
-        put(CalendarContract.Events.DURATION, "PT${duration}S")
-      }
+      putRecurringDuration(recurringDuration(dtStart, dtEnd, allDay == true))
       put(CalendarContract.Events.RRULE, recurrence.toRuleString())
     }
 
@@ -126,33 +120,78 @@ class EventRepository(private val contentResolver: ContentResolver) {
     }
   }
 
-  private fun EventUpdate.toContentValues() = ContentValues().apply {
-    if (!dtStart.isUndefined) {
-      put(CalendarContract.Events.DTSTART, dtStart.optional)
+  private sealed interface EventTiming {
+    data object DetailsOnly : EventTiming
+    data class Single(val end: Long?, val clearRecurrence: Boolean) : EventTiming
+    data class Series(val start: Long?, val duration: String, val rule: RecurrenceRule?) : EventTiming
+  }
+
+  private suspend fun EventUpdate.resolveTiming(id: EventId): EventTiming? {
+    val fields = listOf(dtStart, dtEnd, rrule, allDay)
+    if (fields.all { it.isUndefined }) {
+      return EventTiming.DetailsOnly
     }
-    if (!dtEnd.isUndefined) {
-      put(CalendarContract.Events.DTEND, dtEnd.optional)
+    val existing = if (fields.any { it.isUndefined }) {
+      findById(id) ?: return null
+    } else {
+      null
+    }
+    val rule = if (rrule.isUndefined) {
+      existing?.rrule
+    } else {
+      rrule.optional
+    }
+    val end = if (dtEnd.isUndefined) {
+      existing?.occurrenceEnd()
+    } else {
+      dtEnd.optional
+    }
+    if (rule?.frequency.isNullOrEmpty()) {
+      if (!rrule.isUndefined) {
+        requireNotNull(end) { "Provide endDate when clearing a recurrence rule with no stored end date" }
+      }
+      return EventTiming.Single(end, clearRecurrence = !rrule.isUndefined)
     }
 
-    if (!rrule.isUndefined) {
-      val recurrence = rrule.optional
-      if (recurrence != null && recurrence.frequency.isNotEmpty()) {
-        if (recurrence.endDate == null && recurrence.occurrence == null) {
-          val eventStartDate = dtStart.optional
-            ?: throw IllegalArgumentException("Start date must be provided when updating recurrence rule without end date or occurrence count")
-          val eventEndDate = dtEnd.optional
-            ?: throw IllegalArgumentException("End date must be provided when updating recurrence rule without end date or occurrence count")
-          val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
-          putNull(CalendarContract.Events.LAST_DATE)
-          putNull(CalendarContract.Events.DTEND)
-          put(CalendarContract.Events.DURATION, "PT${duration}S")
+    val start = if (dtStart.isUndefined) {
+      null
+    } else {
+      requireNotNull(dtStart.optional) { "Missing recurring event start date" }
+    }
+    // Moving just the start of a series preserves the occurrence length.
+    val durationStart = if (dtEnd.isUndefined) {
+      existing?.dtStart
+    } else {
+      start ?: existing?.dtStart
+    }
+    val duration = recurringDuration(durationStart, end, (allDay.optional ?: existing?.allDay) == true)
+    return EventTiming.Series(start, duration, rrule.optional)
+  }
+
+  private fun EventUpdate.toContentValues(timing: EventTiming) = detailsToContentValues().apply {
+    when (timing) {
+      EventTiming.DetailsOnly -> Unit
+      is EventTiming.Single -> {
+        if (!dtStart.isUndefined) {
+          put(CalendarContract.Events.DTSTART, dtStart.optional)
         }
-        put(CalendarContract.Events.RRULE, recurrence.toRuleString())
-      } else {
-        putNull(CalendarContract.Events.RRULE)
+        if (!dtEnd.isUndefined || timing.clearRecurrence) {
+          put(CalendarContract.Events.DTEND, timing.end)
+        }
+        if (timing.clearRecurrence) {
+          putNull(CalendarContract.Events.RRULE)
+          putNull(CalendarContract.Events.DURATION)
+        }
+      }
+      is EventTiming.Series -> {
+        timing.start?.let { put(CalendarContract.Events.DTSTART, it) }
+        putRecurringDuration(timing.duration)
+        timing.rule?.let { put(CalendarContract.Events.RRULE, it.toRuleString()) }
       }
     }
+  }
 
+  private fun EventUpdate.detailsToContentValues() = ContentValues().apply {
     if (!availability.isUndefined) {
       put(CalendarContract.Events.AVAILABILITY, availability.optional?.value)
     }
@@ -191,6 +230,24 @@ class EventRepository(private val contentResolver: ContentResolver) {
     }
   }
 
+  private fun recurringDuration(start: Long?, end: Long?, allDay: Boolean): String {
+    requireNotNull(start) { "Missing recurring event start date" }
+    requireNotNull(end) { "Missing recurring event end date" }
+    val millis = Math.subtractExact(end, start)
+    require(millis >= 0) { "Recurring event end date precedes its start date" }
+    return if (allDay && millis % 86_400_000L == 0L) {
+      "P${millis / 86_400_000L}D"
+    } else {
+      "PT${millis / 1000L}S"
+    }
+  }
+
+  private fun ContentValues.putRecurringDuration(duration: String) {
+    putNull(CalendarContract.Events.LAST_DATE)
+    putNull(CalendarContract.Events.DTEND)
+    put(CalendarContract.Events.DURATION, duration)
+  }
+
   companion object {
     val FULL_PROJECTION = arrayOf(
       CalendarContract.Events._ID,
@@ -200,6 +257,7 @@ class EventRepository(private val contentResolver: ContentResolver) {
       CalendarContract.Events.CALENDAR_ID,
       CalendarContract.Events.DESCRIPTION,
       CalendarContract.Events.DTEND,
+      CalendarContract.Events.DURATION,
       CalendarContract.Events.DTSTART,
       CalendarContract.Events.EVENT_END_TIMEZONE,
       CalendarContract.Events.EVENT_LOCATION,
