@@ -229,7 +229,8 @@ describe(groupScannedModules, () => {
       'expo-clipboard': [
         {
           name: 'ClipboardModule',
-          file: '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+          // The real path, which is what the pod lookup in `apple.ts` compares with.
+          file: '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
         },
       ],
     });

@@ -25,7 +25,11 @@ interface ScannedClass {
   jsName: string;
   /** The spelled access modifier, or `internal` when none is written. */
   accessLevel: 'open' | 'public' | 'package' | 'internal' | 'fileprivate' | 'private';
-  /** Absolute path of the source file the module was found in. */
+  /**
+   * Absolute path of the source file the module was found in, as the scanner reports it. Symlinks
+   * are resolved with Foundation, which isn't always `fs.realpathSync`'s result on macOS: see
+   * `resolveScannedFile`.
+   */
   file: string;
   /**
    * The Apple platforms the class compiles on. Empty when the condition can't be evaluated
@@ -118,8 +122,9 @@ export function hasModuleAnnotations(packageRoot: string): boolean {
 }
 
 /**
- * The directory to scan for each package. Paths are realpath-resolved to match the scanner's
- * output, and a directory shared by two package names (an npm alias) is kept for the first one.
+ * The directory to scan for each package. Paths are realpath-resolved, and a directory shared by
+ * two package names (an npm alias) is kept for the first one. The scanner's paths aren't always
+ * the same as these: see `resolveScannedFile`.
  */
 export function collectPackageRoots(searchResults: SearchResults): Record<string, string> {
   const packageRoots: Record<string, string> = {};
@@ -175,7 +180,7 @@ export async function scanExpoModulesAsync(
 export interface PackageClass {
   /** The Swift class name. */
   name: string;
-  /** Absolute path of the source file the class was found in. */
+  /** Real path (as `fs.realpathSync` gives it) of the source file the class was found in. */
   file: string;
 }
 
@@ -218,7 +223,8 @@ export function groupScannedModules(
 }
 
 /**
- * The real path of a scanned source file, to compare with the realpath-resolved package roots.
+ * The real path of a scanned source file, to compare with realpath-resolved directories (the package
+ * roots here, the pod directories in `apple.ts`).
  * The scanner resolves symlinks with Foundation, which drops the `/private` prefix of `/private/tmp`
  * and `/private/var` on macOS, so its paths differ from `fs.realpathSync` for a project in those
  * directories. Falls back to the reported path when the file can't be resolved.
@@ -284,7 +290,7 @@ function groupScannedClasses(
       continue;
     }
     seenClasses.add(scannedClass.name);
-    (grouped[packageName] ??= []).push({ name: scannedClass.name, file: scannedClass.file });
+    (grouped[packageName] ??= []).push({ name: scannedClass.name, file });
   }
   return grouped;
 }

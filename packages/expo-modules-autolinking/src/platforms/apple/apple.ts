@@ -157,7 +157,7 @@ async function createClassNameQualifierAsync(
   swiftModuleNames: string[],
   podsHaveOwnSwiftModuleNames: boolean
 ): Promise<(className: string, file?: string) => string> {
-  // The scanner reports real paths.
+  // The scanned classes carry real paths (`groupScannedClasses` resolves the scanner's).
   const podDirs = await Promise.all(
     pods.map(async (pod) => (await maybeRealpath(pod.podspecDir)) ?? path.resolve(pod.podspecDir))
   );
