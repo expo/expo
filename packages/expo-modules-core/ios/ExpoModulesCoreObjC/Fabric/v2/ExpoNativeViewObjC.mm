@@ -76,17 +76,33 @@ std::unordered_map<Class, std::shared_ptr<const views::NewComponentFlavor>> &com
 std::shared_ptr<const views::NewComponentFlavor> makeComponentFlavor(
   Class viewClass,
   std::string name,
-  std::shared_ptr<const views::NewPropsDecoder> decoder
+  std::shared_ptr<const views::NewPropsDecoder> decoder,
+  EXViewMeasureContentBlock _Nullable measureContent = nil
 )
 {
   // SwiftUI renders the children of these views and places the views.
   const bool isSwiftUIView = [viewClass isSubclassOfClass:[ExpoSwiftUIViewObjC class]];
-  return std::make_shared<const views::NewComponentFlavor>(views::NewComponentFlavor{
+  auto flavor = views::NewComponentFlavor{
     .name = std::move(name),
     .decoder = std::move(decoder),
     .keepsDirectChildren = isSwiftUIView,
     .hasZeroContentOrigin = isSwiftUIView,
-  });
+  };
+  if (measureContent != nil) {
+    flavor.measureContent = [measureContent](
+                              const views::DecodedProps &props,
+                              const react::LayoutConstraints &constraints,
+                              const react::LayoutContext &context
+                            ) {
+      const CGSize size = measureContent(
+        props.get(),
+        CGSizeMake(constraints.maximumSize.width, constraints.maximumSize.height),
+        context.fontSizeMultiplier
+      );
+      return react::Size{.width = size.width, .height = size.height};
+    };
+  }
+  return std::make_shared<const views::NewComponentFlavor>(std::move(flavor));
 }
 
 } // namespace
@@ -150,6 +166,30 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
   [super updateEventEmitter:eventEmitter];
 }
 
+#if REACT_NATIVE_TARGET_VERSION >= 87
+- (void)updateLayoutMetrics:(const react::LayoutMetrics &)layoutMetrics
+           oldLayoutMetrics:(const react::LayoutMetrics &)oldLayoutMetrics
+{
+  BOOL fontSizeMultiplierChanged = layoutMetrics.fontSizeMultiplier != _layoutMetrics.fontSizeMultiplier;
+  [super updateLayoutMetrics:layoutMetrics oldLayoutMetrics:oldLayoutMetrics];
+  // A new multiplier can leave the frame the same, and then UIKit doesn't lay out the view again.
+  if (fontSizeMultiplierChanged) {
+    [self setNeedsLayout];
+  }
+}
+
+- (CGFloat)fontSizeMultiplier
+{
+  return _layoutMetrics.fontSizeMultiplier;
+}
+#else
+// The layout metrics of React Native before 0.87 don't have the multiplier.
+- (CGFloat)fontSizeMultiplier
+{
+  return 1;
+}
+#endif
+
 - (void)finalizeUpdates:(RNComponentViewUpdateMask)updateMask
 {
   [super finalizeUpdates:updateMask];
@@ -195,12 +235,14 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
 {
   [self registerComponentViewClass:viewClass
                      componentName:NSStringFromClass(viewClass)
-                  makePropsDecoder:^{ return propsDecoder; }];
+                  makePropsDecoder:^{ return propsDecoder; }
+                    measureContent:nil];
 }
 
 + (BOOL)registerComponentViewClass:(nonnull Class)viewClass
                      componentName:(nonnull NSString *)componentName
                   makePropsDecoder:(id<EXViewPropsDecoding> _Nonnull (^ _Nonnull)(void))makePropsDecoder
+                    measureContent:(nullable EXViewMeasureContentBlock)measureContent
 {
   RCTAssertMainQueue();
 
@@ -209,7 +251,12 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
   if (flavor) {
     return flavor->name == componentName.UTF8String;
   }
-  flavor = makeComponentFlavor(viewClass, componentName.UTF8String, std::make_shared<views::ObjCPropsDecoder>(makePropsDecoder));
+  flavor = makeComponentFlavor(
+    viewClass,
+    componentName.UTF8String,
+    std::make_shared<views::ObjCPropsDecoder>(makePropsDecoder),
+    measureContent
+  );
   [[RCTComponentViewFactory currentComponentViewFactory] registerComponentViewClass:viewClass];
   return YES;
 }

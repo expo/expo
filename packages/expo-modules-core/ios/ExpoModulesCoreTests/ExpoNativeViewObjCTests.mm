@@ -13,6 +13,7 @@
 #include <string>
 
 #include <hermes/hermes.h>
+#include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/core/LayoutableShadowNode.h>
 #include <react/renderer/core/PropsParserContext.h>
 #include <react/utils/ContextContainer.h>
@@ -46,6 +47,24 @@ namespace views = expo::views;
 @end
 
 @implementation TestSwiftUIViewObjC
+@end
+
+/**
+ The component view of a view that measures its content.
+ */
+@interface MeasuredNativeViewObjC : ExpoNativeViewObjC
+@end
+
+@implementation MeasuredNativeViewObjC
+@end
+
+/**
+ The component view of a view whose measure function returns any size, also one outside of the constraints.
+ */
+@interface SizedNativeViewObjC : ExpoNativeViewObjC
+@end
+
+@implementation SizedNativeViewObjC
 @end
 
 namespace {
@@ -166,6 +185,26 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   XCTAssertEqual(view.updateCount, 1);
 }
 
+#if REACT_NATIVE_TARGET_VERSION >= 87
+- (void)testANewFontSizeMultiplierLaysOutTheViewAgain
+{
+  RecordingNativeViewObjC *view = [RecordingNativeViewObjC new];
+  react::LayoutMetrics layoutMetrics;
+  layoutMetrics.frame = react::Rect{.origin = {0, 0}, .size = {100, 20}};
+  [view updateLayoutMetrics:layoutMetrics oldLayoutMetrics:react::EmptyLayoutMetrics];
+  [view layoutIfNeeded];
+  XCTAssertEqual(view.fontSizeMultiplier, 1);
+
+  // The frame stays the same, so only the new multiplier can make the view lay out again.
+  auto scaledLayoutMetrics = layoutMetrics;
+  scaledLayoutMetrics.fontSizeMultiplier = 1.5;
+  [view updateLayoutMetrics:scaledLayoutMetrics oldLayoutMetrics:layoutMetrics];
+
+  XCTAssertEqual(view.fontSizeMultiplier, 1.5);
+  XCTAssertTrue(view.layer.needsLayout);
+}
+#endif
+
 - (void)testOnlySwiftUIViewsKeepTheirDirectChildren
 {
   [ExpoNativeViewObjC registerComponentViewClass:[TestSwiftUIViewObjC class]
@@ -208,6 +247,109 @@ TestShadowNode createShadowNode(const react::ComponentDescriptorProvider &provid
   auto uiKitOffset = contentOriginOffset([RecordingNativeViewObjC class], true);
   XCTAssertEqual(uiKitOffset.x, 0);
   XCTAssertEqual(uiKitOffset.y, 0);
+}
+
+- (void)testOnlyNewDecodedPropsDirtyTheMeasurementOfAMeasurableView
+{
+  [ExpoNativeViewObjC registerComponentViewClass:[MeasuredNativeViewObjC class]
+                                   componentName:@"MeasuredNativeViewObjC"
+                                makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
+                                  measureContent:^CGSize(const void *, CGSize, CGFloat) {
+                                    return CGSizeMake(10, 10);
+                                  }];
+  auto contextContainer = std::make_shared<react::ContextContainer>();
+  auto makeDescriptor = [&](Class viewClass) {
+    auto provider = views::componentDescriptorProvider(viewClass);
+    return provider.constructor(react::ComponentDescriptorParameters{
+      .eventDispatcher = {},
+      .contextContainer = contextContainer,
+      .flavor = provider.flavor,
+    });
+  };
+  auto parentDescriptor = makeDescriptor([RecordingNativeViewObjC class]);
+  auto childDescriptor = makeDescriptor([MeasuredNativeViewObjC class]);
+
+  react::PropsParserContext context{-1, *contextContainer};
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto cloneProps = [&](const react::ComponentDescriptor &descriptor, const react::Props::Shared &props, const char *source) {
+    auto value = runtime->evaluateJavaScript(std::make_shared<jsi::StringBuffer>(source), "test");
+    return descriptor.cloneProps(context, props, react::RawProps(*runtime, value));
+  };
+
+  auto child = childDescriptor->createShadowNode(
+    {.props = cloneProps(*childDescriptor, nullptr, "({ title: 'Title' })")},
+    childDescriptor->createFamily({.tag = 2, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  XCTAssertTrue(child->getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode));
+  XCTAssertTrue(child->getTraits().check(react::ShadowNodeTraits::Trait::LeafYogaNode));
+
+  auto children = std::make_shared<const std::vector<std::shared_ptr<const react::ShadowNode>>>(
+    std::vector<std::shared_ptr<const react::ShadowNode>>{child}
+  );
+  auto parent = parentDescriptor->createShadowNode(
+    {.props = parentDescriptor->cloneProps(context, nullptr, react::RawProps()), .children = children},
+    parentDescriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  XCTAssertFalse(parent->getTraits().check(react::ShadowNodeTraits::Trait::MeasurableYogaNode));
+  static_cast<react::LayoutableShadowNode &>(*parent).layoutTree(
+    react::LayoutContext{}, react::LayoutConstraints{.maximumSize = {.width = 100, .height = 100}}
+  );
+
+  const auto &measuredChild = parent->getChildren().at(0);
+  auto isLayoutClean = [](const std::shared_ptr<react::ShadowNode> &node) {
+    return static_cast<const react::LayoutableShadowNode &>(*node).getIsLayoutClean();
+  };
+  auto cloneChild = [&](const char *source) {
+    return childDescriptor->cloneShadowNode(
+      *measuredChild, {.props = cloneProps(*childDescriptor, measuredChild->getProps(), source)}
+    );
+  };
+  XCTAssertTrue(static_cast<const react::LayoutableShadowNode &>(*measuredChild).getIsLayoutClean());
+
+  // A base view prop that isn't a layout style keeps the decoded props, so the measured size stays.
+  XCTAssertTrue(isLayoutClean(cloneChild("({ opacity: 0.5 })")));
+  // New decoded props can change the measured size.
+  XCTAssertFalse(isLayoutClean(cloneChild("({ title: 'New title' })")));
+}
+
+- (void)testTheMeasuredSizeIsFiniteAndWithinTheConstraints
+{
+  auto measuredSize = std::make_shared<CGSize>(CGSizeZero);
+  [ExpoNativeViewObjC registerComponentViewClass:[SizedNativeViewObjC class]
+                                   componentName:@"SizedNativeViewObjC"
+                                makePropsDecoder:^{ return [NewObjectViewPropsDecoder new]; }
+                                  measureContent:^CGSize(const void *, CGSize, CGFloat) {
+                                    return *measuredSize;
+                                  }];
+  auto contextContainer = std::make_shared<react::ContextContainer>();
+  auto provider = views::componentDescriptorProvider([SizedNativeViewObjC class]);
+  auto descriptor = provider.constructor(react::ComponentDescriptorParameters{
+    .eventDispatcher = {},
+    .contextContainer = contextContainer,
+    .flavor = provider.flavor,
+  });
+  react::PropsParserContext context{-1, *contextContainer};
+  auto node = descriptor->createShadowNode(
+    {.props = descriptor->cloneProps(context, nullptr, react::RawProps())},
+    descriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr})
+  );
+  auto measure = [&](CGSize size, react::Size maximumSize) {
+    *measuredSize = size;
+    return static_cast<const react::LayoutableShadowNode &>(*node).measureContent(
+      react::LayoutContext{},
+      react::LayoutConstraints{.minimumSize = {.width = 10, .height = 10}, .maximumSize = maximumSize}
+    );
+  };
+
+  // A size outside of the constraints is clamped to them.
+  auto clampedSize = measure(CGSizeMake(5, 500), {.width = 100, .height = 100});
+  XCTAssertEqual(clampedSize.width, 10);
+  XCTAssertEqual(clampedSize.height, 100);
+
+  // A dimension that isn't finite is 0, so it gets the minimum, also when the maximum is infinite.
+  auto finiteSize = measure(CGSizeMake(NAN, INFINITY), {.width = 100, .height = INFINITY});
+  XCTAssertEqual(finiteSize.width, 10);
+  XCTAssertEqual(finiteSize.height, 10);
 }
 
 @end
