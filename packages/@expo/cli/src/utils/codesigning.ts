@@ -56,6 +56,8 @@ type StoredDevelopmentExpoRootCodeSigningInfo = {
 };
 const DEVELOPMENT_CODE_SIGNING_SETTINGS_FILE_NAME = 'development-code-signing-settings-2.json';
 
+const DEVELOPMENT_SERVER_CODE_SIGNING_ALGORITHM = 'rsa-v1_5-sha256';
+
 export function getDevelopmentCodeSigningDirectory(): string {
   return path.join(getExpoHomeDirectory(), 'codesigning');
 }
@@ -287,6 +289,14 @@ async function getProjectCodeSigningCertificateAsync(
 
   if (expectedAlg && expectedAlg !== alg) {
     throw new CommandError(`"alg" field mismatch (client=${expectedAlg}, project=${alg})`);
+  }
+
+  // The development server signs manifests with RSA only. Without this check, the key of another
+  // algorithm would fail later with an error that doesn't name the cause.
+  if (alg !== DEVELOPMENT_SERVER_CODE_SIGNING_ALGORITHM) {
+    throw new CommandError(
+      `"updates.codeSigningMetadata.alg" is "${alg}" in your app config, but the development server can only sign manifests with "${DEVELOPMENT_SERVER_CODE_SIGNING_ALGORITHM}", so --private-key-path cannot be used with this project. To test updates signed with "${alg}", publish them with "eas update --private-key-path".`
+    );
   }
 
   const { privateKeyPEM, certificatePEM } =

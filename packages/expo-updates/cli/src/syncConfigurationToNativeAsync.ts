@@ -1,5 +1,5 @@
 import plist from '@expo/plist';
-import { getConfig } from 'expo/config';
+import { type ExpoConfig, getConfig } from 'expo/config';
 import { XML, AndroidConfig, IOSConfig } from 'expo/config-plugins';
 import fs from 'fs';
 import path from 'path';
@@ -81,6 +81,67 @@ async function syncConfigurationToNativeAndroidAsync(
       stringsResourceXML
     );
   await XML.writeXMLAsync({ path: stringsJSONPath, xml: updatedStringsResourceXML });
+
+  await syncMLDSA87GradlePropertyAsync(options.projectRoot, exp);
+}
+
+const ML_DSA_87_ALGORITHM = 'ml-dsa-87';
+
+/**
+ * The Gradle property that `expo-updates/android/build.gradle` reads to decide whether Bouncy
+ * Castle is added to the app. Android verifies ML-DSA-87 signatures with it.
+ */
+const ML_DSA_87_GRADLE_PROPERTY = 'EX_UPDATES_ML_DSA_87_CODE_SIGNING';
+
+/**
+ * Sets the Gradle property that adds Bouncy Castle when the app config asks for ML-DSA-87 code
+ * signing, and removes it otherwise, like the `expo-updates` config plugin does during prebuild.
+ *
+ * The certificate and the algorithm are synchronized to AndroidManifest.xml above. Without the
+ * property, the app would be built to require ML-DSA-87 signatures that it cannot verify, and it
+ * would start with updates disabled.
+ */
+export async function syncMLDSA87GradlePropertyAsync(
+  projectRoot: string,
+  exp: Pick<ExpoConfig, 'updates'>
+): Promise<void> {
+  // The app config types of an older `expo` package may not list this algorithm.
+  const alg: string | undefined = exp.updates?.codeSigningMetadata?.alg;
+  const value = alg === ML_DSA_87_ALGORITHM ? 'true' : null;
+
+  const gradlePropertiesPath = path.join(projectRoot, 'android', 'gradle.properties');
+  if (!fs.existsSync(gradlePropertiesPath)) {
+    if (value === null) {
+      return;
+    }
+    throw new Error(
+      `Could not find gradle.properties at "${gradlePropertiesPath}", so the Gradle property ${ML_DSA_87_GRADLE_PROPERTY} that ML-DSA-87 code signing needs cannot be set. Create the file with the line "${ML_DSA_87_GRADLE_PROPERTY}=true", or set updates.codeSigningMetadata.alg to "rsa-v1_5-sha256".`
+    );
+  }
+
+  const contents = await fs.promises.readFile(gradlePropertiesPath, 'utf8');
+  const gradleProperties = AndroidConfig.Properties.parsePropertiesFile(contents);
+  const currentValue =
+    gradleProperties.find(
+      (item): item is Extract<typeof item, { type: 'property' }> =>
+        item.type === 'property' && item.key === ML_DSA_87_GRADLE_PROPERTY
+    )?.value ?? null;
+  if (currentValue === value) {
+    // The file is left as it is, so that a project that doesn't use ML-DSA-87 is not rewritten.
+    return;
+  }
+
+  const updatedGradleProperties = AndroidConfig.BuildProperties.updateAndroidBuildProperty(
+    gradleProperties,
+    ML_DSA_87_GRADLE_PROPERTY,
+    value,
+    { removePropWhenValueIsNull: true }
+  );
+  await fs.promises.writeFile(
+    gradlePropertiesPath,
+    AndroidConfig.Properties.propertiesListToString(updatedGradleProperties),
+    'utf8'
+  );
 }
 
 async function syncConfigurationToNativeIosAsync(

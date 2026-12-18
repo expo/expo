@@ -6477,8 +6477,8 @@ importers:
   packages/expo-updates:
     dependencies:
       '@expo/code-signing-certificates':
-        specifier: 0.1.0-canary.2
-        version: 0.1.0-canary.2
+        specifier: 0.1.0-canary.3
+        version: 0.1.0-canary.3
       '@expo/env':
         specifier: workspace:^
         version: link:../@expo/env
@@ -8468,6 +8468,10 @@ packages:
 
   '@expo/code-signing-certificates@0.1.0-canary.2':
     resolution: {integrity: sha512-0uQpRC2SSLc+7JYlYFiU06IoOvbmnR/M3g08+1HJmxRQcM0o9a2pmL7wUEBHLh+Jz+13frz/RBxtZ1u1FparXw==}
+    engines: {node: ^20.18.3 || >=22.0.0}
+
+  '@expo/code-signing-certificates@0.1.0-canary.3':
+    resolution: {integrity: sha512-FMjQPPZ0EvgEHgaa+7y3OAysXpVIbPAom4zkXplfOXIG8l89QRdtI8/fgAm5DJgs2HUcsenLnlfHI4L0gUPAAQ==}
     engines: {node: ^20.18.3 || >=22.0.0}
 
   '@expo/commander@2.21.1':
@@ -18096,6 +18100,14 @@ snapshots:
       uuid: 8.3.2
 
   '@expo/code-signing-certificates@0.1.0-canary.2':
+    dependencies:
+      '@peculiar/asn1-csr': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
+      '@peculiar/utils': 2.0.3
+      asn1js: 3.1.0
+
+  '@expo/code-signing-certificates@0.1.0-canary.3':
     dependencies:
       '@peculiar/asn1-csr': 2.11.1
       '@peculiar/asn1-schema': 2.11.1

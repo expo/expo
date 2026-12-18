@@ -373,6 +373,23 @@ describe(getCodeSigningInfoAsync, () => {
       ).rejects.toThrow('"alg" field mismatch (client=fake2, project=fake)');
     });
 
+    it('throws when the configured algorithm is not one the development server signs with', async () => {
+      await expect(
+        getCodeSigningInfoAsync(
+          {
+            updates: {
+              codeSigningCertificate: 'certs/cert.pem',
+              codeSigningMetadata: { keyid: 'test', alg: 'ml-dsa-87' },
+            },
+          } as any,
+          'keyid="test", alg="ml-dsa-87"',
+          'keys/private-key.pem'
+        )
+      ).rejects.toThrow(
+        '"updates.codeSigningMetadata.alg" is "ml-dsa-87" in your app config, but the development server can only sign manifests with "rsa-v1_5-sha256"'
+      );
+    });
+
     it('throws when it cannot load configured code signing info', async () => {
       await expect(
         getCodeSigningInfoAsync(

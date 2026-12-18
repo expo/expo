@@ -150,9 +150,9 @@ export interface ExpoConfig {
      */
     codeSigningMetadata?: {
       /**
-       * Algorithm used to generate manifest code signing signature. Valid values: `rsa-v1_5-sha256`
+       * Algorithm used to generate manifest code signing signature. Must match the key in `codeSigningCertificate`. Valid values: `rsa-v1_5-sha256`, `ml-dsa-87`
        */
-      alg?: 'rsa-v1_5-sha256';
+      alg?: 'rsa-v1_5-sha256' | 'ml-dsa-87';
       /**
        * Identifier for the key in the certificate. Used to instruct signing mechanisms when signing or verifying signatures.
        */

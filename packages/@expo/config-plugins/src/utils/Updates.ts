@@ -209,6 +209,14 @@ export function getUpdatesCodeSigningCertificate(
 ): string | undefined {
   const codeSigningCertificatePath = config.updates?.codeSigningCertificate;
   if (!codeSigningCertificatePath) {
+    // Without the certificate, the app does not verify updates and the metadata has no effect.
+    // Building here would produce an app without code signing for a developer who believes that
+    // it is on, for example when the path is only set in some environments.
+    if (config.updates?.codeSigningMetadata) {
+      throw new Error(
+        '`updates.codeSigningMetadata` is set in the app config, but `updates.codeSigningCertificate` is not, so the app would be built without code signing and would run updates that are not signed. The certificate path was probably removed or is not set for this environment. To use code signing, set `updates.codeSigningCertificate` to the path of the certificate. To build without code signing, remove `updates.codeSigningMetadata`.'
+      );
+    }
     return undefined;
   }
 
@@ -217,7 +225,31 @@ export function getUpdatesCodeSigningCertificate(
     throw new Error(`File not found at \`updates.codeSigningCertificate\` path: ${finalPath}`);
   }
 
-  return fs.readFileSync(finalPath, 'utf8');
+  const certificate = fs.readFileSync(finalPath, 'utf8');
+  if (!certificate.trim()) {
+    throw new Error(
+      `The code signing certificate at ${finalPath} is empty. Supply a valid certificate before building the app.`
+    );
+  }
+
+  const { alg, keyid } = config.updates?.codeSigningMetadata ?? {};
+  if (alg !== 'rsa-v1_5-sha256' && alg !== 'ml-dsa-87') {
+    throw new Error(
+      'Set `updates.codeSigningMetadata.alg` to the algorithm of the certificate: rsa-v1_5-sha256 or ml-dsa-87.'
+    );
+  }
+  if (
+    typeof keyid !== 'string' ||
+    !keyid.trim() ||
+    /[^\x20-\x7E]/.test(keyid) ||
+    keyid === 'expo-root' ||
+    keyid === 'expo-go'
+  ) {
+    throw new Error(
+      'Invalid updates.codeSigningMetadata.keyid. Use a nonblank printable ASCII string such as "main". The IDs "expo-root" and "expo-go" are reserved for Expo Go.'
+    );
+  }
+  return certificate;
 }
 
 export function getUpdatesCodeSigningMetadata(
