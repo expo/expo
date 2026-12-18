@@ -107,7 +107,7 @@ class StartupProcedureTest {
   }
 
   @Test
-  fun `run skips the build data check when an updates override is set`() = runTest {
+  fun `run ignores channel changes when an updates override is set`() = runTest {
     val config = createUpdatesConfiguration(channel = "default", hasUpdatesOverride = true)
     database.updateDao().insertUpdate(testUpdate(config.scopeKey))
     BuildData.setBuildDataInDatabase(database, createUpdatesConfiguration(channel = "preview"))
@@ -115,6 +115,19 @@ class StartupProcedureTest {
     runStartupProcedure(config)
 
     Assert.assertEquals(1, database.updateDao().loadAllUpdates().size)
+  }
+
+  @Test
+  fun `run clears updates on key rotation even with a saved override`() = runTest {
+    val config = createUpdatesConfiguration(channel = "default", hasUpdatesOverride = true)
+      .copy(codeSigningCertificate = "new certificate")
+    database.updateDao().insertUpdate(testUpdate(config.scopeKey))
+    BuildData.setBuildDataInDatabase(database, config.copy(codeSigningCertificate = "old certificate"))
+
+    runStartupProcedure(config)
+
+    Assert.assertTrue(database.updateDao().loadAllUpdates().isEmpty())
+    Assert.assertTrue(BuildData.isBuildDataConsistent(config, BuildData.getBuildDataFromDatabase(database, config.scopeKey)!!))
   }
 
   private suspend fun runStartupProcedure(

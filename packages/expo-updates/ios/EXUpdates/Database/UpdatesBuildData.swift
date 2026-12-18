@@ -48,15 +48,18 @@ internal final class UpdatesBuildData {
         logger.warn(.buildDataOperationFailed, cause: error, values: ["operation": "getting"])
         return
       }
-      let buildDataFromConfig = self.getBuildDataFromConfig(config)
+      let buildData = getBuildDataFromConfig(config)
+      if let staticBuildData, isBuildDataConsistent(staticBuildData, buildData, hasOverride: config.hasUpdatesOverride) {
+        return
+      }
 
-      if let staticBuildData,
-        !isBuildDataConsistent(staticBuildData, buildDataFromConfig) {
+      // Without a record, a signed build cannot trust previously downloaded updates.
+      if staticBuildData != nil || config.codeSigningConfiguration != nil {
         clearAllUpdatesAndSetStaticBuildData(database: database, directory: directory, config: config, logger: logger, scopeKey: scopeKey)
         clearManifestMetadataFromDatabase(database: database, logger: logger)
       } else {
         do {
-          try database.setStaticBuildData(getBuildDataFromConfig(config), withScopeKey: scopeKey)
+          try database.setStaticBuildData(buildData, withScopeKey: scopeKey)
         } catch {
           logger.warn(.buildDataOperationFailed, cause: error, values: ["operation": "setting"])
           return
@@ -77,9 +80,9 @@ internal final class UpdatesBuildData {
 
   static func getBuildDataFromConfig(_ config: UpdatesConfig) -> [String: Any] {
     let buildData: [String: Any] = [
-      "EXUpdatesURL": config.updateUrl.absoluteString,
-      "EXUpdatesRequestHeaders": config.requestHeaders,
-      "EXUpdatesHasEmbeddedUpdate": config.hasEmbeddedUpdate
+      "EXUpdatesURL": config.originalEmbeddedUpdateUrl.absoluteString,
+      "EXUpdatesRequestHeaders": config.originalEmbeddedRequestHeaders,
+      "EXUpdatesHasEmbeddedUpdate": config.originalHasEmbeddedUpdate
     ]
     return buildData.merging(config.codeSigningConfiguration?.buildData ?? [:]) { current, _ in current }
   }
@@ -145,13 +148,23 @@ internal final class UpdatesBuildData {
     }
   }
 
-  internal static func isBuildDataConsistent(_ lhs: [AnyHashable: Any], _ rhs: [AnyHashable: Any]) -> Bool {
-    let lhsWithDefault = lhs
-      .merging(defaultBuildData) { current, _ in current }
-    let rhsWithDefault = rhs
-      .merging(defaultBuildData) { current, _ in current }
+  internal static func isBuildDataConsistent(
+    _ lhs: [AnyHashable: Any],
+    _ rhs: [AnyHashable: Any],
+    hasOverride: Bool = false
+  ) -> Bool {
+    func comparableData(_ data: [AnyHashable: Any]) -> [AnyHashable: Any] {
+      var result = data.merging(defaultBuildData) { current, _ in current }
+      // Overrides can change routing and embedded launch behavior, never the signing policy.
+      if hasOverride {
+        result.removeValue(forKey: UpdatesConfig.EXUpdatesConfigUpdateUrlKey)
+        result.removeValue(forKey: UpdatesConfig.EXUpdatesConfigRequestHeadersKey)
+        result.removeValue(forKey: UpdatesConfig.EXUpdatesConfigHasEmbeddedUpdateKey)
+      }
+      return result
+    }
     // safest dictionary comparison conversion is still in objective-c
     // swiftlint:disable:next legacy_objc_type
-    return NSDictionary(dictionary: lhsWithDefault).isEqual(to: rhsWithDefault)
+    return NSDictionary(dictionary: comparableData(lhs)).isEqual(to: comparableData(rhs))
   }
 }

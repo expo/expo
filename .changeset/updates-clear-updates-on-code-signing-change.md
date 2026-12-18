@@ -7,3 +7,5 @@ Clear the stored updates and their assets when a new build of the app has a diff
 An app that uses code signing clears its stored updates once, on the first launch after upgrading to this version, and downloads the latest update again.
 
 The stored assets are now also deleted when the updates are cleared because the update URL or the request headers changed. An asset that stayed was reused by a later update with the same asset key without checking its contents.
+
+Saved URL and request header overrides still allow switching channels, but they no longer skip signing checks. A signed build also clears cached updates if their build data is missing.

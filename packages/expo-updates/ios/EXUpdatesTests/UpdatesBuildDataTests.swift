@@ -147,14 +147,13 @@ class UpdatesBuildDataTests {
   }
 
   @Test
-  func `updates are cleared and build data is set when override updateUrl`() throws {
+  func `a URL override does not invalidate the embedded build data`() throws {
     db.databaseQueue.sync {
       #expect(try! db.allUpdates(withConfig: configChannelTest).count == 1)
       try! db.setStaticBuildData(UpdatesBuildData.getBuildDataFromConfig(configChannelTest), withScopeKey: configChannelTest.scopeKey)
     }
 
-    // Even the updateUrl and requestHeaders not changing here,
-    // using configOverride would disable embedded update and having inconsistent build data.
+    // A URL override disables the embedded update even when the URL is unchanged.
     let configOverride = UpdatesConfigOverride(
       updateUrl: configChannelTest.updateUrl,
       requestHeaders: configChannelTest.requestHeaders
@@ -168,14 +167,14 @@ class UpdatesBuildDataTests {
     db.databaseQueue.sync {
       let staticBuildData = try! db.staticBuildData(withScopeKey: scopeKey)
       #expect(
-        NSDictionary(dictionary: staticBuildData!).isEqual(to: UpdatesBuildData.getBuildDataFromConfig(configWithOverride)) == true
+        NSDictionary(dictionary: staticBuildData!).isEqual(to: UpdatesBuildData.getBuildDataFromConfig(configChannelTest)) == true
       )
-      #expect(try! db.allUpdates(withConfig: configWithOverride).count == 0)
+      #expect(try! db.allUpdates(withConfig: configWithOverride).count == 1)
     }
   }
 
   @Test
-  func `updates are cleared and build data is set when override hasEmbeddedUpdate`() throws {
+  func `disabling the embedded update via an override keeps cached updates`() throws {
     db.databaseQueue.sync {
       #expect(try! db.allUpdates(withConfig: configChannelTest).count == 1)
       try! db.setStaticBuildData(UpdatesBuildData.getBuildDataFromConfig(configChannelTest), withScopeKey: configChannelTest.scopeKey)
@@ -194,9 +193,9 @@ class UpdatesBuildDataTests {
     db.databaseQueue.sync {
       let staticBuildData = try! db.staticBuildData(withScopeKey: scopeKey)
       #expect(
-        NSDictionary(dictionary: staticBuildData!).isEqual(to: UpdatesBuildData.getBuildDataFromConfig(configWithOverride)) == true
+        NSDictionary(dictionary: staticBuildData!).isEqual(to: UpdatesBuildData.getBuildDataFromConfig(configChannelTest)) == true
       )
-      #expect(try! db.allUpdates(withConfig: configWithOverride).count == 0)
+      #expect(try! db.allUpdates(withConfig: configWithOverride).count == 1)
     }
   }
 
@@ -223,9 +222,10 @@ class UpdatesBuildDataTests {
     ]) { current, _ in current })
   }
 
-  // The first call stores the build data of `storedConfig`, as a launch of the previous build would have.
   private func updateCount(afterBuildWith storedConfig: UpdatesConfig, isReplacedByBuildWith config: UpdatesConfig) -> Int {
-    UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: db, directory: testDatabaseDir, config: storedConfig, logger: logger)
+    db.databaseQueue.sync {
+      try! db.setStaticBuildData(UpdatesBuildData.getBuildDataFromConfig(storedConfig), withScopeKey: storedConfig.scopeKey)
+    }
     UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: db, directory: testDatabaseDir, config: config, logger: logger)
     return db.databaseQueue.sync {
       try! db.allUpdates(withConfig: config).count
@@ -254,6 +254,28 @@ class UpdatesBuildDataTests {
     return FileDownloader.assetFilesQueue.sync {
       FileManager.default.fileExists(atPath: assetUrl.path)
     }
+  }
+
+  @Test
+  func `signed build clears updates without stored build data`() throws {
+    let config = try configWithCodeSigning()
+    UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: db, directory: testDatabaseDir, config: config, logger: logger)
+    try db.databaseQueue.sync {
+      let updates = try db.allUpdates(withConfig: config)
+      let stored = try db.staticBuildData(withScopeKey: scopeKey)
+      #expect(updates.isEmpty)
+      #expect(stored != nil)
+    }
+  }
+
+  @Test
+  func `saved header override preserves cached updates only under the same certificate`() throws {
+    let stored = try configWithCodeSigning()
+    let headers = UpdatesConfigOverride(updateUrl: nil, requestHeaders: ["expo-channel-name": "preview"])
+    let same = try UpdatesConfig.config(fromConfig: stored, configOverride: headers)
+    let rotated = try UpdatesConfig.config(fromConfig: configWithCodeSigning(certificate: .chainRoot), configOverride: headers)
+    #expect(updateCount(afterBuildWith: stored, isReplacedByBuildWith: same) == 1)
+    #expect(updateCount(afterBuildWith: stored, isReplacedByBuildWith: rotated) == 0)
   }
 
   @Test

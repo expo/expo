@@ -54,16 +54,18 @@ object BuildData {
   ) {
     val scopeKey = updatesConfiguration.scopeKey
     val buildJSON = getBuildDataFromDatabase(database, scopeKey)
-    if (buildJSON == null) {
-      setBuildDataInDatabase(database, updatesConfiguration)
-    } else if (!isBuildDataConsistent(updatesConfiguration, buildJSON)) {
+    // Without a record, a signed build cannot trust any previously downloaded updates.
+    if (buildJSON != null && isBuildDataConsistent(updatesConfiguration, buildJSON)) {
+      return
+    }
+    if (buildJSON != null || updatesConfiguration.codeSigningCertificate != null) {
       clearAllUpdatesFromDatabase(database)
       // No update is left to use the stored assets. They have to go too, because an update that is
       // loaded later reuses the stored file of an asset with the same key without checking its hash.
       Reaper.deleteUnusedAssets(database, updatesDirectory, logger)
       clearManifestMetadataFromDatabase(database)
-      setBuildDataInDatabase(database, updatesConfiguration)
     }
+    setBuildDataInDatabase(database, updatesConfiguration)
   }
 
   fun clearAllUpdatesFromDatabase(database: UpdatesDatabase) {
@@ -81,8 +83,18 @@ object BuildData {
   ): Boolean {
     val configBuildData = defaultBuildData + getBuildDataFromConfig(updatesConfiguration).toMap()
     val dbBuildData = defaultBuildData + databaseBuildData.toMap()
+    // Overrides can change routing and embedded launch behavior, never the signing policy.
+    if (updatesConfiguration.hasUpdatesOverride) {
+      return configBuildData - overridableKeys == dbBuildData - overridableKeys
+    }
     return configBuildData == dbBuildData
   }
+
+  private val overridableKeys = setOf(
+    UpdatesConfiguration.UPDATES_CONFIGURATION_UPDATE_URL_KEY,
+    UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY,
+    UpdatesConfiguration.UPDATES_CONFIGURATION_HAS_EMBEDDED_UPDATE_KEY
+  )
 
   fun setBuildDataInDatabase(
     database: UpdatesDatabase,
@@ -107,12 +119,12 @@ object BuildData {
 
   private fun getBuildDataFromConfig(updatesConfiguration: UpdatesConfiguration): JSONObject {
     val requestHeadersJSON = JSONObject().apply {
-      for ((key, value) in updatesConfiguration.requestHeaders) put(key, value)
+      for ((key, value) in updatesConfiguration.originalEmbeddedRequestHeaders) put(key, value)
     }
     val buildData = JSONObject().apply {
-      put(UpdatesConfiguration.UPDATES_CONFIGURATION_UPDATE_URL_KEY, updatesConfiguration.updateUrl.toString())
+      put(UpdatesConfiguration.UPDATES_CONFIGURATION_UPDATE_URL_KEY, updatesConfiguration.originalEmbeddedUpdateUrl.toString())
       put(UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY, requestHeadersJSON)
-      put(UpdatesConfiguration.UPDATES_CONFIGURATION_HAS_EMBEDDED_UPDATE_KEY, updatesConfiguration.hasEmbeddedUpdate)
+      put(UpdatesConfiguration.UPDATES_CONFIGURATION_HAS_EMBEDDED_UPDATE_KEY, updatesConfiguration.originalHasEmbeddedUpdate)
       // Without a certificate there is no code signing and the other code signing values have no
       // effect, so none of them are stored.
       updatesConfiguration.codeSigningCertificate?.let { codeSigningCertificate ->

@@ -36,6 +36,23 @@ public final class CodeSigningConfiguration: NSObject {
   private var allowUnsignedManifests: Bool
   private let acceptSignatureHeader: String
 
+  /**
+   Everything in this configuration that decides whether an update is accepted, under the keys the
+   values are configured with. `UpdatesBuildData` stores it to tell when a build no longer has the
+   configuration that the stored updates were verified with.
+   */
+  internal var buildData: [String: Any] {
+    return [
+      UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey: embeddedCertificateString,
+      UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: [
+        CodeSigningMetadataFields.KeyIdFieldKey: keyIdFromMetadata,
+        CodeSigningMetadataFields.AlgorithmFieldKey: algorithmFromMetadata.rawValue
+      ],
+      UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey: includeManifestResponseCertificateChain,
+      UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey: allowUnsignedManifests
+    ]
+  }
+
   internal required init(
     embeddedCertificateString: String,
     metadata: [String: String],
@@ -63,23 +80,6 @@ public final class CodeSigningConfiguration: NSObject {
 
   internal func createAcceptSignatureHeader() -> String {
     return acceptSignatureHeader
-  }
-
-  /**
-   Everything in this configuration that decides whether an update is accepted, under the keys the
-   values are configured with. `UpdatesBuildData` stores it to tell when a build no longer has the
-   configuration that the stored updates were verified with.
-   */
-  internal var buildData: [String: Any] {
-    return [
-      UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey: embeddedCertificateString,
-      UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: [
-        CodeSigningMetadataFields.KeyIdFieldKey: keyIdFromMetadata,
-        CodeSigningMetadataFields.AlgorithmFieldKey: algorithmFromMetadata.rawValue
-      ],
-      UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey: includeManifestResponseCertificateChain,
-      UpdatesConfig.EXUpdatesConfigCodeSigningAllowUnsignedManifestsKey: allowUnsignedManifests
-    ]
   }
 
   internal func validateSignature(

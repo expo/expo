@@ -219,9 +219,7 @@ class StartupProcedure(
   override suspend fun run(procedureContext: ProcedureContext) {
     this.procedureContext = procedureContext
     procedureContext.processStateEvent(UpdatesStateEvent.StartStartup())
-    if (!updatesConfiguration.hasUpdatesOverride) {
-      BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database, updatesDirectory, logger)
-    }
+    BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database, updatesDirectory, logger)
     initializeErrorRecovery()
     loaderTask.start()
   }

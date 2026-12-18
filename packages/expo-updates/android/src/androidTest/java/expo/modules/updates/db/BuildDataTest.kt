@@ -143,7 +143,7 @@ class BuildDataTest {
   }
 
   @Test
-  fun ensureBuildDataIsConsistent_buildDataIsInconsistent_configOverride() {
+  fun ensureBuildDataIsConsistent_ignoresRoutingOverride() {
     spyBuildData.setBuildDataInDatabase(db, updatesConfigTestChannel)
 
     val configOverride = UpdatesConfigurationOverride(
@@ -162,22 +162,21 @@ class BuildDataTest {
     val buildDataJSONTestChannel = spyBuildData.getBuildDataFromDatabase(db, scopeKey)!!
     val isConsistentDefaultAfter = spyBuildData.isBuildDataConsistent(updatesConfigTestChannel, buildDataJSONTestChannel)
     val isConsistentTestChannelAfter = spyBuildData.isBuildDataConsistent(configWithOverride, buildDataJSONTestChannel)
-    assertFalse(isConsistentDefaultAfter)
+    assertTrue(isConsistentDefaultAfter)
     assertTrue(isConsistentTestChannelAfter)
-    verify(exactly = 1) { spyBuildData.clearAllUpdatesFromDatabase(any()) }
-    verify(exactly = 1) { spyBuildData.clearManifestMetadataFromDatabase(any()) }
-    verify(exactly = 2) { spyBuildData.setBuildDataInDatabase(any(), any()) }
+    verify(exactly = 0) { spyBuildData.clearAllUpdatesFromDatabase(any()) }
+    verify(exactly = 0) { spyBuildData.clearManifestMetadataFromDatabase(any()) }
+    verify(exactly = 1) { spyBuildData.setBuildDataInDatabase(any(), any()) }
 
     val allUpdates = db.updateDao().loadAllUpdates()
-    assertEquals(0, allUpdates.size)
+    assertEquals(1, allUpdates.size)
   }
 
   @Test
-  fun ensureBuildDataIsConsistent_buildDataIsInconsistent_hasEmbeddedUpdate() {
+  fun ensureBuildDataIsConsistent_ignoresEmbeddedUpdateOverride() {
     spyBuildData.setBuildDataInDatabase(db, updatesConfigTestChannel)
 
-    // Even the updateUrl and requestHeaders not changing here,
-    // using configOverride would disable embedded update and having inconsistent build data.
+    // The override disables the embedded update without changing the build.
     val configOverride = UpdatesConfigurationOverride(
       Uri.parse("https://exp.host/@test/test"),
       mapOf("expo-channel-name" to "test")
@@ -194,13 +193,13 @@ class BuildDataTest {
     val buildDataJSONTestChannel = spyBuildData.getBuildDataFromDatabase(db, scopeKey)!!
     val isConsistentDefaultAfter = spyBuildData.isBuildDataConsistent(updatesConfigTestChannel, buildDataJSONTestChannel)
     val isConsistentTestChannelAfter = spyBuildData.isBuildDataConsistent(configWithOverride, buildDataJSONTestChannel)
-    assertFalse(isConsistentDefaultAfter)
+    assertTrue(isConsistentDefaultAfter)
     assertTrue(isConsistentTestChannelAfter)
-    verify(exactly = 1) { spyBuildData.clearAllUpdatesFromDatabase(any()) }
-    verify(exactly = 1) { spyBuildData.clearManifestMetadataFromDatabase(any()) }
-    verify(exactly = 2) { spyBuildData.setBuildDataInDatabase(any(), any()) }
+    verify(exactly = 0) { spyBuildData.clearAllUpdatesFromDatabase(any()) }
+    verify(exactly = 0) { spyBuildData.clearManifestMetadataFromDatabase(any()) }
+    verify(exactly = 1) { spyBuildData.setBuildDataInDatabase(any(), any()) }
 
     val allUpdates = db.updateDao().loadAllUpdates()
-    assertEquals(0, allUpdates.size)
+    assertEquals(1, allUpdates.size)
   }
 }

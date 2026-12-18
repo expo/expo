@@ -48,6 +48,7 @@ class BuildDataTest {
   private val logger = UpdatesLogger(context.filesDir)
   private lateinit var database: UpdatesDatabase
   private lateinit var updatesDirectory: File
+  private var nextCommitTime = 0L
 
   @Before
   fun setup() {
@@ -135,6 +136,22 @@ class BuildDataTest {
       put(UpdatesConfiguration.UPDATES_CONFIGURATION_HAS_EMBEDDED_UPDATE_KEY, false)
     }
     Assert.assertTrue(BuildData.isBuildDataConsistent(sourceBuildData, targetBuildData))
+  }
+
+  @Test
+  fun `signed build clears updates with no build data only once`() {
+    val config = createCodeSigningConfiguration()
+    Assert.assertTrue(launchClearsStoredUpdates(config))
+    Assert.assertFalse(launchClearsStoredUpdates(config))
+  }
+
+  @Test
+  fun `saved override does not replace embedded build data`() {
+    val config = createCodeSigningConfiguration()
+    BuildData.setBuildDataInDatabase(database, config)
+    val override = config.copy(hasUpdatesOverride = true, requestHeaders = mapOf("expo-channel-name" to "preview"))
+    Assert.assertFalse(launchClearsStoredUpdates(override))
+    Assert.assertFalse(launchClearsStoredUpdates(config))
   }
 
   @Test
@@ -334,7 +351,7 @@ class BuildDataTest {
    * Stores an update, runs the check that runs on launch, and returns whether the update is gone.
    */
   private fun launchClearsStoredUpdates(configuration: UpdatesConfiguration): Boolean {
-    val update = UpdateEntity(UUID.randomUUID(), Date(), "1.0.0", configuration.scopeKey, JSONObject(), null, null)
+    val update = UpdateEntity(UUID.randomUUID(), Date(nextCommitTime++), "1.0.0", configuration.scopeKey, JSONObject(), null, null)
     database.updateDao().insertUpdate(update)
 
     BuildData.ensureBuildDataIsConsistent(configuration, database, updatesDirectory, logger)
