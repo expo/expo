@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Recover when composing source maps whose later map has segments pointing at a source index outside its `sources`. ([#52466](https://github.com/expo/expo/pull/52466) by [@juliusmarminge](https://github.com/juliusmarminge))
+- Handle `export { loader }`, `export { getData as loader }`, and `export { loader } from './file'` in Expo Router routes. Keep the exported helpers that a loader uses in loader bundles. ([#55275](https://github.com/expo/expo/pull/55275) by [@hassankhan](https://github.com/hassankhan))
+- Updated dependencies.
+  - @expo/config@59.0.3
+
 ## 59.0.3
 
 ### Patch Changes

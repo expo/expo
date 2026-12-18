@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [Android] Create the image loader on first use and share React Native's OkHttp client, instead of building a new client when the module starts. ([#55753](https://github.com/expo/expo/pull/55753) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix a list below an `RNHostView` not scrolling in a Material bottom sheet, such as a `react-native-screens` form sheet. ([#55719](https://github.com/expo/expo/pull/55719) by [@nishan-agent](https://github.com/nishan-agent))
+
 ## 59.0.3
 
 ### Patch Changes

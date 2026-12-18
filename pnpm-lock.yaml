@@ -1895,7 +1895,7 @@ importers:
         version: link:../../packages/expo-ui
       '@react-native-async-storage/async-storage':
         specifier: ^2.2.0
-        version: 2.2.0(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))
+        version: 2.2.1(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))
       '@react-native-vector-icons/material-design-icons':
         specifier: ^13.1.2
         version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -4035,7 +4035,7 @@ importers:
   packages/expo-app-intents:
     dependencies:
       '@expo/ui':
-        specifier: workspace:^59.0.3
+        specifier: workspace:^59.0.4
         version: link:../expo-ui
       commander:
         specifier: ^12.1.0
@@ -10122,11 +10122,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  '@react-native-async-storage/async-storage@2.2.0':
-    resolution: {integrity: sha512-gvRvjR5JAaUZF8tv2Kcq/Gbt3JHwbKFYfmb445rhOj6NUMx3qPLixmDx5pZAyb9at1bYvJ4/eTUipU5aki45xw==}
-    peerDependencies:
-      react-native: 0.89.1
 
   '@react-native-async-storage/async-storage@2.2.1':
     resolution: {integrity: sha512-jbtOeR82ALggxdU1YdVeXrNXPdrWL3MdP+SpqS2as38FanEuFo82TuHkqcb7GGx8ni+ATyMSNB+92bWmN/TAkQ==}
@@ -19556,15 +19551,15 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.0
 
-  '@react-native-async-storage/async-storage@2.2.0(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))':
-    dependencies:
-      merge-options: 3.0.4
-      react-native: 0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-
   '@react-native-async-storage/async-storage@2.2.1(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))':
     dependencies:
       merge-options: 3.0.4
       react-native: 0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
+
+  '@react-native-async-storage/async-storage@2.2.1(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))':
+    dependencies:
+      merge-options: 3.0.4
+      react-native: 0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
   '@react-native-community/datetimepicker@9.3.1(expo@packages+expo)(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:

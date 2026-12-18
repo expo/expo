@@ -29,16 +29,16 @@
   "dependencies": {},
   "devDependencies": {
 <% if (usesExpoUI) { -%>
-    "@expo/ui": "~59.0.3",
+    "@expo/ui": "~59.0.4",
 <% } -%>
     "@babel/core": "^7.26.0",
     "@react-native/jest-preset": "0.89.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
-    "babel-preset-expo": "~59.0.3",
+    "babel-preset-expo": "~59.0.4",
     "eslint": "~9.39.4",
     "eslint-config-universe": "^16.2.0",
-    "expo": "^59.0.3",
+    "expo": "^59.0.4",
     "jest": "^30.0.0",
     "jest-expo": "~59.0.2",
     "prettier": "^3.0.0",

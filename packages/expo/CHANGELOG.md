@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Updated `@react-native-async-storage/async-storage` to 2.2.1 in bundled native modules. ([#55716](https://github.com/expo/expo/pull/55716) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Guard `window` access in `useDOMImperativeHandle` during server-side rendering. ([#55630](https://github.com/expo/expo/pull/55630) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] The Expo SwiftPM plugin now reports the `expo-image.enable-libdav1d` Podfile property and the `EXPO_IMAGE_ENABLE_LIBDAV1D` environment variable as CocoaPods-only settings. The plugin no longer reads the `expo-image.disable-libdav1d` Podfile property or the `EXPO_IMAGE_DISABLE_LIBDAV1D` environment variable, because `expo-image` no longer links `libdav1d` under Swift Package Manager. ([#54985](https://github.com/expo/expo/pull/54985) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53871](https://github.com/expo/expo/pull/53871), [#55558](https://github.com/expo/expo/pull/55558), [#55718](https://github.com/expo/expo/pull/55718), [#55689](https://github.com/expo/expo/pull/55689), [#55698](https://github.com/expo/expo/pull/55698), [#55686](https://github.com/expo/expo/pull/55686), [#55683](https://github.com/expo/expo/pull/55683), [#54281](https://github.com/expo/expo/pull/54281), [#55740](https://github.com/expo/expo/pull/55740), [#55739](https://github.com/expo/expo/pull/55739), [#55709](https://github.com/expo/expo/pull/55709), [#55441](https://github.com/expo/expo/pull/55441), [#55653](https://github.com/expo/expo/pull/55653), [#55656](https://github.com/expo/expo/pull/55656), [#55708](https://github.com/expo/expo/pull/55708), [#52466](https://github.com/expo/expo/pull/52466), [#55275](https://github.com/expo/expo/pull/55275), [#55714](https://github.com/expo/expo/pull/55714))
+  - expo-modules-core@59.0.4
+  - babel-preset-expo@59.0.4
+  - @expo/cli@59.0.4
+  - @expo/config-plugins@59.0.3
+  - expo-constants@59.0.1
+  - expo-modules-autolinking@59.0.4
+  - expo-file-system@59.0.3
+  - @expo/metro-config@59.0.4
+  - @expo/config@59.0.3
+  - expo-asset@59.0.2
+  - @expo/local-build-cache-provider@59.0.3
+
 ## 59.0.3
 
 ### Patch Changes

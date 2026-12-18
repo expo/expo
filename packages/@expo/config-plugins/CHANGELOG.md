@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Throw `UnsupportedXcodeProjectFormatError` with conversion steps when an iOS project uses the Xcode 27.2 `project.xcproj` format, instead of reporting a missing `project.pbxproj`. ([#55739](https://github.com/expo/expo/pull/55739) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/plist@0.11.1
+
 ## 59.0.2
 
 ### Patch Changes
