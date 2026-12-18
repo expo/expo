@@ -2,6 +2,8 @@
 
 Both paths expose a synchronous object through `requireNativeModule`. Register each factory on the JS thread after Expo installs the runtime. Existing platform modules win name conflicts. A second registration for the same C++ or Rust name returns false. Each runtime creates its own object on first access.
 
+Moving an existing package? See [Migrating Nitro modules and VisionCamera](../nitro-migration/README.md).
+
 ## C++
 
 Include `expo-modules-core/common/cpp/include` in the native target's header search path. This path needs only JSI and C++20.
