@@ -473,6 +473,19 @@ exports[`server-output express requests exported files has expected routes manif
           "/_expo/static/js/web/entry-[hash].js",
         ],
       },
+      "file": "./loaders/revalidate.tsx",
+      "loader": "_expo/loaders/loaders/revalidate.js",
+      "namedRegex": "^/loaders/revalidate(?:/)?$",
+      "page": "/loaders/revalidate",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
       "file": "./loaders/json-helper.tsx",
       "loader": "_expo/loaders/loaders/json-helper.js",
       "namedRegex": "^/loaders/json\\-helper(?:/)?$",
@@ -1353,6 +1366,19 @@ exports[`server-output workerd requests exported files has expected routes manif
       "file": "./loaders/no-loader.tsx",
       "namedRegex": "^/loaders/no\\-loader(?:/)?$",
       "page": "/loaders/no-loader",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
+      "file": "./loaders/revalidate.tsx",
+      "loader": "_expo/loaders/loaders/revalidate.js",
+      "namedRegex": "^/loaders/revalidate(?:/)?$",
+      "page": "/loaders/revalidate",
       "routeKeys": {},
     },
     {
