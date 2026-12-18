@@ -109,6 +109,22 @@ function execute(result: Result, globalRequire = true) {
   const second = module.exports.read();
   return { before, first, second, loads };
 }
+it('keeps lazy interop caches distinct from helpers and shadowed aliases', async () => {
+  const { babel } = await pair(`
+    import interopDefault from 'a';
+    import item from 'a';
+    import * as interopNamespace from 'b';
+    import * as ns from 'b';
+    export function read(interopDefault, interopNamespace) {
+      return [item.value, ns.value];
+    }
+  `);
+  const { before, first, second } = execute(babel);
+  expect(before).toEqual([]);
+  expect(first).toEqual([7, 7]);
+  expect(second).toEqual([9, 9]);
+});
+
 it('avoids captures of real runtime helpers and dependency maps after ESM inlining', async () => {
   for (const name of ['require', 'r', 'd', 'i', 'a'])
     for (const liveBindings of [true, false])
