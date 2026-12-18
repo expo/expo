@@ -243,21 +243,18 @@ class MLDSA87CodeSigningTest {
 
   @Test
   fun testValidateSignature_ThrowsWhenAlgorithmIsRSAAndCertificateIsMLDSA87() {
-    // null means that alg is not set, which defaults to RSA
-    for (algorithmName in listOf("rsa-v1_5-sha256", null)) {
-      val configuration = createConfiguration(TestCertificateType.MLDSA87_VALID, algorithmName)
-      val exception = assertFailsWith<CertificateException> {
-        validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature)
-      }
-      assertEquals(
-        "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"rsa-v1_5-sha256\" (the default when alg is not set). " +
-          "The certificate was probably replaced without updating alg. " +
-          "Set alg to \"ml-dsa-87\", or embed an RSA certificate, then rebuild the app.",
-        exception.message
-      )
-      // The error of the RSA validation that failed first
-      assertNotNull(exception.cause)
+    val configuration = createConfiguration(TestCertificateType.MLDSA87_VALID, "rsa-v1_5-sha256")
+    val exception = assertFailsWith<CertificateException> {
+      validate(configuration, CertificateFixtures.testExpoUpdatesManifestBodyMLDSA87Signature)
     }
+    assertEquals(
+      "The code signing certificate contains an ML-DSA-87 public key, but the code signing metadata sets alg to \"rsa-v1_5-sha256\" (the default when alg is not set). " +
+        "The certificate was probably replaced without updating alg. " +
+        "Set alg to \"ml-dsa-87\", or embed an RSA certificate, then rebuild the app.",
+      exception.message
+    )
+    // The error of the RSA validation that failed first
+    assertNotNull(exception.cause)
   }
 
   @Test

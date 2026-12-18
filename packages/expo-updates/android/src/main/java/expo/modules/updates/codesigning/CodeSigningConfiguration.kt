@@ -7,6 +7,7 @@ import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updatesinterface.UpdatesLogMessage
 import java.security.Signature
 import java.security.cert.CertificateException
+import java.security.interfaces.RSAPublicKey
 
 enum class ValidationResult {
   VALID,
@@ -48,6 +49,20 @@ class CodeSigningConfiguration internal constructor(
   )
 
   init {
+    // Older RSA builds can omit alg. Check the public key before advertising the RSA default,
+    // including on Android versions that cannot parse an ML-DSA certificate.
+    if (codeSigningMetadata?.get(CODE_SIGNING_METADATA_ALGORITHM_KEY) == null) {
+      val isRSA = try {
+        CertificateChain.parseCertificate(embeddedCertificateString).publicKey is RSAPublicKey
+      } catch (_: CertificateException) {
+        false
+      }
+      require(isRSA) {
+        "Code signing metadata omits alg, but the embedded certificate could not be read as RSA. " +
+          "For ML-DSA-87, set updates.codeSigningMetadata.alg to ml-dsa-87. Otherwise embed a valid RSA certificate. Rebuild the app."
+      }
+    }
+
     // Like an unknown algorithm, each of these makes the configuration invalid: no update is
     // requested or applied. Other algorithms skip all of them, so they never look for Bouncy Castle.
     if (algorithmFromMetadata == CodeSigningAlgorithm.ML_DSA_87) {
