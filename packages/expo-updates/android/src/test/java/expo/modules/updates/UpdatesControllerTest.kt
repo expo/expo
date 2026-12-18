@@ -73,6 +73,15 @@ class UpdatesControllerTest {
   }
 
   @Test
+  fun `rejects signing metadata without a usable certificate`() {
+    val values = createCodeSigningValues(TestCertificateType.MLDSA87_VALID, "ml-dsa-87")
+    val key = UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE
+    for (invalid in listOf(values - key, values + (key to "  "))) {
+      assertFalse(UpdatesController.hasValidCodeSigningConfiguration(createConfiguration(invalid), logger))
+    }
+  }
+
+  @Test
   fun `hasValidCodeSigningConfiguration is true for valid code signing`() {
     val codeSigningValues = listOf(
       createCodeSigningValues(TestCertificateType.VALID, "rsa-v1_5-sha256"),
