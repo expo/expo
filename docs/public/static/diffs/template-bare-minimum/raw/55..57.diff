@@ -175,15 +175,15 @@ index 03484edf156..1a7b1969798 100644
  prepare_react_native_project!
  
 diff --git a/templates/expo-template-bare-minimum/package.json b/templates/expo-template-bare-minimum/package.json
-index 41904fbc36b..2241c50c742 100644
+index efee2954324..82deeba4dae 100644
 --- a/templates/expo-template-bare-minimum/package.json
 +++ b/templates/expo-template-bare-minimum/package.json
 @@ -2,7 +2,7 @@
    "name": "expo-template-bare-minimum",
    "description": "This bare project template includes a minimal setup for using unimodules with React Native.",
    "license": "0BSD",
--  "version": "55.0.43",
-+  "version": "57.0.32",
+-  "version": "55.0.44",
++  "version": "57.0.36",
    "main": "index.js",
    "scripts": {
      "start": "expo start --dev-client",
@@ -191,11 +191,11 @@ index 41904fbc36b..2241c50c742 100644
      "web": "expo start --web"
    },
    "dependencies": {
--    "expo": "~55.0.31",
+-    "expo": "~55.0.32",
 -    "expo-status-bar": "~55.0.6",
 -    "react": "19.2.0",
 -    "react-native": "0.83.10"
-+    "expo": "~57.0.30",
++    "expo": "~57.0.34",
 +    "expo-status-bar": "~57.0.1",
 +    "react": "19.2.3",
 +    "react-native": "0.86.3"
