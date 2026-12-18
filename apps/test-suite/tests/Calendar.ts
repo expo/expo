@@ -1187,8 +1187,8 @@ export async function test(t: JasmineInterface) {
             alarms: [{ relativeOffset: -60, method: AlarmMethod.ALARM }],
             startDate: new Date(2023, 2, 3),
             endDate: new Date(2023, 2, 4),
-            timeZone: 'GMT+1',
-            endTimeZone: 'GMT+1',
+            timeZone: 'Europe/Warsaw',
+            endTimeZone: 'Europe/Warsaw',
             accessLevel: EventAccessLevel.PUBLIC,
             guestsCanModify: true,
             guestsCanInviteOthers: true,
@@ -1362,13 +1362,13 @@ export async function test(t: JasmineInterface) {
           const event = await createTestEvent(calendar);
           t.expect(event.timeZone).toBe(defaultEventData.timeZone);
           await event.update({
-            timeZone: 'GMT-5',
+            timeZone: 'America/New_York',
           });
-          t.expect(event.timeZone).toBe('GMT-5');
+          t.expect(event.timeZone).toBe('America/New_York');
           await event.update({
-            timeZone: 'GMT+1',
+            timeZone: 'Europe/Warsaw',
           });
-          t.expect(event.timeZone).toBe('GMT+1');
+          t.expect(event.timeZone).toBe('Europe/Warsaw');
         });
 
         t.it('clears multiple fields when set to null', async () => {

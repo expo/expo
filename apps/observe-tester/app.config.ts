@@ -47,6 +47,9 @@ const config = ({ config }: ConfigContext): ExpoConfig => ({
           process.env.OBSERVE_ENV === 'staging'
             ? 'https://staging-o.expo.dev/'
             : 'https://o.expo.dev/',
+        // With endpointUrl set, uploads are not compressed by default.
+        // Apps that use the Expo Observe endpoint send gzip.
+        compression: 'gzip',
       },
     },
   },

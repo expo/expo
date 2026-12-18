@@ -3,6 +3,11 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import {
+  DeviceABI,
+  getAttachedDevicesAsync,
+  getDeviceABIsAsync,
+} from '../../../start/platforms/android/adb';
 import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
@@ -11,6 +16,12 @@ import { event } from '../../events';
 import { expoCompileAndroid } from '../index';
 
 jest.mock('../../../log');
+jest.mock('../../../start/detectDevClient');
+jest.mock('../../../start/platforms/android/adb', () => ({
+  DeviceABI: jest.requireActual('../../../start/platforms/android/adb').DeviceABI,
+  getAttachedDevicesAsync: jest.fn(),
+  getDeviceABIsAsync: jest.fn(),
+}));
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -89,12 +100,17 @@ it('builds the app for every architecture', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'development',
+        EXPO_COMPILE_VARIANT: 'debug',
+        EXPO_COMPILE_MODE_CHECK_PATH: expect.stringMatching(/mode-check\.txt$/),
       }),
     }
   );
@@ -110,12 +126,46 @@ it('builds the app for every architecture', async () => {
   });
 });
 
+it('builds only the ABIs passed to --arch', async () => {
+  await expect(
+    expoCompileAndroid(['--dev', '--arch', 'x86_64,arm64-v8a'])
+  ).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['-PreactNativeArchitectures=x86_64,arm64-v8a']),
+    expect.anything()
+  );
+});
+
+it('refuses an unknown --arch before building', async () => {
+  await expect(expoCompileAndroid(['--dev', '--arch', 'mips'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Invalid option: --arch mips. Pass a comma-separated list of: armeabi-v7a, arm64-v8a, x86, x86_64',
+    })
+  );
+  expect(spawnAsync).not.toHaveBeenCalled();
+});
+
 it(`turns off Gradle's build cache with --no-build-cache`, async () => {
   await expoCompileAndroid(['--dev', '--no-build-cache']);
 
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
     expect.arrayContaining(['--no-build-cache']),
+    expect.anything()
+  );
+});
+
+it('passes --port to the build', async () => {
+  await expect(expoCompileAndroid(['--dev', '--port', '8090'])).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['-PreactNativeDevServerPort=8090']),
     expect.anything()
   );
 });
@@ -191,12 +241,16 @@ it('builds a production apk', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'production',
+        EXPO_COMPILE_VARIANT: 'release',
       }),
     }
   );
@@ -221,12 +275,16 @@ it('builds a production aab by default', async () => {
       '--build-cache',
       '-I',
       expect.stringMatching(/build-failure\.init\.gradle$/),
+      '-I',
+      expect.stringMatching(/mode-check\.init\.gradle$/),
     ],
     {
       cwd: '/app/android',
       stdio: 'inherit',
       env: expect.objectContaining({
         EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+        EXPO_COMPILE_MODE: 'production',
+        EXPO_COMPILE_VARIANT: 'release',
       }),
     }
   );
@@ -242,17 +300,73 @@ it('builds a production aab by default', async () => {
   });
 });
 
-it('refuses unsupported flags before finding the project', async () => {
-  vol.reset();
+describe('--device', () => {
+  const device = {
+    pid: 'emulator-5554',
+    name: 'Pixel_9',
+    type: 'emulator',
+    isBooted: true,
+    isAuthorized: true,
+  } as const;
 
-  await expect(expoCompileAndroid(['--device', 'emulator-5554'])).rejects.toThrow(/EXIT_CALLED/);
+  it('builds only the ABI of the device', async () => {
+    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
+    jest.mocked(getDeviceABIsAsync).mockResolvedValue([DeviceABI.arm64v8a, DeviceABI.x8664]);
 
-  expect(Log.exit).toHaveBeenCalledWith(
-    expect.objectContaining({
-      message: 'Device builds are not supported yet. Omit --device to build for all architectures.',
-    })
-  );
-  expect(loadEnvFiles).not.toHaveBeenCalled();
+    await expect(expoCompileAndroid(['--device', 'Pixel_9'])).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      '/app/android/gradlew',
+      expect.arrayContaining(['-PreactNativeArchitectures=arm64-v8a']),
+      expect.anything()
+    );
+  });
+
+  it('refuses --device in production', async () => {
+    vol.reset();
+
+    await expect(expoCompileAndroid(['--prod', '--device', 'Pixel_9'])).rejects.toThrow(
+      /EXIT_CALLED/
+    );
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'The --device option only applies to development builds. Build with --dev, or omit --device.',
+      })
+    );
+    expect(loadEnvFiles).not.toHaveBeenCalled();
+  });
+
+  it('refuses a device that is not running', async () => {
+    jest.mocked(getAttachedDevicesAsync).mockResolvedValue([device]);
+
+    await expect(expoCompileAndroid(['--device', 'Pixel_7'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'No connected Android device or emulator matched "Pixel_7" by serial or name.\nAvailable devices:\n  Pixel_9 (emulator-5554, emulator)\nPass a device serial from `adb devices` or a name from the list above to --device.',
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
+  it(`refuses a device adb doesn't report as ready`, async () => {
+    jest
+      .mocked(getAttachedDevicesAsync)
+      .mockResolvedValue([{ ...device, state: 'offline', isAuthorized: false, isBooted: false }]);
+
+    await expect(expoCompileAndroid(['--device', 'Pixel_9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          "Pixel_9 (emulator-5554) isn't ready, adb reports it as offline.\nWait until ADB reports the emulator as ready, then try again.",
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
 });
 
 it('reports a failed build', async () => {
@@ -288,6 +402,25 @@ it('reports why the build failed', async () => {
       message: `Failed to build Android project. "gradlew" exited with error code 1.\n${failure}`,
     })
   );
+});
+
+it('reports why the mode check refused the build', async () => {
+  const refusal =
+    "The release variant is in React Native's debuggableVariants, so it would be built without its JS bundle. Remove release from debuggableVariants in android/app/build.gradle, or build with --dev.";
+  vol.fromJSON(
+    {
+      'build-failure.txt': `A problem occurred configuring project ':app'.\n${refusal}\n`,
+      'mode-check.txt': refusal,
+    },
+    '/tmp'
+  );
+  jest.mocked(spawnAsync).mockRejectedValueOnce(Object.assign(new Error(), { status: 1 }));
+
+  await expect(expoCompileAndroid(['--prod', '--output-type', 'apk'])).rejects.toThrow(
+    /EXIT_CALLED/
+  );
+
+  expect(Log.exit).toHaveBeenCalledWith(expect.objectContaining({ message: refusal }));
 });
 
 it(`reports when Java isn't set up`, async () => {

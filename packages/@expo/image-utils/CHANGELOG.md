@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+
+### Patch Changes
+
+- Fix detection of the `sharp` instance installed with `sharp-cli`, so image generation uses `sharp` instead of always falling back to Jimp. ([#52693](https://github.com/expo/expo/pull/52693) by [@velascoamo-guillermo](https://github.com/velascoamo-guillermo))
+
 ## 0.13.0
 
 ### Minor Changes

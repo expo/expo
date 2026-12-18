@@ -15,6 +15,7 @@ private class ChainRoot: SharedObject {
   override class var _jsName: String { "ChainRoot" }
   override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainRoot.self }
   override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
 
   @JavaScriptActor
   override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -95,11 +96,61 @@ private final class ChainUnregistered: ChainRoot {
   override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 }
 
+/// A class with the macro, without the `.availableInWorklets` option.
+private class ChainUnavailableRoot: SharedObject {
+  override class var _jsName: String { "ChainUnavailableRoot" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainUnavailableRoot.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("unavailableMethod") { _, _, result, _ in result.emplace(number: 4) }
+    prototype.setProperty("unavailableMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
+/// A class with the macro and the `.availableInWorklets` option whose superclass doesn't have the option.
+private final class ChainAvailableLeaf: ChainUnavailableRoot {
+  override class var _jsName: String { "ChainAvailableLeaf" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainAvailableLeaf.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("availableMethod") { _, _, result, _ in result.emplace(number: 5) }
+    prototype.setProperty("availableMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
+/// A class with the macro, without the `.availableInWorklets` option, that a module also defines with `Class`.
+private final class ChainUnavailableWithDefinition: SharedObject {
+  override class var _jsName: String { "ChainUnavailableWithDefinition" }
+  override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainUnavailableWithDefinition.self }
+  override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+
+  @JavaScriptActor
+  override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
+    let method = runtime.createFunction("macroMethod") { _, _, result, _ in result.emplace(number: 7) }
+    prototype.setProperty("macroMethod", value: method.asValue())
+  }
+
+  @JavaScriptActor
+  override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+}
+
 /// A `SharedRef` class with the macro.
 private class ChainRefRoot: SharedRef<String> {
   override class var _jsName: String { "ChainRefRoot" }
   override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainRefRoot.self }
   override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
 }
 
 /// A subclass of `ChainRefRoot` with the macro.
@@ -114,6 +165,14 @@ private final class ChainFlat: SharedObject {}
 
 @ExpoModule(classes: [ChainLeaf.self, ChainSibling.self, ChainRefLeaf.self])
 private final class ClassChainModule: Module {}
+
+private final class ClassDefinitionChainModule: Module {
+  func definition() -> ModuleDefinition {
+    Class(ChainUnavailableWithDefinition.self) {
+      Property("definitionProperty") { (_: ChainUnavailableWithDefinition) in 6 }
+    }
+  }
+}
 
 // MARK: - Tests
 
@@ -305,6 +364,36 @@ private struct SharedObjectClassChainTests {
     #expect(try attachedRuntime.eval(
       "expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId)).unregisteredMethod()"
     ).asInt() == 3)
+  }
+
+  @Test
+  func `an attached runtime doesn't get the members of a superclass without the availableInWorklets option`() throws {
+    let object = ChainAvailableLeaf()
+    try runtime.global().setProperty("object", value: try ChainAvailableLeaf.encode(object, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("object = expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId))")
+
+    #expect(try runtime.eval("object.unavailableMethod() + object.availableMethod()").asInt() == 9)
+    #expect(try attachedRuntime.eval("object.availableMethod()").asInt() == 5)
+    #expect(try attachedRuntime.eval("typeof object.unavailableMethod").asString() == "undefined")
+    #expect(try attachedRuntime.eval(
+      "Object.getPrototypeOf(Object.getPrototypeOf(object)) === expo.SharedObject.prototype"
+    ).asBool())
+  }
+
+  @Test
+  func `an attached runtime gets only the DSL members of a class without the availableInWorklets option`() throws {
+    appContext.moduleRegistry.register(moduleType: ClassDefinitionChainModule.self, name: nil)
+    // The main runtime builds the class of the `Class` definition together with the module object.
+    _ = try runtime.eval("expo.modules.ClassDefinitionChainModule")
+    let object = ChainUnavailableWithDefinition()
+    try runtime.global().setProperty("object", value: try ChainUnavailableWithDefinition.encode(object, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("object = expo.SharedObject.__resolveInWorklet(\(object.sharedObjectId))")
+
+    #expect(try runtime.eval("object.definitionProperty + object.macroMethod()").asInt() == 13)
+    #expect(try attachedRuntime.eval("object.definitionProperty").asInt() == 6)
+    #expect(try attachedRuntime.eval("typeof object.macroMethod").asString() == "undefined")
   }
 
   @Test

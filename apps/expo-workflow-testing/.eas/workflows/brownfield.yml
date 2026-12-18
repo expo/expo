@@ -136,12 +136,12 @@ jobs:
       - uses: eas/restore_build_cache
         with:
           platform: ios
-      # The tester app sets ios.useCocoaPods for the CocoaPods job. Swift Package Manager is the
-      # default without it.
+      # The tester app sets ios.useCocoaPods: true for the CocoaPods job. Set it to false to enable
+      # Swift Package Manager for this job.
       - name: Use Swift Package Manager
         working_directory: ../brownfield-tester/expo-app
         run: |
-          node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync('app.json', 'utf8')); delete c.expo.ios.useCocoaPods; fs.writeFileSync('app.json', JSON.stringify(c, null, 2) + '\n');"
+          node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync('app.json', 'utf8')); c.expo.ios.useCocoaPods = false; fs.writeFileSync('app.json', JSON.stringify(c, null, 2) + '\n');"
       # SwiftPM prebuild needs the ExpoModulesJSI headers xcframework and the prebuilt Debug and
       # Release frameworks of the debug-only dev-menu modules. The repository does not check them in.
       - name: Prebuild the frameworks that SwiftPM needs

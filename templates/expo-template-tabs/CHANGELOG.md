@@ -1,5 +1,35 @@
 # expo-template-tabs
 
+## 59.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#55687](https://github.com/expo/expo/pull/55687), [#55733](https://github.com/expo/expo/pull/55733), [#55747](https://github.com/expo/expo/pull/55747), [#55754](https://github.com/expo/expo/pull/55754))
+  - expo@59.0.5
+  - expo-router@59.0.5
+
+## 59.0.4
+
+### Patch Changes
+
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709), [#55716](https://github.com/expo/expo/pull/55716), [#55630](https://github.com/expo/expo/pull/55630), [#51788](https://github.com/expo/expo/pull/51788), [#54985](https://github.com/expo/expo/pull/54985))
+  - expo-constants@59.0.1
+  - expo@59.0.4
+  - expo-linking@59.0.1
+  - expo-router@59.0.4
+  - expo-splash-screen@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55685](https://github.com/expo/expo/pull/55685), [#54210](https://github.com/expo/expo/pull/54210), [#54209](https://github.com/expo/expo/pull/54209), [#55651](https://github.com/expo/expo/pull/55651), [#55601](https://github.com/expo/expo/pull/55601), [#55647](https://github.com/expo/expo/pull/55647))
+  - expo@59.0.3
+  - expo-font@59.0.1
+  - expo-router@59.0.3
+  - expo-splash-screen@59.0.2
+
 ## 59.0.2
 
 ### Patch Changes

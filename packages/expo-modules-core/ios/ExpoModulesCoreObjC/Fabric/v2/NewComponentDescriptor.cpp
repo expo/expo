@@ -88,6 +88,11 @@ react::ShadowNodeTraits NewComponentDescriptor::getTraits() const {
   if (componentFlavor().keepsDirectChildren) {
     traits.set(react::ShadowNodeTraits::Trait::ChildrenFormStackingContext);
   }
+  if (componentFlavor().measureContent) {
+    // Yoga accepts a measure function only on a node without children.
+    traits.set(react::ShadowNodeTraits::Trait::LeafYogaNode);
+    traits.set(react::ShadowNodeTraits::Trait::MeasurableYogaNode);
+  }
   return traits;
 }
 

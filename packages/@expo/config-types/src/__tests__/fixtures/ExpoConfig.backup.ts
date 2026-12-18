@@ -400,7 +400,7 @@ export interface IOS {
    */
   requireFullScreen?: boolean;
   /**
-   * If true, `npx expo prebuild` sets up iOS dependencies with CocoaPods instead of Swift Package Manager. Swift Package Manager is the default. After you change this value, run `npx expo prebuild --clean` to regenerate the **ios** directory.
+   * If false, `npx expo prebuild` sets up iOS dependencies with Swift Package Manager instead of CocoaPods. CocoaPods is the default for existing projects; new projects created with `create-expo-app` set this to `false` by default. After you change this value, run `npx expo prebuild --clean` to regenerate the **ios** directory.
    */
   useCocoaPods?: boolean;
   /**

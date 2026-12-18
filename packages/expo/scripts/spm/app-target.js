@@ -237,18 +237,6 @@ function readPodfileProperties(propertiesPath) {
   }
 }
 
-const DISABLE_LIBDAV1D_PROPERTY = 'expo-image.disable-libdav1d';
-
-/**
- * Fills in `expo-image.disable-libdav1d` from `EXPO_IMAGE_DISABLE_LIBDAV1D` when the file has no
- * key, as ExpoImage.podspec does. Returns a new object.
- */
-function applyEnvironmentDefaults(properties, env) {
-  const value = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (properties[DISABLE_LIBDAV1D_PROPERTY] != null || !value) return { ...properties };
-  return { ...properties, [DISABLE_LIBDAV1D_PROPERTY]: String(value === '1' || value === 'true') };
-}
-
 function unusablePropertiesError(propertiesPath, reason, options) {
   return pluginError(
     {
@@ -267,7 +255,6 @@ function xcodeProjectsContaining(appRoot, text) {
 }
 
 module.exports = {
-  applyEnvironmentDefaults,
   readPodfileProperties,
   resolveAppTarget,
   xcodeProjectsContaining,

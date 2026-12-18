@@ -312,9 +312,7 @@ async function setupAppJsonAsync(
   sectionAndroid.package = appId;
   sectionIos.bundleIdentifier = appId;
 
-  if (!useSwiftPM) {
-    sectionIos.useCocoaPods = true;
-  }
+  sectionIos.useCocoaPods = !useSwiftPM;
 
   const plugins = exp.plugins ?? [];
   assert(isJSONArray(plugins));

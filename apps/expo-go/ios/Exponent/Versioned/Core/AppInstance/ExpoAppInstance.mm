@@ -54,4 +54,8 @@
   return [_manager createExpoGoAppContext];
 }
 
+- (void)observeWebViewMounting:(EXHostWrapper *)hostWrapper {
+  [_manager observeWebViewMounting:hostWrapper];
+}
+
 @end

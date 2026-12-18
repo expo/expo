@@ -1,8 +1,6 @@
-import { Link, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses, TooltipContent, TooltipRoot, TooltipTrigger } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import type { ComponentType, HTMLAttributes } from 'react';
-
-import * as Tooltip from '~/ui/components/Tooltip';
 
 type SidebarSingleEntryProps = {
   href: string;
@@ -28,8 +26,8 @@ export const SidebarSingleEntry = ({
   mainSection,
 }: SidebarSingleEntryProps) => {
   return (
-    <Tooltip.Root delayDuration={500} disableHoverableContent>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot delayDuration={500} disableHoverableContent>
+      <TooltipTrigger asChild>
         <Link
           unstyled
           href={href}
@@ -59,12 +57,12 @@ export const SidebarSingleEntry = ({
             <ArrowUpRightIcon aria-hidden="true" className="ml-auto icon-sm text-icon-secondary" />
           )}
         </Link>
-      </Tooltip.Trigger>
-      <Tooltip.Content
+      </TooltipTrigger>
+      <TooltipContent
         side="bottom"
-        className={mergeClasses('z-50 hidden', allowCompactDisplay && 'compact-height:flex')}>
+        className={mergeClasses('hidden', allowCompactDisplay && 'compact-height:block')}>
         <span className="text-xs text-secondary">{title}</span>
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </TooltipRoot>
   );
 };

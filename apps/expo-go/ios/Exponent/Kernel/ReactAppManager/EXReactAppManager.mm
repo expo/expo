@@ -204,7 +204,8 @@ NSString *const RCTInstanceDidLoadBundle = @"RCTInstanceDidLoadBundle";
         @"temporaryDirectory": storageScope.temporaryDirectory
     },
     @"userDefaults": storageScope.userDefaults,
-    @"keychainServicePrefix": storageScope.keychainServicePrefix
+    @"keychainServicePrefix": storageScope.keychainServicePrefix,
+    @"webViewDataStoreIdentifier": storageScope.webViewDataStoreIdentifier
   };
 }
 

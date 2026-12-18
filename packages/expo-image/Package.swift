@@ -15,11 +15,8 @@ let package = Package(
   dependencies: [
     .package(path: "../ExpoModulesCoreHeaders"),
     .package(url: "https://github.com/SDWebImage/SDWebImage.git", exact: "5.21.6"),
-    .package(url: "https://github.com/SDWebImage/SDWebImageAVIFCoder.git", exact: "0.12.0"),
     .package(url: "https://github.com/SDWebImage/SDWebImageSVGCoder.git", exact: "1.8.0"),
     .package(url: "https://github.com/SDWebImage/SDWebImageWebPCoder.git", exact: "0.15.0"),
-    .package(url: "https://github.com/SDWebImage/libavif-Xcode.git", exact: "1.0.0"),
-    .package(url: "https://github.com/SDWebImage/libdav1d-Xcode.git", exact: "1.2.0"),
     .package(url: "https://github.com/SDWebImage/libwebp-Xcode.git", exact: "1.6.0"),
   ],
   targets: [
@@ -28,10 +25,8 @@ let package = Package(
       dependencies: [
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
         .product(name: "SDWebImage", package: "SDWebImage"),
-        .product(name: "SDWebImageAVIFCoder", package: "SDWebImageAVIFCoder"),
         .product(name: "SDWebImageSVGCoder", package: "SDWebImageSVGCoder"),
         .product(name: "SDWebImageWebPCoder", package: "SDWebImageWebPCoder"),
-        .product(name: "libavif", package: "libavif-Xcode"),
         .product(name: "libwebp", package: "libwebp-Xcode"),
       ],
       path: "ios/ExpoImage"

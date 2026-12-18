@@ -1,5 +1,24 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [iOS] Fix the `@ExpoModule` classes of every package missing from the modules provider when the project is in a directory under `/tmp` or `/var` on macOS, such as the working directory of `eas build --local`. The app then failed on launch with `Cannot find native module`. ([#55737](https://github.com/expo/expo/pull/55737) by [@edvinerikson](https://github.com/edvinerikson))
+
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Keep the `.last_build_configuration` marker of precompiled modules when CocoaPods cleans a pod, so a Debug build after a Release build and a `pod install` that adds a pod no longer links the Release xcframework and crashes at launch. ([#55441](https://github.com/expo/expo/pull/55441) by [@tomekzaw](https://github.com/tomekzaw))
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Find the Expo Modules API 2.0 classes of inline modules with the same scanner as local modules. The `$local` package now also lists the inline `@SharedObject` and `@ExpoView` classes, and `@ExpoModule` classes keep their own names when the file has a different name. ([#55459](https://github.com/expo/expo/pull/55459) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

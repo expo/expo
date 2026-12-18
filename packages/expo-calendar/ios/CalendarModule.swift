@@ -4,8 +4,10 @@ import EventKit
 import EventKitUI
 
 public class CalendarModule: Module {
-  private var permittedEntities: EKEntityMask = .event
-  public static let sharedEventStore = EKEventStore()
+  /// The event store that the calendar modules share. It is created on first use.
+  public static var sharedEventStore: EKEventStore {
+    return SharedEventStore.shared.eventStore
+  }
   private var eventStore: EKEventStore {
     return CalendarModule.sharedEventStore
   }
@@ -17,10 +19,9 @@ public class CalendarModule: Module {
 
     OnCreate {
       self.appContext?.permissions?.register([
-        CalendarPermissionsRequester(eventStore: eventStore),
-        RemindersPermissionRequester(eventStore: eventStore)
+        CalendarPermissionsRequester(),
+        RemindersPermissionRequester()
       ])
-      initializePermittedEntities()
     }
 
     AsyncFunction("getCalendarsAsync") { (type: CalendarEntity?) -> [[String: Any?]] in
@@ -417,22 +418,6 @@ public class CalendarModule: Module {
     calendarEvent.availability = getAvailability(availability: event.availability)
   }
 
-  private func initializePermittedEntities() {
-    guard let permissionsManager = appContext?.permissions else {
-      return
-    }
-    var permittedEntities: EKEntityMask = []
-    if permissionsManager.hasGrantedPermission(usingRequesterClass: CalendarPermissionsRequester.self) {
-      permittedEntities.insert(.event)
-    }
-
-    if permissionsManager.hasGrantedPermission(usingRequesterClass: RemindersPermissionRequester.self) {
-      permittedEntities.insert(.reminder)
-    }
-
-    self.permittedEntities = permittedEntities
-  }
-
   private func checkCalendarPermissions() throws {
     try self.checkPermissions(entity: .event)
   }
@@ -460,23 +445,7 @@ public class CalendarModule: Module {
       throw MissingPermissionsException(message)
     }
 
-    resetEventStoreIfPermissionWasChanged(entity: entity)
-  }
-
-  func resetEventStoreIfPermissionWasChanged(entity: EKEntityType) {
-    // looks redundant but these are different types.
-    if entity == .event {
-      if permittedEntities.contains(.event) {
-        return
-      }
-    } else if entity == .reminder {
-      if permittedEntities.contains(.reminder) {
-        return
-      }
-    }
-
-    eventStore.reset()
-    permittedEntities.insert(entity == .event ? .event : .reminder)
+    SharedEventStore.shared.resetIfAccessChanged(for: entity)
   }
 
   private func getReminder(from details: Reminder) throws -> EKReminder {
