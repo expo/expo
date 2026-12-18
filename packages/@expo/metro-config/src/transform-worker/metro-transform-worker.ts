@@ -10,12 +10,12 @@
  */
 import { transformFromAstSync, parse, types as t, template } from '@babel/core';
 import type { ParseResult, PluginItem, NodePath } from '@babel/core';
-import generate, { type GeneratorOptions } from '@babel/generator';
+import generate from '@babel/generator';
 import type { BabelTransformer, BabelTransformerArgs } from '@expo/metro/metro-babel-transformer';
 import { stableHash } from '@expo/metro/metro-cache';
 import { getCacheKey as getMetroCacheKey } from '@expo/metro/metro-cache-key';
 import { functionMapBabelPlugin } from '@expo/metro/metro-source-map';
-import type { BasicSourceMap, FBSourceFunctionMap } from '@expo/metro/metro-source-map';
+import type { FBSourceFunctionMap } from '@expo/metro/metro-source-map';
 import * as metroTransformPlugins from '@expo/metro/metro-transform-plugins';
 import type {
   JsTransformerConfig,
@@ -94,8 +94,6 @@ interface JSFile extends BaseFile {
   readonly loaderReference?: string;
   readonly hasCjsExports?: boolean;
   readonly performConstantFolding?: boolean;
-  /** Maps `code` back to the original source, if it has already been transformed */
-  readonly inputSourceMap?: BasicSourceMap;
   readonly cacheVary?: readonly CacheVaryDim[];
 }
 
@@ -550,9 +548,7 @@ async function transformJS(
       retainLines: false,
       sourceFileName: file.filename,
       sourceMaps: true,
-      // `inputSourceMap` is omitted from `@types/babel__generator`'s `GeneratorOptions`
-      inputSourceMap: file.inputSourceMap,
-    } as GeneratorOptions,
+    },
     file.code
   );
   doneCodegen('codegen', { file: debugEvent.path(file.filename) });
@@ -795,19 +791,15 @@ async function completeNoxcturnalSourceTransform(
 ): Promise<TransformResponse> {
   const cacheVary = fullNoxcturnal.result.metadata.cacheVary as readonly CacheVaryDim[] | undefined;
   // Graph optimization still needs the Babel AST and import metadata from transformJS.
-  if (String(context.options.customTransformOptions?.optimize) === 'true') {
+  if (
+    file.type === 'js/module' &&
+    String(context.options.customTransformOptions?.optimize) === 'true'
+  ) {
     return transformJS(
       {
         ...file,
         code: fullNoxcturnal.result.code,
         ast: null,
-        inputSourceMap: {
-          version: 3,
-          sources: [file.filename],
-          sourcesContent: [file.code],
-          names: fullNoxcturnal.result.map.names,
-          mappings: fullNoxcturnal.result.map.mappings,
-        },
         hasCjsExports:
           typeof fullNoxcturnal.result.metadata.hasCjsExports === 'boolean'
             ? fullNoxcturnal.result.metadata.hasCjsExports
@@ -1095,8 +1087,7 @@ export async function transform(
 // 4. `expoCacheVary` is embedded in cached transform results
 // 5. `reactServerExportNames` is embedded in cached transform results
 // 6. DOM component references and dev `?file=` URLs are project-relative instead of `file://` URLs
-// 7. Babel composes the maps of scripts already transformed by noxcturnal
-const CACHE_VERSION = '7';
+const CACHE_VERSION = '6';
 
 export function getCacheKey(
   config: ExpoJsTransformerConfig,

@@ -74,7 +74,7 @@
     "2g": "^1.0.1",
     "@babel/code-frame": "^7.20.0",
     "@babel/core": "^7.20.0",
-    "@babel/generator": "^7.21.0",
+    "@babel/generator": "^7.20.5",
     "@expo/config": "workspace:~",
     "@expo/env": "workspace:~",
     "@expo/json-file": "workspace:~",
