@@ -25,7 +25,7 @@ public final class EmbeddedAppLoader: AppLoader {
   public static let EXUpdatesBareEmbeddedBundleFilename = "main"
   public static let EXUpdatesBareEmbeddedBundleFileType = "jsbundle"
 
-  private static var embeddedManifestInternal: EmbeddedUpdate?
+  internal static var embeddedManifestInternal: EmbeddedUpdate?
 
   /// Whether to read and hash embedded assets into the database on first launch. Defaults to the
   /// build-time `EX_UPDATES_COPY_EMBEDDED_ASSETS` flag (off). Overridable for testing.
@@ -135,6 +135,82 @@ public final class EmbeddedAppLoader: AppLoader {
     let update = Update.update(withRawEmbeddedManifest: mutableManifest, config: config, database: database)
     embeddedManifestInternal = update
     return update
+  }
+
+  /**
+   Adds the embedded update to the database if the selection policy prefers it to the update that
+   the launcher selects now. Startup and relaunch both call this before they launch from the
+   database, so that both can select the embedded update. Calls `completion` on `completionQueue`,
+   also when the embedded update cannot be added.
+   */
+  internal static func loadEmbeddedUpdateIfNeeded( // swiftlint:disable:this function_parameter_count
+    config: UpdatesConfig,
+    logger: UpdatesLogger,
+    database: UpdatesDatabase,
+    directory: URL,
+    selectionPolicy: SelectionPolicy,
+    completionQueue: DispatchQueue,
+    completion: @escaping () -> Void
+  ) {
+    func loadEmbeddedUpdate() {
+      // launchedUpdate is nil because we don't yet have one, and it doesn't matter as we won't
+      // be sending an HTTP request from EmbeddedAppLoader.
+      // The blocks keep the loader alive until it finishes, then release it to break the cycle.
+      var loader: EmbeddedAppLoader? = EmbeddedAppLoader(
+        config: config,
+        logger: logger,
+        database: database,
+        directory: directory,
+        launchedUpdate: nil,
+        completionQueue: completionQueue
+      )
+      loader?.loadUpdateResponseFromEmbeddedManifest(
+        withCallback: { _ in
+          // we already checked using selection policy, so we don't need to check again
+          return true
+        }, asset: { _, _, _, _ in
+          // do nothing for now
+        }, success: { _ in
+          loader = nil
+          completion()
+        }, error: { error in
+          loader = nil
+          logger.error(.embeddedUpdateCopyFailed, cause: error)
+          completion()
+        }
+      )
+    }
+
+    AppLauncherWithDatabase.launchableUpdate(
+      withConfig: config,
+      database: database,
+      selectionPolicy: selectionPolicy,
+      completionQueue: completionQueue
+    ) { _, launchableUpdate in
+      database.databaseQueue.async {
+        let manifestFilters: [String: Any]?
+        do {
+          manifestFilters = try database.manifestFilters(withScopeKey: config.scopeKey)
+        } catch {
+          completionQueue.async {
+            completion()
+          }
+          return
+        }
+
+        completionQueue.async {
+          if config.hasEmbeddedUpdate && selectionPolicy.shouldLoadNewUpdate(
+            EmbeddedAppLoader.embeddedManifest(withConfig: config, database: database),
+            withLaunchedUpdate: launchableUpdate,
+            filters: manifestFilters
+          ) {
+            loadEmbeddedUpdate()
+          } else {
+            completion()
+          }
+        }
+      }
+    }
   }
 
   internal func loadUpdateResponseFromEmbeddedManifest(

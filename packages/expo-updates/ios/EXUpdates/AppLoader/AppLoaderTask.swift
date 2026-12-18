@@ -116,7 +116,6 @@ public class AppLoaderTask: NSObject {
 
   private var candidateLauncher: AppLauncher?
   private var finalizedLauncher: AppLauncher?
-  private var embeddedAppLoader: EmbeddedAppLoader?
   private var remoteAppLoader: RemoteAppLoader?
   private let logger: UpdatesLogger
 
@@ -270,61 +269,15 @@ public class AppLoaderTask: NSObject {
   }
 
   func loadEmbeddedUpdate(withCompletion completion: @escaping () -> Void) {
-    AppLauncherWithDatabase.launchableUpdate(
-      withConfig: config,
+    EmbeddedAppLoader.loadEmbeddedUpdateIfNeeded(
+      config: config,
+      logger: logger,
       database: database,
+      directory: directory,
       selectionPolicy: selectionPolicy,
-      completionQueue: loaderTaskQueue
-    ) { error, launchableUpdate in
-      self.database.databaseQueue.async {
-        var manifestFiltersError: Error?
-        var manifestFilters: [String: Any]?
-        do {
-          manifestFilters = try self.database.manifestFilters(withScopeKey: self.config.scopeKey)
-        } catch {
-          manifestFiltersError = error
-        }
-
-        self.loaderTaskQueue.async {
-          if manifestFiltersError != nil {
-            completion()
-            return
-          }
-
-          if self.config.hasEmbeddedUpdate && self.selectionPolicy.shouldLoadNewUpdate(
-            EmbeddedAppLoader.embeddedManifest(withConfig: self.config, database: self.database),
-            withLaunchedUpdate: launchableUpdate,
-            filters: manifestFilters
-          ) {
-            // launchedUpdate is nil because we don't yet have one, and it doesn't matter as we won't
-            // be sending an HTTP request from EmbeddedAppLoader
-            self.embeddedAppLoader = EmbeddedAppLoader(
-              config: self.config,
-              logger: self.logger,
-              database: self.database,
-              directory: self.directory,
-              launchedUpdate: nil,
-              completionQueue: self.loaderTaskQueue
-            )
-            self.embeddedAppLoader!.loadUpdateResponseFromEmbeddedManifest(
-              withCallback: { _ in
-                // we already checked using selection policy, so we don't need to check again
-                return true
-              }, asset: { _, _, _, _ in
-                // do nothing for now
-              }, success: { _ in
-                completion()
-              }, error: { error in
-                self.logger.error(.embeddedUpdateCopyFailed, cause: error)
-                completion()
-              }
-            )
-          } else {
-            completion()
-          }
-        }
-      }
-    }
+      completionQueue: loaderTaskQueue,
+      completion: completion
+    )
   }
 
   func launch(withCompletion completion: @escaping (_ error: UpdatesError?, _ success: Bool) -> Void) {

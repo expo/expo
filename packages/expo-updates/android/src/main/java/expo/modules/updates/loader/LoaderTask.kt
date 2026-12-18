@@ -12,8 +12,6 @@ import expo.modules.updates.db.entity.UpdateEntity
 import expo.modules.updates.launcher.DatabaseLauncher
 import expo.modules.updates.launcher.Launcher
 import expo.modules.updates.logging.UpdatesLogger
-import expo.modules.updates.manifest.EmbeddedManifestUtils
-import expo.modules.updates.manifest.ManifestMetadata
 import expo.modules.updates.manifest.Update
 import expo.modules.updates.selectionpolicy.SelectionPolicy
 import expo.modules.updatesinterface.UpdatesLogMessage
@@ -283,37 +281,8 @@ class LoaderTask(
       DatabaseLauncher(context, configuration, directory, fileDownloader, selectionPolicy, logger, scope)
     candidateLauncher = launcher
 
-    if (configuration.hasEmbeddedUpdate) {
-      // if the embedded update should be launched (e.g. if it's newer than any other update we have
-      // in the database, which can happen if the app binary is updated), load it into the database
-      // so we can launch it
-      val embeddedUpdate =
-        EmbeddedManifestUtils.getEmbeddedUpdate(context, configuration)!!.updateEntity
-      val launchableUpdate = launcher.getLaunchableUpdate(database)
-      val manifestFilters = ManifestMetadata.getManifestFilters(database, configuration, logger)
-      if (selectionPolicy.shouldLoadNewUpdate(
-          embeddedUpdate,
-          launchableUpdate,
-          manifestFilters
-        )
-      ) {
-        try {
-          val embeddedLoader = EmbeddedLoader(context, configuration, logger, database, directory, scope)
-          embeddedLoader.load { _ ->
-            Loader.OnUpdateResponseLoadedResult(shouldDownloadManifestIfPresentInResponse = true)
-          }
-        } catch (e: CancellationException) {
-          throw e
-        } catch (e: Exception) {
-          logger.error(UpdatesLogMessage.EmbeddedUpdateCopyFailed, e)
-        }
-        launcher.launch(database)
-      } else {
-        launcher.launch(database)
-      }
-    } else {
-      launcher.launch(database)
-    }
+    EmbeddedLoader.loadEmbeddedUpdateIfNeeded(context, configuration, logger, database, directory, selectionPolicy, launcher, scope)
+    launcher.launch(database)
   }
 
   private suspend fun launchRemoteUpdateInBackground() {
