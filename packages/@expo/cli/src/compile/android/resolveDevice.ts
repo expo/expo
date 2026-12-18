@@ -1,8 +1,7 @@
 import { getAttachedDevicesAsync, getDeviceABIsAsync } from '../../start/platforms/android/adb';
 import { formatAdbDeviceError } from '../../start/platforms/android/adbDiagnostics';
 import { CommandError } from '../../utils/errors';
-
-const SUPPORTED_ABIS = ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'];
+import { ANDROID_ARCHITECTURES } from '../resolveOptions';
 
 export async function resolveDeviceArchitectureAsync(query: string): Promise<string> {
   const devices = await getAttachedDevicesAsync();
@@ -45,7 +44,7 @@ export async function resolveDeviceArchitectureAsync(query: string): Promise<str
     );
   }
   const abis = await getDeviceABIsAsync(device);
-  const abi = abis.find((value) => SUPPORTED_ABIS.includes(value));
+  const abi = abis.find((value) => ANDROID_ARCHITECTURES.includes(value));
   if (!abi) {
     throw new CommandError(
       'BAD_ARGS',

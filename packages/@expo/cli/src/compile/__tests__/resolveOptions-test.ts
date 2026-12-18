@@ -32,6 +32,18 @@ describe(resolveOptions, () => {
       delete process.env.RCT_METRO_PORT;
     }
   });
+
+  it(`rejects --arch with --device`, () => {
+    expect(() =>
+      resolveOptions('android', { dev: true, device: 'emulator-5554', arch: 'x86_64' })
+    ).toThrow("The --arch option can't be used with --device");
+  });
+
+  it(`rejects --arch for ios`, () => {
+    expect(() => resolveOptions('ios', { dev: true, arch: 'arm64-v8a' })).toThrow(
+      '--arch is only supported for Android. Use `npx expo compile:android --arch` instead.'
+    );
+  });
 });
 
 describe(resolveOutputDir, () => {

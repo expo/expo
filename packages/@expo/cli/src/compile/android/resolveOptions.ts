@@ -31,7 +31,7 @@ export async function resolveOptionsAsync(
 
   const architecture = options.device
     ? await resolveDeviceArchitectureAsync(options.device)
-    : undefined;
+    : options.architectures?.join(',');
 
   return {
     ...options,

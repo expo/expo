@@ -126,6 +126,30 @@ it('builds the app for every architecture', async () => {
   });
 });
 
+it('builds only the ABIs passed to --arch', async () => {
+  await expect(
+    expoCompileAndroid(['--dev', '--arch', 'x86_64,arm64-v8a'])
+  ).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    '/app/android/gradlew',
+    expect.arrayContaining(['-PreactNativeArchitectures=x86_64,arm64-v8a']),
+    expect.anything()
+  );
+});
+
+it('refuses an unknown --arch before building', async () => {
+  await expect(expoCompileAndroid(['--dev', '--arch', 'mips'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Invalid option: --arch mips. Pass a comma-separated list of: armeabi-v7a, arm64-v8a, x86, x86_64',
+    })
+  );
+  expect(spawnAsync).not.toHaveBeenCalled();
+});
+
 it(`turns off Gradle's build cache with --no-build-cache`, async () => {
   await expoCompileAndroid(['--dev', '--no-build-cache']);
 
