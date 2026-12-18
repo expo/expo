@@ -112,9 +112,9 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "The embedded ML-DSA-87 code signing certificate cannot be used: \(reason). The certificate must be a self-signed " +
         "X.509 certificate in the format of RFC 9881. Generate a new one with `npx expo-updates codesigning:generate` and rebuild the app."
     case .MLDSA87NotSupportedError:
-      return "Code signing is configured with the algorithm \"ml-dsa-87\", which this version of the operating system cannot verify. " +
-        "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so updates are not applied on this device. " +
-        "Update the operating system, or sign updates with \"rsa-v1_5-sha256\" for apps that support earlier versions."
+      return "Updates are disabled because this device needs the bundled ML-DSA-87 verifier. " +
+        "Set expo.updates.useMLDSA87 to \"true\" in Podfile.properties.json, check the deployment target, " +
+        "and reinstall native dependencies before rebuilding the app."
     case let .MLDSA87DevelopmentOptionsError(options):
       let optionNames = options.joined(separator: " and ")
       return "Code signing is configured with the algorithm \"ml-dsa-87\" and with \(optionNames), which cannot be combined: " +

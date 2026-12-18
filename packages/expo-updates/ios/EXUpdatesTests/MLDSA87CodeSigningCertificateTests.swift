@@ -94,6 +94,25 @@ struct MLDSA87CodeSigningCertificateTests {
     }
   }
 
+  // Exercise the bundled implementation directly even when the host OS has CryptoKit support.
+  @Test
+  func `bundled verifier checks exact bytes and rejects invalid buffer lengths`() throws {
+    let pem = getTestCertificate(.mldsa87OpenSSL)
+    let der = try #require(Crypto.decodePEMToDER(pem: Data(pem.utf8), pemType: .certificate))
+    let fields = try DERCertificateFields(der: der)
+    let signature = fields.signature
+    let message = fields.tbsCertificate
+    let key = fields.publicKey
+
+    #expect(EXUpdatesVerifyMLDSA87(signature, message, key) == EXUpdatesHasMLDSA87Fallback())
+    #expect(!EXUpdatesVerifyMLDSA87(signature, message + Data([0]), key))
+    #expect(!EXUpdatesVerifyMLDSA87(signature, Data(), key))
+    #expect(!EXUpdatesVerifyMLDSA87(signature.dropLast(), message, key))
+    #expect(!EXUpdatesVerifyMLDSA87(signature + Data([0]), message, key))
+    #expect(!EXUpdatesVerifyMLDSA87(signature, message, key.dropLast()))
+    #expect(!EXUpdatesVerifyMLDSA87(signature, message, key + Data([0])))
+  }
+
   // MARK: - DER reading
 
   private static let mldsa87ObjectIdentifier: [UInt8] = [0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x13]

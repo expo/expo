@@ -4,6 +4,11 @@ import { XML, AndroidConfig, IOSConfig } from 'expo/config-plugins';
 import fs from 'fs';
 import path from 'path';
 
+import {
+  ML_DSA_87_PODFILE_PROPERTY,
+  setMLDSA87CodeSigningPodfileProperty,
+  usesMLDSA87CodeSigning,
+} from '../../utils/build/codeSigning';
 import { Workflow } from '../../utils/build/workflow';
 
 type SyncConfigurationToNativeOptions = {
@@ -85,8 +90,6 @@ async function syncConfigurationToNativeAndroidAsync(
   await syncMLDSA87GradlePropertyAsync(options.projectRoot, exp);
 }
 
-const ML_DSA_87_ALGORITHM = 'ml-dsa-87';
-
 /**
  * The Gradle property that `expo-updates/android/build.gradle` reads to decide whether Bouncy
  * Castle is added to the app. Android verifies ML-DSA-87 signatures with it.
@@ -105,9 +108,7 @@ export async function syncMLDSA87GradlePropertyAsync(
   projectRoot: string,
   exp: Pick<ExpoConfig, 'updates'>
 ): Promise<void> {
-  // The app config types of an older `expo` package may not list this algorithm.
-  const alg: string | undefined = exp.updates?.codeSigningMetadata?.alg;
-  const value = alg === ML_DSA_87_ALGORITHM ? 'true' : null;
+  const value = usesMLDSA87CodeSigning(exp) ? 'true' : null;
 
   const gradlePropertiesPath = path.join(projectRoot, 'android', 'gradle.properties');
   if (!fs.existsSync(gradlePropertiesPath)) {
@@ -162,6 +163,24 @@ async function syncConfigurationToNativeIosAsync(
     packageVersion
   );
   await writeExpoPlistAsync(options.projectRoot, updatedExpoPlist);
+  await syncMLDSA87PodfilePropertyAsync(options.projectRoot, exp);
+}
+
+// Existing native projects bypass prebuild. Keep their next pod install or SwiftPM update
+// in sync with the algorithm written to Expo.plist.
+export async function syncMLDSA87PodfilePropertyAsync(
+  projectRoot: string,
+  exp: Pick<ExpoConfig, 'updates'>
+): Promise<void> {
+  const file = path.join(projectRoot, 'ios', 'Podfile.properties.json');
+  const properties = fs.existsSync(file)
+    ? JSON.parse(await fs.promises.readFile(file, 'utf8'))
+    : {};
+  const previous = properties[ML_DSA_87_PODFILE_PROPERTY];
+  setMLDSA87CodeSigningPodfileProperty(exp, properties);
+  if (previous !== properties[ML_DSA_87_PODFILE_PROPERTY]) {
+    await fs.promises.writeFile(file, JSON.stringify(properties, null, 2) + '\n');
+  }
 }
 
 async function readExpoPlistAsync(projectDir: string): Promise<IOSConfig.ExpoPlist> {

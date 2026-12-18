@@ -110,7 +110,13 @@ Pod::Spec.new do |s|
     other_debug_swift_flags << ' -DUSE_DEV_CLIENT'
   end
 
+  # Match ExpoUpdatesSettings in expo/scripts/spm. An unknown target can include older devices.
+  target = podfile_properties['ios.deploymentTarget'].to_s
+  crypto_kit_only = target.match?(/\A\d+(?:\.\d+)*\z/) && target.to_i >= 26
+  use_mldsa_fallback = podfile_properties['expo.updates.useMLDSA87'] == 'true' && !crypto_kit_only
+
   s.pod_target_xcconfig = {
+    'GCC_PREPROCESSOR_DEFINITIONS' => use_mldsa_fallback ? '$(inherited) EX_UPDATES_ML_DSA_87_FALLBACK=1' : '$(inherited)',
     'HEADER_SEARCH_PATHS' => '$(inherited) "$(PODS_TARGET_SRCROOT)/EXUpdates/BSPatch"',
     'GCC_TREAT_INCOMPATIBLE_POINTER_TYPE_WARNINGS_AS_ERRORS' => 'YES',
     'GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS' => 'YES',
@@ -126,7 +132,7 @@ Pod::Spec.new do |s|
   }
   s.vendor_bsdiff_src!
 
-  if !ex_updates_native_debug && !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
+  if !use_mldsa_fallback && !ex_updates_native_debug && !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
     s.source_files = "#{s.name}/**/*.h", "EXUpdatesObjC/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
     s.vendored_frameworks = "#{s.name}.xcframework"
   else

@@ -180,6 +180,9 @@ function updatesNativeDebug(inputs) {
 function expoUpdatesSettings(inputs) {
   const { env, podfileProperties, autolinkedPackages } = inputs;
   const nativeDebug = updatesNativeDebug(inputs);
+  // Match EXUpdates.podspec. For an unknown deployment target, keep older devices working.
+  const target = podfileProperties['ios.deploymentTarget'];
+  const usesCryptoKitOnly = /^\d+(?:\.\d+)*$/.test(target) && parseInt(target, 10) >= 26;
   const devClientPackage = podfileProperties['expo.updates.devClientPackage'] ?? 'expo-dev-client';
   return [
     { name: 'nativeDebug', type: 'Bool', value: nativeDebug, debugOnly: true },
@@ -192,6 +195,12 @@ function expoUpdatesSettings(inputs) {
       name: 'copyEmbeddedAssets',
       type: 'Bool',
       value: podspecSetting(inputs, 'EX_UPDATES_COPY_EMBEDDED_ASSETS', 'updatesCopyEmbeddedAssets'),
+    },
+    {
+      name: 'useMLDSA87Fallback',
+      type: 'Bool',
+      macro: 'EX_UPDATES_ML_DSA_87_FALLBACK',
+      value: podfileProperties['expo.updates.useMLDSA87'] === 'true' && !usesCryptoKitOnly,
     },
     {
       name: 'assertInvalidState',

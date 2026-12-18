@@ -1,9 +1,9 @@
 import { ExpoConfig } from 'expo/config';
 import { AndroidConfig, IOSConfig } from 'expo/config-plugins';
 
+import { setMLDSA87CodeSigningPodfileProperty } from '../../../utils/build/codeSigning';
 import withUpdates, {
   ML_DSA_87_GRADLE_PROPERTY,
-  getMLDSA87DeploymentTargetWarning,
   setMLDSA87CodeSigningGradleProperty,
 } from '../withUpdates';
 
@@ -80,46 +80,23 @@ describe(setMLDSA87CodeSigningGradleProperty, () => {
   });
 });
 
-describe(getMLDSA87DeploymentTargetWarning, () => {
-  it('warns when the deployment target is not set', () => {
-    const warning = getMLDSA87DeploymentTargetWarning(getCodeSigningConfig('ml-dsa-87'));
-    expect(warning).toContain('ios.deploymentTarget is not set');
-    expect(warning).toContain('set ios.deploymentTarget to "26.0"');
-  });
+describe(setMLDSA87CodeSigningPodfileProperty, () => {
+  const property = 'expo.updates.useMLDSA87';
 
-  it('warns when the deployment target is below iOS 26', () => {
+  it('passes the algorithm to the native build without disturbing the deployment target', () => {
     expect(
-      getMLDSA87DeploymentTargetWarning(
-        getCodeSigningConfig('ml-dsa-87', { ios: { deploymentTarget: '18.0' } })
-      )
-    ).toContain('ios.deploymentTarget is "18.0"');
+      setMLDSA87CodeSigningPodfileProperty(getCodeSigningConfig('ml-dsa-87'), {
+        'ios.deploymentTarget': '17.0',
+      })
+    ).toEqual({ 'ios.deploymentTarget': '17.0', [property]: 'true' });
   });
 
-  it('warns for a deployment target below iOS 26 set with expo-build-properties', () => {
-    expect(
-      getMLDSA87DeploymentTargetWarning(
-        getCodeSigningConfig('ml-dsa-87', {
-          plugins: [['expo-build-properties', { ios: { deploymentTarget: '17.0' } }]],
-        })
-      )
-    ).toContain('ios.deploymentTarget is "17.0"');
-  });
-
-  it.each(['26.0', '26.2', '27.0'])('does not warn for the deployment target %s', (version) => {
-    expect(
-      getMLDSA87DeploymentTargetWarning(
-        getCodeSigningConfig('ml-dsa-87', { ios: { deploymentTarget: version } })
-      )
-    ).toBeNull();
-  });
-
-  it('does not warn for the RSA algorithm', () => {
-    expect(getMLDSA87DeploymentTargetWarning(getCodeSigningConfig('rsa-v1_5-sha256'))).toBeNull();
-  });
-
-  it('does not warn without code signing', () => {
-    expect(getMLDSA87DeploymentTargetWarning(getConfig())).toBeNull();
-  });
+  it.each([getConfig(), getCodeSigningConfig('rsa-v1_5-sha256')])(
+    'removes the opt-in when ML-DSA-87 is no longer configured',
+    (config) => {
+      expect(setMLDSA87CodeSigningPodfileProperty(config, { [property]: 'true' })).toEqual({});
+    }
+  );
 });
 
 function getCodeSigningConfig(

@@ -1,5 +1,4 @@
-# Evaluates EXUpdates.podspec against a minimal CocoaPods stand-in and prints, as JSON, the name
-# of the script phase the spec sets (null if none).
+# Evaluates EXUpdates.podspec against a minimal CocoaPods stand-in and reports its build settings.
 #
 # Usage: ruby evaluate-podspec.rb <podspec> <installation root> <unset|true|false>
 
@@ -70,4 +69,8 @@ end
 Dir.chdir(INSTALLATION_ROOT) { load podspec_path }
 
 script_phase = Pod::Spec.last.attributes[:script_phase=]&.first
-puts JSON.generate({ scriptPhase: script_phase && script_phase[:name] })
+xcconfig = Pod::Spec.last.attributes[:pod_target_xcconfig=].first
+puts JSON.generate({
+  scriptPhase: script_phase && script_phase[:name],
+  definitions: xcconfig['GCC_PREPROCESSOR_DEFINITIONS'] || ''
+})
