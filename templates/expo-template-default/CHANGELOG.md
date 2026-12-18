@@ -1,5 +1,14 @@
 # expo-template-default
 
+## 59.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#55687](https://github.com/expo/expo/pull/55687), [#55733](https://github.com/expo/expo/pull/55733), [#55768](https://github.com/expo/expo/pull/55768), [#55747](https://github.com/expo/expo/pull/55747), [#55754](https://github.com/expo/expo/pull/55754))
+  - expo@59.0.5
+  - expo-image@59.0.4
+  - expo-router@59.0.5
+
 ## 59.0.4
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Fix `inlineRequires` not deferring default and namespace imports when live bindings are enabled. ([#55806](https://github.com/expo/expo/pull/55806) by [@kitten](https://github.com/kitten))
+- Support `serializer.unstable_inlineDependencyMap` with `transformer.unstable_dependencyMapReservedName`. The serializer now writes dependency module IDs into each module, as Metro's serializer does. ([#55568](https://github.com/expo/expo/pull/55568) by [@vzaidman](https://github.com/vzaidman))
+- Resolve `useAppState` and `useVerticalBarEdgeIOS` imports directly to their React Native Web modules when using the experimental Noxcturnal transformer. ([#55788](https://github.com/expo/expo/pull/55788) by [@zoontek](https://github.com/zoontek))
+
 ## 59.0.4
 
 ### Patch Changes

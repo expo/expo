@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Avoid `ClassCastException` warnings in logcat when converting motion activity `PersistableBundle` values in `MotionActivityTaskConsumer`. ([#55636](https://github.com/expo/expo/pull/55636) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

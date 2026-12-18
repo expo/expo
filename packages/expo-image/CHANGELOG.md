@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Create the image prefetcher on first use instead of at app launch. ([#55768](https://github.com/expo/expo/pull/55768) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.3
 
 ### Patch Changes
