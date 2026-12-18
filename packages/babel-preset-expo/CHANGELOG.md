@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Fix the env-vars plugin keeping the last transformed file in memory in each Metro transform worker. ([#55558](https://github.com/expo/expo/pull/55558) by [@yhpark](https://github.com/yhpark))
+- Handle `export { loader }`, `export { getData as loader }`, and `export { loader } from './file'` in Expo Router routes. Keep the exported helpers that a loader uses in loader bundles. ([#55275](https://github.com/expo/expo/pull/55275) by [@hassankhan](https://github.com/hassankhan))
+
 ## 59.0.3
 
 No changes in this release.

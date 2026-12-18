@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.2.3
+
+### Patch Changes
+
+- Include Expo Agent CLI instructions in the `AGENTS.md` file generated for new projects. ([#55735](https://github.com/expo/expo/pull/55735) by [@vonovak](https://github.com/vonovak))
+
 ## 5.2.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "expo-background-fetch",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Expo universal module for BackgroundFetch API",
   "keywords": [
     "background",

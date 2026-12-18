@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [Internal] Add `--arch <archs>` to `expo compile:android` to build only the given ABIs, for example `--arch x86_64`. ([#55718](https://github.com/expo/expo/pull/55718) by [@filip131311](https://github.com/filip131311))
+- [Internal] Add `--device` to `expo compile:android` to build only the ABI of a running device or emulator. ([#55689](https://github.com/expo/expo/pull/55689) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Stop `expo compile:android` when the mode disagrees with React Native's `debuggableVariants`. ([#55698](https://github.com/expo/expo/pull/55698) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `--device` to `expo compile:ios` to build for one simulator by name or UDID. ([#55686](https://github.com/expo/expo/pull/55686) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `--port` to `expo compile` to set the dev server port the app connects to. ([#55683](https://github.com/expo/expo/pull/55683) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Add the error `code` to the JSON error body of the dev server middlewares. The `error` field does not change. ([#54281](https://github.com/expo/expo/pull/54281) by [@vonovak](https://github.com/vonovak))
+- Stop `expo prebuild --no-clean` and `expo run:ios` with an error when the iOS project uses the Xcode 27.2 `project.xcproj` format, instead of reporting the project as malformed and clearing the `ios` folder. ([#55740](https://github.com/expo/expo/pull/55740) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Pass the app target to React Native's `setup-apple-spm.js` with `--product-name`, so Swift Package Manager setup no longer fails with "multiple application targets" in projects that have another application target, such as an App Clip. ([#55714](https://github.com/expo/expo/pull/55714) by [@mozzius](https://github.com/mozzius))
+- Updated dependencies. ([#55739](https://github.com/expo/expo/pull/55739), [#52693](https://github.com/expo/expo/pull/52693), [#52466](https://github.com/expo/expo/pull/52466), [#51012](https://github.com/expo/expo/pull/51012), [#55275](https://github.com/expo/expo/pull/55275))
+  - @expo/config-plugins@59.0.3
+  - @expo/image-utils@0.13.1
+  - @expo/metro-config@59.0.4
+  - @expo/plist@0.11.1
+  - @expo/config@59.0.3
+  - @expo/inline-modules@0.3.3
+  - @expo/prebuild-config@59.0.3
+  - @expo/router-server@59.0.4
+
 ## 59.0.3
 
 ### Patch Changes
