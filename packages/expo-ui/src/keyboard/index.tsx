@@ -10,10 +10,10 @@ import {
   type RefObject,
 } from 'react';
 import type { HostInstance } from 'react-native';
+import type { TextInputFocusTracking } from 'react-native/unstable-internals-do-not-use';
 
 import { useMergeRefs } from '../utils/useMergeRefs';
-import { attachHostController, detachHostController } from './interop';
-import { TextInputState } from './textInputState';
+import { useTextInputFocusTracking } from './useTextInputFocusTracking';
 
 /**
  * React Native decides whether a touch dismissed the keyboard by comparing the
@@ -22,7 +22,8 @@ import { TextInputState } from './textInputState';
  * Compose children carry no React tag — so every touch inside a host resolves to
  * the host, and the host is what React Native has to be told about.
  *
- * Fields drive all of it. The host only lends its native view as the address.
+ * Fields drive all of it. The host lends its native view as the address, and
+ * passes React Native's focus and blur requests on to its fields.
  */
 
 /** A hosted field, identified by object identity and able to act on itself. */
@@ -33,6 +34,7 @@ type HostedField = {
 
 /** One host's fields: which are mounted, which report focus. */
 type HostEntry = {
+  tracking: TextInputFocusTracking;
   mounted: Set<HostedField>;
   focused: Set<HostedField>;
   lastFocused: HostedField | null;
@@ -54,7 +56,18 @@ type TextInputHandle = {
 // matters for correctness, not only for memory.
 const hosts = new WeakMap<HostInstance, HostEntry>();
 
-const HostInstanceContext = createContext<RefObject<NativeViewWrapper | null> | null>(null);
+const hostFocusHandlers = {
+  onFocus: (instance: HostInstance) => hosts.get(instance)?.lastFocused?.focus(),
+  onBlur: (instance: HostInstance) =>
+    hosts.get(instance)?.focused.forEach((focusedField) => focusedField.blur()),
+};
+
+type TextInputHost = {
+  hostRef: RefObject<NativeViewWrapper | null>;
+  tracking: TextInputFocusTracking;
+};
+
+const TextInputHostContext = createContext<TextInputHost | null>(null);
 
 /** Used by `<Host>`. Attach the returned ref to the native host view. */
 export function useTextInputHostRef() {
@@ -62,7 +75,7 @@ export function useTextInputHostRef() {
 }
 
 /**
- * Lends the host's native view to the fields it hosts, at any depth.
+ * Lends the host's native view and focus tracking to the fields it hosts, at any depth.
  *
  * A field inside a nested host uses the inner one, which is also what the hit
  * test reports. Presented content is the exception: a field inside a `BottomSheet`
@@ -76,20 +89,17 @@ export function TextInputHostProvider({
   hostRef: RefObject<NativeViewWrapper | null>;
   children: React.ReactNode;
 }) {
-  return <HostInstanceContext.Provider value={hostRef}>{children}</HostInstanceContext.Provider>;
+  const tracking = useTextInputFocusTracking(hostFocusHandlers);
+  const host = useMemo(() => ({ hostRef, tracking }), [hostRef, tracking]);
+  return <TextInputHostContext.Provider value={host}>{children}</TextInputHostContext.Provider>;
 }
 
-function addField(instance: HostInstance, field: HostedField) {
+function addField(instance: HostInstance, field: HostedField, tracking: TextInputFocusTracking) {
   let entry = hosts.get(instance);
   if (!entry) {
-    entry = { mounted: new Set(), focused: new Set(), lastFocused: null };
+    entry = { tracking, mounted: new Set(), focused: new Set(), lastFocused: null };
     hosts.set(instance, entry);
-    TextInputState.registerInput(instance);
-    const hostEntry = entry;
-    attachHostController(instance, {
-      blurFocusedFields: () => hostEntry.focused.forEach((focusedField) => focusedField.blur()),
-      focusLastField: () => hostEntry.lastFocused?.focus(),
-    });
+    tracking.register(instance);
   }
   entry.mounted.add(field);
 }
@@ -105,14 +115,13 @@ function removeField(instance: HostInstance, field: HostedField) {
   }
   // A field can unmount while it still holds focus.
   if (entry.focused.delete(field) && entry.focused.size === 0) {
-    TextInputState.blurInput(instance);
+    entry.tracking.setIsFocused(instance, false);
   }
   if (entry.mounted.size === 0) {
     // Leaving a stale focused instance behind makes `ScrollView` swallow the
-    // first tap of every gesture. `blurInput` no-ops unless it still points here.
-    TextInputState.blurInput(instance);
-    TextInputState.unregisterInput(instance);
-    detachHostController(instance);
+    // first tap of every gesture.
+    entry.tracking.setIsFocused(instance, false);
+    entry.tracking.unregister(instance);
     hosts.delete(instance);
   }
 }
@@ -130,11 +139,7 @@ function setFieldFocused(instance: HostInstance, field: HostedField, focused: bo
   }
   // Two fields swapping focus emit independent events that can arrive in either
   // order, so the host stays focused while any of its fields is.
-  if (entry.focused.size > 0) {
-    TextInputState.focusInput(instance);
-  } else {
-    TextInputState.blurInput(instance);
-  }
+  entry.tracking.setIsFocused(instance, entry.focused.size > 0);
 }
 
 /**
@@ -154,7 +159,7 @@ export function useHostedTextInput<T extends TextInputHandle>(
     blurOnUnmount?: boolean;
   }
 ) {
-  const hostRef = useContext(HostInstanceContext);
+  const host = useContext(TextInputHostContext);
   const nativeRef = useRef<T | null>(null);
   const hostInstance = useRef<HostInstance | null>(null);
   // An `autoFocus` field can report focus before its registration effect runs.
@@ -189,12 +194,12 @@ export function useHostedTextInput<T extends TextInputHandle>(
   useEffect(() => {
     // Resolved here rather than during render: the host's ref is attached by the
     // time a hosted field's effects run.
-    const instance = hostRef?.current?.getNativeRef?.() ?? null;
+    const instance = host?.hostRef.current?.getNativeRef?.() ?? null;
     hostInstance.current = instance;
-    if (!instance) {
+    if (!host || !instance) {
       return;
     }
-    addField(instance, field);
+    addField(instance, field, host.tracking);
     if (focusBeforeRegistered.current != null) {
       setFieldFocused(instance, field, focusBeforeRegistered.current);
       focusBeforeRegistered.current = null;
@@ -203,7 +208,7 @@ export function useHostedTextInput<T extends TextInputHandle>(
       removeField(instance, field);
       hostInstance.current = null;
     };
-  }, [hostRef, field]);
+  }, [host, field]);
 
   return {
     ref: useMergeRefs(ref, nativeRef),
