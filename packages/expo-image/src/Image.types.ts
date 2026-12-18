@@ -527,9 +527,9 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
   /**
    * Whether users can drag the image.
    *
-   * On iOS, this defaults to `false`. When enabled, users can drag a copy of the loaded image
-   * into another app. The copy may be downscaled and excludes cropping and tinting applied by
-   * the view. Placeholders and SF Symbols can't be dragged.
+   * On iOS, this defaults to `false`. When enabled, users can drag a still copy of the loaded
+   * bitmap into another app. The copy may be downscaled and excludes cropping and tinting
+   * applied by the view. Placeholders and SF Symbols can't be dragged.
    *
    * On web, this sets the `draggable` attribute of the `img` element. If omitted, the browser
    * determines whether the image is draggable.
