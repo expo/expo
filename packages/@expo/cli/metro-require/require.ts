@@ -120,7 +120,6 @@ var modules = clear();
 // additional stuff (e.g. Array.from).
 const EMPTY = {};
 const CYCLE_DETECTED = {};
-const { hasOwnProperty } = {};
 
 if (__DEV__) {
   // UPSTREAM: https://github.com/facebook/metro/commit/15fef8ebcf5ae0a13e7f0925a22d4211dde95e02
@@ -280,8 +279,9 @@ function metroImportAll(
   moduleId: ModuleID | VerboseModuleNameForDev,
   moduleIdHint?: string
 ): any | Exports | Record<string, any> {
-  if (modules.has(moduleId) && modules.get(moduleId)?.importedAll !== EMPTY) {
-    return modules.get(moduleId)!.importedAll;
+  const cached = modules.get(moduleId);
+  if (cached != null && cached.importedAll !== EMPTY) {
+    return cached.importedAll;
   } else if (
     moduleId != null &&
     !modules.has(moduleId) &&
@@ -298,13 +298,23 @@ function metroImportAll(
   } else {
     importedAll = {};
 
-    // Refrain from using Object.assign, it has to work in ES3 environments.
+    // Matches the live bindings transform's namespace helper: forward to the exports instead of
+    // copying their values, so CommonJS getters aren't invoked and values stay live
     if (exports) {
-      for (const key in exports) {
-        if (hasOwnProperty.call(exports, key)) {
-          importedAll[key] = exports[key];
-        }
-      }
+      Object.keys(exports).forEach((key) => {
+        if (key === 'default') return;
+        const descriptor = Object.getOwnPropertyDescriptor(exports, key)!;
+        Object.defineProperty(
+          importedAll,
+          key,
+          descriptor.get
+            ? descriptor
+            : {
+                enumerable: true,
+                get: () => exports[key],
+              }
+        );
+      });
     }
 
     importedAll.default = exports;
@@ -524,6 +534,10 @@ function loadModuleImplementation(
       moduleObject.exports,
       dependencyMap
     );
+
+    // A wildcard import from inside a require cycle may have created a namespace object before this
+    // module defined all of its exports, so it shouldn't be reused by later imports
+    module.importedAll = EMPTY;
 
     // avoid removing factory in DEV mode as it breaks HMR
     if (!__DEV__) {

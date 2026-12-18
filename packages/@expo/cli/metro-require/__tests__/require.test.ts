@@ -1039,6 +1039,74 @@ describe('require', () => {
       expect.assertions(3);
       moduleSystem.__r(0);
     });
+
+    it('does not invoke getters on non-ES6 modules in wildcard imports', () => {
+      createModuleSystem(moduleSystem, false, '');
+
+      const getter = jest.fn(() => 'lazy');
+      createModule(
+        moduleSystem,
+        0,
+        'bar.js',
+        (global, require, importDefault, importAll, module, exports) => {
+          Object.defineProperty(exports, 'lazy', { enumerable: true, get: getter });
+        }
+      );
+
+      const namespace = moduleSystem.__r.importAll(0);
+      expect(getter).not.toHaveBeenCalled();
+      expect(namespace.lazy).toBe('lazy');
+      expect(getter).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps wildcard imports of non-ES6 modules live', () => {
+      createModuleSystem(moduleSystem, false, '');
+
+      createModule(
+        moduleSystem,
+        0,
+        'bar.js',
+        (global, require, importDefault, importAll, module, exports) => {
+          exports.value = 1;
+          exports.default = 'ignored';
+          exports.increment = () => {
+            exports.value++;
+          };
+        }
+      );
+
+      const namespace = moduleSystem.__r.importAll(0);
+      expect(namespace.default).toBe(moduleSystem.__r(0));
+      namespace.increment();
+      expect(namespace.value).toBe(2);
+      expect(moduleSystem.__r.importAll(0)).toBe(namespace);
+    });
+
+    it('does not cache wildcard imports of modules that are still initializing', () => {
+      createModuleSystem(moduleSystem, false, '');
+
+      let namespaceInCycle;
+      createModule(
+        moduleSystem,
+        0,
+        'foo.js',
+        (global, require, importDefault, importAll, module, exports) => {
+          exports.before = 'before';
+          require(1);
+          exports.after = 'after';
+        }
+      );
+      createModule(moduleSystem, 1, 'bar.js', (global, require, importDefault, importAll) => {
+        namespaceInCycle = importAll(0);
+      });
+
+      moduleSystem.__r(0);
+      expect(Object.keys(namespaceInCycle)).toEqual(['before', 'default']);
+      const namespace = moduleSystem.__r.importAll(0);
+      expect(namespace).not.toBe(namespaceInCycle);
+      expect(namespace).toMatchObject({ before: 'before', after: 'after' });
+      expect(moduleSystem.__r.importAll(0)).toBe(namespace);
+    });
   });
 
   describe('packModuleId and unpackModuleId', () => {
