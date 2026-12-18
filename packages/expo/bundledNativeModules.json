@@ -114,7 +114,7 @@
   "react-native-safe-area-context": "~5.11.1",
   "react-native-svg": "15.16.2",
   "react-native-view-shot": "6.4.0",
-  "react-native-webview": "14.0.1",
+  "react-native-webview": "17.1.0",
   "react-server-dom-webpack": "~19.3.0",
   "sentry-expo": "~7.0.0",
   "unimodules-app-loader": "~59.0.0",

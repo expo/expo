@@ -3201,7 +3201,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-webview (14.0.1):
+  - react-native-webview (17.1.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -4756,7 +4756,7 @@ DEPENDENCIES:
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.2_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-con_9dca00c2a751974b48e60a5741cb8ee2/node_modules/react-native-svg`)"
   - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets`)"
   - SocketRocket (~> 0.7.1)
-  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@14.0.1_react_16e35b355e4a937e3825a8a434e0416b/node_modules/@stripe/stripe-react-native`)"
+  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native`)"
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
   - Yoga (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/yoga`)
 
@@ -5153,7 +5153,7 @@ EXTERNAL SOURCES:
   RNWorklets:
     :path: "../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets"
   stripe-react-native:
-    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@14.0.1_react_16e35b355e4a937e3825a8a434e0416b/node_modules/@stripe/stripe-react-native"
+    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native"
   UMAppLoader:
     :path: "../../../packages/unimodules-app-loader/ios"
   Yoga:
@@ -5314,7 +5314,7 @@ SPEC CHECKSUMS:
   react-native-skia: bb2c90522b48315c88894c59a727355fff650876
   react-native-slider: b5f191539c50759f9ea8f89e00d3159078587831
   react-native-view-shot: 1c7cec8bfac5080738bb0b253543bb23220b63d1
-  react-native-webview: 09b4eb0a88bb9dcbb483d113bd7c36c99f027e4a
+  react-native-webview: 0bb1839a7c44c66a6b37a5a2e818f434b2fd197d
   React-NativeModulesApple: 81e505a91e828c05415eaeb99628c12dc8c94d80
   React-networking: f75ec182d4a10fafb6022870064fda282b6b1bab
   React-oscompat: 57805a5c7f2ea490ed935d9b986c4736ebc35091

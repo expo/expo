@@ -52,7 +52,7 @@ const config: VendoringTargetConfig = {
     'react-native-webview': {
       source: 'react-native-webview',
       sourceType: 'npm',
-      excludeFiles: ['src/__tests__/**/*'],
+      excludeFiles: ['src/__tests__/**/*', 'android/src/test/**/*'],
       async postCopyFilesHookAsync(sourceDirectory, targetDirectory) {
         // patch for scoped webview
         const patchFile = path.join(
