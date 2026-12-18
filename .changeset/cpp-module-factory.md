@@ -2,4 +2,4 @@
 "expo-modules-core": minor
 ---
 
-Add an experimental C++ factory for exposing synchronous JSI objects through `requireNativeModule`.
+Add experimental synchronous C++ and Rust modules with typed JSI bindings, a Rust macro and opt-in Cargo helpers for iOS and Android.

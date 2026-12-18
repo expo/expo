@@ -4,6 +4,7 @@
 
 #ifdef USE_HERMES
 #include <ExpoModulesCore/CppModule.h>
+#include <ExpoModulesCore/SyncFunction.h>
 #include <hermes/hermes.h>
 
 namespace jsi = facebook::jsi;
@@ -73,6 +74,25 @@ namespace jsi = facebook::jsi;
     XCTFail(@"The factory should reject its own lookup");
   } catch (const jsi::JSError &error) {
     XCTAssertTrue(error.getMessage().find("Circular") != std::string::npos);
+  }
+}
+
+- (void)testTypedFunction
+{
+  auto runtime = facebook::hermes::makeHermesRuntime();
+  auto &rt = *runtime;
+  jsi::Object module(rt);
+  expo::defineSyncFunction(rt, module, "select", +[](bool enabled, double number) {
+    return enabled ? number : 0.0;
+  });
+  auto select = module.getPropertyAsFunction(rt, "select");
+  XCTAssertEqual(select.call(rt, true, 3.0).asNumber(), 3.0);
+  XCTAssertEqual(select.call(rt, false, 3.0).asNumber(), 0.0);
+  try {
+    select.call(rt, true);
+    XCTFail(@"Missing argument should be rejected");
+  } catch (const jsi::JSError &error) {
+    XCTAssertTrue(error.getMessage().find("argument count") != std::string::npos);
   }
 }
 
