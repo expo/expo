@@ -183,10 +183,9 @@ describe('evalModule', () => {
     expect(caught).toEqual({ code: 'CUSTOM_THROW' });
   });
 
-  it('maps stack traces through an inline source map without a temporary file', () => {
-    const writeFileSync = jest.spyOn(fs, 'writeFileSync');
+  describe('with a source map', () => {
     const filename = path.join(basepath, 'eval-source-map.cjs');
-    // Every generated line maps to the same line of `src/entry.ts`
+    // Each generated line maps to the same line number in `src/entry.ts`
     const sourceMap = JSON.stringify({
       version: 3,
       sources: ['src/entry.ts'],
@@ -194,19 +193,32 @@ describe('evalModule', () => {
       mappings: ['AAAA', ...new Array(20).fill('AACA')].join(';'),
     });
 
-    evalModule(`module.exports = function boom() {\n  throw new Error('boom');\n};\n`, filename, {
-      sourceMap,
-      cache: false,
+    function evalWithSourceMap() {
+      evalModule(`module.exports = function boom() {\n  throw new Error('boom');\n};\n`, filename, {
+        sourceMap,
+        cache: false,
+      });
+    }
+
+    it('does not write the source map to a temporary file', () => {
+      const writeFileSync = jest.spyOn(fs, 'writeFileSync');
+      try {
+        evalWithSourceMap();
+        expect(writeFileSync).not.toHaveBeenCalled();
+      } finally {
+        writeFileSync.mockRestore();
+      }
     });
 
-    // Jest replaces `Error.prepareStackTrace`, so check Node's source map cache directly. This is
-    // what `installSourceMapStackTrace()` reads, after source map support was switched off again.
-    const entry = nodeModule.findSourceMap(filename)?.findEntry(1, 2);
-    expect(entry && 'originalSource' in entry && entry.originalSource).toBe(
-      url.pathToFileURL(path.join(basepath, 'src', 'entry.ts')).href
-    );
-    expect(writeFileSync).not.toHaveBeenCalled();
-    writeFileSync.mockRestore();
+    it("keeps the source map in Node's source map cache", () => {
+      evalWithSourceMap();
+      // Jest replaces `Error.prepareStackTrace`, so check Node's source map cache directly. This is
+      // what `installSourceMapStackTrace()` reads, after source map support was switched off again.
+      const entry = nodeModule.findSourceMap(filename)?.findEntry(1, 2);
+      expect(entry && 'originalSource' in entry && entry.originalSource).toBe(
+        url.pathToFileURL(path.join(basepath, 'src', 'entry.ts')).href
+      );
+    });
   });
 
   it('uses Node TypeScript stripping defaults on Node 26', () => {
