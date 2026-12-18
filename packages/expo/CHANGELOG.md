@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Upgrade `react-native-webview` to 17.1.0 (New Architecture / Fabric only; upstream drops Legacy Architecture/Paper support and requires React Native 0.80+). ([#55687](https://github.com/expo/expo/pull/55687) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Dismiss the Fast Refresh error screen when undoing a syntax error restores the previous code. ([#55733](https://github.com/expo/expo/pull/55733) by [@behenate](https://github.com/behenate))
+- Updated dependencies. ([#55737](https://github.com/expo/expo/pull/55737), [#55733](https://github.com/expo/expo/pull/55733), [#55777](https://github.com/expo/expo/pull/55777), [#55552](https://github.com/expo/expo/pull/55552), [#55550](https://github.com/expo/expo/pull/55550), [#55806](https://github.com/expo/expo/pull/55806), [#55568](https://github.com/expo/expo/pull/55568), [#55788](https://github.com/expo/expo/pull/55788))
+  - expo-modules-autolinking@59.0.5
+  - @expo/cli@59.0.5
+  - expo-modules-core@59.0.5
+  - @expo/metro-config@59.0.5
+
 ## 59.0.4
 
 ### Patch Changes

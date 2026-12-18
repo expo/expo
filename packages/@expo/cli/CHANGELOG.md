@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Dismiss the Fast Refresh error screen when undoing a syntax error restores the previous code. ([#55733](https://github.com/expo/expo/pull/55733) by [@behenate](https://github.com/behenate))
+- Run the development server's CORS check before Metro's `server.unstable_priorityMiddleware`, so that the check also covers that middleware. ([#55777](https://github.com/expo/expo/pull/55777) by [@vzaidman](https://github.com/vzaidman))
+- Updated dependencies. ([#55806](https://github.com/expo/expo/pull/55806), [#55568](https://github.com/expo/expo/pull/55568), [#55788](https://github.com/expo/expo/pull/55788))
+  - @expo/metro-config@59.0.5
+
 ## 59.0.4
 
 ### Patch Changes

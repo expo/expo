@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [iOS] Add `MeasurableNativeView` for views of Expo Modules v2. A view type that adopts it gives Yoga the size of its content for its props, as React Native's text does. ([#55552](https://github.com/expo/expo/pull/55552) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add `ExpoNativeView.withSynchronousEvents(_:)` for views of Expo Modules v2. The events that a view dispatches in it are synchronous: React Native handles them and mounts the updates of their handlers before the current frame is displayed. It's experimental, because it's built on React Native's `experimental_flushSync`. ([#55550](https://github.com/expo/expo/pull/55550) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.4
 
 ### Patch Changes

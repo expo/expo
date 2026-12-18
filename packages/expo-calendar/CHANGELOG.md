@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Return the IANA time zone identifier instead of a localized abbreviation from `CalendarEvent.timeZone` and `CalendarReminder.timeZone`. ([#55635](https://github.com/expo/expo/pull/55635) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Create the shared event store on first use instead of at app launch. On an iPhone 16 Pro, the store and the access check took about 5 ms of launch time. ([#55766](https://github.com/expo/expo/pull/55766) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.1
 
 ### Patch Changes
