@@ -25,6 +25,11 @@ namespace views = expo::views;
 namespace {
 
 /**
+ The number of `performWithSynchronousEvents:` calls that run on the current thread.
+ */
+thread_local int synchronousViewEventsDepth = 0;
+
+/**
  Decodes no props. The flavor of a class that wasn't registered with a decoder gets it, so Fabric can
  still create the component.
  */
@@ -87,6 +92,11 @@ std::shared_ptr<const views::NewComponentFlavor> makeComponentFlavor(
 } // namespace
 
 namespace expo::views {
+
+bool isDispatchingSynchronousViewEvents() noexcept
+{
+  return synchronousViewEventsDepth > 0;
+}
 
 react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
 {
@@ -167,6 +177,16 @@ react::ComponentDescriptorProvider componentDescriptorProvider(Class viewClass)
     eventEmitter = _eventEmitter;
   }
   views::dispatchViewEvent(eventEmitter, name, encodePayload);
+}
+
++ (void)performWithSynchronousEvents:(NS_NOESCAPE void (^)(void))block
+{
+  RCTAssertMainQueue();
+  struct DepthGuard {
+    DepthGuard() { synchronousViewEventsDepth++; }
+    ~DepthGuard() { synchronousViewEventsDepth--; }
+  } guard;
+  block();
 }
 
 #pragma mark - Component registration
