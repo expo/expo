@@ -134,7 +134,8 @@ export function importExportLiveBindingsPlugin(
   const getWrapperId = (path: NodePath, parentImportLocal: ID, name?: string): ID => {
     const base = name ?? parentImportLocal;
     if (inlineRequires) {
-      return path.scope.generateUid(base);
+      // Babel strips trailing digits, making numbered imports compete for the same name.
+      return path.scope.generateUid(/\d$/.test(base) ? base + 'Cache' : base);
     } else if (name && t.isValidIdentifier(name)) {
       return name;
     } else {
