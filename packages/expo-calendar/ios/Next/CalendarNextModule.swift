@@ -19,13 +19,12 @@ public final class CalendarNextModule: Module {
 
     OnCreate {
       self.appContext?.permissions?.register([
-        CalendarNextPermissionsRequester(eventStore: eventStore),
-        CalendarWriteOnlyNextPermissionsRequester(eventStore: eventStore),
-        RemindersNextPermissionRequester(eventStore: eventStore)
+        CalendarNextPermissionsRequester(),
+        CalendarWriteOnlyNextPermissionsRequester(),
+        RemindersNextPermissionRequester()
       ])
-      self.calendarAccessGuard = CalendarAccessGuard(eventStore: eventStore, appContext: appContext)
+      self.calendarAccessGuard = CalendarAccessGuard(appContext: appContext)
       self.calendarPermissionRequester = CalendarPermissionRequester(appContext: appContext)
-      self.calendarAccessGuard?.initializePermittedEntities()
     }
 
     Function("getDefaultCalendarSync") { () -> ExpoCalendar in
