@@ -212,6 +212,20 @@ it('keeps named, default and namespace re-exports from one dependency live', asy
   }
 });
 
+it('uses the star re-export to satisfy a bare import once in source order', async () => {
+  const { babel, native } = await pair(`
+    import 'a';
+    import 'b';
+    export * from 'a';
+    export function read() { return exports.value; }
+  `);
+  for (const result of [babel, native]) {
+    const { before, first, second } = execute(result);
+    expect(before).toEqual(['a', 'b']);
+    expect([first, second]).toEqual([7, 9]);
+  }
+});
+
 it('keeps an empty re-export eager while deferring interop from the same source', async () => {
   const { babel, native } = await pair(`
     export { default as item } from 'a';

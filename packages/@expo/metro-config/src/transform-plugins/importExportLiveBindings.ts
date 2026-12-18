@@ -662,15 +662,15 @@ export function importExportLiveBindingsPlugin(
             }
             importStatement = withLocation(importStatement, importDeclaration.loc);
             esmStatements.push(importStatement);
+            const exportAllStatement = state.exportAll.get(local);
             if (inlineRequires) {
               if (importDeclaration.kind !== ImportDeclarationKind.REQUIRE) {
                 state.interopNodes.add(importStatement);
-              } else if (moduleSpecifiers.explicitSideEffect) {
+              } else if (moduleSpecifiers.explicitSideEffect && !exportAllStatement) {
                 // Keep a top-level use for a bare import even when Metro inlines the binding.
                 esmStatements.push(t.expressionStatement(t.identifier(local)));
               }
             }
-            const exportAllStatement = state.exportAll.get(local);
             if (exportAllStatement != null) {
               esmStatements.push(exportAllStatement);
             }

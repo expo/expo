@@ -283,7 +283,9 @@ export function createMetroLiveBindingsPlugin(
         if (module.requiredLocalReferenced || !lazy) {
           preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
         }
-        if (module.explicitSideEffect && lazy) preamble.push(`${module.requireCall};`);
+        if (module.explicitSideEffect && lazy && !module.exportAll) {
+          preamble.push(`${module.requireCall};`);
+        }
         for (const operation of module.afterImport) {
           if (operation.kind === 'statement') {
             preamble.push(operation.code);
