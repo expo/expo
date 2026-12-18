@@ -1,27 +1,37 @@
 #if os(iOS)
 import UIKit
 
-extension ImageView: UIDragInteractionDelegate {
+extension ImageView {
   func setDraggable(_ draggable: Bool) {
-    let existing = interactions.first { ($0 as? UIDragInteraction)?.delegate === self }
-    if draggable && existing == nil {
-      let interaction = UIDragInteraction(delegate: self)
-      interaction.isEnabled = true
-      addInteraction(interaction)
-    } else if !draggable, let existing {
-      resetDrag()
-      removeInteraction(existing)
+    if draggable, dragDelegate == nil {
+      let delegate = ImageDragDelegate()
+      dragDelegate = delegate
+      delegate.interaction.isEnabled = true
+      addInteraction(delegate.interaction)
+    } else if !draggable, let dragDelegate {
+      dragDelegate.reset()
+      removeInteraction(dragDelegate.interaction)
+      self.dragDelegate = nil
     }
   }
+}
 
-  func resetDrag() {
-    dragItem = nil
-    sdImageView.isHidden = false
+final class ImageDragDelegate: NSObject, UIDragInteractionDelegate {
+  private(set) lazy var interaction = UIDragInteraction(delegate: self)
+  private weak var dragItem: UIDragItem?
+
+  private var imageView: ImageView? {
+    interaction.view as? ImageView
   }
 
-  public func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
+  func reset() {
+    dragItem = nil
+    imageView?.sdImageView.layer.isHidden = false
+  }
+
+  func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
     // The image view can still show a placeholder or a previous source while loading.
-    guard let image = sourceImage, !image.isSymbolImage, let bitmap = image.cgImage else {
+    guard dragItem == nil, let image = imageView?.sourceImage, !image.isSymbolImage, let bitmap = image.cgImage else {
       return []
     }
     // UIKit can encode a named image as an asset reference that the receiving app can't resolve.
@@ -31,14 +41,15 @@ extension ImageView: UIDragInteractionDelegate {
     return [item]
   }
 
-  public func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: UIDragSession) {
+  func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: UIDragSession) {
     // Wait until the lift is complete so a long press can still present a context menu.
     if let dragItem, session.items.first === dragItem {
-      sdImageView.isHidden = true
+      // Setting SDAnimatedImageView.isHidden restarts manually paused animations on restore.
+      imageView?.sdImageView.layer.isHidden = true
     }
   }
 
-  public func dragInteraction(
+  func dragInteraction(
     _ interaction: UIDragInteraction,
     previewForCancelling item: UIDragItem,
     withDefault defaultPreview: UITargetedDragPreview
@@ -47,13 +58,13 @@ extension ImageView: UIDragInteractionDelegate {
     return item === dragItem ? defaultPreview : nil
   }
 
-  public func dragInteraction(_ interaction: UIDragInteraction, session: UIDragSession, didEndWith operation: UIDropOperation) {
+  func dragInteraction(_ interaction: UIDragInteraction, session: UIDragSession, didEndWith operation: UIDropOperation) {
     if let dragItem, session.items.first === dragItem {
-      resetDrag()
+      reset()
     }
   }
 
-  public func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: UIDragSession) -> Bool {
+  func dragInteraction(_ interaction: UIDragInteraction, sessionAllowsMoveOperation session: UIDragSession) -> Bool {
     return false
   }
 }

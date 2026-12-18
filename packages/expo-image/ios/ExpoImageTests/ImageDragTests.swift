@@ -3,6 +3,8 @@ import ExpoModulesTestCore
 import Testing
 import UIKit
 
+internal import SDWebImage
+
 @testable import ExpoImage
 @testable import ExpoModulesCore
 
@@ -22,6 +24,12 @@ struct ImageDragTests {
     try prop.set(value: value as Any, onView: view, appContext: context)
   }
 
+  private func enableDragging() throws -> (UIDragInteraction, UIDragInteractionDelegate) {
+    try setProp("draggable", to: true)
+    let interaction = try #require(interactions.first)
+    return (interaction, try #require(interaction.delegate))
+  }
+
   @Test
   func `dragging is opt-in and removing the prop removes the interaction`() throws {
     #expect(interactions.isEmpty)
@@ -38,10 +46,8 @@ struct ImageDragTests {
   }
 
   @Test
-  func `only the loaded image is available to copy`() throws {
-    try setProp("draggable", to: true)
-    let interaction = try #require(interactions.first)
-    let delegate = try #require(interaction.delegate)
+  func `only the loaded image is available to copy`() async throws {
+    let (interaction, delegate) = try enableDragging()
     let session = DragSession()
     let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
 
@@ -53,15 +59,24 @@ struct ImageDragTests {
     view.renderImageRef(image)
     let items = delegate.dragInteraction(interaction, itemsForBeginning: session)
     #expect(items.count == 1)
-    #expect(items.first?.itemProvider.canLoadObject(ofClass: UIImage.self) == true)
+    let provider = try #require(items.first?.itemProvider)
+    let width: Int? = await withCheckedContinuation { continuation in
+      provider.loadObject(ofClass: UIImage.self) { object, _ in
+        continuation.resume(returning: (object as? UIImage)?.cgImage?.width)
+      }
+    }
+    #expect(width == image.cgImage?.width)
     #expect(delegate.dragInteraction?(interaction, sessionAllowsMoveOperation: session) == false)
 
-    // The previous bitmap can remain visible while the next source loads.
     try setProp("source", to: [["uri": "https://example.com/next.jpg"]])
+    #expect(view.sdImageView.image === image)
     #expect(delegate.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
 
     view.renderImageRef(image)
     view.recyclingKey = "second"
+    #expect(delegate.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
+
+    view.renderImageRef(UIImage(ciImage: CIImage(color: .red)))
     #expect(delegate.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
 
     view.renderImageRef(try #require(UIImage(systemName: "star")))
@@ -70,45 +85,86 @@ struct ImageDragTests {
 
   @Test(arguments: [UIDropOperation.copy, .cancel, .forbidden])
   func `only an active drag hides the thumbnail`(operation: UIDropOperation) throws {
-    try setProp("draggable", to: true)
-    let interaction = try #require(interactions.first)
-    let delegate = try #require(interaction.delegate)
-    let thumbnail = try #require(view.subviews.first { $0 is UIImageView })
+    let (interaction, delegate) = try enableDragging()
     view.renderImageRef(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in })
     let session = DragSession()
     session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
-    #expect(!thumbnail.isHidden)
+    #expect(!view.sdImageView.layer.isHidden)
     delegate.dragInteraction?(interaction, sessionWillBegin: session)
-    #expect(thumbnail.isHidden)
+    #expect(view.sdImageView.layer.isHidden)
     #expect(!view.isHidden)
+    #expect(delegate.dragInteraction(interaction, itemsForBeginning: DragSession()).isEmpty)
     delegate.dragInteraction?(interaction, session: session, didEndWith: operation)
-    #expect(!thumbnail.isHidden)
+    #expect(!view.sdImageView.layer.isHidden)
+  }
+
+  @Test
+  func `reloading the same source keeps it hidden until the drag ends or the source changes`() throws {
+    let (interaction, delegate) = try enableDragging()
+    let session = DragSession()
+    let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+    try setProp("source", to: [["uri": "https://example.com/photo.jpg"]])
+    view.renderSourceImage(renderer.image { _ in })
+    session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
+    delegate.dragInteraction?(interaction, sessionWillBegin: session)
+
+    let reloaded = renderer.image { _ in }
+    view.renderSourceImage(reloaded)
+    #expect(view.sdImageView.image === reloaded)
+    #expect(view.sdImageView.layer.isHidden)
+
+    try setProp("source", to: SharedRef<UIImage>(renderer.image { _ in }))
+    #expect(!view.sdImageView.layer.isHidden)
+  }
+
+  @Test
+  func `dragging and disabling dragging preserve a manual pause`() throws {
+    let gif = try #require(Data(
+      base64Encoded: "R0lGODlhCgAKAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAACgAKAAAIEgABCBxIsKDBgwgT" +
+        "KlzIsGHCgAAh+QQBFAABACwAAAAACgAKAIEAAP8AAAAAAAAAAAAIEgABCBxIsKDBgwgTKlzIsGHCgAA7"
+    ))
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    view.frame = window.bounds
+    window.addSubview(view)
+    defer { view.removeFromSuperview() }
+    view.renderImageRef(try #require(SDAnimatedImage(data: gif, scale: 1)))
+    let thumbnail = view.sdImageView
+    try #require(thumbnail.isAnimating)
+    thumbnail.stopAnimating()
+
+    let (interaction, delegate) = try enableDragging()
+    let session = DragSession()
+    session.items = delegate.dragInteraction(interaction, itemsForBeginning: session)
+    try #require(session.items.count == 1)
+    delegate.dragInteraction?(interaction, sessionWillBegin: session)
+    delegate.dragInteraction?(interaction, session: session, didEndWith: .cancel)
+    #expect(!thumbnail.isAnimating)
+    thumbnail.stopAnimating()
+    try setProp("draggable", to: false)
+    #expect(!thumbnail.isAnimating)
   }
 
   @Test
   func `recycling or disabling dragging restores the thumbnail`() throws {
-    try setProp("draggable", to: true)
-    let interaction = try #require(interactions.first)
-    let delegate = try #require(interaction.delegate)
-    let thumbnail = try #require(view.subviews.first { $0 is UIImageView })
+    let (interaction, delegate) = try enableDragging()
     let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
     view.recyclingKey = "first"
     view.renderImageRef(image)
     let first = DragSession()
     first.items = delegate.dragInteraction(interaction, itemsForBeginning: first)
     delegate.dragInteraction?(interaction, sessionWillBegin: first)
-    #expect(thumbnail.isHidden)
+    #expect(view.sdImageView.layer.isHidden)
 
     view.recyclingKey = "second"
     view.renderImageRef(image)
-    #expect(!thumbnail.isHidden)
+    #expect(!view.sdImageView.layer.isHidden)
     let second = DragSession()
     second.items = delegate.dragInteraction(interaction, itemsForBeginning: second)
     delegate.dragInteraction?(interaction, sessionWillBegin: second)
     delegate.dragInteraction?(interaction, session: first, didEndWith: .cancel)
-    #expect(thumbnail.isHidden)
+    #expect(view.sdImageView.layer.isHidden)
     try setProp("draggable", to: false)
-    #expect(!thumbnail.isHidden)
+    #expect(!view.sdImageView.layer.isHidden)
   }
 }
 

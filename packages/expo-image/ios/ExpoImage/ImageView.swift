@@ -20,7 +20,7 @@ public final class ImageView: ExpoView {
   let sdImageView = SDAnimatedImageView(frame: .zero)
 
   #if os(iOS)
-  weak var dragItem: UIDragItem?
+  var dragDelegate: ImageDragDelegate?
   #endif
 
   // Custom image manager doesn't use shared loaders managers by default,
@@ -55,8 +55,9 @@ public final class ImageView: ExpoView {
   var sourceImage: UIImage? {
     didSet {
       #if os(iOS)
-      if oldValue !== sourceImage, dragItem != nil {
-        resetDrag()
+      // A resize can produce a new bitmap for the same source during a drag.
+      if oldValue !== sourceImage, sourceImage == nil || sources == nil {
+        dragDelegate?.reset()
       }
       #endif
       if sourceImage !== renderedImage?.image {
