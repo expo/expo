@@ -47,6 +47,16 @@ describe('shared config getters', () => {
     expect(getUpdatesEnabled({ updates: {} })).toBe(false);
   });
 
+  it(`throws when code signing metadata is provided without a certificate`, () => {
+    expect(() =>
+      getUpdatesCodeSigningCertificate('/app', {
+        updates: { codeSigningMetadata: { alg: 'rsa-v1_5-sha256', keyid: 'test' } },
+      })
+    ).toThrow(
+      '`updates.codeSigningMetadata` is set in the app config, but `updates.codeSigningCertificate` is not, so the app would be built without code signing'
+    );
+  });
+
   it(`returns correct value from all getters if value provided`, () => {
     vol.fromJSON({
       '/app/hello': fsReal.readFileSync(sampleCodeSigningCertificatePath, 'utf-8'),

@@ -209,6 +209,14 @@ export function getUpdatesCodeSigningCertificate(
 ): string | undefined {
   const codeSigningCertificatePath = config.updates?.codeSigningCertificate;
   if (!codeSigningCertificatePath) {
+    // Without the certificate, the app does not verify updates and the metadata has no effect.
+    // Building here would produce an app without code signing for a developer who believes that
+    // it is on, for example when the path is only set in some environments.
+    if (config.updates?.codeSigningMetadata) {
+      throw new Error(
+        '`updates.codeSigningMetadata` is set in the app config, but `updates.codeSigningCertificate` is not, so the app would be built without code signing and would run updates that are not signed. The certificate path was probably removed or is not set for this environment. To use code signing, set `updates.codeSigningCertificate` to the path of the certificate. To build without code signing, remove `updates.codeSigningMetadata`.'
+      );
+    }
     return undefined;
   }
 
