@@ -46,6 +46,6 @@ public class CalendarAccessGuard {
       throw MissingPermissionsException(permissionName)
     }
 
-    SharedEventStore.shared.resetIfAccessWasGranted(to: entity)
+    SharedEventStore.shared.resetIfAccessChanged(for: entity)
   }
 }

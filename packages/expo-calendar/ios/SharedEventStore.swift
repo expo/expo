@@ -8,46 +8,57 @@ internal final class SharedEventStore {
 
   let eventStore: EKEventStore
 
-  /// The entities that the store had full access to when it was created or last reset. A store that was created before
-  /// the user granted access to an entity doesn't see the data of that entity until it is reset.
-  private let entitiesWithAccess: Mutex<EKEntityMask>
+  /// The access to events and reminders when the store was created or last reset. A store doesn't see the data that
+  /// the user gave access to after that until it is reset.
+  private let accessAtLastReset: Mutex<Access>
 
   private init() {
     // Read the access before the store is created. If the user grants access between these two calls, the store gets
     // an extra reset instead of a missing one.
-    entitiesWithAccess = Mutex(Self.entitiesWithFullAccess())
+    accessAtLastReset = Mutex(Access.current())
     eventStore = EKEventStore()
   }
 
-  /// Resets the store if the user granted access to the entity after the store was created, so that the store sees
-  /// the data of the entity. A reset makes the objects that were fetched from the store invalid, so it happens at most
-  /// once for each entity.
-  func resetIfAccessWasGranted(to entity: EKEntityType) {
-    let mask: EKEntityMask = entity == .reminder ? .reminder : .event
-    entitiesWithAccess.withLock { entities in
-      if entities.contains(mask) {
+  /// Resets the store if the access to the entity changed after the store was created or last reset, for example when
+  /// the user granted access or changed write-only access to full access. A reset makes the objects that were fetched
+  /// from the store invalid, so it happens only when the access changed.
+  func resetIfAccessChanged(for entity: EKEntityType) {
+    accessAtLastReset.withLock { access in
+      // Full access is the most access there is, so the current status doesn't need to be read.
+      if Self.isFullAccess(access[entity]) {
+        return
+      }
+      if EKEventStore.authorizationStatus(for: entity) == access[entity] {
         return
       }
       eventStore.reset()
-      entities.insert(mask)
+      // The reset applies the current access to both entities, so a later call for the other entity doesn't reset the
+      // store again.
+      access = Access.current()
     }
   }
 
-  private static func entitiesWithFullAccess() -> EKEntityMask {
-    var entities: EKEntityMask = []
-    if hasFullAccess(to: .event) {
-      entities.insert(.event)
-    }
-    if hasFullAccess(to: .reminder) {
-      entities.insert(.reminder)
-    }
-    return entities
-  }
-
-  private static func hasFullAccess(to entity: EKEntityType) -> Bool {
+  private static func isFullAccess(_ status: EKAuthorizationStatus) -> Bool {
     if #available(iOS 17.0, *) {
-      return EKEventStore.authorizationStatus(for: entity) == .fullAccess
+      return status == .fullAccess
     }
-    return EKEventStore.authorizationStatus(for: entity) == .authorized
+    return status == .authorized
+  }
+
+  /// The authorization status for events and for reminders.
+  private struct Access {
+    var event: EKAuthorizationStatus
+    var reminder: EKAuthorizationStatus
+
+    subscript(entity: EKEntityType) -> EKAuthorizationStatus {
+      return entity == .reminder ? reminder : event
+    }
+
+    static func current() -> Access {
+      return Access(
+        event: EKEventStore.authorizationStatus(for: .event),
+        reminder: EKEventStore.authorizationStatus(for: .reminder)
+      )
+    }
   }
 }

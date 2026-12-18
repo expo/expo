@@ -445,7 +445,7 @@ public class CalendarModule: Module {
       throw MissingPermissionsException(message)
     }
 
-    SharedEventStore.shared.resetIfAccessWasGranted(to: entity)
+    SharedEventStore.shared.resetIfAccessChanged(for: entity)
   }
 
   private func getReminder(from details: Reminder) throws -> EKReminder {
