@@ -34,6 +34,38 @@ function getAlgorithmForKeyType(keyType: string | undefined): CodeSigningMetadat
   return algorithm;
 }
 
+const PEM_CERTIFICATE_BEGIN_LINE = '-----BEGIN CERTIFICATE-----';
+const PEM_CERTIFICATE_END_LINE = '-----END CERTIFICATE-----';
+
+/**
+ * Checks that a certificate file has the form that expo-updates reads on a device: one
+ * certificate, with the BEGIN and END markers on their own lines and only Base64 between them.
+ *
+ * This command reads more forms than that, for example a file with other PEM labels or with
+ * everything on one line. The file is embedded in the app as it is, so without this check an app
+ * could be built with a certificate that it cannot read, and it would reject every update.
+ */
+export function assertCertificatePEMIsReadableByDevices(certificatePEM: string): void {
+  const lines = certificatePEM.split(/\r\n|\r|\n/);
+  const beginLineIndex = lines.indexOf(PEM_CERTIFICATE_BEGIN_LINE);
+  const endLineIndex = lines.indexOf(PEM_CERTIFICATE_END_LINE);
+  const isSingleCertificate =
+    certificatePEM.split(PEM_CERTIFICATE_BEGIN_LINE).length === 2 &&
+    certificatePEM.split(PEM_CERTIFICATE_END_LINE).length === 2;
+  const hasMarkersOnTheirOwnLines = beginLineIndex !== -1 && endLineIndex > beginLineIndex;
+  const hasOnlyBase64BetweenMarkers =
+    hasMarkersOnTheirOwnLines &&
+    /^[A-Za-z0-9+/]+={0,2}$/.test(lines.slice(beginLineIndex + 1, endLineIndex).join(''));
+  if (isSingleCertificate && hasOnlyBase64BetweenMarkers) {
+    return;
+  }
+
+  throw new CommandError(
+    'INVALID_CERTIFICATE_FILE',
+    `certificate.pem is not in the form that apps can read, so an app built with it would reject every update. The file must contain exactly one certificate, with "${PEM_CERTIFICATE_BEGIN_LINE}" and "${PEM_CERTIFICATE_END_LINE}" each on their own line and only Base64 lines between them. Generate the certificate again with \`expo-updates codesigning:generate\`, or rewrite the file in that form.`
+  );
+}
+
 export async function configureCodeSigningAsync(
   projectRoot: string,
   { certificateInput, keyInput, keyid }: Options
@@ -50,6 +82,10 @@ export async function configureCodeSigningAsync(
   const certificate = convertCertificatePEMToCertificate(certificatePEM);
   const keyPair = convertKeyPairPEMToKeyPair({ privateKeyPEM, publicKeyPEM });
   validateSelfSignedCertificate(certificate, keyPair);
+  const alg = getAlgorithmForKeyType(certificate.publicKey.asymmetricKeyType);
+  if (alg === 'ml-dsa-87') {
+    assertCertificatePEMIsReadableByDevices(certificatePEM);
+  }
 
   const { exp } = getConfig(projectRoot, { skipSDKVersionRequirement: true });
 
@@ -57,7 +93,7 @@ export async function configureCodeSigningAsync(
     codeSigningCertificate: `./${path.relative(projectRoot, certificateInputDir)}/certificate.pem`,
     codeSigningMetadata: {
       keyid: keyid ?? 'main',
-      alg: getAlgorithmForKeyType(certificate.publicKey.asymmetricKeyType),
+      alg,
     },
   };
   await attemptModification(

@@ -10,7 +10,10 @@ import fs from 'fs';
 import { vol } from 'memfs';
 import path from 'path';
 
-import { configureCodeSigningAsync } from '../configureCodeSigningAsync';
+import {
+  assertCertificatePEMIsReadableByDevices,
+  configureCodeSigningAsync,
+} from '../configureCodeSigningAsync';
 
 jest.mock('fs');
 jest.mock('node:fs', () => require('memfs').fs);
@@ -122,6 +125,46 @@ describe('codesigning:configure', () => {
     });
   });
 
+  itWithMLDSA87('throws when apps cannot read the form of an ML-DSA-87 certificate', async () => {
+    const projectRoot = '/wat';
+
+    const keyPair = generateKeyPair('ml-dsa-87');
+    const validityNotBefore = new Date();
+    const validityNotAfter = new Date();
+    validityNotAfter.setFullYear(validityNotAfter.getFullYear() + 1);
+    const certificate = generateSelfSignedCodeSigningCertificate({
+      keyPair,
+      validityNotBefore,
+      validityNotAfter,
+      commonName: 'hello',
+    });
+    const keyPairPEM = convertKeyPairToPEM(keyPair);
+
+    vol.fromJSON(
+      {
+        'package.json': JSON.stringify({ dependencies: { expo: '40.0.0' } }),
+        'app.json': JSON.stringify({ name: 'test', slug: 'wat', sdkVersion: '40.0.0' }),
+        'certificates/certificate.pem': convertCertificateToCertificatePEM(certificate).replace(
+          /\n/g,
+          ''
+        ),
+        'keys/private-key.pem': keyPairPEM.privateKeyPEM,
+        'keys/public-key.pem': keyPairPEM.publicKeyPEM,
+        'node_modules/expo/package.json': JSON.stringify({ name: 'expo', version: '40.0.0' }),
+      },
+      projectRoot
+    );
+
+    await expect(
+      configureCodeSigningAsync(projectRoot, {
+        certificateInput: 'certificates',
+        keyInput: 'keys',
+        keyid: undefined,
+      })
+    ).rejects.toThrow('certificate.pem is not in the form that apps can read');
+    expect(getConfig(projectRoot).exp.updates?.codeSigningMetadata).toBeUndefined();
+  });
+
   it('validates the certificate', async () => {
     const projectRoot = '/wat';
 
@@ -162,5 +205,43 @@ describe('codesigning:configure', () => {
     const config = getConfig(projectRoot);
     expect((config.exp.updates as any)?.codeSigningCertificate).toBeUndefined();
     expect((config.exp.updates as any)?.codeSigningMetadata).toBeUndefined();
+  });
+});
+
+describe(assertCertificatePEMIsReadableByDevices, () => {
+  const lines = ['MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA', 'q83vEjRWeJA='];
+  const certificatePEM = [
+    '-----BEGIN CERTIFICATE-----',
+    ...lines,
+    '-----END CERTIFICATE-----',
+    '',
+  ].join('\n');
+  const error = 'certificate.pem is not in the form that apps can read';
+
+  it('accepts one certificate with the markers on their own lines', () => {
+    expect(() => assertCertificatePEMIsReadableByDevices(certificatePEM)).not.toThrow();
+    expect(() =>
+      assertCertificatePEMIsReadableByDevices(certificatePEM.replace(/\n/g, '\r\n'))
+    ).not.toThrow();
+  });
+
+  it('throws when the certificate is on one line', () => {
+    expect(() =>
+      assertCertificatePEMIsReadableByDevices(certificatePEM.replace(/\n/g, ''))
+    ).toThrow(error);
+  });
+
+  it('throws when the PEM label is not CERTIFICATE', () => {
+    expect(() =>
+      assertCertificatePEMIsReadableByDevices(
+        certificatePEM.replace(/CERTIFICATE-----/g, 'X509 CERTIFICATE-----')
+      )
+    ).toThrow(error);
+  });
+
+  it('throws when the file contains two certificates', () => {
+    expect(() => assertCertificatePEMIsReadableByDevices(certificatePEM + certificatePEM)).toThrow(
+      error
+    );
   });
 });
