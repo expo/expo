@@ -217,7 +217,7 @@ export function importExportLiveBindingsPlugin(
     const deferInterop = (
       declaration: t.VariableDeclarator,
       scope: NodePath['scope'],
-      interopNodes: State['interopNodes']
+      state: State
     ): t.FunctionDeclaration | undefined => {
       // Metro's Program.exit only moves eligible requires into the interop call.
       const { id, init } = declaration;
@@ -233,11 +233,17 @@ export function importExportLiveBindingsPlugin(
 
       // Move the original initializer so Metro retains its import location.
       const cache = lazyInteropExpression(t, id.name, init);
-      declaration.init = null;
+      // A cycle can populate the cache with partial exports during an eager require.
+      // An explicit initializer clears that value once the require has returned.
+      const request = source.arguments[0];
+      const specifiers = t.isStringLiteral(request) && state.importSpecifiers.get(request.value);
+      const eager =
+        specifiers && (specifiers.explicitSideEffect || state.exportAll.has(specifiers.REQUIRE!));
+      declaration.init = eager ? t.nullLiteral() : null;
 
       // A direct re-export already has a getter. Never move require into user code.
       const [first] = refs;
-      if (refs.length === 1 && first && interopNodes.has(first.node)) {
+      if (refs.length === 1 && first && state.interopNodes.has(first.node)) {
         replaceRead(first, cache);
         return;
       }
@@ -257,7 +263,7 @@ export function importExportLiveBindingsPlugin(
       for (const statement of node.body) {
         body.push(statement);
         if (!interopNodes.has(statement) || !t.isVariableDeclaration(statement)) continue;
-        const getter = deferInterop(statement.declarations[0]!, scope, interopNodes);
+        const getter = deferInterop(statement.declarations[0]!, scope, this);
         if (getter) body.push(getter);
       }
       node.body = body;

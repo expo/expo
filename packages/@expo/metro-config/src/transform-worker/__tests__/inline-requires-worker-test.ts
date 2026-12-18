@@ -212,6 +212,36 @@ it('keeps named, default and namespace re-exports from one dependency live', asy
   }
 });
 
+it.each([
+  "import 'b'; export * as ns from 'b';",
+  "export * as ns from 'b'; export * from 'b';",
+  "import * as ns from 'b'; export { ns }; import 'b';",
+])('discards a partial namespace read during a require cycle for %s', async (source) => {
+  const { babel, native } = await pair(source, { dev: false });
+  for (const result of [babel, native]) {
+    const a = { exports: {} as { ns: { final?: number } } };
+    const b: { final?: number } = {};
+    let started = false;
+    const load = () => {
+      if (!started) {
+        started = true;
+        // b reads a's namespace re-export before adding its last CommonJS export.
+        void a.exports.ns;
+        b.final = 42;
+      }
+      return b;
+    };
+    runInNewContext(result.output[0]!.data.code, {
+      __d: (factory: (...args: unknown[]) => void) =>
+        factory({}, load, load, load, a, a.exports, ['b']),
+    });
+    expect(started).toBe(true);
+    const ns = a.exports.ns;
+    expect(ns.final).toBe(42);
+    expect(a.exports.ns).toBe(ns);
+  }
+});
+
 it('uses the star re-export to satisfy a bare import once in source order', async () => {
   const { babel, native } = await pair(`
     import 'a';

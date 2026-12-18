@@ -297,12 +297,13 @@ export function createMetroLiveBindingsPlugin(
             const { local, init, lazy, getter } = operation;
             if (!lazy) {
               preamble.push(`var ${local} = ${init};`);
-            } else if (getter) {
-              preamble.push(
-                `var ${local}; function ${getter}() { return ${interopCache(operation)}; }`
-              );
             } else {
-              preamble.push(`var ${local};`);
+              // Discard partial exports cached by a cyclic read during the eager require.
+              const reset = module.explicitSideEffect || module.exportAll ? ' = null' : '';
+              preamble.push(`var ${local}${reset};`);
+              if (getter) {
+                preamble.push(`function ${getter}() { return ${interopCache(operation)}; }`);
+              }
             }
           }
         }
@@ -808,8 +809,14 @@ export function createMetroLiveBindingsPlugin(
     ${target}[k] = ${requiredLocal}[k];
   }
 });`;
-              if (liveBindings) module.afterImport.push({ kind: 'statement', code });
-              else state.exportStatements.push(code);
+              if (!liveBindings) {
+                state.exportStatements.push(code);
+              } else if (shouldDeferInterop(source, exportPath.context)) {
+                // Enumerate the module before resetting any lazy interop caches.
+                module.afterImport.unshift({ kind: 'statement', code });
+              } else {
+                module.afterImport.push({ kind: 'statement', code });
+              }
             }
           }
           exportPath.remove();
