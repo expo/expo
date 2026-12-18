@@ -83,7 +83,7 @@ function toFormat(filename: string, isLegacy: boolean): Format {
 export interface ModuleOptions {
   paths?: string[];
   sourceMap?: string;
-  /** On Node, cache: false requires CommonJS and skips the module cache. */
+  /** Set to `false` to keep this module out of `require.cache`. Node requires CommonJS in this mode. */
   cache?: boolean;
 }
 
@@ -137,7 +137,8 @@ function setSourceMapsState(state: SourceMapsState): void {
   }
 }
 
-// Reuse the same wrapper across reloads, but isolate nested evaluations.
+// Nested evaluations need distinct map files. Reusing paths across reloads
+// keeps V8 from caching a new wrapper for every evaluation.
 let mapDepth = 0;
 
 function makeSourceMapTempPath(filename: string) {
@@ -164,8 +165,7 @@ function writeSourceMap(filename: string, sourceMap?: string): string | undefine
   }
 }
 
-// Metro can append sourceURL, debugId or other comments after the map.
-// Walk the footer backwards so the last directive of each kind wins.
+// Metro can append comments after sourceMappingURL. The last directive of each kind wins.
 function readSourceDirectives(code: string) {
   const directives: Record<string, string> = {};
   while (code) {
@@ -185,9 +185,9 @@ function readSourceDirectives(code: string) {
 
 const CJS_WRAP_PARAMS = ['exports', 'require', 'module', '__filename', '__dirname'];
 
-// Keep large data URLs out of the native wrapper. Node resolves inline sources
-// against the bundle, but would resolve them against the temporary file instead.
-// See Node’s internal sourceMapFromDataUrl and sourcesToAbsolute helpers in
+// V8 would retain the inline map in the cached wrapper. Resolve source paths
+// against the bundle before moving the map to a temporary file.
+// See Node's sourceMapFromDataUrl and sourcesToAbsolute helpers.
 // https://github.com/nodejs/node/blob/v24.22.3/lib/internal/source_map/source_map_cache.js#L290-L338
 function readInlineSourceMap(data: string, filename: string): string | undefined {
   try {
@@ -212,7 +212,10 @@ function readInlineSourceMap(data: string, filename: string): string | undefined
   }
 }
 
-/** Reset V8's legacy RegExp statics, including `RegExp.input` */
+/**
+ * V8 stores the input of the last successful match in `RegExp.input`.
+ * Matching an empty string releases the reference to the bundle or error stack.
+ */
 function resetRegExpState(): void {
   /(?:)/.test('');
 }
@@ -227,12 +230,12 @@ function compileModuleSource(
   const uncached = isUncachedNodeModule(opts);
   let body: ReturnType<typeof vm.compileFunction> | undefined;
 
-  // Precise coverage already retains scripts and needs the real source lengths
-  // from Node's loader. A wrapper would report a second script at the same URL.
+  // Coverage needs the bundle's line lengths. Compiling a wrapper separately
+  // would also report two scripts at the same URL.
   if (uncached && !process.env.NODE_V8_COVERAGE) {
     body = vm.compileFunction(code, CJS_WRAP_PARAMS, {
       filename: compileFilename,
-      // V8 skips its script cache when the function has a context extension.
+      // A context extension prevents V8 from adding the bundle to its compilation cache.
       contextExtensions: [Object.create(null)],
       importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
     });
@@ -261,13 +264,12 @@ function compileModuleSource(
     }
 
     if (uncached) {
-      // NOTE(@kitten): A transform or source map match can leave the entire bundle reachable
       resetRegExpState();
     }
 
     const directive = mapUrl ? `\n//# sourceMappingURL=${mapUrl}` : '';
     if (body) {
-      // Use Node's require and map registration. Mapless bundles share one native wrapper.
+      // Node registers maps by filename. Without a map, one wrapper can serve all bundles.
       const wrapperFilename = mapUrl ? compileFilename : __filename;
       const alias = mapUrl && sourceURL ? `\n//# sourceURL=${sourceURL}` : '';
       const localRequire = mod._compile(
@@ -278,7 +280,7 @@ function compileModuleSource(
       body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
     } else {
       const mode = uncached ? 'commonjs' : toFormat(filename, false).mode;
-      // V8 uses the last directive. Leave earlier comments and string literals intact.
+      // V8 uses the last directive. Stripping earlier ones can change template literals.
       mod._compile(code + directive, compileFilename, mode);
     }
   } finally {
@@ -290,7 +292,6 @@ function compileModuleSource(
       } catch {
         /* noop */
       }
-      // Restore, so subsequent requires of node_modules won't have their source-maps read
       if (priorSourceMapsState) setSourceMapsState(priorSourceMapsState);
       try {
         fs.unlinkSync(mapPath);
@@ -334,8 +335,8 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       ? new nodeModule.Module(compileFilename)
       : undefined;
     if (importer) {
-      // Node keeps the importing module on cached dependencies. Give them a
-      // parent with the same resolution context and no reference to the bundle.
+      // Cached dependencies retain their first importer through module.parent.
+      // A separate importer lets Node release the bundle and its exports.
       mod.require = function (this: NodeJS.Module, id: string) {
         importer.filename = this.filename;
         importer.paths = this.paths;
@@ -439,7 +440,7 @@ function evalModule(
     inputCode = toCommonJS(filename, code);
   }
 
-  // Only probe when we can retry as native ESM. The probe itself caches the source in V8.
+  // Checking for ESM syntax compiles the source and can leave it in V8's cache.
   if (
     !uncached &&
     format.legacy &&
@@ -457,7 +458,6 @@ function evalModule(
     }
     return mod.exports;
   } catch (error: any) {
-    // Prefer the TypeScript diagnostic when available.
     const annotated = formatDiagnostic(code, diagnostic) ?? annotateError(code, filename, error);
     // The stack match in annotateError can retain an entire minified source line.
     if (uncached) resetRegExpState();
