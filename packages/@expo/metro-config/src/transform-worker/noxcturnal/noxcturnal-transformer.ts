@@ -239,7 +239,8 @@ export interface MetroLiveModule {
   referenced: boolean;
   defaultReferenced: boolean;
   namespaceReferenced: boolean;
-  sideEffect: boolean;
+  sideEffectImport: boolean;
+  explicitSideEffect?: boolean;
 }
 
 export interface MetroLiveBindingsState {

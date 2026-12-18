@@ -221,7 +221,7 @@ export function createMetroLiveBindingsPlugin(
       if (liveBindings) preamble.push(...state.exportStatements);
       for (const module of state.moduleOrder) {
         if (!module.referenced) {
-          if (module.sideEffect) preamble.push(`${module.requireCall};`);
+          if (module.sideEffectImport) preamble.push(`${module.requireCall};`);
           continue;
         }
         preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
@@ -355,12 +355,15 @@ export function createMetroLiveBindingsPlugin(
               referenced: false,
               defaultReferenced: false,
               namespaceReferenced: false,
-              sideEffect: importPath.context.metadata.get('performConstantFolding') !== true,
+              sideEffectImport: importPath.context.metadata.get('performConstantFolding') !== true,
             };
             state.modules.set(source, module);
             state.moduleOrder.push(module);
           }
-          if (specifiers.length === 0) module.sideEffect = true;
+          if (specifiers.length === 0) {
+            module.sideEffectImport = true;
+            module.explicitSideEffect = true;
+          }
           const bindings = new Map(
             importPath.scope
               .getBindings(valueSpecifiers.map((specifier) => String(specifier.node.local)))
@@ -516,13 +519,15 @@ export function createMetroLiveBindingsPlugin(
                 referenced: valueExportSpecifiers.length > 0,
                 defaultReferenced: false,
                 namespaceReferenced: false,
-                sideEffect: exportSpecifiers.length === 0,
+                sideEffectImport: exportSpecifiers.length === 0,
               };
               state.modules.set(source, module);
               state.moduleOrder.push(module);
             }
-            if (exportSpecifiers.length === 0) module.sideEffect = true;
-            else module.referenced = true;
+            if (exportSpecifiers.length === 0) {
+              module.sideEffectImport = true;
+              module.explicitSideEffect = true;
+            } else module.referenced = true;
             const requiredLocal = module.requiredLocal;
             for (const specifier of valueExportSpecifiers) {
               const imported = String(specifier.node.local);
@@ -695,7 +700,7 @@ export function createMetroLiveBindingsPlugin(
               referenced: true,
               defaultReferenced: false,
               namespaceReferenced: false,
-              sideEffect: false,
+              sideEffectImport: false,
             };
             state.modules.set(source, module);
             state.moduleOrder.push(module);
