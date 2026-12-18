@@ -2572,14 +2572,18 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 }
 
 function hasLoaderExport(graph: GraphRevision['graph']): boolean {
-  return [...graph.entryPoints].some((entryPoint) =>
-    graph.dependencies
-      .get(entryPoint)
-      ?.output.some(
+  for (const entryPoint of graph.entryPoints) {
+    const outputs = graph.dependencies.get(entryPoint)?.output;
+    if (
+      outputs?.some(
         (output) =>
           typeof (output.data as { loaderReference?: unknown } | null)?.loaderReference === 'string'
       )
-  );
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function hasRequireContextMatch(graph: GraphRevision['graph'], addedFilePath: string): boolean {
