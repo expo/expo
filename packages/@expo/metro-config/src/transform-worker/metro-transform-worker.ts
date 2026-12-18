@@ -258,6 +258,7 @@ export function applyImportSupport<TFile extends t.File>(
     importAll,
     collectLocations,
     performConstantFolding,
+    disableModuleWrapping,
   }: {
     filename: string;
 
@@ -272,6 +273,7 @@ export function applyImportSupport<TFile extends t.File>(
     importAll: string;
     collectLocations?: boolean;
     performConstantFolding?: boolean;
+    disableModuleWrapping?: boolean;
   }
 ): { ast: TFile; metadata?: any } {
   // Perform the import-export transform (in case it's still needed), then
@@ -297,7 +299,13 @@ export function applyImportSupport<TFile extends t.File>(
     const liveBindings = options.customTransformOptions?.liveBindings !== 'false';
     plugins.push([
       liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
-      { ...babelPluginOpts, performConstantFolding },
+      {
+        ...babelPluginOpts,
+        // Unwrapped modules only have `require` at runtime, so the live bindings plugin keeps its
+        // interop helpers there instead of calling `importAll`
+        importAll: liveBindings && disableModuleWrapping ? undefined : importAll,
+        performConstantFolding,
+      },
     ]);
   }
 
@@ -441,6 +449,7 @@ async function transformJS(
       options,
       importDefault,
       importAll,
+      disableModuleWrapping: unstable_disableModuleWrapping === true,
     }).ast;
   }
 

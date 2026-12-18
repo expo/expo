@@ -353,6 +353,27 @@ it('emits native unwrapped ESM imports without Metro wrapper names', async () =>
   }
 });
 
+it('keeps interop helpers for unwrapped live bindings default and namespace imports in both workers', async () => {
+  for (const inlineRequires of [true, false]) {
+    for (const source of [
+      "import item from 'a'; exports.read = function(){return item.value;};",
+      "import * as item from 'a'; exports.read = function(){return item.value;};",
+    ]) {
+      const results = await pair(
+        source,
+        { inlineRequires, customTransformOptions: { liveBindings: 'true' } },
+        { unstable_disableModuleWrapping: true }
+      );
+      for (const result of [results.babel, results.native]) {
+        expect(result.output[0]!.data.code).not.toContain('_$$_IMPORT_ALL');
+      }
+      const expected = execute(results.babel);
+      expect(expected).toMatchObject({ first: 7, second: 9 });
+      expect(execute(results.native)).toEqual(expected);
+    }
+  }
+});
+
 it('keeps generated interop helpers distinct from authored helper names', async () => {
   for (const [binding, importStatement] of [
     ['_interopDefault', "import item from 'a';"],
