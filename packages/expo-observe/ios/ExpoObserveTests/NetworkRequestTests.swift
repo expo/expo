@@ -277,19 +277,16 @@ struct NetworkRequestFilterTests {
 
   @Test
   func `an empty array allows nothing through that dimension`() {
-    var emptyHosts = NetworkRequestFilter()
-    emptyHosts.hosts = []
+    let emptyHosts = NetworkRequestFilter(hosts: [])
     #expect(!emptyHosts.matches(url: URL(string: "https://api.expo.dev/x")!, method: "GET"))
 
-    var emptyMethods = NetworkRequestFilter()
-    emptyMethods.methods = []
+    let emptyMethods = NetworkRequestFilter(methods: [])
     #expect(!emptyMethods.matches(url: URL(string: "https://api.expo.dev/x")!, method: "GET"))
   }
 
   @Test
   func `hosts match exactly and case-insensitively`() {
-    var filter = NetworkRequestFilter()
-    filter.hosts = ["API.Expo.dev"]
+    let filter = NetworkRequestFilter(hosts: ["API.Expo.dev"])
     #expect(filter.matches(url: URL(string: "https://api.expo.dev/v2")!, method: "GET"))
     // Exact host only — subdomains and unrelated hosts are excluded.
     #expect(!filter.matches(url: URL(string: "https://cdn.expo.dev/v2")!, method: "GET"))
@@ -298,8 +295,7 @@ struct NetworkRequestFilterTests {
 
   @Test
   func `hosts is an OR across the listed entries`() {
-    var filter = NetworkRequestFilter()
-    filter.hosts = ["api.expo.dev", "u.expo.dev"]
+    let filter = NetworkRequestFilter(hosts: ["api.expo.dev", "u.expo.dev"])
     #expect(filter.matches(url: URL(string: "https://api.expo.dev/x")!, method: "GET"))
     #expect(filter.matches(url: URL(string: "https://u.expo.dev/x")!, method: "GET"))
     #expect(!filter.matches(url: URL(string: "https://cdn.expo.dev/x")!, method: "GET"))
@@ -307,8 +303,7 @@ struct NetworkRequestFilterTests {
 
   @Test
   func `methods match case-insensitively`() {
-    var filter = NetworkRequestFilter()
-    filter.methods = ["post", "PUT"]
+    let filter = NetworkRequestFilter(methods: ["post", "PUT"])
     #expect(filter.matches(url: URL(string: "https://expo.dev/x")!, method: "POST"))
     #expect(filter.matches(url: URL(string: "https://expo.dev/x")!, method: "put"))
     #expect(!filter.matches(url: URL(string: "https://expo.dev/x")!, method: "GET"))
@@ -316,9 +311,7 @@ struct NetworkRequestFilterTests {
 
   @Test
   func `fields combine with AND`() {
-    var filter = NetworkRequestFilter()
-    filter.hosts = ["api.expo.dev"]
-    filter.methods = ["POST"]
+    let filter = NetworkRequestFilter(hosts: ["api.expo.dev"], methods: ["POST"])
     // Both the host and the method must match.
     #expect(filter.matches(url: URL(string: "https://api.expo.dev/x")!, method: "POST"))
     #expect(!filter.matches(url: URL(string: "https://api.expo.dev/x")!, method: "GET"))
@@ -330,14 +323,12 @@ struct NetworkRequestFilterTests {
 struct NetworkRequestObserverFilterTests {
   @Test
   func `setFilter swaps the active filter synchronously`() {
-    var post = NetworkRequestFilter()
-    post.methods = ["POST"]
+    let post = NetworkRequestFilter(methods: ["POST"])
     let observer = NetworkRequestObserver(filter: post) { _, _ in }
     #expect(observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "POST"))
     #expect(!observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "GET"))
 
-    var get = NetworkRequestFilter()
-    get.methods = ["GET"]
+    let get = NetworkRequestFilter(methods: ["GET"])
     observer.setFilter(get)
     #expect(observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "GET"))
     #expect(!observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "POST"))
@@ -345,6 +336,15 @@ struct NetworkRequestObserverFilterTests {
     // No filter falls back to observing everything.
     observer.setFilter(nil)
     #expect(observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "POST"))
+  }
+
+  @Test
+  func `the observer ignores the fields that need a completed request`() {
+    // The observer decides when a request starts, before its status and duration exist.
+    let filter = NetworkRequestFilter(hosts: ["expo.dev"], failed: true, slowerThanMs: 2000)
+    let observer = NetworkRequestObserver(filter: filter) { _, _ in }
+    #expect(observer.shouldObserveRequest(url: URL(string: "https://expo.dev/x")!, method: "GET"))
+    #expect(!observer.shouldObserveRequest(url: URL(string: "https://other.dev/x")!, method: "GET"))
   }
 }
 

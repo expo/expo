@@ -13,6 +13,7 @@ export type {
   LogEventOptions,
   LogSeverity,
   MetricAttributes,
+  NetworkRequestFilter,
   RecordSpanOptions,
   Span,
   SpanEndOptions,
@@ -40,6 +41,7 @@ export { Observe };
 export default Observe;
 
 export type {
+  NetworkRequestFilterRule,
   ObserveAttribute,
   ObserveAttributes,
   ObserveConfig,

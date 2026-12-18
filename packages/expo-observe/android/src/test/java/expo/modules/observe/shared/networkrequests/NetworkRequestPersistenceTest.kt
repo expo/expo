@@ -306,6 +306,22 @@ class NetworkRequestToSpanMappingTest {
   }
 
   @Test
+  fun `keeps the error status when a request is canceled while reading an error response`() {
+    // A cancel that arrives after the server already answered must not erase that answer: the
+    // response was a 500 regardless of who hung up first. iOS guards the same case.
+    val span = makeSpan(
+      makeRequest(
+        statusCode = 500,
+        errorDescription = "Canceled",
+        errorType = "java.io.IOException",
+        canceled = true
+      )
+    )
+    assertEquals(Span.STATUS_ERROR, span.statusCode)
+    assertEquals("500", attributes(span).getString("error.type"))
+  }
+
+  @Test
   fun `leaves the status unset for a successful response`() {
     // Semconv: a client span for a 2xx response carries no explicit status.
     val span = makeSpan(makeRequest(statusCode = 200))

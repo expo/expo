@@ -240,11 +240,54 @@ export type ObserveNetworkTracesConfig = {
    */
   enabled?: boolean;
   /**
-   * Only requests matching the filter are recorded. An omitted field matches every request; an
-   * empty array matches none.
+   * Which requests are recorded. Without a filter, every request is recorded.
+   *
+   * Pass a `NetworkRequestFilter` object to record only the requests that match it. Pass a list of
+   * include and exclude rules for more control:
+   *
+   * 1. A request that matches an `exclude` rule is not recorded, whatever the position of the rule.
+   * 2. If the list has no `include` rule, every other request is recorded.
+   * 3. Otherwise, a request is recorded only if it matches an `include` rule.
+   *
+   * The fields of one filter combine with AND. A rule with a list of filters matches a request
+   * when one of them matches (OR). The filter is checked when a request completes.
+   *
+   * @example
+   * ```ts
+   * Observe.configure({
+   *   networkTraces: {
+   *     filter: [
+   *       // Drop requests to the CDN, but keep the failed ones:
+   *       { exclude: { hosts: ['cdn.example.com'], not: { failed: true } } },
+   *       // Record requests that failed or took more than 2 seconds:
+   *       { include: [{ failed: true }, { slowerThanMs: 2000 }] },
+   *     ],
+   *   },
+   * });
+   * ```
    */
-  filter?: NetworkRequestFilter | null;
+  filter?: NetworkRequestFilter | NetworkRequestFilterRule[] | null;
 };
+
+/**
+ * An item of the `networkTraces.filter` list. A rule has either `include` or `exclude`, with one
+ * filter or a list of filters. A list matches a request when one of its filters matches it.
+ */
+export type NetworkRequestFilterRule =
+  | {
+      /**
+       * Records the requests that match.
+       */
+      include: NetworkRequestFilter | NetworkRequestFilter[];
+      exclude?: never;
+    }
+  | {
+      /**
+       * Drops the requests that match, also when an `include` rule matches them.
+       */
+      exclude: NetworkRequestFilter | NetworkRequestFilter[];
+      include?: never;
+    };
 
 export type ObserveNavigationIntegrationConfig = {
   /**
