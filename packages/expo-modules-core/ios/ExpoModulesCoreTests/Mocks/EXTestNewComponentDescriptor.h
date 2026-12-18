@@ -64,6 +64,14 @@ NS_ASSUME_NONNULL_BEGIN
     NS_SWIFT_NAME(layoutSize(maximumSize:fontSizeMultiplier:pointScaleFactor:));
 
 /**
+ Like `layoutSizeWithMaximumSize:`, after the view reported the given intrinsic content size to the state of the shadow
+ node, as a mounted view does. A node without a state, of a view that doesn't report its size, keeps no size.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
+               intrinsicContentSize:(CGSize)intrinsicContentSize
+    NS_SWIFT_NAME(layoutSize(maximumSize:intrinsicContentSize:));
+
+/**
  Drops the current props, as Fabric does when the view's shadow node goes away.
  */
 - (void)reset;

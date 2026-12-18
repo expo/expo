@@ -7,6 +7,7 @@
 #import <ExpoModulesCore/ObjCPropsDecoder.h>
 
 #include <memory>
+#include <optional>
 
 #include <folly/dynamic.h>
 #include <react/renderer/core/LayoutContext.h>
@@ -109,10 +110,48 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
                  fontSizeMultiplier:(CGFloat)fontSizeMultiplier
                    pointScaleFactor:(CGFloat)pointScaleFactor
 {
+  return [self layoutSizeOfNode:[self createShadowNodeWithIntrinsicContentSize:std::nullopt]
+                    maximumSize:maximumSize
+             fontSizeMultiplier:fontSizeMultiplier
+               pointScaleFactor:pointScaleFactor];
+}
+
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize intrinsicContentSize:(CGSize)intrinsicContentSize
+{
+  auto node = [self createShadowNodeWithIntrinsicContentSize:react::Size{
+    .width = static_cast<float>(intrinsicContentSize.width),
+    .height = static_cast<float>(intrinsicContentSize.height),
+  }];
+  return [self layoutSizeOfNode:node maximumSize:maximumSize fontSizeMultiplier:1 pointScaleFactor:1];
+}
+
+/**
+ Creates a shadow node with the current props and the initial state of its view type. With an intrinsic content size,
+ a node with a state is then cloned with that size in its state.
+ */
+- (std::shared_ptr<react::ShadowNode>)createShadowNodeWithIntrinsicContentSize:
+  (std::optional<react::Size>)intrinsicContentSize
+{
   react::PropsParserContext context{-1, *_contextContainer};
   auto props = _props ?: _descriptor->cloneProps(context, nullptr, react::RawProps());
   auto family = _descriptor->createFamily({.tag = 1, .surfaceId = 1, .instanceHandle = nullptr});
-  auto node = _descriptor->createShadowNode({.props = props}, family);
+  auto initialState = _descriptor->createInitialState(props, family);
+  auto node = _descriptor->createShadowNode({.props = props, .state = initialState}, family);
+
+  if (initialState && intrinsicContentSize) {
+    auto data = std::make_shared<const views::NewViewState>(views::NewViewState{
+      .intrinsicContentSize = *intrinsicContentSize,
+    });
+    return _descriptor->cloneShadowNode(*node, {.state = _descriptor->createState(*family, data)});
+  }
+  return node;
+}
+
+- (CGSize)layoutSizeOfNode:(const std::shared_ptr<react::ShadowNode> &)node
+               maximumSize:(CGSize)maximumSize
+        fontSizeMultiplier:(CGFloat)fontSizeMultiplier
+          pointScaleFactor:(CGFloat)pointScaleFactor
+{
   auto &layoutableNode = static_cast<react::LayoutableShadowNode &>(*node);
   layoutableNode.layoutTree(
     react::LayoutContext{.pointScaleFactor = pointScaleFactor, .fontSizeMultiplier = fontSizeMultiplier},
