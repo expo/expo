@@ -26,11 +26,13 @@ public class ContactsNextModule: Module {
     contactFactory: contactFactory,
     imageService: imageService
   )
-  private lazy var contactsObserver = ContactsObserver(onChange: { [weak self] body in
-    guard let self = self else {
-      return
-    }
-    self.sendEvent(ContactsNextModule.contactsDidChangeEvent, body)
+  private lazy var contactsObserver = ContactsObserver(
+    makeStore: { ContactsNextModule.contactStore },
+    onChange: { [weak self] body in
+      guard let self = self else {
+        return
+      }
+      self.sendEvent(ContactsNextModule.contactsDidChangeEvent, body)
     }
   )
   private var contactPickingPromise: Promise?
