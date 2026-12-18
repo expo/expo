@@ -98,11 +98,13 @@ export function createMetroLiveBindingsPlugin(
     let interop = module[key];
     if (!interop) {
       const base = kind === 'default-interop' ? module.requiredLocal : module.source;
+      // A lazy wrapper is already a safe place for the source import. Avoid creating
+      // a temporary binding just for the inliner to move it back into the getter.
       const lazy = shouldDeferInterop(module.source, path.context);
       interop = {
         kind,
         local: local ?? generateUid(path.scope.getProgramParent(), base),
-        init: `${helper}(${module.requiredLocal})`,
+        init: `${helper}(${lazy ? module.requireCall : module.requiredLocal})`,
         lazy,
       };
       module[key] = interop;
@@ -278,7 +280,9 @@ export function createMetroLiveBindingsPlugin(
           continue;
         }
         const lazy = shouldDeferInterop(module.source, context);
-        preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
+        if (module.requiredLocalReferenced || !lazy) {
+          preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
+        }
         if (module.explicitSideEffect && lazy) preamble.push(`${module.requireCall};`);
         for (const operation of module.afterImport) {
           if (operation.kind === 'statement') {
