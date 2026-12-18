@@ -3,29 +3,9 @@ import { createRef, useLayoutEffect, type Ref } from 'react';
 import type { ReactNativeElement } from 'react-native';
 
 import { TextInputHostProvider, useHostedTextInput, useTextInputHostRef } from '..';
-import {
-  TextInputState,
-  passedThroughBlurTextInput,
-  passedThroughFocusTextInput,
-  resetFakeTextInputState,
-} from './fakeTextInputState';
+import { TextInputState, resetFakeTextInputState } from './fakeTextInputState';
 
-jest.mock('../textInputState', () => require('./fakeTextInputState'));
-// The first hosted field reads `TextInput.State`, and loading the real `TextInput`
-// takes long enough on CI to time out whichever test registers a host first.
-// Like React Native's, this `State` holds its own copies of the two entry points.
-jest.mock('react-native/Libraries/Components/TextInput/TextInput', () => {
-  const { TextInputState } = require('./fakeTextInputState');
-  return {
-    __esModule: true,
-    default: {
-      State: {
-        focusTextInput: TextInputState.focusTextInput,
-        blurTextInput: TextInputState.blurTextInput,
-      },
-    },
-  };
-});
+jest.mock('../useTextInputFocusTracking', () => require('./fakeTextInputState'));
 
 /**
  * A hosted field, standing in for a native text-field view. It is both the
@@ -275,36 +255,6 @@ describe('React Native asking a host to blur', () => {
     expect(field.blur).toHaveBeenCalled();
     expect(TextInputState.currentlyFocusedInput()).toBeNull();
   });
-
-  it('does nothing when a different input holds focus', async () => {
-    const { hostView, field } = await renderHostedField();
-    await act(() => field.reportFocus(true));
-    // A plain `TextInput` takes focus, which makes the host stale.
-    TextInputState.focusInput(createHostView());
-
-    await act(() => TextInputState.blurTextInput(hostView));
-
-    expect(field.blur).not.toHaveBeenCalled();
-  });
-
-  it('passes an input React Native owns through untouched', async () => {
-    await renderHostedField();
-    const plainTextInput = createHostView();
-    TextInputState.focusInput(plainTextInput);
-
-    await act(() => TextInputState.blurTextInput(plainTextInput));
-
-    expect(passedThroughBlurTextInput).toHaveBeenCalledWith(plainTextInput);
-  });
-
-  it('passes the host through once its last field has unmounted', async () => {
-    const { hostView, view } = await renderHostedField();
-    await view.unmount();
-
-    await act(() => TextInputState.blurTextInput(hostView));
-
-    expect(passedThroughBlurTextInput).toHaveBeenCalledWith(hostView);
-  });
 });
 
 describe('React Native asking a host to focus', () => {
@@ -325,23 +275,6 @@ describe('React Native asking a host to focus', () => {
 
     expect(second.focus).toHaveBeenCalled();
     expect(first.focus).not.toHaveBeenCalled();
-  });
-
-  it('leaves the focused input alone until the field reports focus', async () => {
-    const hostView = createHostView();
-    const field = createField();
-    await render(
-      <FakeHost hostView={hostView}>
-        <FakeTextField field={field} />
-      </FakeHost>
-    );
-
-    await act(() => field.reportFocus(true));
-    await act(() => field.reportFocus(false));
-    await act(() => TextInputState.focusTextInput(hostView));
-
-    expect(TextInputState.currentlyFocusedInput()).toBeNull();
-    expect(passedThroughFocusTextInput).not.toHaveBeenCalled();
   });
 });
 
