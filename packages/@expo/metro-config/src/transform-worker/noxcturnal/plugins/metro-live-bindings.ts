@@ -107,6 +107,9 @@ export function createMetroLiveBindingsPlugin(
       };
       module[key] = interop;
       module.afterImport.push(interop);
+      // A direct re-export already has a getter. Wait for a second reader before
+      // generating a shared function, regardless of the order of imports and exports.
+      if (local == null) return interop;
     }
     if (interop.lazy && !interop.getter) {
       interop.getter = path.scope.getProgramParent().generateUid('get_' + interop.local);
@@ -247,7 +250,24 @@ export function createMetroLiveBindingsPlugin(
         }
       }
       preamble.push(...state.legacyImports);
-      if (liveBindings) preamble.push(...state.exportStatements);
+      // Resolve direct re-exports once all readers of each wrapper are known.
+      const exportStatements = liveBindings ? preamble : [];
+      for (const statement of state.exportStatements) {
+        if (typeof statement === 'string') {
+          exportStatements.push(statement);
+        } else {
+          const { exported, interop } = statement;
+          const read =
+            interop.lazy && !interop.getter ? `(${interopCache(interop)})` : interopRead(interop);
+          exportStatements.push(
+            exportValue(
+              exported,
+              interop.kind === 'default-interop' ? property(read, 'default') : read,
+              target
+            )
+          );
+        }
+      }
       for (const module of state.moduleOrder) {
         if (
           !module.requiredLocalReferenced &&
@@ -271,16 +291,18 @@ export function createMetroLiveBindingsPlugin(
             const { local, init, lazy, getter } = operation;
             if (!lazy) {
               preamble.push(`var ${local} = ${init};`);
-            } else {
+            } else if (getter) {
               preamble.push(
                 `var ${local}; function ${getter}() { return ${interopCache(operation)}; }`
               );
+            } else {
+              preamble.push(`var ${local};`);
             }
           }
         }
       }
       if (!liveBindings) {
-        trailingExports.unshift(...state.exportStatements);
+        trailingExports.unshift(...exportStatements);
         trailingExports.push(...state.legacyDefaultExports);
       }
       if (preamble.length > 0) {
@@ -424,6 +446,8 @@ export function createMetroLiveBindingsPlugin(
             const local = String(specifier.node.local);
             const binding = bindings.get(local);
             if (!binding) importPath.unsupported(`missing-import-binding:${local}`);
+            // An unused alias must not force a direct re-export to allocate a shared getter.
+            if (liveBindings && sourceOnly && !binding?.references.length) continue;
             const requiredLocal = module.requiredLocal;
             let expression: string;
             if (specifier.node.type === 'ImportNamespaceSpecifier') {
@@ -580,7 +604,14 @@ export function createMetroLiveBindingsPlugin(
                   state.defaultHelper
                 );
                 module.defaultReferenced = true;
-                expression = property(interopRead(interop), 'default');
+                if (interop.lazy) {
+                  state.exportStatements.push({
+                    exported: String(specifier.node.exported),
+                    interop,
+                  });
+                  continue;
+                }
+                expression = property(interop.local, 'default');
               } else {
                 module.requiredLocalReferenced = true;
                 expression = property(requiredLocal, imported);
@@ -751,13 +782,7 @@ export function createMetroLiveBindingsPlugin(
               state.namespaceHelper
             );
             module.namespaceReferenced = true;
-            state.exportStatements.push(
-              exportValue(
-                exportPath.node.exported,
-                interopRead(interop),
-                exportsName(exportPath.context)
-              )
-            );
+            state.exportStatements.push({ exported: exportPath.node.exported, interop });
           } else {
             module.requiredLocalReferenced = true;
             if (!module.exportAll) {

@@ -163,6 +163,33 @@ it('keeps lazy interop caches distinct from helpers and shadowed aliases', async
   expect(second).toEqual([9, 9]);
 });
 
+it('reuses direct re-export getters and shares interop across multiple readers', async () => {
+  for (const [source, shared] of [
+    ["export { default as item } from 'a';", false],
+    ["export * as item from 'a';", false],
+    ["import unused from 'a'; export { default as item } from 'a';", false],
+    ["export * as item from 'a'; import * as unused from 'a';", false],
+    ["export { default as item, default as other } from 'a';", true],
+    ["export { default as item } from 'a'; import other from 'a'; export { other };", true],
+    ["import * as other from 'a'; export * as item from 'a'; export { other };", true],
+  ] as const) {
+    const { native } = await pair(`
+      ${source}
+      export function read() {
+        return [exports.item.value, exports.item === exports.other];
+      }
+    `);
+    const { before, first, second, loads } = execute(native);
+    expect(before).toEqual([]);
+    expect(first).toEqual([7, shared]);
+    expect(second).toEqual([9, shared]);
+    expect(loads).toEqual(['a']);
+    expect(native.output[0]!.data.code.match(/function _get_\w+\(/g) ?? []).toHaveLength(
+      shared ? 1 : 0
+    );
+  }
+});
+
 it('keeps named, default and namespace re-exports from one dependency live', async () => {
   const source = `
     export { default as item, value } from 'a';

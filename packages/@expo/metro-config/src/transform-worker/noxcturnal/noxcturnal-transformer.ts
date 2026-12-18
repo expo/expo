@@ -255,7 +255,7 @@ export interface MetroLiveBindingsState {
   legacyImports: string[];
   legacyDefaultExports: string[];
   legacyExportAll: boolean;
-  exportStatements: string[];
+  exportStatements: (string | { exported: string; interop: MetroLiveInterop })[];
   deferredExports: (
     | { kind: 'specifier'; local: string; exported: string }
     | { kind: 'declaration'; name: string; assign: boolean }
