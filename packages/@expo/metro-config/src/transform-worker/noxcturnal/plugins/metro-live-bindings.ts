@@ -2,9 +2,12 @@ import type { DefinedNativePlugin, NativeNodePath, TypedVisitorHandler } from 'n
 
 import {
   metroPluginData,
+  type MetroLiveModule,
+  type MetroLiveInterop,
   type MetroLiveBindingsState,
   type Noxcturnal,
 } from '../noxcturnal-transformer';
+import { isIgnoredRequire } from './inline-requires';
 import { nativeRequireCall, registerNativeEsmDependency } from './metro-dependency';
 
 const referenceContract = {
@@ -75,6 +78,41 @@ export function createMetroLiveBindingsPlugin(
   n.default = e;
   return n;
 }`;
+
+  const shouldDeferInterop = (source: string, context: { pluginData: unknown }) =>
+    liveBindings && sourceOnly && !isIgnoredRequire(context, source);
+
+  const interopCache = ({ local, init }: MetroLiveInterop) => `${local} || (${local} = ${init})`;
+
+  const interopRead = (interop: MetroLiveInterop) =>
+    interop.getter ? `(${interop.getter}())` : interop.local;
+
+  const getInterop = (
+    path: Pick<NativeNodePath, 'context' | 'scope'>,
+    module: MetroLiveModule,
+    kind: MetroLiveInterop['kind'],
+    helper: string,
+    local?: string
+  ): MetroLiveInterop => {
+    const key = kind === 'default-interop' ? 'defaultInterop' : 'namespaceInterop';
+    let interop = module[key];
+    if (!interop) {
+      const base = kind === 'default-interop' ? module.requiredLocal : module.source;
+      const lazy = shouldDeferInterop(module.source, path.context);
+      interop = {
+        kind,
+        local: local ?? generateUid(path.scope.getProgramParent(), base),
+        init: `${helper}(${module.requiredLocal})`,
+        lazy,
+      };
+      module[key] = interop;
+      module.afterImport.push(interop);
+    }
+    if (interop.lazy && !interop.getter) {
+      interop.getter = path.scope.getProgramParent().generateUid('get_' + interop.local);
+    }
+    return interop;
+  };
 
   const sourceImport = (source: string, kind = '') =>
     `(__noxcturnalImport${kind}(${JSON.stringify(source)}))`;
@@ -156,25 +194,16 @@ export function createMetroLiveBindingsPlugin(
         }
         const expression = state.importedBindings.get(deferred.local) ?? deferred.local;
         for (const module of state.moduleOrder) {
-          if (
-            (module.defaultLocal != null &&
-              (expression === module.defaultLocal ||
-                expression.startsWith(`${module.defaultLocal}.`))) ||
-            (module.namespaceLocal != null && expression === module.namespaceLocal) ||
-            expression.startsWith(`${module.requiredLocal}.`)
-          ) {
-            module.referenced = true;
-            if (
-              module.defaultLocal != null &&
-              (expression === module.defaultLocal ||
-                expression.startsWith(`${module.defaultLocal}.`))
-            ) {
-              module.defaultReferenced = true;
-            }
-            if (module.namespaceLocal != null && expression === module.namespaceLocal) {
-              module.namespaceReferenced = true;
-            }
-          }
+          const defaultRead = module.defaultInterop && interopRead(module.defaultInterop);
+          const usesDefault =
+            defaultRead != null &&
+            (expression === defaultRead || expression.startsWith(`${defaultRead}.`));
+          const usesNamespace =
+            module.namespaceInterop && expression === interopRead(module.namespaceInterop);
+          if (usesDefault) module.defaultReferenced = true;
+          else if (usesNamespace) module.namespaceReferenced = true;
+          else if (expression.startsWith(`${module.requiredLocal}.`))
+            module.requiredLocalReferenced = true;
         }
         const statement = exportValue(deferred.exported, expression, target);
         if (liveBindings) state.exportStatements.push(statement);
@@ -220,18 +249,33 @@ export function createMetroLiveBindingsPlugin(
       preamble.push(...state.legacyImports);
       if (liveBindings) preamble.push(...state.exportStatements);
       for (const module of state.moduleOrder) {
-        if (!module.referenced) {
+        if (
+          !module.requiredLocalReferenced &&
+          !module.defaultReferenced &&
+          !module.namespaceReferenced
+        ) {
           if (module.sideEffectImport) preamble.push(`${module.requireCall};`);
           continue;
         }
+        const lazy = shouldDeferInterop(module.source, context);
         preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
+        if (module.explicitSideEffect && lazy) preamble.push(`${module.requireCall};`);
         for (const operation of module.afterImport) {
-          if (
-            operation.kind === 'statement' ||
-            (operation.kind === 'default-interop' && module.defaultReferenced) ||
-            (operation.kind === 'namespace-interop' && module.namespaceReferenced)
-          ) {
+          if (operation.kind === 'statement') {
             preamble.push(operation.code);
+          } else if (
+            operation.kind === 'default-interop'
+              ? module.defaultReferenced
+              : module.namespaceReferenced
+          ) {
+            const { local, init, lazy, getter } = operation;
+            if (!lazy) {
+              preamble.push(`var ${local} = ${init};`);
+            } else {
+              preamble.push(
+                `var ${local}; function ${getter}() { return ${interopCache(operation)}; }`
+              );
+            }
           }
         }
       }
@@ -352,7 +396,7 @@ export function createMetroLiveBindingsPlugin(
               requireCall: requireCall(importPath, source),
               afterImport: [],
               exportAll: false,
-              referenced: false,
+              requiredLocalReferenced: false,
               defaultReferenced: false,
               namespaceReferenced: false,
               sideEffectImport: importPath.context.metadata.get('performConstantFolding') !== true,
@@ -378,31 +422,28 @@ export function createMetroLiveBindingsPlugin(
               continue;
             }
             const local = String(specifier.node.local);
+            const binding = bindings.get(local);
+            if (!binding) importPath.unsupported(`missing-import-binding:${local}`);
             const requiredLocal = module.requiredLocal;
             let expression: string;
             if (specifier.node.type === 'ImportNamespaceSpecifier') {
-              if (module.namespaceLocal == null) {
-                module.namespaceLocal = local;
-                module.afterImport.push({
-                  kind: 'namespace-interop',
-                  code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
-                });
-              }
-              expression = module.namespaceLocal;
+              expression = interopRead(
+                getInterop(importPath, module, 'namespace-interop', state.namespaceHelper, local)
+              );
             } else {
               const imported =
                 specifier.node.type === 'ImportDefaultSpecifier'
                   ? 'default'
                   : String(specifier.node.imported);
               if (imported === 'default') {
-                if (module.defaultLocal == null) {
-                  module.defaultLocal = local;
-                  module.afterImport.push({
-                    kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
-                  });
-                }
-                expression = property(module.defaultLocal, 'default');
+                const interop = getInterop(
+                  importPath,
+                  module,
+                  'default-interop',
+                  state.defaultHelper,
+                  local
+                );
+                expression = property(interopRead(interop), 'default');
               } else {
                 if (liveBindings) {
                   expression = property(requiredLocal, imported);
@@ -416,10 +457,7 @@ export function createMetroLiveBindingsPlugin(
               }
             }
             state.importedBindings.set(local, expression);
-            const binding = bindings.get(local);
-            if (!binding) importPath.unsupported(`missing-import-binding:${local}`);
             for (const reference of binding?.references ?? []) {
-              module.referenced = true;
               if (specifier.node.type === 'ImportNamespaceSpecifier') {
                 module.namespaceReferenced = true;
               } else if (
@@ -427,6 +465,8 @@ export function createMetroLiveBindingsPlugin(
                 String(specifier.node.imported) === 'default'
               ) {
                 module.defaultReferenced = true;
+              } else {
+                module.requiredLocalReferenced = true;
               }
               if (reference.parentType === 'ExportSpecifier') continue;
               if (expression === local) continue;
@@ -516,7 +556,7 @@ export function createMetroLiveBindingsPlugin(
                 requireCall: requireCall(exportPath, source),
                 afterImport: [],
                 exportAll: false,
-                referenced: valueExportSpecifiers.length > 0,
+                requiredLocalReferenced: false,
                 defaultReferenced: false,
                 namespaceReferenced: false,
                 sideEffectImport: exportSpecifiers.length === 0,
@@ -527,25 +567,22 @@ export function createMetroLiveBindingsPlugin(
             if (exportSpecifiers.length === 0) {
               module.sideEffectImport = true;
               module.explicitSideEffect = true;
-            } else module.referenced = true;
+            }
             const requiredLocal = module.requiredLocal;
             for (const specifier of valueExportSpecifiers) {
               const imported = String(specifier.node.local);
               let expression: string;
               if (imported === 'default') {
-                if (module.defaultLocal == null) {
-                  module.defaultLocal = generateUid(
-                    exportPath.scope.getProgramParent(),
-                    requiredLocal
-                  );
-                  module.afterImport.push({
-                    kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
-                  });
-                }
+                const interop = getInterop(
+                  exportPath,
+                  module,
+                  'default-interop',
+                  state.defaultHelper
+                );
                 module.defaultReferenced = true;
-                expression = property(module.defaultLocal, 'default');
+                expression = property(interopRead(interop), 'default');
               } else {
+                module.requiredLocalReferenced = true;
                 expression = property(requiredLocal, imported);
               }
               if (!liveBindings) {
@@ -697,7 +734,7 @@ export function createMetroLiveBindingsPlugin(
               requireCall: requireCall(exportPath, source),
               afterImport: [],
               exportAll: false,
-              referenced: true,
+              requiredLocalReferenced: false,
               defaultReferenced: false,
               namespaceReferenced: false,
               sideEffectImport: false,
@@ -705,25 +742,24 @@ export function createMetroLiveBindingsPlugin(
             state.modules.set(source, module);
             state.moduleOrder.push(module);
           }
-          module.referenced = true;
           const requiredLocal = module.requiredLocal;
           if (typeof exportPath.node.exported === 'string') {
-            if (module.namespaceLocal == null) {
-              module.namespaceLocal = generateUid(exportPath.scope.getProgramParent(), source);
-              module.afterImport.push({
-                kind: 'namespace-interop',
-                code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
-              });
-            }
+            const interop = getInterop(
+              exportPath,
+              module,
+              'namespace-interop',
+              state.namespaceHelper
+            );
             module.namespaceReferenced = true;
             state.exportStatements.push(
               exportValue(
                 exportPath.node.exported,
-                module.namespaceLocal,
+                interopRead(interop),
                 exportsName(exportPath.context)
               )
             );
           } else {
+            module.requiredLocalReferenced = true;
             if (!module.exportAll) {
               module.exportAll = true;
               const target = exportsName(exportPath.context);

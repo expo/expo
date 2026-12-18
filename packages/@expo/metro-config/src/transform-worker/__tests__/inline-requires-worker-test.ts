@@ -74,7 +74,7 @@ async function pair(
   }
 }
 type Result = Awaited<ReturnType<typeof worker.transform>>;
-function execute(result: Result, globalRequire = true) {
+function execute(result: Result, globalRequire = true, modules?: Record<string, unknown>) {
   let value = 7;
   const loads: string[] = [];
   const target = {
@@ -93,7 +93,7 @@ function execute(result: Result, globalRequire = true) {
         require.resolve(name, { paths: [require.resolve('babel-preset-expo')] })
       );
     loads.push(name);
-    return target;
+    return modules?.[name] ?? target;
   };
   const context = {
     module,
@@ -109,6 +109,44 @@ function execute(result: Result, globalRequire = true) {
   const second = module.exports.read();
   return { before, first, second, loads };
 }
+it.each(['android', 'ios', 'web'])(
+  'defers live interop until first use on %s',
+  async (platform) => {
+    const source = `
+      import item from 'a';
+      import * as ns from 'b';
+      import { value } from 'c';
+      let previous;
+      export function read() {
+        const result = [item(), ns.value, value, previous === ns];
+        previous = ns;
+        return result;
+      }
+    `;
+    for (const minify of [false, true]) {
+      const { babel, native } = await pair(source, { platform, dev: false, minify });
+      for (const result of [babel, native]) {
+        let reads = 0;
+        const { before, first, second, loads } = execute(result, true, {
+          a: {
+            __esModule: true,
+            get default() {
+              const value = ++reads;
+              return function (this: unknown) {
+                return this === undefined ? value : -1;
+              };
+            },
+          },
+        });
+        expect(before).toEqual([]);
+        expect(first).toEqual([1, 7, 7, false]);
+        expect(second).toEqual([2, 9, 9, true]);
+        expect(loads).toEqual(['a', 'b', 'c', 'c']);
+      }
+    }
+  }
+);
+
 it('keeps lazy interop caches distinct from helpers and shadowed aliases', async () => {
   const { babel } = await pair(`
     import interopDefault from 'a';
@@ -123,6 +161,76 @@ it('keeps lazy interop caches distinct from helpers and shadowed aliases', async
   expect(before).toEqual([]);
   expect(first).toEqual([7, 7]);
   expect(second).toEqual([9, 9]);
+});
+
+it('keeps named, default and namespace re-exports from one dependency live', async () => {
+  const source = `
+    export { default as item, value } from 'a';
+    export * as ns from 'a';
+    export function read() {
+      return [exports.item.value, exports.value, exports.ns.value, exports.ns.default === exports.item];
+    }
+  `;
+  for (const minify of [false, true]) {
+    const { babel, native } = await pair(source, { dev: false, minify });
+    for (const result of [native, babel]) {
+      expect(result.dependencies.map((dep) => [dep.name, dep.data.isESMImport])).toEqual([
+        ['a', true],
+      ]);
+      const { before, first, second } = execute(result);
+      expect(before).toEqual([]);
+      expect(first).toEqual([7, 7, 7, true]);
+      expect(second).toEqual([9, 9, 9, true]);
+    }
+  }
+});
+
+it('keeps an empty re-export eager while deferring interop from the same source', async () => {
+  const { babel, native } = await pair(`
+    export { default as item } from 'a';
+    export {} from 'a';
+    export function read() {
+      require('markRead')();
+      return exports.item;
+    }
+  `);
+  for (const result of [native, babel]) {
+    const events: string[] = [];
+    let reads = 0;
+    const { before, first, second } = execute(result, true, {
+      markRead: () => events.push('read'),
+      a: {
+        get __esModule() {
+          events.push('interop');
+          return true;
+        },
+        get default() {
+          return ++reads;
+        },
+      },
+    });
+    expect(before).toEqual(['a']);
+    expect(events).toEqual(['read', 'interop', 'read']);
+    expect([first, second]).toEqual([1, 2]);
+  }
+});
+
+it('keeps explicit side effects and excluded imports eager alongside lazy re-exports', async () => {
+  const { babel, native } = await pair(
+    `import item from 'a';
+     import 'a';
+     import * as ignored from 'b';
+     export { default as other } from 'c';
+     export * as ns from 'd';
+     export function read() { return [item.value, ignored.value, exports.other.value, exports.ns.value]; }`,
+    { nonInlinedRequires: ['b'] }
+  );
+  for (const result of [babel, native]) {
+    const { before, first, second } = execute(result);
+    expect(before).toEqual(['a', 'b']);
+    expect(first).toEqual([7, 7, 7, 7]);
+    expect(second).toEqual([9, 9, 9, 9]);
+  }
 });
 
 it('avoids captures of real runtime helpers and dependency maps after ESM inlining', async () => {
