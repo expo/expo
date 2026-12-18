@@ -56,9 +56,9 @@ internal fun isMLDSA87VerifierAvailable(): Boolean {
 /**
  * A self-signed ML-DSA-87 code signing certificate, as specified by RFC 9881.
  *
- * Android's certificate and signature providers don't support ML-DSA, so this class parses the
- * certificate and verifies signatures with Bouncy Castle's lightweight API. It doesn't register a
- * security provider.
+ * Android's certificate and signature providers support ML-DSA only on the newest Android
+ * versions, so this class parses the certificate and verifies signatures with Bouncy Castle's
+ * lightweight API on every version. It doesn't register a security provider.
  *
  * Certificate chains aren't supported: the certificate must be the one embedded in the app.
  */
@@ -83,9 +83,20 @@ internal class MLDSA87Certificate private constructor(
   }
 
   companion object {
+    // The extensions that may be critical. The basic constraints are among them because OpenSSL
+    // marks them critical in a self-signed certificate. They have no effect on this certificate,
+    // which signs updates and no other certificate.
+    private val PROCESSED_CRITICAL_EXTENSION_OIDS = setOf(
+      "2.5.29.15", // keyUsage
+      "2.5.29.37", // extendedKeyUsage
+      "2.5.29.19", // basicConstraints
+      EXPO_PROJECT_INFORMATION_OID
+    )
+
     /**
      * Parses the certificate and checks everything that makes it a valid code signing certificate:
-     * the algorithms, the validity period, the self-signature, and the key usages.
+     * the algorithms, the validity period, the self-signature, the critical extensions, and the
+     * key usages.
      */
     fun createValidated(certificateString: String, now: Date = Date()): MLDSA87Certificate {
       val certificate = parseCertificate(certificateString)
@@ -133,6 +144,7 @@ internal class MLDSA87Certificate private constructor(
         throw SignatureException("ML-DSA-87 code signing certificate is not signed by its own key")
       }
 
+      requireNoUnprocessedCriticalExtension(tbsCertificate)
       if (!isCodeSigningCertificate(tbsCertificate)) {
         throw CertificateException("First certificate in chain is not a code signing certificate. Must have X509v3 Key Usage: Digital Signature and X509v3 Extended Key Usage: Code Signing")
       }
@@ -145,6 +157,14 @@ internal class MLDSA87Certificate private constructor(
       val endIndex = certificateString.indexOf(PEM_CERTIFICATE_END_DELIMITER)
       if (startIndex == -1 || endIndex < startIndex) {
         throw CertificateException("Code signing certificate is not a PEM-encoded X.509 certificate")
+      }
+      // Only the first certificate would be used, so a second one is rejected instead of ignored.
+      if (certificateString.indexOf(PEM_CERTIFICATE_START_DELIMITER, startIndex + PEM_CERTIFICATE_START_DELIMITER.length) != -1) {
+        throw CertificateException(
+          "Code signing certificate contains more than one certificate, but ML-DSA-87 code signing uses a single self-signed certificate. " +
+            "The certificate file probably contains a certificate chain. " +
+            "Embed a file with only the ML-DSA-87 code signing certificate, then rebuild the app."
+        )
       }
 
       return try {
@@ -169,6 +189,24 @@ internal class MLDSA87Certificate private constructor(
       }
       if (algorithmIdentifier.parameters != null) {
         throw CertificateException("ML-DSA-87 code signing certificate is invalid: its $description must not have parameters")
+      }
+    }
+
+    /**
+     * RFC 5280 requires rejecting a certificate that has a critical extension that the verifier
+     * does not process.
+     */
+    private fun requireNoUnprocessedCriticalExtension(tbsCertificate: TBSCertificate) {
+      val unprocessedExtensionOIDs = tbsCertificate.extensions
+        ?.criticalExtensionOIDs
+        ?.map { it.id }
+        ?.filterNot { it in PROCESSED_CRITICAL_EXTENSION_OIDS }
+      if (!unprocessedExtensionOIDs.isNullOrEmpty()) {
+        throw CertificateException(
+          "ML-DSA-87 code signing certificate is invalid: it has a critical extension that expo-updates does not process (${unprocessedExtensionOIDs.joinToString()}), and such a certificate must be rejected. " +
+            "The certificate was probably generated with extensions that are not needed for code signing. " +
+            "Generate the certificate without that extension, or without marking it critical, then rebuild the app."
+        )
       }
     }
 
