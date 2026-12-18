@@ -293,8 +293,10 @@ describe(wrapModule, () => {
     expect(res.src).toContain(`$SHBuiltin.moduleFactory(${'0'.padEnd(placeholder.length)},`);
     expect(res.src).not.toContain(placeholder);
 
-    expect(() => wrapModule(module, { ...options, createModuleId: () => 2 ** 32 })).toThrow(
-      'The module ID 4294967296 is not a 32-bit unsigned integer'
-    );
+    for (const id of [2 ** 32, -1, 3.5]) {
+      expect(() => wrapModule(module, { ...options, createModuleId: () => id })).toThrow(
+        `The module ID ${id} is not a 32-bit unsigned integer`
+      );
+    }
   });
 });
