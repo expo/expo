@@ -129,36 +129,16 @@ test('keeps ancestor and child values separate when they reuse a dynamic param n
 });
 
 describe(stripBaseUrl, () => {
-  (
-    [
-      [
-        // Input
-        '/',
-        // Base Path
-        '',
-        // Result
-        '/',
-      ],
-      ['/one/two', '/one', '/two'],
-      ['/one/two', '/one/two', ''],
-      ['/one/two/', '/one/two', '/'],
-      ['///one/', '/one', '/'],
-      ['one/', '/one', 'one/'],
-      ['/a/b', '/one', '/a/b'],
-    ] as const
-  ).forEach(([path, baseUrl, result]) => {
-    it(`strips baseUrl "${path}"`, () => {
-      expect(stripBaseUrl(path, baseUrl)).toBe(result);
-    });
-  });
-});
-
-describe('stripBaseUrl path segments', () => {
   it.each([
+    { path: '/', baseUrl: '', result: '/' },
+    { path: '/one/two', baseUrl: '/one', result: '/two' },
+    { path: '/one/two', baseUrl: '/one/two', result: '' },
+    { path: '/one/two/', baseUrl: '/one/two', result: '/' },
+    { path: '///one/', baseUrl: '/one', result: '/' },
+    { path: 'one/', baseUrl: '/one', result: 'one/' },
+    { path: '/a/b', baseUrl: '/one', result: '/a/b' },
     { path: '/menu', baseUrl: '/m', result: '/menu' },
     { path: '/one/twothree', baseUrl: '/one/two', result: '/one/twothree' },
-    { path: '/m/menu', baseUrl: '/m', result: '/menu' },
-    { path: '/m', baseUrl: '/m', result: '' },
     { path: '/m?foo=bar', baseUrl: '/m', result: '?foo=bar' },
     { path: '/m#hash', baseUrl: '/m', result: '#hash' },
     { path: '/menu', baseUrl: '/m/', result: '/menu' },
