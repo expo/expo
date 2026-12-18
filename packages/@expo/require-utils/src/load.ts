@@ -17,11 +17,7 @@ declare module 'node:module' {
 declare global {
   namespace NodeJS {
     export interface Module {
-      _compile(
-        code: string,
-        filename: string,
-        format?: 'module' | 'commonjs' | 'commonjs-typescript' | 'module-typescript' | 'typescript'
-      ): unknown;
+      _compile(code: string, filename: string, format?: Format['mode']): unknown;
     }
     export interface Process {
       isBun?: boolean;
@@ -59,6 +55,10 @@ interface Format {
   legacy: boolean;
 }
 
+function isTypeScript(mode: Format['mode']) {
+  return mode === 'typescript' || mode === 'commonjs-typescript' || mode === 'module-typescript';
+}
+
 function toFormat(filename: string, isLegacy: boolean): Format {
   let mode: Format['mode'];
   let legacy = false;
@@ -85,6 +85,10 @@ export interface ModuleOptions {
   sourceMap?: string;
   /** On Node, cache: false requires CommonJS and skips the module cache. */
   cache?: boolean;
+}
+
+function isUncachedNodeModule(opts: ModuleOptions): boolean {
+  return opts.cache === false && !process.isBun;
 }
 
 function toRealDirname(filePath: string): string {
@@ -145,6 +149,21 @@ function makeSourceMapTempPath(filename: string) {
   return path.join(os.tmpdir(), `require-utils-${process.pid}-${mapDepth}-${basename}.map`);
 }
 
+function writeSourceMap(filename: string, sourceMap?: string): string | undefined {
+  if (!sourceMap || process.isBun) return undefined;
+
+  const mapPath = makeSourceMapTempPath(filename);
+  try {
+    fs.writeFileSync(mapPath, sourceMap);
+    return mapPath;
+  } catch (error: any) {
+    console.warn(
+      `Warning: Failed to write source map for ${filename} to ${mapPath}. Source maps will be unavailable for this module.\n${error?.message || error}`
+    );
+    return undefined;
+  }
+}
+
 function stripSourceMappingURL(code: string): string {
   return code.replace(/^[ \t]*\/\/[#@][ \t]+sourceMappingURL=.*$/gm, '');
 }
@@ -153,7 +172,6 @@ function stripSourceMappingURL(code: string): string {
 const TRAILING_SOURCE_MAP =
   /(?:^|[\r\n])[ \t]*\/\/[#@][ \t]+sourceMappingURL=(\S+)(?:\s+\/\/# (?:sourceURL|debugId)=\S+)*\s*$/;
 
-const REQUIRE_WRAPPER = 'return require;';
 const CJS_WRAP_PARAMS = ['exports', 'require', 'module', '__filename', '__dirname'];
 
 // Keep large data URLs out of the native wrapper. Node resolves inline sources
@@ -192,13 +210,13 @@ function compileModuleSource(
   mod: NodeJS.Module,
   code: string,
   filename: string,
-  suppliedMap: string | undefined,
-  uncached: boolean
+  opts: ModuleOptions
 ): void {
   const compileFilename = mod.filename;
+  const uncached = isUncachedNodeModule(opts);
   let body: ReturnType<typeof vm.compileFunction> | undefined;
-  let inputCode = code;
-  let sourceMap = suppliedMap;
+  let sourceMap = opts.sourceMap;
+  let mapUrl: string | undefined;
 
   // Precise coverage already retains scripts and needs the real source lengths
   // from Node's loader. A wrapper would report a second script at the same URL.
@@ -209,39 +227,24 @@ function compileModuleSource(
       contextExtensions: [Object.create(null)],
       importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
     });
-    // Keep Node's own require function and source-map registration.
-    inputCode = REQUIRE_WRAPPER;
     if (!sourceMap && getSourceMapsState().enabled) {
-      const directive = TRAILING_SOURCE_MAP.exec(code)?.[1];
-      if (directive?.startsWith('data:')) {
-        sourceMap = readInlineSourceMap(directive, compileFilename);
-      } else if (directive) {
-        inputCode += `\n//# sourceMappingURL=${directive}`;
+      const mappingURL = TRAILING_SOURCE_MAP.exec(code)?.[1];
+      if (mappingURL?.startsWith('data:')) {
+        sourceMap = readInlineSourceMap(mappingURL, compileFilename);
+      } else {
+        mapUrl = mappingURL;
       }
     }
   }
 
-  let mapPath: string | undefined;
+  const mapPath = writeSourceMap(compileFilename, sourceMap);
   let priorSourceMapsState: SourceMapsState | undefined;
-  if (sourceMap && !process.isBun) {
-    mapPath = makeSourceMapTempPath(compileFilename);
-    try {
-      fs.writeFileSync(mapPath, sourceMap);
-    } catch (error: any) {
-      console.warn(
-        `Warning: Failed to write source map for ${filename} to ${mapPath}. Source maps will be unavailable for this module.\n${error?.message || error}`
-      );
-      mapPath = undefined;
-    }
-  }
-
   try {
     if (mapPath) {
       mapDepth++;
-      if (!body) inputCode = stripSourceMappingURL(code);
-      const mapUrl = url.pathToFileURL(mapPath).href.slice('file:'.length);
-      inputCode += `\n//# sourceMappingURL=${mapUrl}`;
-      if (suppliedMap) {
+      if (!body) code = stripSourceMappingURL(code);
+      mapUrl = url.pathToFileURL(mapPath).href.slice('file:'.length);
+      if (opts.sourceMap) {
         priorSourceMapsState = getSourceMapsState();
         installSourceMapStackTrace();
         setSourceMapsState({ enabled: true, nodeModules: true });
@@ -253,14 +256,15 @@ function compileModuleSource(
       resetRegExpState();
     }
 
+    const directive = mapUrl ? `\n//# sourceMappingURL=${mapUrl}` : '';
     if (body) {
-      // Mapless evaluations can share one native wrapper across all filenames.
-      const wrapperFilename = inputCode === REQUIRE_WRAPPER ? __filename : compileFilename;
-      const localRequire = mod._compile(inputCode, wrapperFilename, 'commonjs');
+      // Use Node's require and map registration. Mapless bundles share one native wrapper.
+      const wrapperFilename = mapUrl ? compileFilename : __filename;
+      const localRequire = mod._compile('return require;' + directive, wrapperFilename, 'commonjs');
       body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
     } else {
       const mode = uncached ? 'commonjs' : toFormat(filename, false).mode;
-      mod._compile(inputCode, compileFilename, mode);
+      mod._compile(code + directive, compileFilename, mode);
     }
   } finally {
     if (mapPath) {
@@ -284,13 +288,9 @@ function compileModuleSource(
 
 function compileModule(code: string, filename: string, opts: ModuleOptions) {
   const shouldCache = opts.cache ?? true;
-  const uncached = !shouldCache && !process.isBun;
-  const prependPaths = opts.paths ?? [];
   // See: https://github.com/nodejs/node/blob/ff080948666f28fbd767548d26bea034d30bc277/lib/internal/modules/cjs/loader.js#L767
   // If we get a symlinked path instead of the realpath, we assume the realpath is needed for Node module resolution
-  const basePath = toRealDirname(filename);
-  const nodeModulePaths = nodeModule._nodeModulePaths(basePath);
-  const paths = [...prependPaths, ...nodeModulePaths];
+  const paths = [...(opts.paths ?? []), ...nodeModule._nodeModulePaths(toRealDirname(filename))];
 
   // We may get a Metro SSR relative path here, which isn't a valid absolute path, and we need to normalize
   // the filename before proceeding
@@ -315,7 +315,9 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
   }
 
   try {
-    const importer = uncached ? new nodeModule.Module(compileFilename) : undefined;
+    const importer = isUncachedNodeModule(opts)
+      ? new nodeModule.Module(compileFilename)
+      : undefined;
     if (importer) {
       // Node keeps the importing module on cached dependencies. Give them a
       // parent with the same resolution context and no reference to the bundle.
@@ -327,7 +329,7 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       };
     }
 
-    compileModuleSource(mod, code, filename, opts.sourceMap, uncached);
+    compileModuleSource(mod, code, filename, opts);
     mod.loaded = true;
     if (importer) importer.loaded = true;
     if (shouldCache) {
@@ -385,8 +387,7 @@ function evalModule(
   format: Format = toFormat(filename, true)
 ) {
   const shouldCache = opts.cache ?? true;
-
-  const uncached = !shouldCache && !process.isBun;
+  const uncached = isUncachedNodeModule(opts);
   if (uncached && (format.mode === 'module' || format.mode === 'module-typescript')) {
     throw new Error(
       `Cannot evaluate ${filename} without caching native ES modules. Supply CommonJS or enable caching.`
@@ -396,11 +397,7 @@ function evalModule(
   let inputCode = code;
   let inputFilename = filename;
   let diagnostic: Diagnostic | undefined;
-  if (
-    format.mode === 'typescript' ||
-    format.mode === 'module-typescript' ||
-    format.mode === 'commonjs-typescript'
-  ) {
+  if (isTypeScript(format.mode)) {
     const output = transpile(code, filename, format.mode);
     if (output) {
       inputCode = output.outputText;
@@ -483,12 +480,8 @@ async function loadModule(filename: string) {
  * This already forms the minimum required Node version as of Expo SDK 54 */
 function loadModuleSync(filename: string) {
   const format = toFormat(filename, true);
-  const isTypeScript =
-    format.mode === 'module-typescript' ||
-    format.mode === 'commonjs-typescript' ||
-    format.mode === 'typescript';
   try {
-    if (format.mode !== 'module' && !isTypeScript) {
+    if (format.mode !== 'module' && !isTypeScript(format.mode)) {
       return require(filename);
     }
   } catch (error: any) {
