@@ -85,6 +85,28 @@ describe('evalModule', () => {
     }
   );
 
+  it.each([
+    ['after code', ' //# sourceMappingURL=MAP', true],
+    ['before a comment', '\n//# sourceMappingURL=MAP\n// footer', true],
+    ['before code', '\n//# sourceMappingURL=MAP\nvoid 0;', false],
+    ['after whitespace', '\n//@ sourceMappingURL= \tMAP  ', true],
+    ['with extra whitespace', '\n//#  sourceMappingURL=MAP', false],
+  ] as const)('handles a map directive %s', (name, suffix, expected) => {
+    const filename = path.join(basepath, `${name}.bundle`);
+    const map = Buffer.from('{"version":3,"sources":["a.ts"],"names":[],"mappings":"AAAA"}');
+    const enabled = process.sourceMapsEnabled;
+    try {
+      process.setSourceMapsEnabled(true);
+      const code =
+        'module.exports = module;' +
+        suffix.replace('MAP', `data:application/json;base64,${map.toString('base64')}`);
+      const mod = evalModule(code, filename, { cache: false });
+      expect(!!findSourceMap(mod.filename)).toBe(expected);
+    } finally {
+      process.setSourceMapsEnabled(enabled);
+    }
+  });
+
   it('preserves template text when overriding a cached module source map', () => {
     const filename = path.join(basepath, 'cached.bundle');
     const text = '\n//# sourceMappingURL=example.map\n';

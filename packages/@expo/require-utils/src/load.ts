@@ -164,9 +164,24 @@ function writeSourceMap(filename: string, sourceMap?: string): string | undefine
   }
 }
 
-// Metro may append sourceURL and debugId after the map directive.
-const TRAILING_SOURCE_MAP =
-  /(?:^|[\r\n])[ \t]*\/\/[#@][ \t]+sourceMappingURL=(\S+)(?:\s+\/\/# (?:sourceURL|debugId)=\S+)*\s*$/;
+// Metro can append sourceURL, debugId or other comments after the map.
+// Walk the footer backwards so the last directive of each kind wins.
+function readSourceDirectives(code: string) {
+  const directives: Record<string, string> = {};
+  while (code) {
+    code = code.trimEnd();
+    const start = code.lastIndexOf('\n') + 1;
+    const line = code.slice(start).trimStart();
+    const match = /\/\/[#@]\s(source(?:Mapping)?URL)=\s*(.*)$/.exec(line);
+    if (match && match.index === line.indexOf('//')) {
+      const value = match[2]!;
+      directives[match[1]!] ??= /\s/.test(value) ? '' : value;
+    }
+    if (!line.startsWith('//')) break;
+    code = code.slice(0, start);
+  }
+  return directives;
+}
 
 const CJS_WRAP_PARAMS = ['exports', 'require', 'module', '__filename', '__dirname'];
 
@@ -224,7 +239,7 @@ function compileModuleSource(
       importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
     });
     if (!sourceMap && getSourceMapsState().enabled) {
-      const mappingURL = TRAILING_SOURCE_MAP.exec(code)?.[1];
+      const { sourceMappingURL: mappingURL } = readSourceDirectives(code);
       if (mappingURL && /^data:/i.test(mappingURL)) {
         sourceMap = readInlineSourceMap(mappingURL.slice('data:'.length), compileFilename);
       } else {
