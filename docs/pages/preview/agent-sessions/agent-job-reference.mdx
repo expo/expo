@@ -69,7 +69,7 @@ Each key under `params.mcp_servers` is a server name. A name can contain only le
 | `headers`       | object   | Optional. HTTP headers that the agent sends with every request to the server. Defaults to no headers.                                                                                                                                                                    |
 | `allowed_tools` | string[] | Optional. Names of the server's tools that the agent can call, as the server names them. A name can contain only letters, digits, dots, underscores, and hyphens. It can have up to 128 characters. An empty list allows no tools. Defaults to every tool of the server. |
 
-The agent calls the allowed tools without approval. If the agent cannot connect to one of the servers, the job fails. See [MCP tools](/preview/agent-sessions/mcp-tools/#external-mcp-servers).
+If the agent cannot connect to one of the servers, the job fails. See [MCP tools](/preview/agent-sessions/mcp-tools/#external-mcp-servers).
 
 ## Permissions
 

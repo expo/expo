@@ -44,6 +44,7 @@ name: Agent issue summary
 jobs:
   summarize:
     type: agent
+    environment: preview
     params:
       agent_kind: claude-code
       max_duration_minutes: 10
@@ -67,7 +68,7 @@ jobs:
         Write a one-line summary of each issue in your final response.
 ```
 
-- **Tool access.** The agent calls the tools of these servers without approval. Set `allowed_tools` to the tools that the task needs. Without `allowed_tools`, the agent can call every tool of the server.
-- **Credentials.** Store a token in an [environment variable](/eas/environment-variables/) with secret visibility, then read it in a header value with `${{ env.NAME }}`. Expo sends the server configuration to the agent job as a secret, not as a step input. If the job's [environment](/eas/workflows/syntax/#jobsjob_idenvironment) has [protected environment variables](/eas/protected-resources/#protected-environment-variables), a job with the default Runner role fails when it reads `env`. Set `environment` on the job to one without protected variables, such as `preview`.
+- **Tool access.** Set `allowed_tools` to the tools that the task needs. Without `allowed_tools`, the agent can call every tool of the server.
+- **Credentials.** Store a token in an [environment variable](/eas/environment-variables/) with secret visibility, then read it in a header value with `${{ env.NAME }}`. An agent job reads the `production` environment by default. If your account [protects production environment variables](/eas/protected-resources/#protected-environment-variables), a job with the default Runner role fails when it reads `env`. Create the variable in the `preview` environment and set [`environment: preview`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job.
 - **Connection failures.** If the agent cannot connect to one of the servers, the job fails with an error that names the server. Check the URL and headers, then run the workflow again.
 - **Security.** Expo does not check calls to these servers against the job's role or budget. The credential that you give the server limits what the agent can do there. An agent that acts on a prompt injection can call every tool that you allow. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
