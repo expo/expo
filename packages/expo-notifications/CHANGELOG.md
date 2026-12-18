@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709), [#52693](https://github.com/expo/expo/pull/52693))
+  - expo-constants@59.0.1
+  - @expo/image-utils@0.13.1
+
 ## 59.0.2
 
 ### Patch Changes

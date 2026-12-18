@@ -46,7 +46,9 @@ it('accepts the hidden --swiftpm flag and warns that Swift Package Manager is th
   } catch (error: any) {
     const output = `${error.stdout}\n${error.stderr}`;
     expect(output).not.toMatch(/Unknown arguments/);
-    expect(output).toMatch(/--swiftpm.*Swift Package Manager is the default for iOS/);
+    expect(output).toMatch(
+      /--swiftpm.*Swift Package Manager is the default for new projects on iOS/
+    );
     expect(output).toContain('"ios": { "useCocoaPods": true }');
   }
 });

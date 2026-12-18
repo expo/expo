@@ -1,8 +1,7 @@
-import { Button } from '@expo/styleguide';
+import { Button, TooltipContent, TooltipRoot, TooltipTrigger } from '@expo/styleguide';
 import { ComponentType, HTMLAttributes, ReactNode } from 'react';
 
 import { FOOTNOTE } from '~/ui/components/Text';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 export type SdkPackageButtonProps = {
   label: string;
@@ -13,8 +12,8 @@ export type SdkPackageButtonProps = {
 
 export const SdkPackageButton = ({ label, Icon, tooltip, href }: SdkPackageButtonProps) => {
   return (
-    <Tooltip.Root key={label} delayDuration={500}>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot key={label} delayDuration={500}>
+      <TooltipTrigger asChild>
         <Button
           theme="quaternary"
           className="justify-center px-2.5"
@@ -28,10 +27,10 @@ export const SdkPackageButton = ({ label, Icon, tooltip, href }: SdkPackageButto
             </FOOTNOTE>
           </div>
         </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content sideOffset={8} className="max-w-75">
+      </TooltipTrigger>
+      <TooltipContent sideOffset={8}>
         <FOOTNOTE>{tooltip}</FOOTNOTE>
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </TooltipRoot>
   );
 };

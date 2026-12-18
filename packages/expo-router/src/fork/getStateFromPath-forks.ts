@@ -202,8 +202,11 @@ export function stripBaseUrl(
   baseUrl: string | undefined = process.env.EXPO_BASE_URL
 ) {
   if (process.env.NODE_ENV !== 'development') {
-    if (baseUrl) {
-      return path.replace(/^\/+/g, '/').replace(new RegExp(`^\\/?${escape(baseUrl)}`, 'g'), '');
+    const baseUrlWithoutTrailingSlashes = baseUrl?.replace(/\/+$/, '');
+    if (baseUrlWithoutTrailingSlashes) {
+      // For the base URL `/m`: /^\/?\/m(?=[/?#]|$)/
+      const baseUrlRegexp = new RegExp(`^\\/?${escape(baseUrlWithoutTrailingSlashes)}(?=[/?#]|$)`);
+      return path.replace(/^\/+/g, '/').replace(baseUrlRegexp, '');
     }
   }
   return path;

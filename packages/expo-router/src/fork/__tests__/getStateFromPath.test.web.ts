@@ -129,27 +129,26 @@ test('keeps ancestor and child values separate when they reuse a dynamic param n
 });
 
 describe(stripBaseUrl, () => {
-  (
-    [
-      [
-        // Input
-        '/',
-        // Base Path
-        '',
-        // Result
-        '/',
-      ],
-      ['/one/two', '/one', '/two'],
-      ['/one/two', '/one/two', ''],
-      ['/one/two/', '/one/two', '/'],
-      ['///one/', '/one', '/'],
-      ['one/', '/one', 'one/'],
-      ['/a/b', '/one', '/a/b'],
-    ] as const
-  ).forEach(([path, baseUrl, result]) => {
-    it(`strips baseUrl "${path}"`, () => {
-      expect(stripBaseUrl(path, baseUrl)).toBe(result);
-    });
+  it.each([
+    { path: '/', baseUrl: '', result: '/' },
+    { path: '/one/two', baseUrl: '/one', result: '/two' },
+    { path: '/one/two', baseUrl: '/one/two', result: '' },
+    { path: '/one/two/', baseUrl: '/one/two', result: '/' },
+    { path: '///one/', baseUrl: '/one', result: '/' },
+    { path: 'one/', baseUrl: '/one', result: 'one/' },
+    { path: '/a/b', baseUrl: '/one', result: '/a/b' },
+    { path: '/menu', baseUrl: '/m', result: '/menu' },
+    { path: '/one/twothree', baseUrl: '/one/two', result: '/one/twothree' },
+    { path: '/m?foo=bar', baseUrl: '/m', result: '?foo=bar' },
+    { path: '/m#hash', baseUrl: '/m', result: '#hash' },
+    { path: '/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/', baseUrl: '/m/', result: '/' },
+    { path: '/m', baseUrl: '/m/', result: '' },
+    { path: '/one/two/three', baseUrl: '/one/two//', result: '/three' },
+    { path: '/menu', baseUrl: '/', result: '/menu' },
+  ])('returns "$result" for path "$path" with baseUrl "$baseUrl"', ({ path, baseUrl, result }) => {
+    expect(stripBaseUrl(path, baseUrl)).toBe(result);
   });
 });
 
@@ -207,6 +206,31 @@ describe('baseUrl', () => {
     });
     expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/expo/bar');
   });
+
+  it.each(['/menu', '/m/menu'])(
+    'resolves "%s" to the menu route when baseUrl is a string prefix of the route name',
+    (path) => {
+      process.env.EXPO_BASE_URL = '/m';
+      const config = getMockConfig(['_layout.tsx', 'menu.tsx', 'index.tsx']);
+
+      expect(getStateFromPath<object>(path, config)).toEqual({
+        routes: [
+          {
+            name: '__root',
+            state: {
+              routes: [
+                {
+                  name: 'menu',
+                  path: '/menu',
+                },
+              ],
+            },
+          },
+        ],
+      });
+      expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/m/menu');
+    }
+  );
 });
 
 describe(getUrlWithReactNavigationConcessions, () => {

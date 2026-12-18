@@ -1,10 +1,9 @@
-import { mergeClasses } from '@expo/styleguide';
+import { mergeClasses, TooltipContent, TooltipRoot, TooltipTrigger } from '@expo/styleguide';
 import { BracketsEllipsesDuotoneIcon } from '@expo/styleguide-icons/duotone/BracketsEllipsesDuotoneIcon';
 import { forwardRef, useState, type MouseEvent } from 'react';
 
 import { BASE_HEADING_LEVEL, Heading, HeadingType } from '~/common/headingManager';
 import { MONOSPACE, CALLOUT, FOOTNOTE } from '~/ui/components/Text';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 type SidebarLinkProps = {
   heading: Heading;
@@ -36,8 +35,8 @@ export const TableOfContentsLink = forwardRef<HTMLAnchorElement, SidebarLinkProp
     }
 
     return (
-      <Tooltip.Root open={tooltipVisible}>
-        <Tooltip.Trigger asChild>
+      <TooltipRoot open={tooltipVisible}>
+        <TooltipTrigger asChild>
           <a
             ref={ref}
             onMouseOver={isCode ? onMouseOver : undefined}
@@ -69,16 +68,17 @@ export const TableOfContentsLink = forwardRef<HTMLAnchorElement, SidebarLinkProp
               {isDeprecated && <span className="sr-only">Deprecated section</span>}
             </TitleElement>
           </a>
-        </Tooltip.Trigger>
-        <Tooltip.Content
+        </TooltipTrigger>
+        <TooltipContent
           side="bottom"
           align="start"
+          className="max-w-none"
           collisionPadding={{
             right: 22,
           }}>
           <FOOTNOTE tag={isCode ? 'code' : undefined}>{displayTitle}</FOOTNOTE>
-        </Tooltip.Content>
-      </Tooltip.Root>
+        </TooltipContent>
+      </TooltipRoot>
     );
   }
 );

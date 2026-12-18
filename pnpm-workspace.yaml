@@ -24,6 +24,7 @@ minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
   - hermes-compiler@260318099.0.9
+  - '@react-native-async-storage/async-storage@2.2.1'
   - '@expo/*'
   - '@noxcturnal/*'
   - '@react-native/*'
@@ -51,6 +52,7 @@ minimumReleaseAgeExclude:
   - ob1
   - react-native-screens@4.31.0
   - fetch-nodeshim@0.4.12
+  - '@react-native-community/netinfo@12.1.2'
 
 patchedDependencies:
   '@react-native-community/netinfo': patches/@react-native-community+netinfo.patch

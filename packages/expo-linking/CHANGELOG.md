@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Web] Stop encoding query parameter values twice in `createURL()`. `parse()` now returns the values that were passed to `createURL()`. ([#51788](https://github.com/expo/expo/pull/51788) by [@sebxt](https://github.com/sebxt))
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709))
+  - expo-constants@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

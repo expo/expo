@@ -871,6 +871,8 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// Returns the prototype of the JS class of a native shared object class in a runtime other than the main runtime,
   /// and builds it on the first call. It extends the prototype of `resolvedJSSuperclassType`, built the same way, or
   /// the base prototype. Like in the main runtime, a superclass gets a prototype also when no module registers it.
+  /// A class with the macro but without the `.availableInWorklets` option gets the prototype of its superclass, so
+  /// the prototype chain in the runtime doesn't have the `@JS` members of that class.
   @JavaScriptActor
   private func classPrototype(
     for type: any AnyJavaScriptClass.Type,
@@ -893,6 +895,13 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     let prototype: JavaScriptObject
     if let classDefinition = findClassDefinition(for: typeId) {
       prototype = try classDefinition.buildPrototype(in: runtime, appContext: self, basePrototype: superclassPrototype)
+    } else if (type as? SharedObject.Type)?._isAvailableInWorklets == false {
+      log.warn(
+        "The '\(type._jsName)' class isn't available in worklet runtimes, so an instance in a worklet doesn't have its "
+          + "`@JS` members. To call them in a worklet, opt the class in with `@SharedObject(.availableInWorklets)` "
+          + "when they are safe to call from more than one thread."
+      )
+      prototype = superclassPrototype
     } else {
       prototype = try JavaScriptBindings.buildSharedObjectPrototype(type, in: runtime, basePrototype: superclassPrototype)
     }

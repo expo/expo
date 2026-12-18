@@ -110,7 +110,11 @@ describe('Swift Package Manager', () => {
     vol.reset();
   });
 
-  describe('when ios.useCocoaPods is not set', () => {
+  describe('when ios.useCocoaPods is false', () => {
+    beforeEach(() => {
+      mockAppConfig({ ios: { useCocoaPods: false } });
+    });
+
     it(`sets up Swift Package Manager after config sync instead of installing CocoaPods`, async () => {
       await prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
 
@@ -190,7 +194,7 @@ describe('Swift Package Manager', () => {
           name: 'CommandError',
           code: 'SWIFTPM_DEFAULT_COCOAPODS_PROJECT',
           message:
-            'Prebuild stopped because CocoaPods is installed in the iOS project (ios/Podfile.lock or ios/Pods exists), and prebuild sets up iOS with Swift Package Manager unless the app config sets ios.useCocoaPods. Prebuild does not convert an installed CocoaPods project in place. To switch to Swift Package Manager, run `npx expo prebuild --clean` to regenerate the iOS project. To keep CocoaPods, add "ios": { "useCocoaPods": true } to the app config.',
+            'Prebuild stopped because CocoaPods is installed in the iOS project (ios/Podfile.lock or ios/Pods exists), and the app config sets "ios": { "useCocoaPods": false }. Prebuild does not convert an installed CocoaPods project in place. To switch to Swift Package Manager, run `npx expo prebuild --clean` to regenerate the iOS project. To keep CocoaPods, add "ios": { "useCocoaPods": true } to the app config.',
         });
         expect(configureProjectAsync).not.toHaveBeenCalled();
         expect(setupSwiftPMAsync).not.toHaveBeenCalled();
@@ -261,7 +265,7 @@ describe('Swift Package Manager', () => {
           name: 'CommandError',
           code: 'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
           message:
-            'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.',
+            'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and the app config sets "ios": { "useCocoaPods": false }. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.',
         });
         expect(updateFromTemplateAsync).not.toHaveBeenCalled();
         expect(configureProjectAsync).not.toHaveBeenCalled();
@@ -330,36 +334,36 @@ describe('Swift Package Manager', () => {
 
   describe('when experiments.swiftPackageManager is set', () => {
     it.each([true, false])(
-      `warns once that the setting was removed and still uses Swift Package Manager (%s)`,
+      `warns once that the setting was removed and keeps CocoaPods by default (%s)`,
       async (swiftPackageManager) => {
         mockAppConfig({ experiments: { swiftPackageManager } });
 
         await prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
 
-        expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
-        expect(installCocoaPodsAsync).not.toHaveBeenCalled();
+        expect(setupSwiftPMAsync).not.toHaveBeenCalled();
+        expect(installCocoaPodsAsync).toHaveBeenCalledWith(projectRoot);
         expect(warnings()).toEqual([
-          'The app config sets experiments.swiftPackageManager, which was removed and has no effect. Swift Package Manager is the default for iOS. Remove experiments.swiftPackageManager from the app config. To use CocoaPods, add "ios": { "useCocoaPods": true } to the app config.',
+          'The app config sets experiments.swiftPackageManager, which was removed and has no effect. Remove experiments.swiftPackageManager from the app config. To use Swift Package Manager, add "ios": { "useCocoaPods": false } to the app config.',
         ]);
       }
     );
 
-    it(`does not change ios.useCocoaPods or ask to add it again`, async () => {
-      mockAppConfig({ experiments: { swiftPackageManager: true }, ios: { useCocoaPods: true } });
+    it(`does not change ios.useCocoaPods: false or ask to add it again`, async () => {
+      mockAppConfig({ experiments: { swiftPackageManager: true }, ios: { useCocoaPods: false } });
 
       await prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
 
-      expect(setupSwiftPMAsync).not.toHaveBeenCalled();
-      expect(installCocoaPodsAsync).toHaveBeenCalledWith(projectRoot);
+      expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
+      expect(installCocoaPodsAsync).not.toHaveBeenCalled();
       expect(warnings()).toEqual([
-        'The app config sets experiments.swiftPackageManager, which was removed. Remove experiments.swiftPackageManager from the app config. ios.useCocoaPods keeps this project on CocoaPods.',
+        'The app config sets experiments.swiftPackageManager, which was removed. Remove experiments.swiftPackageManager from the app config. ios.useCocoaPods: false enables Swift Package Manager for this project.',
       ]);
     });
   });
 
-  describe('when ios.useCocoaPods is true', () => {
+  describe('when ios.useCocoaPods is not false', () => {
     beforeEach(() => {
-      mockAppConfig({ ios: { useCocoaPods: true } });
+      mockAppConfig({});
     });
 
     it(`installs CocoaPods when the project has no marker`, async () => {
@@ -377,7 +381,7 @@ describe('Swift Package Manager', () => {
 
       await expect(result).rejects.toMatchObject({ name: 'CommandError' });
       await expect(result).rejects.toThrow(/ios\/App\.xcodeproj\/\.spm-injected\.json/);
-      await expect(result).rejects.toThrow(/ios\.useCocoaPods/);
+      await expect(result).rejects.toThrow(/"ios": \{ "useCocoaPods": false \}/);
       await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
       expect(configureProjectAsync).not.toHaveBeenCalled();
       expect(setupSwiftPMAsync).not.toHaveBeenCalled();

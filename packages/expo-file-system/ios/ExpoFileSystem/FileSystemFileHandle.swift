@@ -90,6 +90,8 @@ internal final class FileSystemFileHandle: SharedRef<FileHandle> {
       lock.unlock()
     }
 
+    guard !isClosed else { throw UnableToReadHandleException("file handle is closed") }
+
     if self.mode.writeOnly {
       throw UnableToReadHandleException("File opened write-only")
     }

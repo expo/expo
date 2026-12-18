@@ -12,6 +12,7 @@
 import { addParamsToDefineCall } from '@expo/metro/metro-transform-plugins';
 import type { JsOutput } from '@expo/metro/metro-transform-worker';
 import type { MixedOutput, Module } from '@expo/metro/metro/DeltaBundler';
+import { inlineModuleIdReferences } from '@expo/metro/metro/DeltaBundler/Serializers/helpers/js';
 import type { SerializerOptions } from '@expo/metro/metro/DeltaBundler/types';
 import { isResolvedDependency } from '@expo/metro/metro/lib/isResolvedDependency';
 import { RESERVED_STRING } from '@expo/metro/metro/lib/reservedString';
@@ -25,7 +26,10 @@ import type { AsyncModulePaths } from '../serializerAssets';
 
 const MODULE_ID_PLACEHOLDER = `${RESERVED_STRING}MODULE_ID`;
 
-export type Options = Pick<SerializerOptions, 'unstable_getAsyncDependencyPath'> & {
+export type Options = Pick<
+  SerializerOptions,
+  'unstable_getAsyncDependencyPath' | 'dependencyMapReservedName' | 'unstable_inlineDependencyMap'
+> & {
   createModuleId: (module: string) => number | string;
   dev: boolean;
   includeAsyncPaths: boolean;
@@ -46,8 +50,30 @@ export function wrapModule(
     return { src: output.data.code, paths: {} };
   }
 
-  const { params, paths } = getModuleParams(module, options);
-  const code = inlineModuleIdPlaceholder(output.data.code, options.createModuleId(module.path));
+  const { params, paths, moduleId, dependencyIds } = getModuleParams(module, options);
+  const code = inlineModuleIdPlaceholder(output.data.code, moduleId);
+
+  if (options.unstable_inlineDependencyMap === true && options.dependencyMapReservedName != null) {
+    const inlinedCode = inlineModuleIdReferences(
+      code,
+      options.dependencyMapReservedName,
+      dependencyIds.map((id) => (id == null ? 'null' : id))
+    );
+    // `import()` reads `<dependencyMap>.paths`, so a module with async dependencies gets `{paths}`,
+    // even if `paths` is empty. Otherwise, in dev, `null` keeps the verbose name in its position.
+    const hasAsyncDependencies = Array.from(module.dependencies.values()).some(
+      (dependency) => dependency.data.data.asyncType != null
+    );
+    const inlinedParams: unknown[] = [moduleId];
+    if (hasAsyncDependencies) {
+      inlinedParams.push({ paths });
+    } else if (options.dev) {
+      inlinedParams.push(null);
+    }
+    inlinedParams.push(...params.slice(2));
+    return { src: addParamsToDefineCall(inlinedCode, ...inlinedParams), paths };
+  }
+
   const src = addParamsToDefineCall(code, ...params);
   return { src, paths };
 }
@@ -100,7 +126,12 @@ export function getModuleParams(
     | 'computedAsyncModulePaths'
     | 'unstable_getAsyncDependencyPath'
   >
-): { params: any[]; paths: AsyncModulePaths } {
+): {
+  params: any[];
+  paths: AsyncModulePaths;
+  moduleId: number | string;
+  dependencyIds: (number | string | null)[];
+} {
   const moduleId = options.createModuleId(module.path);
 
   const paths: AsyncModulePaths = {};
@@ -208,7 +239,7 @@ export function getModuleParams(
     params.push(normalizePathSeparatorsToPosix(path.relative(options.projectRoot, module.path)));
   }
 
-  return { params, paths };
+  return { params, paths, moduleId, dependencyIds: dependencyMapArray };
 }
 
 export function getJsOutput(module: {

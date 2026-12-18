@@ -1,6 +1,6 @@
 {
   "name": "expo-media-library",
-  "version": "59.0.2",
+  "version": "59.0.3",
   "description": "Provides access to user's media library.",
   "keywords": [
     "cameraroll",

@@ -1,4 +1,3 @@
-import type { ExpoConfig } from 'expo/config';
 import type { ExportedConfig } from 'expo/config-plugins';
 
 import withPodsLinking from '../ios/withPodsLinking';
@@ -11,8 +10,8 @@ describe(withPodsLinking, () => {
       {
         name: 'test',
         slug: 'test',
-        experiments: { swiftPackageManager: true },
-      } as ExpoConfig,
+        ios: { useCocoaPods: false },
+      },
       { targetName }
     );
     expect(config.mods?.ios?.dangerous).toBeUndefined();

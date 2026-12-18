@@ -6,6 +6,7 @@
 
 @class EXManifestsManifest;
 @class EXAppContext;
+@class EXHostWrapper;
 
 @interface EXVersionManagerObjC : NSObject
 
@@ -41,5 +42,10 @@
  * Creates a new app context configured for Expo Go.
  */
 - (nonnull EXAppContext *)createExpoGoAppContext;
+
+/**
+ * Observes Fabric mounting on the given host wrapper to attach the WebView storage and file scope.
+ */
+- (void)observeWebViewMounting:(nonnull EXHostWrapper *)hostWrapper;
 
 @end
