@@ -83,6 +83,7 @@ export interface ServerBoundaryShared {
 }
 
 export interface ExpoTransformPluginData {
+  ignoredRequires?: ReadonlySet<string>;
   input: NoxcturnalTransformInput;
   sourceFacts: NoxcturnalSourceFacts;
   dependencyDiagnostics: Map<string, SourceLocation[]>;
