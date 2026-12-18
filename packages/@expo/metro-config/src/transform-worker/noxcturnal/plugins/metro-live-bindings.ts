@@ -3,6 +3,7 @@ import type { DefinedNativePlugin, NativeNodePath, TypedVisitorHandler } from 'n
 import {
   metroPluginData,
   type MetroLiveBindingsState,
+  type MetroLiveModule,
   type Noxcturnal,
 } from '../noxcturnal-transformer';
 import { nativeRequireCall, registerNativeEsmDependency } from './metro-dependency';
@@ -24,6 +25,7 @@ type ReferencePath = Parameters<
   >
 >[0];
 interface LiveBindingsState extends MetroLiveBindingsState {
+  importAll: boolean;
   defaultHelper: string;
   namespaceHelper: string;
   referencePaths: Map<number, ReferencePath>;
@@ -80,15 +82,32 @@ export function createMetroLiveBindingsPlugin(
     `(__noxcturnalImport${kind}(${JSON.stringify(source)}))`;
   const requireCall = (
     path: Pick<NativeNodePath, 'context' | 'getLocation' | 'unsupported'>,
-    source: string
+    source: string,
+    importAll = false
   ): string => {
-    if (sourceOnly) return sourceImport(source);
+    if (sourceOnly) return sourceImport(source, importAll ? 'All' : '');
     const { shared } = metroPluginData(path.context);
     const dependencyState = shared.state;
     if (!dependencyState) return path.unsupported('missing-shared-dependency-state');
     const dependency = registerNativeEsmDependency(dependencyState, source);
-    return nativeRequireCall(dependencyState, dependency.index, source);
+    return nativeRequireCall(
+      dependencyState,
+      dependency.index,
+      source,
+      false,
+      importAll ? dependencyState.importAllName : undefined
+    );
   };
+  const interopCode = (
+    path: Pick<NativeNodePath, 'context' | 'getLocation' | 'unsupported'>,
+    state: LiveBindingsState,
+    module: MetroLiveModule,
+    local: string,
+    helper: string
+  ) =>
+    state.importAll
+      ? `var ${local} = ${requireCall(path, module.source, true)};`
+      : `var ${local} = ${helper}(${module.requiredLocal});`;
 
   return nox.defineNativePlugin<LiveBindingsState>({
     name: 'metro-native-import-export-live-bindings',
@@ -104,6 +123,7 @@ export function createMetroLiveBindingsPlugin(
     },
     createState: () => ({
       sawEsm: false,
+      importAll: false,
       defaultHelper: '',
       namespaceHelper: '',
       referencePaths: new Map(),
@@ -174,6 +194,9 @@ export function createMetroLiveBindingsPlugin(
             if (module.namespaceLocal != null && expression === module.namespaceLocal) {
               module.namespaceReferenced = true;
             }
+            if (expression.startsWith(`${module.requiredLocal}.`)) {
+              module.requireReferenced = true;
+            }
           }
         }
         const statement = exportValue(deferred.exported, expression, target);
@@ -204,6 +227,7 @@ export function createMetroLiveBindingsPlugin(
                 ? 'namespace'
                 : null;
           if (
+            !state.importAll &&
             interop != null &&
             !emittedInterops.has(interop) &&
             (interop === 'default' ? module.defaultReferenced : module.namespaceReferenced)
@@ -224,7 +248,14 @@ export function createMetroLiveBindingsPlugin(
           if (module.sideEffect) preamble.push(`${module.requireCall};`);
           continue;
         }
-        preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
+        // The `importAll` call evaluates the module, so it doesn't need a separate `require` call
+        const importAllOnly =
+          state.importAll &&
+          !module.requireReferenced &&
+          (module.defaultReferenced || module.namespaceReferenced);
+        if (!importAllOnly) {
+          preamble.push(`var ${module.requiredLocal} = ${module.requireCall};`);
+        }
         for (const operation of module.afterImport) {
           if (
             operation.kind === 'statement' ||
@@ -248,8 +279,17 @@ export function createMetroLiveBindingsPlugin(
     },
     visitors: [
       nox.defineVisitor('Program', { scope: true }, (program, state) => {
-        state.defaultHelper = program.scope.generateUid('interopDefault');
-        state.namespaceHelper = program.scope.generateUid('interopNamespace');
+        // NOTE: Matches the Babel live bindings plugin with `importAll`. Inline requires can't inline
+        // `var x = _interopDefault(_y)`, but it can inline `var x = importAll('y')`, so default and
+        // namespace imports are bound to the runtime's `importAll` namespace instead. Unwrapped
+        // modules keep the helpers, since they only have `require` at runtime
+        state.importAll =
+          liveBindings &&
+          metroPluginData(program.context).input.config.unstable_disableModuleWrapping !== true;
+        if (!state.importAll) {
+          state.defaultHelper = program.scope.generateUid('interopDefault');
+          state.namespaceHelper = program.scope.generateUid('interopNamespace');
+        }
       }),
       nox.defineVisitor('ReferencedIdentifier', referenceContract, (path, state) => {
         state.referencePaths.set(path.id, path);
@@ -355,6 +395,7 @@ export function createMetroLiveBindingsPlugin(
               referenced: false,
               defaultReferenced: false,
               namespaceReferenced: false,
+              requireReferenced: false,
               sideEffect: importPath.context.metadata.get('performConstantFolding') !== true,
             };
             state.modules.set(source, module);
@@ -382,7 +423,7 @@ export function createMetroLiveBindingsPlugin(
                 module.namespaceLocal = local;
                 module.afterImport.push({
                   kind: 'namespace-interop',
-                  code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
+                  code: interopCode(importPath, state, module, local, state.namespaceHelper),
                 });
               }
               expression = module.namespaceLocal;
@@ -396,7 +437,7 @@ export function createMetroLiveBindingsPlugin(
                   module.defaultLocal = local;
                   module.afterImport.push({
                     kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
+                    code: interopCode(importPath, state, module, local, state.defaultHelper),
                   });
                 }
                 expression = property(module.defaultLocal, 'default');
@@ -424,6 +465,8 @@ export function createMetroLiveBindingsPlugin(
                 String(specifier.node.imported) === 'default'
               ) {
                 module.defaultReferenced = true;
+              } else {
+                module.requireReferenced = true;
               }
               if (reference.parentType === 'ExportSpecifier') continue;
               if (expression === local) continue;
@@ -516,6 +559,7 @@ export function createMetroLiveBindingsPlugin(
                 referenced: valueExportSpecifiers.length > 0,
                 defaultReferenced: false,
                 namespaceReferenced: false,
+                requireReferenced: false,
                 sideEffect: exportSpecifiers.length === 0,
               };
               state.modules.set(source, module);
@@ -535,12 +579,19 @@ export function createMetroLiveBindingsPlugin(
                   );
                   module.afterImport.push({
                     kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
+                    code: interopCode(
+                      exportPath,
+                      state,
+                      module,
+                      module.defaultLocal,
+                      state.defaultHelper
+                    ),
                   });
                 }
                 module.defaultReferenced = true;
                 expression = property(module.defaultLocal, 'default');
               } else {
+                module.requireReferenced = true;
                 expression = property(requiredLocal, imported);
               }
               if (!liveBindings) {
@@ -695,6 +746,7 @@ export function createMetroLiveBindingsPlugin(
               referenced: true,
               defaultReferenced: false,
               namespaceReferenced: false,
+              requireReferenced: false,
               sideEffect: false,
             };
             state.modules.set(source, module);
@@ -707,7 +759,13 @@ export function createMetroLiveBindingsPlugin(
               module.namespaceLocal = generateUid(exportPath.scope.getProgramParent(), source);
               module.afterImport.push({
                 kind: 'namespace-interop',
-                code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
+                code: interopCode(
+                  exportPath,
+                  state,
+                  module,
+                  module.namespaceLocal,
+                  state.namespaceHelper
+                ),
               });
             }
             module.namespaceReferenced = true;
@@ -721,6 +779,7 @@ export function createMetroLiveBindingsPlugin(
           } else {
             if (!module.exportAll) {
               module.exportAll = true;
+              module.requireReferenced = true;
               const target = exportsName(exportPath.context);
               const code = liveBindings
                 ? `Object.keys(${requiredLocal}).forEach(function (k) {

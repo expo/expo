@@ -238,6 +238,8 @@ export interface MetroLiveModule {
   referenced: boolean;
   defaultReferenced: boolean;
   namespaceReferenced: boolean;
+  /** Whether the module's `require` local is used, rather than only its `importAll` namespace */
+  requireReferenced: boolean;
   sideEffect: boolean;
 }
 

@@ -1265,11 +1265,7 @@ it('transforms import/export syntax when experimental flag is on', async () => {
     [
       HEADER_DEV,
       '"use strict";',
-      'function _interopDefault(e) {',
-      '  return e && e.__esModule ? e : { default: e };',
-      '}',
-      'var _c = require(_dependencyMap[0], "./c");',
-      'var c = _interopDefault(_c);',
+      'var c = _$$_IMPORT_ALL(_dependencyMap[0], "./c");',
       ';',
       '',
       'test(c.default);',
@@ -1280,7 +1276,7 @@ it('transforms import/export syntax when experimental flag is on', async () => {
 
   const trace = toTraceMap(result.output[0]!, contents);
 
-  expect(originalPositionFor(trace, { line: 10, column: 5 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 6, column: 5 })).toMatchObject({
     line: 1,
     column: 26,
     name: null,
@@ -1828,30 +1824,10 @@ it('matches Babel inlineRequires behavior and application dependencies across wo
                   liveBindings,
                   ignored,
                 };
-                // TODO: Babel defers default and namespace imports, but Noxcturnal still evaluates them eagerly
-                const lazyInterop =
-                  liveBindings &&
-                  !ignored &&
-                  /import (item|\* as item)|export \* as/.test(contents);
-                if (lazyInterop) {
-                  expect(expectedRuntime.before).toEqual([]);
-                }
-                const loadTiming = (runtime: typeof actualRuntime) =>
-                  lazyInterop
-                    ? {
-                        ...runtime,
-                        before: [],
-                        afterFirst: [...runtime.before, ...runtime.afterFirst],
-                      }
-                    : runtime;
-                expect({
-                  ...scenario,
-                  dependencies: actualDeps,
-                  runtime: loadTiming(actualRuntime),
-                }).toEqual({
+                expect({ ...scenario, dependencies: actualDeps, runtime: actualRuntime }).toEqual({
                   ...scenario,
                   dependencies: expectedDeps,
-                  runtime: loadTiming(expectedRuntime),
+                  runtime: expectedRuntime,
                 });
               }
   } finally {

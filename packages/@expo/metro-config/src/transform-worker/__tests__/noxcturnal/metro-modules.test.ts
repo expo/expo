@@ -69,20 +69,21 @@ function canonicalModuleBody(
     babel.traverse(file, {
       CallExpression(path) {
         const argument = path.node.arguments[0];
+        const callee = path.node.callee;
+        const isRequire =
+          babel.types.isIdentifier(callee) &&
+          (callee.name === 'require' || callee.name === '_$$_IMPORT_ALL');
         if (
-          babel.types.isIdentifier(path.node.callee, { name: 'require' }) &&
+          isRequire &&
           babel.types.isMemberExpression(argument) &&
           babel.types.isNumericLiteral(argument.property) &&
           names[argument.property.value] != null
         ) {
           path.node.arguments = [babel.types.stringLiteral(names[argument.property.value]!)];
         }
-        if (
-          babel.types.isIdentifier(path.node.callee, { name: 'require' }) &&
-          babel.types.isStringLiteral(path.node.arguments[1])
-        ) {
+        if (isRequire && babel.types.isStringLiteral(path.node.arguments[1])) {
           path.replaceWith(
-            babel.types.callExpression(babel.types.identifier('require'), [
+            babel.types.callExpression(babel.types.cloneNode(callee), [
               babel.types.cloneNode(path.node.arguments[1]),
             ])
           );
@@ -994,7 +995,7 @@ it('avoids compact Metro pseudo-global collisions with module bindings', async (
     moduleExports,
     [0]
   );
-  expect(moduleExports.default).toEqual(['required', 1, 2, 3, 4, 5, 6, 7]);
+  expect(moduleExports.default).toEqual(['imported', 1, 2, 3, 4, 5, 6, 7]);
 });
 
 it('completes production constant folding and DCE in native code', async () => {
@@ -2232,7 +2233,12 @@ it.each([
     compact: false,
     configFile: false,
     filename,
-    plugins: [[importExportLiveBindingsPlugin, { performConstantFolding: false, resolve: false }]],
+    plugins: [
+      [
+        importExportLiveBindingsPlugin,
+        { performConstantFolding: false, resolve: false, importAll: '_$$_IMPORT_ALL' },
+      ],
+    ],
   });
   if (!expected?.code) throw new Error('Babel live-bindings transform produced no output');
 
@@ -2269,7 +2275,12 @@ it.each([
     comments: false,
     configFile: false,
     filename,
-    plugins: [[importExportLiveBindingsPlugin, { performConstantFolding: false, resolve: false }]],
+    plugins: [
+      [
+        importExportLiveBindingsPlugin,
+        { performConstantFolding: false, resolve: false, importAll: '_$$_IMPORT_ALL' },
+      ],
+    ],
   });
   if (!expected?.code) throw new Error('Babel live-bindings transform produced no output');
   expect(
@@ -2349,8 +2360,8 @@ it('lowers static ESM imports and exports through the full native path', async (
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toContain(`var _pkg = require(_dependencyMap[0], "pkg");`);
-  expect(result.result.code).toContain(`var value = _interopDefault(_pkg);`);
+  expect(result.result.code).toContain(`var value = _$$_IMPORT_ALL(_dependencyMap[0], "pkg");`);
+  expect(result.result.code).not.toContain(`require(_dependencyMap[0], "pkg")`);
   expect(result.result.code).toContain(`return _default;`);
   expect(result.dependencies).toMatchObject([
     { name: 'pkg', data: { isESMImport: true, asyncType: null } },
@@ -2571,7 +2582,7 @@ it('preserves live imported references, direct-call semantics, and live local ex
   if (result.status !== 'complete') return;
   expect(result.result.code).toContain('var _pkg = require(_dependencyMap[0], "pkg")');
   expect(result.result.code).not.toContain('var _pkg2 =');
-  expect(result.result.code).toContain('var ns = _interopNamespace(_pkg)');
+  expect(result.result.code).toContain('var ns = _$$_IMPORT_ALL(_dependencyMap[0], "pkg")');
   expect(result.result.code).toContain('var local = _pkg.value');
   expect(result.result.code).toContain('value: _pkg.value');
   expect(result.result.code).toContain('call: (0, _pkg.call)()');
@@ -2626,7 +2637,9 @@ it('preserves constructor semantics for a default import', async () => {
   });
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toContain(`var EventEmitter = _interopDefault(_events);`);
+  expect(result.result.code).toContain(
+    `var EventEmitter = _$$_IMPORT_ALL(_dependencyMap[0], "events");`
+  );
   expect(result.result.code).toContain(`new EventEmitter.default()`);
 });
 
@@ -2641,7 +2654,9 @@ it('preserves constructor semantics for a member of a default import', async () 
   });
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toContain(`var Animated = _interopDefault(_Animated);`);
+  expect(result.result.code).toContain(
+    `var Animated = _$$_IMPORT_ALL(_dependencyMap[0], "./Animated");`
+  );
   expect(result.result.code).toContain(`new Animated.default.Value(1)`);
 });
 
@@ -2662,7 +2677,9 @@ it.each(['CommonJS', 'ES module'])(
     });
     expect(result.status).toBe('complete');
     if (result.status !== 'complete') return;
-    expect(result.result.code).toContain('var Base = _interopDefault(_Base)');
+    expect(result.result.code).toMatch(
+      /var Base = _\$\$_IMPORT_ALL\(_dependencyMap\[\d+\], "\.\/Base"\)/
+    );
     const construct = requireFromMetroConfig('@babel/runtime/helpers/construct');
     class Base {
       constructor(readonly value: string) {}
@@ -2687,8 +2704,9 @@ it.each(['CommonJS', 'ES module'])(
         const value = load(name);
         return value.__esModule ? value.default : value;
       },
-      () => {
-        throw new Error('Unexpected namespace import');
+      (name: string) => {
+        if (name !== './Base') throw new Error(`Unexpected namespace import: ${name}`);
+        return { default: load(name) };
       },
       module,
       module.exports,

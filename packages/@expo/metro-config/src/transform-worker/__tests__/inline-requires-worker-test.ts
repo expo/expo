@@ -138,13 +138,7 @@ it('avoids captures of real runtime helpers and dependency maps after ESM inlini
           });
           const expected = execute(results.babel);
           expect(expected.first).toBe(8);
-          if (liveBindings && (name === 'i' || name === 'a')) {
-            // TODO: Babel defers default and namespace imports, but Noxcturnal still evaluates them eagerly
-            expect(expected.before).toEqual([]);
-            expect({ ...execute(results.native), before: [] }).toEqual(expected);
-          } else {
-            expect(execute(results.native)).toEqual(expected);
-          }
+          expect(execute(results.native)).toEqual(expected);
         }
 });
 it('folds before Metro module lowering without dropping import side effects', async () => {

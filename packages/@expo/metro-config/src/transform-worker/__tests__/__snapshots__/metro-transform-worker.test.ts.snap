@@ -4,29 +4,13 @@ exports[`allows the constantFoldingPlugin to not remove used helpers when \`dev:
 "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
 "use strict";
 Object.defineProperty(exports, '__esModule', { value: true });
-function _interopNamespace(e) {
-  if (e && e.__esModule) return e;
-  var n = {};
-  if (e) Object.keys(e).forEach(function (k) {
-    if (k === 'default') return;
-    var d = Object.getOwnPropertyDescriptor(e, k);
-    Object.defineProperty(n, k, d.get ? d : {
-      enumerable: true,
-      get: function () { return e[k]; }
-    });
-  });
-  n.default = e;
-  return n;
-}
 Object.defineProperty(exports, "test", { enumerable: true, get: function () { return test; } });
-var _testModule = require(_dependencyMap[0]);
-var test = _interopNamespace(_testModule);
+var test = _$$_IMPORT_ALL(_dependencyMap[0]);
 
 
 
 });"
 `;
-
 
 exports[`transforms a module with dependencies 1`] = `
 {

@@ -139,20 +139,20 @@ it('matches Babel load timing through ESM lowering in development and production
         [
           'default import',
           "import value from 'a'; export function read() { return value.value; }",
-          1,
+          0,
         ],
         [
           'namespace import',
           "import * as ns from 'a'; export function read() { return ns.value; }",
-          1,
+          0,
         ],
         ['named re-export', "export { value } from 'a'; export function read() { return 7; }", 0],
         [
           'default re-export',
           "export { default as value } from 'a'; export function read() { return 7; }",
-          1,
+          0,
         ],
-        ['namespace re-export', "export * as ns from 'a'; export function read() { return 7; }", 1],
+        ['namespace re-export', "export * as ns from 'a'; export function read() { return 7; }", 0],
         ['export all', "export * from 'a'; export function read() { return 7; }", 1],
         ['side-effect import', "import 'a'; export function read() { return 7; }", 1],
         [
@@ -189,10 +189,10 @@ it('matches Babel load timing through ESM lowering in development and production
           babelrc: false,
           configFile: false,
           plugins: [
-            liveBindings
-              ? // TODO: Noxcturnal still wraps default and namespace imports with interop helpers, rather than `importAll`
-                [importExportLiveBindingsPlugin, {}]
-              : [importExportPlugin, { importDefault: '_importDefault', importAll: '_importAll' }],
+            [
+              liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
+              { importDefault: '_importDefault', importAll: '_importAll' },
+            ],
             [inlineRequiresPlugin, { inlineableCalls: ['_importDefault', '_importAll'] }],
           ],
         })!.code!;
@@ -208,7 +208,7 @@ it('matches Babel load timing through ESM lowering in development and production
             },
             _importAll: () => {
               loads++;
-              return { value: 7 };
+              return { value: 7, default: { value: 7 } };
             },
             require: () => {
               loads++;
@@ -219,7 +219,7 @@ it('matches Babel load timing through ESM lowering in development and production
                 context,
                 context.require,
                 context.require,
-                context.require,
+                context._importAll,
                 module,
                 module.exports,
                 dependencies

@@ -2248,7 +2248,7 @@ it('registers re-exported React Server Functions natively', async () => {
     globalThis,
     () => b,
     (value: any) => value.default,
-    (value: unknown) => value,
+    () => b,
     { exports: moduleExports },
     moduleExports,
     [0]
@@ -2471,7 +2471,10 @@ it('completes eligible production Node application source through the native Met
       };
       return value?.__esModule ? value.default : value;
     },
-    (id: string, name?: string) => modules[name ?? id],
+    (id: string, name?: string) => {
+      const value = modules[name ?? id] as { __esModule?: boolean };
+      return value?.__esModule ? value : { default: value };
+    },
     module,
     module.exports,
     dependencyMap
