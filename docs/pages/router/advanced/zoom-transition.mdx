@@ -101,6 +101,20 @@ If you need more control over the alignment rectangle, you can pass an `alignmen
 </Link.AppleZoom>
 ```
 
+### Customizing the backdrop
+
+Available in **Expo SDK 59** and later, you can customize the dimmed backdrop displayed behind the zoomed screen during presentation and interactive pull-to-dismiss using the optional `dimmingVisualEffect` and `dimmingColor` props on `Link.AppleZoom`. Both props are optional and can be used independently.
+
+`dimmingVisualEffect` accepts [`UIBlurEffect.Style`](https://developer.apple.com/documentation/uikit/uiblureffect/style) string names (typed as `AppleZoomDimmingVisualEffect`, such as `"systemThinMaterial"` or `"systemUltraThinMaterial"`), and `dimmingColor` accepts any React Native `ColorValue`.
+
+> **info** These props map to UIKit's [`dimmingVisualEffect`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingvisualeffect) and [`dimmingColor`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingcolor) on `UIViewController.Transition.ZoomOptions` (iOS 18 and later).
+
+```tsx
+<Link.AppleZoom dimmingVisualEffect="systemThinMaterial" dimmingColor="rgba(0, 0, 0, 0.2)">
+  <Image source={{ uri: 'https://example.com/image-1.jpg' }} style={{ width: 100, height: 150 }} />
+</Link.AppleZoom>
+```
+
 ## Complete example
 
 Here's a more complex example showing a gallery grid with zoom transitions to detail views. The source screen component (**src/app/index.tsx**) uses `Link.AppleZoom` to wrap an `Image` component:

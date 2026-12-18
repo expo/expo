@@ -6,6 +6,7 @@ import { Platform, StyleSheet, type ViewProps, type ColorValue } from 'react-nat
 
 import type { ToolbarAxisBehavior } from '../../toolbar/axisBehavior';
 import type { BasicTextStyle } from '../../utils/font';
+import type { AppleZoomDimmingVisualEffect } from '../zoom/link-apple-zoom';
 
 // TODO(@kitten): Replace with `globalThis`, add typings in `expo`
 const areNativeViewsAvailable =
@@ -172,6 +173,8 @@ interface LinkZoomTransitionSourceProps extends PropsWithChildren {
   identifier: string;
   alignment?: LinkSourceAlignmentRect;
   animateAspectRatioChange?: boolean;
+  dimmingVisualEffect?: AppleZoomDimmingVisualEffect;
+  dimmingColor?: ColorValue;
 }
 
 interface LinkZoomTransitionSourceNativeProps
