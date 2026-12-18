@@ -48,7 +48,9 @@ internal final class ExpoCalendarReminder: ExpoCalendarItem {
       throw ItemNoLongerExistsException()
     }
 
+    let identifier = reminder.calendarItemIdentifier
     try eventStore.remove(reminder, commit: true)
+    self.cachedId = identifier
     self.reminder = nil
   }
 
