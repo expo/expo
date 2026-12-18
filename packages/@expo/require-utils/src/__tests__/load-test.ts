@@ -1,6 +1,10 @@
+import Module, { findSourceMap } from 'node:module';
 import * as path from 'path';
 
 import { evalModule } from '../load';
+
+jest.unmock('fs');
+jest.unmock('os');
 
 const basepath = path.join(__dirname, 'fixtures');
 
@@ -35,6 +39,75 @@ describe('evalModule', () => {
         cjs: { test: 'test' },
       },
     });
+  });
+
+  it('rejects uncached native ESM before it can enter the module registry', () => {
+    expect(() =>
+      evalModule('export default 1', path.join(basepath, 'native.mjs'), { cache: false })
+    ).toThrow('CommonJS');
+  });
+
+  it.each(['none', 'separate', 'inline'])(
+    'keeps uncached source and map payloads out of native compilation (%s)',
+    (kind) => {
+      const filename = path.join(basepath, `uncached ${kind}.bundle`);
+      const map = JSON.stringify({
+        version: 3,
+        sources: ['original.ts'],
+        names: [],
+        mappings: 'AAUA',
+      });
+      const data = Buffer.from(map).toString('base64');
+      const code =
+        'module.exports = module;' +
+        (kind === 'inline'
+          ? `\n//# sourceMappingURL=data:application/json;base64,${data}\n//# debugId=test`
+          : '');
+      const enabled = process.sourceMapsEnabled;
+      const compile = jest.spyOn(Module.prototype, '_compile');
+      try {
+        process.setSourceMapsEnabled(true);
+        const mod = evalModule(code, filename, {
+          cache: false,
+          sourceMap: kind === 'separate' ? map : undefined,
+        });
+        const input = compile.mock.calls[0]?.[0];
+        expect(input).toBeDefined();
+        expect(input).not.toContain('module.exports');
+        expect(input).not.toContain(data);
+        if (kind !== 'none') {
+          expect(findSourceMap(mod.filename)?.findEntry(0, 0)).toMatchObject({ originalLine: 10 });
+        }
+      } finally {
+        compile.mockRestore();
+        process.setSourceMapsEnabled(enabled);
+      }
+    }
+  );
+
+  it('keeps a cached dependency from retaining the uncached module that loaded it', () => {
+    const filename = path.join(basepath, 'loader.bundle');
+    const load = evalModule(
+      `module.exports = () => {
+        const id = require.resolve('./example.js');
+        const previous = require.cache[id];
+        delete require.cache[id];
+        try {
+          require(id);
+          return { mod: module, child: require.cache[id] };
+        } finally {
+          if (previous) require.cache[id] = previous;
+          else delete require.cache[id];
+        }
+      };`,
+      filename,
+      { cache: false }
+    );
+    const { mod, child } = load();
+    expect(mod.children).toContain(child);
+    expect(child.parent?.filename).toBe(filename);
+    expect(child.parent?.loaded).toBe(true);
+    expect(child.parent).not.toBe(mod);
   });
 
   it('accepts .js code and turns it to CommonJS with named imports', () => {
