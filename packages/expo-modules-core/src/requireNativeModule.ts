@@ -37,6 +37,7 @@ export function requireOptionalNativeModule<ModuleType = any>(
   try {
     return (
       globalThis.expo?.modules?.[moduleName] ??
+      globalThis.expo?.cppModules?.[moduleName] ??
       NativeModulesProxy[moduleName] ??
       createTurboModuleToExpoProxy(TurboModuleRegistry.get(moduleName) ?? null, moduleName) ??
       null
