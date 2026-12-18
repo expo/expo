@@ -106,6 +106,12 @@ internal class FileSystemPath: SharedObject {
 
     if options.overwrite && FileManager.default.fileExists(atPath: destinationUrl.path) {
       try validateDestinationDoesNotContainSource(destinationUrl)
+      // rename(2) replaces the destination file in one step, so it is never missing.
+      // It fails for a directory destination or across volumes. Those cases delete and then move.
+      if self is FileSystemFile && Darwin.rename(url.path, destinationUrl.path) == 0 {
+        url = destinationUrl
+        return
+      }
       try FileManager.default.removeItem(at: destinationUrl)
     }
 
