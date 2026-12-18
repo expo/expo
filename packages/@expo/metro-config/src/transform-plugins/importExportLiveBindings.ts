@@ -76,7 +76,7 @@ interface ExportDeclaration {
 interface State {
   readonly opts: Options;
 
-  /** Generated wrapper declarations that Metro may inline requires into. */
+  /** Generated wrapper declarations and references inside direct re-export getters. */
   interopNodes: Set<t.Node>;
 
   importSpecifiers: Map<ModuleSource, ModuleSpecifiers>;
@@ -207,11 +207,12 @@ export function importExportLiveBindingsPlugin(
      * namespace import. Reuses the original variable to cache the wrapper.
      *
      * @returns The getter to emit beside the declaration, or `undefined` if the
-     * import stays eager.
+     * import stays eager or a direct re-export can use its existing getter.
      */
     const deferInterop = (
       declaration: t.VariableDeclarator,
-      scope: NodePath['scope']
+      scope: NodePath['scope'],
+      interopNodes: State['interopNodes']
     ): t.FunctionDeclaration | undefined => {
       // Metro's Program.exit only moves eligible requires into the interop call.
       const { id, init } = declaration;
@@ -229,6 +230,13 @@ export function importExportLiveBindingsPlugin(
       const cache = lazyInteropExpression(t, id.name, init);
       declaration.init = null;
 
+      // A direct re-export already has a getter. Never move require into user code.
+      const [first] = refs;
+      if (refs.length === 1 && first && interopNodes.has(first.node)) {
+        replaceRead(first, cache);
+        return;
+      }
+
       const getter = scope.generateUidIdentifier(id.name + 'Getter');
       for (const ref of refs) {
         replaceRead(ref, t.callExpression(t.identifier(getter.name), []));
@@ -244,7 +252,7 @@ export function importExportLiveBindingsPlugin(
       for (const statement of node.body) {
         body.push(statement);
         if (!interopNodes.has(statement) || !t.isVariableDeclaration(statement)) continue;
-        const getter = deferInterop(statement.declarations[0]!, scope);
+        const getter = deferInterop(statement.declarations[0]!, scope, interopNodes);
         if (getter) body.push(getter);
       }
       node.body = body;
@@ -382,13 +390,11 @@ export function importExportLiveBindingsPlugin(
         for (const specifier of path.node.specifiers) {
           let importId: ID;
           let specifierLocal: string | undefined;
-          let exportExpression: t.Expression;
           switch (specifier.type) {
             case 'ExportNamespaceSpecifier':
               // The `namespaceWrapHelper` ensures a namespace object, but namespaces are accessed directly
               specifierLocal = undefined;
               importId = addNamespaceImport(path, state, source);
-              exportExpression = t.identifier(importId);
               break;
             case 'ExportSpecifier':
               if (specifier.exportKind && specifier.exportKind !== 'value') {
@@ -400,24 +406,24 @@ export function importExportLiveBindingsPlugin(
                 specifierLocal === 'default'
                   ? addDefaultImport(path, state, source)
                   : addImport(path, state, source);
-              exportExpression = t.memberExpression(
-                t.identifier(importId),
-                t.identifier(specifierLocal)
-              );
               break;
             case 'ExportDefaultSpecifier':
               // The `defaultWrapHelper` works by wrapping CommonJS modules in a fake module wrapper
               specifierLocal = 'default';
               importId = addDefaultImport(path, state, source);
-              exportExpression = t.memberExpression(
-                t.identifier(importId),
-                t.identifier(specifierLocal)
-              );
               break;
           }
           const exportName = t.isIdentifier(specifier.exported)
             ? specifier.exported.name
             : specifier.exported.value;
+          const ref = t.identifier(importId);
+          const exportExpression =
+            specifierLocal === undefined
+              ? ref
+              : t.memberExpression(ref, t.identifier(specifierLocal));
+          if (inlineRequires && (specifierLocal === 'default' || specifierLocal === undefined)) {
+            state.interopNodes.add(ref);
+          }
           state.referencedLocals.add(importId);
           state.exportDeclarations.push({
             statement: withLocation(
