@@ -40,6 +40,14 @@ object Reaper {
     val updatesToDelete = selectionPolicy.selectUpdatesToDelete(allUpdates, launchedUpdate, manifestFilters)
     database.updateDao().deleteUpdates(updatesToDelete)
 
+    deleteUnusedAssets(database, updatesDirectory, logger)
+  }
+
+  /**
+   * Deletes the assets that no kept update uses, from the database and from the filesystem.
+   * A file that cannot be deleted is logged and left where it is.
+   */
+  fun deleteUnusedAssets(database: UpdatesDatabase, updatesDirectory: File?, logger: UpdatesLogger) {
     val assetsToDelete = database.assetDao().deleteUnusedAssets()
 
     val erroredAssets = mutableListOf<AssetEntity>()

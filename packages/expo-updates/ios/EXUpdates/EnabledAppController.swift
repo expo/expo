@@ -96,7 +96,7 @@ public class EnabledAppController: InternalAppControllerInterface, UpdatesInterf
     purgeUpdatesLogsOlderThanOneDay()
 
     if !self.config.hasUpdatesOverride {
-      UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: database, config: self.config, logger: logger)
+      UpdatesBuildData.ensureBuildDataIsConsistentAsync(database: database, directory: updatesDirectoryInternal, config: self.config, logger: logger)
     }
 
     let procedure = StartupProcedure(
