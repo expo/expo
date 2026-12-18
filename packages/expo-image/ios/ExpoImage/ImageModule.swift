@@ -9,8 +9,10 @@ internal import SDWebImageAVIFCoder
 #endif
 
 public final class ImageModule: Module {
-  // Loads through `SDImageLoadersManager`, like `<Image>`, so prefetches use the same loaders.
-  private let prefetcher = SDWebImagePrefetcher(
+  // Loads through `SDImageLoadersManager`, like `<Image>`, so prefetches use the same loaders. It is created on first
+  // use, because it also creates the shared image cache, which takes time at app launch. Only `prefetch` reads it, and
+  // async functions run on one serial queue, so the lazy initialization doesn't race.
+  private lazy var prefetcher = SDWebImagePrefetcher(
     imageManager: SDWebImageManager(cache: SDImageCache.shared, loader: SDImageLoadersManager.shared)
   )
 
