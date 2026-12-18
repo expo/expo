@@ -31,6 +31,17 @@ const LIGHT_BLOCK_CHAR = '\u2591';
 
 jest.useFakeTimers();
 
+jest.mock('2g', () => {
+  const actual = jest.requireActual('2g');
+  return {
+    ...actual,
+    events: Object.assign(
+      (category: string) => Object.assign(jest.fn(), actual.events(category)),
+      actual.events
+    ),
+  };
+});
+
 const mockIsInteractive = jest.fn(() => false);
 jest.mock('../../../../utils/interactive', () => ({
   isInteractive: () => mockIsInteractive(),
@@ -309,6 +320,8 @@ describe('symbolicate React stacks', () => {
     reporter._log({
       type: 'client_log',
       level: 'error',
+      app: 'dev.example',
+      platform: 'ios',
       data: [
         'VirtualizedLists should never be nested inside plain ScrollViews',
         '\n    at warn (http://localhost:8081/node_modules/expo-router/entry.bundle//&platform=ios:1:1)',
@@ -318,6 +331,10 @@ describe('symbolicate React stacks', () => {
     } as any);
     await jest.runAllTimersAsync();
 
+    expect(event).toHaveBeenCalledWith(
+      'client_log',
+      expect.objectContaining({ app: 'dev.example', platform: 'ios' })
+    );
     expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(''))).toMatchInlineSnapshot(`
 " ERROR VirtualizedLists should never be nested inside plain ScrollViews
 
@@ -348,6 +365,25 @@ describe('client log platform prefix and format substitution', () => {
 
   beforeEach(() => {
     terminal.log.mockReset();
+  });
+
+  it('distinguishes identical HMR errors from the same app on different platforms', () => {
+    for (const platform of ['ios', 'android']) {
+      reporter._log({
+        type: 'client_log',
+        level: 'error',
+        data: ['Oops'],
+        app: 'dev.example',
+        platform,
+      });
+    }
+    reporter._log({ type: 'client_log', level: 'error', data: ['Oops'] });
+
+    expect(jest.mocked(event).mock.calls).toEqual([
+      ['client_log', expect.objectContaining({ app: 'dev.example', platform: 'ios' })],
+      ['client_log', expect.objectContaining({ app: 'dev.example', platform: 'android' })],
+      ['client_log', expect.objectContaining({ app: null, platform: null })],
+    ]);
   });
 
   it(`prefixes web client logs with "Web"`, () => {
