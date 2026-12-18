@@ -47,7 +47,7 @@ describe('evalModule', () => {
     ).toThrow('CommonJS');
   });
 
-  it.each(['none', 'separate', 'inline'])(
+  it.each(['none', 'separate', 'data', 'DATA'])(
     'keeps uncached source and map payloads out of native compilation (%s)',
     (kind) => {
       const filename = path.join(basepath, `uncached ${kind}.bundle`);
@@ -60,8 +60,8 @@ describe('evalModule', () => {
       const data = Buffer.from(map).toString('base64');
       const code =
         'module.exports = module;' +
-        (kind === 'inline'
-          ? `\n//# sourceMappingURL=data:application/json;base64,${data}\n//# debugId=test`
+        (kind === 'data' || kind === 'DATA'
+          ? `\n//# sourceMappingURL=${kind}:application/json;base64,${data}\n//# debugId=test`
           : '');
       const enabled = process.sourceMapsEnabled;
       const compile = jest.spyOn(Module.prototype, '_compile');

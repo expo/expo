@@ -180,7 +180,7 @@ const CJS_WRAP_PARAMS = ['exports', 'require', 'module', '__filename', '__dirnam
 // https://github.com/nodejs/node/blob/v24.22.3/lib/internal/source_map/source_map_cache.js#L290-L338
 function readInlineSourceMap(data: string, filename: string): string | undefined {
   try {
-    if (!data.startsWith('data:application/json')) return undefined;
+    if (!data.startsWith('application/json')) return undefined;
     const comma = data.indexOf(',');
     const payload = data.slice(comma + 1);
     const map = JSON.parse(
@@ -229,8 +229,8 @@ function compileModuleSource(
     });
     if (!sourceMap && getSourceMapsState().enabled) {
       const mappingURL = TRAILING_SOURCE_MAP.exec(code)?.[1];
-      if (mappingURL?.startsWith('data:')) {
-        sourceMap = readInlineSourceMap(mappingURL, compileFilename);
+      if (mappingURL && /^data:/i.test(mappingURL)) {
+        sourceMap = readInlineSourceMap(mappingURL.slice('data:'.length), compileFilename);
       } else {
         mapUrl = mappingURL;
       }
