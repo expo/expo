@@ -49,7 +49,12 @@ struct ImageDragTests {
   func `only the loaded image is available to copy`() async throws {
     let (interaction, delegate) = try enableDragging()
     let session = DragSession()
-    let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { _ in }
+    let bitmap = try #require(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 6)).image { _ in }.cgImage)
+    let asset = UIImageAsset()
+    let traits = UITraitCollection(displayScale: 2)
+    asset.register(UIImage(cgImage: bitmap, scale: 2, orientation: .right), with: traits)
+    let image = asset.image(with: traits)
+    try #require(image.imageAsset === asset)
 
     view.recyclingKey = "first"
     view.placeholderImage = image
@@ -60,12 +65,16 @@ struct ImageDragTests {
     let items = delegate.dragInteraction(interaction, itemsForBeginning: session)
     #expect(items.count == 1)
     let provider = try #require(items.first?.itemProvider)
-    let width: Int? = await withCheckedContinuation { continuation in
+    let loaded: UIImage? = await withCheckedContinuation { continuation in
       provider.loadObject(ofClass: UIImage.self) { object, _ in
-        continuation.resume(returning: (object as? UIImage)?.cgImage?.width)
+        continuation.resume(returning: object as? UIImage)
       }
     }
-    #expect(width == image.cgImage?.width)
+    let copy = try #require(loaded)
+    #expect(copy.imageAsset !== asset)
+    #expect(copy.cgImage?.width == bitmap.width)
+    #expect(copy.scale == image.scale)
+    #expect(copy.imageOrientation == image.imageOrientation)
     #expect(delegate.dragInteraction?(interaction, sessionAllowsMoveOperation: session) == false)
 
     try setProp("source", to: [["uri": "https://example.com/next.jpg"]])
@@ -102,6 +111,11 @@ struct ImageDragTests {
   func `reloading the same source keeps it hidden until the drag ends or the source changes`() throws {
     let (interaction, delegate) = try enableDragging()
     let session = DragSession()
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    view.frame = window.bounds
+    window.addSubview(view)
+    defer { view.removeFromSuperview() }
+    let preview = UITargetedDragPreview(view: view)
     let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
     try setProp("source", to: [["uri": "https://example.com/photo.jpg"]])
     view.renderSourceImage(renderer.image { _ in })
@@ -113,8 +127,11 @@ struct ImageDragTests {
     #expect(view.sdImageView.image === reloaded)
     #expect(view.sdImageView.layer.isHidden)
 
+    let item = try #require(session.items.first)
+    #expect(delegate.dragInteraction?(interaction, previewForCancelling: item, withDefault: preview) === preview)
     try setProp("source", to: SharedRef<UIImage>(renderer.image { _ in }))
     #expect(!view.sdImageView.layer.isHidden)
+    #expect(delegate.dragInteraction?(interaction, previewForCancelling: item, withDefault: preview) == nil)
   }
 
   @Test
