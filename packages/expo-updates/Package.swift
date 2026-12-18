@@ -43,6 +43,7 @@ let package = Package(
       name: "EXUpdatesObjC",
       dependencies: [
         "EXUpdatesBSPatchVendor",
+        .product(name: "ExpoUpdatesSettings", package: "ExpoUpdatesSettings"),
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders")
       ],
       path: "ios/EXUpdatesObjC",

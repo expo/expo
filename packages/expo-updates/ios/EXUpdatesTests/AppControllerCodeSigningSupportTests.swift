@@ -158,10 +158,8 @@ struct AppControllerCodeSigningSupportTests {
     )
   }
 
-  // Runs against the operating system's own availability, so on a simulator below version 26 this
-  // covers the real check, and loading the configuration there shows that it cannot crash.
   @Test
-  func `follows the operating system version when the support flag is not passed`() throws {
+  func `keeps updates enabled when CryptoKit or the bundled verifier is available`() throws {
     let config = try Self.config(certificate: .mldsa87Test, algorithm: "ml-dsa-87")
     let controller = AppController.disabledAppController(forUnsupportedCodeSigningIn: config, logger: UpdatesLogger())
 
@@ -169,20 +167,16 @@ struct AppControllerCodeSigningSupportTests {
       #expect(MLDSA87CodeSigningCertificate.isSupported)
       #expect(controller == nil)
     } else {
-      #expect(!MLDSA87CodeSigningCertificate.isSupported)
-      #expect(controller != nil)
-      #expect(controller?.isEnabled == false)
+      #expect(MLDSA87CodeSigningCertificate.isSupported == EXUpdatesHasMLDSA87Fallback())
+      #expect((controller == nil) == EXUpdatesHasMLDSA87Fallback())
+      #expect(controller?.isEnabled != true)
     }
   }
 
   @Test
-  func `explains why updates are disabled and what to do`() {
+  func `explains how to restore verification on older operating systems`() {
     #expect(AppController.unsupportedCodeSigningAlgorithmLogReason == "codeSigningAlgorithmUnsupported")
-    #expect(
-      AppController.unsupportedCodeSigningAlgorithmLogCause ==
-        "Code signing is configured with the algorithm \"ml-dsa-87\", which this version of the operating system cannot verify. " +
-        "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so this device does not request updates. " +
-        "Update the operating system, or sign updates with \"rsa-v1_5-sha256\" for apps that support earlier versions."
-    )
+    #expect(AppController.unsupportedCodeSigningAlgorithmLogCause == CodeSigningError.MLDSA87NotSupportedError.localizedDescription)
+    #expect(AppController.unsupportedCodeSigningAlgorithmLogCause.contains("expo.updates.useMLDSA87"))
   }
 }

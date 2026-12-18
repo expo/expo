@@ -2,6 +2,9 @@
 
 import CryptoKit
 import Foundation
+#if canImport(EXUpdatesObjC)
+import EXUpdatesObjC
+#endif
 
 /**
  * One element of a DER encoding: its tag, its content, and the complete encoding (tag, length and
@@ -248,13 +251,13 @@ internal final class MLDSA87CodeSigningCertificate {
   ]
 
   /**
-   * Whether this operating system version can verify ML-DSA-87 signatures.
+   * Whether this build can verify ML-DSA-87 signatures on this device.
    */
   static var isSupported: Bool {
     if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) {
       return true
     }
-    return false
+    return EXUpdatesHasMLDSA87Fallback()
   }
 
   let x509Certificate: X509Certificate
@@ -362,12 +365,16 @@ internal final class MLDSA87CodeSigningCertificate {
    * it is, without hashing it first.
    */
   private static func isValidSignature(_ signature: Data, for signedData: Data, publicKey: Data) throws -> Bool {
-    guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
-      throw CodeSigningError.MLDSA87NotSupportedError
-    }
-
     guard signature.count == signatureByteCount else {
       return false
+    }
+
+    // Select by OS availability only. Never retry a failed CryptoKit verification.
+    guard #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) else {
+      guard EXUpdatesHasMLDSA87Fallback() else {
+        throw CodeSigningError.MLDSA87NotSupportedError
+      }
+      return EXUpdatesVerifyMLDSA87(signature, signedData, publicKey)
     }
 
     let key: MLDSA87.PublicKey

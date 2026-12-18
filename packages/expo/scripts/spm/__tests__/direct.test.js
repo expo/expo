@@ -938,7 +938,7 @@ describe('emitDirectPackage', () => {
         settingsDir()
       );
       expect(settingsFile('Package.swift')).toContain(
-        '.library(name: "ExpoUpdatesSettings", targets: ["ExpoUpdatesSettings"]),'
+        '.library(name: "ExpoUpdatesSettings", targets: ["ExpoUpdatesSettings", "ExpoUpdatesSettingsC"]),'
       );
       expect(settingsSource()).toContain('public let customInit: Bool = true\n');
       expect(settingsSource()).toContain('public let copyEmbeddedAssets: Bool = false\n');

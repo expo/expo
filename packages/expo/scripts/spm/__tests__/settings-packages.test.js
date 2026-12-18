@@ -558,9 +558,30 @@ describe('ExpoUpdatesSettings', () => {
       nativeDebug: false,
       customInit: false,
       copyEmbeddedAssets: false,
+      useMLDSA87Fallback: false,
       assertInvalidState: false,
       usesDevClient: false,
     });
+  });
+
+  it.each([
+    [undefined, undefined, 0],
+    ['false', '16.4', 0],
+    ['true', undefined, 1],
+    ['true', '17.0', 1],
+    ['true', '26.0', 0],
+    ['true', '27', 0],
+    ['true', '$(TARGET)', 1],
+  ])('sets the ML-DSA-87 fallback macro for opt-in %s and target %s', (optIn, target, flag) => {
+    const constants = SETTINGS_PACKAGES.ExpoUpdatesSettings.constants({
+      env: {},
+      podfileProperties: { 'expo.updates.useMLDSA87': optIn, 'ios.deploymentTarget': target },
+      autolinkedPackages: new Set(['expo-updates']),
+    });
+    const files = settingsPackageFiles({ name: 'ExpoUpdatesSettings', constants });
+    expect(
+      files['Sources/ExpoUpdatesSettingsC/include/ExpoUpdatesSettings/ExpoUpdatesSettings.h']
+    ).toContain(`#define EX_UPDATES_ML_DSA_87_FALLBACK ${flag}\n`);
   });
 
   // EXUpdates.podspec sets these two flags only for Debug configurations.
