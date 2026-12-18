@@ -188,32 +188,18 @@ function resetRegExpState(): void {
   /(?:)/.test('');
 }
 
-function compileModule(code: string, filename: string, opts: ModuleOptions) {
-  const format = toFormat(filename, false);
-  const shouldCache = opts.cache ?? true;
-  const prependPaths = opts.paths ?? [];
-  // See: https://github.com/nodejs/node/blob/ff080948666f28fbd767548d26bea034d30bc277/lib/internal/modules/cjs/loader.js#L767
-  // If we get a symlinked path instead of the realpath, we assume the realpath is needed for Node module resolution
-  const basePath = toRealDirname(filename);
-  const nodeModulePaths = nodeModule._nodeModulePaths(basePath);
-  const paths = [...prependPaths, ...nodeModulePaths];
-
-  // We may get a Metro SSR relative path here, which isn't a valid absolute path, and we need to normalize
-  // the filename before proceeding
-  let compileFilename = filename;
-  if (opts.sourceMap) {
-    const queryIdx = filename.search(/[?#]/);
-    const basePart = queryIdx >= 0 ? filename.slice(0, queryIdx) : filename;
-    const queryPart = queryIdx >= 0 ? filename.slice(queryIdx) : '';
-    if (!path.isAbsolute(basePart)) {
-      compileFilename = path.resolve(basePart) + queryPart;
-    }
-  }
-
+function compileModuleSource(
+  mod: NodeJS.Module,
+  code: string,
+  filename: string,
+  suppliedMap: string | undefined,
+  uncached: boolean
+): void {
+  const compileFilename = mod.filename;
   let body: ReturnType<typeof vm.compileFunction> | undefined;
   let inputCode = code;
-  let sourceMap = opts.sourceMap;
-  const uncached = !shouldCache && !process.isBun;
+  let sourceMap = suppliedMap;
+
   // Precise coverage already retains scripts and needs the real source lengths
   // from Node's loader. A wrapper would report a second script at the same URL.
   if (uncached && !process.env.NODE_V8_COVERAGE) {
@@ -247,17 +233,74 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       );
       mapPath = undefined;
     }
+  }
 
+  try {
     if (mapPath) {
       mapDepth++;
       if (!body) inputCode = stripSourceMappingURL(code);
       const mapUrl = url.pathToFileURL(mapPath).href.slice('file:'.length);
       inputCode += `\n//# sourceMappingURL=${mapUrl}`;
-      if (opts.sourceMap) {
+      if (suppliedMap) {
         priorSourceMapsState = getSourceMapsState();
         installSourceMapStackTrace();
         setSourceMapsState({ enabled: true, nodeModules: true });
       }
+    }
+
+    if (uncached) {
+      // NOTE(@kitten): A transform or source map match can leave the entire bundle reachable
+      resetRegExpState();
+    }
+
+    if (body) {
+      // Mapless evaluations can share one native wrapper across all filenames.
+      const wrapperFilename = inputCode === REQUIRE_WRAPPER ? __filename : compileFilename;
+      const localRequire = mod._compile(inputCode, wrapperFilename, 'commonjs');
+      body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
+    } else {
+      const mode = uncached ? 'commonjs' : toFormat(filename, false).mode;
+      mod._compile(inputCode, compileFilename, mode);
+    }
+  } finally {
+    if (mapPath) {
+      mapDepth--;
+      // Node 24.22+ reads the map lazily. Load it before removing the temporary file.
+      try {
+        nodeModule.findSourceMap?.(compileFilename);
+      } catch {
+        /* noop */
+      }
+      // Restore, so subsequent requires of node_modules won't have their source-maps read
+      if (priorSourceMapsState) setSourceMapsState(priorSourceMapsState);
+      try {
+        fs.unlinkSync(mapPath);
+      } catch {
+        /* noop */
+      }
+    }
+  }
+}
+
+function compileModule(code: string, filename: string, opts: ModuleOptions) {
+  const shouldCache = opts.cache ?? true;
+  const uncached = !shouldCache && !process.isBun;
+  const prependPaths = opts.paths ?? [];
+  // See: https://github.com/nodejs/node/blob/ff080948666f28fbd767548d26bea034d30bc277/lib/internal/modules/cjs/loader.js#L767
+  // If we get a symlinked path instead of the realpath, we assume the realpath is needed for Node module resolution
+  const basePath = toRealDirname(filename);
+  const nodeModulePaths = nodeModule._nodeModulePaths(basePath);
+  const paths = [...prependPaths, ...nodeModulePaths];
+
+  // We may get a Metro SSR relative path here, which isn't a valid absolute path, and we need to normalize
+  // the filename before proceeding
+  let compileFilename = filename;
+  if (opts.sourceMap) {
+    const queryIdx = filename.search(/[?#]/);
+    const basePart = queryIdx >= 0 ? filename.slice(0, queryIdx) : filename;
+    const queryPart = queryIdx >= 0 ? filename.slice(queryIdx) : '';
+    if (!path.isAbsolute(basePart)) {
+      compileFilename = path.resolve(basePart) + queryPart;
     }
   }
 
@@ -274,9 +317,6 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
   try {
     const importer = uncached ? new nodeModule.Module(compileFilename) : undefined;
     if (importer) {
-      // NOTE(@kitten): A transform or source map match can leave the entire bundle reachable
-      resetRegExpState();
-
       // Node keeps the importing module on cached dependencies. Give them a
       // parent with the same resolution context and no reference to the bundle.
       mod.require = function (this: NodeJS.Module, id: string) {
@@ -287,14 +327,7 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       };
     }
 
-    if (body) {
-      // Mapless evaluations can share one native wrapper across all filenames.
-      const wrapperFilename = inputCode === REQUIRE_WRAPPER ? __filename : compileFilename;
-      const localRequire = mod._compile(inputCode, wrapperFilename, 'commonjs');
-      body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
-    } else {
-      mod._compile(inputCode, compileFilename, uncached ? 'commonjs' : format.mode);
-    }
+    compileModuleSource(mod, code, filename, opts.sourceMap, uncached);
     mod.loaded = true;
     if (importer) importer.loaded = true;
     if (shouldCache) {
@@ -312,23 +345,6 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       }
     }
     throw error;
-  } finally {
-    if (mapPath) {
-      mapDepth--;
-      // Node 24.22 and later lazily parse the source-map, at which point it'll be removed. Looking it up now, forces this to be done in time
-      try {
-        nodeModule.findSourceMap?.(compileFilename);
-      } catch {
-        /* noop */
-      }
-      // Restore, so subsequent requires of node_modules won't have their source-maps read
-      if (priorSourceMapsState) setSourceMapsState(priorSourceMapsState);
-      try {
-        fs.unlinkSync(mapPath);
-      } catch {
-        /* noop */
-      }
-    }
   }
 }
 
