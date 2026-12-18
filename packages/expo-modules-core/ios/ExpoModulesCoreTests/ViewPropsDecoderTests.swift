@@ -19,12 +19,18 @@ private struct ExtendedDecoderTestProps {
   var onOpen: () -> Void
 }
 
+@ViewProps(extending: DecoderTestProps.self)
+private struct ShadowingDecoderTestProps {
+  var title = "Own title"
+}
+
 @Suite
 @JavaScriptActor
 struct ViewPropsDecoderTests {
   let runtime = JavaScriptRuntime()
   private let decoder = ViewPropsDecoder<DecoderTestProps>(viewName: "TestView")
   private let extendedDecoder = ViewPropsDecoder<ExtendedDecoderTestProps>(viewName: "ExtendedTestView")
+  private let shadowingDecoder = ViewPropsDecoder<ShadowingDecoderTestProps>(viewName: "ShadowingTestView")
 
   private func decode(
     _ source: String,
@@ -46,6 +52,18 @@ struct ViewPropsDecoderTests {
     return runtime.withUnsafePointee { runtimePointer in
       props.withUnsafePointee { propsPointer in
         extendedDecoder.decode(propsPointer: propsPointer, runtimePointer: runtimePointer, previous: previous)
+      }
+    }
+  }
+
+  private func decodeShadowing(
+    _ source: String,
+    previous: DecodedViewProps<ShadowingDecoderTestProps>? = nil
+  ) throws -> DecodedViewProps<ShadowingDecoderTestProps>? {
+    let props = try runtime.eval("(\(source))")
+    return runtime.withUnsafePointee { runtimePointer in
+      props.withUnsafePointee { propsPointer in
+        shadowingDecoder.decode(propsPointer: propsPointer, runtimePointer: runtimePointer, previous: previous)
       }
     }
   }
@@ -273,5 +291,24 @@ struct ViewPropsDecoderTests {
     #expect(!diff.changed(.base(.tint)))
     #expect(diff.changedNames == [.base(.title), .base(.radius)])
     #expect(diff.oldValue(\.base.title) == "Card")
+  }
+
+  @Test
+  func `extended props with an own prop that hides a base prop track the base props above it`() throws {
+    let created = try #require(try decodeShadowing("{ title: 'Card' }"))
+    let updated = try #require(try decodeShadowing("{ tint: 'red' }", previous: created))
+
+    #expect(created.props.title == "Card")
+    #expect(created.props.base.title == "Untitled")
+    #expect(updated.props.base.tint == "red")
+    #expect(updated.changedProps(since: created) == .base(.tint))
+  }
+
+  @Test
+  func `extended props with an own prop that hides a base prop and no decode in common count as all changed`() throws {
+    let other = try #require(try decodeShadowing("{ title: 'Other' }"))
+    let decoded = try #require(try decodeShadowing("{ title: 'Card' }"))
+
+    #expect(decoded.changedProps(since: other) == ShadowingDecoderTestProps.allProps)
   }
 }
