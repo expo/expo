@@ -28,13 +28,15 @@ internal final class SharedEventStore {
       if Self.isFullAccess(access[entity]) {
         return
       }
-      if EKEventStore.authorizationStatus(for: entity) == access[entity] {
+      // Read the access before the reset, for the same reason as in `init()`.
+      let currentAccess = Access.current()
+      if currentAccess[entity] == access[entity] {
         return
       }
       eventStore.reset()
-      // The reset applies the current access to both entities, so a later call for the other entity doesn't reset the
-      // store again.
-      access = Access.current()
+      // The reset applies the access to both entities, so a later call for the other entity doesn't reset the store
+      // again.
+      access = currentAccess
     }
   }
 
