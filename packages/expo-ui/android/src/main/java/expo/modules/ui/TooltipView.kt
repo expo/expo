@@ -15,7 +15,13 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.PopupPositionProvider
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.views.AsyncFunctionHandle
@@ -124,10 +130,10 @@ fun FunctionalComposableScope.TooltipBoxContent(
   val hasAction = props.hasAction ?: (actionSlotView != null)
 
   val showCaret = richTooltipView?.props?.caretShape?.value == TooltipCaretShape.DEFAULT
-  val positionProvider = when {
-    showCaret -> TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above)
-    richTooltipView != null -> TooltipDefaults.rememberRichTooltipPositionProvider()
-    else -> TooltipDefaults.rememberPlainTooltipPositionProvider()
+  val positionProvider = if (richTooltipView != null && !showCaret) {
+    rememberRichTooltipPositionProvider()
+  } else {
+    TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above)
   }
 
   TooltipBox(
@@ -179,5 +185,25 @@ fun FunctionalComposableScope.TooltipBoxContent(
     modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
   ) {
     Children(UIComposableScope(), filter = { !isSlotView(it) })
+  }
+}
+
+// Material centers a rich tooltip that fits on neither side of its anchor, which can run it past the window's edge.
+@Composable
+private fun rememberRichTooltipPositionProvider(): PopupPositionProvider {
+  val provider = TooltipDefaults.rememberRichTooltipPositionProvider()
+  return remember(provider) {
+    object : PopupPositionProvider {
+      override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+      ): IntOffset {
+        val position = provider.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
+        val maxX = maxOf(0, windowSize.width - popupContentSize.width)
+        return position.copy(x = position.x.coerceIn(0, maxX))
+      }
+    }
   }
 }
