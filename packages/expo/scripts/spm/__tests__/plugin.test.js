@@ -6654,72 +6654,104 @@ describe('a source-emitted module keeping a package whose other product is preco
   });
 });
 
-describe('a checked-in manifest declaring the package a pod dependency names', () => {
-  const logs = captureConsole();
+// A manifest that depends on a headers stand-in is built as it stands (`direct.js`), as
+// expo-updates is; one without is mirrored into a generated package (`manifests.js`).
+describe.each([['mirrored'], ['direct']])(
+  'a %s checked-in manifest declaring the package a pod dependency names',
+  (route) => {
+    const logs = captureConsole();
+    const direct = route === 'direct';
 
-  beforeAll(() => {
-    const tmp = makeTempDir('expo-spm-declared-package-');
-    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
-    const updatesRoot = path.join(tmp, 'expo-updates');
-    const updates = pureSwiftModule(
-      updatesRoot,
-      'EXUpdates',
-      spec(
-        "  s.dependency 'ExpoModulesCore'",
-        "  s.dependency 'ReachabilitySwift'",
-        "  s.dependency 'UndeclaredKit'"
-      )
-    );
-    fs.writeFileSync(
-      path.join(updatesRoot, 'Package.swift'),
-      '// swift-tools-version: 6.0\n// checked in by the module\n'
-    );
-    runDumpPackage.mockReturnValue(
-      JSON.stringify({
-        name: 'EXUpdates',
-        dependencies: [
+    beforeAll(() => {
+      const tmp = makeTempDir(`expo-spm-declared-package-${route}-`);
+      const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+      const updatesRoot = path.join(tmp, 'expo-updates');
+      const updates = pureSwiftModule(
+        updatesRoot,
+        'EXUpdates',
+        spec(
+          "  s.dependency 'ExpoModulesCore'",
+          "  s.dependency 'ReachabilitySwift'",
+          "  s.dependency 'UndeclaredKit'"
+        )
+      );
+      fs.writeFileSync(path.join(updatesRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      const reachability = {
+        sourceControl: [
           {
-            sourceControl: [
-              {
-                identity: 'reachability.swift',
-                location: {
-                  remote: [{ urlString: 'https://github.com/ashleymills/Reachability.swift' }],
-                },
-                productFilter: null,
-                requirement: { range: [{ lowerBound: '5.2.4', upperBound: '6.0.0' }] },
-              },
-            ],
+            identity: 'reachability.swift',
+            location: {
+              remote: [{ urlString: 'https://github.com/ashleymills/Reachability.swift' }],
+            },
+            productFilter: null,
+            requirement: { range: [{ lowerBound: '5.2.4', upperBound: '6.0.0' }] },
           },
         ],
-        products: [{ name: 'EXUpdates', type: { library: ['automatic'] }, targets: ['EXUpdates'] }],
-        targets: [
-          {
-            name: 'EXUpdates',
-            type: 'regular',
-            path: 'ios',
-            dependencies: [{ product: ['Reachability', 'Reachability.swift', null, null] }],
-          },
-        ],
-      })
-    );
-    resolveExpoModules.mockReturnValue(
-      modulesOf([coreAt(core), ['expo-updates', [['EXUpdates', updates]]]])
-    );
-    providerWrittenTo(path.join(tmp, 'out'));
-    runPlugin(tmp);
-  });
+      };
+      const coreHeaders = {
+        product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null],
+      };
+      runDumpPackage.mockReturnValue(
+        JSON.stringify({
+          name: 'EXUpdates',
+          dependencies: [
+            ...(direct ? [{ fileSystem: [{ identity: 'expomodulescoreheaders' }] }] : []),
+            reachability,
+          ],
+          products: [
+            { name: 'EXUpdates', type: { library: ['automatic'] }, targets: ['EXUpdates'] },
+          ],
+          targets: [
+            {
+              name: 'EXUpdates',
+              type: 'regular',
+              path: 'ios',
+              dependencies: [
+                ...(direct ? [coreHeaders] : []),
+                { product: ['Reachability', 'Reachability.swift', null, null] },
+              ],
+            },
+          ],
+        })
+      );
+      const modules = [coreAt(core), ['expo-updates', [['EXUpdates', updates]]]];
+      if (direct) {
+        // The direct route needs the ExpoModulesJSI headers the core headers re-export.
+        const jsi = pureSwiftModule(path.join(tmp, 'expo-modules-jsi'), 'ExpoModulesJSI', spec());
+        const jsiHeaders = path.join(tmp, 'npm', 'ExpoModulesJSIHeaders.xcframework');
+        fs.mkdirSync(jsiHeaders, { recursive: true });
+        fs.writeFileSync(path.join(jsiHeaders, 'Info.plist'), '<plist/>');
+        resolveHeadersXCFramework.mockReturnValue(jsiHeaders);
+        modules.push(['expo-modules-jsi', [['ExpoModulesJSI', jsi]]]);
+        emitDirectPackage.mockImplementation(jest.requireActual('../direct').emitDirectPackage);
+      }
+      resolveExpoModules.mockReturnValue(modulesOf(modules));
+      providerWrittenTo(path.join(tmp, 'out'));
+      runPlugin(tmp);
+    });
 
-  afterAll(restoreModuleMocks);
+    afterAll(() => {
+      emitDirectPackage.mockReset();
+      restoreModuleMocks();
+    });
 
-  it('does not report the pod as having no SwiftPM counterpart', () => {
-    const warning = printedWarnings(logs.warn).find((text) =>
-      text.includes('with no Swift Package Manager counterpart')
-    );
-    expect(warning).toContain('Expo module "expo-updates" (pod EXUpdates)');
-    expect(warning).toContain(': UndeclaredKit.');
-    expect(warning).not.toContain('ReachabilitySwift');
-  });
-});
+    it(`builds the module on the ${route} route`, () => {
+      expect(emitDirectPackage).toHaveBeenCalledTimes(direct ? 1 : 0);
+      const directLog = 'source via direct checked-in manifest (1): expo-updates';
+      if (direct) expect(printed(logs.log)).toContain(directLog);
+      else expect(printed(logs.log)).not.toContain(directLog);
+    });
+
+    it('does not report the pod as having no SwiftPM counterpart', () => {
+      const warning = printedWarnings(logs.warn).find((text) =>
+        text.includes('with no Swift Package Manager counterpart')
+      );
+      expect(warning).toContain('Expo module "expo-updates" (pod EXUpdates)');
+      expect(warning).toContain(': UndeclaredKit.');
+      expect(warning).not.toContain('ReachabilitySwift');
+    });
+  }
+);
 
 describe('a pod name two packages both list', () => {
   captureConsole();
