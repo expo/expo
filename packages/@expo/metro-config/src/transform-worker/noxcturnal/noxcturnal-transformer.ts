@@ -1219,7 +1219,8 @@ export function transformFileFullyWithNoxcturnalSync(
   const pluginData = createMetroTransformPluginData(
     input,
     sourceFacts,
-    String(input.options.customTransformOptions?.optimize) === 'true'
+    input.options.type === 'module' &&
+      String(input.options.customTransformOptions?.optimize) === 'true'
   );
   const pipeline = createFullMetroPipeline(nox, input, pluginData);
   const transformOptions: NoxcturnalTransformOptions = {

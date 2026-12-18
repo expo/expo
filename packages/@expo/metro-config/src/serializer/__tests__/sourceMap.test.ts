@@ -8,12 +8,10 @@ import {
   composeSourceMaps,
   flattenSourceMap,
   normalizeExportSourceMapPaths,
-  rawMappingsToEncodedMap,
   sourceMapString,
   sourceMapStringNonBlocking,
   vlqMapFromDecodedMap,
   vlqMapFromEncodedMap,
-  type BabelSourceMapSegment,
   type ComposableSourceMap,
   type MetroSourceMapSegmentTuple,
 } from '../sourceMap';
@@ -604,91 +602,6 @@ describe('composeSourceMaps', () => {
         expect({ probe, ...oursPos }).toEqual({ probe, ...metroPos });
       }
     });
-  });
-});
-
-describe('rawMappingsToEncodedMap', () => {
-  it('encodes Babel rawMappings so positions trace back through the encoded map', () => {
-    const rawMappings: BabelSourceMapSegment[] = [
-      {
-        generated: { line: 1, column: 0 },
-        original: { line: 3, column: 0 },
-        source: 'helloworld.js',
-      },
-      {
-        generated: { line: 1, column: 5 },
-        original: { line: 3, column: 8 },
-        source: 'helloworld.js',
-        name: 'greet',
-      },
-      {
-        generated: { line: 2, column: 0 },
-        original: { line: 5, column: 0 },
-        source: 'helloworld.js',
-      },
-    ];
-
-    const encoded = rawMappingsToEncodedMap({
-      filename: 'helloworld.js',
-      source: 'console.log(1)\nconsole.log(2)\nconsole.log(3)\n',
-      rawMappings,
-    });
-
-    expect(encoded.version).toBe(3);
-    expect(encoded.sources).toEqual(['helloworld.js']);
-    expect(encoded.sourcesContent).toEqual(['console.log(1)\nconsole.log(2)\nconsole.log(3)\n']);
-
-    const tracer = new TraceMap(encoded);
-    expect(originalPositionFor(tracer, { line: 1, column: 0 })).toMatchObject({
-      source: 'helloworld.js',
-      line: 3,
-      column: 0,
-    });
-    expect(originalPositionFor(tracer, { line: 1, column: 5 })).toMatchObject({
-      source: 'helloworld.js',
-      line: 3,
-      column: 8,
-      name: 'greet',
-    });
-    expect(originalPositionFor(tracer, { line: 2, column: 0 })).toMatchObject({
-      source: 'helloworld.js',
-      line: 5,
-      column: 0,
-    });
-  });
-
-  it('encodes sourceless rawMappings (no `original`) as sourceless mappings', () => {
-    const rawMappings: BabelSourceMapSegment[] = [
-      { generated: { line: 1, column: 0 } },
-      { generated: { line: 1, column: 4 }, original: { line: 1, column: 0 }, source: 'a.js' },
-    ];
-    const encoded = rawMappingsToEncodedMap({
-      filename: 'a.js',
-      source: 'foo\n',
-      rawMappings,
-    });
-    const tracer = new TraceMap(encoded);
-    expect(originalPositionFor(tracer, { line: 1, column: 0 })).toMatchObject({
-      source: null,
-      line: null,
-      column: null,
-    });
-    expect(originalPositionFor(tracer, { line: 1, column: 4 })).toMatchObject({
-      source: 'a.js',
-      line: 1,
-      column: 0,
-    });
-  });
-
-  it('returns a valid encoded map for empty input', () => {
-    const encoded = rawMappingsToEncodedMap({
-      filename: 'a.js',
-      source: '',
-      rawMappings: [],
-    });
-    expect(encoded.version).toBe(3);
-    expect(encoded.sources).toEqual(['a.js']);
-    expect(encoded.mappings).toBe('');
   });
 });
 

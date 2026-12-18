@@ -7,7 +7,6 @@
 
 import type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -51,7 +50,6 @@ function getExportSourceUrl(modulePath: string, serverRoot: string): string {
 
 export type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -428,76 +426,4 @@ export function composeSourceMaps(
   }
 
   return result;
-}
-
-// Replaces the mozilla `source-map` round-trip the worker would
-// otherwise do for the encoded sourcemap fed into a minifier.
-type GenMappingModule = typeof import('@jridgewell/gen-mapping');
-
-let _genMapping: GenMappingModule | undefined;
-function loadGenMapping(): GenMappingModule {
-  if (!_genMapping) {
-    _genMapping = require('@jridgewell/gen-mapping');
-  }
-  return _genMapping!;
-}
-
-// Matches what `metro-minify-terser` (and equivalents) accept as their
-// `map` input — nullable fields from `gen-mapping.toEncodedMap` are
-// normalized away.
-export interface EncodedTransformerSourceMap {
-  version: 3;
-  file?: string;
-  mappings: string;
-  names: string[];
-  sources: string[];
-  sourcesContent?: (string | null)[];
-}
-
-// Convert Babel's `result.rawMappings` directly to an encoded sourcemap
-// for feeding into a minifier. `BabelSourceMapSegment` lines are
-// 1-based; `gen-mapping`'s `addSegment` is 0-based — subtract 1 at the
-// boundary. Skipping a tuple intermediate avoids one Array allocation
-// per segment.
-export function rawMappingsToEncodedMap(opts: {
-  filename: string;
-  source: string;
-  rawMappings: readonly BabelSourceMapSegment[];
-}): EncodedTransformerSourceMap {
-  const { GenMapping, addSegment, setSourceContent, toEncodedMap } = loadGenMapping();
-  const map = new GenMapping({ file: opts.filename });
-  setSourceContent(map, opts.filename, opts.source);
-
-  for (const m of opts.rawMappings) {
-    const genLine = m.generated.line - 1;
-    const genCol = m.generated.column;
-    if (m.original == null) {
-      addSegment(map, genLine, genCol);
-    } else if (typeof m.name !== 'string') {
-      addSegment(map, genLine, genCol, opts.filename, m.original.line - 1, m.original.column);
-    } else {
-      addSegment(
-        map,
-        genLine,
-        genCol,
-        opts.filename,
-        m.original.line - 1,
-        m.original.column,
-        m.name
-      );
-    }
-  }
-
-  const encoded = toEncodedMap(map);
-  // gen-mapping always registers `opts.filename` as the single source, so
-  // hard-coding avoids a `.map(...)` allocation and a `(string | null)[]`
-  // narrowing.
-  return {
-    version: encoded.version,
-    file: encoded.file ?? undefined,
-    mappings: encoded.mappings,
-    names: encoded.names as string[],
-    sources: [opts.filename],
-    sourcesContent: encoded.sourcesContent as (string | null)[] | undefined,
-  };
 }
