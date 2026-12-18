@@ -30,6 +30,29 @@ async function evalIosModAsync<T>(
   return result.modResults;
 }
 
+async function evalAndroidModAsync<T>(
+  config: ExportedConfig,
+  mod: Mod<T> | undefined,
+  modResults: T
+): Promise<T> {
+  if (!mod) {
+    throw new Error('Expected the mod to be registered');
+  }
+  const result = await mod({
+    ...config,
+    modResults,
+    modRequest: {
+      projectRoot: '/app',
+      platformProjectRoot: '/app/android',
+      modName: 'test',
+      platform: 'android',
+      introspect: true,
+    },
+    modRawConfig: config,
+  });
+  return result.modResults;
+}
+
 describe('withLocation iOS motion configuration', () => {
   it('sets expo.location.motionActivityEnabled in podfile properties when motionUsagePermission is false', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), { motionUsagePermission: false });
@@ -198,5 +221,80 @@ describe('withLocation iOS reduced accuracy default', () => {
       NSLocationDefaultAccuracyReduced: true,
     });
     expect(infoPlist.NSLocationDefaultAccuracyReduced).toBe(true);
+  });
+});
+
+describe('withLocation Android precise location only for the location button', () => {
+  const FINE_LOCATION = 'android.permission.ACCESS_FINE_LOCATION';
+
+  function manifestWith(permissions: Record<string, string>[]) {
+    return {
+      manifest: {
+        $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },
+        'uses-permission': permissions.map((attributes) => ({ $: attributes })),
+        application: [{ $: { 'android:name': '.MainApplication' } }],
+      },
+    } as any;
+  }
+
+  it('adds the onlyForLocationButton flag to ACCESS_FINE_LOCATION when the option is true', async () => {
+    const config: ExportedConfig = withLocation(fakeConfig(), {
+      isAndroidPreciseLocationOnlyForLocationButton: true,
+    });
+    const manifest = await evalAndroidModAsync(
+      config,
+      config.mods?.android?.manifest,
+      manifestWith([{ 'android:name': FINE_LOCATION }])
+    );
+    const permission = manifest.manifest['uses-permission'].find(
+      (item: any) => item.$['android:name'] === FINE_LOCATION
+    );
+    expect(permission.$['android:usesPermissionFlags']).toBe('onlyForLocationButton');
+  });
+
+  it('adds ACCESS_FINE_LOCATION with the flag when the manifest does not declare it yet', async () => {
+    const config: ExportedConfig = withLocation(fakeConfig(), {
+      isAndroidPreciseLocationOnlyForLocationButton: true,
+    });
+    const manifest = await evalAndroidModAsync(
+      config,
+      config.mods?.android?.manifest,
+      manifestWith([])
+    );
+    const fineLocation = manifest.manifest['uses-permission'].filter(
+      (item: any) => item.$['android:name'] === FINE_LOCATION
+    );
+    expect(fineLocation).toHaveLength(1);
+    expect(fineLocation[0].$['android:usesPermissionFlags']).toBe('onlyForLocationButton');
+  });
+
+  it('removes a stale onlyForLocationButton flag when the option is not provided', async () => {
+    const config: ExportedConfig = withLocation(fakeConfig(), {});
+    const manifest = await evalAndroidModAsync(
+      config,
+      config.mods?.android?.manifest,
+      manifestWith([
+        { 'android:name': FINE_LOCATION, 'android:usesPermissionFlags': 'onlyForLocationButton' },
+      ])
+    );
+    const permission = manifest.manifest['uses-permission'].find(
+      (item: any) => item.$['android:name'] === FINE_LOCATION
+    );
+    expect(permission.$['android:usesPermissionFlags']).toBeUndefined();
+  });
+
+  it('leaves a different usesPermissionFlags value in place when the option is false', async () => {
+    const config: ExportedConfig = withLocation(fakeConfig(), {
+      isAndroidPreciseLocationOnlyForLocationButton: false,
+    });
+    const manifest = await evalAndroidModAsync(
+      config,
+      config.mods?.android?.manifest,
+      manifestWith([{ 'android:name': FINE_LOCATION, 'android:usesPermissionFlags': 'other' }])
+    );
+    const permission = manifest.manifest['uses-permission'].find(
+      (item: any) => item.$['android:name'] === FINE_LOCATION
+    );
+    expect(permission.$['android:usesPermissionFlags']).toBe('other');
   });
 });

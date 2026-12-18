@@ -54,6 +54,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import expo.modules.kotlin.records.Record
+import android.graphics.Color
+import expo.modules.location.next.locationbutton.LocationButtonView
+import expo.modules.location.next.locationbutton.locationButtonTextTypeOf
 
 private const val MISSING_NOTIFICATION_PERMISSION_WARNING =
   "[expo-location] Starting the location foreground service without the `android.permission.POST_NOTIFICATIONS` " +
@@ -139,6 +142,32 @@ class LocationModuleNext : Module() {
       )
       locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
       modulesStarted.incrementAndGet()
+    }
+
+    View(LocationButtonView::class) {
+      Name("LocationButton")
+
+      Events("onPermissionResult", "onError")
+
+      Prop("text") { view: LocationButtonView, text: String? ->
+        view.textType = locationButtonTextTypeOf(text)
+      }
+
+      Prop("backgroundColor") { view: LocationButtonView, color: Color? ->
+        view.buttonBackgroundColor = color
+      }
+
+      Prop("tintColor") { view: LocationButtonView, color: Color? ->
+        view.tintColor = color
+      }
+
+      Prop("cornerRadius") { view: LocationButtonView, radius: Double? ->
+        view.cornerRadius = radius
+      }
+
+      OnViewDidUpdateProps { view: LocationButtonView ->
+        view.applyProps()
+      }
     }
 
     // Permissions
