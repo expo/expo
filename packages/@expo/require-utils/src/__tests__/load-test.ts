@@ -85,6 +85,19 @@ describe('evalModule', () => {
     }
   );
 
+  it('releases the source line after annotating an uncached syntax error', () => {
+    const code = '/* bundle source */ let = ;';
+    try {
+      evalModule(code, path.join(basepath, 'invalid.bundle'), { cache: false });
+    } catch (error) {
+      const input = RegExp.input;
+      expect(error).toMatchObject({ name: 'SyntaxError' });
+      expect(input).not.toContain(code);
+      return;
+    }
+    throw new Error('Expected a syntax error');
+  });
+
   it('keeps a cached dependency from retaining the uncached module that loaded it', () => {
     const filename = path.join(basepath, 'loader.bundle');
     const load = evalModule(

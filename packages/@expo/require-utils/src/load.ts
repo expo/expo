@@ -442,13 +442,11 @@ function evalModule(
     }
     return mod.exports;
   } catch (error: any) {
-    // If we have a diagnostic from TypeScript, we issue its error with a codeframe first,
-    // since it's likely more useful than the eval error
-    const diagnosticError = formatDiagnostic(code, diagnostic);
-    if (diagnosticError) {
-      throw diagnosticError;
-    }
-    throw annotateError(code, filename, error) ?? error;
+    // Prefer the TypeScript diagnostic when available.
+    const annotated = formatDiagnostic(code, diagnostic) ?? annotateError(code, filename, error);
+    // The stack match in annotateError can retain an entire minified source line.
+    if (uncached) resetRegExpState();
+    throw annotated ?? error;
   }
 }
 
