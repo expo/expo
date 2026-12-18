@@ -118,8 +118,21 @@ export function hasModuleAnnotations(packageRoot: string): boolean {
 }
 
 /**
- * The directory to scan for each package. Paths are realpath-resolved to match the scanner's
- * output, and a directory shared by two package names (an npm alias) is kept for the first one.
+ * The real path of a file that the scanner reported. On macOS the scanner removes the `/private`
+ * prefix from paths in `/private/tmp` and `/private/var`, so its paths can differ from the roots.
+ */
+function resolveRealPath(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
+/**
+ * The real path of the directory to scan for each package. The scanner's paths can still differ
+ * from it (see `resolveRealPath`). A directory shared by two package names (an npm alias) is kept
+ * for the first one.
  */
 export function collectPackageRoots(searchResults: SearchResults): Record<string, string> {
   const packageRoots: Record<string, string> = {};
@@ -220,8 +233,8 @@ export function groupScannedModules(
 /**
  * Groups the scanned classes by the package with the longest root containing their source file.
  * Leaves out classes that aren't `public` or `open` or don't compile for the platform, and lists
- * each class once per package, with the first file it was found in. Warns about an internal class when `macroName` (the macro of the
- * classes) is given.
+ * each class once per package, with the first file it was found in. Warns about an internal class
+ * and about a class outside every root when `macroName` (the macro of the classes) is given.
  */
 function groupScannedClasses(
   classes: ScannedClass[],
@@ -232,6 +245,7 @@ function groupScannedClasses(
   const rootEntries = Object.entries(packageRoots).sort(
     ([, rootA], [, rootB]) => rootB.length - rootA.length
   );
+  const findOwner = (file: string) => rootEntries.find(([, root]) => isPathInside(file, root));
   const grouped: Record<string, PackageClass[]> = {};
   const seenClassesByPackage: Record<string, Set<string>> = {};
   const warnedClasses = new Set<string>();
@@ -258,8 +272,20 @@ function groupScannedClasses(
       }
       continue;
     }
-    const owner = rootEntries.find(([, root]) => isPathInside(scannedClass.file, root));
+    let file = scannedClass.file;
+    let owner = findOwner(file);
     if (!owner) {
+      file = resolveRealPath(file);
+      owner = findOwner(file);
+    }
+    if (!owner) {
+      // The scanner only reads the package roots, so this path doesn't match its root as spelled.
+      if (macroName && !warnedClasses.has(scannedClass.file + scannedClass.name)) {
+        console.warn(
+          `warning: The ${macroName} class '${scannedClass.name}' (${scannedClass.file}) is not inside any of the scanned packages, so it won't be linked. Declare it in expo-module.config.json to link it.`
+        );
+        warnedClasses.add(scannedClass.file + scannedClass.name);
+      }
       continue;
     }
     const packageName = owner[0];
@@ -269,7 +295,7 @@ function groupScannedClasses(
       continue;
     }
     seenClasses.add(scannedClass.name);
-    (grouped[packageName] ??= []).push({ name: scannedClass.name, file: scannedClass.file });
+    (grouped[packageName] ??= []).push({ name: scannedClass.name, file });
   }
   return grouped;
 }
