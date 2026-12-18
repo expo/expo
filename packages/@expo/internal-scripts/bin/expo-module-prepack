@@ -2,13 +2,26 @@
 
 import { stageIosPrebuilds } from '../utils/iosPrebuilds.js';
 import { stageAndroidPrebuilds } from '../utils/androidPrebuilds.js';
+import {
+  getPrebuildModes,
+  missingIosPrebuildsError,
+  readPackageName,
+} from '../utils/publishPrebuilds.js';
 
 try {
-  if (process.env.EXPO_PUBLISH_SKIP_PREBUILDS === '1') {
+  const packageName = readPackageName();
+  const modes = getPrebuildModes(process.env, packageName);
+  if (modes.ios === 'skip' && modes.android === 'skip') {
     console.log('Skipping prebuilds during the release');
-  } else {
+  } else if (modes.android === 'skip') {
+    console.log('Skipping Android prebuilds during the release');
+  }
+  if (modes.ios !== 'skip') {
     if (stageIosPrebuilds()) console.log('Staged iOS prebuilds for publishing');
-    if (stageAndroidPrebuilds()) console.log('Staged Android prebuilds for publishing');
+    else if (modes.ios === 'required') throw missingIosPrebuildsError(packageName);
+  }
+  if (modes.android !== 'skip' && stageAndroidPrebuilds()) {
+    console.log('Staged Android prebuilds for publishing');
   }
 } catch (error) {
   console.error(error);
