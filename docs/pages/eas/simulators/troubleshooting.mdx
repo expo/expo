@@ -210,10 +210,6 @@ A controller command opened the browser preview URL as an app URL on the remote 
 
 Older versions of EAS CLI support local egress only on iOS. Update EAS CLI to use local egress with an Android session.
 
-### Local egress is not enabled for the account
-
-Local egress is an experimental feature. [Contact Expo](https://expo.dev/contact) to enable it for your account.
-
 ### Requests fail after the egress client disconnects
 
 In a local egress session, proxied requests fail while the egress client is disconnected. The client tries to connect again. Keep `eas simulator:egress` running for the life of the session. The session keeps running and consuming usage while the client is disconnected.
