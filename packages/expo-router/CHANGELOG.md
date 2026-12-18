@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Fix navigation in production builds to a route whose name starts with the `baseUrl` text. ([#55747](https://github.com/expo/expo/pull/55747) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.1.1
 
 ### Patch Changes

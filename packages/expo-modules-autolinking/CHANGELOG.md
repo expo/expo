@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- [iOS] Keep the `.last_build_configuration` marker of precompiled modules when CocoaPods cleans a pod, so a Debug build after a Release build and a `pod install` that adds a pod no longer links the Release xcframework and crashes at launch. ([#55441](https://github.com/expo/expo/pull/55441) by [@tomekzaw](https://github.com/tomekzaw))
+
 ## 58.1.0
 
 ### Minor Changes

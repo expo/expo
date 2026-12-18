@@ -1,5 +1,17 @@
 # Changelog
 
+## 58.1.27
+
+### Patch Changes
+
+- Updated dependencies. ([#55806](https://github.com/expo/expo/pull/55806), [#55672](https://github.com/expo/expo/pull/55672), [#51012](https://github.com/expo/expo/pull/51012), [#55275](https://github.com/expo/expo/pull/55275))
+  - @expo/metro-config@58.0.29
+  - @expo/plist@0.10.3
+  - @expo/prebuild-config@58.0.22
+  - @expo/config-plugins@58.0.15
+  - @expo/config@58.0.14
+  - @expo/inline-modules@0.2.12
+
 ## 58.1.26
 
 ### Patch Changes

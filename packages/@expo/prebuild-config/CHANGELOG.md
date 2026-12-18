@@ -1,5 +1,14 @@
 # Changelog
 
+## 58.0.22
+
+### Patch Changes
+
+- Updated dependencies. ([#55441](https://github.com/expo/expo/pull/55441))
+  - expo-modules-autolinking@58.1.1
+  - @expo/config-plugins@58.0.15
+  - @expo/config@58.0.14
+
 ## 58.0.21
 
 ### Patch Changes

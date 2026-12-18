@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.18
+
+### Patch Changes
+
+- Mock the copy of `expo-modules-core` that `expo` resolves, so a second copy elsewhere in `node_modules` is not left unmocked. ([#53296](https://github.com/expo/expo/pull/53296) by [@maschwenk](https://github.com/maschwenk))
+
 ## 58.0.17
 
 ### Patch Changes

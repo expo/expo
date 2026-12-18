@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.12
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config-plugins@58.0.15
+
 ## 0.2.11
 
 ### Patch Changes
