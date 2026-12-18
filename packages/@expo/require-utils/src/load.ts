@@ -164,10 +164,6 @@ function writeSourceMap(filename: string, sourceMap?: string): string | undefine
   }
 }
 
-function stripSourceMappingURL(code: string): string {
-  return code.replace(/^[ \t]*\/\/[#@][ \t]+sourceMappingURL=.*$/gm, '');
-}
-
 // Metro may append sourceURL and debugId after the map directive.
 const TRAILING_SOURCE_MAP =
   /(?:^|[\r\n])[ \t]*\/\/[#@][ \t]+sourceMappingURL=(\S+)(?:\s+\/\/# (?:sourceURL|debugId)=\S+)*\s*$/;
@@ -242,7 +238,6 @@ function compileModuleSource(
   try {
     if (mapPath) {
       mapDepth++;
-      if (!body) code = stripSourceMappingURL(code);
       mapUrl = url.pathToFileURL(mapPath).href.slice('file:'.length);
       if (opts.sourceMap) {
         priorSourceMapsState = getSourceMapsState();
@@ -264,6 +259,7 @@ function compileModuleSource(
       body.call(mod.exports, mod.exports, localRequire, mod, mod.filename, mod.path);
     } else {
       const mode = uncached ? 'commonjs' : toFormat(filename, false).mode;
+      // V8 uses the last directive. Leave earlier comments and string literals intact.
       mod._compile(code + directive, compileFilename, mode);
     }
   } finally {

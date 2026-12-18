@@ -85,6 +85,24 @@ describe('evalModule', () => {
     }
   );
 
+  it('preserves template text when overriding a cached module source map', () => {
+    const filename = path.join(basepath, 'cached.bundle');
+    const text = '\n//# sourceMappingURL=example.map\n';
+    const mod = evalModule(
+      `module.exports = { module, text: \`${text}\` };\n//# sourceMappingURL=old.map`,
+      filename,
+      {
+        sourceMap: '{"version":3,"sources":["a.ts"],"names":[],"mappings":"AAAA"}',
+      }
+    );
+    try {
+      expect(mod.text).toBe(text);
+      expect(findSourceMap(filename)).toBeDefined();
+    } finally {
+      delete require.cache[filename];
+    }
+  });
+
   it('releases the source line after annotating an uncached syntax error', () => {
     const code = '/* bundle source */ let = ;';
     try {
