@@ -3,6 +3,8 @@
 import Foundation
 
 func normalizeUrl(_ url: String) -> String {
+  // The deep link path after `/--/` does not identify the project.
+  let url = url.components(separatedBy: "/--/")[0]
   guard let urlComponents = URLComponents(string: url) else {
     return url
   }
