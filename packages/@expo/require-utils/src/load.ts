@@ -175,7 +175,7 @@ function readSourceDirectives(code: string) {
     const match = /\/\/[#@]\s(source(?:Mapping)?URL)=\s*(.*)$/.exec(line);
     if (match && match.index === line.indexOf('//')) {
       const value = match[2]!;
-      directives[match[1]!] ??= /\s/.test(value) ? '' : value;
+      directives[match[1]!] ??= /[\s'"`]/.test(value) ? '' : value;
     }
     if (!line.startsWith('//')) break;
     code = code.slice(0, start);

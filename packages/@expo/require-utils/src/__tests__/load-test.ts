@@ -90,6 +90,7 @@ describe('evalModule', () => {
     ['before a comment', '\n//# sourceMappingURL=MAP\n// footer', true],
     ['before code', '\n//# sourceMappingURL=MAP\nvoid 0;', false],
     ['after whitespace', '\n//@ sourceMappingURL= \tMAP  ', true],
+    ['inside a template', '\nconst text = `\n//# sourceMappingURL=MAP`;', false],
     ['with extra whitespace', '\n//#  sourceMappingURL=MAP', false],
   ] as const)('handles a map directive %s', (name, suffix, expected) => {
     const filename = path.join(basepath, `${name}.bundle`);
