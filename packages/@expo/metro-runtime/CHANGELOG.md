@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Report unhandled promise rejections through global `ErrorUtils` instead of importing `react-native/Libraries/Core/ExceptionsManager`. ([#55600](https://github.com/expo/expo/pull/55600) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602))
+  - @expo/log-box@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes

@@ -12,19 +12,20 @@ jest.mock('fs');
 describe(isSwiftPMEnabled, () => {
   const config = (extra: object) => extra as Pick<ExpoConfig, 'experiments' | 'ios'>;
 
-  it(`returns true when ios.useCocoaPods is not set`, () => {
-    expect(isSwiftPMEnabled({})).toBe(true);
-    expect(isSwiftPMEnabled(config({ ios: { bundleIdentifier: 'com.app' } }))).toBe(true);
+  it(`returns false when ios.useCocoaPods is not set`, () => {
+    expect(isSwiftPMEnabled({})).toBe(false);
+    expect(isSwiftPMEnabled(config({ ios: { bundleIdentifier: 'com.app' } }))).toBe(false);
   });
 
   it(`ignores the removed experiments.swiftPackageManager setting`, () => {
-    expect(isSwiftPMEnabled(config({ experiments: { swiftPackageManager: false } }))).toBe(true);
+    expect(isSwiftPMEnabled(config({ experiments: { swiftPackageManager: true } }))).toBe(false);
+    expect(isSwiftPMEnabled(config({ experiments: { swiftPackageManager: false } }))).toBe(false);
   });
 
-  it(`returns false only when ios.useCocoaPods is exactly true`, () => {
-    expect(isSwiftPMEnabled(config({ ios: { useCocoaPods: true } }))).toBe(false);
+  it(`returns true only when ios.useCocoaPods is exactly false`, () => {
     expect(isSwiftPMEnabled(config({ ios: { useCocoaPods: false } }))).toBe(true);
-    expect(isSwiftPMEnabled(config({ ios: { useCocoaPods: 'true' } }))).toBe(true);
+    expect(isSwiftPMEnabled(config({ ios: { useCocoaPods: true } }))).toBe(false);
+    expect(isSwiftPMEnabled(config({ ios: { useCocoaPods: 'false' } }))).toBe(false);
   });
 });
 

@@ -47,7 +47,8 @@ export function setScheme(
     return androidManifest;
   }
 
-  // Get the current schemes and remove them from the list of schemes to add.
+  // Keep duplicate detection scoped to the singleTask activities that appendScheme updates.
+  // A callback on another activity may handle myapp://auth but leave myapp://products unhandled.
   const currentSchemes = getSchemesFromManifest(androidManifest);
   for (const uri of currentSchemes) {
     const index = schemes.indexOf(uri);

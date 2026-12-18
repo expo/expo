@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Fix a crash on launch and failed background tasks in release builds with R8 enabled. ([#52414](https://github.com/expo/expo/pull/52414) by [@SectionTN](https://github.com/SectionTN))
+- [iOS] Fix `addExpirationListener` never being called. The task expiration handler posts its notification with an empty `userInfo`, but the module only forwarded it to JavaScript when `userInfo["url"]` was a `URL`, so every expiration was dropped. ([#52829](https://github.com/expo/expo/pull/52829) by [@zyad87](https://github.com/zyad87))
+- Updated dependencies. ([#54451](https://github.com/expo/expo/pull/54451), [#55708](https://github.com/expo/expo/pull/55708))
+  - expo-task-manager@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

@@ -16,10 +16,25 @@ const localScript = `${projectRoot}/node_modules/react-native/scripts/setup-appl
 const configCommandJson =
   '["node","--no-warnings","--eval","require(\'expo/bin/autolinking\')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]';
 const quotedConfigCommand = `'["node","--no-warnings","--eval","require('\\''expo/bin/autolinking'\\'')","expo-modules-autolinking","react-native-config","--json","--platform","ios"]'`;
-const addArgs = ['add', '--deintegrate', '--yes', '--config-command', configCommandJson];
-const updateArgs = ['update', '--yes', '--config-command', configCommandJson];
+const addArgs = [
+  'add',
+  '--deintegrate',
+  '--product-name',
+  'App',
+  '--yes',
+  '--config-command',
+  configCommandJson,
+];
+const updateArgs = [
+  'update',
+  '--product-name',
+  'App',
+  '--yes',
+  '--config-command',
+  configCommandJson,
+];
 const printedNodeScript = 'node node_modules/react-native/scripts/setup-apple-spm.js';
-const printedAddCommand = `${printedNodeScript} add --deintegrate --yes --config-command ${quotedConfigCommand}`;
+const printedAddCommand = `${printedNodeScript} add --deintegrate --product-name App --yes --config-command ${quotedConfigCommand}`;
 const marker = `${projectRoot}/ios/App.xcodeproj/.spm-injected.json`;
 
 const pbxprojPath = `${projectRoot}/ios/App.xcodeproj/project.pbxproj`;
@@ -209,7 +224,7 @@ describe(assertNoSwiftPMMarker, () => {
         name: 'CommandError',
         code: 'COCOAPODS_CONFIG_SWIFTPM_PROJECT',
         message:
-          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but the app config sets "ios": { "useCocoaPods": true }. To keep Swift Package Manager, remove ios.useCocoaPods from the app config. To switch to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
+          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but the app config does not set "ios": { "useCocoaPods": false }. To keep Swift Package Manager, set "ios": { "useCocoaPods": false } in the app config. To switch to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
       })
     );
   });
@@ -413,6 +428,7 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/xcodeproj is broken/);
     await expect(result).rejects.toThrow(printedAddCommand);
+    await expect(result).rejects.toThrow(/"ios": \{ "useCocoaPods": true \}/);
   });
 
   it(`says it could not sync, with the update command, when the script fails and the marker exists`, async () => {
@@ -428,7 +444,7 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(
       /Could not sync the Swift Package Manager packages for iOS/
     );
-    await expect(result).rejects.toThrow(`${printedNodeScript} update --yes`);
+    await expect(result).rejects.toThrow(`${printedNodeScript} update --product-name App --yes`);
     await expect(result).rejects.not.toThrow(/set up/);
   });
 
@@ -509,7 +525,9 @@ describe(setupSwiftPMAsync, () => {
     await setupSwiftPMAsync(projectRoot, { install: true });
 
     expect(spawnAsync).not.toHaveBeenCalled();
-    expect(loggedOutput()).toContain(`${printedNodeScript} add --deintegrate --yes`);
+    expect(loggedOutput()).toContain(
+      `${printedNodeScript} add --deintegrate --product-name App --yes`
+    );
     expect(loggedOutput()).toMatch(/macOS/);
   });
 

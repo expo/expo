@@ -8,6 +8,7 @@ isPreview: true
 import { Collapsible } from '~/ui/components/Collapsible';
 import { ConfigReactNative } from '~/ui/components/ConfigSection';
 import { FileTree } from '~/ui/components/FileTree';
+import { Terminal } from '~/ui/components/Snippet';
 
 > **important** User feedback in Expo Observe is in [preview](/more/release-statuses/#preview) and requires `expo-observe` 58.1.0 or later.
 
@@ -322,6 +323,26 @@ The [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[proje
 Select an `id` to see its totals, the spread of its ratings, and its reports. Select a report to see the full message, the rating, and the device and app details. You can also open a report as its own page.
 
 Each report starts as **New**. You can mark it as **Reviewed** or **Done** and add notes.
+
+From the CLI:
+
+<Terminal
+  cmd={[
+    '# List feedback IDs with report counts and average ratings',
+    '$ eas observe:feedback',
+    '',
+    '# List the reports of one feedback ID',
+    '$ eas observe:feedback checkout',
+    '',
+    '# Show one report with its full message and attributes',
+    '$ eas observe:feedback:view <report-id>',
+    '',
+    '# Mark a report as done, with notes',
+    '$ eas observe:feedback:set-status <report-id> done --notes "Fixed in 1.2.0"',
+  ]}
+/>
+
+Run `eas observe:feedback --help` for the full list of filters, such as `--status`, `--rating`, and `--attribute`. See [Querying with EAS CLI](/eas/observe/eas-cli/) for the other `eas observe` commands.
 
 ## Privacy
 

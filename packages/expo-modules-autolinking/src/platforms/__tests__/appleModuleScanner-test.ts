@@ -200,6 +200,42 @@ describe(groupScannedModules, () => {
     expect(groupScannedModules(output, packageRoots, 'ios')).toEqual({});
   });
 
+  it('assigns a module whose reported path reaches its package through a symlink', () => {
+    // On macOS `/tmp` and `/var` are symlinks into `/private`. The roots come from
+    // `fs.realpathSync`, while the scanner reports the path without the `/private` prefix.
+    vol.fromJSON({
+      '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift': '',
+    });
+    vol.symlinkSync('/private/tmp', '/tmp');
+    const output = scannerOutput({
+      modules: [
+        {
+          name: 'ClipboardModule',
+          jsName: 'ExpoClipboard',
+          accessLevel: 'public',
+          file: '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+          platforms: ALL_PLATFORMS,
+        },
+      ],
+    });
+
+    expect(
+      groupScannedModules(
+        output,
+        { 'expo-clipboard': '/private/tmp/app/node_modules/expo-clipboard' },
+        'ios'
+      )
+    ).toEqual({
+      'expo-clipboard': [
+        {
+          name: 'ClipboardModule',
+          // The real path, which is what the pod lookup in `apple.ts` compares with.
+          file: '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+        },
+      ],
+    });
+  });
+
   it('skips a class that does not compile for the platform being linked', () => {
     // From schema 2 the scanner reports each module's platforms instead of omitting conditional
     // ones. The provider references a class by name, so emitting one the target can't see would

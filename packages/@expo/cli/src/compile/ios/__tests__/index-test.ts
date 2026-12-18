@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { canResolveDevClient } from '../../../start/detectDevClient';
 import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
@@ -11,6 +12,7 @@ import { event } from '../../events';
 import { expoCompileIos } from '../index';
 
 jest.mock('../../../log');
+jest.mock('../../../start/detectDevClient');
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -139,6 +141,103 @@ it('cleans before building with --no-build-cache', async () => {
     expect.arrayContaining(['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
     expect.anything()
   );
+});
+
+it('passes --port to the build', async () => {
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    'xcodebuild',
+    expect.arrayContaining(['RCT_METRO_PORT=8090']),
+    expect.anything()
+  );
+});
+
+it('refuses --port in an app with expo-dev-client', async () => {
+  jest.mocked(canResolveDevClient).mockReturnValue(true);
+
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'The --port option has no effect in apps with expo-dev-client, since the dev launcher picks the dev server. Omit --port.',
+    })
+  );
+});
+
+describe('--device', () => {
+  const simulator = (name: string, udid: string) => ({
+    name,
+    udid,
+    isAvailable: true,
+    state: 'Shutdown',
+    deviceTypeIdentifier: 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro',
+  });
+  const devices = {
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+        simulator('iPhone 18 Pro', 'AAAA'),
+        simulator('iPad Air', 'BBBB'),
+      ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-26-4': [simulator('iPad Air', 'CCCC')],
+    },
+  };
+
+  beforeEach(() => {
+    jest.mocked(spawnAsync).mockImplementation(
+      (command, args) =>
+        Promise.resolve({
+          stdout: args?.includes('simctl')
+            ? JSON.stringify(devices)
+            : args?.includes('-showBuildSettings')
+              ? JSON.stringify([
+                  {
+                    target: 'ReactNativeProject',
+                    buildSettings: {
+                      TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
+                      WRAPPER_NAME: 'ReactNativeProject.app',
+                    },
+                  },
+                ])
+              : '',
+        }) as any
+    );
+  });
+
+  it('builds for the simulator with that name', async () => {
+    await expect(expoCompileIos(['--device', 'iphone 18 pro'])).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      'xcodebuild',
+      expect.arrayContaining(['-destination', 'id=AAAA']),
+      expect.anything()
+    );
+  });
+
+  it('refuses a name that several simulators share', async () => {
+    await expect(expoCompileIos(['--device', 'iPad Air'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Several simulators are named "iPad Air". Pass one of their UDIDs to --device:\n  iPad Air (27.2) BBBB\n  iPad Air (26.4) CCCC',
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalledWith('xcodebuild', expect.anything(), expect.anything());
+  });
+
+  it('refuses a name no simulator has', async () => {
+    await expect(expoCompileIos(['--device', 'Pixel 9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'No simulator UDID or name matching "Pixel 9". Pass one of these to --device:\n  iPhone 18 Pro (27.2) AAAA'
+        ),
+      })
+    );
+  });
 });
 
 it('reports working while building and done after', async () => {

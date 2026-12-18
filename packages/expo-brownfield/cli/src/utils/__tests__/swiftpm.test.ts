@@ -265,7 +265,7 @@ describe('validatePrebuild with Swift Package Manager', () => {
 
   it('fails without offering pod install when the project is not set up yet', async () => {
     fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
-    mockAppConfig.experiments = { swiftPackageManager: true };
+    mockAppConfig.ios = { useCocoaPods: false };
     const { error } = exitSpies;
 
     await expect(validatePrebuild('ios')).rejects.toThrow('process.exit');
@@ -279,7 +279,7 @@ describe('validatePrebuild with Swift Package Manager', () => {
 
   it('continues a dry run when the project is not set up yet', async () => {
     fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
-    mockAppConfig.experiments = { swiftPackageManager: true };
+    mockAppConfig.ios = { useCocoaPods: false };
     const { exit } = exitSpies;
 
     await validatePrebuild('ios', { dryRun: true });
@@ -294,7 +294,7 @@ describe('build:ios --dry-run with Swift Package Manager', () => {
   it('prints the commands for the first Xcode project when the project is not set up yet', async () => {
     fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
     fs.mkdirSync(path.join(tmpDir, 'ios/Zeta.xcodeproj'));
-    mockAppConfig.experiments = { swiftPackageManager: true };
+    mockAppConfig.ios = { useCocoaPods: false };
     const log = jest.spyOn(console, 'log');
     const command = { opts: () => ({ dryRun: true, scheme: 'MyKit' }) } as unknown as Command;
 

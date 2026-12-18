@@ -40,7 +40,7 @@ The agent runs on its own VM. Your project code runs in a sandbox, on a separate
 
 This separation matters because project code is untrusted. A dependency's install script, the code in a pull request, or a reproduction from an issue runs only in the sandbox. The sandbox has none of the agent's credentials, so that code cannot steal them. A running sandbox also cannot get a new token for your repository.
 
-The agent runs without a shell or web tools. It can act only through [Model Context Protocol (MCP) tools](/preview/agent-sessions/mcp-tools/), and Expo checks each call against the job's role and budget.
+The agent runs without a shell or web tools. It can act only through [Model Context Protocol (MCP) tools](/preview/agent-sessions/mcp-tools/). Expo checks each call to the Expo MCP server against the job's role and budget. It does not check calls to [external MCP servers](/preview/agent-sessions/mcp-tools/#external-mcp-servers) that you add.
 
 ## Provider token protection
 
@@ -50,4 +50,5 @@ Expo stores your Claude Code or Codex connection on Expo servers. Each agent job
 
 - **Secrets you add:** A value in the prompt or in an environment that the job reads is visible to the agent. Do not put production secrets there.
 - **GitHub access:** The Expo role does not describe access to your GitHub repository. Review the Expo GitHub App's permissions separately.
+- **External MCP servers:** The agent can call every allowed tool of these servers. Give each server a credential with only the access that the task needs, and set `allowed_tools`.
 - **The agent's output:** A report or a patch is a proposal. Check the evidence before you merge or deploy anything.

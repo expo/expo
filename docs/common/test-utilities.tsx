@@ -1,4 +1,4 @@
-import { TooltipProvider } from '@radix-ui/react-tooltip';
+import { TooltipProvider } from '@expo/styleguide';
 import { render, RenderOptions } from '@testing-library/react';
 import GithubSlugger from 'github-slugger';
 import jestAxe from 'jest-axe';

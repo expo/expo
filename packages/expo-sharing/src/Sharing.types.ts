@@ -114,6 +114,7 @@ export type BaseResolvedSharePayload = SharePayload & {
   /**
    * URI which can be used to access the shared content. When resolving contents of a URL with redirects, contains the redirect target URI.
    * Null when resolving a [`SharePayload`](#sharepayload) with a `text` [`ShareType`](#sharetype).
+   * On Android, also null for a URL caption shared alongside a file, because caption URLs are not fetched.
    *
    * > **Note:** On Android and iOS, the URI of a file shared into the app points to a file in a cache directory. On iOS, this is the app group's `Library/Caches` directory.
    * > The system can delete this file when storage is low. `expo-sharing` deletes files older than 24 hours when it processes new shared files.

@@ -4,6 +4,7 @@
 
 #ifdef __cplusplus
 
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -14,6 +15,8 @@
 
 #include <react/renderer/componentregistry/ComponentDescriptorProvider.h>
 #include <react/renderer/core/ConcreteComponentDescriptor.h>
+#include <react/renderer/core/LayoutConstraints.h>
+#include <react/renderer/core/LayoutContext.h>
 #include <react/renderer/core/RawPropsPrimitives.h>
 
 #include "NewPropsDecoder.h"
@@ -41,6 +44,18 @@ struct NewComponentFlavor {
    descendant skips that origin, as when a view publishes a zero content origin to `ContentOriginRegistry`.
    */
   bool hasZeroContentOrigin = false;
+  /**
+   Measures the content of a view for Yoga, as React Native's text does: returns the size of the view for its decoded
+   props within the constraints. With it, the views are leaves of the Yoga tree, so Yoga doesn't lay out their children.
+   Yoga calls it on the thread that lays out the tree, the JavaScript thread or the main thread, so it must be
+   thread-safe. Empty for the views that Yoga sizes from their style and children.
+   */
+  std::function<facebook::react::Size(
+    const DecodedProps &props,
+    const facebook::react::LayoutConstraints &constraints,
+    const facebook::react::LayoutContext &context
+  )>
+    measureContent;
 };
 
 /**

@@ -101,6 +101,7 @@ jobs:
         with:
           ccache: 'true'
           ccache-variant: 'macos-app'
+          swift-compile-cache: 'true'
           bare-expo-macos-pods: 'true'
           expo-modules-jsi-xcframework: 'true'
           expo-modules-jsi-xcframework-platform: 'macos'
@@ -130,7 +131,9 @@ jobs:
       - name: 🏗️ Build macOS project
         run: |
           set -o pipefail
-          xcodebuild -workspace macos/BareExpo-macOS.xcworkspace -scheme ExpoMacOS-macOS -sdk macosx -derivedDataPath "macos/build" | tee xcodebuild.log | xcpretty
+          xcodebuild -workspace macos/BareExpo-macOS.xcworkspace -scheme ExpoMacOS-macOS -sdk macosx -derivedDataPath "macos/build" \
+            SWIFT_ENABLE_COMPILE_CACHE=YES CLANG_ENABLE_COMPILE_CACHE=NO COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/.swift-cas" COMPILATION_CACHE_LIMIT_SIZE=1500M \
+            | tee xcodebuild.log | xcpretty
         working-directory: apps/bare-expo
         timeout-minutes: 55
         env:

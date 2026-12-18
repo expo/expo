@@ -110,10 +110,8 @@ PODS:
     - ExpoModulesWorklets
   - ExpoImage (59.0.0):
     - ExpoModulesCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImageManipulator (59.0.0):
@@ -434,11 +432,6 @@ PODS:
   - hermes-engine/cdp (260318099.0.9)
   - hermes-engine/Hermes (260318099.0.9)
   - hermes-engine/Public (260318099.0.9)
-  - libavif/core (1.0.0)
-  - libavif/libdav1d (1.0.0):
-    - libavif/core
-    - libdav1d (>= 0.6.0)
-  - libdav1d (1.2.0)
   - libwebp (1.6.0):
     - libwebp/demux (= 1.6.0)
     - libwebp/mux (= 1.6.0)
@@ -2929,7 +2922,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-netinfo (12.0.1):
+  - react-native-netinfo (12.1.2):
     - boost
     - DoubleConversion
     - fast_float
@@ -3208,7 +3201,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-webview (14.0.1):
+  - react-native-webview (17.1.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -3956,7 +3949,7 @@ PODS:
     - React-logger (= 0.89.1)
     - React-perflogger (= 0.89.1)
     - SocketRocket
-  - RNCAsyncStorage (2.2.0):
+  - RNCAsyncStorage (2.2.1):
     - boost
     - DoubleConversion
     - fast_float
@@ -4461,9 +4454,6 @@ PODS:
   - SDWebImage (5.21.7):
     - SDWebImage/Core (= 5.21.7)
   - SDWebImage/Core (5.21.7)
-  - SDWebImageAVIFCoder (0.11.1):
-    - libavif/core (>= 0.11.0)
-    - SDWebImage (~> 5.10)
   - SDWebImageSVGCoder (1.7.0):
     - SDWebImage/Core (~> 5.6)
   - SDWebImageWebPCoder (0.14.6):
@@ -4712,7 +4702,7 @@ DEPENDENCIES:
   - React-mutationobservernativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver`)
   - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.1_react-native-work_460619441123e10df81bc4a2b03944a2/node_modules/react-native-keyboard-controller`)"
   - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps`)"
-  - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_b769e92fce489d4950e71dee3101eb25/node_modules/@react-native-community/netinfo`)"
+  - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context`)"
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control`)"
@@ -4766,7 +4756,7 @@ DEPENDENCIES:
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.2_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-con_9dca00c2a751974b48e60a5741cb8ee2/node_modules/react-native-svg`)"
   - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets`)"
   - SocketRocket (~> 0.7.1)
-  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@14.0.1_react_16e35b355e4a937e3825a8a434e0416b/node_modules/@stripe/stripe-react-native`)"
+  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native`)"
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
   - Yoga (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/yoga`)
 
@@ -4784,8 +4774,6 @@ SPEC REPOS:
     - GoogleAppMeasurement
     - GoogleDataTransport
     - GoogleUtilities
-    - libavif
-    - libdav1d
     - libwebp
     - lottie-ios
     - MBProgressHUD
@@ -4794,7 +4782,6 @@ SPEC REPOS:
     - PromisesSwift
     - ReachabilitySwift
     - SDWebImage
-    - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
     - SDWebImageWebPCoder
     - SocketRocket
@@ -5060,7 +5047,7 @@ EXTERNAL SOURCES:
   react-native-maps:
     :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps"
   react-native-netinfo:
-    :path: "../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_b769e92fce489d4950e71dee3101eb25/node_modules/@react-native-community/netinfo"
+    :path: "../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo"
   react-native-pager-view:
     :path: "../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view"
   react-native-safe-area-context:
@@ -5166,7 +5153,7 @@ EXTERNAL SOURCES:
   RNWorklets:
     :path: "../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets"
   stripe-react-native:
-    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@14.0.1_react_16e35b355e4a937e3825a8a434e0416b/node_modules/@stripe/stripe-react-native"
+    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native"
   UMAppLoader:
     :path: "../../../packages/unimodules-app-loader/ios"
   Yoga:
@@ -5209,7 +5196,7 @@ SPEC CHECKSUMS:
   ExpoGlassEffect: cb501e258112e256d922e424f66a6f76b59e3c6a
   ExpoHaptics: ee8a91e167bbeaa7176b5b7854b21a266b85afc5
   ExpoHinge: 30cdf743fbb7292f83904c159136a549a22c4d85
-  ExpoImage: 33bb4d5df1e7a162dd47be5c0fd6491dc29b260f
+  ExpoImage: 2b79e9781c13473915c1cc29f030414104c4c967
   ExpoImageManipulator: 4f4ae04626641b1d86789086ba33af17177f4839
   ExpoImagePicker: b652254b674d0dc7a4a0bb4ce5e2393f70c32c32
   ExpoKeepAwake: 7325a26031b43fa4b25f031671e367ba9826f921
@@ -5271,8 +5258,6 @@ SPEC CHECKSUMS:
   GoogleDataTransport: aae35b7ea0c09004c3797d53c8c41f66f219d6a7
   GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
   hermes-engine: a48921461a0a7553f2d807c4a65485c49c857d0d
-  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
-  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: af5937a13536ef73f3784d69cc342b98961acf33
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: 891e806b8e003bbfc255b7863eeafafb3b0b78c9
@@ -5322,14 +5307,14 @@ SPEC CHECKSUMS:
   React-mutationobservernativemodule: 4a084d28580dcf74fc64faa5fbbe2ea00fef6783
   react-native-keyboard-controller: 2734df2d4f831861aa74cb4bab722902ed4fd8c8
   react-native-maps: 822b1f277e823f73225d18b685ee74dce84a432d
-  react-native-netinfo: 4bc72ad23fb719259d9c3b71aef753d887168c37
+  react-native-netinfo: 1fb884079f09b30af6403b0649f3aad8ac1ab076
   react-native-pager-view: 974e27ca2e4cfa0d2cc88b488e70c5290e877444
   react-native-safe-area-context: 875738961814f73e7dff49811227a3f11f3f5f12
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: bb2c90522b48315c88894c59a727355fff650876
   react-native-slider: b5f191539c50759f9ea8f89e00d3159078587831
   react-native-view-shot: 1c7cec8bfac5080738bb0b253543bb23220b63d1
-  react-native-webview: 09b4eb0a88bb9dcbb483d113bd7c36c99f027e4a
+  react-native-webview: 0bb1839a7c44c66a6b37a5a2e818f434b2fd197d
   React-NativeModulesApple: 81e505a91e828c05415eaeb99628c12dc8c94d80
   React-networking: f75ec182d4a10fafb6022870064fda282b6b1bab
   React-oscompat: 57805a5c7f2ea490ed935d9b986c4736ebc35091
@@ -5366,7 +5351,7 @@ SPEC CHECKSUMS:
   ReactAppDependencyProvider: ba0e4cd45ffe1042f507906dd1527471e8d01553
   ReactCodegen: 1cd41504f3508c56a511d01a5e66c8726e1336b5
   ReactCommon: 385703ef72f6fcc63bdfccace43c6176bd5d3afc
-  RNCAsyncStorage: 8b9685dbb17ceb097cc492ae399c2505ed5eab4d
+  RNCAsyncStorage: c62afb144c022d73d1459bf2d784ed1b590c2f1f
   RNCMaskedView: a11f20e9d3a9a3c6e8faad2a1cdb355d2d60ca5a
   RNCPicker: d625073d0b98fe6b7c964ad6c4cdb0b5ed6e2c76
   RNDateTimePicker: 388c01e6351ebd2b85fcd531ae015ba77e8793f3
@@ -5376,7 +5361,6 @@ SPEC CHECKSUMS:
   RNSVG: 461077a2b6ee7890e4bb4af1dd3ddba14f001e08
   RNWorklets: c285c7f24ef6387f1df788a53bfeb8e41671ba1d
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
-  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748

@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Fix navigation in production builds to a route whose name starts with the `baseUrl` text. ([#55747](https://github.com/expo/expo/pull/55747) by [@hassankhan](https://github.com/hassankhan))
+- Support `letterSpacing` in native stack header styles. `headerTitleStyle` (iOS and Android), `headerLargeTitleStyle` (iOS), `headerBackTitleStyle` (iOS), and the `labelStyle` of header items (iOS) pass it to `react-native-screens`. `Stack.Title` accepts it in `style` and `largeStyle`, and `Stack.Screen.BackButton` accepts it in `style`. Requires `react-native-screens` 4.31.0 or later. Earlier versions ignore it. ([#55754](https://github.com/expo/expo/pull/55754) by [@maxlapides](https://github.com/maxlapides))
+
+## 59.0.4
+
+No changes in this release.
+
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Internal] Remove the no-op `FontProcessor` private `ReactNativeStyleAttributes` import in native-stack headers. ([#55601](https://github.com/expo/expo/pull/55601) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55600](https://github.com/expo/expo/pull/55600))
+  - @expo/log-box@59.0.3
+  - @expo/metro-runtime@59.0.3
+
 ## 59.0.2
 
 ### Patch Changes

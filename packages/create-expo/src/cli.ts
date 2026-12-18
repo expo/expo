@@ -43,7 +43,7 @@ async function run() {
   if (args['--swiftpm']) {
     console.warn(
       chalk.yellow(
-        `--swiftpm has no effect: Swift Package Manager is the default for iOS. To use CocoaPods, pass --cocoapods or add "ios": { "useCocoaPods": true } to the app config.`
+        `--swiftpm has no effect: Swift Package Manager is the default for new projects on iOS. To use CocoaPods, pass --cocoapods or set "ios": { "useCocoaPods": true } in the app config.`
       )
     );
   }

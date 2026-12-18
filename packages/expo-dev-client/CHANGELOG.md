@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Internal] Remove unused React Native deep-import modules and type declarations, and reference `react-native` root types in `expo-dev-client`. ([#55599](https://github.com/expo/expo/pull/55599) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55631](https://github.com/expo/expo/pull/55631), [#55638](https://github.com/expo/expo/pull/55638))
+  - expo-dev-launcher@59.0.2
+  - expo-dev-menu@59.0.1
+  - expo-dev-menu-interface@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

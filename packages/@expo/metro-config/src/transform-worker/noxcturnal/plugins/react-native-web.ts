@@ -67,8 +67,10 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'useAnimatedColor',
   'useAnimatedValue',
   'useAnimatedValueXY',
+  'useAppState',
   'useColorScheme',
   'useLocaleContext',
+  'useVerticalBarEdgeIOS',
   'useWindowDimensions',
 ]);
 
