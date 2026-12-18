@@ -119,14 +119,11 @@ function onFrame(frame: Frame) {
 - Compare release builds on the same physical phones. Hold resolution, frame rate, format, lighting and processing constant. Record frame drops, callback p50/p95, capture latency, memory growth, copies and thermal state. Test camera switching, backgrounding and permission loss. The [microbenchmarks][lab] measure calls and byte sums only.
 - Search the resolved dependency graph for `react-native-nitro-modules`, `nitro-core` and `nitrogen`. Remove the migrated package's generated specs, autolinking, pod and CMake entries only after its last consumer has moved. Regenerate native projects in a clean example app and build both platforms without Nitro. Keep the dependency in apps where unrelated packages still need it.
 
-## TODO for Nitro parity
+## Native capability roadmap
 
-These are proposed follow-ups for C++ and Rust beyond the synchronous bindings in this draft.
+**Use Nitro as a performance reference. API parity is optional.** Coding agents can write package-specific adapters, TypeScript declarations, build files and tests. That makes it practical to keep Expo's shared API small. The runtime still needs to enforce which thread can call JS, how long a buffer stays valid and what happens when a runtime shuts down.
 
-### Developer experience
-
-- [ ] Scaffold C++ and Rust modules and discover and register them automatically on iOS and Android.
-- [ ] Generate TypeScript declarations from native signatures and check them for drift in CI.
+The test for this proposal is whether a library as demanding as VisionCamera can run on iOS and Android without Nitro while preserving behavior and competitive frame times. That requires a real camera port and device measurements. The synchronous benchmarks in this draft cover only the first step.
 
 ### Runtime and ownership
 
@@ -146,6 +143,11 @@ These are proposed follow-ups for C++ and Rust beyond the synchronous bindings i
 
 - [ ] Port a frame analyzer first. Compare output, frame drops, p95 latency, copies and memory use against Nitro on both platforms.
 - [ ] Port VisionCamera preview, capture, recording, frame processing and plugins in stages. Verify clean iOS and Android builds without Nitro.
+
+### Optional tooling
+
+- [ ] Add scaffolding, discovery and automatic registration for C++ and Rust if repeated manual setup causes problems across packages.
+- [ ] Generate TypeScript declarations where useful. Check that declarations match native signatures in CI, however they were authored.
 
 [bindings]: ../rust/README.md
 [rust]: ../rust/example/src/lib.rs
