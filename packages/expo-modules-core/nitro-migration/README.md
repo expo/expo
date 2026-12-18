@@ -119,6 +119,34 @@ function onFrame(frame: Frame) {
 - Compare release builds on the same physical phones. Hold resolution, frame rate, format, lighting and processing constant. Record frame drops, callback p50/p95, capture latency, memory growth, copies and thermal state. Test camera switching, backgrounding and permission loss. The [microbenchmarks][lab] measure calls and byte sums only.
 - Search the resolved dependency graph for `react-native-nitro-modules`, `nitro-core` and `nitrogen`. Remove the migrated package's generated specs, autolinking, pod and CMake entries only after its last consumer has moved. Regenerate native projects in a clean example app and build both platforms without Nitro. Keep the dependency in apps where unrelated packages still need it.
 
+## TODO for Nitro parity
+
+These are proposed follow-ups for C++ and Rust beyond the synchronous bindings in this draft.
+
+### Developer experience
+
+- [ ] Scaffold C++ and Rust modules and discover and register them automatically on iOS and Android.
+- [ ] Generate TypeScript declarations from native signatures and check them for drift in CI.
+
+### Runtime and ownership
+
+- [ ] Support strings, records, arrays, optional values and owned binary results.
+- [ ] Add native instances with stable identity, explicit disposal and predictable errors after disposal.
+- [ ] Add async functions and promises with cancellation and exactly-once settlement.
+- [ ] Support callbacks and events with listener removal and delivery on the owning runtime.
+- [ ] Verify that reloads, failed calls and teardown release buffers, listeners and pending work.
+
+### Camera and rendering
+
+- [ ] Install bindings in worklet runtimes and define safe transfer rules for native resources.
+- [ ] Support Fabric views, imperative refs, prop updates and view events.
+- [ ] Support GPU-backed buffers with explicit ownership and release after GPU completion.
+
+### Validate real migrations
+
+- [ ] Port a frame analyzer first. Compare output, frame drops, p95 latency, copies and memory use against Nitro on both platforms.
+- [ ] Port VisionCamera preview, capture, recording, frame processing and plugins in stages. Verify clean iOS and Android builds without Nitro.
+
 [bindings]: ../rust/README.md
 [rust]: ../rust/example/src/lib.rs
 [features]: https://docs.expo.dev/modules/v2/feature-support/
