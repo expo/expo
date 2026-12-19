@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'host.exp.exponent'
-version = '59.0.3'
+version = '59.0.4'
 
 expoModule {
   v2 true
@@ -14,7 +14,7 @@ android {
   namespace "expo.modules.sharing"
   defaultConfig {
     versionCode 16
-    versionName '59.0.3'
+    versionName '59.0.4'
   }
   testOptions {
     unitTests.includeAndroidResources = true

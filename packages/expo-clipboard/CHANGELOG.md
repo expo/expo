@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] `ClipboardPasteButton` now takes the size of its content when its style has no width and height. The view uses the Expo Modules API 2.0. ([#55752](https://github.com/expo/expo/pull/55752) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.0
 
 ### Major Changes

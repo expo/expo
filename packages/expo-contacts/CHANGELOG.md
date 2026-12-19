@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Create the contact store on first use instead of at app launch. On an iPhone 16 Pro, it took about 1 ms of launch time. ([#55767](https://github.com/expo/expo/pull/55767) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.0
 
 ### Major Changes

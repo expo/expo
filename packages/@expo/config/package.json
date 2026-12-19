@@ -1,6 +1,6 @@
 {
   "name": "@expo/config",
-  "version": "59.0.3",
+  "version": "59.0.4",
   "description": "A library for interacting with the app.json",
   "keywords": [
     "expo",
