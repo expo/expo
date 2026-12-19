@@ -1105,7 +1105,7 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
     ]);
   });
 
-  describe('in an 80-column terminal', () => {
+  describe('with 80 columns', () => {
     const { isTTY, columns } = process.stdout;
 
     beforeEach(() => {
@@ -1142,15 +1142,16 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
 
       expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toContain(url);
     });
-  });
 
-  it('does not wrap a message when output is not a terminal', () => {
-    const message = Array(40).fill('word').join(' ');
-    reporter.logDeviceConsole({ level: 'log', data: [message] });
+    it('does not wrap a message when output is not a terminal', () => {
+      Object.assign(process.stdout, { isTTY: false });
+      const message = Array(40).fill('word').join(' ');
+      reporter.logDeviceConsole({ level: 'log', data: [message] });
 
-    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
-      ` LOG  ${message}`
-    );
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+        ` LOG  ${message}`
+      );
+    });
   });
 
   it('labels a server log when server code is the only source', () => {

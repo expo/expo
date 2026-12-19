@@ -23,33 +23,6 @@ jest.mock(
   () => (workers?: number) => workers ?? 2
 );
 
-describe('server console events', () => {
-  let stderr: jest.SpyInstance;
-
-  beforeEach(() => {
-    stderr = jest.spyOn(process.stderr, 'write').mockReturnValue(true);
-  });
-
-  afterEach(() => {
-    stderr.mockRestore();
-  });
-
-  it('records warning arguments while preserving terminal formatting', () => {
-    console.warn('Deep import: %s', 'react-native/asset-registry');
-    expect(event).toHaveBeenCalledWith('server_log', {
-      level: 'warn',
-      data: ['Deep import: %s', 'react-native/asset-registry'],
-    });
-    expect(stderr).toHaveBeenCalledWith('Deep import: react-native/asset-registry\n');
-  });
-
-  it('does not record blank separator calls', () => {
-    console.warn();
-    expect(event).not.toHaveBeenCalled();
-    expect(stderr).toHaveBeenCalledWith('\n');
-  });
-});
-
 describe(prewarmTransformPool, () => {
   afterEach(() => {
     jest.restoreAllMocks();
@@ -164,6 +137,27 @@ describe(LogRespectingTerminal, () => {
       await new Promise((resolve) => setImmediate(resolve));
     }
   }
+
+  it('records warning arguments while preserving terminal formatting', async () => {
+    const terminal = new LogRespectingTerminal(createFakeTTYStream().stream);
+    console.warn('Deep import: %s', 'react-native/asset-registry');
+    await settle(terminal);
+
+    expect(event).toHaveBeenCalledWith('server_log', {
+      level: 'warn',
+      data: ['Deep import: %s', 'react-native/asset-registry'],
+    });
+    expect(written).toEqual(['Deep import: react-native/asset-registry\n']);
+  });
+
+  it('does not record blank separator calls', async () => {
+    const terminal = new LogRespectingTerminal(createFakeTTYStream().stream);
+    console.warn();
+    await settle(terminal);
+
+    expect(event).not.toHaveBeenCalled();
+    expect(written).toEqual(['\n']);
+  });
 
   it('commits the live line before a whole line written to stderr in a TTY', async () => {
     const { stream, lines } = createFakeTTYStream();
