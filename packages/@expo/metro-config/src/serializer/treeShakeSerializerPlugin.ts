@@ -117,6 +117,13 @@ function getExportsThatAreNotUsedInModule(ast: types.File) {
     ReferencedIdentifier(path) {
       usedIdentifiers.add(path.node.name);
     },
+    // Assignment targets aren't referenced identifiers, but removing their declaration
+    // would turn `foo = 1` into a write to an undeclared variable.
+    AssignmentExpression(path) {
+      for (const name of Object.keys(path.getBindingIdentifiers())) {
+        usedIdentifiers.add(name);
+      }
+    },
   });
 
   // Determine which exports are unused
