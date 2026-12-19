@@ -244,6 +244,7 @@ Dynamic segments work the same way as in [redirects](#dynamic-segments).
 The app reads the `redirects` and `rewrites` rules from the app config at runtime on Android, iOS, and web. It applies them to the initial URL, to incoming deep links, and to every navigation call, such as `router.push()` or a `Link` press. This keeps the behavior consistent between a server request and in-app navigation. The in-app behavior differs from the server in the following ways:
 
 - The app treats a rewrite rule as a redirect rule. Navigation to a rewrite `source` goes to its `destination`, and the URL changes.
-- The app ignores `permanent` and `methods`. There is no HTTP response in the app.
+- On web, the first page load of a rewrite `source` works like the server: the browser URL keeps the `source`, and the app shows the `destination`. `usePathname()` returns the `destination` path.
+- The app ignores `permanent`. It ignores `methods`, except that the first page load on web uses only the rewrite rules that include `GET` or have no `methods`. There is no HTTP response in the app.
 - The app opens an external `destination` with the device's URL handler instead of navigating.
-- The app drops a dynamic segment that only appears in `source`. It does not add the segment as a query parameter.
+- The app drops a dynamic segment that only appears in `source`. It does not add the segment as a query parameter. The first page load of a rewrite `source` on web is an exception: like the server, the app adds the segment as a query parameter.

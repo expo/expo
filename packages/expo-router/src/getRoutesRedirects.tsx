@@ -176,3 +176,57 @@ export function mergeVariablesWithPath(path: string, params: Record<string, stri
     .filter(Boolean)
     .join('/');
 }
+
+/**
+ * Applies the page rewrites to a path the way `expo-server` does: one pass in rule order. Source
+ * params that the destination does not use become query params.
+ */
+export function applyPageRewrites(path: string, rewrites: StoreRedirects[]): string {
+  for (const [regex, rewrite] of rewrites) {
+    if (regex.test(cleanPath(path))) {
+      path = getRewriteLocation(path, rewrite);
+    }
+  }
+  return path;
+}
+
+// Mirrors `getRedirectRewriteLocation` in `expo-server`.
+function getRewriteLocation(path: string, rewrite: RedirectConfig) {
+  const url = new URL(path, 'http://localhost');
+  const parts = url.pathname.split('/').filter(Boolean);
+  const params: Record<string, string> = {};
+  for (const [index, sourcePart] of rewrite.source.split('/').filter(Boolean).entries()) {
+    const dynamicName = matchDynamicName(sourcePart);
+    if (dynamicName?.deep) {
+      params[dynamicName.name] = parts.slice(index).join('/');
+      break;
+    } else if (dynamicName) {
+      params[dynamicName.name] = parts[index]!;
+    }
+  }
+
+  const pathname = rewrite.destination
+    .split('/')
+    .map((segment) => {
+      const dynamicName = matchDynamicName(segment);
+      const value = dynamicName ? params[dynamicName.name] : undefined;
+      if (!dynamicName || value === undefined) {
+        return segment;
+      }
+      delete params[dynamicName.name];
+      // A single dynamic segment takes only the first segment of a catch-all value.
+      return dynamicName.deep ? value : value.split('/')[0];
+    })
+    .join('/');
+
+  const target = new URL(pathname, 'http://localhost');
+  for (const [key, value] of Object.entries(params)) {
+    target.searchParams.append(key, value);
+  }
+  for (const [key, value] of url.searchParams) {
+    if (!target.searchParams.has(key)) {
+      target.searchParams.append(key, value);
+    }
+  }
+  return `${target.pathname}${target.search}${url.hash}`;
+}

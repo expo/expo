@@ -9,6 +9,8 @@ export type BrowserHistoryEntry = {
   path: string;
   // Restored verbatim when the browser returns to this entry.
   state: NavigationState;
+  // The initial page of a server rewrite keeps the source URL while it shows the destination path.
+  rewrite?: { source: string; destination: string };
 };
 
 // Dispatch copies actions with object spread, which preserves enumerable symbols.
