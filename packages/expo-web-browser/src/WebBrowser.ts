@@ -355,9 +355,10 @@ async function _openBrowserAndWaitAndroidAsync(
   const appStateChangedToActive = new Promise<void>((resolve) => {
     _onWebBrowserCloseAndroid = resolve;
   });
-  // Origin verification can span an app foreground cycle before any browser opens.
+  // An app foreground cycle can happen before the browser opens, for example during origin
+  // verification or when the previous session's redirect resumes the app.
   const stateChangeSubscription = AppState.addEventListener('change', (state) =>
-    _onAppStateChangeAndroid(state, browserParams.additionalHeaderFields == null || browserOpened)
+    _onAppStateChangeAndroid(state, browserOpened)
   );
 
   let result: WebBrowserResult = { type: WebBrowserResultType.CANCEL };
@@ -409,9 +410,13 @@ async function _openAuthSessionPolyfillAsync(
       ]);
     }
   } finally {
-    if (Platform.OS === 'android' && browserParams.additionalHeaderFields != null) {
+    if (Platform.OS === 'android') {
       // Keep the auth guard until validation cannot launch and the old waiter has cleaned up.
-      await Promise.resolve(ExponentWebBrowser.cancelPendingBrowserOpen?.())
+      const pendingOpenCancellation =
+        browserParams.additionalHeaderFields != null
+          ? ExponentWebBrowser.cancelPendingBrowserOpen?.()
+          : undefined;
+      await Promise.resolve(pendingOpenCancellation)
         .catch(() => {})
         .then(() => _onWebBrowserCloseAndroid?.());
       await browserPromise?.catch(() => {});
