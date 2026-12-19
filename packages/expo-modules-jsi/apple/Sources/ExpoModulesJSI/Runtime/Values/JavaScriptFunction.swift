@@ -50,7 +50,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: runtimeHandle) {
       return JavaScriptValue(
         runtimeHandle,
         expo.callFunctionWithThis(jsiRuntime, pointee, this.pointee, arguments?.baseAddress, arguments?.count ?? 0)
@@ -64,7 +64,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: runtimeHandle) {
       return JavaScriptValue(
         runtimeHandle,
         expo.callFunction(jsiRuntime, pointee, arguments?.baseAddress, arguments?.count ?? 0)
@@ -82,7 +82,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     // `withUnsafeBytes(of:)` rather than `withUnsafePointer(to:)`; see `JavaScriptValue.withUnsafePointee(_:)`.
     return try withUnsafeBytes(of: argument.pointee) { bytes in
       let jsiArgument = bytes.baseAddress!.assumingMemoryBound(to: facebook.jsi.Value.self)
-      return try capturingCppErrors {
+      return try capturingCppErrors(in: runtimeHandle) {
         return JavaScriptValue(runtimeHandle, expo.callFunction(jsiRuntime, pointee, jsiArgument, 1))
       }
     }
@@ -97,7 +97,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     }
     return try withUnsafeBytes(of: argument.pointee) { bytes in
       let jsiArgument = bytes.baseAddress!.assumingMemoryBound(to: facebook.jsi.Value.self)
-      return try capturingCppErrors {
+      return try capturingCppErrors(in: runtimeHandle) {
         return JavaScriptValue(
           runtimeHandle,
           expo.callFunctionWithThis(jsiRuntime, pointee, this.pointee, jsiArgument, 1)
@@ -240,7 +240,8 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
         try emplacing(JavaScriptValuesBuffer(runtime, start: arguments, count: argumentCount), runtime)
       }
       try throwCppErrorUnlessSucceeded(
-        expo.callFunctionInto(runtime.pointee, pointee, arguments, argumentCount, result)
+        expo.callFunctionInto(runtime.pointee, pointee, arguments, argumentCount, result),
+        in: runtimeHandle
       )
       try JavaScriptActor.assumeIsolated {
         try withResult(JavaScriptBorrowedValue(runtime.pointee, result), runtime)
@@ -272,7 +273,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: runtimeHandle) {
       let jsiResult = expo.callAsConstructor(jsiRuntime, pointee, arguments?.baseAddress, arguments?.count ?? 0)
       return JavaScriptValue(runtimeHandle, jsiResult)
     }
@@ -288,7 +289,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     // `withUnsafeBytes(of:)` rather than `withUnsafePointer(to:)`; see `JavaScriptValue.withUnsafePointee(_:)`.
     return try withUnsafeBytes(of: argument.pointee) { bytes in
       let jsiArgument = bytes.baseAddress!.assumingMemoryBound(to: facebook.jsi.Value.self)
-      return try capturingCppErrors {
+      return try capturingCppErrors(in: runtimeHandle) {
         return JavaScriptValue(runtimeHandle, expo.callAsConstructor(jsiRuntime, pointee, jsiArgument, 1))
       }
     }
