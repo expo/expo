@@ -135,7 +135,7 @@ private struct TupleReader {
     let count = tupleElementCount(repeat each types)
     let jsiRuntime = runtime.pointee
     if let labels {
-      assert(labels.count == count, "Expected one label per tuple element")
+      precondition(labels.count == count, "Expected one label per tuple element")
       guard value.isObject() else {
         throw JavaScriptValue.TypeError(type: type)
       }
@@ -229,7 +229,7 @@ private struct TupleWriter {
 
   init<each Element>(labels: [String]?, of types: repeat (each Element).Type) {
     let count = tupleElementCount(repeat each types)
-    assert(labels == nil || labels?.count == count, "Expected one label per tuple element")
+    precondition(labels == nil || labels?.count == count, "Expected one label per tuple element")
     self.elements = .allocate(capacity: count)
     self.count = count
     self.labels = labels
@@ -242,16 +242,20 @@ private struct TupleWriter {
     _ encode: JavaScriptValue.ElementEncoder<Element>,
     in runtime: borrowing JavaScriptRuntime
   ) throws {
-    try encode(element, JavaScriptValue.Slot(elements + written), runtime)
+    let slot = elements + written
+    expo.emplaceUndefined(slot)
     written += 1
+    try encode(element, JavaScriptValue.Slot(slot), runtime)
   }
 
   /// Encodes `element` with its type's `encode(_:into:in:)` into the next slot.
   @JavaScriptActor
   mutating func append<Element: JavaScriptEncodable>(_ element: Element, in runtime: borrowing JavaScriptRuntime) throws
   {
-    try Element.encode(element, into: JavaScriptValue.Slot(elements + written), in: runtime)
+    let slot = elements + written
+    expo.emplaceUndefined(slot)
     written += 1
+    try Element.encode(element, into: JavaScriptValue.Slot(slot), in: runtime)
   }
 
   /// Moves the encoded elements into a new array, or sets them as the properties of a new object, and moves
@@ -273,7 +277,7 @@ private struct TupleWriter {
     elements.deallocate()
   }
 
-  /// Releases the elements encoded so far. The slot of the element that threw holds no value.
+  /// Releases the elements encoded so far, including any value written before an error was thrown.
   func discard() {
     expo.destroyValues(elements, written)
     elements.deallocate()
