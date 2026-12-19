@@ -11,12 +11,16 @@ let defaultPresentationOptions: UNNotificationPresentationOptions = [.banner, .l
 
 public protocol SingleNotificationHandlerTaskDelegate: AnyObject {
   func taskDidFinish(_ task: SingleNotificationHandlerTask)
-  func handleNotification(_ notification: UNNotification)
-  func handleNotificationTimeout(_ notification: UNNotification)
+  func handleNotification(_ notification: UNNotification, taskId: String)
+  func handleNotificationTimeout(_ notification: UNNotification, taskId: String)
 }
 
 public class SingleNotificationHandlerTask {
   public let identifier: String
+  /**
+   Unique identifier of the task. Two notifications can have the same `identifier`.
+   */
+  public let taskId = UUID().uuidString
 
   private let notification: UNNotification
   private var completionHandler: ((UNNotificationPresentationOptions) -> Void)?
@@ -36,13 +40,13 @@ public class SingleNotificationHandlerTask {
   }
 
   public func start() {
-    delegate.handleNotification(notification)
+    delegate.handleNotification(notification, taskId: taskId)
     timer = Timer.scheduledTimer(timeInterval: 3, target: self, selector: #selector(timeout), userInfo: nil, repeats: false)
   }
 
   @objc
   public func timeout() {
-    delegate.handleNotificationTimeout(notification)
+    delegate.handleNotificationTimeout(notification, taskId: taskId)
     _ = processNotificationWithOptions(defaultPresentationOptions)
   }
 
