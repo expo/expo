@@ -881,21 +881,40 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     return expo.trySetNativeState(jsiRuntime, self.pointee, nativeState.acquireShared())
   }
 
+  /// Outcome of ``trySetNativeStateIfAlive(_:)``.
+  @frozen
+  public enum NativeStateAttachmentResult: Equatable, Sendable {
+    /// The native state was attached to the object.
+    case attached
+    /// The underlying C++ native state is no longer alive.
+    case notAlive
+    /// The engine refused to attach native state (for example on a frozen object, Proxy, or host object).
+    case notAttachable
+  }
+
   /// Sets the native state of this object only while its underlying C++ native state is alive, that is, while
   /// another object holds it, in this runtime or in another one. Unlike `setNativeState(_:)`, it never creates
   /// a new C++ native state. Use it when the destructor of the C++ native state has side effects, which must not
   /// apply to this object when the previous C++ native state is being destroyed on another thread.
-  /// Returns `false`, and leaves the object unchanged, when the C++ native state isn't alive.
+  /// Returns `false`, and leaves the object unchanged, when the C++ native state isn't alive or when the engine
+  /// refuses attachment (for example on a frozen object, a Proxy, or a host object).
   @discardableResult
   public func setNativeStateIfAlive<T: JavaScriptNativeState>(_ nativeState: T) -> Bool {
+    return trySetNativeStateIfAlive(nativeState) == .attached
+  }
+
+  /// Sets the native state of this object only while its underlying C++ native state is alive,
+  /// distinguishing between an expired native state and an object that cannot hold native state.
+  public func trySetNativeStateIfAlive<T: JavaScriptNativeState>(
+    _ nativeState: T
+  ) -> NativeStateAttachmentResult {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     guard let shared = nativeState.acquireSharedIfAlive() else {
-      return false
+      return .notAlive
     }
-    expo.setNativeState(jsiRuntime, self.pointee, shared)
-    return true
+    return expo.trySetNativeState(jsiRuntime, self.pointee, shared) ? .attached : .notAttachable
   }
 
   /// Unsets the native state of this object. Does nothing when the engine doesn't allow it, for example when

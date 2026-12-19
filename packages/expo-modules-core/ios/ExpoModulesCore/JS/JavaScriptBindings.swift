@@ -18,6 +18,7 @@ internal enum JavaScriptBindings {
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
+      let jsObject = try this.asObject()
       // Pair the native instance with `this` (returning a different object would drop the prototype
       // chain `new` set up). Without a `@JS init`, only the native side can create a shared object.
       guard let instance = try type._constructInstance(this: this, arguments: arguments, in: runtime) else {
@@ -27,9 +28,11 @@ internal enum JavaScriptBindings {
         throw JavaScriptClassNativeState.ConstructorUnavailableException(name)
       }
       if let sharedObject = instance as? SharedObject {
-        appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
+        guard appContext.sharedObjectRegistry.tryAdd(native: sharedObject, javaScript: jsObject, inheritsBaseClass: true) != nil else {
+          throw JavaScriptClassNativeState.NotAttachableException(name)
+        }
       } else {
-        guard try this.asObject().trySetNativeState(JavaScriptClassNativeState(native: instance)) else {
+        guard jsObject.trySetNativeState(JavaScriptClassNativeState(native: instance)) else {
           throw JavaScriptClassNativeState.NotAttachableException(name)
         }
       }
