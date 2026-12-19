@@ -98,6 +98,16 @@ export function _matchesFontFaceOptions(
   return true;
 }
 
+function deleteFontFaceRules(items: RuleItem[]): void {
+  const sheet = getFontFaceStyleSheet();
+  if (!sheet) return;
+  // Descending: `deleteRule` shifts every later index down by one.
+  const descending = [...items].sort((a, b) => b.index - a.index);
+  for (const item of descending) {
+    sheet.deleteRule(item.index);
+  }
+}
+
 function getFontFaceRulesMatchingResource(
   fontFamilyName: string,
   options?: UnloadFontOptions
@@ -137,14 +147,7 @@ const ExpoFontLoader: Required<Omit<ExpoFontLoaderModule, 'loadFontFamilyAsync'>
   },
 
   async unloadAsync(fontFamilyName: string, options?: UnloadFontOptions): Promise<void> {
-    const sheet = getFontFaceStyleSheet();
-    if (!sheet) return;
-    const items = getFontFaceRulesMatchingResource(fontFamilyName, options);
-    // Descending: `deleteRule` shifts every later index down by one.
-    const descending = [...items].sort((a, b) => b.index - a.index);
-    for (const item of descending) {
-      sheet.deleteRule(item.index);
-    }
+    deleteFontFaceRules(getFontFaceRulesMatchingResource(fontFamilyName, options));
   },
 
   getServerResources(): string[] {
@@ -250,10 +253,22 @@ const ExpoFontLoader: Required<Omit<ExpoFontLoaderModule, 'loadFontFamilyAsync'>
     ) {
       shorthand += `${resource.weight} `;
     }
-    return withLoadTimeout(
+    const loading = withLoadTimeout(
       document.fonts.load(`${shorthand}1em ${JSON.stringify(fontFamilyName)}`),
       fontFamilyName
     );
+    if (alreadyLoaded) {
+      return loading;
+    }
+    // `isLoaded` reads the style sheet, so a rule whose file did not load would skip the next load.
+    return loading.catch((error) => {
+      deleteFontFaceRules(
+        getFontFaceRulesMatchingResource(fontFamilyName, resource).filter(({ rule }) =>
+          _fontFaceRuleSrcMatches(rule, resource.uri)
+        )
+      );
+      throw error;
+    });
   },
 };
 
