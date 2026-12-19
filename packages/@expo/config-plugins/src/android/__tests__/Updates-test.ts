@@ -6,7 +6,7 @@ import rnFixture from '../../plugins/__tests__/fixtures/react-native-project';
 import { format } from '../../utils/XML';
 import * as XML from '../../utils/XML';
 import type { AndroidManifest } from '../Manifest';
-import { getMainApplication } from '../Manifest';
+import { addMetaDataItemToMainApplication, getMainApplication } from '../Manifest';
 import { ensureDefaultResourceXML, readResourcesXMLAsync } from '../Resources';
 import * as Updates from '../Updates';
 
@@ -147,6 +147,53 @@ describe('Android Updates config', () => {
     );
     expect(runtimeVersion).toHaveLength(1);
     expect(runtimeVersion![0]!.$['android:value']).toMatch('@string/expo_runtime_version');
+  });
+
+  describe('useReactNativeHttpClient', () => {
+    const useReactNativeHttpClientKey = 'expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT';
+
+    async function getUseReactNativeHttpClientEntriesAsync(
+      updates: ExpoConfig['updates'],
+      androidManifest?: AndroidManifest
+    ) {
+      const config: ExpoConfig = {
+        name: 'foo',
+        slug: 'my-app',
+        runtimeVersion: '1.0.0',
+        updates,
+      };
+      const androidManifestJson = await Updates.setUpdatesConfigAsync(
+        '/app',
+        config,
+        androidManifest ?? (await getFixtureManifestAsync()),
+        '0.11.0'
+      );
+      return (getMainApplication(androidManifestJson)!['meta-data'] ?? []).filter(
+        (e) => e.$['android:name'] === useReactNativeHttpClientKey
+      );
+    }
+
+    it('writes false when useReactNativeHttpClient is false', async () => {
+      const entries = await getUseReactNativeHttpClientEntriesAsync({
+        useReactNativeHttpClient: false,
+      });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]!.$['android:value']).toBe('false');
+    });
+
+    it('removes a stale entry when useReactNativeHttpClient is true', async () => {
+      const seeded = await getFixtureManifestAsync();
+      addMetaDataItemToMainApplication(
+        getMainApplication(seeded)!,
+        useReactNativeHttpClientKey,
+        'false'
+      );
+      const entries = await getUseReactNativeHttpClientEntriesAsync(
+        { useReactNativeHttpClient: true },
+        seeded
+      );
+      expect(entries).toHaveLength(0);
+    });
   });
 
   describe('Runtime version tests', () => {
