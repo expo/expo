@@ -443,7 +443,7 @@ globalThis.expo.packages ??= {};
 // These packages read their views of the Expo Modules API 2.0 from their package object, which only iOS has.
 // Like native, the mock creates the component of a view with `expo.__createNativeViewComponent`,
 // and names it like `ExpoNativeView.packageComponentName`.
-for (const packageName of ['@expo/ui', 'expo-live-photo']) {
+for (const packageName of ['@expo/ui', 'expo-clipboard', 'expo-live-photo']) {
   const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
 
   globalThis.expo.packages[packageName] = new Proxy(

@@ -3,7 +3,7 @@ import ExpoModulesCore
 import UniformTypeIdentifiers
 
 @ViewProps
-struct ClipboardPasteButtonProps {
+public struct ClipboardPasteButtonProps {
   var backgroundColor: UIColor?
   var foregroundColor: UIColor?
   var cornerStyle: CornerStyle = .capsule
@@ -26,11 +26,11 @@ private class FittingPasteControl: UIPasteControl {
 
 // The control measures itself after it appears, and Yoga sizes the view with the size of the control.
 @ExpoView<ClipboardPasteButtonProps>
-final class ClipboardPasteButton: ExpoNativeView, SelfSizingNativeView {
+public final class ClipboardPasteButton: ExpoNativeView, SelfSizingNativeView {
   private var childView: UIView?
   private var reportedFittingSize: CGSize?
 
-  override var intrinsicContentSize: CGSize {
+  public override var intrinsicContentSize: CGSize {
     // When new props make a new control that has no size yet, the view keeps the last size until the control measures
     // itself, so the view doesn't collapse.
     if let size = childView?.intrinsicContentSize, size.width > 0, size.height > 0 {
@@ -39,12 +39,12 @@ final class ClipboardPasteButton: ExpoNativeView, SelfSizingNativeView {
     return reportedFittingSize ?? CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
   }
 
-  override func layoutSubviews() {
+  public override func layoutSubviews() {
     super.layoutSubviews()
     reportFittingSize()
   }
 
-  func didUpdateProps(_ diff: ClipboardPasteButtonProps.Diff) {
+  public func didUpdateProps(_ diff: ClipboardPasteButtonProps.Diff) {
     if diff.changed([.backgroundColor, .foregroundColor, .cornerStyle, .displayMode, .acceptedContentTypes]) {
       update()
     }
@@ -99,7 +99,7 @@ final class ClipboardPasteButton: ExpoNativeView, SelfSizingNativeView {
     ])
   }
 
-  override func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
+  public override func canPaste(_ itemProviders: [NSItemProvider]) -> Bool {
     let acceptsHtml = props.acceptedContentTypes.contains(.html)
     let hasConformantItem = itemProviders.contains { provider in
       provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) ||
@@ -112,7 +112,7 @@ final class ClipboardPasteButton: ExpoNativeView, SelfSizingNativeView {
     return hasConformantItem || itemProviders.isEmpty
   }
 
-  override func paste(itemProviders: [NSItemProvider]) {
+  public override func paste(itemProviders: [NSItemProvider]) {
     // The providers load the items on other threads, so they get the props that they need now.
     let acceptsHtml = props.acceptedContentTypes.contains(.html)
     let imageOptions = props.imageOptions
@@ -207,7 +207,7 @@ private func imagePasteEvent(item: NSItemProviderReading?, imageOptions: GetImag
 
   return ImagePasteEvent(
     type: "image",
-    data: "data:\(imageOptions.imageFormat.getMimeType());base64,\(data.base64EncodedString())",
+    data: "data:\(imageOptions.format.getMimeType());base64,\(data.base64EncodedString())",
     size: ClipboardSize(width: image.size.width, height: image.size.height)
   )
 }
@@ -224,7 +224,7 @@ private func htmlPasteEvent(data: String?) -> TextPasteEvent? {
 }
 
 private func imageToData(_ image: UIImage, imageOptions: GetImageOptions) -> Data? {
-  switch imageOptions.imageFormat {
+  switch imageOptions.format {
   case .jpeg: return image.jpegData(compressionQuality: imageOptions.jpegQuality)
   case .png: return image.pngData()
   }
