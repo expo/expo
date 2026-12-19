@@ -36,14 +36,6 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
   }
 
   @JavaScriptActor
-  internal func createNativeModuleObject() throws -> JavaScriptObject {
-    return try getCoreObject()
-      .getPropertyAsFunction("NativeModule")
-      .callAsConstructor()
-      .asObject()
-  }
-
-  @JavaScriptActor
   internal func createSharedObjectClass(_ name: String, _ constructor: @escaping HostFunctionClosure) throws -> JavaScriptFunction {
     let sharedObjectBaseClass = try getSharedObjectClass()
     return try createClass(name: name, inheriting: sharedObjectBaseClass, constructor)
@@ -53,6 +45,22 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
   internal func createSharedRefClass(_ name: String, _ constructor: @escaping HostFunctionClosure) throws -> JavaScriptFunction {
     let sharedRefBaseClass = try getSharedRefClass()
     return try createClass(name: name, inheriting: sharedRefBaseClass, constructor)
+  }
+}
+
+extension JavaScriptRuntime {
+  /// Creates a module object, an instance of the `expo.NativeModule` class. The constructor of that class does nothing,
+  /// so it isn't called: the object only gets the class prototype, which is read once for each runtime.
+  @JavaScriptActor
+  internal func createNativeModuleObject() throws -> JavaScriptObject {
+    return try coreRuntimeCache.withNativeModulePrototype {
+      return try global()
+        .getPropertyAsObject(globalCoreObjectPropertyName)
+        .getPropertyAsObject("NativeModule")
+        .getPropertyAsObject("prototype")
+    } _: { prototype in
+      return createObject(prototype: prototype)
+    }
   }
 }
 
