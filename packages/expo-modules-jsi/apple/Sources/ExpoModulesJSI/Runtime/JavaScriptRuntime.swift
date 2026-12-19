@@ -408,8 +408,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         for index in 0..<count {
           // The element is encoded straight into the chunk, so a number or a string never becomes a
           // `JavaScriptValue`, whose moves and destroys call into the engine.
-          try element(index, JavaScriptValue.Slot(start + pending))
+          let slot = start + pending
+          expo.emplaceUndefined(slot)
           pending += 1
+          try element(index, JavaScriptValue.Slot(slot))
           if pending == chunk.count {
             expo.pushValues(pointee, array, pushed, start, pending)
             pushed += pending
@@ -417,8 +419,6 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
           }
         }
       } catch {
-        // The values in the buffer were never pushed to the array. The slot of the element that threw
-        // holds no value.
         expo.destroyValues(start, pending)
         throw error
       }
