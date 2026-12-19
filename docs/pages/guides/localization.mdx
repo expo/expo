@@ -5,6 +5,7 @@ description: Learn about getting started and configuring localization in an Expo
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { SnackInline, Terminal } from '~/ui/components/Snippet';
+import { Tab, Tabs } from '~/ui/components/Tabs';
 
 If you want your app to be easy to use for users who speak different languages or come from different cultures, you should localize it. Localizing an app makes it adapt to the locale of the user's device. The app will show translations and currencies that the user knows and understands. Numbers, lists, and more will be formatted in a way that the user is used to.
 
@@ -410,10 +411,54 @@ const isRTL = I18nManager.isRTL;
 
 ## Locale settings and units
 
-Expo provides the `expo-localization` library to allow you to read the user's locale and other preferences. You can use synchronous `getLocales()` and `getCalendars()` methods to get the current locale settings of the user device:
+Expo provides the `expo-localization` library to allow you to read the user's locale and other preferences.
+
+<Tabs>
+
+<Tab label="SDK 59 and later">
+
+Use the synchronous `getLocales()` method to get the user's locales, and the other synchronous methods to get the other settings of the user device:
 
 - `getLocales()` returns a list of locales based on the order in which the user prefers them. There will always be at least one locale in the list.
+- `getRegion()` returns the region code of the device.
+- `getCurrencies()` returns a list of the user's currencies. The currency of the device region comes first.
 
+```ts
+import {
+  getCalendar,
+  getCurrencies,
+  getFirstWeekday,
+  getLocales,
+  getMeasurementSystem,
+  getNumberFormat,
+  getRegion,
+  getTemperatureUnit,
+  getTimeZone,
+  getUses24hourClock,
+} from 'expo-localization';
+
+const { languageTag, languageCode, scriptCode, regionCode, textDirection } = getLocales()[0];
+
+const currencies = getCurrencies();
+const calendar = getCalendar();
+const firstWeekday = getFirstWeekday();
+const measurementSystem = getMeasurementSystem();
+const { decimalSeparator, groupingSeparator } = getNumberFormat();
+const region = getRegion();
+const temperatureUnit = getTemperatureUnit();
+const timeZone = getTimeZone();
+const uses24hourClock = getUses24hourClock();
+```
+
+Each method has a hook with the same value, such as `useLocales()` and `useTimeZone()`. The hook rerenders when the user changes the setting while the app is running.
+
+</Tab>
+
+<Tab label="SDK 58 and earlier">
+
+You can use synchronous `getLocales()` and `getCalendars()` methods to get the current locale settings of the user device:
+
+- `getLocales()` returns a list of locales based on the order in which the user prefers them. There will always be at least one locale in the list.
 - `getCalendars()` returns a list of calendars based on the order in which the user prefers them. There will always be at least one calendar on the list.
 
 ```ts
@@ -434,10 +479,14 @@ const {
 const { calendar, timeZone, uses24hourClock, firstWeekday } = getCalendars()[0];
 ```
 
+</Tab>
+
+</Tabs>
+
 <Collapsible summary="Limitations">
 There are a few limitations to keep in mind when relying on auto-detected locale preferences from `expo-localization`.
 
-- There is yet to be a way to read temperature units from user preferences. On Android, you can use a lookup table based on locale. However, on iOS, the user can change it in device preferences.
+- In SDK 58 and earlier, there is no way to read temperature units from user preferences. On Android, you can use a lookup table based on locale. However, on iOS, the user can change it in device preferences. In SDK 59 and later, use `getTemperatureUnit()`.
 - Some properties can be null when they are unavailable on the current platform.
 
 </Collapsible>
