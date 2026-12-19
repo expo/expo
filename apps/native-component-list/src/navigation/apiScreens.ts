@@ -1,4 +1,5 @@
 import { isRunningInExpoGo } from 'expo';
+import { Platform } from 'react-native';
 
 import { apiScreensToListElements } from '../screens/ComponentListScreen';
 import { type ScreenConfig } from '../types/ScreenConfig';
@@ -39,18 +40,14 @@ const MediaLibraryScreens: ScreenConfig[] = optionalScreens(
 const ModulesCoreScreens: ScreenConfig[] = optionalScreens(
   () => require('../screens/ModulesCore/ModulesCoreScreen').ModulesCoreScreens
 );
+const ScreenCaptureScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/ScreenCaptureScreens').ScreenCaptureScreens
+);
 const WorkletsScreens: ScreenConfig[] = optionalScreens(
   () => require('../screens/Worklets/WorkletsScreen').WorkletsScreens
 );
 
 export const ScreensList: ScreenConfig[] = [
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/CameraPermissions/CameraPermissionsScreen'));
-    },
-    name: 'CameraPermissions',
-    options: { title: 'Camera Permissions' },
-  },
   {
     getComponent() {
       return optionalRequire(() => require('../screens/ModulesCore/ModulesCoreScreen'));
@@ -141,6 +138,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/AppleAuthenticationScreen'));
     },
     name: 'AppleAuthentication',
+    hidden: Platform.OS === 'android',
     options: { title: 'Apple Authentication' },
   },
   ...(isRunningInExpoGo()
@@ -159,6 +157,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/AppIntents/AppIntentsScreen'));
     },
     name: 'AppIntents',
+    hidden: Platform.OS === 'android',
     route: 'app-intents',
     options: { title: 'App Intents' },
   },
@@ -376,20 +375,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/MediaLibraryLegacy/MediaLibraryScreen'));
     },
     name: 'MediaLibrary@legacy',
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/MediaLibraryLegacy/MediaAlbumsScreen'));
-    },
-    name: 'MediaAlbums',
-    options: { title: 'MediaLibrary Albums' },
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/MediaLibraryLegacy/MediaDetailsScreen'));
-    },
-    name: 'MediaDetails',
-    options: { title: 'MediaLibrary Asset' },
+    options: { title: 'Media Library' },
   },
   {
     getComponent() {
@@ -445,6 +431,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/Location/GeofencingScreen'));
     },
     name: 'Geofencing',
+    hidden: Platform.OS === 'android',
     options: { title: 'Geofencing Map' },
   },
   {
@@ -464,6 +451,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/RemindersScreen'));
     },
     name: 'Reminders',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
@@ -485,15 +473,10 @@ export const ScreensList: ScreenConfig[] = [
   },
   {
     getComponent() {
-      return optionalRequire(() => require('../screens/ScreenCaptureScreen'));
+      return optionalRequire(() => require('../screens/ScreenCaptureScreens'));
     },
     name: 'ScreenCapture',
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/ScreenCaptureAdvancedScreen'));
-    },
-    name: 'ScreenCaptureAdvanced',
+    route: 'screen-capture',
   },
   {
     getComponent() {
@@ -592,7 +575,33 @@ export const Screens: ScreenConfig[] = [
   ...CalendarsLegacyScreens,
   ...CalendarScreens,
   ...CryptoScreens,
+  ...ScreenCaptureScreens,
   ...WorkletsScreens,
+  // Keep the original API deep link now that permissions are in the Camera component menu.
+  {
+    getComponent() {
+      return optionalRequire(() => require('../screens/CameraPermissions/CameraPermissionsScreen'));
+    },
+    name: 'CameraPermissions',
+    options: { title: 'Camera Permissions' },
+  },
+  // The legacy library opens albums from the gallery and details from a selected asset.
+  {
+    getComponent() {
+      return optionalRequire(() => require('../screens/MediaLibraryLegacy/MediaAlbumsScreen'));
+    },
+    name: 'MediaAlbums',
+    options: { title: 'MediaLibrary Albums' },
+  },
+  {
+    getComponent() {
+      return optionalRequire(() => require('../screens/MediaLibraryLegacy/MediaDetailsScreen'));
+    },
+    name: 'MediaDetails',
+    options: { title: 'MediaLibrary Asset' },
+  },
 ];
 
-export const screenApiItems = apiScreensToListElements(ScreensList);
+export const screenApiItems = apiScreensToListElements(
+  ScreensList.filter((screen) => !screen.hidden)
+);
