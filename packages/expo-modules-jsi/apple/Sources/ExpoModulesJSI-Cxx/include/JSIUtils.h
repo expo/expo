@@ -405,6 +405,49 @@ inline bool callFunctionInto(jsi::IRuntime &runtime, const jsi::Function &functi
   });
 }
 
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::PropNameID &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::String &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyNamesInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = jsi::Value(runtime, object.getPropertyNames(runtime));
+  });
+}
+
+inline bool getValueAtIndexInto(
+  jsi::IRuntime &runtime,
+  const jsi::Array &array,
+  size_t index,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = array.getValueAtIndex(runtime, index);
+  });
+}
+
 inline jsi::Value callFunctionWithThis(jsi::IRuntime &runtime, const jsi::Function &function, const jsi::Object &jsThis, const jsi::Value *_Nullable args, size_t count) {
   return expo::CppError::tryCatch(runtime, [&] {
     return function.callWithThis(runtime, jsThis, args, count);

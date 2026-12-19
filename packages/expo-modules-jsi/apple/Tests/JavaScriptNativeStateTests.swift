@@ -170,6 +170,26 @@ struct JavaScriptNativeStateTests {
     #expect(object2.hasNativeState() == false)
   }
 
+  @Test
+  func `setNativeStateIfAlive returns false for a frozen object`() throws {
+    let object = runtime.createObject()
+    let nativeState = CustomNativeState()
+    object.setNativeState(nativeState)
+    let frozen = try runtime.eval("Object.freeze({})").getObject()
+    #expect(frozen.setNativeStateIfAlive(nativeState) == false)
+    #expect(frozen.hasNativeState() == false)
+  }
+
+  @Test
+  func `setNativeStateIfAlive returns false for a Proxy`() throws {
+    let object = runtime.createObject()
+    let nativeState = CustomNativeState()
+    object.setNativeState(nativeState)
+    let proxy = try runtime.eval("new Proxy({}, {})").getObject()
+    #expect(proxy.setNativeStateIfAlive(nativeState) == false)
+    #expect(proxy.hasNativeState() == false)
+  }
+
   // MARK: - Deallocator
 
   @Test

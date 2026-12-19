@@ -163,13 +163,17 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Calls `body` with the property of the object with the given name, or `undefined` if there is no
   /// such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) rethrows
+  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) throws
     -> R
   {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    let property = pointee.getProperty(jsiRuntime, name.toJSIPropNameID(in: jsiRuntime))
+    var property = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getPropertyInto(jsiRuntime, pointee, name.toJSIPropNameID(in: jsiRuntime), &property),
+      in: runtimeHandle
+    )
     return try withBorrowed(property, in: jsiRuntime, body)
   }
 
@@ -179,11 +183,15 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   public func withBorrowedProperty<R>(
     _ propName: JavaScriptPropNameID,
     _ body: (borrowing JavaScriptBorrowedValue) throws -> R
-  ) rethrows -> R {
+  ) throws -> R {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    let property = pointee.getProperty(jsiRuntime, propName.pointee)
+    var property = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getPropertyInto(jsiRuntime, pointee, propName.pointee, &property),
+      in: runtimeHandle
+    )
     return try withBorrowed(property, in: jsiRuntime, body)
   }
 
@@ -894,8 +902,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     guard let shared = nativeState.acquireSharedIfAlive() else {
       return false
     }
-    expo.setNativeState(jsiRuntime, self.pointee, shared)
-    return true
+    return expo.trySetNativeState(jsiRuntime, self.pointee, shared)
   }
 
   /// Unsets the native state of this object. Does nothing when the engine doesn't allow it, for example when

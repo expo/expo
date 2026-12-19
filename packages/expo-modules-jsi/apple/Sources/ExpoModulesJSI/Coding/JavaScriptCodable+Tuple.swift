@@ -141,8 +141,21 @@ private struct TupleReader {
       }
       let object = value.getObject(in: runtime)
       elements = .allocate(capacity: count)
-      for (index, label) in labels.enumerated() {
-        (elements + index).initialize(to: object.pointee.getProperty(jsiRuntime, label.toJSIPropNameID(in: jsiRuntime)))
+      var initialized = 0
+      do {
+        for (index, label) in labels.enumerated() {
+          let slot = elements + index
+          expo.emplaceUndefined(slot)
+          initialized = index + 1
+          try throwCppErrorUnlessSucceeded(
+            expo.getPropertyInto(jsiRuntime, object.pointee, label.toJSIPropNameID(in: jsiRuntime), slot),
+            in: runtime.handle
+          )
+        }
+      } catch {
+        expo.destroyValues(elements, initialized)
+        elements.deallocate()
+        throw error
       }
     } else {
       guard value.isArray() else {
@@ -157,8 +170,21 @@ private struct TupleReader {
         )
       }
       elements = .allocate(capacity: count)
-      for index in 0..<count {
-        (elements + index).initialize(to: array.pointee.getValueAtIndex(jsiRuntime, index))
+      var initialized = 0
+      do {
+        for index in 0..<count {
+          let slot = elements + index
+          expo.emplaceUndefined(slot)
+          initialized = index + 1
+          try throwCppErrorUnlessSucceeded(
+            expo.getValueAtIndexInto(jsiRuntime, array.pointee, index, slot),
+            in: runtime.handle
+          )
+        }
+      } catch {
+        expo.destroyValues(elements, initialized)
+        elements.deallocate()
+        throw error
       }
     }
     self.count = count
