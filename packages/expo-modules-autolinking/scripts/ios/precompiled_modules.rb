@@ -833,9 +833,11 @@ module Expo
         # Clear platform-specific source attributes
         clear_platform_source_attributes(spec_json)
 
-        # Remove subspecs and testspecs (source file groupings / test files not in tarball)
+        # Remove subspecs and testspecs (source file groupings / test files not in tarball),
+        # and the default subspecs, which name subspecs that no longer exist
         spec_json.delete('subspecs')
         spec_json.delete('testspecs')
+        spec_json.delete('default_subspecs')
 
         strip_bundled_deps_from_json(spec_json, pod_info, spec.name)
 
