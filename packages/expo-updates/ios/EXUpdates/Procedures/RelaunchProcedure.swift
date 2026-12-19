@@ -67,6 +67,21 @@ final class RelaunchProcedure: StateMachineProcedure {
 
   func run(procedureContext: ProcedureContext) {
     procedureContext.processStateEvent(.restart)
+    // Startup adds the embedded update before it launches. Do the same here, or a relaunch fails
+    // when no stored update matches the current manifest filters.
+    EmbeddedAppLoader.loadEmbeddedUpdateIfNeeded(
+      config: config,
+      logger: logger,
+      database: database,
+      directory: updatesDirectory,
+      selectionPolicy: selectionPolicy,
+      completionQueue: controllerQueue
+    ) {
+      self.launchFromDatabase(procedureContext: procedureContext)
+    }
+  }
+
+  private func launchFromDatabase(procedureContext: ProcedureContext) {
     launcherWithDatabase.launchUpdate(withSelectionPolicy: selectionPolicy) { error, success in
       DispatchQueue.main.async {
         if success {
