@@ -192,6 +192,24 @@ private final class MacroChainLeaf: MacroChainMiddle {
   }
 }
 
+/// A class with the `.availableInWorklets` option whose subclass doesn't have it. No module registers it.
+@SharedObject(.availableInWorklets)
+private class MacroWorkletRoot: SharedObject {
+  @JS
+  func rootMethod() -> Int {
+    return 1
+  }
+}
+
+/// A class with the macro, without the `.availableInWorklets` option, whose superclass has the option.
+@SharedObject
+private final class MacroWorkletLeaf: MacroWorkletRoot {
+  @JS
+  func leafMethod() -> Int {
+    return 2
+  }
+}
+
 @ExpoModule(
   classes: [
     MacroCounter.self, MacroNamedCounter.self, MacroUnconstructableCounter.self, MacroSymbolList.self,
@@ -647,6 +665,18 @@ private struct MacroSharedObjectTests {
     #expect(try runtime.eval("named.ping()").asString() == "pong")
     #expect(try attachedRuntime.eval("typeof named.ping").asString() == "undefined")
     #expect(try attachedRuntime.eval("Object.getPrototypeOf(named) === expo.SharedObject.prototype").asBool())
+  }
+
+  @Test
+  func `binds the members of a subclass without the availableInWorklets option only in the main runtime`() throws {
+    let leaf = MacroWorkletLeaf()
+    try runtime.global().setProperty("leaf", value: try MacroWorkletLeaf.encode(leaf, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("leaf = expo.SharedObject.__resolveInWorklet(\(leaf.sharedObjectId))")
+
+    #expect(try runtime.eval("leaf.rootMethod() + leaf.leafMethod()").asInt() == 3)
+    #expect(try attachedRuntime.eval("leaf.rootMethod()").asInt() == 1)
+    #expect(try attachedRuntime.eval("typeof leaf.leafMethod").asString() == "undefined")
   }
 
   @Test
