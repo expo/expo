@@ -3,10 +3,11 @@
 import EXUpdatesInterface
 import ExpoObserveInterface
 
-/// Reports the errors that expo-updates logs, and its warnings when `reportWarnings` is set. It listens to
-/// `UpdatesLogEntryListenerRegistry`, which gets each entry at the warning level or higher as expo-updates logs it,
-/// so expo-updates needs no code for Observe.
-internal final class ExpoUpdatesIntegration: ObserveIntegration {
+/// The EAS Observe integration of expo-updates. It reports the errors that expo-updates logs, and its warnings when
+/// `reportWarnings` is set. It listens to `UpdatesLogEntryListenerRegistry`, which gets each entry at the warning level
+/// or higher as expo-updates logs it. `ExpoUpdatesAppDelegateSubscriber` registers it, and expo-observe runs it when
+/// `Observe.configure` enables `integrations['expo-updates']`.
+internal final class ExpoUpdatesObserveIntegration: ObserveIntegration {
   let name = "expo-updates"
 
   func setup(config: [String: Any], observe: any ObserveClient) throws -> (() -> Void)? {

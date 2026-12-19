@@ -140,10 +140,9 @@ internal class IntegrationHost(private val recorder: IntegrationRecorder) : Obse
   companion object {
     private const val TAG = "ExpoObserve"
 
-    /** The host of the process. It runs the expo-updates integration and the integrations of other libraries. */
+    /** The host of the process. It runs the integrations that libraries register with `ObserveIntegrationRegistry`. */
     val shared: IntegrationHost by lazy {
       IntegrationHost(AppMetricsIntegrationRecorder).also { host ->
-        host.register(ExpoUpdatesIntegration())
         ObserveIntegrationRegistry.shared.setHost(host)
       }
     }

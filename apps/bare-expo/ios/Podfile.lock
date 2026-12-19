@@ -790,6 +790,7 @@ PODS:
     - EASClient
     - EXManifests
     - ExpoModulesCore
+    - ExpoObserveInterface
     - ExpoStructuredHeaders
     - EXUpdatesInterface
     - hermes-engine
@@ -821,6 +822,7 @@ PODS:
     - EXManifests
     - ExpoModulesCore
     - ExpoModulesTestCore
+    - ExpoObserveInterface
     - ExpoStructuredHeaders
     - EXUpdatesInterface
     - hermes-engine
@@ -4537,7 +4539,7 @@ SPEC CHECKSUMS:
   ExpoVideo: 849a0c686600034cf55f64231499315a807d91e5
   ExpoVideoDashSupportModule: a8197584e7b7e533a67e75d3349c5fa827358ad6
   ExpoWebBrowser: 8dbfc6e2fe1f948198eebc1f0474423ae446c8c1
-  EXUpdates: 3c99bc747ed28e6c3696397bf578fd0971ec5b36
+  EXUpdates: 9aa09a4d0ebed5e8568ac8806b2a0c3e8b0d8b1e
   EXUpdatesInterface: 333259a4ee7bb0cc11bbbb9c9a74b8d9ad76a228
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4
   FBLazyVector: e64a34cec007e2e5867ee26ec5297ed91d060dda
