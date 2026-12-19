@@ -44,7 +44,7 @@ data class UpdatesConfiguration(
   val codeSigningCertificate: String?,
   val codeSigningMetadata: Map<String, String>?,
   val codeSigningIncludeManifestResponseCertificateChain: Boolean,
-  private val codeSigningAllowUnsignedManifests: Boolean,
+  internal val codeSigningAllowUnsignedManifests: Boolean,
   val enableExpoUpdatesProtocolV0CompatibilityMode: Boolean, // used only in Expo Go to prevent loading rollbacks and other directives, which don't make much sense in the context of Expo Go
   val enableBsdiffPatchSupport: Boolean,
   val disableAntiBrickingMeasures: Boolean,
