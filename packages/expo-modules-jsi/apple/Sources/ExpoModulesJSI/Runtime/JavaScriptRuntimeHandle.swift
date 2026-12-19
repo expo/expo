@@ -1,6 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
 internal import jsi
+import os
 
 /// A strong handle to a ``JavaScriptRuntime`` that values hold instead of a `weak` reference to the
 /// runtime itself.
@@ -33,6 +34,13 @@ public final class JavaScriptRuntimeHandle: @unchecked Sendable {
   /// `IRuntime` is an immortal reference, so reading it and checking it for `nil` costs no reference
   /// counting.
   nonisolated(unsafe) private var jsiRuntime: facebook.jsi.IRuntime?
+
+  private struct TrackedErrorsState: @unchecked Sendable {
+    var isTornDown = false
+    var entries: [ObjectIdentifier: Unmanaged<JavaScriptError>] = [:]
+  }
+
+  private let trackedErrors = OSAllocatedUnfairLock(initialState: TrackedErrorsState())
 
   internal init(_ pointee: facebook.jsi.IRuntime) {
     self.jsiRuntime = pointee
@@ -74,5 +82,46 @@ public final class JavaScriptRuntimeHandle: @unchecked Sendable {
   @inline(__always)
   internal var pointee: facebook.jsi.IRuntime? {
     return jsiRuntime
+  }
+
+  internal func registerError(_ error: JavaScriptError) -> Bool {
+    let id = ObjectIdentifier(error)
+    return trackedErrors.withLock { state in
+      guard !state.isTornDown else {
+        return false
+      }
+      state.entries[id] = Unmanaged.passUnretained(error)
+      return true
+    }
+  }
+
+  internal func unregisterError(_ error: JavaScriptError, destroy: () -> Void) {
+    let id = ObjectIdentifier(error)
+    trackedErrors.withLockUnchecked { state in
+      state.entries.removeValue(forKey: id)
+      if !state.isTornDown {
+        destroy()
+      }
+    }
+  }
+
+  internal func withErrorLock<R>(_ body: () -> R) -> R {
+    return trackedErrors.withLockUnchecked { _ in
+      return body()
+    }
+  }
+
+  /// Releases all live `JavaScriptError` JSI handles before the underlying engine runtime is destroyed.
+  internal func releaseTrackedErrors() {
+    trackedErrors.withLock { state in
+      guard !state.isTornDown else {
+        return
+      }
+      state.isTornDown = true
+      for entry in state.entries.values {
+        entry.takeUnretainedValue().releaseOnTeardownLocked()
+      }
+      state.entries.removeAll()
+    }
   }
 }

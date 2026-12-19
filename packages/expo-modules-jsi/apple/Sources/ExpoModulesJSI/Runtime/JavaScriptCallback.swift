@@ -540,7 +540,6 @@ public final class JavaScriptCallback: Sendable {
 
   @JavaScriptActor
   private func report(_ error: any Error, in runtime: JavaScriptRuntime) {
-    // A JavaScript exception arrives as a `CppError` with only its message.
     let jsError =
       if let cppError = error as? expo.CppError {
         JavaScriptError(runtime, message: cppError.message)

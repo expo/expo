@@ -163,7 +163,8 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     // callbacks are actually installed (see `deferredPromiseForAwait()`).
     var then = facebook.jsi.Value.undefined()
     try throwCppErrorUnlessSucceeded(
-      expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then)
+      expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then),
+      in: runtime.handle
     )
     guard !then.isUndefined() else {
       throw JavaScriptObject.PropertyNotFunctionError(name: "then")
@@ -184,7 +185,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     let succeeded = value.pointee.withBorrowedObject {
       expo.getFunctionProperty(jsiRuntime, $0, commonValues.thenPropName.pointee, &then)
     }
-    try throwCppErrorUnlessSucceeded(succeeded)
+    try throwCppErrorUnlessSucceeded(succeeded, in: runtime.handle)
     guard !then.isUndefined() else {
       return nil
     }
@@ -557,7 +558,8 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       var then = expo.takeJSIValue(&longLivedState.thenFunction)
       if then.isUndefined() {
         try throwCppErrorUnlessSucceeded(
-          expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then)
+          expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then),
+          in: runtime.handle
         )
         guard !then.isUndefined() else {
           throw JavaScriptObject.PropertyNotFunctionError(name: "then")
@@ -940,7 +942,8 @@ private func invokePromiseResolver(
     // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
     // the settlement to `deferredPromise`.
     try throwCppErrorUnlessSucceeded(
-      expo.callValueAsFunctionIgnoringResult(runtime.pointee, resolver, argument)
+      expo.callValueAsFunctionIgnoringResult(runtime.pointee, resolver, argument),
+      in: runtime.handle
     )
   } catch {
     // The resolver call failed; reject with the error instead.
@@ -972,7 +975,7 @@ private func invokePromiseRejecter(
 @JavaScriptActor
 private func makeRejectionErrorValue(from error: any Error, in runtime: JavaScriptRuntime) -> facebook.jsi.Value {
   let jsiRuntime = runtime.pointee
-  if let jsError = error as? JavaScriptError {
+  if let jsError = error as? JavaScriptError, jsError.belongs(to: runtime) {
     return jsError.toJSIValue(in: jsiRuntime)
   }
   if let cppError = error as? expo.CppError {
@@ -1031,7 +1034,8 @@ extension JavaScriptRuntime {
           promiseOut,
           resolveOut,
           rejectOut
-        )
+        ),
+        in: self.handle
       )
     }
   }
