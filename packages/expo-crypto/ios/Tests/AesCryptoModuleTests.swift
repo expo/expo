@@ -41,6 +41,9 @@ struct AesCryptoModuleTests {
           return parseInt(pair, 16);
         }));
       }
+      function importHex(string) {
+        return AES.EncryptionKey.import(string, 'hex');
+      }
       function join(values) {
         return values.join(' ');
       }
@@ -153,7 +156,7 @@ struct AesCryptoModuleTests {
     let result = try await runtime.evalAsync(
       """
       Promise.all([
-        AES.EncryptionKey.import('\(Reference.keyHex)', 'hex'),
+        importHex('\(Reference.keyHex)'),
         AES.EncryptionKey.import('\(Reference.keyBase64)', 'base64'),
       ]).then(function (keys) {
         return Promise.all(keys.map(function (encryptionKey) {
@@ -200,6 +203,74 @@ struct AesCryptoModuleTests {
   func `import rejects a string key that isn't valid base64`() async throws {
     let result = try await runtime.evalAsync("rejectionCode(AES.EncryptionKey.import('not base64', 'base64'))").ref()
     #expect(try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_FORMAT")
+  }
+  @Test
+  func `import rejects a hex key without valid pairs`() async throws {
+    let result = try await runtime.evalAsync("rejectionCode(importHex('zz'))").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_FORMAT")
+  }
+
+  @Test
+  func `import rejects an empty hex key`() async throws {
+    let result = try await runtime.evalAsync(
+      "Promise.all([rejectionCode(importHex('')), rejectionCode(importHex('0x'))]).then(join)"
+    ).ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_SIZE ERR_INVALID_KEY_SIZE")
+  }
+
+  @Test
+  func `import rejects a hex key with one invalid pair among valid pairs`() async throws {
+    // Without the invalid pair, the valid pairs make a 16-byte key, so dropping the invalid pair
+    // would import a key that the caller never gave.
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([
+        rejectionCode(importHex('\(Reference.aes128KeyHex)zz')),
+        rejectionCode(importHex('\(Reference.aes128KeyHex)ＦＦ')),
+      ]).then(join)
+      """
+    ).ref()
+    #expect(
+      try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_FORMAT ERR_INVALID_KEY_FORMAT"
+    )
+  }
+
+  @Test
+  func `import rejects a hex key with a signed pair`() async throws {
+    // `UInt8("+f", radix: 16)` and `UInt8("-0", radix: 16)` parse, so a sign must be rejected
+    // before the pairs are parsed.
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([
+        rejectionCode(importHex('+f\(Reference.fifteenPairsHex)')),
+        rejectionCode(importHex('-0\(Reference.fifteenPairsHex)')),
+      ]).then(join)
+      """
+    ).ref()
+    #expect(
+      try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_FORMAT ERR_INVALID_KEY_FORMAT"
+    )
+  }
+
+  @Test
+  func `import rejects a hex key of odd length`() async throws {
+    let result = try await runtime.evalAsync("rejectionCode(importHex('\(Reference.aes128KeyHex)0'))").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "ERR_INVALID_KEY_FORMAT")
+  }
+
+  @Test
+  func `import accepts a mixed-case hex key with and without the 0x prefix`() async throws {
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([importHex('\(Reference.mixedCaseKeyHex)'), importHex('0x\(Reference.mixedCaseKeyHex)')]).then(function (keys) {
+        return Promise.all(keys.map(function (encryptionKey) {
+          return encryptionKey.bytes().then(hex);
+        }));
+      }).then(join)
+      """
+    ).ref()
+    let expected = Reference.mixedCaseKeyHex.lowercased()
+    #expect(try await runtime.execute { try result.take().asString() } == "\(expected) \(expected)")
   }
 
   // MARK: - encryptAsync
@@ -524,12 +595,86 @@ struct AesCryptoModuleTests {
     let result = try await runtime.evalAsync("rejectionCode(encrypt(plaintext, { nonce: -1 }))").ref()
     #expect(try await runtime.execute { try result.take().asString() } == "ERR_NONCE_GENERATION_FAILED")
   }
+
+  @Test
+  func `encryptAsync accepts a nonce length of 1024 bytes`() async throws {
+    let result = try await runtime.evalAsync(
+      """
+      encrypt(plaintext, { nonce: 1024 }).then(function (sealedData) {
+        return sealedData.iv().then(function (iv) {
+          return join([sealedData.ivSize, iv.length]);
+        });
+      })
+      """
+    ).ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "1024 1024")
+  }
+
+  @Test
+  func `encryptAsync rejects a nonce length of 1025 bytes`() async throws {
+    let result = try await runtime.evalAsync("rejectionCode(encrypt(plaintext, { nonce: 1025 }))").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "ERR_NONCE_GENERATION_FAILED")
+  }
+
+  @Test
+  func `encryptAsync rejects a nonce length too large to allocate`() async throws {
+    // Without a limit, these lengths reach `Data(count:)`, which can't allocate them and crashes.
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([
+        rejectionCode(encrypt(plaintext, { nonce: 2 ** 50 })),
+        rejectionCode(encrypt(plaintext, { nonce: 2 ** 62 })),
+      ]).then(join)
+      """
+    ).ref()
+    #expect(
+      try await runtime.execute { try result.take().asString() }
+        == "ERR_NONCE_GENERATION_FAILED ERR_NONCE_GENERATION_FAILED"
+    )
+  }
+
+  @Test
+  func `encryptAsync rejects a nonce length below 12 bytes`() async throws {
+    // AES-GCM in CryptoKit needs a nonce of at least 12 bytes. The length 1.5 rounds to 2.
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([
+        rejectionCode(encrypt(plaintext, { nonce: 0 })),
+        rejectionCode(encrypt(plaintext, { nonce: 11 })),
+        rejectionCode(encrypt(plaintext, { nonce: 1.5 })),
+      ]).then(join)
+      """
+    ).ref()
+    #expect(
+      try await runtime.execute { try result.take().asString() }
+        == "ERR_ENCRYPTION_FAILED ERR_ENCRYPTION_FAILED ERR_ENCRYPTION_FAILED"
+    )
+  }
+
+  @Test
+  func `encryptAsync rejects a nonce length that isn't a finite number`() async throws {
+    let result = try await runtime.evalAsync(
+      """
+      Promise.all([
+        rejects(encrypt(plaintext, { nonce: NaN })),
+        rejects(encrypt(plaintext, { nonce: Infinity })),
+        rejects(encrypt(plaintext, { nonce: -Infinity })),
+      ]).then(join)
+      """
+    ).ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "true true true")
+  }
 }
 
 /// AES-256-GCM output for the inputs that the JavaScript prelude declares, computed with the Node.js
 /// `crypto` module.
 private enum Reference {
   static let keyHex = String(repeating: "07", count: 32)
+  /// 16 valid bytes, the length of an AES-128 key.
+  static let aes128KeyHex = String(repeating: "07", count: 16)
+  static let fifteenPairsHex = String(repeating: "07", count: 15)
+  /// 16 bytes with both letter cases and bytes above 0x7f.
+  static let mixedCaseKeyHex = String(repeating: "00ff7fA0", count: 4)
   static let keyBase64 = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="
   static let nonceHex = String(repeating: "09", count: 12)
   static let nonceBase64 = "CQkJCQkJCQkJCQkJ"
