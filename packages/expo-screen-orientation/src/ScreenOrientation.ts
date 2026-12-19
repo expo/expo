@@ -25,7 +25,7 @@ export {
 
 export type { EventSubscription as Subscription } from 'expo';
 
-let _orientationChangeSubscribers: EventSubscription[] = [];
+const _orientationChangeSubscribers = new Set<EventSubscription>();
 
 let _lastOrientationLock: OrientationLock = OrientationLock.UNKNOWN;
 
@@ -124,6 +124,7 @@ export async function unlockAsync(): Promise<void> {
     throw new UnavailabilityError('ScreenOrientation', 'lockAsync');
   }
   await ExpoScreenOrientation.lockAsync(OrientationLock.DEFAULT);
+  _lastOrientationLock = OrientationLock.DEFAULT;
 }
 
 // @needsAudit
@@ -218,8 +219,14 @@ export function addOrientationChangeListener(
     throw new TypeError(`addOrientationChangeListener cannot be called with ${listener}`);
   }
 
-  const subscription = createDidUpdateDimensionsSubscription(listener);
-  _orientationChangeSubscribers.push(subscription);
+  const listenerSubscription = createDidUpdateDimensionsSubscription(listener);
+  const subscription: EventSubscription = {
+    remove() {
+      listenerSubscription.remove();
+      _orientationChangeSubscribers.delete(subscription);
+    },
+  };
+  _orientationChangeSubscribers.add(subscription);
   return subscription;
 }
 
@@ -233,13 +240,8 @@ export function addOrientationChangeListener(
  */
 export function removeOrientationChangeListeners(): void {
   // Remove listener by subscription instead of eventType to avoid clobbering Dimension module's subscription of didUpdateDimensions
-  let i = _orientationChangeSubscribers.length;
-  while (i--) {
-    const subscriber = _orientationChangeSubscribers[i];
-    subscriber?.remove();
-
-    // remove after a successful unsubscribe
-    _orientationChangeSubscribers.pop();
+  for (const subscriber of _orientationChangeSubscribers) {
+    subscriber.remove();
   }
 }
 
@@ -256,9 +258,7 @@ export function removeOrientationChangeListener(subscription: EventSubscription)
     throw new TypeError(`Must pass in a valid subscription`);
   }
   subscription.remove();
-  _orientationChangeSubscribers = _orientationChangeSubscribers.filter(
-    (sub) => sub !== subscription
-  );
+  _orientationChangeSubscribers.delete(subscription);
 }
 
 function createDidUpdateDimensionsSubscription(
