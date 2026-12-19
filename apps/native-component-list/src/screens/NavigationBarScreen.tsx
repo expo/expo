@@ -64,6 +64,9 @@ function StyleExample() {
 
   return (
     <View style={styles.section}>
+      <BodyText>
+        Button colors require three-button navigation and enforceContrast set to false.
+      </BodyText>
       <Text>
         Current: <Text style={styles.currentValue}>{style}</Text>
       </Text>
@@ -97,7 +100,7 @@ function HiddenExample() {
   return (
     <View style={styles.section}>
       <Text>
-        Current: <Text style={styles.currentValue}>{String(hidden)}</Text>
+        Current: <Text style={styles.currentValue}>{hidden ? 'Hidden' : 'Visible'}</Text>
       </Text>
 
       <View style={styles.buttonsRow}>
@@ -106,7 +109,7 @@ function HiddenExample() {
         {[true, false].map((nextHidden) => (
           <Button
             key={`set-hidden-btn-${nextHidden}`}
-            title={String(nextHidden)}
+            title={nextHidden ? 'Hide' : 'Show'}
             onPress={() => {
               NavigationBar.setHidden(nextHidden);
               setHidden(nextHidden);

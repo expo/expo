@@ -53,7 +53,7 @@ export default function CalendarsNextScreen() {
   const [, askForCalendarPermissions] = useCalendarPermissions();
   const [, askForReminderPermissions] = useRemindersPermissions();
 
-  const [calendars, setCalendars] = useState<Calendar[]>([]);
+  const [calendars, setCalendars] = useState<Calendar[] | null>(null);
 
   const findCalendars = async () => {
     try {
@@ -76,20 +76,12 @@ export default function CalendarsNextScreen() {
     const sourceDetails = Platform.select({
       default: () => ({}),
       ios: () => ({
-        sourceId: calendars.find((cal) => cal.source && cal.source.name === 'Default')?.source.id,
+        sourceId: calendars?.find((cal) => cal.source && cal.source.name === 'Default')?.source.id,
       }),
-      android: () => {
-        const firstCalendar = calendars.find((cal) => cal.source);
-        return {
-          source: {
-            id: firstCalendar?.source?.id || '1',
-            type: 'com.google',
-            name: 'Default',
-            isLocalAccount: false,
-          },
-          ownerAccount: firstCalendar?.ownerAccount || firstCalendar?.source.name || 'Default',
-        };
-      },
+      android: () => ({
+        source: { type: 'local', name: 'Expo', isLocalAccount: true },
+        ownerAccount: 'Expo',
+      }),
     })();
     const newCalendar = {
       title: 'cool new calendar',
@@ -143,7 +135,7 @@ export default function CalendarsNextScreen() {
     ]);
   };
 
-  if (calendars.length) {
+  if (calendars && (Platform.OS === 'android' || calendars.length > 0)) {
     return (
       <ScrollView style={styles.container}>
         <Button onPress={addCalendar} title="Add New Calendar" style={styles.topButton} />
