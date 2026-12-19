@@ -3,6 +3,7 @@
 #import <ExpoModulesCore/EXOptimizedFunctionUtils.h>
 
 #include <jsi/jsi.h>
+#include <vector>
 #include <ReactCommon/CallInvoker.h>
 #include <ReactCommon/TurboModuleUtils.h>
 #include <react/bridging/CallbackWrapper.h>
@@ -15,30 +16,149 @@ namespace react = facebook::react;
 
 namespace {
 
-void setInvocationArgument(NSInvocation *invocation, NSUInteger index, char typeEncoding, jsi::Runtime &runtime, const jsi::Value &value) {
+class RetainedObjects {
+public:
+  RetainedObjects() = default;
+  RetainedObjects(const RetainedObjects &) = delete;
+  RetainedObjects &operator=(const RetainedObjects &) = delete;
+
+  ~RetainedObjects() {
+    for (size_t i = 0; i < inlineCount_; i++) {
+      CFRelease(inlineStorage_[i]);
+    }
+    for (CFTypeRef ref : overflow_) {
+      CFRelease(ref);
+    }
+  }
+
+  void retain(id object) {
+    if (!object) {
+      return;
+    }
+    CFTypeRef ref = CFBridgingRetain(object);
+    if (inlineCount_ < kInlineCapacity) {
+      inlineStorage_[inlineCount_++] = ref;
+    } else {
+      overflow_.push_back(ref);
+    }
+  }
+
+private:
+  static constexpr size_t kInlineCapacity = 8;
+  CFTypeRef inlineStorage_[kInlineCapacity];
+  size_t inlineCount_ = 0;
+  std::vector<CFTypeRef> overflow_;
+};
+
+struct ReentrancyGuard {
+  bool &flag;
+  bool acquired;
+
+  explicit ReentrancyGuard(bool &flag) : flag(flag), acquired(!flag) {
+    if (acquired) {
+      flag = true;
+    }
+  }
+
+  ~ReentrancyGuard() {
+    if (acquired) {
+      flag = false;
+    }
+  }
+};
+
+double requireNumberArgument(jsi::Runtime &runtime, const jsi::Value &value, NSUInteger index) {
+  if (!value.isNumber()) {
+    throw jsi::JSError(runtime, "Argument at index " + std::to_string(index - 1) + " must be a number");
+  }
+  return value.getNumber();
+}
+
+void setInvocationArgument(
+  NSInvocation *invocation,
+  NSUInteger index,
+  char typeEncoding,
+  jsi::Runtime &runtime,
+  const jsi::Value &value,
+  RetainedObjects &retainedArgs
+) {
   switch (typeEncoding) {
-    case 'd':
-    case 'f': {
-      double doubleValue = value.getNumber();
-      [invocation setArgument:&doubleValue atIndex:index];
+    case 'd': {
+      double v = requireNumberArgument(runtime, value, index);
+      [invocation setArgument:&v atIndex:index];
       break;
     }
-    case 'q':
-    case 'l':
-    case 'i':
-    case 's':
+    case 'f': {
+      float v = static_cast<float>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'q': {
+      long long v = static_cast<long long>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'l': {
+      long v = static_cast<long>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'i': {
+      int v = static_cast<int>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 's': {
+      short v = static_cast<short>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
     case 'c': {
-      long long intValue = (long long)value.getNumber();
-      [invocation setArgument:&intValue atIndex:index];
+      char v = static_cast<char>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'Q': {
+      unsigned long long v = static_cast<unsigned long long>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'L': {
+      unsigned long v = static_cast<unsigned long>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'I': {
+      unsigned int v = static_cast<unsigned int>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'S': {
+      unsigned short v = static_cast<unsigned short>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
+      break;
+    }
+    case 'C': {
+      unsigned char v = static_cast<unsigned char>(requireNumberArgument(runtime, value, index));
+      [invocation setArgument:&v atIndex:index];
       break;
     }
     case 'B': {
-      bool boolValue = value.getBool();
-      [invocation setArgument:&boolValue atIndex:index];
+      if (!value.isBool()) {
+        throw jsi::JSError(runtime, "Argument at index " + std::to_string(index - 1) + " must be a boolean");
+      }
+      bool v = value.getBool();
+      [invocation setArgument:&v atIndex:index];
       break;
     }
     case '@': {
-      NSString *stringValue = [NSString stringWithUTF8String:value.asString(runtime).utf8(runtime).c_str()];
+      if (!value.isString()) {
+        throw jsi::JSError(runtime, "Argument at index " + std::to_string(index - 1) + " must be a string");
+      }
+      std::string utf8 = value.getString(runtime).utf8(runtime);
+      NSString *stringValue = [[NSString alloc] initWithBytes:utf8.data() length:utf8.size() encoding:NSUTF8StringEncoding] ?: @"";
+      // NSInvocation does not retain arguments on setArgument:; keep alive until invoke/retainArguments completes.
+      retainedArgs.retain(stringValue);
       [invocation setArgument:&stringValue atIndex:index];
       break;
     }
@@ -51,23 +171,68 @@ jsi::Value getInvocationReturnValue(NSInvocation *invocation, char returnType, j
   switch (returnType) {
     case 'v':
       return jsi::Value::undefined();
-    case 'd':
-    case 'f': {
-      double returnValue;
+    case 'd': {
+      double returnValue = 0;
       [invocation getReturnValue:&returnValue];
       return jsi::Value(returnValue);
     }
-    case 'q':
-    case 'l':
-    case 'i':
-    case 's':
-    case 'c': {
-      long long returnValue;
+    case 'f': {
+      float returnValue = 0;
       [invocation getReturnValue:&returnValue];
-      return jsi::Value((double)returnValue);
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'q': {
+      long long returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'l': {
+      long returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'i': {
+      int returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 's': {
+      short returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'c': {
+      char returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'Q': {
+      unsigned long long returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'L': {
+      unsigned long returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'I': {
+      unsigned int returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'S': {
+      unsigned short returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
+    }
+    case 'C': {
+      unsigned char returnValue = 0;
+      [invocation getReturnValue:&returnValue];
+      return jsi::Value(static_cast<double>(returnValue));
     }
     case 'B': {
-      bool returnValue;
+      bool returnValue = false;
       [invocation getReturnValue:&returnValue];
       return jsi::Value(returnValue);
     }
@@ -88,23 +253,68 @@ id getInvocationReturnValueAsObjC(NSInvocation *invocation, char returnType) {
   switch (returnType) {
     case 'v':
       return nil;
-    case 'd':
-    case 'f': {
-      double ret;
+    case 'd': {
+      double ret = 0;
       [invocation getReturnValue:&ret];
       return @(ret);
     }
-    case 'q':
-    case 'l':
-    case 'i':
-    case 's':
+    case 'f': {
+      float ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'q': {
+      long long ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'l': {
+      long ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'i': {
+      int ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 's': {
+      short ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
     case 'c': {
-      long long ret;
+      char ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'Q': {
+      unsigned long long ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'L': {
+      unsigned long ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'I': {
+      unsigned int ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'S': {
+      unsigned short ret = 0;
+      [invocation getReturnValue:&ret];
+      return @(ret);
+    }
+    case 'C': {
+      unsigned char ret = 0;
       [invocation getReturnValue:&ret];
       return @(ret);
     }
     case 'B': {
-      bool ret;
+      bool ret = false;
       [invocation getReturnValue:&ret];
       return @(ret);
     }
@@ -143,7 +353,14 @@ void parseTypeEncoding(NSString *typeEncoding, NSInteger argsCount, jsi::Runtime
  since the sync path reuses a cached invocation (omitted args would keep stale
  values) and the async path would otherwise leave fresh slots uninitialized.
  */
-void setInvocationArguments(NSInvocation *invocation, const std::string &argTypes, jsi::Runtime &runtime, const jsi::Value *args, size_t count) {
+void setInvocationArguments(
+  NSInvocation *invocation,
+  const std::string &argTypes,
+  jsi::Runtime &runtime,
+  const jsi::Value *args,
+  size_t count,
+  RetainedObjects &retainedArgs
+) {
   if (count != argTypes.size()) {
     throw jsi::JSError(
       runtime,
@@ -153,7 +370,7 @@ void setInvocationArguments(NSInvocation *invocation, const std::string &argType
     );
   }
   for (size_t i = 0; i < argTypes.size(); i++) {
-    setInvocationArgument(invocation, i + 1, argTypes[i], runtime, args[i]);
+    setInvocationArgument(invocation, i + 1, argTypes[i], runtime, args[i], retainedArgs);
   }
 }
 
@@ -207,20 +424,28 @@ jsi::Value convertObjCToJSI(jsi::Runtime &runtime, id value) {
   char returnType;
   parseTypeEncoding(typeEncoding, argsCount, runtime, "Invalid type encoding for optimized function", &signature, &argTypes, &returnType);
 
-  // Pre-create and cache NSInvocation (JS execution is single-threaded).
   NSInvocation *cachedInvocation = [NSInvocation invocationWithMethodSignature:signature];
   [cachedInvocation setTarget:block];
+  auto invocationInUse = std::make_shared<bool>(false);
 
   auto propName = jsi::PropNameID::forUtf8(runtime, [name UTF8String]);
   auto function = jsi::Function::createFromHostFunction(
     runtime, propName, (unsigned int)argsCount,
-    [block, cachedInvocation, argTypes, returnType](
+    [block, signature, cachedInvocation, invocationInUse, argTypes, returnType](
       jsi::Runtime &runtime, const jsi::Value &thisVal, const jsi::Value *args, size_t count) -> jsi::Value {
 
+    ReentrancyGuard guard(*invocationInUse);
+    NSInvocation *invocation = cachedInvocation;
+    if (!guard.acquired) {
+      invocation = [NSInvocation invocationWithMethodSignature:signature];
+      [invocation setTarget:block];
+    }
+    RetainedObjects retainedArgs;
+
     @try {
-      setInvocationArguments(cachedInvocation, argTypes, runtime, args, count);
-      [cachedInvocation invoke];
-      return getInvocationReturnValue(cachedInvocation, returnType, runtime);
+      setInvocationArguments(invocation, argTypes, runtime, args, count, retainedArgs);
+      [invocation invoke];
+      return getInvocationReturnValue(invocation, returnType, runtime);
     } @catch (NSException *exception) {
       throw jsi::JSError(runtime, convertNSExceptionToJSError(runtime, exception));
     }
@@ -265,8 +490,8 @@ jsi::Value convertObjCToJSI(jsi::Runtime &runtime, id value) {
     NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:signature];
     [invocation setTarget:block];
 
-    setInvocationArguments(invocation, argTypes, runtime, args, count);
-    // Retain arguments so strings survive the cross-thread dispatch.
+    RetainedObjects retainedArgs;
+    setInvocationArguments(invocation, argTypes, runtime, args, count, retainedArgs);
     [invocation retainArguments];
 
     if (!callInvoker) {
