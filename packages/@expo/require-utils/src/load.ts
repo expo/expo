@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import * as nodeModule from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
@@ -132,15 +131,6 @@ function setSourceMapsState(state: SourceMapsState): void {
   }
 }
 
-function makeSourceMapTempPath(filename: string) {
-  let basename = path.basename(filename);
-  const queryIdx = basename.search(/[?#]/);
-  if (queryIdx >= 0) {
-    basename = basename.slice(0, queryIdx);
-  }
-  return path.join(os.tmpdir(), `require-utils-${process.pid}-${basename}.map`);
-}
-
 function stripSourceMappingURL(code: string): string {
   return code.replace(/^[ \t]*\/\/[#@][ \t]+sourceMappingURL=.*$/gm, '');
 }
@@ -169,33 +159,21 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
     }
   }
 
-  let mapPath: string | undefined;
   let priorSourceMapsState: SourceMapsState | undefined;
   if (opts.sourceMap && !process.isBun) {
-    try {
-      mapPath = makeSourceMapTempPath(compileFilename);
-      fs.writeFileSync(mapPath, opts.sourceMap);
-    } catch (error: any) {
-      mapPath = undefined;
-      // If we fail to write the source map, we can still continue without it, but log a warning since it's likely a misconfiguration
-      console.warn(
-        `Warning: Failed to write source map for ${filename} to ${mapPath}. Source maps will be unavailable for this module.\n${error?.message || error}`
-      );
-    }
+    // Inline the source map as a data: URL rather than writing it to a temporary file.
+    // Node keeps the URL with the module and only decodes and parses the map when a stack
+    // trace needs it, which works on Node versions that read source maps lazily (24.22+)
+    // without forcing an eager `findSourceMap()` parse. That eager parse kept a fully parsed
+    // SourceMap (many times the size of the map text) alive for every compiled module.
+    const encodedSourceMap = Buffer.from(opts.sourceMap, 'utf8').toString('base64');
+    inputCode =
+      stripSourceMappingURL(code) +
+      `\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${encodedSourceMap}`;
 
-    if (mapPath) {
-      inputCode = stripSourceMappingURL(code);
-      // NOTE(@kitten): This needs to be a plain absolute path because Node rejects file: URLs
-      // On Windows, it additionally needs to be a URL.pathname-like format (POSIX with a leading slash)
-      if (path.sep !== '/') {
-        mapPath = `/${mapPath.replaceAll(path.sep, '/')}`;
-      }
-      inputCode += `\n//# sourceMappingURL=${mapPath}`;
-
-      priorSourceMapsState = getSourceMapsState();
-      installSourceMapStackTrace();
-      setSourceMapsState({ enabled: true, nodeModules: true });
-    }
+    priorSourceMapsState = getSourceMapsState();
+    installSourceMapStackTrace();
+    setSourceMapsState({ enabled: true, nodeModules: true });
   }
 
   const mod = Object.assign(new nodeModule.Module(compileFilename, parent), {
@@ -227,20 +205,9 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
     }
     throw error;
   } finally {
-    if (mapPath) {
-      // Node 24.22 and later lazily parse the source-map, at which point it'll be removed. Looking it up now, forces this to be done in time
-      try {
-        nodeModule.findSourceMap?.(compileFilename);
-      } catch {
-        /* noop */
-      }
+    if (priorSourceMapsState) {
       // Restore, so subsequent requires of node_modules won't have their source-maps read
-      setSourceMapsState(priorSourceMapsState ?? { enabled: false });
-      try {
-        fs.unlinkSync(mapPath);
-      } catch {
-        /* noop */
-      }
+      setSourceMapsState(priorSourceMapsState);
     }
   }
 }

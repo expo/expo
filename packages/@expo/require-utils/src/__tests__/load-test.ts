@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import * as nodeModule from 'node:module';
+import url from 'node:url';
 import * as path from 'path';
 
 import { evalModule } from '../load';
@@ -178,6 +181,44 @@ describe('evalModule', () => {
     }
 
     expect(caught).toEqual({ code: 'CUSTOM_THROW' });
+  });
+
+  describe('with a source map', () => {
+    const filename = path.join(basepath, 'eval-source-map.cjs');
+    // Each generated line maps to the same line number in `src/entry.ts`
+    const sourceMap = JSON.stringify({
+      version: 3,
+      sources: ['src/entry.ts'],
+      names: [],
+      mappings: ['AAAA', ...new Array(20).fill('AACA')].join(';'),
+    });
+
+    function evalWithSourceMap() {
+      evalModule(`module.exports = function boom() {\n  throw new Error('boom');\n};\n`, filename, {
+        sourceMap,
+        cache: false,
+      });
+    }
+
+    it('does not write the source map to a temporary file', () => {
+      const writeFileSync = jest.spyOn(fs, 'writeFileSync');
+      try {
+        evalWithSourceMap();
+        expect(writeFileSync).not.toHaveBeenCalled();
+      } finally {
+        writeFileSync.mockRestore();
+      }
+    });
+
+    it("keeps the source map in Node's source map cache", () => {
+      evalWithSourceMap();
+      // Jest replaces `Error.prepareStackTrace`, so check Node's source map cache directly. This is
+      // what `installSourceMapStackTrace()` reads, after source map support was switched off again.
+      const entry = nodeModule.findSourceMap(filename)?.findEntry(1, 2);
+      expect(entry && 'originalSource' in entry && entry.originalSource).toBe(
+        url.pathToFileURL(path.join(basepath, 'src', 'entry.ts')).href
+      );
+    });
   });
 
   it('uses Node TypeScript stripping defaults on Node 26', () => {
