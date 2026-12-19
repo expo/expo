@@ -8,9 +8,10 @@ import { waitFor } from './helpers';
 
 export const name = 'MediaLibrary@legacy';
 
+// Concurrent inserts on Android need distinct filenames. Expo Asset names cached files by content hash.
 const FILES = [
   require('../assets/icons/app.png'),
-  require('../assets/icons/loading.png'),
+  require('../assets/screenshot.png'),
   require('../assets/black-128x256.png'),
   require('../assets/hdr.jpg'),
   require('../assets/big_buck_bunny.mp4'),
