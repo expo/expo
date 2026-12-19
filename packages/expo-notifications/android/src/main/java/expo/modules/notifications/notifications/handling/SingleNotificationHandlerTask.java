@@ -39,6 +39,8 @@ public class SingleNotificationHandlerTask {
 
   private Runnable mTimeoutRunnable = SingleNotificationHandlerTask.this::handleTimeout;
 
+  private volatile boolean mIsFinished = false;
+
   /* package */ SingleNotificationHandlerTask(
     Context context,
     EventEmitter eventEmitter,
@@ -91,6 +93,14 @@ public class SingleNotificationHandlerTask {
     mHandler.post(new Runnable() {
       @Override
       public void run() {
+        if (mIsFinished) {
+          promise.reject(
+            "ERR_NOTIFICATION_RESPONSE_TIMEOUT",
+            "Notification has already been handled. Most probably the request has timed out.",
+            null
+          );
+          return;
+        }
         NotificationsService.Companion.present(mContext, mNotification, behavior, new ResultReceiver(mHandler) {
           @Override
           protected void onReceiveResult(int resultCode, Bundle resultData) {
@@ -132,6 +142,7 @@ public class SingleNotificationHandlerTask {
    * and informs {@link #mDelegate} of the task's state.
    */
   private void finish() {
+    mIsFinished = true;
     mHandler.removeCallbacks(mTimeoutRunnable);
     mDelegate.onTaskFinished(this);
   }
