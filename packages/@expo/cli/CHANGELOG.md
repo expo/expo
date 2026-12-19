@@ -33,6 +33,7 @@
 - Restore local Metro event delivery and limit who can send reload and dev menu commands through the event socket. ([#55295](https://github.com/expo/expo/pull/55295) by [@kitten](https://github.com/kitten))
 - Check HTTP and WebSocket request hostnames when running the dev server in localhost-only mode. ([#55299](https://github.com/expo/expo/pull/55299) by [@kitten](https://github.com/kitten))
 - Fixed handling of malformed request URLs in the `expo serve` static server. ([#55436](https://github.com/expo/expo/pull/55436) by [@hassankhan](https://github.com/hassankhan))
+- Refetch loader data in development only when a loader route or one of its imports changes. ([#54261](https://github.com/expo/expo/pull/54261) by [@hassankhan](https://github.com/hassankhan))
 
 ### 💡 Others
 
