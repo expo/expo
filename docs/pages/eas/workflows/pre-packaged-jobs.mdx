@@ -268,6 +268,7 @@ jobs:
       message: string # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
+    steps: step[] # optional - steps to run in place of the job's defaults.
 ```
 
 #### Gradle build parameters
@@ -361,6 +362,8 @@ The job reads [Expo Services environment variables](/eas/environment-variables/)
 
 The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`.
 
+When the job [runs your own steps](#gradle-build-steps), you can also define additional outputs for it using [`jobs.<job_id>.outputs`](/eas/workflows/syntax/#jobsjob_idoutputs).
+
 #### Gradle build hooks
 
 The job supports the following hook:
@@ -370,6 +373,30 @@ The job supports the following hook:
 Use `after_checkout` to prepare the project. For example, a step can create a file that the Gradle build needs and that your repository does not contain. The steps run before the first Gradle command of the job.
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Gradle build steps
+
+Set `steps` to run your own list of steps. The job then runs only this list. In the list, `eas/build` runs the default steps of the job. They check out your project, build the app with the settings from `params`, and upload it.
+
+```yaml
+jobs:
+  build_android:
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      credentials: none
+    # @info #
+    steps:
+      - uses: eas/build
+      - run: echo "The build finished"
+    # @end #
+```
+
+To run a step between the checkout and the build, use the [`after_checkout` hook](#gradle-build-hooks).
+
+See [`jobs.<job_id>.steps`](/eas/workflows/syntax/#jobsjob_idsteps) for the general steps syntax.
 
 #### Gradle build examples
 
@@ -515,6 +542,7 @@ jobs:
       message: string # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
+    steps: step[] # optional - steps to run in place of the job's defaults.
 ```
 
 #### Xcode build parameters
@@ -574,6 +602,8 @@ The job reads [Expo Services environment variables](/eas/environment-variables/)
 
 The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`. For a simulator build, `distribution` is `internal` and the job also sets `simulator` to `true`.
 
+When the job [runs your own steps](#xcode-build-steps), you can also define additional outputs for it using [`jobs.<job_id>.outputs`](/eas/workflows/syntax/#jobsjob_idoutputs).
+
 #### Xcode build hooks
 
 The job supports the following hook:
@@ -583,6 +613,29 @@ The job supports the following hook:
 Use `after_checkout` to prepare or generate the Xcode project. The steps run before `pod install` and before [project detection](#project-and-scheme-detection).
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Xcode build steps
+
+Set `steps` to run your own list of steps. The job then runs only this list. In the list, `eas/build` runs the default steps of the job. They check out your project, build the app with the settings from `params`, and upload it.
+
+```yaml
+jobs:
+  build_ios:
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+    # @info #
+    steps:
+      - uses: eas/build
+      - run: echo "The build finished"
+    # @end #
+```
+
+To run a step between the checkout and the build, use the [`after_checkout` hook](#xcode-build-hooks).
+
+See [`jobs.<job_id>.steps`](/eas/workflows/syntax/#jobsjob_idsteps) for the general steps syntax.
 
 #### Xcode build examples
 
