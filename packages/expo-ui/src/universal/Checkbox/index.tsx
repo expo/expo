@@ -55,6 +55,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.foreground,
+    flexShrink: 1,
     lineHeight: 20,
     userSelect: 'none',
   },
