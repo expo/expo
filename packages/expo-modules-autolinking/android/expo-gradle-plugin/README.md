@@ -30,19 +30,19 @@ Responsibilities:
 - Apply the root project's `ndkVersion` to every Android library module, so the app and its modules build with one NDK instead of AGP's default. A module that declares its own `ndkVersion` keeps it.
 - Skip lint-vital analysis for autolinked native modules unless linting is enabled with the `expo.android.enableLint` Gradle property or the `EXPO_ANDROID_ENABLE_LINT` environment variable.
 - Override the CMake version for every module when the `android.cmakeVersion` Gradle property is set.
-- Set `CMAKE_OBJECT_PATH_MAX=1024` for every module that builds native code with CMake. CMake limits the length of object file paths (250 characters on Windows, 1000 elsewhere) and fails the build when paths exceed the limit, which commonly happens on Windows with deeply nested project structures such as pnpm monorepos.
+- Set `CMAKE_OBJECT_PATH_MAX=1024` for modules that build native code with CMake, except on Windows, where CMake keeps its default object path shortening.
 
 The `expo.android.cmakeObjectPathMax` Gradle property controls the `CMAKE_OBJECT_PATH_MAX` value:
 
 | Value | Behavior |
 | --- | --- |
-| Unset or empty | Uses the default of `1024` |
+| Unset or empty | Keeps CMake's default on Windows; uses `1024` elsewhere |
 | Integer greater than or equal to `128` (CMake's minimum) | Uses the given value |
 | `0` | Opts out; keeps CMake's platform defaults |
 
 Set the property in the app's `gradle.properties` file, for example `expo.android.cmakeObjectPathMax=2048`, or pass it on the command line with `-Pexpo.android.cmakeObjectPathMax=2048`. A module that passes its own `-DCMAKE_OBJECT_PATH_MAX` argument in `externalNativeBuild.cmake.arguments` overrides the value for that module, since its argument comes later on the CMake command line.
 
-The limit is CMake's generate-time prediction of the longest object file path the tools it generates build files for (Ninja, the compiler, the archiver) can handle. CMake can't know their real limits, so it uses a hardcoded conservative guess and fails preemptively, even when those tools support longer paths. Raising `CMAKE_OBJECT_PATH_MAX` removes only that guess; when the tools genuinely can't handle long paths on Windows (the Android Gradle plugin's default CMake 3.22.1 bundles a version of Ninja without long-path support), set the `android.cmakeVersion` Gradle property to select a newer CMake whose Ninja handles long paths.
+Raising `CMAKE_OBJECT_PATH_MAX` lets CMake generate longer object file paths, but does not change what Ninja or Windows can handle. Before raising the limit on Windows, enable Windows long paths and use `android.cmakeVersion` to select a CMake package that bundles Ninja 1.12 or newer. The Android Gradle plugin's default CMake 3.22.1 bundles Ninja 1.10.2.
 
 ### `expo-max-sdk-override-plugin`
 

@@ -75,8 +75,8 @@ private fun Project.maybeOverrideCmakeVersion() {
  * command line.
  *
  * The `expo.android.cmakeObjectPathMax` Gradle property controls the value: when the property
- * is unset or empty, the default of 1024 applies; `0` opts out and keeps CMake's platform
- * defaults; any other value must be an integer greater than or equal to 128, CMake's minimum.
+ * is unset or empty, use CMake's default on Windows and 1024 elsewhere. `0` keeps CMake's
+ * default on any host; any other value must be at least 128, CMake's minimum.
  */
 internal fun Project.setDefaultCmakeObjectPathMax() {
   val objectPathMax = cmakeObjectPathMax() ?: return
@@ -98,10 +98,12 @@ internal fun Project.setDefaultCmakeObjectPathMax() {
  * Reads and validates the `expo.android.cmakeObjectPathMax` Gradle property. Returns null when
  * the property is set to `0`, which opts out of setting `CMAKE_OBJECT_PATH_MAX` entirely.
  */
-internal fun Project.cmakeObjectPathMax(): Int? {
+internal fun Project.cmakeObjectPathMax(isWindows: Boolean = Os.isWindows()): Int? {
+  // Keep CMake's object path shortening on Windows unless the project explicitly opts out.
+  val defaultValue = if (isWindows) null else DEFAULT_CMAKE_OBJECT_PATH_MAX
   val rawValue = (findProperty(CMAKE_OBJECT_PATH_MAX_PROPERTY) as? String)?.trim()
   if (rawValue.isNullOrEmpty()) {
-    return DEFAULT_CMAKE_OBJECT_PATH_MAX
+    return defaultValue
   }
 
   val value = rawValue.toIntOrNull()
@@ -111,10 +113,10 @@ internal fun Project.cmakeObjectPathMax(): Int? {
   if (value == null || value < 128) {
     logger.warn(
       "The \"$CMAKE_OBJECT_PATH_MAX_PROPERTY\" Gradle property is set to \"$rawValue\", which is not a valid value for CMAKE_OBJECT_PATH_MAX " +
-        "because CMake requires an integer greater than or equal to 128. Using a recommended value of $DEFAULT_CMAKE_OBJECT_PATH_MAX instead. " +
-        "Set the property to an integer greater than or equal to 128, remove it to use $DEFAULT_CMAKE_OBJECT_PATH_MAX (recommended), or set it to 0 to keep CMake's defaults."
+        "because CMake requires an integer greater than or equal to 128. Falling back to ${defaultValue ?: "CMake's default"}. " +
+        "Set the property to an integer greater than or equal to 128, remove it to use Expo's default for this host, or set it to 0 to keep CMake's default."
     )
-    return DEFAULT_CMAKE_OBJECT_PATH_MAX
+    return defaultValue
   }
   return value
 }
