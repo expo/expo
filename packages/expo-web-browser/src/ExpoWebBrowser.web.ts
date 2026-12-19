@@ -15,6 +15,8 @@ const POPUP_HEIGHT = 650;
 
 let popupWindow: Window | null = null;
 
+let isAuthSessionInProgress = false;
+
 const listenerMap = new Map();
 
 const getHandle = () => 'ExpoWebBrowserRedirectHandle';
@@ -32,7 +34,7 @@ function dismissPopup() {
   }
   popupWindow.close();
   if (listenerMap.has(popupWindow)) {
-    const { listener, appStateSubscription, interval } = listenerMap.get(popupWindow);
+    const { listener, appStateSubscription, interval, resolve } = listenerMap.get(popupWindow);
     clearInterval(interval);
     window.removeEventListener('message', listener);
     (appStateSubscription as NativeEventSubscription).remove();
@@ -46,6 +48,8 @@ function dismissPopup() {
     }
 
     popupWindow = null;
+    // Has no effect when the session already resolved with a redirect.
+    resolve({ type: WebBrowserResultType.DISMISS });
   }
 }
 
@@ -121,95 +125,107 @@ export default {
   ): Promise<WebBrowserAuthSessionResult> {
     if (typeof window === 'undefined') return { type: WebBrowserResultType.CANCEL };
 
-    redirectUrl = redirectUrl ?? getRedirectUrlFromUrlOrGenerate(url);
-
-    if (popupWindow == null || popupWindow?.closed) {
-      const features = getPopupFeaturesString(openOptions?.windowFeatures);
-      popupWindow = window.open(url, openOptions?.windowName, features);
-
-      if (popupWindow) {
-        try {
-          popupWindow.focus();
-        } catch {}
-      } else {
-        throw new CodedError(
-          'ERR_WEB_BROWSER_BLOCKED',
-          'Popup window was blocked by the browser or failed to open. This can happen in mobile browsers when the window.open() method was invoked too long after a user input was fired.'
-        );
-      }
+    if (isAuthSessionInProgress) {
+      throw new CodedError(
+        'ERR_WEB_BROWSER_ALREADY_OPEN',
+        'Cannot open an auth session because another auth session is in progress. Wait until the promise of the previous openAuthSessionAsync call settles, or call dismissAuthSession() to end it.'
+      );
     }
+    isAuthSessionInProgress = true;
+    try {
+      redirectUrl = redirectUrl ?? getRedirectUrlFromUrlOrGenerate(url);
 
-    const state = await getStateFromUrlOrGenerateAsync(url);
+      if (popupWindow == null || popupWindow?.closed) {
+        const features = getPopupFeaturesString(openOptions?.windowFeatures);
+        popupWindow = window.open(url, openOptions?.windowName, features);
 
-    // Save handle for session
-    window.localStorage.setItem(getHandle(), state);
-
-    const normalizedRedirectUrl = (() => {
-      if (!redirectUrl) return redirectUrl;
-      try {
-        return normalizeUrl(new URL(redirectUrl));
-      } catch {
-        return redirectUrl;
+        if (popupWindow) {
+          try {
+            popupWindow.focus();
+          } catch {}
+        } else {
+          throw new CodedError(
+            'ERR_WEB_BROWSER_BLOCKED',
+            'Popup window was blocked by the browser or failed to open. This can happen in mobile browsers when the window.open() method was invoked too long after a user input was fired.'
+          );
+        }
       }
-    })();
 
-    // Save redirect Url for further verification
-    window.localStorage.setItem(getRedirectUrlHandle(state), normalizedRedirectUrl);
+      const state = await getStateFromUrlOrGenerateAsync(url);
 
-    return new Promise(async (resolve) => {
-      // Create a listener for messages sent from the popup
-      const listener = (event: MessageEvent) => {
-        if (!event.isTrusted) return;
-        // Ensure we trust the sender.
-        if (event.origin !== window.location.origin) {
-          return;
+      // Save handle for session
+      window.localStorage.setItem(getHandle(), state);
+
+      const normalizedRedirectUrl = (() => {
+        if (!redirectUrl) return redirectUrl;
+        try {
+          return normalizeUrl(new URL(redirectUrl));
+        } catch {
+          return redirectUrl;
         }
-        const { data } = event;
-        // Use a crypto hash to validate message.
-        const handle = window.localStorage.getItem(getHandle());
-        // Ensure the sender is also from expo-web-browser
-        if (data.expoSender === handle) {
-          dismissPopup();
-          resolve({ type: 'success', url: data.url });
-        }
-      };
+      })();
 
-      // Add a listener for receiving messages from the popup.
-      window.addEventListener('message', listener, false);
+      // Save redirect Url for further verification
+      window.localStorage.setItem(getRedirectUrlHandle(state), normalizedRedirectUrl);
 
-      // Create an app state listener as a fallback to the popup listener
-      const appStateListener = (state: AppStateStatus) => {
-        if (state !== 'active') {
-          return;
-        }
-        const handle = window.localStorage.getItem(getHandle());
-        if (handle) {
-          const url = window.localStorage.getItem(getOriginUrlHandle(handle));
-          if (url) {
-            dismissPopup();
-            resolve({ type: 'success', url });
+      return await new Promise<WebBrowserAuthSessionResult>(async (resolve) => {
+        // Create a listener for messages sent from the popup
+        const listener = (event: MessageEvent) => {
+          if (!event.isTrusted) return;
+          // Ensure we trust the sender.
+          if (event.origin !== window.location.origin) {
+            return;
           }
-        }
-      };
+          const { data } = event;
+          // Use a crypto hash to validate message.
+          const handle = window.localStorage.getItem(getHandle());
+          // Ensure the sender is also from expo-web-browser
+          if (data.expoSender === handle) {
+            resolve({ type: 'success', url: data.url });
+            dismissPopup();
+          }
+        };
 
-      const appStateSubscription = AppState.addEventListener('change', appStateListener);
+        // Add a listener for receiving messages from the popup.
+        window.addEventListener('message', listener, false);
 
-      // Check if the window has been closed every second.
-      const interval = setInterval(() => {
-        if (popupWindow?.closed) {
-          if (resolve) resolve({ type: WebBrowserResultType.DISMISS });
-          clearInterval(interval);
-          dismissPopup();
-        }
-      }, 1000);
+        // Create an app state listener as a fallback to the popup listener
+        const appStateListener = (state: AppStateStatus) => {
+          if (state !== 'active') {
+            return;
+          }
+          const handle = window.localStorage.getItem(getHandle());
+          if (handle) {
+            const url = window.localStorage.getItem(getOriginUrlHandle(handle));
+            if (url) {
+              resolve({ type: 'success', url });
+              dismissPopup();
+            }
+          }
+        };
 
-      // Store the listener and interval for clean up.
-      listenerMap.set(popupWindow, {
-        listener,
-        interval,
-        appStateSubscription,
+        const appStateSubscription = AppState.addEventListener('change', appStateListener);
+
+        // Check if the window has been closed every second.
+        const interval = setInterval(() => {
+          if (popupWindow?.closed) {
+            if (resolve) resolve({ type: WebBrowserResultType.DISMISS });
+            clearInterval(interval);
+            dismissPopup();
+          }
+        }, 1000);
+
+        // Store the listener and interval for clean up.
+        listenerMap.set(popupWindow, {
+          listener,
+          interval,
+          appStateSubscription,
+          resolve,
+        });
       });
-    });
+    } finally {
+      isAuthSessionInProgress = false;
+    }
   },
 };
 
