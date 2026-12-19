@@ -1,10 +1,10 @@
-import { requireNative } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { Platform } from 'react-native';
 
 let ExpoClipboard: any;
 
 if (Platform.OS === 'ios') {
-  ExpoClipboard = requireNative('expo-clipboard').ClipboardPasteButton;
+  ExpoClipboard = requireOptionalNative('expo-clipboard')?.ClipboardPasteButton;
 }
 
 export default ExpoClipboard;

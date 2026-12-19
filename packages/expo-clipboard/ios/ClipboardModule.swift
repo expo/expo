@@ -146,7 +146,11 @@ public class ClipboardModule: Module {
   var onClipboardChanged: (ClipboardChangedEvent) -> Void
 
   #if !os(macOS)
+  // Core calls these for every event name that gets listeners, also for names that the module doesn't declare.
   public override func didStartListening(event: String) {
+    guard event == "onClipboardChanged" else {
+      return
+    }
     NotificationCenter.default.removeObserver(self, name: UIPasteboard.changedNotification, object: nil)
     NotificationCenter.default.addObserver(
       self,
@@ -157,6 +161,9 @@ public class ClipboardModule: Module {
   }
 
   public override func didStopListening(event: String) {
+    guard event == "onClipboardChanged" else {
+      return
+    }
     NotificationCenter.default.removeObserver(self, name: UIPasteboard.changedNotification, object: nil)
   }
 
