@@ -231,4 +231,9 @@ describe(createStableModuleIdFactory, () => {
     // @ts-expect-error
     expect(() => factory('/react.js', { environment: 'react-server' })).toThrow();
   });
+  it('creates the same integer in every factory', () => {
+    const id = createStableModuleIdFactory('/')('/react.js');
+    expect(Number.isSafeInteger(id)).toBe(true);
+    expect(createStableModuleIdFactory('/app')('/app/react.js')).toBe(id);
+  });
 });

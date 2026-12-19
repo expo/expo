@@ -276,9 +276,9 @@ describe(wrapModule, () => {
       customTransformOptions: { unstable_staticHermesOptimizedRequire: true },
     });
     const ids = new Map<string, number>();
-    const res = wrapModule(module, {
+    const options = {
       computedAsyncModulePaths: null,
-      createModuleId: (m) => {
+      createModuleId: (m: string) => {
         if (!ids.has(m)) ids.set(m, ids.size);
         return ids.get(m)!;
       },
@@ -287,9 +287,16 @@ describe(wrapModule, () => {
       projectRoot,
       serverRoot: projectRoot,
       splitChunks: false,
-    });
+    };
+    const res = wrapModule(module, options);
     const placeholder = '_$$_METRO_MODULE_ID';
     expect(res.src).toContain(`$SHBuiltin.moduleFactory(${'0'.padEnd(placeholder.length)},`);
     expect(res.src).not.toContain(placeholder);
+
+    for (const id of [2 ** 32, -1, 3.5]) {
+      expect(() => wrapModule(module, { ...options, createModuleId: () => id })).toThrow(
+        `The module ID ${id} is not a 32-bit unsigned integer`
+      );
+    }
   });
 });

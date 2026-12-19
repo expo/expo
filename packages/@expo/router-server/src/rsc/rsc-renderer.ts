@@ -21,7 +21,7 @@ import { runWithRenderStore, type EntriesDev, type EntriesPrd } from './server';
 
 declare namespace globalThis {
   function __webpack_chunk_load__(id: string): Promise<unknown>;
-  function __webpack_require__(id: string): any;
+  function __webpack_require__(id: number): any;
 }
 
 export interface RenderContext<T = unknown> {
@@ -56,7 +56,7 @@ type ResolveClientEntry = (
   id: string,
   server: boolean,
   name: string
-) => { id: string; chunks: string[] };
+) => { id: number; chunks: string[] };
 
 type RenderRscOpts = {
   isExporting: boolean;
@@ -64,7 +64,7 @@ type RenderRscOpts = {
   resolveClientEntry: ResolveClientEntry;
   loadServerModuleRsc: (url: string) => Promise<any>;
   /** Maps the exports that `__webpack_require__` returns for a module id. */
-  resolveModuleExports?: (id: string, moduleExports: unknown) => unknown;
+  resolveModuleExports?: (id: number, moduleExports: unknown) => unknown;
 };
 
 export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promise<ReadableStream> {

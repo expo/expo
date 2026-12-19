@@ -33,7 +33,7 @@ import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metroErrorInterfa
 import { event } from './rscEvents';
 import { getServerEntryArtifact, persistServerArtifacts } from './serverArtifacts';
 
-type ServerActionManifestEntry = [metroId: string, chunk: string, exportNames: string[]];
+type ServerActionManifestEntry = [metroId: number, chunk: string, exportNames: string[]];
 
 type SSRLoadModuleArtifactsFunc = (
   filePath: string,
@@ -81,7 +81,7 @@ export function createServerComponentsMiddleware(
     createModuleId: (
       filePath: string,
       context: { platform: string; environment: string }
-    ) => string | number;
+    ) => number;
     routerOptions: Record<string, any>;
   }
 ) {
@@ -213,7 +213,7 @@ export function createServerComponentsMiddleware(
         );
       }
 
-      const relativeName = createModuleId(entryPoint, {
+      const moduleId = createModuleId(entryPoint, {
         platform,
         environment: 'react-server',
       });
@@ -226,7 +226,7 @@ export function createServerComponentsMiddleware(
         getServerEntryArtifact(contents.artifacts).metadata.reactServerExportNames?.[
           url.pathToFileURL(entryPoint).href
         ] ?? [];
-      manifest[publicModuleId] = [String(relativeName), outputName, names];
+      manifest[publicModuleId] = [moduleId, outputName, names];
     }
 
     async function processEntryPoints(entryPoints: string[], recursions = 0) {
@@ -353,7 +353,7 @@ export function createServerComponentsMiddleware(
   // Server references by chunk and by module id. Loading the chunk keeps the export names that its
   // bundle registers, and requiring the module exposes only those exports.
   const serverReferenceChunks = new Map<string, ServerReference>();
-  const serverReferenceModules = new Map<string, ServerReference>();
+  const serverReferenceModules = new Map<number, ServerReference>();
 
   function assertServerExportNames({ file, exportNames }: ServerReference): string[] {
     if (!exportNames) {
@@ -372,7 +372,7 @@ export function createServerComponentsMiddleware(
     file: string,
     isServer: boolean
   ) => {
-    id: string;
+    id: number;
     chunks: string[];
   } {
     const serverRoot = getMetroServerRootMemo(projectRoot);
@@ -417,9 +417,7 @@ export function createServerComponentsMiddleware(
         const chunk = context.ssrManifest.get(relativeFilePath);
 
         return {
-          id: String(
-            createModuleId(filePath, { platform: context.platform, environment: 'client' })
-          ),
+          id: createModuleId(filePath, { platform: context.platform, environment: 'client' }),
           chunks: chunk != null ? [chunk] : [],
         };
       }
@@ -466,7 +464,7 @@ export function createServerComponentsMiddleware(
 
       // Return relative URLs to help Android fetch from wherever it was loaded from since it doesn't support localhost.
       const chunkName = clientReferenceUrl.pathname + clientReferenceUrl.search;
-      const id = String(createModuleId(filePath, { platform: context.platform, environment }));
+      const id = createModuleId(filePath, { platform: context.platform, environment });
       if (!isServer) {
         return { id, chunks: [chunkName] };
       }

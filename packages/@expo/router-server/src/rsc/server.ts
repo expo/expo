@@ -14,7 +14,7 @@ export const REQUEST_HEADERS = '__expo_requestHeaders';
 declare let globalThis: {
   __EXPO_RSC_STORE__?: AsyncLocalStorage<RenderStore>;
   __webpack_chunk_load__: (id: string) => Promise<any>;
-  __webpack_require__: (id: string) => any;
+  __webpack_require__: (id: number) => any;
 };
 
 type Config = any;

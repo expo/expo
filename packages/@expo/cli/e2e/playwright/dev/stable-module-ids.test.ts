@@ -5,6 +5,7 @@ import path from 'node:path';
 import { clearEnv, restoreEnv } from '../../__tests__/export/export-side-effects';
 import { findProjectFiles, getRouterE2ERoot } from '../../__tests__/utils';
 import { createExpoServe, executeExpoAsync } from '../../utils/expo';
+import { getClientModuleId } from '../../utils/rsc';
 import { pageCollectErrors } from '../page';
 
 test.beforeAll(() => clearEnv());
@@ -46,11 +47,13 @@ test.describe(inputDir, () => {
 
   // This test generally ensures no errors are thrown during an export loading.
   test('loads compiler', async ({ page }) => {
-    // Ensure the JS code has string module IDs
+    // Ensure the JS code has stable module IDs
     const jsFile = findProjectFiles(path.join(projectRoot, inputDir, '_expo/static/js'))
       .map((file) => path.join(projectRoot, inputDir, '_expo/static/js', file))
       .find((file) => /^entry-.*\.js$/.test(path.basename(file)));
-    expect(fs.readFileSync(jsFile!, 'utf8')).toMatch(/__r\("packages\/expo-router\/entry.js"\);/);
+    expect(fs.readFileSync(jsFile!, 'utf8')).toContain(
+      `__r(${getClientModuleId(projectRoot, 'expo-router/entry.js')});`
+    );
 
     // Listen for console logs and errors
     const pageErrors = pageCollectErrors(page);

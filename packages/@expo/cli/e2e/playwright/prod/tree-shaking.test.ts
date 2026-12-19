@@ -50,7 +50,6 @@ test.describe(inputDir, () => {
 
   // This test generally ensures no errors are thrown during an export loading.
   test('loads without hydration errors', async ({ page }) => {
-    // Ensure the JS code has string module IDs
     const jsFile = klawSync(path.join(projectRoot, inputDir, '_expo/static/js'), {
       nodir: true,
     });

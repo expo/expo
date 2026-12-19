@@ -8,6 +8,7 @@ import { events } from '2g';
 import type { ExpoConfig } from '@expo/config';
 import { getConfig } from '@expo/config';
 import { getMetroServerRoot, resolveRelativeEntryPoint } from '@expo/config/paths';
+import type { ExpoCustomTransformOptions } from '@expo/metro-config';
 import { getServerRunModuleStatement } from '@expo/metro-config/build/serializer/getServerRunModuleStatement';
 import { serializeServerBundleAsync } from '@expo/metro-config/build/serializer/serializeServerBundle';
 import {
@@ -29,7 +30,6 @@ import type {
   Client as MetroHmrClient,
 } from '@expo/metro/metro/HmrServer';
 import type { GraphRevision } from '@expo/metro/metro/IncrementalBundler';
-import type MetroServer from '@expo/metro/metro/Server';
 import bundleToString from '@expo/metro/metro/lib/bundleToString';
 import getGraphId from '@expo/metro/metro/lib/getGraphId';
 import { RESERVED_STRING } from '@expo/metro/metro/lib/reservedString';
@@ -89,7 +89,7 @@ import {
 } from './createServerComponentsMiddleware';
 import { createRouteHandlerMiddleware } from './createServerRouteMiddleware';
 import { fetchManifest, inflateManifest } from './fetchRouterManifest';
-import { instantiateMetroAsync } from './instantiateMetro';
+import { instantiateMetroAsync, type MetroServerWithModuleIdMod } from './instantiateMetro';
 import { debugEvent } from './metroDebugEvents';
 import {
   attachImportStackToRootMessage,
@@ -197,7 +197,7 @@ declare module '2g' {
 export const event = events('devserver');
 
 export class MetroBundlerDevServer extends BundlerDevServer {
-  private metro: MetroServer | null = null;
+  private metro: MetroServerWithModuleIdMod | null = null;
   private terminalReporter: MetroTerminalReporter | null = null;
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
@@ -1181,11 +1181,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 
     const serverRoot = getMetroServerRoot(this.projectRoot);
 
-    // HACK: Maybe this should be done in the serializer.
-    const clientBoundariesAsOpaqueIds = clientBoundaries.map((boundary) =>
-      // NOTE(cedric): relative module specifiers / IDs should always be POSIX formatted
-      toPosixPath(path.relative(serverRoot, boundary))
-    );
     const moduleIdToSplitBundle: Record<string, string | undefined> = {};
     for (const artifact of bundle.artifacts) {
       for (const paths of Object.values(artifact.metadata.paths ?? {})) {
@@ -1199,26 +1194,35 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       }
     }
 
-    debugEvent('ssr_manifest', { boundaryCount: clientBoundariesAsOpaqueIds.length });
+    debugEvent('ssr_manifest', { boundaryCount: clientBoundaries.length });
 
+    const metro = this.metro;
+    assert(metro, 'Metro server must be running to export the client boundaries.');
+    // Native apps can have bundle splitting disabled.
+    const hasSplitBundles = Object.keys(moduleIdToSplitBundle).length > 0;
     const ssrManifest = new Map<string, string | null>();
+    const clientManifest: Record<string, [moduleId: number, chunk: string | null]> = {};
 
-    if (Object.keys(moduleIdToSplitBundle).length) {
-      clientBoundariesAsOpaqueIds.forEach((boundary) => {
-        if (boundary in moduleIdToSplitBundle) {
-          ssrManifest.set(boundary, moduleIdToSplitBundle[boundary]!);
-        } else {
-          throw new Error(
-            `Could not find boundary "${boundary}" in the SSR manifest. Available: ${Object.keys(moduleIdToSplitBundle).join(', ')}`
-          );
-        }
+    // HACK: Maybe this should be done in the serializer.
+    for (const boundary of clientBoundaries) {
+      // NOTE(cedric): relative module specifiers should always be POSIX formatted
+      const relativePath = toPosixPath(path.relative(serverRoot, boundary));
+      const moduleId = metro._createModuleId(boundary, {
+        platform: options.platform,
+        environment: 'client',
       });
-    } else {
-      // Native apps with bundle splitting disabled.
-      debugEvent('ssr_manifest', { boundaryCount: 0 });
-      clientBoundariesAsOpaqueIds.forEach((boundary) => {
-        ssrManifest.set(boundary, null);
-      });
+
+      if (hasSplitBundles && !(moduleId in moduleIdToSplitBundle)) {
+        throw new Error(
+          `Could not find boundary "${relativePath}" (module ID ${moduleId}) in the SSR manifest. Available: ${Object.keys(moduleIdToSplitBundle).join(', ')}`
+        );
+      }
+
+      const chunk = hasSplitBundles ? moduleIdToSplitBundle[moduleId]! : null;
+      ssrManifest.set(relativePath, chunk);
+      // Must match babel plugin.
+      const publicModuleId = './' + toPosixPath(path.relative(this.projectRoot, boundary));
+      clientManifest[publicModuleId] = [moduleId, chunk];
     }
 
     const routerOptions = exp.extra?.router;
@@ -1239,16 +1243,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       targetDomain: 'server',
       contents:
         'module.exports = ' +
-        JSON.stringify(
-          // TODO: Add a less leaky version of this across the framework with just [key, value] (module ID, chunk).
-          Object.fromEntries(
-            Array.from(ssrManifest.entries()).map(([key, value]) => [
-              // Must match babel plugin.
-              './' + toPosixPath(path.relative(this.projectRoot, path.join(serverRoot, key))),
-              [key, value],
-            ])
-          )
-        ),
+        // TODO: Add a less leaky version of this across the framework with just [key, value] (module ID, chunk).
+        JSON.stringify(clientManifest),
     });
 
     return { ...bundle, files };
@@ -1700,7 +1696,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 
   private onReloadRscEvent: ((platform: string) => void) | null = null;
 
-  private async registerSsrHmrAsync(url: string, onReload: (platform: string[]) => void) {
+  private async registerSsrHmrAsync(url: string, onReload: () => void) {
     if (!this.hmrServer || this.ssrHmrClients.has(url)) {
       return;
     }
@@ -1717,26 +1713,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           break;
         case 'update':
           {
-            const update = data.body;
-            const {
-              isInitialUpdate,
-              added,
-              modified,
-              deleted,
-            }: {
-              isInitialUpdate?: boolean;
-              added: {
-                module: [number | string, string];
-                sourceURL: string;
-                sourceMappingURL: string;
-              }[];
-              modified: {
-                module: [number | string, string];
-                sourceURL: string;
-                sourceMappingURL: string;
-              }[];
-              deleted: (number | string)[];
-            } = update;
+            const { isInitialUpdate, added, modified, deleted } = data.body;
 
             const hasUpdate = added.length || modified.length || deleted.length;
 
@@ -1744,24 +1721,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             if (!isInitialUpdate && hasUpdate) {
               // Clear all SSR modules before sending the reload event. This ensures that the next event will rebuild the in-memory state from scratch.
               this.clearServerModules();
-
-              const allModuleIds = new Set(
-                [...added, ...modified].map((m) => m.module[0]).concat(deleted)
-              );
-
-              const platforms = unique(
-                Array.from(allModuleIds)
-                  .map((moduleId) => {
-                    if (typeof moduleId !== 'string') {
-                      return null;
-                    }
-                    // Extract platforms from the module IDs.
-                    return moduleId.match(/[?&]platform=([\w]+)/)?.[1] ?? null;
-                  })
-                  .filter(Boolean)
-              ) as string[];
-
-              onReload(platforms);
+              onReload();
             }
           }
           break;
@@ -2109,23 +2069,14 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   // Metro HMR
 
   private setupHmr(url: URL) {
-    const onReload = (platforms: string[] = []) => {
+    const platform = url.searchParams.get('platform')!;
+    const onReload = () => {
       // Send reload command to client from Fast Refresh code.
-
-      if (!platforms.length) {
-        // TODO: When is this called?
-        this.broadcastMessage('sendDevCommand', {
-          name: 'rsc-reload',
-        });
-      } else {
-        for (const platform of platforms) {
-          this.onReloadRscEvent?.(platform);
-          this.broadcastMessage('sendDevCommand', {
-            name: 'rsc-reload',
-            platform,
-          });
-        }
-      }
+      this.onReloadRscEvent?.(platform);
+      this.broadcastMessage('sendDevCommand', {
+        name: 'rsc-reload',
+        platform,
+      });
     };
 
     this.registerSsrHmrAsync(url.toString(), onReload);
@@ -2330,6 +2281,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       const shouldAddToIgnoreList = this.metro._shouldAddModuleToIgnoreList.bind(this.metro);
 
       const serializer = this.getMetroSerializer();
+      const metro = this.metro;
+      const moduleIdContext = {
+        platform: transformOptions.platform!,
+        environment: environment as ExpoCustomTransformOptions['environment'],
+      };
 
       const options = {
         asyncRequireModulePath: await this.metro._resolveRelativePath(
@@ -2342,7 +2298,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         ),
         // ...serializerOptions,
         processModuleFilter: config.serializer.processModuleFilter,
-        createModuleId: this.metro._createModuleId,
+        // `serializeServerBundleAsync` sorts modules by ID to match the bundle's order.
+        createModuleId: (modulePath: string) => metro._createModuleId(modulePath, moduleIdContext),
         getRunModuleStatement: config.serializer.getRunModuleStatement,
         globalPrefix: config.transformer.globalPrefix,
         includeAsyncPaths: graphOptions.lazy,

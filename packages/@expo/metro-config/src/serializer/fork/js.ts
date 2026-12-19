@@ -100,9 +100,9 @@ function inlineModuleIdPlaceholder(code: string, moduleId: number | string): str
     return code;
   }
   const idStr = JSON.stringify(moduleId);
-  if (idStr.length > MODULE_ID_PLACEHOLDER.length) {
+  if (typeof moduleId !== 'number' || moduleId !== moduleId >>> 0) {
     throw new Error(
-      `The module ID ${idStr} is longer than ${MODULE_ID_PLACEHOLDER}, so the bundler cannot write it into the Static Hermes module factory without breaking the source map. Use a createModuleIdFactory that returns shorter IDs, or turn off unstable_staticHermesOptimizedRequire.`
+      `The module ID ${idStr} is not a 32-bit unsigned integer, which Static Hermes module factories require. Use a createModuleIdFactory that returns them, or turn off unstable_staticHermesOptimizedRequire.`
     );
   }
   return (

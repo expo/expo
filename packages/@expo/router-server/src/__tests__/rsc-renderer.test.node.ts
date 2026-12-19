@@ -12,7 +12,7 @@ jest.mock('react-server-dom-webpack/server', () => ({
 
 const Stream = NodeReadableStream as unknown as typeof ReadableStream;
 const originalFlag = process.env.EXPO_UNSTABLE_SERVER_FUNCTIONS;
-const resolveClientEntry = jest.fn(() => ({ id: 'action', chunks: [] }));
+const resolveClientEntry = jest.fn(() => ({ id: 1, chunks: [] }));
 
 Object.assign(globalThis, { __METRO_GLOBAL_PREFIX__: '', TextDecoder });
 
