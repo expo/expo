@@ -360,6 +360,17 @@ struct SharedObjectRegistryTests {
     }
 
     @Test
+    func `tryAdd returns nil for a frozen object without registering`() throws {
+      let sizeBefore = sharedObjectRegistry.size
+      let nativeObject = TestSharedObject()
+      let frozen = try runtime.eval("Object.freeze({})").asObject()
+      let id = sharedObjectRegistry.tryAdd(native: nativeObject, javaScript: frozen)
+      #expect(id == nil)
+      #expect(sharedObjectRegistry.size == sizeBefore)
+      #expect(nativeObject.sharedObjectId == 0)
+    }
+
+    @Test
     func `gives one native state to a native object that two runtimes add at the same time`() throws {
       let appContext = TestAppContext()
       let runtimes: [JavaScriptRuntime] = [try appContext.runtime, try appContext.addRuntime()]

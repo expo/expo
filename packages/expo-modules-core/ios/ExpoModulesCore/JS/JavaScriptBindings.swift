@@ -26,10 +26,13 @@ internal enum JavaScriptBindings {
         }
         throw JavaScriptClassNativeState.ConstructorUnavailableException(name)
       }
+      let jsObject = try this.asObject()
       if let sharedObject = instance as? SharedObject {
-        appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
+        guard appContext.sharedObjectRegistry.tryAdd(native: sharedObject, javaScript: jsObject, inheritsBaseClass: true) != nil else {
+          throw JavaScriptClassNativeState.NotAttachableException(name)
+        }
       } else {
-        guard try this.asObject().trySetNativeState(JavaScriptClassNativeState(native: instance)) else {
+        guard jsObject.trySetNativeState(JavaScriptClassNativeState(native: instance)) else {
           throw JavaScriptClassNativeState.NotAttachableException(name)
         }
       }

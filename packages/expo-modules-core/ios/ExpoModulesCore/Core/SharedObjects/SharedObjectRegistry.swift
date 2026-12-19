@@ -111,6 +111,19 @@ public final class SharedObjectRegistry: Sendable {
     inheritsBaseClass: Bool = false,
     in runtime: JavaScriptRuntime? = nil
   ) -> SharedObjectId {
+    guard let id = tryAdd(native: nativeObject, javaScript: jsObject, inheritsBaseClass: inheritsBaseClass, in: runtime) else {
+      preconditionFailure("Failed to attach native state to JavaScript object")
+    }
+    return id
+  }
+
+  @discardableResult
+  internal func tryAdd(
+    native nativeObject: SharedObject,
+    javaScript jsObject: borrowing JavaScriptObject,
+    inheritsBaseClass: Bool = false,
+    in runtime: JavaScriptRuntime? = nil
+  ) -> SharedObjectId? {
     // Loaded once: each read of the weak reference to the app context costs an atomic operation.
     let appContext = self.appContext
     let mainRuntime = try? appContext?.runtime
@@ -120,12 +133,14 @@ public final class SharedObjectRegistry: Sendable {
     // The existing C++ native state is attached only while it is alive. When it is destroyed on another
     // thread, its release must not apply to `jsObject`, so the native object gets a new native state and ID.
     let isMainRuntime = runtime?.id == mainRuntime?.id
-    let (nativeState, id) = attachNativeState(
+    guard let (nativeState, id) = attachNativeState(
       of: nativeObject,
       to: jsObject,
       isMainRuntime: isMainRuntime,
       mainRuntime: mainRuntime
-    )
+    ) else {
+      return nil
+    }
 
     // Assign the app context to the object.
     nativeObject.appContext = appContext
@@ -151,13 +166,13 @@ public final class SharedObjectRegistry: Sendable {
   }
 
   /// Attaches the registered native state of the native object to the JS object, or a new native state with a new ID,
-  /// and returns the attached native state and its ID.
+  /// and returns the attached native state and its ID, or `nil` when the engine refuses to attach native state.
   private func attachNativeState(
     of nativeObject: SharedObject,
     to jsObject: borrowing JavaScriptObject,
     isMainRuntime: Bool,
     mainRuntime: JavaScriptRuntime?
-  ) -> (nativeState: SharedObjectNativeState, id: SharedObjectId) {
+  ) -> (nativeState: SharedObjectNativeState, id: SharedObjectId)? {
     while true {
       let registered = registeredNativeState(of: nativeObject)
       if let registered,
@@ -179,11 +194,13 @@ public final class SharedObjectRegistry: Sendable {
         releaser: releaser
       )
 
-      // setNativeState calls acquireShared() synchronously, which retains `nativeState`
+      // trySetNativeState calls acquireShared() synchronously, which retains `nativeState`
       // via Unmanaged.passRetained. Once the C++ pointee dies, the contextDeallocator releases it.
       // It runs before the native state is indexed: another runtime attaches an indexed native state only while
       // a JS object holds its C++ state.
-      jsObject.setNativeState(nativeState)
+      guard jsObject.trySetNativeState(nativeState) else {
+        return nil
+      }
 
       // Index the native state by ID. `delete(_:)` reads the native object's ID and native state on any
       // thread, so they change under the same lock. Another runtime can index a native state of the native object
