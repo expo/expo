@@ -124,6 +124,14 @@ function getExportsThatAreNotUsedInModule(ast: types.File) {
         usedIdentifiers.add(name);
       }
     },
+    ForXStatement(path) {
+      const { left } = path.node;
+      if (!types.isVariableDeclaration(left)) {
+        for (const name of Object.keys(types.getBindingIdentifiers(left))) {
+          usedIdentifiers.add(name);
+        }
+      }
+    },
   });
 
   // Determine which exports are unused

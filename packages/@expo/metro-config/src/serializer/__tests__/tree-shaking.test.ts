@@ -1390,6 +1390,44 @@ it(`keeps unused exported variables that the module still assigns`, async () => 
   expect(artifact.source).toMatch(/\blet foo\b/);
 });
 
+it(`keeps exported variables assigned by destructuring`, async () => {
+  const [, [artifact]] = await serializeShakingAsync({
+    'index.js': `
+          import { load } from './state';
+          load([]);
+        `,
+    'state.js': `
+          export let a;
+          export let b;
+          export function load(items) {
+            [a] = items;
+            for ({ v: b } of items) {}
+          }
+        `,
+  });
+
+  expect(artifact.source).toMatch(/\blet a\b/);
+  expect(artifact.source).toMatch(/\blet b\b/);
+});
+
+it(`still removes variables assigned only by removed exports`, async () => {
+  const [, [artifact]] = await serializeShakingAsync({
+    'index.js': `
+          import { load } from './state';
+          load();
+        `,
+    'state.js': `
+          export let dead = 'DEAD_MARK';
+          export function unused() {
+            dead = 1;
+          }
+          export function load() {}
+        `,
+  });
+
+  expect(artifact.source).not.toMatch('DEAD_MARK');
+});
+
 it(`preserves remapped imports when an import with the same name is removed`, async () => {
   const [, [artifact]] = await serializeShakingAsync({
     'index.js': `
