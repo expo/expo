@@ -13,6 +13,7 @@ import expo.modules.video.player.VideoPlayer
 import expo.modules.video.listeners.VideoPlayerListener
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
 
 @UnstableApi
 class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAudioFocusChangeListener, VideoPlayerListener {
@@ -22,7 +23,10 @@ class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAud
     }
   }
 
-  private var players: MutableList<WeakReference<VideoPlayer>> = mutableListOf()
+  // Players are registered/unregistered from the JS thread (VideoPlayer init/close) while the
+  // audio focus callbacks iterate this list on the main thread. A copy-on-write list can be
+  // iterated safely while it is being modified, which avoids ConcurrentModificationException.
+  private val players = CopyOnWriteArrayList<WeakReference<VideoPlayer>>()
   private var currentFocusRequest: AudioFocusRequest? = null
   private var currentMixingMode: AudioMixingMode = AudioMixingMode.MIX_WITH_OTHERS
   private val anyPlayerRequiresFocus: Boolean
@@ -90,8 +94,11 @@ class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAud
   }
 
   fun registerPlayer(player: VideoPlayer) {
-    players.find { it.get() == player } ?: run {
-      players.add(WeakReference(player))
+    synchronized(players) {
+      players.removeIf { it.get() == null }
+      if (players.none { it.get() == player }) {
+        players.add(WeakReference(player))
+      }
     }
     player.addListener(this)
     updateAudioFocus()
@@ -99,7 +106,9 @@ class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAud
 
   fun unregisterPlayer(player: VideoPlayer) {
     player.removeListener(this)
-    players.removeAll { it.get() == player }
+    synchronized(players) {
+      players.removeIf { it.get() == player || it.get() == null }
+    }
     updateAudioFocus()
   }
 
