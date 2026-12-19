@@ -42,7 +42,7 @@ PODS:
   - EXManifests/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - Expo (59.0.1):
+  - Expo (59.0.2):
     - ExpoModulesCore
     - ExpoModulesJSI
     - hermes-engine
@@ -221,7 +221,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - Expo/Tests (59.0.1):
+  - Expo/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesJSI
     - ExpoModulesTestCore
@@ -259,10 +259,10 @@ PODS:
     - ExpoModulesTestCore
   - ExpoAppIntegrity (59.0.0):
     - ExpoModulesCore
-  - ExpoAppIntents (0.6.1):
+  - ExpoAppIntents (0.6.2):
     - ExpoModulesCore
     - ExpoUI
-  - ExpoAppIntents/Tests (0.6.1):
+  - ExpoAppIntents/Tests (0.6.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
     - ExpoUI
@@ -275,19 +275,19 @@ PODS:
     - ExpoModulesTestCore
   - ExpoAsset (59.0.0):
     - ExpoModulesCore
-  - ExpoAudio (59.0.0):
+  - ExpoAudio (59.0.1):
     - ExpoMediaSession
     - ExpoModulesCore
-  - ExpoAudio/Tests (59.0.0):
+  - ExpoAudio/Tests (59.0.1):
     - ExpoMediaSession
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoBackgroundFetch (59.0.0):
+  - ExpoBackgroundFetch (59.0.1):
     - ExpoModulesCore
-  - ExpoBackgroundTask (59.0.0):
+  - ExpoBackgroundTask (59.0.1):
     - ExpoModulesCore
     - ExpoTaskManager
-  - ExpoBackgroundTask/Tests (59.0.0):
+  - ExpoBackgroundTask/Tests (59.0.1):
     - ExpoModulesCore
     - ExpoModulesTestCore
     - ExpoTaskManager
@@ -304,16 +304,16 @@ PODS:
   - ExpoBlob/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoBlur (59.0.0):
+  - ExpoBlur (59.0.1):
     - ExpoModulesCore
   - ExpoBrightness (59.0.0):
     - ExpoModulesCore
   - ExpoBrightness/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoBrownfield (59.0.0):
+  - ExpoBrownfield (59.0.1):
     - ExpoModulesCore
-  - ExpoCalendar (59.0.0):
+  - ExpoCalendar (59.0.1):
     - ExpoModulesCore
   - ExpoCamera (59.0.1):
     - ExpoModulesCore
@@ -352,9 +352,9 @@ PODS:
     - ExpoModulesCore
   - ExpoDomWebView (59.0.0):
     - ExpoModulesCore
-  - ExpoFileSystem (59.0.0):
+  - ExpoFileSystem (59.0.1):
     - ExpoModulesCore
-  - ExpoFileSystem/Tests (59.0.0):
+  - ExpoFileSystem/Tests (59.0.1):
     - ExpoModulesCore
     - ExpoModulesTestCore
   - ExpoFont (59.0.0):
@@ -373,13 +373,13 @@ PODS:
   - ExpoHinge (59.0.0):
     - ExpoModulesCore
     - ExpoModulesWorklets
-  - ExpoImage (59.0.0):
+  - ExpoImage (59.0.1):
     - ExpoModulesCore
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
-  - ExpoImage/Tests (59.0.0):
+  - ExpoImage/Tests (59.0.1):
     - ExpoModulesCore
     - ExpoModulesTestCore
     - libwebp (>= 1.3.2)
@@ -451,7 +451,7 @@ PODS:
     - ExpoModulesTestCore
   - ExpoLocationMotionActivity (59.0.1):
     - ExpoLocation
-  - ExpoLogBox (59.0.1):
+  - ExpoLogBox (59.0.2):
     - React-Core
   - ExpoMailComposer (59.0.0):
     - ExpoModulesCore
@@ -462,23 +462,23 @@ PODS:
     - ExpoModulesCore
   - ExpoMaps/Tests (59.0.0):
     - ExpoModulesCore
-  - ExpoMediaLibrary (59.0.1):
+  - ExpoMediaLibrary (59.0.2):
     - ExpoModulesCore
     - React-Core
-  - ExpoMediaLibrary/Tests (59.0.1):
+  - ExpoMediaLibrary/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
     - React-Core
-  - ExpoMediaLibraryImageLoader (59.0.1):
+  - ExpoMediaLibraryImageLoader (59.0.2):
     - React-Core
     - React-RCTImage
-  - ExpoMediaSession (59.0.0):
+  - ExpoMediaSession (59.0.1):
     - ExpoModulesCore
-  - ExpoMediaSession/Tests (59.0.0):
+  - ExpoMediaSession/Tests (59.0.1):
     - ExpoModulesCore
   - ExpoMeshGradient (59.0.0):
     - ExpoModulesCore
-  - ExpoModulesCore (59.0.1):
+  - ExpoModulesCore (59.0.2):
     - ExpoModulesJSI
     - hermes-engine
     - RCTRequired
@@ -504,34 +504,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoModulesCore/Benchmarks (59.0.1):
-    - ExpoModulesJSI
-    - ExpoModulesTestCore
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-FabricImage
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-jsinspector
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
-  - ExpoModulesCore/Tests (59.0.1):
+  - ExpoModulesCore/Benchmarks (59.0.2):
     - ExpoModulesJSI
     - ExpoModulesTestCore
     - hermes-engine
@@ -558,10 +531,37 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoModulesJSI (59.0.1):
+  - ExpoModulesCore/Tests (59.0.2):
+    - ExpoModulesJSI
+    - ExpoModulesTestCore
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-FabricImage
+    - React-featureflags
+    - React-graphics
+    - React-ImageManager
+    - React-jsi
+    - React-jsinspector
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - Yoga
+  - ExpoModulesJSI (59.0.2):
     - React-Core
     - ReactCommon
-  - ExpoModulesJSI/Tests (59.0.1):
+  - ExpoModulesJSI/Tests (59.0.2):
     - React-Core
     - ReactCommon
   - ExpoModulesTestCore (59.0.0):
@@ -570,14 +570,14 @@ PODS:
   - ExpoModulesTestCore/Tests (59.0.0):
     - ExpoModulesCore
     - React-hermes
-  - ExpoModulesWorklets (59.0.1):
+  - ExpoModulesWorklets (59.0.2):
     - ExpoModulesCore
     - ExpoModulesJSI
-  - ExpoModulesWorklets/Tests (59.0.1):
+  - ExpoModulesWorklets/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesJSI
     - ExpoModulesTestCore
-  - ExpoModulesWorkletsAdapter (59.0.1):
+  - ExpoModulesWorkletsAdapter (59.0.2):
     - ExpoModulesCore
     - ExpoModulesJSI
     - ExpoModulesWorklets
@@ -587,12 +587,12 @@ PODS:
   - ExpoNetwork/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoNotifications (59.0.1):
+  - ExpoNotifications (59.0.2):
     - ExpoModulesCore
-  - ExpoNotifications/Tests (59.0.1):
+  - ExpoNotifications/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoObserve (59.0.1):
+  - ExpoObserve (59.0.2):
     - EASClient
     - ExpoModulesCore
     - EXUpdatesInterface
@@ -619,7 +619,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoObserve/ColdStartTests (59.0.1):
+  - ExpoObserve/ColdStartTests (59.0.2):
     - EASClient
     - ExpoModulesCore
     - EXUpdatesInterface
@@ -646,7 +646,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoObserve/Tests (59.0.1):
+  - ExpoObserve/Tests (59.0.2):
     - EASClient
     - ExpoModulesCore
     - EXUpdatesInterface
@@ -673,12 +673,14 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - ExpoObserveInterface (59.0.0)
+  - ExpoObserveInterface/Tests (59.0.0)
   - ExpoPrint (59.0.0):
     - ExpoModulesCore
-  - ExpoRouter (59.0.1):
+  - ExpoRouter (59.0.2):
     - ExpoModulesCore
     - RNScreens
-  - ExpoRouter/Tests (59.0.1):
+  - ExpoRouter/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
     - RNScreens
@@ -711,13 +713,13 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - ExpoSecureStore (59.0.0):
+  - ExpoSecureStore (59.0.1):
     - ExpoModulesCore
   - ExpoSensors (59.0.0):
     - ExpoModulesCore
   - ExpoSensors/Tests (59.0.0):
     - ExpoModulesCore
-  - ExpoSharing (59.0.0):
+  - ExpoSharing (59.0.1):
     - ExpoModulesCore
   - ExpoSMS (59.0.0):
     - ExpoModulesCore
@@ -729,14 +731,14 @@ PODS:
   - ExpoSpeech/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoSplashScreen (59.0.0):
+  - ExpoSplashScreen (59.0.1):
     - ExpoModulesCore
-  - ExpoSQLite (59.0.1):
+  - ExpoSQLite (59.0.2):
     - ExpoModulesCore
-  - ExpoSQLite/Benchmarks (59.0.1):
+  - ExpoSQLite/Benchmarks (59.0.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoSQLite/Tests (59.0.1):
+  - ExpoSQLite/Tests (59.0.2):
     - ExpoModulesCore
     - ExpoModulesTestCore
   - ExpoStatusBar (59.0.0):
@@ -755,9 +757,9 @@ PODS:
   - ExpoSystemUI/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoTaskManager (59.0.0):
+  - ExpoTaskManager (59.0.1):
     - ExpoModulesCore
-  - ExpoTaskManager/Tests (59.0.0):
+  - ExpoTaskManager/Tests (59.0.1):
     - ExpoModulesCore
     - ExpoModulesTestCore
   - ExpoTrackingTransparency (59.0.0):
@@ -765,7 +767,7 @@ PODS:
   - ExpoTrackingTransparency/Tests (59.0.0):
     - ExpoModulesCore
     - ExpoModulesTestCore
-  - ExpoUI (59.0.1):
+  - ExpoUI (59.0.2):
     - ExpoModulesCore
     - ExpoModulesWorklets
     - React-RCTFabric
@@ -3777,6 +3779,8 @@ DEPENDENCIES:
   - ExpoObserve (from `../../../packages/expo-observe/ios`)
   - ExpoObserve/ColdStartTests (from `../../../packages/expo-observe/ios`)
   - ExpoObserve/Tests (from `../../../packages/expo-observe/ios`)
+  - ExpoObserveInterface (from `../../../packages/expo-observe-interface/ios`)
+  - ExpoObserveInterface/Tests (from `../../../packages/expo-observe-interface/ios`)
   - ExpoPrint (from `../../../packages/expo-print/ios`)
   - ExpoRouter (from `../../../packages/expo-router/ios`)
   - ExpoRouter/Tests (from `../../../packages/expo-router/ios`)
@@ -4141,6 +4145,9 @@ EXTERNAL SOURCES:
   ExpoObserve:
     inhibit_warnings: false
     :path: "../../../packages/expo-observe/ios"
+  ExpoObserveInterface:
+    inhibit_warnings: false
+    :path: "../../../packages/expo-observe-interface/ios"
   ExpoPrint:
     inhibit_warnings: false
     :path: "../../../packages/expo-print/ios"
@@ -4441,7 +4448,7 @@ SPEC CHECKSUMS:
   EXConstants: bedb31f509ecc91f032212fa7f107d204139e910
   EXJSONUtils: 122042130542701a468e2e8ab446b0052f56ab42
   EXManifests: c81d56958d3b11035425feacde3e08ce9e268fdf
-  Expo: 178def1669bb93c69295334f38c3ef4a5d9cfbae
+  Expo: daf6bc7d7b2ea6efa82bfb305e1537015590364a
   expo-dev-client: 553aa400816a28d9e83e91c1bb260cc493799075
   expo-dev-launcher: 250afc37bbeeb4d76ecd2c151f32be73f40a7c5b
   expo-dev-menu: 3bbbb20ca852ad98ee1ba32b2ec312d4d4088015
@@ -4449,19 +4456,19 @@ SPEC CHECKSUMS:
   ExpoAgeRange: f1e106febb35dd34f9c8eeac3b68b0c4ef15dfe2
   ExpoAI: 8e7b31881675e658f9121f9e09ef9b06a93eae4e
   ExpoAppIntegrity: e089adcabf0e72b58e22fec2c97381e9fb03c7f0
-  ExpoAppIntents: 511007e131bfcaf976fed69487b01289798ef10f
+  ExpoAppIntents: c8358648c2aaf567c98927c46c939b8658b1d5a5
   ExpoAppleAuthentication: c665a00cb321f0da35a0885bad610ff1e5851192
   ExpoApplication: 54402f3f84985e8d55622befc230049c42744dcc
   ExpoAsset: c461f9da81eba706bb6051b8b9d916782c52b1f6
-  ExpoAudio: f73061863182a065d64b5dbcd2fa9599a8621f38
-  ExpoBackgroundFetch: 20436f5c39d93a8997862ae04b192521fce38581
-  ExpoBackgroundTask: 17f80db9e3cf85b962b4c96b76b0e7825cd533de
+  ExpoAudio: eabb18506ea9b1715fd508ae6914b2ea6a66626c
+  ExpoBackgroundFetch: 1061732c3d1f9edbf9563063b9b1e13190dbedca
+  ExpoBackgroundTask: b719036be6f9dc27a55a85189111699e4699fe43
   ExpoBattery: 96df01bf3c5e13678076e3367544af106996e7af
   ExpoBlob: 332054c868bf442e5dd4dca4a4e85c70ce167293
-  ExpoBlur: 85d515e32aca0d0a0a2dcf703629d36e1aa49f61
+  ExpoBlur: 3f4d120e034673867f4e16dd40ddc7cd07a11bd9
   ExpoBrightness: fbe24cd36178e6d545872c87e409077fa98f8264
-  ExpoBrownfield: a6f7f3a8dad0d235e61863722fe7dc6d17cdd542
-  ExpoCalendar: 18665d5d00a9dc8f0d32daeb6880089b0cfd2a25
+  ExpoBrownfield: 9d27323c4e7a620a357f40ad9c5af3190b24a18b
+  ExpoCalendar: 788d8c890b5b209f14f56ddc3f447f91925bb3a3
   ExpoCamera: e98d62f4a1219b4d061d9a6b7956d7ec823bccf8
   ExpoCameraBarcodeScanning: d756a2fc862f922b8b958dc60777879a0a1bcc7c
   ExpoCellular: 8fdbf016a397aa8ad23854c8ae9b36805ff24f62
@@ -4471,7 +4478,7 @@ SPEC CHECKSUMS:
   ExpoDevice: 85487601f13b9329656448250910417ea456cb31
   ExpoDocumentPicker: 5381dc1ff9a990245d0d69cc29f6c5b41ce9753c
   ExpoDomWebView: 2a7519d504378ef7491f67c6eaaff1708f6a4eb4
-  ExpoFileSystem: 4f914cf31ba1c793e3af12c9096a677a6d992cf5
+  ExpoFileSystem: 55e35e825e04c4f9af407ef1f234d126b0b390f2
   ExpoFont: 3033ad3cc0cee216091fbc025878f40e326b80aa
   ExpoGL: 87731874e37a879ed11e3e987ec89368b0b46abb
   ExpoGlassEffect: cb501e258112e256d922e424f66a6f76b59e3c6a
@@ -4489,40 +4496,41 @@ SPEC CHECKSUMS:
   ExpoLocalization: 2b159f8f6d98acd14fede85716f6dfa910bc28bd
   ExpoLocation: e02a875c44f8ece02d3f750f944543b9946c067d
   ExpoLocationMotionActivity: c707b7bc61d67ddf7926574c9a6765ca49a8625f
-  ExpoLogBox: 21740c444836b114acc3640c1ec3a4edd59049ce
+  ExpoLogBox: c12b019cb05f90f6bda53232bd25d3dbeec56223
   ExpoMailComposer: c2930c6ce0d11b61c2c774d82174a42dc703764c
   ExpoMaps: 9878be41a141b8973e91f3449b9d24c460e23faf
-  ExpoMediaLibrary: fea825004c886bed15ee0051cac4ea38d347ccbd
-  ExpoMediaLibraryImageLoader: 1e2e13a0b7adadeb1a1bc54ac66bfe8a6f398dbf
-  ExpoMediaSession: b05882a7aacf7df1339f111367b06b801a1fc3ec
+  ExpoMediaLibrary: ac610b018763491c56f74a6d466386b0c5bd4b7f
+  ExpoMediaLibraryImageLoader: 371b994641373bd9e5e082ac1a1868232de9a16d
+  ExpoMediaSession: bafbc4927453e550a5dfc7729f9daaca6797c444
   ExpoMeshGradient: 7ee8b14c8bbcdfadf3e22530d6a6a4c8845dc8ba
-  ExpoModulesCore: fef6b95a152c90812ca10091c5b154472c3e4d10
-  ExpoModulesJSI: f737673f207adc6cd7c3d9864c06ac0b8cea71a8
+  ExpoModulesCore: 3d89ec863c78a22fed762d8e87e096096e038d60
+  ExpoModulesJSI: 336e40796758d584bfdc4cd45c8de9b5156a1e2f
   ExpoModulesTestCore: ed470556bfb5c89c1996d557b31d67d4246fca41
-  ExpoModulesWorklets: 1b6882c8fcd54e1ba531477eaa402422ff95d596
-  ExpoModulesWorkletsAdapter: 0934dda1cfd3c18e7bb430ea5a0c197a3f007f0f
+  ExpoModulesWorklets: f7b7fb810709a52a01f7f4eccfe4cf7a0f74818c
+  ExpoModulesWorkletsAdapter: c194ad091f08b9ccc9d1b3a397e47675875b4178
   ExpoNetwork: 1bc8b5bd2064c3cad59677f6118aeacb69a16f63
-  ExpoNotifications: 2fbde1b2919577369c63b6e1949db91bb7fae94e
-  ExpoObserve: fc49488aecc73d48f77937776b44a9ee17435dc1
+  ExpoNotifications: 4bcf338d7c8dda1a20e27e6da90e8d0a11d0878e
+  ExpoObserve: fc0a6ba4ae9343d495e7958f3d044ab30ffd4634
+  ExpoObserveInterface: 6bdd4f101c314923d1d0851c291508b9aa840af8
   ExpoPrint: 25bde497cfb3332606f2e6e3d6395b60e6eaca58
-  ExpoRouter: 42f579d9e82e5ef275ce259deed3303ce8bfea79
+  ExpoRouter: 770b8b44a5ad1a6798154a377ab40d2bb29add8d
   ExpoScreenCapture: 0a63138588acfc469b8d91ff8491476ec17e9889
   ExpoScreenOrientation: 8af2ef5ad4b1a8288fc3df91698a71a798f26b23
-  ExpoSecureStore: 320539e3057e5418cc94f8a105527c85477e45fd
+  ExpoSecureStore: 170b1c3d479462dbd7c82aba01043baaf20f5f31
   ExpoSensors: adf5c3990e617e0984571ddb0e8ab2b725eabfe0
-  ExpoSharing: c45971ddc5f54ceda4e36c3f831f03294e80bab4
+  ExpoSharing: 2a225ec44b602242d977b7c24113e7d23aeed572
   ExpoSMS: 1e328eed329cd478b0037672003ab9d7df343a97
   ExpoSpeech: 84cc977a28c27263df444473e56ab687b4b6478d
-  ExpoSplashScreen: 343f67ca72f83b4a041121867fb0595c35cd06f2
-  ExpoSQLite: 873ddd5ebe9a6edd1c71e33a855dfc2e6dd85d2c
+  ExpoSplashScreen: 0e763793aa9cf6c3687ce0636c89d48db2affa52
+  ExpoSQLite: eff1ec844e95a636fe484d04490231a3d48e71f7
   ExpoStatusBar: bd1ab7ca813b84d894f2dd159bfad41b8b41df63
   ExpoStoreReview: 6337f944110a454ae9ca9c179e6fd1cfde805909
   ExpoStructuredHeaders: 5ec0afe3ad658400bcbc528ee5d6edd04ddd0ef3
   ExpoSymbols: c2b3e18d1e2d798c6ccc42c7ac8f10f30a832187
   ExpoSystemUI: e59b1b2314ca00532c6b41dc29640cfeb3cbc384
-  ExpoTaskManager: 1cf1af30b4ba9a329da679eb0556638ea6a0158d
+  ExpoTaskManager: 292ad07dad019e352d0653cc26c6d02a0a5b9cce
   ExpoTrackingTransparency: 94f5650dcf16f195f1729a3e6618cf79ee26ad5a
-  ExpoUI: 3950db37d97288250a76c5e3b723d253b0c62672
+  ExpoUI: 30fd9e1194145a1c3c99ad333d9637a5a0d9dbe3
   ExpoVideo: 849a0c686600034cf55f64231499315a807d91e5
   ExpoVideoDashSupportModule: a8197584e7b7e533a67e75d3349c5fa827358ad6
   ExpoWebBrowser: 8dbfc6e2fe1f948198eebc1f0474423ae446c8c1
