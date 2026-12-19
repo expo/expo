@@ -142,8 +142,9 @@ export class SQLiteDatabase {
    * @param task An async function to execute within a transaction.
    */
   public async withTransactionAsync(task: () => Promise<void>): Promise<void> {
+    // A failed BEGIN opens no transaction, so a ROLLBACK would end a transaction of another caller.
+    await this.execAsync('BEGIN');
     try {
-      await this.execAsync('BEGIN');
       await task();
       await this.execAsync('COMMIT');
     } catch (e) {
@@ -190,7 +191,6 @@ export class SQLiteDatabase {
       throw new Error('withExclusiveTransactionAsync is not supported on web');
     }
     const transaction = await Transaction.createAsync(this);
-    let error;
     try {
       await transaction.execAsync('BEGIN');
       await task(transaction);
@@ -201,12 +201,9 @@ export class SQLiteDatabase {
       } catch {
         // SQLite may already have rolled back; preserve the original error.
       }
-      error = e;
+      throw e;
     } finally {
       await transaction.closeAsync();
-    }
-    if (error) {
-      throw error;
     }
   }
 
@@ -333,8 +330,9 @@ export class SQLiteDatabase {
    * @param task An async function to execute within a transaction.
    */
   public withTransactionSync(task: () => void): void {
+    // A failed BEGIN opens no transaction, so a ROLLBACK would end a transaction of another caller.
+    this.execSync('BEGIN');
     try {
-      this.execSync('BEGIN');
       task();
       this.execSync('COMMIT');
     } catch (e) {
