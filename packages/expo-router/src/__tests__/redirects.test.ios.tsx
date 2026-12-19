@@ -203,7 +203,7 @@ it('deep link to a dynamic redirect', async () => {
   });
 });
 
-it('keeps extra params as query params', async () => {
+it('adds source-only params before the extra query params', async () => {
   mockRedirects.mockReturnValue([
     {
       source: '/foo/[slug]',
@@ -238,9 +238,10 @@ it('keeps extra params as query params', async () => {
               key: expect.any(String),
               name: 'bar',
               params: {
+                slug: 'hello',
                 extra: 'param',
               },
-              path: '/bar?extra=param',
+              path: '/bar?slug=hello&extra=param',
             },
           ],
           stale: false,
