@@ -9,11 +9,13 @@ let onPushToStartTokenReceived = "onExpoWidgetsPushToStartTokenReceived"
 let onTokenReceived = "onExpoWidgetsTokenReceived"
 let onLiveActivityStateChanged = "onExpoWidgetsLiveActivityStateChanged"
 let onLiveActivityStarted = "onExpoWidgetsLiveActivityStarted"
+let onActivitiesEnabledChanged = "onExpoWidgetsActivitiesEnabledChanged"
 let onUserInteractionNotification = Notification.Name(onUserInteraction)
 
 public final class WidgetsModule: Module {
   var pushToStartTokenObserverTask: Task<Void, Never>?
   var liveActivityStartObserverTask: Task<Void, Never>?
+  var activitiesEnabledObserverTask: Task<Void, Never>?
 
   public func definition() -> ModuleDefinition {
     Name("ExpoWidgets")
@@ -23,6 +25,7 @@ public final class WidgetsModule: Module {
       onTokenReceived,
       onLiveActivityStateChanged,
       onLiveActivityStarted,
+      onActivitiesEnabledChanged,
       onUserInteraction
     )
 
@@ -63,9 +66,19 @@ public final class WidgetsModule: Module {
       liveActivityStartObserverTask = nil
     }
 
+    OnStartObserving(onActivitiesEnabledChanged) {
+      observeActivitiesEnabled()
+    }
+
+    OnStopObserving(onActivitiesEnabledChanged) {
+      activitiesEnabledObserverTask?.cancel()
+      activitiesEnabledObserverTask = nil
+    }
+
     OnDestroy {
       pushToStartTokenObserverTask?.cancel()
       liveActivityStartObserverTask?.cancel()
+      activitiesEnabledObserverTask?.cancel()
     }
 
     Constant("widgetsDirectory") { () -> String? in
@@ -194,6 +207,17 @@ public final class WidgetsModule: Module {
           "activityId": activity.id,
           "name": activity.content.state.name
         ])
+      }
+    }
+  }
+
+  private func observeActivitiesEnabled() {
+    activitiesEnabledObserverTask?.cancel()
+    // The sequence stops when its ActivityAuthorizationInfo is deallocated, so the task keeps a reference.
+    let authorizationInfo = ActivityAuthorizationInfo()
+    activitiesEnabledObserverTask = Task {
+      for await enabled in authorizationInfo.activityEnablementUpdates {
+        sendEvent(onActivitiesEnabledChanged, ["enabled": enabled])
       }
     }
   }
