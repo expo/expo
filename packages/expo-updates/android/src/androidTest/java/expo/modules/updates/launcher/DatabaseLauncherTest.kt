@@ -12,11 +12,16 @@ import expo.modules.updates.db.entity.AssetEntity
 import expo.modules.updates.db.entity.UpdateEntity
 import expo.modules.updates.db.enums.UpdateStatus
 import expo.modules.updates.logging.UpdatesLogger
+import expo.modules.updates.manifest.EmbeddedManifestUtils
+import expo.modules.updates.manifest.EmbeddedUpdate
 import expo.modules.updates.selectionpolicy.SelectionPolicy
 import expo.modules.updates.selectionpolicy.SelectionPolicyFactory
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.spyk
+import io.mockk.unmockkObject
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
@@ -94,6 +99,39 @@ class DatabaseLauncherTest {
   }
 
   @Test
+  fun testLaunch_UsesCurrentResourcePathForAnAlreadyRegisteredUpdate() = runTest {
+    val configuration = testConfiguration(hasEmbeddedUpdate = true)
+    val update = readyUpdate(configuration.scopeKey, Date())
+    val storedFont = AssetEntity("font-key", "ttf").apply {
+      relativePath = "file:///android_res/raw/old_name.ttf"
+    }
+    val bundle = launchAssetEntity().apply { embeddedAssetFilename = "index.android.bundle" }
+    db.updateDao().insertUpdate(update)
+    db.assetDao().insertAssets(listOf(bundle, storedFont), update)
+
+    val embeddedFont = AssetEntity(storedFont.key, "ttf").apply {
+      resourcesFolder = "raw"
+      resourcesFilename = "new_name"
+    }
+    val embedded = mockk<EmbeddedUpdate> {
+      every { updateEntity } returns update
+      every { assetEntityList } returns listOf(bundle, embeddedFont)
+    }
+    mockkObject(EmbeddedManifestUtils)
+    try {
+      every { EmbeddedManifestUtils.getEmbeddedUpdate(context, configuration) } returns embedded
+      every { EmbeddedManifestUtils.getOriginalEmbeddedUpdate(context, configuration) } returns embedded
+      val launcher = databaseLauncher(configuration)
+      launcher.launch(db)
+
+      val paths = launcher.localAssetFiles!!.entries.associate { (asset, path) -> asset.key to path }
+      Assert.assertEquals("file:///android_res/raw/new_name.ttf", paths[storedFont.key])
+    } finally {
+      unmockkObject(EmbeddedManifestUtils)
+    }
+  }
+
+  @Test
   fun testGetLaunchableUpdate_SkipsUpdateWithMissingLaunchAsset() = runTest {
     val configuration = testConfiguration()
 
@@ -120,12 +158,12 @@ class DatabaseLauncherTest {
     Assert.assertNull(databaseLauncher(configuration).getLaunchableUpdate(db))
   }
 
-  private fun testConfiguration() = UpdatesConfiguration(
+  private fun testConfiguration(hasEmbeddedUpdate: Boolean = false) = UpdatesConfiguration(
     null,
     mapOf(
       "updateUrl" to Uri.parse("https://example.com"),
       "runtimeVersion" to "1.0",
-      "hasEmbeddedUpdate" to false
+      "hasEmbeddedUpdate" to hasEmbeddedUpdate
     )
   )
 

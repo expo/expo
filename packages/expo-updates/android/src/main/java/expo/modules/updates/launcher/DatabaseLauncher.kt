@@ -117,6 +117,8 @@ class DatabaseLauncher(
     val assetEntities = database.assetDao().loadAssetsForUpdate(launchedUpdate!!.id)
 
     localAssetFiles = embeddedAssetFileMap().apply {
+      // A binary upgrade can rename a resource without changing its content key.
+      val embeddedKeys = keys.mapNotNullTo(mutableSetOf()) { it.key }
       val downloadJobs = mutableListOf<Deferred<Pair<AssetEntity, File?>>>()
 
       for (asset in assetEntities) {
@@ -131,7 +133,7 @@ class DatabaseLauncher(
             Pair(asset, assetFile)
           }
           downloadJobs.add(job)
-        } else {
+        } else if (asset.key !in embeddedKeys) {
           this[asset] = filename
         }
       }
