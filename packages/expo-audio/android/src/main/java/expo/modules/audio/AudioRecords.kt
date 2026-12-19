@@ -108,8 +108,8 @@ enum class AndroidAudioEncoder(val value: String) : Enumerable {
 
 @Record
 class AudioLockScreenOptions(
-  val showSeekForward: Boolean,
-  val showSeekBackward: Boolean,
+  val showSeekForward: Boolean = false,
+  val showSeekBackward: Boolean = false,
   val showNextTrack: Boolean = false,
   val showPreviousTrack: Boolean = false,
   val isLiveStream: Boolean? = null,
