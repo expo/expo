@@ -158,6 +158,83 @@ describe('watchHeadingAsync', () => {
   });
 });
 
+describe('a watch that fails to start', () => {
+  const startError = new Error('Not authorized to use location services');
+
+  beforeEach(() => {
+    mockProperty(
+      ExpoLocation,
+      'removeWatchAsync',
+      jest.fn(async () => {})
+    );
+  });
+
+  it(`watchPositionAsync removes the watch and its callbacks`, async () => {
+    mockProperty(
+      ExpoLocation,
+      'watchPositionImplAsync',
+      jest.fn(async () => {
+        throw startError;
+      })
+    );
+    const callback = jest.fn();
+    const errorHandler = jest.fn();
+
+    await expect(Location.watchPositionAsync({}, callback, errorHandler)).rejects.toBe(startError);
+    const watchId = Location._getCurrentWatchId();
+    expect(ExpoLocation.removeWatchAsync).toHaveBeenCalledWith(watchId);
+
+    ExpoLocation.emit('Expo.locationChanged', { watchId, location: fakeReturnValue });
+    ExpoLocation.emit('Expo.locationError', { watchId, reason: 'Location unavailable' });
+    expect(callback).not.toHaveBeenCalled();
+    expect(errorHandler).not.toHaveBeenCalled();
+  });
+
+  it(`watchHeadingAsync removes the watch and its callbacks`, async () => {
+    mockProperty(
+      ExpoLocation,
+      'watchDeviceHeading',
+      jest.fn(async () => {
+        throw startError;
+      })
+    );
+    const callback = jest.fn();
+    const errorHandler = jest.fn();
+
+    await expect(Location.watchHeadingAsync(callback, errorHandler)).rejects.toBe(startError);
+    const watchId = Location._getCurrentWatchId();
+    expect(ExpoLocation.removeWatchAsync).toHaveBeenCalledWith(watchId);
+
+    ExpoLocation.emit('Expo.headingChanged', { watchId, heading: { trueHeading: 1 } });
+    ExpoLocation.emit('Expo.locationError', { watchId, reason: 'Heading unavailable' });
+    expect(callback).not.toHaveBeenCalled();
+    expect(errorHandler).not.toHaveBeenCalled();
+  });
+
+  it(`watchMotionActivityAsync removes the watch and its callbacks`, async () => {
+    mockProperty(
+      ExpoLocation,
+      'watchMotionActivityImplAsync',
+      jest.fn(async () => {
+        throw startError;
+      })
+    );
+    const callback = jest.fn();
+    const errorHandler = jest.fn();
+
+    await expect(Location.watchMotionActivityAsync(callback, errorHandler)).rejects.toBe(
+      startError
+    );
+    const watchId = Location._getCurrentWatchId();
+    expect(ExpoLocation.removeWatchAsync).toHaveBeenCalledWith(watchId);
+
+    ExpoLocation.emit('Expo.motionActivityChanged', { watchId, activity: { stationary: true } });
+    ExpoLocation.emit('Expo.locationError', { watchId, reason: 'Motion activity unavailable' });
+    expect(callback).not.toHaveBeenCalled();
+    expect(errorHandler).not.toHaveBeenCalled();
+  });
+});
+
 describe('reverseGeocodeAsync', () => {
   it(`rejects non-numeric latitude/longitude`, () => {
     // We need to cast these latitude/longitude strings to any type, so TypeScript diagnostics will pass here.

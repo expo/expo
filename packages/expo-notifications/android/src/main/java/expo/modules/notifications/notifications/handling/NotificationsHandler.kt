@@ -11,6 +11,7 @@ import expo.modules.notifications.notifications.interfaces.NotificationListener
 import expo.modules.notifications.notifications.model.Notification
 import expo.modules.notifications.notifications.model.NotificationBehaviorRecord
 import expo.modules.notifications.notifications.model.RemoteNotificationContent
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [NotificationListener] responsible for managing app's reaction to incoming
@@ -32,7 +33,7 @@ open class NotificationsHandler : Module(), NotificationListener {
    */
   private lateinit var handler: Handler
 
-  private val tasksMap = mutableMapOf<String, SingleNotificationHandlerTask>()
+  private val tasksMap = ConcurrentHashMap<String, SingleNotificationHandlerTask>()
 
   override fun definition() = ModuleDefinition {
     Name("ExpoNotificationsHandlerModule")
@@ -77,14 +78,17 @@ open class NotificationsHandler : Module(), NotificationListener {
    * Called by the app with [NotificationBehaviorRecord] representing requested behavior
    * that should be applied to the notification.
    *
-   * @param identifier Identifier of the task which asked for behavior.
-   * @param behavior   Behavior to apply to the notification.
-   * @param promise    Promise to resolve once the notification is successfully presented
+   * @param taskId   Identifier of the task which asked for behavior.
+   * @param behavior Behavior to apply to the notification.
+   * @param promise  Promise to resolve once the notification is successfully presented
    * or fails to be presented.
    */
-  private fun handleNotificationAsync(identifier: String, behavior: NotificationBehaviorRecord, promise: Promise) {
-    val task = tasksMap[identifier]
-      ?: throw NotificationWasAlreadyHandledException(identifier)
+  private fun handleNotificationAsync(taskId: String, behavior: NotificationBehaviorRecord, promise: Promise) {
+    // JS code from an earlier version of this package passes the notification identifier
+    // instead of the task identifier.
+    val task = tasksMap[taskId]
+      ?: tasksMap.values.firstOrNull { it.identifier == taskId }
+      ?: throw NotificationWasAlreadyHandledException(taskId)
 
     with(behavior) {
       task.processNotificationWithBehavior(
@@ -118,7 +122,7 @@ open class NotificationsHandler : Module(), NotificationListener {
       notification,
       this
     )
-    tasksMap[task.identifier] = task
+    tasksMap[task.taskId] = task
     task.start()
   }
 
@@ -129,6 +133,6 @@ open class NotificationsHandler : Module(), NotificationListener {
    * @param task Task that just fulfilled its responsibility.
    */
   fun onTaskFinished(task: SingleNotificationHandlerTask) {
-    tasksMap.remove(task.identifier)
+    tasksMap.remove(task.taskId)
   }
 }

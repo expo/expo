@@ -13,7 +13,9 @@ private let EXECUTE_TASK_EVENT_NAME = "TaskManager.executeTask"
 
 public final class TaskManagerModule: Module, EXTaskManagerInterface {
   let appId: AppId = "mainApplication"
-  var eventsQueue: [[String: Any]]? = []
+  // Events that come before JS starts to observe them. Set to `nil` when JS starts to observe.
+  // `execute(withBody:)` can run on any thread, so the queue is behind a lock.
+  private let eventsQueue = Mutex<[[String: Any]]?>([])
 
   public func definition() -> ModuleDefinition {
     Name("ExpoTaskManager")
@@ -30,14 +32,15 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
       EXTaskService.shared.setTaskManager(self, forAppId: appId, withUrl: findAppUrl())
 
       // When `OnStartObserving` is called, the app is ready to execute new tasks.
-      // It sends all events that were queued before this call.
-      if let eventsQueue {
-        for eventBody in eventsQueue {
-          sendEvent(EXECUTE_TASK_EVENT_NAME, eventBody)
-        }
+      // It sends all events that were queued before this call. We will not need the queue anymore.
+      let queuedEvents = eventsQueue.withLock { queue in
+        let events = queue ?? []
+        queue = nil
+        return events
       }
-      // We will not need the queue anymore.
-      eventsQueue = nil
+      for eventBody in queuedEvents {
+        sendEvent(EXECUTE_TASK_EVENT_NAME, eventBody)
+      }
     }
 
     AsyncFunction("isAvailableAsync") {
@@ -95,11 +98,13 @@ public final class TaskManagerModule: Module, EXTaskManagerInterface {
   }
 
   public func execute(withBody body: [String: Any]) {
-    if eventsQueue != nil {
+    let isQueued = eventsQueue.withLock { queue in
       // The module was created, but JS is not listening for events yet.
       // In that case we need to queue them up.
-      eventsQueue?.append(body)
-    } else {
+      queue?.append(body)
+      return queue != nil
+    }
+    if !isQueued {
       // JS is already listening to the event, we can emit it straight away.
       sendEvent(EXECUTE_TASK_EVENT_NAME, body)
     }

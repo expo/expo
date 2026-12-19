@@ -23,9 +23,10 @@ open class HandlerModule: Module, NotificationDelegate, SingleNotificationHandle
       NotificationCenterManager.shared.removeDelegate(self)
     }
 
-    AsyncFunction("handleNotificationAsync") { (identifier: String, behavior: NotificationBehavior, promise: Promise) in
-      guard let task = tasksMap[identifier] else {
-        promise.reject("ERR_NOTIFICATION_HANDLED", "Failed to handle notification \(identifier) because it has already been handled")
+    AsyncFunction("handleNotificationAsync") { (taskId: String, behavior: NotificationBehavior, promise: Promise) in
+      // JS code from an earlier version of this package passes the notification identifier instead of the task identifier.
+      guard let task = tasksMap[taskId] ?? tasksMap.values.first(where: { $0.identifier == taskId }) else {
+        promise.reject("ERR_NOTIFICATION_HANDLED", "Failed to handle notification task \(taskId) because it has already been handled")
         return
       }
       if task.processNotificationWithOptions(behavior.presentationOptions) {
@@ -42,7 +43,7 @@ open class HandlerModule: Module, NotificationDelegate, SingleNotificationHandle
   open func willPresent(_ notification: UNNotification, completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) -> Bool {
     dispatchPrecondition(condition: .onQueue(.main))
     let task = SingleNotificationHandlerTask(notification: notification, completionHandler: completionHandler, delegate: self)
-    tasksMap[task.identifier] = task
+    tasksMap[task.taskId] = task
     task.start()
     return true
   }
@@ -50,19 +51,21 @@ open class HandlerModule: Module, NotificationDelegate, SingleNotificationHandle
   // MARK: - SingleNotificationHandlerTaskDelegate
 
   public func taskDidFinish(_ task: SingleNotificationHandlerTask) {
-    tasksMap[task.identifier] = nil
+    tasksMap[task.taskId] = nil
   }
 
-  public func handleNotification(_ notification: UNNotification) {
+  public func handleNotification(_ notification: UNNotification, taskId: String) {
     sendEvent(onHandleNotification, [
       "id": notification.request.identifier,
+      "taskId": taskId,
       "notification": NotificationRecord(from: notification).toDictionary(appContext: appContext)
     ])
   }
 
-  public func handleNotificationTimeout(_ notification: UNNotification) {
+  public func handleNotificationTimeout(_ notification: UNNotification, taskId: String) {
     sendEvent(onHandleNotificationTimeout, [
       "id": notification.request.identifier,
+      "taskId": taskId,
       "notification": NotificationRecord(from: notification).toDictionary(appContext: appContext)
     ])
   }

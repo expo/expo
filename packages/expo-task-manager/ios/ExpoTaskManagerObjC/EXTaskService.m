@@ -329,7 +329,6 @@
                          withData:(nullable NSDictionary *)data
                         withError:(nullable NSError *)error
 {
-  id<EXTaskManagerInterface> taskManager = [self _taskManagerForAppId:task.appId];
   NSDictionary *executionInfo = [self _executionInfoForTask:task];
   NSDictionary *body = @{
     @"executionInfo": executionInfo,
@@ -339,24 +338,28 @@
   
   NSLog(@"EXTaskService: Executing task '%@' for app '%@'.", task.name, task.appId);
   
-  // Save an event so we can keep tracking events for this app
+  id<EXTaskManagerInterface> taskManager;
   @synchronized (_lockTarget) {
+    // Save an event so we can keep tracking events for this app
     NSMutableArray *appEvents = _events[task.appId] ?: [NSMutableArray new];
     [appEvents addObject:executionInfo[@"eventId"]];
     [_events setObject:appEvents forKey:task.appId];
+
+    // Look up the task manager and queue the event under the same lock that `setTaskManager:forAppId:withUrl:`
+    // holds while it drains the queue. Otherwise the event can be queued after the drain and wait for the next app start.
+    taskManager = [self _taskManagerForAppId:task.appId];
+
+    if (taskManager == nil) {
+      // The task manager is not there yet. Queue the event's body; it runs once the task manager is ready.
+      NSMutableArray *appEventsQueue = _eventsQueues[task.appId] ?: [NSMutableArray new];
+      [appEventsQueue addObject:body];
+      [_eventsQueues setObject:appEventsQueue forKey:task.appId];
+    }
   }
 
   if (taskManager != nil) {
     // Task manager is initialized and can execute events
     [taskManager executeWithBody:body];
-    return executionInfo[@"eventId"];
-  }
-
-  // The task manager is not there yet. Queue the event's body; it runs once the task manager is ready.
-  @synchronized (_lockTarget) {
-    NSMutableArray *appEventsQueue = _eventsQueues[task.appId] ?: [NSMutableArray new];
-    [appEventsQueue addObject:body];
-    [_eventsQueues setObject:appEventsQueue forKey:task.appId];
   }
   return executionInfo[@"eventId"];
 }
