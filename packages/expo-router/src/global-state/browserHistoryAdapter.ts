@@ -64,12 +64,13 @@ export function createBrowserHistoryAdapter(): BrowserHistoryAdapter {
 
       pending.push(done);
 
-      // If navigation didn't happen within 100ms, assume that it won't happen
-      // This may not be accurate, but hopefully it won't take so much time
-      // In Chrome, navigation seems to happen instantly in next microtask
-      // But on Firefox, it seems to take much longer, around 50ms from our testing
-      // We're using a hacky timeout since there doesn't seem to be way to know for sure
-      const timer = setTimeout(done, 100);
+      // If navigation didn't happen within 1s, assume that it won't happen.
+      // In Chrome, navigation seems to happen instantly in the next microtask.
+      // Firefox usually takes around 50ms, and a busy main thread can delay the
+      // popstate past 100ms. Resolving too early lets the next queued command
+      // run against the previous entry, so leave enough time for the traversal.
+      // There is no browser API to know for sure whether the traversal is pending.
+      const timer = setTimeout(done, 1000);
       const onPopState = () => done();
 
       window.addEventListener('popstate', onPopState);
