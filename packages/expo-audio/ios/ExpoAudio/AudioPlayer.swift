@@ -43,6 +43,8 @@ public final class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayabl
   let sessionUse: SessionUseSlot
   // Only touched on the session use queue.
   private var hold: (any SessionHold)?
+  // Taken by a pause that hands the session to another module. Only touched on the session use queue.
+  private var keptSession: (any SessionHold)?
   private var volumeBeforeDuck: Float?
 
   var isLooping = false {
@@ -645,6 +647,7 @@ public final class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayabl
     }
     sessionUse.sync {
       sessionUse.begin(sessionRequirements)
+      releaseKeptSessionOnQueue()
       restoreVolumeAfterDuck()
       if keepAudioSessionActive && hold == nil {
         hold = sessionUse.session.hold(client: sessionUse.client)
@@ -654,8 +657,18 @@ public final class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayabl
   }
 
   func pause() {
+    pause(deactivatingSession: true)
+  }
+
+  func pause(deactivatingSession: Bool) {
     sessionUse.sync {
       ref.pause()
+      if deactivatingSession {
+        releaseKeptSessionOnQueue()
+      } else if sessionUse.hasUse && !keepAudioSessionActive {
+        // Taken before the use ends, so the session never has zero uses and is not released.
+        keptSession = sessionUse.session.hold(client: sessionUse.client)
+      }
       endUseOnQueue()
     }
   }
@@ -670,7 +683,19 @@ public final class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayabl
     sessionUse.sync {
       hold?.release()
       hold = nil
+      releaseKeptSessionOnQueue()
     }
+  }
+
+  func releaseKeptSession() {
+    sessionUse.sync {
+      releaseKeptSessionOnQueue()
+    }
+  }
+
+  private func releaseKeptSessionOnQueue() {
+    keptSession?.release()
+    keptSession = nil
   }
 
   func setContinuesInBackground(_ continuesInBackground: Bool) {

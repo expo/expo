@@ -187,6 +187,69 @@ struct AudioPlayerSessionUseTests {
   }
 
   @Test
+  func `a pause that keeps the session holds it until the next play`() throws {
+    let (player, _) = makePlayer()
+    player.play()
+    let use = try #require(session.uses.last)
+
+    player.pause(deactivatingSession: false)
+
+    #expect(use.isEnded)
+    let hold = try #require(session.holds.first)
+    #expect(!hold.isReleased)
+
+    player.play()
+
+    #expect(hold.isReleased)
+    #expect(session.uses.last?.isEnded == false)
+  }
+
+  @Test
+  func `a later pause releases the session that an earlier pause kept`() throws {
+    let (player, _) = makePlayer()
+    player.play()
+    player.pause(deactivatingSession: false)
+
+    player.pause()
+
+    #expect(try #require(session.holds.first).isReleased)
+  }
+
+  @Test
+  func `releasing the holds releases the session that a pause kept`() throws {
+    let (player, _) = makePlayer()
+    player.play()
+    player.pause(deactivatingSession: false)
+
+    player.releaseHold()
+
+    #expect(try #require(session.holds.first).isReleased)
+  }
+
+  @Test
+  func `a pause that keeps the session takes no hold when the player has no use`() {
+    let (player, _) = makePlayer()
+
+    player.pause(deactivatingSession: false)
+
+    #expect(session.holds.isEmpty)
+  }
+
+  @Test
+  func `a pause that keeps the session adds no hold when the player keeps the session active`() {
+    let (player, _) = makePlayer()
+    player.keepAudioSessionActive = true
+    player.play()
+
+    player.pause(deactivatingSession: false)
+    player.play()
+    player.pause()
+
+    #expect(session.holds.count == 1)
+    #expect(!session.holds[0].isReleased)
+  }
+
+  @Test
   func `a change of background playback updates the live use`() throws {
     let (player, _) = makePlayer()
     player.play()
@@ -307,6 +370,54 @@ struct AudioModuleSessionClientTests {
     #expect(session.uses.count == 1)
     #expect(session.uses[0].isEnded)
     #expect(session.holds.first?.isReleased == true)
+  }
+
+  @Test
+  func `ending a player use while another module owns the session keeps the session`() async throws {
+    try await runtime.execute {
+      _ = try runtime.eval("expo.modules.ExpoAudio.setAudioSessionOwner(true)")
+      _ = try runtime.eval("globalThis.player = new expo.modules.ExpoAudio.AudioPlayer(null, 500, false, 0, false)")
+      _ = try runtime.eval("player.play()")
+      _ = try runtime.eval("player.pause()")
+    }
+
+    #expect(try #require(session.uses.last).isEnded)
+    let ownerHold = try #require(session.holds.first)
+    #expect(!ownerHold.isReleased)
+
+    try await runtime.execute {
+      _ = try runtime.eval("expo.modules.ExpoAudio.setAudioSessionOwner(false)")
+    }
+
+    #expect(ownerHold.isReleased)
+  }
+
+  @Test
+  func `setting the session owner again takes no second hold`() async throws {
+    try await runtime.execute {
+      _ = try runtime.eval("expo.modules.ExpoAudio.setAudioSessionOwner(true)")
+      _ = try runtime.eval("expo.modules.ExpoAudio.setAudioSessionOwner(true)")
+    }
+
+    #expect(session.holds.count == 1)
+  }
+
+  @Test
+  func `clearing the session owner releases the session that a pause kept`() async throws {
+    try await runtime.execute {
+      _ = try runtime.eval("globalThis.player = new expo.modules.ExpoAudio.AudioPlayer(null, 500, false, 0, false)")
+      _ = try runtime.eval("player.play()")
+      _ = try runtime.eval("player.pause(false)")
+    }
+
+    let keptSession = try #require(session.holds.first)
+    #expect(!keptSession.isReleased)
+
+    try await runtime.execute {
+      _ = try runtime.eval("expo.modules.ExpoAudio.setAudioSessionOwner(false)")
+    }
+
+    #expect(keptSession.isReleased)
   }
 }
 

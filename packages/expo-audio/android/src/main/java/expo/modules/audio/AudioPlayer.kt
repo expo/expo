@@ -186,8 +186,10 @@ class AudioPlayer @JS constructor(
     }
   }
 
+  // `deactivateSession` only applies to the shared audio session on iOS.
+  @Suppress("UNUSED_PARAMETER")
   @JS("pause")
-  fun pauseFromJS() {
+  fun pauseFromJS(deactivateSession: Boolean?) {
     module.pause(this)
   }
 
