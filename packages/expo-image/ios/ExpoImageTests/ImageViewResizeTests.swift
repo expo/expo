@@ -62,6 +62,32 @@ private struct LoadedView {
 @Suite("ImageView resizing")
 struct ImageViewResizeTests {
   @Test
+  func `a resize invalidates the old bitmap while a different source loads`() async throws {
+    let view = ImageView()
+    let url = try makeImageFile(pixelSize: square(100).size)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let small = ImageSource()
+    small.uri = url
+    small.width = 100 * view.screenScale
+    small.height = small.width
+    let large = ImageSource()
+    let largeURL = try makeImageFile(pixelSize: square(200).size)
+    defer { try? FileManager.default.removeItem(at: largeURL) }
+    large.uri = largeURL
+    large.width = 200 * view.screenScale
+    large.height = large.width
+    view.sources = [small, large]
+    view.bounds = square(100)
+    try await waitUntil { view.sourceImage != nil }
+    try #require(view.sourceImage?.cgImage != nil)
+
+    view.bounds = square(200)
+    #expect(view.sourceImage == nil)
+    try await waitUntil { view.sourceImage != nil }
+    #expect(view.sourceImage?.cgImage?.width == 200)
+  }
+
+  @Test
   func `keeps the rendered image when the view shrinks`() async throws {
     let loaded = try await LoadedView(imageSize: square(200).size, bounds: square(100))
     defer { loaded.removeFile() }
@@ -127,6 +153,72 @@ struct ImageViewResizeTests {
 @MainActor
 @Suite("ImageView late images")
 struct ImageViewLateImageTests {
+  enum Change: CaseIterable {
+    case none, clear, replace, recycle, imageRef
+  }
+
+  private func queueCompletion(on view: ImageView, cachedImage: UIImage?) async throws {
+    // Queue a memory hit or an invalid URL error on the next main queue turn, even on the main thread.
+    let queue = SDCallbackQueue(dispatchQueue: .main)
+    queue.policy = .dispatch
+    view.imageManager.optionsProcessor = SDWebImageOptionsProcessor { _, options, context in
+      var context = context ?? [:]
+      context[.callbackQueue] = queue
+      return SDWebImageOptionsResult(options: options, context: context)
+    }
+
+    let source = ImageSource()
+    let url = try #require(URL(string: "https://example.com/\(UUID().uuidString).png"))
+    if let cachedImage {
+      source.uri = url
+      await SDImageCache.shared.store(cachedImage, forKey: url.absoluteString, toDisk: false)
+    }
+    defer { SDImageCache.shared.removeImageFromMemory(forKey: url.absoluteString) }
+
+    view.cachePolicy = .memory
+    view.allowDownscaling = false
+    view.recyclingKey = "first"
+    view.sources = [source]
+    view.bounds = square(100)
+  }
+
+  @Test(arguments: Change.allCases, [true, false])
+  func `only the current source can display an image or report a result`(change: Change, success: Bool) async throws {
+    let view = ImageView()
+    let renderer = UIGraphicsImageRenderer(size: square(10).size)
+    let cached = success ? renderer.image { _ in } : nil
+    var didLoad = false
+    var didFail = false
+    view.onLoad.onEventSent = { _ in didLoad = true }
+    view.onError.onEventSent = { _ in didFail = true }
+    try await queueCompletion(on: view, cachedImage: cached)
+    try #require(!didLoad && !didFail && view.sourceImage == nil)
+
+    view.lockResource = true
+    var expected: UIImage?
+    switch change {
+    case .none:
+      expected = cached
+    case .clear:
+      view.sources = nil
+    case .replace:
+      view.sources = [ImageSource()]
+    case .recycle:
+      view.recyclingKey = "second"
+    case .imageRef:
+      let ref = renderer.image { _ in }
+      view.renderImageRef(ref)
+      expected = ref
+    }
+
+    await withCheckedContinuation { done in
+      DispatchQueue.main.async { done.resume() }
+    }
+    #expect(view.sourceImage === expected)
+    #expect(didLoad == (change == .none && success))
+    #expect(didFail == (change == .none && !success))
+  }
+
   /// Starts to load an image that the view downscales off the main thread.
   private func startLoad(recyclingKey: String? = nil) throws -> (view: ImageView, url: URL) {
     let view = ImageView()
@@ -178,7 +270,6 @@ struct ImageViewLateImageTests {
     let ref = UIGraphicsImageRenderer(size: CGSize(width: 10, height: 10)).image { _ in }
 
     view.lockResource = true
-    view.sources = nil
     view.renderImageRef(ref)
     view.reload()
 
