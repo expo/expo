@@ -49,7 +49,8 @@ FakeSpec = Struct.new(:name, :attributes_hash) do
 end
 
 spec = FakeSpec.new(input['name'], input['attributes'])
-puts JSON.generate(Expo::PrecompiledModules.patch_spec_for_prebuilt(spec)['preserve_paths'])
+patched = Expo::PrecompiledModules.patch_spec_for_prebuilt(spec)
+puts JSON.generate(input['print_keys'] ? input['print_keys'].select { |key| patched.key?(key) } : patched['preserve_paths'])
 `;
 
 const linkSpecScript = `${rubyPrelude}
@@ -109,5 +110,19 @@ const marker = 'artifacts/.last_build_configuration';
     expect(
       runRuby(script, { name: 'ExpoFoo', attributes: { preserve_paths: ['scripts/*.sh'] } })
     ).toEqual(['scripts/*.sh', marker]);
+  });
+});
+
+(rubyAvailable() ? describe : describe.skip)('patch_spec_for_prebuilt spec groups', () => {
+  // The prebuilt pod has no source file groupings, so a default subspec left behind names a
+  // subspec that no longer exists and `pod install` fails (expo-dev-menu's `Main`).
+  it('drops the subspecs, test specs and default subspecs the podspec declares', () => {
+    const attributes = {
+      subspecs: [{ name: 'Main' }],
+      testspecs: [{ name: 'Tests' }],
+      default_subspecs: ['Main'],
+    };
+    const print_keys = ['subspecs', 'testspecs', 'default_subspecs'];
+    expect(runRuby(patchSpecScript, { name: 'ExpoFoo', attributes, print_keys })).toEqual([]);
   });
 });
