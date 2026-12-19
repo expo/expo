@@ -295,14 +295,24 @@ public struct JavaScriptBorrowedValue: ~Copyable {
       "`forEachProperty` must be passed the runtime that owns the borrowed value"
     )
     let jsiRuntime = self.runtime
+    let runtimeHandle = runtime.handle
     try pointer.pointee.withBorrowedObject { object in
-      let propertyNames = object.getPropertyNames(jsiRuntime)
+      var namesValue = facebook.jsi.Value.undefined()
+      try throwCppErrorUnlessSucceeded(
+        expo.getPropertyNamesInto(jsiRuntime, object, &namesValue),
+        in: runtimeHandle
+      )
+      let propertyNames = expo.arrayFromValue(jsiRuntime, namesValue)
       let count = propertyNames.size(jsiRuntime)
       reserveCapacity(count)
 
+      var property = facebook.jsi.Value.undefined()
       for i in 0..<count {
         let name = expo.stringAtIndex(jsiRuntime, propertyNames, i)
-        let property = object.getProperty(jsiRuntime, name)
+        try throwCppErrorUnlessSucceeded(
+          expo.getPropertyInto(jsiRuntime, object, name, &property),
+          in: runtimeHandle
+        )
         let swiftName = String(jsiString: name, in: jsiRuntime)
         try withBorrowed(property, in: jsiRuntime) { value in
           try body(swiftName, value)
