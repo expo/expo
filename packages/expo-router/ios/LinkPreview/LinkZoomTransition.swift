@@ -317,6 +317,7 @@ class LinkZoomTransitionEnabler: RouterViewWithLogger, LinkZoomRepositoryAccess 
         let sourceRepository = self.sourceRepository
         let alignmentViewRepository = self.alignmentViewRepository
         let logger = self.logger
+        let lastSource = LinkZoomLastSource()
 
         options.alignmentRectProvider = { context in
           guard
@@ -358,7 +359,8 @@ class LinkZoomTransitionEnabler: RouterViewWithLogger, LinkZoomRepositoryAccess 
             return true
           }
         }
-        controller.preferredTransition = .zoom(options: options) { [weak logger] _ in
+        controller.preferredTransition = .zoom(options: options) { [weak logger] context in
+          lastSource.removeStandIn()
           let sourceInfo = sourceRepository?.getSource(
             identifier: identifier
           )
@@ -372,7 +374,15 @@ class LinkZoomTransitionEnabler: RouterViewWithLogger, LinkZoomRepositoryAccess 
             )
             return nil
           }
-          return view
+          if view.window != nil {
+            lastSource.frame = view.convert(view.bounds, to: nil)
+            lastSource.snapshot = view.snapshotView(afterScreenUpdates: false)
+            return view
+          }
+          // A source in a navigation bar (for example a custom `headerTitle`) is not in the window
+          // while the zoomed screen is on top, because the bar shows only the top screen's items.
+          // Without a source in the window, UIKit zooms the screen out to the center.
+          return lastSource.standIn(in: context.sourceViewController.navigationController)
         }
         return
       }
@@ -428,6 +438,49 @@ class LinkZoomTransitionEnabler: RouterViewWithLogger, LinkZoomRepositoryAccess 
       responder = r.next
     }
     return nil
+  }
+}
+
+/// Stores the window frame and a snapshot of a zoom source, and shows the snapshot at that frame
+/// when the source is not in the window during the dismissal.
+@MainActor
+final class LinkZoomLastSource {
+  var frame: CGRect?
+  var snapshot: UIView?
+  private weak var standInView: UIView?
+
+  func standIn(in navigationController: UINavigationController?) -> UIView? {
+    // The transition coordinator removes the stand-in. Without a coordinator, nothing would remove it.
+    guard
+      let frame,
+      let host = navigationController?.view,
+      host.window != nil,
+      let coordinator = navigationController?.transitionCoordinator
+    else {
+      return nil
+    }
+    let view = UIView(frame: host.convert(frame, from: nil))
+    view.isUserInteractionEnabled = false
+    view.backgroundColor = .clear
+    if let snapshot {
+      snapshot.frame = view.bounds
+      view.addSubview(snapshot)
+    }
+    host.addSubview(view)
+    let queued = coordinator.animate(alongsideTransition: nil) { [weak view] _ in
+      view?.removeFromSuperview()
+    }
+    guard queued else {
+      view.removeFromSuperview()
+      return nil
+    }
+    standInView = view
+    return view
+  }
+
+  func removeStandIn() {
+    standInView?.removeFromSuperview()
+    standInView = nil
   }
 }
 
