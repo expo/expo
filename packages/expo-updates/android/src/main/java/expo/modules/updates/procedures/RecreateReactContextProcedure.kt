@@ -1,6 +1,5 @@
 package expo.modules.updates.procedures
 
-import android.app.Activity
 import android.content.Context
 import expo.modules.updates.launcher.Launcher
 import expo.modules.updates.statemachine.UpdatesStateEvent
@@ -8,11 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.lang.ref.WeakReference
 
 class RecreateReactContextProcedure(
   private val context: Context,
-  private val weakActivity: WeakReference<Activity>?,
   private val callback: Launcher.LauncherCallback,
   private val procedureScope: CoroutineScope = CoroutineScope(Dispatchers.IO)
 ) : StateMachineProcedure() {
@@ -28,7 +25,7 @@ class RecreateReactContextProcedure(
     callback.onSuccess()
     procedureScope.launch {
       withContext(Dispatchers.Main) {
-        reactHost.restart(weakActivity?.get(), "Restart from RecreateReactContextProcedure")
+        reactHost.restart(reactHost.currentReactContext?.currentActivity, "Restart from RecreateReactContextProcedure")
       }
     }
     procedureContext.resetStateAfterRestart()

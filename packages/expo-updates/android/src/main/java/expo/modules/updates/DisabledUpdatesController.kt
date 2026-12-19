@@ -1,6 +1,5 @@
 package expo.modules.updates
 
-import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -49,8 +48,6 @@ class DisabledUpdatesController(
   private val context: Context,
   private val fatalException: Exception?
 ) : IUpdatesController, UpdatesInterface {
-  /** Keep the activity for [RecreateReactContextProcedure] to relaunch the app. */
-  private var weakActivity: WeakReference<Activity>? = null
   private val controllerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   private val logger = UpdatesLogger(context.filesDir)
@@ -97,9 +94,7 @@ class DisabledUpdatesController(
 
   override fun onDidCreateDevSupportManager(devSupportManager: DevSupportManager) {}
 
-  override fun onDidCreateReactInstance(reactContext: ReactContext) {
-    weakActivity = WeakReference(reactContext.currentActivity)
-  }
+  override fun onDidCreateReactInstance(reactContext: ReactContext) {}
 
   override fun onReactInstanceException(exception: java.lang.Exception): Boolean = false
 
@@ -141,7 +136,6 @@ class DisabledUpdatesController(
   override suspend fun relaunchReactApplicationForModule() = suspendCancellableCoroutine { continuation ->
     val procedure = RecreateReactContextProcedure(
       context,
-      weakActivity,
       object : Launcher.LauncherCallback {
         override fun onFailure(e: Exception) {
           continuation.resumeWithException(e.toCodedException())
