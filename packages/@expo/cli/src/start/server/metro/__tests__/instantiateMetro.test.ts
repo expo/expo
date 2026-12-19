@@ -3,6 +3,7 @@ import {
   event,
   isWatchEnabled,
   LogRespectingTerminal,
+  moveHmrClientGroupToRevision,
   prewarmTransformPool,
 } from '../instantiateMetro';
 import { createFakeTTYStream } from './fixtures/fakeTerminalStream';
@@ -201,5 +202,40 @@ describe(LogRespectingTerminal, () => {
 
     expect(written).toEqual(['⠋ Loading']);
     expect(line.update(' LOG   2  Tapped send')).toBe(true);
+  });
+});
+
+describe(moveHmrClientGroupToRevision, () => {
+  function createClientGroup(revisionId: string) {
+    const client = { optedIntoHMR: true, revisionIds: [revisionId], sendFn: jest.fn() };
+    const group = {
+      clients: new Set([client]),
+      clientUrl: new URL('http://localhost:8081/index.bundle?platform=ios'),
+      revisionId,
+      unlisten: jest.fn(),
+      graphOptions: { lazy: false, shallow: false },
+    };
+    return { client, group };
+  }
+
+  it('moves a registered group and its clients to the new revision', () => {
+    const { client, group } = createClientGroup('rev0');
+    const clientGroups = new Map([['rev0', group]]);
+
+    moveHmrClientGroupToRevision(clientGroups, group, 'rev1');
+
+    expect([...clientGroups]).toEqual([['rev1', group]]);
+    expect(client.revisionIds).toEqual(['rev1']);
+  });
+
+  it('does not add back a group whose last client disconnected during the update', () => {
+    const { group } = createClientGroup('rev0');
+    const clientGroups = new Map([['rev0', group]]);
+    // Metro's `onClientDisconnect` unregisters the group and keeps its last client in it.
+    clientGroups.delete('rev0');
+
+    moveHmrClientGroupToRevision(clientGroups, group, 'rev1');
+
+    expect(clientGroups.size).toBe(0);
   });
 });
