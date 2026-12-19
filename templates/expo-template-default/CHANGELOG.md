@@ -1,5 +1,13 @@
 # expo-template-default
 
+## 59.0.6
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo@59.0.6
+  - expo-splash-screen@59.0.4
+
 ## 59.0.5
 
 ### Patch Changes

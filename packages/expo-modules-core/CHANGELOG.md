@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [iOS] Add `SelfSizingNativeView` for UIKit views of Expo Modules v2. Yoga sizes a view type that adopts it with the `intrinsicContentSize` that each view reports, without a React render. ([#55751](https://github.com/expo/expo/pull/55751) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix a crash in a view of Expo Modules API 2.0 whose `@ViewProps(extending:)` struct declares a prop with the same name as a base prop, when React changes one of the last base props. ([#55386](https://github.com/expo/expo/pull/55386) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55762](https://github.com/expo/expo/pull/55762))
+  - expo-modules-jsi@59.0.4
+
 ## 59.0.5
 
 ### Patch Changes

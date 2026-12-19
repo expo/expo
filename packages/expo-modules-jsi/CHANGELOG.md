@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Make `createClass` about 29 times faster by checking the class name without a regular expression. Modules create their classes when JavaScript first uses them, often at app launch. ([#55762](https://github.com/expo/expo/pull/55762) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.3
 
 ### Patch Changes
