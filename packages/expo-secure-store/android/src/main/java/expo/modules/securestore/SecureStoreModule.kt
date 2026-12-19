@@ -296,7 +296,7 @@ open class SecureStoreModule : Module() {
     options: SecureStoreOptions
   ): E? {
     val keystoreAlias = encryptor.getKeyStoreAlias(options)
-    if (!keyStore.containsAlias(encryptor.getKeyStoreAlias(options))) {
+    if (!keyStoreContainsKey(keyStore, keystoreAlias)) {
       return null
     }
 
@@ -314,7 +314,7 @@ open class SecureStoreModule : Module() {
     authenticationMethod: AuthenticationMethod
   ): E? {
     val keystoreAlias = encryptor.getExtendedKeyStoreAlias(options, authenticationMethod)
-    return if (keyStore.containsAlias(keystoreAlias)) {
+    return if (keyStoreContainsKey(keyStore, keystoreAlias)) {
       val entry = keyStore.getEntry(keystoreAlias, null)
       if (!keyStoreEntryClass.isInstance(entry)) {
         throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" is not a ${keyStoreEntryClass.simpleName}")
@@ -381,6 +381,30 @@ open class SecureStoreModule : Module() {
     const val DEVICE_CREDENTIALS_KEYSTORE_SUFFIX = "keystoreDeviceCredentials"
     const val UNAUTHENTICATED_KEYSTORE_SUFFIX = "keystoreUnauthenticated"
   }
+}
+
+/**
+ * Returns true when the Keystore holds an entry under [alias].
+ *
+ * On Android 11 and lower the `KeyStore` object keeps the connection to the Keystore daemon that
+ * `load` opened. After the daemon restarts, `containsAlias` returns false for every alias.
+ * It throws when `load` ran while the daemon was down. A new `load` opens a new connection.
+ * Android 12 and higher reconnects in the framework.
+ */
+internal fun keyStoreContainsKey(keyStore: KeyStore, alias: String): Boolean {
+  if (Build.VERSION.SDK_INT > Build.VERSION_CODES.R) {
+    return keyStore.containsAlias(alias)
+  }
+  val isFound = try {
+    keyStore.containsAlias(alias)
+  } catch (e: Exception) {
+    false
+  }
+  if (isFound) {
+    return true
+  }
+  keyStore.load(null)
+  return keyStore.containsAlias(alias)
 }
 
 internal fun removeItem(
