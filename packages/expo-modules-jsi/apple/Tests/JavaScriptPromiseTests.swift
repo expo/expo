@@ -1290,7 +1290,7 @@ struct JavaScriptPromiseTests {
           }
           queued.wait()
 
-          // `JavaScriptFunction.call()` throws `expo.CppError` directly (not `JavaScriptError`).
+          // `JavaScriptFunction.call()` throws a `JavaScriptError` carrying the engine's `jsi::JSError`.
           let thrower = try schedulerRuntime.eval("(() => { throw new Error('cpp boom'); })").getFunction()
           var caughtCppError: (any Error)?
           do {
@@ -1299,7 +1299,7 @@ struct JavaScriptPromiseTests {
             caughtCppError = error
           }
           let cppError = try #require(caughtCppError)
-          #expect(!(cppError is JavaScriptError))
+          #expect(cppError is JavaScriptError)
           cppErrorPromise.value.reject(cppError)
         }
         #expect(holder.count == 3)

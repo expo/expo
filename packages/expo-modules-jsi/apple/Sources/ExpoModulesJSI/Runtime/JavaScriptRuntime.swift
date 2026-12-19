@@ -168,6 +168,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     // requirement is only that there is no concurrent access, which holds here since `deinit` runs
     // when the last reference is gone. `deinit` is `nonisolated`, so it can touch the actor-isolated
     // registry directly given that exclusive access.
+    handle.releaseTrackedErrors()
     propNameIdsRegistry.removeAll()
     cache.clear()
     expo.destroyRuntime(runtimePointee)
@@ -753,10 +754,12 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     let stringBuffer = expo.makeSharedStringBuffer(std.string(source))
 
     do {
-      let jsiValue = try capturingCppErrors {
+      let jsiValue = try capturingCppErrors(in: handle) {
         return expo.evaluateJavaScript(pointee, stringBuffer, std.string(label ?? "<<evaluated>>"))
       }
       return JavaScriptValue(self, jsiValue)
+    } catch let error as JavaScriptError {
+      throw ScriptEvaluationError(message: error.message)
     } catch let error as expo.CppError {
       throw ScriptEvaluationError(message: error.message)
     }
@@ -780,10 +783,12 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       )
     }
     do {
-      let jsiValue = try capturingCppErrors {
+      let jsiValue = try capturingCppErrors(in: handle) {
         return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
       }
       return JavaScriptValue(self, jsiValue)
+    } catch let error as JavaScriptError {
+      throw ScriptEvaluationError(message: error.message)
     } catch let error as expo.CppError {
       throw ScriptEvaluationError(message: error.message)
     }
@@ -835,9 +840,11 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func drainMicrotasks() throws {
     do {
-      _ = try capturingCppErrors {
+      _ = try capturingCppErrors(in: handle) {
         expo.drainMicrotasks(pointee)
       }
+    } catch let error as JavaScriptError {
+      throw error
     } catch let error as expo.CppError {
       throw JavaScriptError(self, error.jsError)
     } catch {
@@ -868,7 +875,8 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         object.pointee,
         propertyName.toJSIPropNameID(in: pointee),
         value.pointee
-      )
+      ),
+      in: handle
     )
   }
 
@@ -880,7 +888,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     _ function: borrowing JavaScriptFunction,
     this: borrowing JavaScriptValue
   ) throws -> JavaScriptValue {
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: handle) {
       return JavaScriptValue(
         self,
         expo.invokeHostFunctionWithThis(runtimePointee, function.pointee, this.pointee)
@@ -1022,6 +1030,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         // values. A path that could drop this state while the runtime still runs JavaScript would
         // have to hop to the JavaScript thread first.
         JavaScriptActor.assumeIsolated {
+          handle.releaseTrackedErrors()
           scheduler.markRuntimeGone()
           longLivedObjects.clear()
           // Also flush the cached `jsi::PropNameID`s and the cache: a non-owning wrapper can outlive its

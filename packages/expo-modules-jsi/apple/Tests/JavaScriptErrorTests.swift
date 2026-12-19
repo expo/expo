@@ -284,6 +284,69 @@ struct JavaScriptErrorTests {
       "Leaked at least \(leakedBlocks) blocks in each round of \(iterations) caught JS errors"
     )
   }
+
+  // MARK: - Runtime teardown safety
+
+  @Test
+  func `error thrown by a JS function call survives runtime deinit`() throws {
+    var caught: (any Error)?
+    do {
+      let localRuntime = JavaScriptRuntime()
+      try withExtendedLifetime(localRuntime) {
+        let thrower = try localRuntime.eval("(() => { throw new Error('boom from call'); })").getFunction()
+        _ = try thrower.call()
+      }
+    } catch {
+      caught = error
+    }
+    let error = try #require(caught)
+    #expect(String(describing: error).contains("boom from call"))
+  }
+
+  @Test
+  func `JavaScriptError survives runtime deinit`() throws {
+    let error: JavaScriptError = {
+      let localRuntime = JavaScriptRuntime()
+      return JavaScriptError(localRuntime, message: "explicit boom")
+    }()
+    #expect(String(describing: error).contains("explicit boom"))
+  }
+
+  @Test
+  func `JavaScriptError from a rejected promise survives runtime teardown`() async throws {
+    var caught: JavaScriptError?
+    try await TestRuntimeScheduler().makeRuntime().run { localRuntime in
+      let promise = try localRuntime.eval("Promise.reject(new Error('rejected boom'))").getPromise()
+      do {
+        _ = try await promise.await()
+      } catch let error as JavaScriptError {
+        caught = error
+      }
+    }
+    let error = try #require(caught)
+    #expect(String(describing: error).contains("rejected boom"))
+  }
+
+  @Test
+  func `JavaScriptError from a dead runtime can be rethrown into another runtime`() throws {
+    var caught: (any Error)?
+    do {
+      let deadRuntime = JavaScriptRuntime()
+      try withExtendedLifetime(deadRuntime) {
+        let thrower = try deadRuntime.eval("(() => { throw new Error('from dead runtime'); })").getFunction()
+        _ = try thrower.call()
+      }
+    } catch {
+      caught = error
+    }
+    let staleError = try #require(caught)
+    let fn = runtime.createFunction("rethrowStale") { _, _, _, _ in
+      throw staleError
+    }
+    runtime.global().setProperty("rethrowStale", value: fn)
+    let message = try runtime.eval("try { rethrowStale(); '' } catch (e) { e.message }").getString()
+    #expect(message.contains("from dead runtime"))
+  }
 }
 
 // MARK: - Test error types
