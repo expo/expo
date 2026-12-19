@@ -477,6 +477,7 @@ function createSQLiteExecuteSyncResult<T>(
 class SQLiteExecuteAsyncResultImpl<T> {
   private columnNames: string[] | null = null;
   private isStepCalled = false;
+  private isDone = false;
 
   constructor(
     private readonly database: SQLiteAnyDatabase,
@@ -505,11 +506,16 @@ class SQLiteExecuteAsyncResultImpl<T> {
     if (firstRowValues != null) {
       return composeRowIfNeeded<T>(this.options.rawResult, columnNames, firstRowValues);
     }
+    if (this.isDone) {
+      return null;
+    }
     this.assertCursorOwner();
     const firstRow = await this.statement.stepAsync(this.database);
-    return firstRow != null
-      ? composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(firstRow))
-      : null;
+    if (firstRow == null) {
+      this.isDone = true;
+      return null;
+    }
+    return composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(firstRow));
   }
 
   async getAllAsync(): Promise<T[]> {
@@ -520,15 +526,16 @@ class SQLiteExecuteAsyncResultImpl<T> {
     }
     this.isStepCalled = true;
     const firstRowValues = this.popFirstRowValues();
-    if (firstRowValues == null) {
+    if (this.isDone) {
       // If the first row is empty, this SQL query may be a write operation. We should not call `statement.getAllAsync()` to write again.
       return [];
     }
     const columnNames = await this.getColumnNamesAsync();
     this.assertCursorOwner();
     const nativeRows = await this.statement.getAllAsync(this.database);
+    this.isDone = true;
     const allRows = processNativeRows(nativeRows);
-    if (firstRowValues.length > 0) {
+    if (firstRowValues != null) {
       return composeRowsIfNeeded<T>(this.options.rawResult, columnNames, [
         firstRowValues,
         ...allRows,
@@ -545,28 +552,35 @@ class SQLiteExecuteAsyncResultImpl<T> {
       yield composeRowIfNeeded<T>(this.options.rawResult, columnNames, firstRowValues);
     }
 
-    let result;
-    do {
+    while (!this.isDone) {
       this.assertCursorOwner();
-      result = await this.statement.stepAsync(this.database);
-      if (result != null) {
+      const result = await this.statement.stepAsync(this.database);
+      if (result == null) {
+        this.isDone = true;
+      } else {
         yield composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(result));
       }
-    } while (result != null);
+    }
   }
 
   async resetAsync(): Promise<void> {
     // Resetting a superseded result would rewind the cursor of the run that owns it now.
     this.assertCursorOwner();
     await this.statement.resetAsync(this.database);
+    this.firstRowValues = null;
     this.isStepCalled = false;
+    this.isDone = false;
   }
 
   private popFirstRowValues(): SQLiteColumnValues | null {
     if (this.firstRowValues != null) {
       const firstRowValues = this.firstRowValues;
       this.firstRowValues = null;
-      return firstRowValues.length > 0 ? firstRowValues : null;
+      if (firstRowValues.length === 0) {
+        this.isDone = true;
+        return null;
+      }
+      return firstRowValues;
     }
     return null;
   }
@@ -582,6 +596,7 @@ class SQLiteExecuteAsyncResultImpl<T> {
 class SQLiteExecuteSyncResultImpl<T> {
   private columnNames: string[] | null = null;
   private isStepCalled = false;
+  private isDone = false;
 
   constructor(
     private readonly database: SQLiteAnyDatabase,
@@ -610,11 +625,16 @@ class SQLiteExecuteSyncResultImpl<T> {
     if (firstRowValues != null) {
       return composeRowIfNeeded<T>(this.options.rawResult, columnNames, firstRowValues);
     }
+    if (this.isDone) {
+      return null;
+    }
     this.assertCursorOwner();
     const firstRow = this.statement.stepSync(this.database);
-    return firstRow != null
-      ? composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(firstRow))
-      : null;
+    if (firstRow == null) {
+      this.isDone = true;
+      return null;
+    }
+    return composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(firstRow));
   }
 
   getAllSync(): T[] {
@@ -623,16 +643,18 @@ class SQLiteExecuteSyncResultImpl<T> {
         'The SQLite cursor has been shifted and is unable to retrieve all rows without being reset. Invoke `resetSync()` to reset the cursor first if you want to retrieve all rows.'
       );
     }
+    this.isStepCalled = true;
     const firstRowValues = this.popFirstRowValues();
-    if (firstRowValues == null) {
+    if (this.isDone) {
       // If the first row is empty, this SQL query may be a write operation. We should not call `statement.getAllAsync()` to write again.
       return [];
     }
     const columnNames = this.getColumnNamesSync();
     this.assertCursorOwner();
     const nativeRows = this.statement.getAllSync(this.database);
+    this.isDone = true;
     const allRows = processNativeRows(nativeRows);
-    if (firstRowValues != null && firstRowValues.length > 0) {
+    if (firstRowValues != null) {
       return composeRowsIfNeeded<T>(this.options.rawResult, columnNames, [
         firstRowValues,
         ...allRows,
@@ -648,28 +670,35 @@ class SQLiteExecuteSyncResultImpl<T> {
     if (firstRowValues != null) {
       yield composeRowIfNeeded<T>(this.options.rawResult, columnNames, firstRowValues);
     }
-    let result;
-    do {
+    while (!this.isDone) {
       this.assertCursorOwner();
-      result = this.statement.stepSync(this.database);
-      if (result != null) {
+      const result = this.statement.stepSync(this.database);
+      if (result == null) {
+        this.isDone = true;
+      } else {
         yield composeRowIfNeeded<T>(this.options.rawResult, columnNames, processNativeRow(result));
       }
-    } while (result != null);
+    }
   }
 
   resetSync(): void {
     // Resetting a superseded result would rewind the cursor of the run that owns it now.
     this.assertCursorOwner();
     this.statement.resetSync(this.database);
+    this.firstRowValues = null;
     this.isStepCalled = false;
+    this.isDone = false;
   }
 
   private popFirstRowValues(): SQLiteColumnValues | null {
     if (this.firstRowValues != null) {
       const firstRowValues = this.firstRowValues;
       this.firstRowValues = null;
-      return firstRowValues.length > 0 ? firstRowValues : null;
+      if (firstRowValues.length === 0) {
+        this.isDone = true;
+        return null;
+      }
+      return firstRowValues;
     }
     return null;
   }
