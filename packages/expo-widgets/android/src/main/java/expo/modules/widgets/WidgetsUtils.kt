@@ -62,7 +62,7 @@ internal fun createErrorNode(message: String): ReadableMap {
   )
 }
 
-private fun Context.colorScheme(): String {
+internal fun Context.colorScheme(): String {
   val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
   return if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
     "dark"
