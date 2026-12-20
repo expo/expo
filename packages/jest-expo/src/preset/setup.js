@@ -14,7 +14,6 @@ const stackTrace = require('stacktrace-js');
 const {
   createViewComponent,
   getNativeModuleMock,
-  getNativeModuleViewMock,
   installNativePackageMocks,
 } = require('./nativePackages');
 
@@ -242,8 +241,8 @@ jest.doMock('react-native/Libraries/LogBox/LogBox', () => ({
 }));
 
 /**
- * Returns the folder of the package that calls `requireNativeModule` or `requireNativeView` with the given
- * module name, or `null` when no file in the stack trace calls it.
+ * Returns the folder of the package that calls `requireNativeModule` with the given module name,
+ * or `null` when no file in the stack trace calls it.
  */
 function findCallerPackageDirectory(moduleName) {
   // hack to get the package name from the module name
@@ -260,9 +259,9 @@ function findCallerPackageDirectory(moduleName) {
       return false;
     }
     const fileContents = fs.readFileSync(line.fileName, { encoding: 'utf8' });
-    // Matches requireNativeModule<OptionalGeneric>("ModuleName") and requireNativeView("ModuleName", "ViewName")
+    // Matches requireNativeModule<OptionalGeneric>("ModuleName")
     const regexPattern = new RegExp(
-      `require(?:Optional)?Native(?:Module|View|ViewManager)\\s*(?:<[^>]*>)?\\s*\\(\\s*['"]${moduleName}['"]\\s*[,)]`
+      `require(?:Optional)?NativeModule\\s*(?:<[^>]*>)?\\s*\\(\\s*['"]${moduleName}['"]\\s*\\)`
     );
 
     if (regexPattern.test(fileContents)) {
@@ -406,16 +405,8 @@ jest.doMock(expoModulesCorePath, () => {
       }
       return module;
     },
-    requireNativeViewManager: (name, viewName) => {
-      const packageDirectory = findCallerPackageDirectory(name);
-
-      // A view of a module from the `mocks/native` file of a package of Expo Modules API 2.0.
-      const nativeViewMock =
-        packageDirectory && getNativeModuleViewMock(packageDirectory, name, viewName);
-      if (nativeViewMock) {
-        return nativeViewMock;
-      }
-      const nativeModuleMock = requireModuleMockFile(packageDirectory, name);
+    requireNativeViewManager: (name) => {
+      const nativeModuleMock = requireModuleMockFile(findCallerPackageDirectory(name), name);
       if (!nativeModuleMock || !nativeModuleMock.View) {
         return ExpoModulesCore.requireNativeViewManager(name);
       }

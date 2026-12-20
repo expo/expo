@@ -123,8 +123,6 @@ A package with modules of the Expo Modules API 2.0 provides its mock in its `moc
 
 ```ts
 export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
-  static views = ['ExampleModuleView'];
-
   isAvailable(): boolean {
     return false;
   }
@@ -137,9 +135,9 @@ export class ExampleSession extends globalThis.expo.SharedObject {
 export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
 ```
 
-- `views` is an array of view names, or an object with the `@JS` functions of each view. The `views` export has the views of the package. The static `views` of a module class has the views of the module, and its first view is the default view of the module, like native.
+- `views` is an array of view names, or an object with the `@JS` functions of each view.
 - On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. Like native, Android has no package objects.
-- On iOS and Android, `requireNativeModule` and `requireNativeView` from the code of the package return the same module instance and the components of its views.
+- On iOS and Android, `requireNativeModule` from the code of the package returns the same module instance.
 - The functions of the classes and views are `jest.fn` mocks that call the functions of the file by default. When Jest's `resetMocks` option removes their implementations, jest-expo gives them back before each test, before the hooks of the test file. A `jest.resetAllMocks()` call in a test file removes them until the next test.
 - The package objects and the module instances, with their listeners, last for the whole test file, also after `jest.resetModules()`. A view uses the React of the `expo-modules-core` that was loaded last, so after `jest.resetModules()`, load React and the test renderer again too.
 - A package that a test assigns to `globalThis.expo.packages[name]`, or replaces with `jest.replaceProperty`, wins over the mock. A test can also assign a component to a view of a package object.

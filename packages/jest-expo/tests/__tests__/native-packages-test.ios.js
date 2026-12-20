@@ -132,19 +132,6 @@ describe('package mocks of Expo Modules API 2.0', () => {
     expect(jest.mocked(ref.current.play).mock.contexts[0]).toBe(ref.current);
   });
 
-  it('adds the views of a module to its instance, like native', () => {
-    const { ExampleModule } = requireNative(FIXTURE_PACKAGE_NAME);
-    const { DefaultView, ModuleView } = require('../__fixtures__/native-package/src/views');
-
-    expect(ModuleView).toBe(ExampleModule.ExampleModuleView);
-    expect(Object.keys(ExampleModule)).not.toContain('__expo_default_view__');
-
-    const [moduleHostView] = render(createElement(ModuleView)).container.children;
-    expect(moduleHostView.type).toBe('ViewManagerAdapter_ExampleModule_ExampleModuleView');
-    const [defaultHostView] = render(createElement(DefaultView)).container.children;
-    expect(defaultHostView.type).toBe('ViewManagerAdapter_ExampleModule');
-  });
-
   it('keeps the other exports of the mock as they are', () => {
     const { ExampleError, createExampleError } = requireNative(FIXTURE_PACKAGE_NAME);
 

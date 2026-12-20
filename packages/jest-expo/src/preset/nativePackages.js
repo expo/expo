@@ -5,8 +5,6 @@
  *
  * ```ts
  * export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
- *   static views = ['ExampleModuleView'];
- *
  *   isAvailable(): boolean {
  *     return false;
  *   }
@@ -19,21 +17,14 @@
  *
  * The package object has one instance of each module class, the shared object classes and a component for
  * each view. The functions of the classes and the `@JS` functions of the views become `jest.fn` mocks, with
- * the functions of the file as their default implementations. Like native, a module instance also has a
- * component for each view in the static `views` of its class, and its first view is the module's default view.
- * Both `views` are an array of view names, or an object with the `@JS` members of each view by its name.
+ * the functions of the file as their default implementations. `views` is an array of view names, or an object
+ * with the `@JS` members of each view by its name.
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
 const stackTrace = require('stacktrace-js');
-
-/**
- * The property of a module object that holds the component of the module's default view.
- * It must stay in sync with `DEFAULT_VIEW_PROPERTY` in expo-modules-core.
- */
-const DEFAULT_VIEW_PROPERTY = '__expo_default_view__';
 
 /**
  * The default implementations of the mock functions, so `restoreDefaultImplementations` can give them back
@@ -126,16 +117,6 @@ function getNativeModuleMock(packageDirectory, moduleName) {
   const packageMock = getPackageMock(fs.realpathSync(packageDirectory));
   const nativeModule = packageMock?.[moduleName];
   return nativeModule instanceof globalThis.expo.NativeModule ? nativeModule : null;
-}
-
-/**
- * Returns the component of a view of a module from a package mock, like `requireNativeView` on native:
- * the module's default view when `viewName` is missing. Returns `null` when the module has no such view.
- */
-function getNativeModuleViewMock(packageDirectory, moduleName, viewName) {
-  const nativeModule = getNativeModuleMock(packageDirectory, moduleName);
-  const component = nativeModule?.[viewName ?? DEFAULT_VIEW_PROPERTY];
-  return typeof component === 'function' ? component : null;
 }
 
 /**
@@ -312,20 +293,10 @@ function createPackageMock(mockExports, packageName) {
       continue;
     }
     if (name === 'views') {
-      // Like native, the component is named like `ExpoNativeView.packageComponentName`.
-      const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
-      defineViews(packageMock, value, (viewName) => `${componentNamePrefix}_${viewName}`);
+      defineViews(packageMock, value, packageName);
     } else if (typeof value === 'function' && value.prototype instanceof NativeModule) {
       mockClassFunctions(value);
-      const nativeModule = new value();
-      // Like native, the component is named like `ExpoFabricView.componentName`.
-      defineViews(
-        nativeModule,
-        value.views,
-        (viewName) => `ViewManagerAdapter_${name}${viewName ? `_${viewName}` : ''}`,
-        { hasDefaultView: true }
-      );
-      packageMock[name] = nativeModule;
+      packageMock[name] = new value();
     } else if (isClass(value)) {
       mockClassFunctions(value);
       packageMock[name] = value;
@@ -409,48 +380,39 @@ function createMockFunction(implementation, ownerName, key) {
 }
 
 /**
- * Defines a property for each view. `views` is an array of view names, or an object with the `@JS` members
- * of each view by its name. Each read creates the component with the current `expo.__createNativeViewComponent`,
- * which caches it by its name, so after `jest.resetModules()` a view uses the React of the expo-modules-core
- * that was loaded last. With `hasDefaultView`, the first view is also the default view, like native.
+ * Defines a property of the package object for each view. `views` is an array of view names, or an object
+ * with the `@JS` members of each view by its name. Each read creates the component with the current
+ * `expo.__createNativeViewComponent`, which caches it by its name, so after `jest.resetModules()` a view uses
+ * the React of the expo-modules-core that was loaded last.
  */
-function defineViews(target, views, getComponentName, { hasDefaultView = false } = {}) {
+function defineViews(packageMock, views, packageName) {
   if (!views) {
     return;
   }
+  // Like native, the component is named like `ExpoNativeView.packageComponentName`.
+  const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
   const entries = Array.isArray(views)
     ? views.map((viewName) => [viewName, undefined])
     : Object.entries(views);
 
-  entries.forEach(([viewName, members], index) => {
-    // Like native, a view doesn't replace a member of the module with the same name.
-    if (viewName in target) {
-      return;
-    }
-    // The components of the view share the mocks, so a test can check them on the ref of either component.
+  for (const [viewName, members] of entries) {
     const mockedMembers = mockViewMembers(members, viewName);
 
-    defineViewProperty(target, viewName, true, () =>
-      createViewComponent(getComponentName(viewName), viewName, mockedMembers)
-    );
-    if (hasDefaultView && index === 0) {
-      defineViewProperty(target, DEFAULT_VIEW_PROPERTY, false, () =>
-        createViewComponent(getComponentName(null), viewName, mockedMembers)
-      );
-    }
-  });
-}
-
-function defineViewProperty(target, key, enumerable, getComponent) {
-  Object.defineProperty(target, key, {
-    configurable: true,
-    enumerable,
-    get: getComponent,
-    // A test can replace the view by assigning a component to its property.
-    set(value) {
-      Object.defineProperty(this, key, { configurable: true, enumerable, writable: true, value });
-    },
-  });
+    Object.defineProperty(packageMock, viewName, {
+      configurable: true,
+      enumerable: true,
+      get: () => createViewComponent(`${componentNamePrefix}_${viewName}`, viewName, mockedMembers),
+      // A test can replace the view by assigning a component to its property.
+      set(value) {
+        Object.defineProperty(this, viewName, {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value,
+        });
+      },
+    });
+  }
 }
 
 function mockViewMembers(members, viewName) {
@@ -470,7 +432,6 @@ function mockViewMembers(members, viewName) {
 module.exports = {
   createViewComponent,
   getNativeModuleMock,
-  getNativeModuleViewMock,
   installNativePackageMocks,
   restoreDefaultImplementations,
 };
