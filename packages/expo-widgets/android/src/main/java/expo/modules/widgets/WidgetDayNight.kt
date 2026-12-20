@@ -96,3 +96,10 @@ private fun EmittableText.overlay(context: Context, dark: EmittableText): Emitta
     it.children += dark.withColor(dayNightColorProvider(day = Color.Transparent, night = nightColor))
   }
 }
+
+private fun EmittableText.withColor(color: ColorProvider): EmittableText {
+  return (copy() as EmittableText).also {
+    it.modifier = GlanceModifier
+    it.style = style?.copy(color = color)
+  }
+}
