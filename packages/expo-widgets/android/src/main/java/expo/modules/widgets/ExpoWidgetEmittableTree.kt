@@ -125,8 +125,13 @@ private class WidgetConverterContext(
   override val runtime: Runtime? = null
 }
 
-internal fun ReadableMap.toPeekRoot(context: Context, source: InteractionSource, size: DpSize): Emittable {
-  val converterContext = WidgetConverterContext(context, size, source)
+internal fun ReadableMap.toPeekRoot(
+  context: Context,
+  source: InteractionSource,
+  size: DpSize,
+  colorPass: WidgetColorPass? = null
+): Emittable {
+  val converterContext = WidgetConverterContext(context, size, source, colorPass)
   return EmittableColumn().also { root ->
     root.children += toPeekNodes(converterContext, source)
   }
