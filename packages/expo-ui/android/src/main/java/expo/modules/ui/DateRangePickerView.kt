@@ -15,7 +15,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
@@ -45,6 +44,7 @@ data class DateRangePickerProps(
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
   val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null,
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
 
@@ -60,7 +60,8 @@ data class DateRangePickerDialogProps(
   val dismissButtonLabel: String? = null,
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
-  val selectableDates: SelectableDatesRecord? = null
+  val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null
 ) : ComposeProps
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,9 +70,10 @@ private fun rememberDateRangePickerState(
   initialStartDate: Long?,
   initialEndDate: Long?,
   variant: Variant,
-  selectableDatesRecord: SelectableDatesRecord?
+  selectableDatesRecord: SelectableDatesRecord?,
+  localeTag: String?
 ): DateRangePickerState {
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = rememberPickerLocale(localeTag)
   val displayMode = variant.toDisplayMode()
   val selectableDates = rememberSelectableDates(selectableDatesRecord)
   val fallbackDate = remember { Date().time }
@@ -118,48 +120,57 @@ fun ExpoDateRangePickerDialogContent(
     props.initialStartDate,
     props.initialEndDate,
     props.variant,
-    props.selectableDates
+    props.selectableDates,
+    props.locale
   )
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull, DatePickerDefaults.colors())
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
-  DatePickerDialog(
-    onDismissRequest = { onDismissRequest() },
-    confirmButton = {
-      TextButton(
-        onClick = {
-          onDateRangeSelected(
-            DateRangePickerResult(
-              start = state.selectedStartDateMillis,
-              end = state.selectedEndDateMillis
-            )
-          )
-        },
-        enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
-        colors = buttonColors
-      ) {
-        Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
-        Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
-      }
-    },
-    colors = colors
-  ) {
-    val displayMode = state.displayMode
-    ApplyDatePickerDialogKeyboardBehavior(displayMode)
+  ProvidePickerLocale(props.locale) {
+    DatePickerDialog(
+      onDismissRequest = { onDismissRequest() },
+      confirmButton = {
+        ProvidePickerLocale(props.locale) {
+          TextButton(
+            onClick = {
+              onDateRangeSelected(
+                DateRangePickerResult(
+                  start = state.selectedStartDateMillis,
+                  end = state.selectedEndDateMillis
+                )
+              )
+            },
+            enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
+            colors = buttonColors
+          ) {
+            Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
+          }
+        }
+      },
+      dismissButton = {
+        ProvidePickerLocale(props.locale) {
+          TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
+            Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
+          }
+        }
+      },
+      colors = colors
+    ) {
+      val displayMode = state.displayMode
+      ApplyDatePickerDialogKeyboardBehavior(displayMode)
 
-    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-      MaterialDateRangePicker(
-        state = state,
-        showModeToggle = props.showVariantToggle,
-        showTitle = props.showTitle,
-        showHeadline = props.showHeadline,
-        colors = colors
-      )
+      ProvidePickerLocale(props.locale) {
+        CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+          MaterialDateRangePicker(
+            state = state,
+            showModeToggle = props.showVariantToggle,
+            showTitle = props.showTitle,
+            showHeadline = props.showHeadline,
+            colors = colors
+          )
+        }
+      }
     }
   }
 }
@@ -175,7 +186,8 @@ fun FunctionalComposableScope.DateRangePickerContent(
     props.initialStartDate,
     props.initialEndDate,
     props.variant,
-    props.selectableDates
+    props.selectableDates,
+    props.locale
   )
 
   LaunchedEffect(state.selectedStartDateMillis, state.selectedEndDateMillis) {
@@ -188,15 +200,17 @@ fun FunctionalComposableScope.DateRangePickerContent(
   }
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull)
-  CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-    MaterialDateRangePicker(
-      modifier = modifier,
-      state = state,
-      showModeToggle = props.showVariantToggle,
-      showTitle = props.showTitle,
-      showHeadline = props.showHeadline,
-      colors = colors
-    )
+  ProvidePickerLocale(props.locale) {
+    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+      MaterialDateRangePicker(
+        modifier = modifier,
+        state = state,
+        showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
+        colors = colors
+      )
+    }
   }
 }
 

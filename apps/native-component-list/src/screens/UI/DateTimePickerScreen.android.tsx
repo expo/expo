@@ -18,6 +18,7 @@ const today = new Date();
 const fiveDaysAgo = new Date(today.getTime() - 5 * 24 * 60 * 60 * 1000);
 const thirtyDaysFromNow = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
 const initialInputDate = today.toISOString();
+const locales = ['fr-FR', 'ar', 'ja-JP'];
 
 export default function DatePickerScreen() {
   const [selectedDate, setSelectedDate] = React.useState(new Date());
@@ -32,6 +33,8 @@ export default function DatePickerScreen() {
   const [showDateDialog, setShowDateDialog] = React.useState(false);
   const [showTimeDialog, setShowTimeDialog] = React.useState(false);
   const [is24Hour, setIs24Hour] = React.useState(true);
+  const [localeIndex, setLocaleIndex] = React.useState(0);
+  const [showLocaleDialog, setShowLocaleDialog] = React.useState(false);
 
   const [ticking, setTicking] = React.useState(false);
   React.useEffect(() => {
@@ -147,6 +150,47 @@ export default function DatePickerScreen() {
               showHeadline={false}
             />
           </Host>
+        </Section>
+
+        <Section title={`locale=${locales[localeIndex]}`}>
+          <Host matchContents>
+            <SingleChoiceSegmentedButtonRow>
+              {locales.map((locale, index) => (
+                <SegmentedButton
+                  key={locale}
+                  selected={index === localeIndex}
+                  onClick={() => setLocaleIndex(index)}>
+                  <SegmentedButton.Label>
+                    <ComposeText>{locale}</ComposeText>
+                  </SegmentedButton.Label>
+                </SegmentedButton>
+              ))}
+            </SingleChoiceSegmentedButtonRow>
+          </Host>
+          <Host matchContents={{ vertical: true }}>
+            <DateTimePicker
+              onDateSelected={(date) => {
+                if (date) setSelectedDate(date);
+              }}
+              displayedComponents="date"
+              initialDate={selectedDate.toISOString()}
+              locale={locales[localeIndex]}
+            />
+          </Host>
+          <Button title="Show Date Dialog" onPress={() => setShowLocaleDialog(true)} />
+          {showLocaleDialog && (
+            <Host>
+              <DatePickerDialog
+                initialDate={selectedDate.toISOString()}
+                locale={locales[localeIndex]}
+                onDateSelected={(date) => {
+                  setSelectedDate(date);
+                  setShowLocaleDialog(false);
+                }}
+                onDismissRequest={() => setShowLocaleDialog(false)}
+              />
+            </Host>
+          )}
         </Section>
 
         <Section title="DatePickerDialog">

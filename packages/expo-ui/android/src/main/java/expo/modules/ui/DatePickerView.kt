@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -191,6 +190,7 @@ data class DateTimePickerProps(
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
   val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null,
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
 
@@ -205,7 +205,8 @@ data class DatePickerDialogProps(
   val dismissButtonLabel: String? = null,
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
-  val selectableDates: SelectableDatesRecord? = null
+  val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null
 ) : ComposeProps
 
 @OptimizedComposeProps
@@ -406,14 +407,14 @@ internal fun ApplyDatePickerDialogKeyboardBehavior(displayMode: DisplayMode) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (DatePickerResult) -> Unit, onDismissRequest: () -> Unit) {
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = rememberPickerLocale(props.locale)
   val variant = props.variant.toDisplayMode()
   val selectableDates = rememberSelectableDates(props.selectableDates)
   val fallbackDate = remember { Date().time }
   val initialDate = props.initialDate ?: fallbackDate
   val yearRange = rememberDatePickerYearRange(props.selectableDates, initialDate)
 
-  val state = remember(variant, initialDate, selectableDates, yearRange) {
+  val state = remember(locale, variant, initialDate, selectableDates, yearRange) {
     DatePickerState(
       initialDisplayMode = variant,
       locale = locale,
@@ -428,38 +429,46 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
-  DatePickerDialog(
-    onDismissRequest = { onDismissRequest() },
-    confirmButton = {
-      TextButton(onClick = { onDateSelected(DatePickerResult(date = state.selectedDateMillis)) }, enabled = state.selectedDateMillis != null, colors = buttonColors) {
-        Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
-        Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
-      }
-    },
-    colors = colors
-  ) {
-    val displayMode = state.displayMode
-    ApplyDatePickerDialogKeyboardBehavior(displayMode)
+  ProvidePickerLocale(props.locale) {
+    DatePickerDialog(
+      onDismissRequest = { onDismissRequest() },
+      confirmButton = {
+        ProvidePickerLocale(props.locale) {
+          TextButton(onClick = { onDateSelected(DatePickerResult(date = state.selectedDateMillis)) }, enabled = state.selectedDateMillis != null, colors = buttonColors) {
+            Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
+          }
+        }
+      },
+      dismissButton = {
+        ProvidePickerLocale(props.locale) {
+          TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
+            Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
+          }
+        }
+      },
+      colors = colors
+    ) {
+      val displayMode = state.displayMode
+      ApplyDatePickerDialogKeyboardBehavior(displayMode)
 
-    // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
-    // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
-    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-      MaterialDatePicker(
-        modifier = if (displayMode == DisplayMode.Picker) {
-          Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
-        } else {
-          Modifier
-        },
-        state = state,
-        showModeToggle = props.showVariantToggle,
-        showTitle = props.showTitle,
-        showHeadline = props.showHeadline,
-        colors = colors
-      )
+      ProvidePickerLocale(props.locale) {
+        // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
+        // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
+        CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+          MaterialDatePicker(
+            modifier = if (displayMode == DisplayMode.Picker) {
+              Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
+            } else {
+              Modifier
+            },
+            state = state,
+            showModeToggle = props.showVariantToggle,
+            showTitle = props.showTitle,
+            showHeadline = props.showHeadline,
+            colors = colors
+          )
+        }
+      }
     }
   }
 }
@@ -585,14 +594,14 @@ fun FunctionalComposableScope.DateTimePickerContent(props: DateTimePickerProps, 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, onDateSelected: (DatePickerResult) -> Unit) {
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = rememberPickerLocale(props.locale)
   val variant = props.variant.toDisplayMode()
   val fallbackDate = remember { Date().time }
   val initialDate = props.initialDate ?: fallbackDate
   val selectableDates = rememberSelectableDates(props.selectableDates)
   val yearRange = rememberDatePickerYearRange(props.selectableDates, initialDate)
 
-  val state = remember(variant, initialDate, selectableDates, yearRange) {
+  val state = remember(locale, variant, initialDate, selectableDates, yearRange) {
     DatePickerState(
       initialDisplayMode = variant,
       locale = locale,
@@ -609,17 +618,19 @@ fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull)
 
-  // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
-  // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
-  CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-    MaterialDatePicker(
-      modifier = modifier,
-      state = state,
-      showModeToggle = props.showVariantToggle,
-      showTitle = props.showTitle,
-      showHeadline = props.showHeadline,
-      colors = colors
-    )
+  ProvidePickerLocale(props.locale) {
+    // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
+    // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
+    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+      MaterialDatePicker(
+        modifier = modifier,
+        state = state,
+        showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
+        colors = colors
+      )
+    }
   }
 }
 

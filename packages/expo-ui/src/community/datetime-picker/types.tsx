@@ -87,8 +87,8 @@ export interface DateTimePickerProps extends Pick<ViewProps, 'style'> {
    */
   disabled?: boolean;
   /**
-   * Locale identifier (e.g. 'en_US', 'fr_FR') for the picker display.
-   * @platform ios
+   * Locale identifier (e.g. 'en_US', 'fr_FR') for the picker display. On Android, it sets the
+   * language of the date picker and has no effect when `mode` is `'time'`.
    */
   locale?: string;
   /**
