@@ -45,3 +45,9 @@ internal fun toDayNightPeekRoot(
   if (lightMap == darkMap || !differsOnlyInColorsAndText(lightMap, darkMap)) {
     return current.toPeekRoot(context, source, size)
   }
+
+  val darkColors = WidgetColorPass()
+  val darkRoot = dark.toPeekRoot(context, source, size, darkColors)
+  val root = light.toPeekRoot(context, source, size, WidgetColorPass(darkColors.recorded))
+  return if (root.overlayChangedTexts(context, darkRoot)) root else current.toPeekRoot(context, source, size)
+}
