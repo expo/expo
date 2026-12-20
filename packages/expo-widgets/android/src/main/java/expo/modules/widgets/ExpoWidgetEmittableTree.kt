@@ -230,7 +230,7 @@ private fun ReadableMap.toPeekText(converterContext: WidgetConverterContext): Em
     it.text = props.textContent()
     it.modifier = props.textModifier(converterContext)
     it.style = TextStyle(
-      color = props.color.toGlanceColorProvider() ?: typography?.color ?: TextDefaults.defaultTextColor,
+      color = props.color.toGlanceColorProvider(converterContext) ?: typography?.color ?: TextDefaults.defaultTextColor,
       fontSize = props.fontSize?.sp ?: typography?.fontSize,
       fontWeight = props.fontWeight?.toGlanceFontWeight() ?: typography?.fontWeight,
       fontStyle = props.fontStyle?.toGlanceFontStyle(),
@@ -255,7 +255,7 @@ private fun ReadableMap.toPeekImage(converterContext: WidgetConverterContext): E
     it.provider = provider
     it.modifier = props.imageModifier(converterContext)
     it.contentScale = props.contentScale.toGlanceContentScale()
-    it.colorFilterParams = props.tint.toGlanceColorProvider()?.let(::TintColorFilterParams)
+    it.colorFilterParams = props.tint.toGlanceColorProvider(converterContext)?.let(::TintColorFilterParams)
     it.alpha = props.alpha.coerceIn(0f, 1f)
   }
 }
