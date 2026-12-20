@@ -7,6 +7,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -426,6 +427,7 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
   }
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull, DatePickerDefaults.colors())
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
@@ -465,7 +467,8 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
             showModeToggle = props.showVariantToggle,
             showTitle = props.showTitle,
             showHeadline = props.showHeadline,
-            colors = colors
+            colors = colors,
+            dateFormatter = dateFormatter
           )
         }
       }
@@ -617,6 +620,7 @@ fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
   }
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull)
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
 
   ProvidePickerLocale(props.locale) {
     // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
@@ -628,7 +632,8 @@ fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
         showModeToggle = props.showVariantToggle,
         showTitle = props.showTitle,
         showHeadline = props.showHeadline,
-        colors = colors
+        colors = colors,
+        dateFormatter = dateFormatter
       )
     }
   }
@@ -644,17 +649,18 @@ private fun MaterialDatePicker(
   showModeToggle: Boolean,
   showTitle: Boolean,
   showHeadline: Boolean,
-  colors: DatePickerColors
+  colors: DatePickerColors,
+  dateFormatter: DatePickerFormatter
 ) {
   when {
     showTitle && showHeadline ->
-      DatePicker(state = state, modifier = modifier, colors = colors, showModeToggle = showModeToggle)
+      DatePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, showModeToggle = showModeToggle)
     showTitle ->
-      DatePicker(state = state, modifier = modifier, colors = colors, headline = null, showModeToggle = showModeToggle)
+      DatePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, headline = null, showModeToggle = showModeToggle)
     showHeadline ->
-      DatePicker(state = state, modifier = modifier, colors = colors, title = null, showModeToggle = showModeToggle)
+      DatePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, showModeToggle = showModeToggle)
     else ->
-      DatePicker(state = state, modifier = modifier, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
+      DatePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
   }
 }
 

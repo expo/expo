@@ -197,9 +197,8 @@ export interface DateTimePickerProps {
   is24Hour?: boolean;
   /**
    * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the Material 3 texts such as "Select date", and the
-   * layout direction. The headline date, such as "Dec 2, 2026", still follows the device's
-   * language. Defaults to the device's language. This prop has no effect when
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language. This prop has no effect when
    * `displayedComponents` is `'hourAndMinute'`.
    */
   locale?: string;
@@ -318,9 +317,8 @@ export interface DateRangePickerProps {
   elementColors?: DatePickerElementColors;
   /**
    * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the Material 3 texts such as "Select date", and the
-   * layout direction. The headline date, such as "Dec 2, 2026", still follows the device's
-   * language. Defaults to the device's language.
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language.
    */
   locale?: string;
   /**
@@ -414,9 +412,8 @@ export interface DatePickerDialogProps {
   selectableDates?: { start?: Date; end?: Date };
   /**
    * The language of the dialog, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the Material 3 texts such as "Select date", and the
-   * layout direction. The headline date, such as "Dec 2, 2026", still follows the device's
-   * language. Defaults to the device's language.
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language.
    */
   locale?: string;
   onDateSelected?: (date: Date) => void;

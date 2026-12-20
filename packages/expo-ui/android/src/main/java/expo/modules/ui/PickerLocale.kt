@@ -6,6 +6,8 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.text.TextUtils
 import android.view.View
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -36,8 +38,8 @@ internal fun rememberPickerLocale(tag: String?): Locale {
  * strings from the configuration and resources, so this provides a configuration, context and
  * resources for that locale, and the locale's layout direction.
  *
- * Material formats the headline date with `LocalLocale`, which comes from the view and can only be
- * provided through a restricted API, so the headline keeps the device's language.
+ * Material formats the headline date with `LocalLocale`, which comes from the view and has no public
+ * provider. Pass the formatter from [rememberPickerDateFormatter] to the picker for that.
  *
  * A dialog's window provides its own configuration and context, which hide the ones provided around
  * it. Wrap both the dialog, so its window takes the layout direction, and each of its slots.
@@ -70,6 +72,31 @@ internal fun ProvidePickerLocale(tag: String?, content: @Composable () -> Unit) 
     LocalLayoutDirection provides layoutDirection,
     content = content
   )
+}
+
+/**
+ * Returns the date formatter for a picker: Material's default one, which formats dates in the
+ * locale Material passes, or, for a [tag], one that formats them in that locale instead.
+ */
+@Composable
+internal fun rememberPickerDateFormatter(tag: String?): DatePickerFormatter {
+  val locale = remember(tag) { parseLocaleTag(tag) }
+  return remember(locale) {
+    locale?.let { LocaleDatePickerFormatter(it) } ?: DatePickerDefaults.dateFormatter()
+  }
+}
+
+// Material passes `LocalLocale`, the view's locale, to the formatter. Keeps Material's formats and
+// headline, and replaces only that locale.
+private class LocaleDatePickerFormatter(
+  private val locale: Locale,
+  private val base: DatePickerFormatter = DatePickerDefaults.dateFormatter()
+) : DatePickerFormatter {
+  override fun formatMonthYear(monthMillis: Long?, locale: Locale): String? =
+    base.formatMonthYear(monthMillis, this.locale)
+
+  override fun formatDate(dateMillis: Long?, locale: Locale, forContentDescription: Boolean): String? =
+    base.formatDate(dateMillis, this.locale, forContentDescription)
 }
 
 // Keeps the base context, so lookups of the activity still work, and replaces only its resources.

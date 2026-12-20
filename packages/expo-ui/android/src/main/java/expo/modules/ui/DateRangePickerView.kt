@@ -4,6 +4,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -124,6 +125,7 @@ fun ExpoDateRangePickerDialogContent(
     props.locale
   )
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull, DatePickerDefaults.colors())
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
@@ -167,7 +169,8 @@ fun ExpoDateRangePickerDialogContent(
             showModeToggle = props.showVariantToggle,
             showTitle = props.showTitle,
             showHeadline = props.showHeadline,
-            colors = colors
+            colors = colors,
+            dateFormatter = dateFormatter
           )
         }
       }
@@ -200,6 +203,7 @@ fun FunctionalComposableScope.DateRangePickerContent(
   }
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull)
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
   ProvidePickerLocale(props.locale) {
     CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
       MaterialDateRangePicker(
@@ -208,7 +212,8 @@ fun FunctionalComposableScope.DateRangePickerContent(
         showModeToggle = props.showVariantToggle,
         showTitle = props.showTitle,
         showHeadline = props.showHeadline,
-        colors = colors
+        colors = colors,
+        dateFormatter = dateFormatter
       )
     }
   }
@@ -223,16 +228,17 @@ private fun MaterialDateRangePicker(
   showModeToggle: Boolean,
   showTitle: Boolean,
   showHeadline: Boolean,
-  colors: DatePickerColors
+  colors: DatePickerColors,
+  dateFormatter: DatePickerFormatter
 ) {
   when {
     showTitle && showHeadline ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, showModeToggle = showModeToggle)
     showTitle ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, headline = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, headline = null, showModeToggle = showModeToggle)
     showHeadline ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, title = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, showModeToggle = showModeToggle)
     else ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
   }
 }
