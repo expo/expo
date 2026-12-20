@@ -2,7 +2,6 @@ package expo.modules.observe
 
 import android.content.Context
 import android.util.Log
-import expo.modules.observe.shared.ObserveConsent
 import expo.modules.easclient.EASClientID
 import expo.modules.interfaces.constants.ConstantsInterface
 import expo.modules.kotlin.exception.Exceptions
@@ -13,7 +12,9 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.types.OptimizedRecord
-import kotlinx.coroutines.CancellationException
+import expo.modules.observe.integrations.IntegrationHost
+import expo.modules.observe.integrations.ObserveIntegrationsModule
+import expo.modules.observe.shared.ObserveConsent
 import expo.modules.observe.shared.dispatch.LEGACY_DATABASE_NAME
 import expo.modules.observe.shared.dispatch.OBSERVE_DEFAULT_BASE_URL
 import expo.modules.observe.shared.dispatch.OBSERVE_TAG
@@ -22,6 +23,7 @@ import expo.modules.observe.shared.dispatch.ObservabilityManager
 import expo.modules.observe.shared.dispatch.ObservePreferences
 import expo.modules.observe.shared.dispatch.PersistedBundleDefaults
 import expo.modules.observe.shared.dispatch.PersistedConfig
+import kotlinx.coroutines.CancellationException
 
 @OptimizedRecord
 internal class Config(
@@ -97,6 +99,8 @@ class ObserveModule : Module() {
 
       AsyncFunction("setConsent") Coroutine { consent: ConsentValue ->
         applyConsent(context, consent, appMetricsModule::setConsent)
+        IntegrationHost.shared.consentDidChange()
+        appContext.registry.getModule<ObserveIntegrationsModule>()?.consentDidChange()
       }
 
       AsyncFunction("dispatchEvents") Coroutine { ->
@@ -123,6 +127,11 @@ class ObserveModule : Module() {
           ?: ObservePreferences.getBundleDefaults(context)?.environment
         resolvedEnvironment?.let { appMetricsModule.setEnvironment(it) }
 
+        val integrationConfigs = IntegrationHost.configs(config.integrations)
+        ObservePreferences.setIntegrations(context, integrationConfigs)
+        IntegrationHost.shared.apply(integrationConfigs)
+        appContext.registry.getModule<ObserveIntegrationsModule>()?.apply(integrationConfigs)
+
         // Broadcast the integrations config so integration libraries (e.g. expo-image) can activate.
         lastIntegrations = config.integrations ?: emptyMap()
         this@ObserveModule.sendEvent("configure", mapOf("integrations" to lastIntegrations))
@@ -130,6 +139,10 @@ class ObserveModule : Module() {
 
       Function("getIntegrations") {
         lastIntegrations
+      }
+
+      Function("markIntegrationRegistered") { name: String ->
+        appContext.registry.getModule<ObserveIntegrationsModule>()?.markRegistered(name)
       }
 
       Function("setBundleDefaults") { defaults: BundleDefaults ->

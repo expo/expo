@@ -88,6 +88,12 @@ const HEADERS_STAND_INS = {
     standIns: ['ExpoModulesCoreHeaders'],
     packages: [],
   },
+  ExpoObserveInterfaceHeaders: {
+    packageName: 'expo-observe-interface',
+    productName: 'ExpoObserveInterface',
+    standIns: [],
+    packages: [],
+  },
   EXManifestsHeaders: {
     packageName: 'expo-manifests',
     productName: 'EXManifests',

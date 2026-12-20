@@ -119,6 +119,7 @@ describe('headersStandInsOf', () => {
     ['EXManifestsHeaders', ['ExpoModulesCoreHeaders', 'EXManifestsHeaders']],
     ['ExpoStructuredHeadersHeaders', ['ExpoStructuredHeadersHeaders']],
     ['ExpoMediaSessionHeaders', ['ExpoModulesCoreHeaders', 'ExpoMediaSessionHeaders']],
+    ['ExpoObserveInterfaceHeaders', ['ExpoObserveInterfaceHeaders']],
   ])('is %s after the ones it depends on for a dependency on it alone', (standIn, expected) => {
     expect(
       headersStandInsOf(manifestDependingOn({ product: [standIn, standIn, null, null] }))
@@ -639,6 +640,7 @@ describe('emitDirectPackage', () => {
     ['EXManifestsHeaders', 'expo-manifests', ['ExpoModulesCoreHeaders']],
     ['ExpoStructuredHeadersHeaders', 'expo-structured-headers', []],
     ['ExpoMediaSessionHeaders', 'expo-media-session', ['ExpoModulesCoreHeaders']],
+    ['ExpoObserveInterfaceHeaders', 'expo-observe-interface', []],
   ])('with the %s headers', (standIn, packageName, dependedStandIns) => {
     let headersXCFramework;
     let standInPkgDir;
