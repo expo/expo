@@ -467,6 +467,39 @@ import type { Empty, Level, Raw, Source, Tree } from '../src/native.types';
     ]);
   });
 
+  it('gives a class the constructor of its initializer, with optional parameters', () => {
+    const initializer = (name: string, type: TypeNode) => ({
+      parameters: [{ label: '_', name, type, optional: false }],
+    });
+    const result = render({
+      sharedObjects: [
+        jsClass('LivePlayer', {
+          superclass: { name: 'Player', jsName: 'Player' },
+          initializer: initializer('channel', Double),
+        }),
+        jsClass('Player', { initializer: initializer('url', Str) }),
+      ],
+      classes: [jsClass('Statement', { initializer: initializer('sql', optional(Str)) })],
+    });
+    expect(result.source).toContain(
+      `export class Player extends globalThis.expo.SharedObject {
+  constructor(url?: string) {
+    super();
+  }
+}
+
+export class LivePlayer extends Player {
+  constructor(channel?: number) {
+    super();
+  }
+}
+
+export class Statement {
+  constructor(sql?: string | null) {}
+}`
+    );
+  });
+
   it('extends SharedRef with the events of the class and the unknown ref type', () => {
     const result = render({
       sharedObjects: [

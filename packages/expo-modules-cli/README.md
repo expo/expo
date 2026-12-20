@@ -70,7 +70,7 @@ The scan skips `node_modules`, `Pods`, `.build`, and `.git`, and also test and e
 Generates the Jest mocks of the native API that an Expo module exports to JavaScript. jest-expo loads them in the tests of the package and of the apps that use it. The command scans the Swift sources like `typegen` does, and writes one TypeScript file, `mocks/native.generated.ts` by default:
 
 - Each `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it.
-- Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`.
+- Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`. A class with a `@JS init` has a constructor with its parameters. The parameters are optional, so a subclass can call `super()` without arguments.
 - The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view.
 
 ```sh
@@ -103,6 +103,8 @@ export const views = {
   },
 };
 ```
+
+A module has the classes of `@ExpoModule(classes:)` as members, and these members are the generated classes. When `mocks/native.ts` replaces such a class, also replace the member in a subclass of the module.
 
 Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
 

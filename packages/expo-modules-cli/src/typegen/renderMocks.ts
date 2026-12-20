@@ -9,7 +9,7 @@ import type {
   TypeNode,
 } from 'expo-modules-macros';
 
-import { memberName } from './identifiers';
+import { memberName, parameterName } from './identifiers';
 import {
   CORE_TYPES,
   GENERATED_HEADER_PREFIX,
@@ -92,7 +92,8 @@ type Field = { declared: string; type: string; value: string };
  * Renders the Jest mocks of a rendered surface as one TypeScript file, for jest-expo to load from the
  * `mocks/native` file of the package. Each module becomes a class that extends `NativeModule`, which
  * jest-expo creates one instance of. Each shared object and `@JSClass` class becomes a class, which
- * extends the mock of its superclass, or `SharedObject` or `SharedRef` for a shared object. The public
+ * extends the mock of its superclass, or `SharedObject` or `SharedRef` for a shared object, and has the
+ * constructor of its `@JS init` with optional parameters. The public
  * views become the `views` export, with their `@JS` functions and properties. A function returns a
  * default value of its result type, such as `false`, `0`, `''`, `null` for an optional, the first case
  * of an enum, or a new instance of a mock class, and an `async` function returns a promise of it. A
@@ -447,6 +448,17 @@ export function renderMocks(
     const members: string[] = [];
     if (!superclass && jsClass.sharedRef?.nativeRefType) {
       members.push(`override nativeRefType = ${stringLiteral(jsClass.sharedRef.nativeRefType)};`);
+    }
+    if (jsClass.initializer) {
+      // The parameters are optional, so the mock of a subclass, and a class in `mocks/native.ts` that
+      // replaces the mock, call `super()` without arguments and can take other parameters.
+      const parameters = jsClass.initializer.parameters
+        .map(
+          (parameter, index) =>
+            `${parameterName(parameter.name, index)}?: ${renderType(parameter.type, ctx)}`
+        )
+        .join(', ');
+      members.push(`constructor(${parameters}) {${heritage ? '\n  super();\n' : ''}}`);
     }
     for (const property of jsClass.properties.filter(isOwn)) {
       const field = renderField(property, owner, names, {
