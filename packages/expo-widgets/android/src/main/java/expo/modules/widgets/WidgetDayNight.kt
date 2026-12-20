@@ -17,3 +17,7 @@ import androidx.glance.text.EmittableText
 import androidx.glance.unit.ColorProvider
 import com.facebook.react.bridge.ReadableMap
 import androidx.glance.color.ColorProvider as dayNightColorProvider
+
+internal class WidgetColorPass(private val nightColors: List<Color?>? = null) {
+  val recorded = mutableListOf<Color?>()
+  private var index = 0
