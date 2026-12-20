@@ -75,3 +75,14 @@ private fun Emittable.overlayChangedTexts(context: Context, dark: Emittable): Bo
   if (this !is EmittableWithChildren || dark !is EmittableWithChildren) {
     return true
   }
+  return children.indices.all { index ->
+    val child = children[index]
+    val darkChild = dark.children[index]
+    if (child is EmittableText && darkChild is EmittableText && child.text != darkChild.text) {
+      children[index] = child.overlay(context, darkChild)
+      true
+    } else {
+      child.overlayChangedTexts(context, darkChild)
+    }
+  }
+}
