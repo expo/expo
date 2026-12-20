@@ -27,3 +27,7 @@ internal class WidgetColorPass(private val nightColors: List<Color?>? = null) {
       recorded += color
       return color?.let { ColorProvider(it) }
     }
+    val night = nightColors[index++]
+    return if (color != null && night != null) dayNightColorProvider(day = color, night = night) else null
+  }
+}
