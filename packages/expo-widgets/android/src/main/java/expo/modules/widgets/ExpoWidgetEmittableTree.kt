@@ -469,7 +469,7 @@ private fun WidgetButtonProps.buttonModifier(converterContext: WidgetConverterCo
   } else {
     colors.disabledContainerColor ?: colors.containerColor
   }
-  color.toGlanceColorProvider()?.let {
+  color.toGlanceColorProvider(converterContext)?.let {
     modifier = modifier.background(it)
   }
   contentPadding?.let {
