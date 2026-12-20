@@ -31,3 +31,11 @@ internal class WidgetColorPass(private val nightColors: List<Color?>? = null) {
     return if (color != null && night != null) dayNightColorProvider(day = color, night = night) else null
   }
 }
+
+internal fun toDayNightPeekRoot(
+  context: Context,
+  light: ReadableMap,
+  dark: ReadableMap,
+  source: InteractionSource,
+  size: DpSize
+): Emittable {
