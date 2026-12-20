@@ -12,6 +12,7 @@ const mockNativeModules = require('react-native/Libraries/BatchedBridge/NativeMo
 const stackTrace = require('stacktrace-js');
 
 const {
+  createMissingPackageError,
   createViewComponent,
   getNativeModuleMock,
   installNativePackageMocks,
@@ -397,6 +398,13 @@ jest.doMock(expoModulesCorePath, () => {
       return ref;
     },
 
+    requireNative(packageName) {
+      const nativePackage = ExpoModulesCore.requireOptionalNative(packageName);
+      if (!nativePackage) {
+        throw createMissingPackageError(packageName);
+      }
+      return nativePackage;
+    },
     requireOptionalNativeModule: requireMockModule,
     requireNativeModule(moduleName) {
       const module = requireMockModule(moduleName);

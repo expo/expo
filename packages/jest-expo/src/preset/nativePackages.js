@@ -44,40 +44,54 @@ const loadingPackageDirectories = new Set();
 /** The classes whose functions are already mocks. */
 const mockedClasses = new WeakSet();
 
-/** React Native's mock of `NativeComponentRegistry.get`, which creates the host components of the views. */
-let getNativeComponent = null;
+/**
+ * The implementation of React Native's mock of `NativeComponentRegistry.get`, which creates the host
+ * components of the views.
+ */
+let getNativeComponentImplementation = null;
 
 /**
  * Installs the proxy that loads the package mocks as `globalThis.expo.packages`. Packages that a test
  * assigns to `globalThis.expo.packages` win over the mocks, and `fallbackPackages` are used for packages
- * that have no mock.
+ * that have no mock. `delete` removes a package that the test assigned, so the mock comes back. Without
+ * such a package, it removes the mock until the test assigns a package.
  */
 function installNativePackageMocks(fallbackPackages = {}) {
   const explicitPackages = globalThis.expo.packages ?? {};
+  const deletedPackageNames = new Set();
+  const isMockedPackage = (target, packageName) =>
+    typeof packageName === 'string' &&
+    !Object.hasOwn(target, packageName) &&
+    !deletedPackageNames.has(packageName);
   const getPackage = (packageName) =>
     getNativePackageMock(packageName) ?? fallbackPackages[packageName];
 
   globalThis.expo.packages = new Proxy(explicitPackages, {
     get(target, packageName, receiver) {
-      if (typeof packageName !== 'string' || Object.hasOwn(target, packageName)) {
-        return Reflect.get(target, packageName, receiver);
-      }
-      return getPackage(packageName);
+      return isMockedPackage(target, packageName)
+        ? getPackage(packageName)
+        : Reflect.get(target, packageName, receiver);
     },
     has(target, packageName) {
-      if (typeof packageName !== 'string' || Reflect.has(target, packageName)) {
-        return Reflect.has(target, packageName);
-      }
-      return getPackage(packageName) != null;
+      return isMockedPackage(target, packageName)
+        ? getPackage(packageName) != null
+        : Reflect.has(target, packageName);
     },
     // Without this trap, an assignment would define the property through the descriptor of the trap below,
     // which makes it read-only.
     set(target, packageName, value) {
+      deletedPackageNames.delete(packageName);
       return Reflect.set(target, packageName, value);
+    },
+    deleteProperty(target, packageName) {
+      if (typeof packageName === 'string' && !Object.hasOwn(target, packageName)) {
+        deletedPackageNames.add(packageName);
+      }
+      return Reflect.deleteProperty(target, packageName);
     },
     // Describes the mocks as own properties, so `jest.replaceProperty` can replace a package.
     getOwnPropertyDescriptor(target, packageName) {
-      if (typeof packageName !== 'string' || Object.hasOwn(target, packageName)) {
+      if (!isMockedPackage(target, packageName)) {
         return Reflect.getOwnPropertyDescriptor(target, packageName);
       }
       const nativePackage = getPackage(packageName);
@@ -92,8 +106,25 @@ function installNativePackageMocks(fallbackPackages = {}) {
   const registry = require('react-native/Libraries/NativeComponent/NativeComponentRegistry');
   if (jest.isMockFunction(registry.get)) {
     keepImplementationAfterReset(registry.get);
-    getNativeComponent = registry.get;
+    getNativeComponentImplementation = registry.get.getMockImplementation();
   }
+}
+
+/**
+ * Returns the error of `requireNative` for a package that has no package object in Jest.
+ */
+function createMissingPackageError(packageName) {
+  const platform = require('react-native').Platform.OS;
+  const reason =
+    platform === 'ios'
+      ? `jest-expo creates the package object from the 'mocks/native' file of the package, but it didn't ` +
+        `find the package or this file. Add a 'mocks/native' file to the package (the ` +
+        `\`expo-modules mockgen\` command generates it from the Swift code), or assign a mock to ` +
+        `\`globalThis.expo.packages['${packageName}']\` in a Jest setup file.`
+      : `Like native, only iOS has packages, and the tests run on ${platform}. Read the modules with ` +
+        `\`requireNativeModule\` on this platform, or assign a mock to ` +
+        `\`globalThis.expo.packages['${packageName}']\` in a Jest setup file.`;
+  return new Error(`Cannot find native modules of the '${packageName}' package in Jest. ${reason}`);
 }
 
 /**
@@ -124,8 +155,14 @@ function getNativeModuleMock(packageDirectory, moduleName) {
  */
 function createViewComponent(componentName, displayName, members) {
   // The component is cached by its name, so it must never be created without a host component.
-  if (getNativeComponent) {
-    restoreDefaultImplementation(getNativeComponent);
+  // After `jest.resetModules()`, the registry is another instance, so it's read each time.
+  const { get } = require('react-native/Libraries/NativeComponent/NativeComponentRegistry');
+  if (
+    getNativeComponentImplementation &&
+    jest.isMockFunction(get) &&
+    !get.getMockImplementation()
+  ) {
+    get.mockImplementation(getNativeComponentImplementation);
   }
   return globalThis.expo.__createNativeViewComponent(componentName, displayName, {}, {}, members);
 }
@@ -430,6 +467,7 @@ function mockViewMembers(members, viewName) {
 }
 
 module.exports = {
+  createMissingPackageError,
   createViewComponent,
   getNativeModuleMock,
   installNativePackageMocks,

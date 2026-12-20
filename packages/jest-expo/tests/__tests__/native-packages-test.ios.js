@@ -31,6 +31,9 @@ describe('package mocks of Expo Modules API 2.0', () => {
     expect(() => requireNative('not-installed-package')).toThrow(
       "Cannot find native modules of the 'not-installed-package' package"
     );
+    expect(() => requireNative('not-installed-package')).toThrow(
+      "Add a 'mocks/native' file to the package"
+    );
   });
 
   it('returns the same package object from requireNative and requireOptionalNative', () => {
@@ -153,6 +156,16 @@ describe('package mocks of Expo Modules API 2.0', () => {
     }
   });
 
+  it('uses a view that the test replaces with jest.spyOn', () => {
+    const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
+    const CustomView = () => null;
+
+    const spy = jest.spyOn(nativePackage, 'ExampleView', 'get').mockReturnValue(CustomView);
+    expect(requireNative(FIXTURE_PACKAGE_NAME).ExampleView).toBe(CustomView);
+    spy.mockRestore();
+    expect(requireNative(FIXTURE_PACKAGE_NAME).ExampleView.displayName).toBe('ExampleView');
+  });
+
   it('uses a package that the test replaces with jest.replaceProperty', () => {
     const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
     const customPackage = {};
@@ -176,6 +189,20 @@ describe('package mocks of Expo Modules API 2.0', () => {
       delete globalThis.expo.packages[FIXTURE_PACKAGE_NAME];
     }
     expect(requireNative(FIXTURE_PACKAGE_NAME)).not.toBe(customPackage);
+  });
+
+  it('has no package that the test deletes from expo.packages', () => {
+    const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
+
+    delete globalThis.expo.packages[FIXTURE_PACKAGE_NAME];
+    try {
+      expect(requireOptionalNative(FIXTURE_PACKAGE_NAME)).toBeNull();
+      expect(FIXTURE_PACKAGE_NAME in globalThis.expo.packages).toBe(false);
+    } finally {
+      globalThis.expo.packages[FIXTURE_PACKAGE_NAME] = nativePackage;
+    }
+    delete globalThis.expo.packages[FIXTURE_PACKAGE_NAME];
+    expect(requireNative(FIXTURE_PACKAGE_NAME)).toBe(nativePackage);
   });
 
   it('creates the views of a package without a mock', () => {
@@ -249,6 +276,21 @@ describe('package mocks of Expo Modules API 2.0', () => {
       ref.current.play();
 
       expect(ref.current.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('renders a view that the test reads for the first time after jest.resetAllMocks()', () => {
+      jest.resetAllMocks();
+      const React = require('react');
+      const { createRoot: createNewRoot } = require('test-renderer');
+      const { requireNative: requireNewNative } = require('expo-modules-core');
+      const { ExampleView } = requireNewNative(FIXTURE_PACKAGE_NAME);
+
+      const root = createNewRoot();
+      React.act(() => {
+        root.render(React.createElement(ExampleView));
+      });
+
+      expect(root.container.children[0].type).toBe('jest_expo_fixture_native_package_ExampleView');
     });
   });
 });

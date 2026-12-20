@@ -136,11 +136,14 @@ export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
 ```
 
 - `views` is an array of view names, or an object with the `@JS` functions of each view.
-- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. Like native, Android has no package objects.
-- On iOS and Android, `requireNativeModule` from the code of the package returns the same module instance.
-- The functions of the classes and views are `jest.fn` mocks that call the functions of the file by default. When Jest's `resetMocks` option removes their implementations, jest-expo gives them back before each test, before the hooks of the test file. A `jest.resetAllMocks()` call in a test file removes them until the next test.
+- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. Like native, these package objects exist only on iOS.
+- On iOS and Android, `requireNativeModule` from the code of the package returns the same module instance. Other code, for example a test file, gets the module from the package object.
+- The methods of the classes and the functions of the views are `jest.fn` mocks that call the functions of the file by default. Functions in class fields don't become mocks. A test changes a result through the mock, for example `jest.mocked(ExampleModule.isAvailable).mockReturnValue(true)`.
+- When Jest's `resetMocks` option removes the implementations of the mocks, jest-expo gives them back before each test, before the hooks of the test file. A `jest.resetAllMocks()` call in a test file removes them until the next test, so a `beforeEach` hook that calls it removes them in every test. Use `jest.clearAllMocks()` in such a hook.
 - The package objects and the module instances, with their listeners, last for the whole test file, also after `jest.resetModules()`. A view uses the React of the `expo-modules-core` that was loaded last, so after `jest.resetModules()`, load React and the test renderer again too.
-- A package that a test assigns to `globalThis.expo.packages[name]`, or replaces with `jest.replaceProperty`, wins over the mock. A test can also assign a component to a view of a package object.
+- A package that a test assigns to `globalThis.expo.packages[name]`, or replaces with `jest.replaceProperty`, wins over the mock in `requireNative` and `requireOptionalNative`. `requireNativeModule` still returns the module of the mock. `delete` removes a package that the test assigned. Without such a package, it removes the mock until the test assigns a package.
+- To replace a view in one test, use `jest.spyOn(nativePackage, 'ExampleView', 'get').mockReturnValue(CustomView)`. A component that a test assigns to a view stays until the end of the test file.
+- When a package has no `mocks/native` file, `requireNative` throws an error that tells how to add a mock.
 - In `mocks/native`, import only types from the code of the package. When the code of the package reads the package while its mock loads, the mock fails to load.
 - Jest must transform a TypeScript mock. The `transformIgnorePatterns` of the preset transform only some packages, for example the packages whose names start with `expo` or `@expo`. For other packages, add an exception to the Jest config of the app.
 - The `$local` package of the local modules of an app has no mock.
