@@ -17,29 +17,40 @@ export default function requireContext(
   files: Record<string, unknown> = {}
 ) {
   const baseTarget = path.resolve(base);
+  const ancestors = new Set<string>();
 
-  function readDirectory(directory: string = '') {
-    const target = path.resolve(baseTarget, directory);
+  function readDirectory(target: string, directory: string = '') {
+    if (ancestors.has(target)) {
+      return;
+    }
+    ancestors.add(target);
+
     const entries = fs.readdirSync(target, { withFileTypes: true });
     for (const entry of entries) {
       const relativePath = directory ? path.join(directory, entry.name) : entry.name;
-      if (entry.isDirectory()) {
-        if (entry.name === 'node_modules') {
-          continue;
-        } else if (scanSubDirectories) {
-          readDirectory(relativePath);
-        }
-      } else if (entry.isFile()) {
+      if (entry.isFile()) {
         const posixPath = `./${relativePath.split(path.sep).join('/')}`;
         if (regularExpression.test(posixPath)) {
           files[posixPath] = true;
         }
+      } else if (scanSubDirectories && entry.name !== 'node_modules') {
+        const childTarget = path.join(target, entry.name);
+        if (entry.isDirectory()) {
+          readDirectory(childTarget, relativePath);
+        } else if (entry.isSymbolicLink() && fs.existsSync(childTarget)) {
+          const linkedTarget = fs.realpathSync(childTarget);
+          if (fs.statSync(linkedTarget).isDirectory()) {
+            readDirectory(linkedTarget, relativePath);
+          }
+        }
       }
     }
+
+    ancestors.delete(target);
   }
 
   if (fs.existsSync(baseTarget)) {
-    readDirectory();
+    readDirectory(fs.realpathSync(baseTarget));
   }
 
   const context: RequireContextPonyFill = Object.assign(
