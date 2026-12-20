@@ -316,7 +316,7 @@ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, s
       else -> it
     }
   }
-  val contentColor = props.contentColorProvider()
+  val contentColor = props.contentColorProvider(converterContext)
   val textContent = children.textContent(converterContext) ?: props.label
   if (textContent != null && (children.isEmpty() || children.isTextOnlyContent())) {
     return EmittableButton().also {
@@ -478,13 +478,13 @@ private fun WidgetButtonProps.buttonModifier(converterContext: WidgetConverterCo
   return modifier
 }
 
-private fun WidgetButtonProps.contentColorProvider(): ColorProvider? {
+private fun WidgetButtonProps.contentColorProvider(converterContext: WidgetConverterContext): ColorProvider? {
   val color = if (enabled) {
     colors.contentColor
   } else {
     colors.disabledContentColor ?: colors.contentColor
   }
-  return color.toGlanceColorProvider()
+  return color.toGlanceColorProvider(converterContext)
 }
 
 private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
