@@ -86,3 +86,13 @@ private fun Emittable.overlayChangedTexts(context: Context, dark: Emittable): Bo
     }
   }
 }
+
+private fun EmittableText.overlay(context: Context, dark: EmittableText): Emittable {
+  val dayColor = checkNotNull(style).color.getColor(context.withNightMode(false))
+  val nightColor = checkNotNull(dark.style).color.getColor(context.withNightMode(true))
+  return EmittableBox().also {
+    it.modifier = modifier
+    it.children += withColor(dayNightColorProvider(day = dayColor, night = Color.Transparent))
+    it.children += dark.withColor(dayNightColorProvider(day = Color.Transparent, night = nightColor))
+  }
+}
