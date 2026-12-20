@@ -39,3 +39,9 @@ internal fun toDayNightPeekRoot(
   source: InteractionSource,
   size: DpSize
 ): Emittable {
+  val current = if (context.colorScheme() == "dark") dark else light
+  val lightMap = light.toHashMap()
+  val darkMap = dark.toHashMap()
+  if (lightMap == darkMap || !differsOnlyInColorsAndText(lightMap, darkMap)) {
+    return current.toPeekRoot(context, source, size)
+  }
