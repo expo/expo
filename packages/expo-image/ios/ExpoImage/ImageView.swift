@@ -19,6 +19,10 @@ public final class ImageView: ExpoView {
 
   let sdImageView = SDAnimatedImageView(frame: .zero)
 
+  #if os(iOS)
+  var dragDelegate: ImageDragDelegate?
+  #endif
+
   // Custom image manager doesn't use shared loaders managers by default,
   // so make sure it is provided here.
   let imageManager = SDWebImageManager(
@@ -39,7 +43,10 @@ public final class ImageView: ExpoView {
    */
   var sources: [ImageSource]? {
     didSet {
-      renderedImage = nil
+      // A locked view skips reload(), even when the source is cleared or replaced.
+      cancelPendingOperation()
+      selectedSourceIndex = nil
+      sourceImage = nil
     }
   }
 
@@ -48,6 +55,12 @@ public final class ImageView: ExpoView {
    */
   var sourceImage: UIImage? {
     didSet {
+      #if os(iOS)
+      // A resize can produce a new bitmap for the same source during a drag.
+      if oldValue !== sourceImage, sourceImage == nil || sources == nil {
+        dragDelegate?.reset()
+      }
+      #endif
       if sourceImage !== renderedImage?.image {
         renderedImage = nil
       }
@@ -58,16 +71,15 @@ public final class ImageView: ExpoView {
 
   private struct SourceLoad {
     let id: Int
-    let sourceIndex: Int
     let isThumbnail: Bool
   }
 
   private struct RenderedImage {
     let image: UIImage
-    let sourceIndex: Int
     let sourcePixelSize: CGSize
   }
 
+  private var selectedSourceIndex: Int?
   private var latestLoadID = 0
   private var renderedImage: RenderedImage?
 
@@ -100,6 +112,9 @@ public final class ImageView: ExpoView {
 
   var allowDownscaling: Bool = true
 
+  // Fabric calls OnViewDidUpdateProps even if only an interaction or accessibility prop changed.
+  var needsReload = false
+
   var lockResource: Bool = false
 
   var enforceEarlyResizing: Bool = false
@@ -110,8 +125,7 @@ public final class ImageView: ExpoView {
         sdImageView.image = nil
         placeholderImage = nil
         sourceImage = nil
-        // `reload()` returns early in a locked view, so a running load must not show its image here.
-        latestLoadID += 1
+        cancelPendingOperation()
       }
     }
   }
@@ -201,8 +215,8 @@ public final class ImageView: ExpoView {
     if lockResource && !force {
       return
     }
-    // Before the early returns, so that a downscale that is still running for the previous source is dropped.
-    latestLoadID += 1
+    needsReload = false
+    cancelPendingOperation()
     if isViewEmpty {
       if placeholderImage != nil {
         displayPlaceholderIfNecessary()
@@ -215,6 +229,11 @@ public final class ImageView: ExpoView {
       return
     }
 
+    if let selectedSourceIndex, selectedSourceIndex != sourceIndex {
+      sourceImage = nil
+    }
+    selectedSourceIndex = sourceIndex
+
     // Track if this is an SF Symbol source for animation handling
     isSFSymbolSource = source.isSFSymbol
 
@@ -222,9 +241,6 @@ public final class ImageView: ExpoView {
       sdImageView.contentMode = contentFit.toContentMode()
     }
     var context = createBaseImageContext(source: source)
-
-    // Cancel currently running load requests.
-    cancelPendingOperation()
 
     if blurRadius > 0 {
       context[.imageTransformer] = createTransformPipeline()
@@ -237,7 +253,7 @@ public final class ImageView: ExpoView {
     }
 
     renderedImage = nil
-    let load = SourceLoad(id: latestLoadID, sourceIndex: sourceIndex, isThumbnail: thumbnailPixelSize != nil)
+    let load = SourceLoad(id: latestLoadID, isThumbnail: thumbnailPixelSize != nil)
 
     // Some loaders (e.g. PhotoLibraryAssetLoader) may need to know the screen scale.
     context[ImageView.screenScaleKey] = screenScale
@@ -309,6 +325,10 @@ public final class ImageView: ExpoView {
     _ imageUrl: URL?,
     load: SourceLoad
   ) {
+    // SDWebImage can still deliver a completion after cancellation.
+    guard load.id == latestLoadID else {
+      return
+    }
     if let error = error {
       let code = (error as NSError).code
 
@@ -443,10 +463,9 @@ public final class ImageView: ExpoView {
 
   private func renderLoadedImage(_ image: UIImage?, sourcePixelSize: CGSize, cacheType: SDImageCacheType, load: SourceLoad) {
     renderSourceImage(image, cacheType: ImageCacheType.fromSdCacheType(cacheType))
-    // SDWebImage can complete a cancelled load after `reload()` starts the next one.
     // A thumbnail and an animated image depend on the view's size at load time.
-    if let image, load.id == latestLoadID, !load.isThumbnail, !image.sd_isAnimated {
-      renderedImage = RenderedImage(image: image, sourceIndex: load.sourceIndex, sourcePixelSize: sourcePixelSize)
+    if let image, !load.isThumbnail, !image.sd_isAnimated {
+      renderedImage = RenderedImage(image: image, sourcePixelSize: sourcePixelSize)
     }
   }
 
@@ -651,7 +670,7 @@ public final class ImageView: ExpoView {
   }
 
   private func reusableRenderedImage() -> RenderedImage? {
-    guard let renderedImage, renderedImage.sourceIndex == bestSourceIndex else {
+    guard let renderedImage, selectedSourceIndex == bestSourceIndex else {
       return nil
     }
     let image = renderedImage.image
@@ -749,7 +768,9 @@ public final class ImageView: ExpoView {
 
   /// Displays the image of an image ref. A running load doesn't replace it, also in a locked view.
   func renderImageRef(_ image: UIImage) {
-    latestLoadID += 1
+    if sources != nil {
+      sources = nil
+    }
     renderSourceImage(image)
   }
 
@@ -997,7 +1018,8 @@ public final class ImageView: ExpoView {
     }
   }
 
-  func cancelPendingOperation() {
+  private func cancelPendingOperation() {
+    latestLoadID += 1
     pendingOperation?.cancel()
     pendingOperation = nil
     pendingSVGVariablesTask?.cancel()

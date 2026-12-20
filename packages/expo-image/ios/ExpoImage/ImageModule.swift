@@ -42,39 +42,36 @@ public final class ImageModule: Module {
         "onDisplay"
       )
 
-      Prop("source") { (view: ImageView, sources: Either<[ImageSource], SharedRef<UIImage>>?) in
+      imageProp("source") { (view: ImageView, sources: Either<[ImageSource], SharedRef<UIImage>>?) in
         if let imageRef: SharedRef<UIImage> = sources?.get() {
-          // Unset an array of traditional sources and just render the image ref right away.
-          view.sources = nil
           view.renderImageRef(imageRef.ref)
         } else {
           // Update an array of sources. Image will start loading once the all props are updated.
           view.sources = sources?.get()
-          view.sourceImage = nil
         }
       }
 
-      Prop("placeholder") { (view, placeholders: [ImageSource]?) in
+      imageProp("placeholder") { (view, placeholders: [ImageSource]?) in
         view.placeholderSources = placeholders ?? []
       }
 
-      Prop("contentFit") { (view, contentFit: ContentFit?) in
+      imageProp("contentFit") { (view, contentFit: ContentFit?) in
         view.contentFit = contentFit ?? .cover
       }
 
-      Prop("placeholderContentFit") { (view, placeholderContentFit: ContentFit?) in
+      imageProp("placeholderContentFit") { (view, placeholderContentFit: ContentFit?) in
         view.placeholderContentFit = placeholderContentFit ?? .scaleDown
       }
 
-      Prop("contentPosition") { (view, contentPosition: ContentPosition?) in
+      imageProp("contentPosition") { (view, contentPosition: ContentPosition?) in
         view.contentPosition = contentPosition ?? .center
       }
 
-      Prop("transition") { (view, transition: ImageTransition?) in
+      imageProp("transition") { (view, transition: ImageTransition?) in
         view.transition = transition
       }
 
-      Prop("blurRadius") { (view, blurRadius: Double?) in
+      imageProp("blurRadius") { (view, blurRadius: Double?) in
         let radius = blurRadius ?? .zero
         // the implementation uses Apple's CIGaussianBlur internally
         // we divide the radius to achieve more consistent cross-platform appearance
@@ -82,15 +79,15 @@ public final class ImageModule: Module {
         view.blurRadius = radius / 2.0
       }
 
-      Prop("tintColor") { (view, tintColor: UIColor?) in
+      imageProp("tintColor") { (view, tintColor: UIColor?) in
         view.imageTintColor = tintColor
       }
 
-      Prop("svgVariables") { (view, svgVariables: [String: String]?) in
+      imageProp("svgVariables") { (view, svgVariables: [String: String]?) in
         view.svgVariables = svgVariables
       }
 
-      Prop("priority") { (view, priority: ImagePriority?) in
+      imageProp("priority") { (view, priority: ImagePriority?) in
         view.loadingOptions.remove([.lowPriority, .highPriority])
 
         if let priority = priority?.toSDWebImageOptions() {
@@ -98,11 +95,17 @@ public final class ImageModule: Module {
         }
       }
 
-      Prop("cachePolicy") { (view, cachePolicy: ImageCachePolicy?) in
+      imageProp("cachePolicy") { (view, cachePolicy: ImageCachePolicy?) in
         view.cachePolicy = cachePolicy ?? .disk
       }
 
-      Prop("enableLiveTextInteraction") { (view, enableLiveTextInteraction: Bool?) in
+      #if os(iOS)
+      Prop("draggable", false) { (view, draggable: Bool) in
+        view.setDraggable(draggable)
+      }
+      #endif
+
+      imageProp("enableLiveTextInteraction") { (view, enableLiveTextInteraction: Bool?) in
         #if !os(tvOS)
         view.enableLiveTextInteraction = enableLiveTextInteraction ?? false
         #endif
@@ -121,39 +124,39 @@ public final class ImageModule: Module {
         view.sdImageView.accessibilityElementsHidden = hidden ?? false
       }
 
-      Prop("recyclingKey") { (view, key: String?) in
+      imageProp("recyclingKey") { (view, key: String?) in
         view.recyclingKey = key
       }
 
-      Prop("allowDownscaling") { (view, allowDownscaling: Bool?) in
+      imageProp("allowDownscaling") { (view, allowDownscaling: Bool?) in
         view.allowDownscaling = allowDownscaling ?? true
       }
 
-      Prop("autoplay") { (view, autoplay: Bool?) in
+      imageProp("autoplay") { (view, autoplay: Bool?) in
         view.autoplay = autoplay ?? true
       }
 
-      Prop("sfEffect") { (view, sfEffect: [SFSymbolEffect]?) in
+      imageProp("sfEffect") { (view, sfEffect: [SFSymbolEffect]?) in
         view.sfEffect = sfEffect
       }
 
-      Prop("symbolWeight") { (view, symbolWeight: String?) in
+      imageProp("symbolWeight") { (view, symbolWeight: String?) in
         view.symbolWeight = symbolWeight
       }
 
-      Prop("symbolSize") { (view, symbolSize: Double?) in
+      imageProp("symbolSize") { (view, symbolSize: Double?) in
         view.symbolSize = symbolSize
       }
 
-      Prop("useAppleWebpCodec", true) { (view, useAppleWebpCodec: Bool) in
+      imageProp("useAppleWebpCodec", true) { (view, useAppleWebpCodec: Bool) in
         view.useAppleWebpCodec = useAppleWebpCodec
       }
 
-      Prop("enforceEarlyResizing", false) { (view, enforceEarlyResizing: Bool) in
+      imageProp("enforceEarlyResizing", false) { (view, enforceEarlyResizing: Bool) in
         view.enforceEarlyResizing = enforceEarlyResizing
       }
 
-      Prop("preferHighDynamicRange", false) { (view, preferHighDynamicRange: Bool) in
+      imageProp("preferHighDynamicRange", false) { (view, preferHighDynamicRange: Bool) in
         if #available(iOS 17.0, macCatalyst 17.0, tvOS 17.0, *) {
           view.sdImageView.preferredImageDynamicRange = preferHighDynamicRange ? .constrainedHigh : .unspecified
         }
@@ -188,7 +191,9 @@ public final class ImageModule: Module {
       }
 
       OnViewDidUpdateProps { view in
-        view.reload()
+        if view.needsReload {
+          view.reload()
+        }
       }
     }
 
@@ -413,4 +418,19 @@ public final class ImageModule: Module {
       SDImageCache.shared.config.maxMemoryCost = maxMemoryCost
     }
   }
+}
+
+private func imageProp<Value: AnyArgument>(
+  _ name: String,
+  _ defaultValue: Value? = nil,
+  _ setter: @escaping @MainActor (ImageView, Value) -> Void
+) -> ConcreteViewProp<ImageView, Value> {
+  let update: @MainActor (ImageView, Value) -> Void = { view, value in
+    view.needsReload = true
+    setter(view, value)
+  }
+  if let defaultValue {
+    return Prop(name, defaultValue, update)
+  }
+  return Prop(name, update)
 }
