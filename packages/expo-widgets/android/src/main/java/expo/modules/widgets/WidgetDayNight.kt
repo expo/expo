@@ -51,3 +51,10 @@ internal fun toDayNightPeekRoot(
   val root = light.toPeekRoot(context, source, size, WidgetColorPass(darkColors.recorded))
   return if (root.overlayChangedTexts(context, darkRoot)) root else current.toPeekRoot(context, source, size)
 }
+
+private fun differsOnlyInColorsAndText(light: Any?, dark: Any?, key: String? = null): Boolean {
+  return when {
+    light == dark -> true
+    light is Map<*, *> && dark is Map<*, *> ->
+      light.keys == dark.keys && light.keys.all { differsOnlyInColorsAndText(light[it], dark[it], it as? String) }
+    light is List<*> && dark is List<*> ->
