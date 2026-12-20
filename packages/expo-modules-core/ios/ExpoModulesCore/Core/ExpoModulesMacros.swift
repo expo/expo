@@ -471,6 +471,10 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 ///       }
 ///     }
 ///
+/// For a UIKit view that has no `deinit`, the macro adds `isolated deinit {}`, so the view deinitializes on the main
+/// actor, as `ExpoNativeView` does. Without it, the module interface of a `public` view is invalid when the package
+/// builds with library evolution. A `deinit` that the view declares must be `isolated deinit` too.
+///
 /// For a SwiftUI view, the macro adds the `props` and `children` constants, the weak `appContext` property and
 /// `init(props:children:appContext:)`. Core creates the struct again with the current props and children when either
 /// changes:
@@ -530,7 +534,7 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 @attached(
   member,
   names: named(Props), named(_jsName), named(props), named(children), named(appContext), named(init),
-  named(_hasJSMembers), named(_decorateView), named(_assertTypesConformance))
+  named(_hasJSMembers), named(_decorateView), named(_assertTypesConformance), named(deinit))
 @attached(memberAttribute)
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =

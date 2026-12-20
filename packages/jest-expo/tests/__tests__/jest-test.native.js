@@ -24,6 +24,12 @@ it('mocks the views that @expo/ui reads from its package object', () => {
   expect(GridRowView.displayName).toBe('GridRowView');
 });
 
+it('mocks the views that expo-clipboard reads from its package object', () => {
+  const { requireNative } = require('expo-modules-core');
+  const { ClipboardPasteButton } = requireNative('expo-clipboard');
+  expect(ClipboardPasteButton.displayName).toBe('ClipboardPasteButton');
+});
+
 it('mocks the views that expo-live-photo reads from its package object', () => {
   const { requireNative } = require('expo-modules-core');
   const { LivePhotoView } = requireNative('expo-live-photo');

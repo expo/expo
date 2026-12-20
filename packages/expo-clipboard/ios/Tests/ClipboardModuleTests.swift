@@ -110,6 +110,25 @@ struct ClipboardModuleTests {
     #expect(try result.asBool() == false)
   }
 
+  @Test
+  func `unawaited calls run in the order of the calls`() async throws {
+    let result = try await runtime.evalAsync(
+      """
+      (() => {
+        const clipboard = expo.modules.ExpoClipboard;
+        const reads = [];
+        for (let i = 0; i < 50; i++) {
+          clipboard.setStringAsync(String(i), { inputFormat: 'plainText' });
+          reads.push(clipboard.getStringAsync({ preferredFormat: 'plainText' }));
+        }
+        return Promise.all(reads).then((values) => values.join());
+      })()
+      """
+    ).ref()
+    let reads = try await runtime.execute { try result.take().asString() }
+    #expect(reads == (0..<50).map(String.init).joined(separator: ","))
+  }
+
   // MARK: - Images
 
   /**
@@ -262,5 +281,28 @@ struct ClipboardModuleTests {
 
     let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.hasUrlAsync()")
     #expect(try result.asBool() == false)
+  }
+
+  // MARK: - Events
+
+  @Test
+  func `onClipboardChanged listener gets events after a listener for another event is removed`() async throws {
+    let runtime = runtime
+    try await runtime.execute {
+      // Core calls the listening hooks of the module for every event name, also for `otherEvent`.
+      try runtime.eval(
+        """
+        globalThis.received = [];
+        expo.modules.ExpoClipboard.addListener('onClipboardChanged', (event) => received.push(event.contentTypes));
+        expo.modules.ExpoClipboard.addListener('otherEvent', () => {}).remove();
+        """
+      )
+    }
+    UIPasteboard.general.string = "hello"
+    NotificationCenter.default.post(name: UIPasteboard.changedNotification, object: nil)
+
+    // The event runs the listeners on the JavaScript thread before this work.
+    let events = try await runtime.execute { try runtime.eval("JSON.stringify(received)").asString() }
+    #expect(events == #"[["plain-text"]]"#)
   }
 }

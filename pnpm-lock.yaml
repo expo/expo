@@ -5504,8 +5504,8 @@ importers:
         specifier: workspace:~
         version: link:../expo-modules-jsi
       expo-modules-macros:
-        specifier: 0.49.0
-        version: 0.49.0
+        specifier: 0.50.0
+        version: 0.50.0
       invariant:
         specifier: ^2.2.4
         version: 2.2.4
@@ -8488,25 +8488,25 @@ packages:
   '@expo/metro@58.1.1':
     resolution: {integrity: sha512-E6qS+VoW0ENoND+1EYV+LGvflXwFgWB7ZoyQj7o6jdTl1NlpmWf4Jz/Qeu1yrmNd2CEuUQlxOTjJ44J32oqSFQ==}
 
-  '@expo/modules-macros-linux-arm64@0.49.0':
-    resolution: {integrity: sha512-U7PrZ45ES9JowPYAEO3C1bwm342uz6A9HM8hDj7j1QZQ+uKLxu5V8hOIS7uJro4/K1RVkWc3EUx0Lsu3C6Di4Q==}
+  '@expo/modules-macros-linux-arm64@0.50.0':
+    resolution: {integrity: sha512-+9MUBckhe61Ppwj/Q8pNCk3MCgkFd5qDONI8V8VUW1ZFOPEYc4rPJJZrPYQd0niVO1Q0esfLKW3Kvhz7CPBGoA==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@expo/modules-macros-linux-x64@0.49.0':
-    resolution: {integrity: sha512-iZgqvHaGVguoAV2xOzDoWTJt+FYxke9GTPORKD2/iu51kLouWnDx3klKIZib4ctlbYeqDcbQMn7WECMM/PJB1g==}
+  '@expo/modules-macros-linux-x64@0.50.0':
+    resolution: {integrity: sha512-y7plahC0cumCm+e6atc4v5dbEBDki/jSeTBUV10cTpdGvpdEaBYv/jBcTj3vkWimHKQ+29rO1ueCZ32Y+zCyxQ==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@expo/modules-macros-win32-arm64@0.49.0':
-    resolution: {integrity: sha512-SRLsT9HLqP8bwlU3wO7EBHC/oOb7yvQ9aTB74Apbkg1XCFjgNhny5qctkP6+ZFx6QmWw+O5hAmQ2mnqD/E9RUQ==}
+  '@expo/modules-macros-win32-arm64@0.50.0':
+    resolution: {integrity: sha512-2WMepdskS5snPsCeuYhcs0u3r5jY/04AF8kacpcQ1uz1ulr8FVsSVew0YwL/220R+ef3sGE3RScfZJMjGT5T/Q==}
     cpu: [arm64]
     os: [win32]
 
-  '@expo/modules-macros-win32-x64@0.49.0':
-    resolution: {integrity: sha512-YmFq8tHSy9dKV4/xueMaWGTw8BGnV0Nu4dYXaML5FTMbvEpGPVY9+s6eFXSMjt54Tn/bcsuYt84wwB0r3DgsMA==}
+  '@expo/modules-macros-win32-x64@0.50.0':
+    resolution: {integrity: sha512-wA5T/mFot8YuBjfD+sp8HvpGzHx98zh03kVcT+w7He1wh6mH7tXnM8dZ/a8z5tTemiAmOvrzJur5Wv+TRwSWTQ==}
     cpu: [x64]
     os: [win32]
 
@@ -12764,8 +12764,8 @@ packages:
     resolution: {integrity: sha512-rBomlm+085wNa+UF9YC3bXGZR6LlYPfOlUXwKBB5R7+dnASk0VjWFETuxyApdtXw9OItmOsAXolUxrAlEYfqSA==}
     hasBin: true
 
-  expo-modules-macros@0.49.0:
-    resolution: {integrity: sha512-srbOPH+BT9BopPTfujBgEFrqdZouQyHMGoqXdcx8oUCdntQDk1OJ/bln57AmGcasJVg9i2B6mt94fBOwpO5+gQ==}
+  expo-modules-macros@0.50.0:
+    resolution: {integrity: sha512-snewcFhAtz/EoyvCOdDU216AKC/Xs5R86iDG29E57G0pmVzWf20MOC77grSCilKsq6Ea8m63hsJYjdHKuwSjyQ==}
     hasBin: true
 
   expo-server@57.0.3:
@@ -18150,16 +18150,16 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@expo/modules-macros-linux-arm64@0.49.0':
+  '@expo/modules-macros-linux-arm64@0.50.0':
     optional: true
 
-  '@expo/modules-macros-linux-x64@0.49.0':
+  '@expo/modules-macros-linux-x64@0.50.0':
     optional: true
 
-  '@expo/modules-macros-win32-arm64@0.49.0':
+  '@expo/modules-macros-win32-arm64@0.50.0':
     optional: true
 
-  '@expo/modules-macros-win32-x64@0.49.0':
+  '@expo/modules-macros-win32-x64@0.50.0':
     optional: true
 
   '@expo/multipart-body-parser@1.1.0':
@@ -22529,12 +22529,12 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  expo-modules-macros@0.49.0:
+  expo-modules-macros@0.50.0:
     optionalDependencies:
-      '@expo/modules-macros-linux-arm64': 0.49.0
-      '@expo/modules-macros-linux-x64': 0.49.0
-      '@expo/modules-macros-win32-arm64': 0.49.0
-      '@expo/modules-macros-win32-x64': 0.49.0
+      '@expo/modules-macros-linux-arm64': 0.50.0
+      '@expo/modules-macros-linux-x64': 0.50.0
+      '@expo/modules-macros-win32-arm64': 0.50.0
+      '@expo/modules-macros-win32-x64': 0.50.0
 
   expo-server@57.0.3: {}
 
