@@ -164,6 +164,12 @@ if (!Array.isArray(jestPreset.setupFiles)) {
 }
 jestPreset.setupFiles.push(require.resolve('jest-expo/src/preset/setup.js'));
 
+// setupFilesAfterEnv
+jestPreset.setupFilesAfterEnv = [
+  ...(jestPreset.setupFilesAfterEnv ?? []),
+  require.resolve('jest-expo/src/preset/setupAfterEnv.js'),
+];
+
 // Don't fail a package that ships the preset but has no test files yet.
 jestPreset.passWithNoTests = true;
 

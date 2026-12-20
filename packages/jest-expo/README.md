@@ -117,6 +117,29 @@ Alternative to `jest-expo/node`. This runs in a Node environment for testing **S
 
 [Read the Jest documentation](https://facebook.github.io/jest/)
 
+## Mocks of Expo Modules API 2.0 packages
+
+A package with modules of the Expo Modules API 2.0 provides its mock in its `mocks/native` file (`.ts` or `.js`). The file exports a class for each module and shared object, and a `views` object with the `@JS` functions of each view:
+
+```ts
+export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
+  isAvailable(): boolean {
+    return false;
+  }
+}
+
+export class ExampleSession extends globalThis.expo.SharedObject {
+  close(): void {}
+}
+
+export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
+```
+
+- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes and a component for each view. Like native, Android has no package objects.
+- On iOS and Android, `requireNativeModule` from the package's code returns the same module instance.
+- The functions of the classes and views are `jest.fn` mocks that call the functions of the file by default. When Jest's `resetMocks` option removes their implementations, jest-expo gives them back before each test, before the hooks of the test file.
+- A package that a test assigns to `globalThis.expo.packages[name]` wins over the mock.
+
 ## Regenerating native module mocks
 
 The mocks in `src/preset/moduleMocks/expoModules.js` are reflected from the native module
