@@ -26,7 +26,8 @@ internal class ExpoWidgetsPeekWidget(
       ?: return createErrorRoot("No layout found for $widgetName")
     val props = WidgetsLayoutRegistry.props(appContext, widgetName)
     val environment = getWidgetEnvironment(appContext, size)
-    val node = evaluateLayout(appContext, layout, props, environment)
+    val light = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "light"))
+    val dark = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "dark"))
 
     return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
   }
