@@ -19,6 +19,7 @@ public final class ObserveIntegrationsModule: Module, @unchecked Sendable {
 
   /// The integrations that expo-observe runs in JavaScript without a registration.
   static let builtInJavaScriptIntegrations: Set<String> = [
+    // Earlier versions of expo-image start their integration from the `configure` event, without a registration.
     "expo-image",
     "expo-router",
     "react-native-reanimated",

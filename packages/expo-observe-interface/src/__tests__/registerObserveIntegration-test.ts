@@ -79,6 +79,56 @@ it('does nothing when expo-observe has no integrations module', () => {
   expect(() => registerObserveIntegration({ name: 'my-library', setup: jest.fn() })).not.toThrow();
 });
 
+describe('with an expo-observe that has no integrations module', () => {
+  function mockOutdatedObserve(integrations: Record<string, unknown> | null) {
+    const configureListeners: ((event: { integrations?: Record<string, unknown> }) => void)[] = [];
+    const observe = {
+      getIntegrations: jest.fn(() => integrations),
+      addListener: jest.fn((_: string, listener: (typeof configureListeners)[number]) => {
+        configureListeners.push(listener);
+        return { remove: jest.fn() };
+      }),
+    };
+    jest.mocked(requireOptionalNative).mockReturnValue(null);
+    jest
+      .mocked(requireOptionalNativeModule)
+      .mockImplementation((name: string) => (name === 'ExpoObserve' ? observe : null));
+    return {
+      configure: (next: Record<string, unknown>) =>
+        configureListeners.forEach((listener) => listener({ integrations: next })),
+    };
+  }
+
+  it('warns when the integration is already enabled', () => {
+    mockOutdatedObserve({ 'my-library': true });
+
+    registerObserveIntegration({ name: 'my-library', setup: jest.fn() });
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain("the 'my-library' integration does not start");
+  });
+
+  it('warns once when a later configure enables the integration', () => {
+    const { configure } = mockOutdatedObserve({});
+
+    registerObserveIntegration({ name: 'my-library', setup: jest.fn() });
+    expect(warn).not.toHaveBeenCalled();
+
+    configure({ 'my-library': { reportWarnings: true } });
+    configure({ 'my-library': true });
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not warn when the integration is not enabled', () => {
+    const { configure } = mockOutdatedObserve(null);
+
+    registerObserveIntegration({ name: 'my-library', setup: jest.fn() });
+    configure({ 'other-library': true, 'my-library': false });
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
 it('does not register with an expo-observe that supports only a newer API version', () => {
   const { host } = mockNativeHost(2);
 
