@@ -139,7 +139,7 @@ export async function typegenCommand(argv: string[]) {
 }
 
 /** `1 module`, `2 modules`. */
-function count(n: number, noun: string, plural = `${noun}s`): string {
+export function count(n: number, noun: string, plural = `${noun}s`): string {
   return `${n} ${n === 1 ? noun : plural}`;
 }
 
@@ -227,7 +227,7 @@ export function describeCounts(counts: DeclarationCounts): string {
 }
 
 /** Relative to the working directory when the file is inside it, absolute otherwise. */
-function displayPath(filePath: string): string {
+export function displayPath(filePath: string): string {
   const relative = path.relative(process.cwd(), filePath);
   return relative.startsWith('..') ? filePath : relative;
 }

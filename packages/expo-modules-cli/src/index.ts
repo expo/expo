@@ -1,4 +1,5 @@
 import { parseArgs } from './commands/args';
+import { mockgenCommand } from './commands/mockgenCommand';
 import { swiftCheckCommand, swiftExpandCommand } from './commands/swiftExpandCommands';
 import { typegenCommand } from './commands/typegenCommand';
 
@@ -8,6 +9,8 @@ Command-line tools for developing Expo modules.
 
 Commands:
   typegen [packageDir]         Generates TypeScript types for the native API an
+                               Expo module exports to JavaScript.
+  mockgen [packageDir]         Generates the Jest mocks of the native API an
                                Expo module exports to JavaScript.
   swift:expand <path...>       Prints the code that the Swift macros generate.
   swift:check [path...]        Checks Swift sources for macro errors without a
@@ -47,6 +50,9 @@ async function main(argv: string[]) {
   switch (command) {
     case 'typegen':
       await typegenCommand(commandArgv);
+      break;
+    case 'mockgen':
+      await mockgenCommand(commandArgv);
       break;
     case 'swift:expand':
       await swiftExpandCommand(commandArgv);

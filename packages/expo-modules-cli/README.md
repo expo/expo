@@ -65,6 +65,54 @@ After writing, the command lists every declaration with its kind, TypeScript nam
 
 The scan skips `node_modules`, `Pods`, `.build`, and `.git`, and also test and example directories (`Tests`, `UITests`, `__tests__`, `__mocks__`, `example`, `examples`, `e2e`), whose sources are not part of the package's product. A package that only declares modules in such directories, like the test fixtures in `expo-modules-core`, therefore generates nothing.
 
+### `expo-modules mockgen [packageDir]`
+
+Generates the Jest mocks of the native API that an Expo module exports to JavaScript. jest-expo loads them in the tests of the package and of the apps that use it. The command scans the Swift sources like `typegen` does, and writes one TypeScript file, `mocks/native.generated.ts` by default:
+
+- Each `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it.
+- Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`.
+- The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view.
+
+```sh
+expo-modules typegen packages/expo-clipboard
+expo-modules mockgen packages/expo-clipboard
+```
+
+A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When that file is missing, the command prints a warning.
+
+jest-expo loads the `mocks/native` file of the package. When that file is missing, the command creates `mocks/native.ts`, which exports everything from the generated file. The command never changes `mocks/native.ts` after that, so write the changes to the mocks there. A class with the same name as a generated one replaces it, and so does a `views` export:
+
+```ts
+import {
+  ExpoClipboard as GeneratedExpoClipboard,
+  views as generatedViews,
+} from './native.generated';
+
+export * from './native.generated';
+
+export class ExpoClipboard extends GeneratedExpoClipboard {
+  override async getStringAsync() {
+    return 'Hello';
+  }
+}
+
+export const views = {
+  ...generatedViews,
+  ClipboardPasteButton: {
+    async focus() {},
+  },
+};
+```
+
+The scan doesn't report the views in `@ExpoModule(views:)` yet, so the mocks don't have them. Add them to the class of the module in `mocks/native.ts`, for example with `static views = ['ExampleView']`. Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
+
+Options:
+
+- `-o, --out <path>`: the TypeScript file to write, relative to the package directory. Defaults to `mocks/native.generated.ts`.
+- `--types <path>`: the file that `typegen` writes, which the mocks import their types from, relative to the package directory. Defaults to `src/native.types.ts`.
+- `--scanner <path>`: path to the Expo Modules scanner executable. Defaults to the scanner that ships with the `expo-modules-macros` version that `expo-modules-core` depends on.
+- `--check`: verify that the files are up to date without writing them. Exits with code 1 when the generated file is missing, outdated, or no longer needed, or when `mocks/native` is missing.
+
 ### `expo-modules swift:expand <path...>`
 
 Prints the code that the Expo Modules macros generate for Swift sources, as "Expand Macro" does in Xcode, but in a terminal and without a build. A path is a `.swift` file or a directory. In a directory, only the files that use one of the macros are expanded, and the same directories as in `typegen` are skipped. The command prints the expanded source to stdout and the macro diagnostics to stderr, in the compiler's `<file>:<line>:<column>: error: <message>` format. It exits with code 1 when there is an error.
