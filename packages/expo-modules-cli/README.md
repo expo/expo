@@ -104,7 +104,7 @@ export const views = {
 };
 ```
 
-The scan doesn't report the views in `@ExpoModule(views:)` yet, so the mocks don't have them. Add them to the class of the module in `mocks/native.ts`, for example with `static views = ['ExampleView']`. Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
+Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
 
 Options:
 
