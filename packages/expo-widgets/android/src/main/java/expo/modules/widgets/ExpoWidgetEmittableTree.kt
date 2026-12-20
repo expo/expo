@@ -336,8 +336,8 @@ private fun ReadableMap.toPeekButton(converterContext: WidgetConverterContext, s
 
 private fun ReadableMap.toPeekCheckBox(converterContext: WidgetConverterContext): EmittableCheckBox {
   val props = props<CheckboxProps>(converterContext)
-  val checked = props.colors.checkedColor.toGlanceColorProvider() ?: DefaultCheckedColor
-  val unchecked = props.colors.uncheckedColor.toGlanceColorProvider() ?: DefaultUncheckedColor
+  val checked = props.colors.checkedColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedColor
+  val unchecked = props.colors.uncheckedColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedColor
   return EmittableCheckBox(CheckboxDefaults.checkBoxColors(checked, unchecked)).also {
     it.checked = props.value
     it.modifier = props.modifiers.toPeekModifier(converterContext)
@@ -347,10 +347,10 @@ private fun ReadableMap.toPeekCheckBox(converterContext: WidgetConverterContext)
 private fun ReadableMap.toPeekSwitch(converterContext: WidgetConverterContext): EmittableSwitch {
   val props = props<SwitchProps>(converterContext)
   val colors = SwitchDefaults.switchColors(
-    checkedThumbColor = props.colors.checkedThumbColor.toGlanceColorProvider() ?: DefaultCheckedColor,
-    uncheckedThumbColor = props.colors.uncheckedThumbColor.toGlanceColorProvider() ?: DefaultUncheckedColor,
-    checkedTrackColor = props.colors.checkedTrackColor.toGlanceColorProvider() ?: DefaultCheckedTrackColor,
-    uncheckedTrackColor = props.colors.uncheckedTrackColor.toGlanceColorProvider() ?: DefaultUncheckedTrackColor
+    checkedThumbColor = props.colors.checkedThumbColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedColor,
+    uncheckedThumbColor = props.colors.uncheckedThumbColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedColor,
+    checkedTrackColor = props.colors.checkedTrackColor.toGlanceColorProvider(converterContext) ?: DefaultCheckedTrackColor,
+    uncheckedTrackColor = props.colors.uncheckedTrackColor.toGlanceColorProvider(converterContext) ?: DefaultUncheckedTrackColor
   )
   return EmittableSwitch(colors).also {
     it.checked = props.value
