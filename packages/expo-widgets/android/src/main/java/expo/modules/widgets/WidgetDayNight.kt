@@ -63,3 +63,7 @@ private fun differsOnlyInColorsAndText(light: Any?, dark: Any?, key: String? = n
     else -> false
   }
 }
+
+private fun String.isColor(): Boolean {
+  return runCatching { AndroidColor.parseColor(this) }.isSuccess
+}
