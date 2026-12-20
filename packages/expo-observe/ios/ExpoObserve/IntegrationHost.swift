@@ -10,7 +10,6 @@ import Foundation
 internal final class IntegrationHost: ObserveIntegrationHost, @unchecked Sendable {
   static let shared: IntegrationHost = {
     let host = IntegrationHost(recorder: AppMetricsIntegrationRecorder())
-    host.register(ExpoUpdatesIntegration())
     ObserveIntegrationRegistry.shared.setHost(host)
     return host
   }()
