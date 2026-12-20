@@ -133,9 +133,31 @@ class ErrorReportTest {
       stacktrace = "at f (app.js:1:1)",
       sessionId = "s",
       timestamp = "2026-01-01T00:00:00Z"
-    ).toLogRecord()
+    ).toLogRecord(sessionId = "s")
 
     assertEquals("js.exception", record.name)
     assertEquals("fatal", record.severity)
+  }
+
+  @Test
+  fun `builds a non-fatal js exception log with the code and integration from a pending integration error`() {
+    val record = PendingErrorStore.PendingError(
+      source = "integration",
+      type = "updates.error_recovery",
+      message = "boom",
+      sessionId = null,
+      timestamp = "2026-01-01T00:00:00Z",
+      isFatal = false,
+      code = "JSRuntimeError",
+      integration = "expo-updates",
+      processId = 42
+    ).toLogRecord(sessionId = "found")
+
+    val attributes = record.attributes ?: ""
+    assertEquals("found", record.sessionId)
+    assertEquals("error", record.severity)
+    assertTrue(attributes.contains("\"expo.error.is_fatal\":false"))
+    assertTrue(attributes.contains("\"expo.error.code\":\"JSRuntimeError\""))
+    assertTrue(attributes.contains("\"expo.integration.name\":\"expo-updates\""))
   }
 }
