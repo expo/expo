@@ -292,36 +292,6 @@ export async function installCocoaPodsAsync(projectRoot: string) {
 }
 
 /**
- * Set up the iOS project with Swift Package Manager, as `expo prebuild` does without `--no-install`.
- */
-export async function setupSwiftPMAsync(projectRoot: string) {
-  // Keep in sync with packages/@expo/cli/src/prebuild/setupSwiftPM.ts.
-  const autolinkingConfigCommand = [
-    'node',
-    '--no-warnings',
-    '--eval',
-    "require('expo/bin/autolinking')",
-    'expo-modules-autolinking',
-    'react-native-config',
-    '--json',
-    '--platform',
-    'ios',
-  ];
-  await runAsync(
-    'node',
-    [
-      'node_modules/react-native/scripts/setup-apple-spm.js',
-      'add',
-      '--deintegrate',
-      '--yes',
-      '--config-command',
-      JSON.stringify(autolinkingConfigCommand),
-    ],
-    { cwd: projectRoot }
-  );
-}
-
-/**
  * Setup app.json
  */
 async function setupAppJsonAsync(
@@ -342,14 +312,7 @@ async function setupAppJsonAsync(
   sectionAndroid.package = appId;
   sectionIos.bundleIdentifier = appId;
 
-  if (useSwiftPM) {
-    const experiments = exp.experiments ?? {};
-    assert(isJSONObject(experiments));
-    experiments.swiftPackageManager = true;
-    exp.experiments = experiments;
-  } else {
-    sectionIos.useCocoaPods = true;
-  }
+  sectionIos.useCocoaPods = !useSwiftPM;
 
   const plugins = exp.plugins ?? [];
   assert(isJSONArray(plugins));

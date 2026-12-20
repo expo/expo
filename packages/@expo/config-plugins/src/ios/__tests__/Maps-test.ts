@@ -1,5 +1,3 @@
-import type { ExpoConfig } from '@expo/config-types';
-
 import type { ExportedConfig } from '../../Plugin.types';
 import rnFixture from '../../plugins/__tests__/fixtures/react-native-project';
 import {
@@ -157,9 +155,17 @@ describe(withMaps, () => {
     const config: ExportedConfig = withMaps({
       name: 'test',
       slug: 'test',
-      ios,
-      experiments: { swiftPackageManager: true },
-    } as ExpoConfig);
+      ios: { ...ios, useCocoaPods: false },
+    });
     expect(config.mods?.ios).not.toHaveProperty('podfile');
+  });
+
+  it(`edits the Podfile by default when ios.useCocoaPods is not set`, () => {
+    const config: ExportedConfig = withMaps({
+      name: 'test',
+      slug: 'test',
+      ios,
+    });
+    expect(config.mods?.ios).toHaveProperty('podfile');
   });
 });

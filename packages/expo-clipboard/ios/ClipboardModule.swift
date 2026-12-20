@@ -5,6 +5,11 @@ import UniformTypeIdentifiers
 
 let onClipboardChanged = "onClipboardChanged"
 
+#if os(macOS)
+@ExpoModule("ExpoClipboard")
+#else
+@ExpoModule("ExpoClipboard", views: [ClipboardPasteButton.self])
+#endif
 public class ClipboardModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ExpoClipboard")
@@ -128,46 +133,6 @@ public class ClipboardModule: Module {
 
     OnStopObserving {
       NotificationCenter.default.removeObserver(self, name: UIPasteboard.changedNotification, object: nil)
-    }
-    #endif
-
-    // MARK: - View
-
-    #if !os(macOS)
-    View(ClipboardPasteButton.self) {
-      Events("onPastePressed", "onFittingSizeChange")
-
-      Prop("backgroundColor") { (view, color: UIColor?) in
-        if view.baseBackgroundColor != color {
-          view.baseBackgroundColor = color
-        }
-      }
-
-      Prop("foregroundColor") { (view, color: UIColor?) in
-        if view.baseForegroundColor != color {
-          view.baseForegroundColor = color
-        }
-      }
-
-      Prop("acceptedContentTypes") { (view, types: [AcceptedTypes]?) in
-        view.acceptedContentTypes = types ?? []
-      }
-
-      Prop("cornerStyle") { (view, style: CornerStyle?) in
-        view.cornerStyle = style ?? .capsule
-      }
-
-      Prop("displayMode") { (view, mode: DisplayMode?) in
-        view.displayMode = mode ?? .iconAndLabel
-      }
-
-      Prop("imageOptions") { (view, options: GetImageOptions?) in
-        view.imageOptions = options ?? GetImageOptions()
-      }
-
-      OnViewDidUpdateProps { view in
-        view.update()
-      }
     }
     #endif
   }

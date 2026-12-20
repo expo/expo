@@ -66,10 +66,10 @@ class ExpoGoSceneDelegate: UIResponder, UIWindowSceneDelegate {
   }
 
   private func handle(urlContexts: Set<UIOpenURLContext>) {
-    let linkingManager = EXKernel.sharedInstance().serviceRegistry.linkingManager
     for context in urlContexts {
+      // `EXLegacyAppDelegateWrapper`, one of the subscribers, passes the URL to `EXKernelLinkingManager`.
+      // Do not also call the linking manager here, or Expo Go opens the project twice.
       _ = ExpoAppDelegateSubscriberManager.application(UIApplication.shared, open: context.url, options: [:])
-      _ = linkingManager?.application(UIApplication.shared, open: context.url, options: [:])
     }
   }
 
@@ -79,6 +79,7 @@ class ExpoGoSceneDelegate: UIResponder, UIWindowSceneDelegate {
       continue: userActivity,
       restorationHandler: { _ in }
     )
+    // The subscribers do not pass user activities to `EXKernelLinkingManager`, so call it directly.
     _ = EXKernelLinkingManager.application(
       UIApplication.shared,
       continue: userActivity,

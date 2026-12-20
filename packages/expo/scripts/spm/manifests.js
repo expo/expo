@@ -936,6 +936,7 @@ function emitPackage(
       packageDep: { name: manifest.name, path: pkgDir },
       productDeps: manifest.products.map((p) => ({ name: p.name, package: manifest.name })),
       spmProductNames: manifest.spmProductNames,
+      spmPackageNames: manifest.packageDeps.map((pkg) => pkg.identity).filter(Boolean),
       partlyProvidedPackages,
       iosDeploymentTarget,
       localPackages,

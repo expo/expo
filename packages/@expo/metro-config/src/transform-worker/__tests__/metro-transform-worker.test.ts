@@ -208,6 +208,23 @@ export function Component(props: Props) {
   expect(original.line).toBe(2);
 });
 
+it('ignores graph optimization for noxcturnal scripts', async () => {
+  const transform = (optimize: boolean) =>
+    Transformer.transform(
+      baseConfig,
+      '/root',
+      'local/polyfill.js',
+      Buffer.from("var dep = require('./dep');\nglobalThis.polyfill = () => dep.value;"),
+      {
+        ...baseTransformOptions,
+        inlineRequires: true,
+        type: 'script',
+        customTransformOptions: { __proto__: null, optimize },
+      }
+    );
+  expect((await transform(true)).output).toEqual((await transform(false)).output);
+});
+
 it('maps errors inside JSX callbacks to the throwing expression', async () => {
   const contents = `export default function App() {
   return <BigButton

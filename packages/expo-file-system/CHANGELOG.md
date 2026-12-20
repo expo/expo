@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] `Directory.delete()`, and `copy()` / `move()` when they replace or remove a directory, now delete a symlink without deleting the contents of the link target. ([#55653](https://github.com/expo/expo/pull/55653) by [@barthap](https://github.com/barthap))
+- [iOS] Reading from a closed `FileHandle` now throws a "file handle is closed" error instead of saying the file does not exist. ([#55656](https://github.com/expo/expo/pull/55656) by [@barthap](https://github.com/barthap))
+
+## 59.0.2
+
+### Patch Changes
+
+- `Paths.basename()` now removes the `ext` suffix from URIs such as `file:///data/c.tar.gz`, the same way it does for plain paths. ([#55654](https://github.com/expo/expo/pull/55654) by [@barthap](https://github.com/barthap))
+
+## 59.0.1
+
+### Patch Changes
+
+- Deprecated the legacy API from `expo-file-system/legacy`. It will be removed in SDK 60. The first call to a legacy function logs a warning. Use the `File`, `Directory` and `Paths` API instead. ([#55503](https://github.com/expo/expo/pull/55503) by [@barthap](https://github.com/barthap))
+- [Android] Fixed writes to an existing `content://` file keeping the end of the old content when the new content is shorter, and `append: true` being ignored for `content://` files outside the Storage Access Framework. ([#55517](https://github.com/expo/expo/pull/55517) by [@barthap](https://github.com/barthap))
+
 ## 59.0.0
 
 ### Major Changes

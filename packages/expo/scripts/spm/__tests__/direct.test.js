@@ -463,6 +463,33 @@ describe('emitDirectPackage', () => {
     expect(ok.spmProductNames).toEqual(['SDWebImageWebPCoder', 'SDWebImage']);
   });
 
+  it('names the remote packages the manifest declares', () => {
+    const { ok } = emitDirectPackage({
+      moduleRoot: path.join(root, 'expo-haptics'),
+      packageName: 'expo-haptics',
+      outDir,
+      headersXCFrameworks: { ExpoModulesCoreHeaders: coreHeadersXCFramework },
+      jsiHeadersPkgPath,
+      macrosPackageRoot,
+      manifest: {
+        ...manifestDependingOn({ product: ['Reachability', 'Reachability.swift', null, null] }),
+        dependencies: [
+          {
+            sourceControl: [
+              {
+                identity: 'reachability.swift',
+                location: {
+                  remote: [{ urlString: 'https://github.com/ashleymills/Reachability.swift' }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(ok.spmPackageNames).toEqual(['reachability.swift']);
+  });
+
   it('gives its dependents the iOS floor its manifest declares', () => {
     const { ok } = emitDirectPackage({
       moduleRoot: path.join(root, 'expo-haptics'),

@@ -1,5 +1,36 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [Android] Create the image loader on first use and share React Native's OkHttp client, instead of building a new client when the module starts. ([#55753](https://github.com/expo/expo/pull/55753) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix a list below an `RNHostView` not scrolling in a Material bottom sheet, such as a `react-native-screens` form sheet. ([#55719](https://github.com/expo/expo/pull/55719) by [@nishan-agent](https://github.com/nishan-agent))
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Add a `displayMode` option to `searchable` to keep a `navigationBarDrawer` search field always visible. ([#55622](https://github.com/expo/expo/pull/55622) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Add `imageAssetName` to community `MenuView` actions to show an image or symbol set from the app's asset catalog. `image` only takes SF Symbol names, so a custom symbol had no way to appear. ([#54488](https://github.com/expo/expo/pull/54488) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Add the `.availableInWorklets` option to `@ExpoModule` and `@SharedObject` of Expo Modules API 2.0. Only a module with this option is available in worklet runtimes, such as the UI runtime of `react-native-worklets`. Other modules are `undefined` there. An instance that a worklet gets has the `@JS` members of its class only when the class has this option. Add the option only when the `@JS` members are safe to call from more than one thread. `ObservableState` of `@expo/ui` has the option. ([#55388](https://github.com/expo/expo/pull/55388) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Add `BackHandler` to `@expo/ui/jetpack-compose` to handle system Back inside a `ModalBottomSheet` or other Compose content. ([#55620](https://github.com/expo/expo/pull/55620) by [@hakilee](https://github.com/hakilee))
+
+## 59.0.2
+
+### Patch Changes
+
+- On Android, decode photos to fit the Compose `Image` size and avoid crashes when drawing large images. ([#55410](https://github.com/expo/expo/pull/55410) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `hideFromAccessibility` to the Jetpack Compose `semantics` modifier to hide decorative elements from accessibility services. ([#55515](https://github.com/expo/expo/pull/55515) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `animationSpec` to all `AnimatedVisibility` transitions, and add `expandFrom`, `shrinkTowards`, and `clip` to the expand and shrink transitions. They match the parameters of the Compose transitions. ([#55589](https://github.com/expo/expo/pull/55589) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix `RNHostView` logging `view already removed from parent!` when its child unmounts. ([#55492](https://github.com/expo/expo/pull/55492) by [@nishan-agent](https://github.com/nishan-agent))
+- [iOS] Add `assetName` to `TabView.Tab` to use an image from the app's asset catalog as a tab icon. ([#55499](https://github.com/expo/expo/pull/55499) by [@hakilee](https://github.com/hakilee))
+- [iOS] Fix `TextField` and `SecureField` leaving the last characters out of `onTextChange` when they are typed quickly. The fields now report an edit from the text binding itself instead of from a flag that `onChange` reset once per frame, so two edits in one frame no longer lose the second one. ([#55439](https://github.com/expo/expo/pull/55439) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Add `accessibilityLabel` and `accessibilityHint` to the community `MenuView`. They label the button that opens the menu on tap, which otherwise has no accessibility label. ([#55614](https://github.com/expo/expo/pull/55614) by [@SectionTN](https://github.com/SectionTN))
+- [iOS] Add a `limitBehavior` option to `scrollTargetBehavior` for view-aligned scrolling. ([#55536](https://github.com/expo/expo/pull/55536) by [@hakilee](https://github.com/hakilee))
+- [Android] Add the `caretShape` prop to `TooltipBox.RichTooltip` to show the Material caret. ([#55538](https://github.com/expo/expo/pull/55538) by [@hakilee](https://github.com/hakilee))
+- [Android] Share a single download and decode when multiple Compose views load the same image at once. ([#55514](https://github.com/expo/expo/pull/55514) by [@hakilee](https://github.com/hakilee))
+
 ## 59.0.1
 
 ### Patch Changes

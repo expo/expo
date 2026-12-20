@@ -68,6 +68,7 @@ module Expo
 
     # Subdirectory within each pod dir for tarballs and build state
     ARTIFACTS_DIR_NAME = 'artifacts'.freeze
+    LAST_BUILD_CONFIGURATION_PATH = "#{ARTIFACTS_DIR_NAME}/.last_build_configuration".freeze
 
     # Centralized build output directory under packages/precompile/
     PRECOMPILE_BUILD_DIR = '.build'.freeze
@@ -780,6 +781,8 @@ module Expo
 
         spec.source = { :http => local_file_uri(default_tarball), :flatten => false }
         spec.vendored_frameworks = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec.preserve_paths = Array(spec.attributes_hash['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         extra_fw_paths = framework_search_paths_for_skipped_deps(spec.name, pod_info)
         if extra_fw_paths.any?
@@ -818,6 +821,8 @@ module Expo
         # Override source to local tarball
         spec_json['source'] = { 'http' => local_file_uri(default_tarball), 'flatten' => false }
         spec_json['vendored_frameworks'] = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec_json['preserve_paths'] = Array(spec_json['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         # Clear source-build attributes
         %w[source_files exclude_files static_framework header_dir

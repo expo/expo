@@ -82,7 +82,7 @@ function setupIsolatedClient() {
   return hmrUtils;
 }
 
-describe('disconnected banner', () => {
+describe('HMR events', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     for (const event of Object.keys(listeners)) {
@@ -92,6 +92,29 @@ describe('disconnected banner', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  test('clears a compile error when an edit restores the last successful revision', () => {
+    const { handleCompileError, resetErrorOverlay } = setupIsolatedClient();
+    const update = { added: [], modified: [], deleted: [], revisionId: 'original' };
+    const error = { type: 'TransformError', message: 'Unexpected token', revisionId: 'original' };
+
+    emit('update-start', {});
+    emit('error', error);
+    emit('update-done');
+    expect(handleCompileError).toHaveBeenCalledWith(error);
+
+    emit('update', { ...update, isInitialUpdate: true });
+    emit('update', { ...update, revisionId: 'another-bundle' });
+    expect(resetErrorOverlay).not.toHaveBeenCalled();
+
+    emit('update-start', {});
+    emit('update', update);
+    emit('update-done');
+    expect(resetErrorOverlay).toHaveBeenCalledTimes(1);
+
+    emit('update', update);
+    expect(resetErrorOverlay).toHaveBeenCalledTimes(1);
   });
 
   test('shows when the dev server closes the connection after an update', () => {

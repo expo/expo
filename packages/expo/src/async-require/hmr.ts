@@ -39,6 +39,7 @@ const prettyFormatFunc = typeof prettyFormat === 'function' ? prettyFormat : pre
 let hmrClient: MetroHMRClient | null = null;
 let hmrUnavailableReason: string | null = null;
 const buildErrorQueue = new Set<unknown>();
+let compileErrorRevisionId: string | undefined;
 let didConnect: boolean = false;
 const pendingLogs: [LogLevel, any[]][] = [];
 
@@ -223,18 +224,23 @@ const HMRClient = {
       'update',
       ({
         isInitialUpdate,
+        revisionId,
         added,
         modified,
         deleted,
       }: {
         isInitialUpdate?: boolean;
+        revisionId: string;
         added: unknown[];
         modified: unknown[];
         deleted: unknown[];
       }) => {
-        // NOTE(@krystofwoldrich): I don't know why sometimes empty updates are sent. But they should not reset the overlay.
+        // Undoing a syntax error can restore the same code. Metro keeps the revision ID
+        // for an empty update, so we can distinguish that recovery from other bundles.
         const isEmpty = added.length === 0 && modified.length === 0 && deleted.length === 0;
-        if (client.isEnabled() && !isInitialUpdate && !isEmpty) {
+        const recovered = compileErrorRevisionId != null && compileErrorRevisionId === revisionId;
+        if (client.isEnabled() && !isInitialUpdate && (!isEmpty || recovered)) {
+          compileErrorRevisionId = undefined;
           resetErrorOverlay();
         }
       }
@@ -372,6 +378,7 @@ function showCompileError() {
 
   const cause: any = buildErrorQueue.values().next().value;
   buildErrorQueue.clear();
+  compileErrorRevisionId = cause.revisionId;
   handleCompileError(cause);
 }
 

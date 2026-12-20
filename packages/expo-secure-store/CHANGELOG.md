@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS][Internal] Read the keychain service from the app context configuration, so Expo Go can store the items of each project separately. ([#54975](https://github.com/expo/expo/pull/54975) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 59.0.0
 
 ### Major Changes

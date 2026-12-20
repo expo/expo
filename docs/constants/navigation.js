@@ -377,6 +377,30 @@ export const general = [
     ],
     { expanded: false }
   ),
+  makeSection(
+    'Expo Modules API 2.0',
+    [
+      makePage('modules/v2/overview.mdx'),
+      makePage('modules/v2/get-started.mdx'),
+      makePage('modules/v2/feature-support.mdx'),
+      makeSection('Tutorials', [makePage('modules/v2/tutorials/native-module.mdx')]),
+      makeSection('Reference', [
+        makePage('modules/v2/reference/modules.mdx'),
+        makePage('modules/v2/reference/types.mdx'),
+        makePage('modules/v2/reference/shared-objects.mdx'),
+        makePage('modules/v2/reference/records.mdx'),
+        makePage('modules/v2/reference/unions.mdx'),
+        makePage('modules/v2/reference/binary-data.mdx'),
+        makePage('modules/v2/reference/events.mdx'),
+        makePage('modules/v2/reference/errors.mdx'),
+        makePage('modules/v2/reference/lifecycle.mdx'),
+        makePage('modules/v2/reference/concurrency.mdx'),
+        makePage('modules/v2/reference/cli.mdx'),
+      ]),
+      makeSection('Migration', [makePage('modules/v2/migrate/from-v1.mdx')]),
+    ],
+    { expanded: false, isBeta: true }
+  ),
   makeSection('Push notifications', [
     makePage('push-notifications/overview.mdx'),
     makePage('push-notifications/what-you-need-to-know.mdx'),
@@ -651,6 +675,7 @@ export const eas = [
     makePage('eas/observe/events.mdx'),
     makePage('eas/observe/traces.mdx'),
     makePage('eas/observe/errors.mdx'),
+    makePage('eas/observe/feedback.mdx'),
     makePage('eas/observe/configuration.mdx'),
     makeGroup('Integrations', [
       makePage('eas/observe/integrations/expo-router.mdx'),

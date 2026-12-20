@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Publish prebuilt Debug and Release-stub iOS XCFrameworks in the npm package for Swift Package Manager prebuilds. ([#55631](https://github.com/expo/expo/pull/55631) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55631](https://github.com/expo/expo/pull/55631), [#55638](https://github.com/expo/expo/pull/55638))
+  - expo-dev-menu@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

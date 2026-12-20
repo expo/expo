@@ -1,6 +1,7 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import MapView from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ListButton from '../components/ListButton';
 import Layout from '../constants/Layout';
@@ -34,18 +35,20 @@ export default class MapsScreen extends React.Component<object, State> {
   render() {
     const provider: 'google' | undefined = this.state.isGoogleMap ? 'google' : undefined;
     return (
-      <ScrollView style={StyleSheet.absoluteFill}>
-        <MapView
-          ref={(ref) => {
-            this._mapView = ref;
-          }}
-          style={{ width: Layout.window.width, height: 300 }}
-          initialRegion={REGION}
-          provider={provider}
-        />
-        {this._renderGoogleMapsSwitch()}
-        {this._renderJumpToCoordButton()}
-      </ScrollView>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
+        <ScrollView>
+          <MapView
+            ref={(ref) => {
+              this._mapView = ref;
+            }}
+            style={{ width: Layout.window.width, height: 300 }}
+            initialRegion={REGION}
+            provider={provider}
+          />
+          {this._renderGoogleMapsSwitch()}
+          {this._renderJumpToCoordButton()}
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -74,7 +77,7 @@ export default class MapsScreen extends React.Component<object, State> {
 
   _renderJumpToCoordButton = () => {
     return (
-      <View style={{ paddingHorizontal: 10 }}>
+      <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
         <ListButton onPress={this._animateToRandomCoord} title="Animate to random SF Coord" />
         <ListButton
           onPress={this._animateToRandomViewingAngle}

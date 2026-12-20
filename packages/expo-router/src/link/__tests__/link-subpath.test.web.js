@@ -50,7 +50,7 @@ it('the expo-router/link default export links to separate catch-all segments', a
           </Link>
         ),
         'docs/[...parts]': function Guide() {
-          const { parts } = useLocalSearchParams();
+          const { parts = [] } = useLocalSearchParams();
           return (
             <>
               <Text>Topic: {parts[0]}</Text>

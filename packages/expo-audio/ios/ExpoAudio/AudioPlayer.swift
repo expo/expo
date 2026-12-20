@@ -11,7 +11,7 @@ import ExpoAudioObjC
 @SharedObject
 public final class AudioPlayer: SharedRef<AVPlayer>, Playable, LockScreenPlayable, SessionCommandTarget {
   @JS
-  let id = UUID().uuidString
+  let id: String = UUID().uuidString
   var shouldCorrectPitch = true
   var pitchCorrectionQuality: AVAudioTimePitchAlgorithm = .timeDomain
   var isActiveForLockScreen = false

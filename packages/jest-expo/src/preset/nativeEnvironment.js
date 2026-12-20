@@ -45,11 +45,13 @@ function clearMocksOnScope(scope) {
 class ReactNativeEnvironment extends NodeEnvironment {
   customExportConditions = ['require', 'react-native'];
 
-  constructor(config, context) {
-    super(config, context);
+  /** @param {ConstructorParameters<typeof NodeEnvironment>} args */
+  constructor(...args) {
+    super(...args);
     // Patch the module mocker in place. `NodeEnvironment` already handed this instance to the
     // legacy fake timers, so replacing it would leave timer mocks owned by a mocker the runtime
     // never sees (and `jest.clearAllMocks()` would no longer clear them).
+    if (!this.moduleMocker) throw new Error('Jest did not initialize its module mocker.');
     this.moduleMocker.clearMocksOnScope = clearMocksOnScope;
   }
 }

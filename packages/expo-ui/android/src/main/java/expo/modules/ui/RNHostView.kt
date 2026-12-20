@@ -850,7 +850,25 @@ private class TouchDispatchingRootViewGroup(
   override fun setNestedScrollingEnabled(enabled: Boolean) {
     childHelper.isNestedScrollingEnabled = enabled
   }
-  override fun isNestedScrollingEnabled(): Boolean = childHelper.isNestedScrollingEnabled
+
+  // Forwarding scroll to Compose only needs the helper's flag. Views that search for a scrolling
+  // child, like Material's BottomSheetBehavior, read this method, so a host with nothing that
+  // scrolls must not report that it scrolls.
+  override fun isNestedScrollingEnabled(): Boolean =
+    childHelper.isNestedScrollingEnabled && hasNestedScrollingDescendant(this)
+
+  private fun hasNestedScrollingDescendant(group: ViewGroup): Boolean {
+    for (index in 0 until group.childCount) {
+      val child = group.getChildAt(index)
+      if (child.isNestedScrollingEnabled) {
+        return true
+      }
+      if (child is ViewGroup && hasNestedScrollingDescendant(child)) {
+        return true
+      }
+    }
+    return false
+  }
   override fun startNestedScroll(axes: Int): Boolean = childHelper.startNestedScroll(axes)
   override fun startNestedScroll(axes: Int, type: Int): Boolean = childHelper.startNestedScroll(axes, type)
   override fun stopNestedScroll() = childHelper.stopNestedScroll()

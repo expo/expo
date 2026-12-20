@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Read one constant of the app context without computing all of the constants. The embedded app config is now read and parsed only once. `expo-insights`, `expo-observe` and `expo-task-manager` no longer compute the list of system fonts and the other constants that they don't use. ([#55708](https://github.com/expo/expo/pull/55708) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.3
+
+### Patch Changes
+
+- Add the `extra.eas.observe.compression` app config option. Set it to `"gzip"` to compress uploads to a custom endpoint. Uploads to a custom endpoint are not compressed by default. Uploads to the Expo Observe endpoint are gzip-compressed by default. ([#55429](https://github.com/expo/expo/pull/55429) by [@tsapeta](https://github.com/tsapeta))
+- Compress the metrics, logs, and spans that Observe sends to the Expo Observe endpoint with gzip, so uploads use less network data. ([#55423](https://github.com/expo/expo/pull/55423) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Send uploads with `Content-Type: application/json; charset=utf-8`, the same value as on Android. ([#55663](https://github.com/expo/expo/pull/55663) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Keep the OkHttp client factory that the app set before `expo-observe` starts, so its client settings (for example certificate pinning) still apply to React Native requests. ([#55442](https://github.com/expo/expo/pull/55442) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.1
 
 ### Patch Changes

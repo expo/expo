@@ -18,7 +18,7 @@ struct AudioStreamBufferEvent {
 @SharedObject
 public final class AudioStream: SharedObject, SessionCommandTarget {
   @JS
-  let id = UUID().uuidString
+  let id: String = UUID().uuidString
 
   private let requestedSampleRate: Double
   private let requestedChannels: Int

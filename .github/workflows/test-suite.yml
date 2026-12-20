@@ -185,6 +185,7 @@ jobs:
               ccache: 'true'
               bare-expo-pods: 'true'
               ccache-variant: 'e2e-release'
+              swift-compile-cache: 'true'
               expo-modules-jsi-xcframework: 'true'
       - name: Reset ccache stats
         run: ccache -z
@@ -237,7 +238,7 @@ jobs:
           RCT_USE_PREBUILT_RNCORE: 1
           RCT_USE_RN_DEP: 1
           EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK: 1 # Temporary workaround for build error before expo-router migration
-          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/.github/xcode/active-arch-only.xcconfig
+          XCODE_XCCONFIG_FILE: ${{ github.workspace }}/.github/xcode/e2e-release.xcconfig
         with:
           platform: ios
           fingerprint-state-file: ${{ runner.temp }}/fingerprint-state.json

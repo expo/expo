@@ -154,10 +154,14 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
 
   @objc
   public func getExternalPathPermissions(_ url: URL) -> EXFileSystemPermissionFlags {
-    if localPathAccess(url) == .denied {
+    switch localPathAccess(url) {
+    case .denied:
       return []
+    case .read:
+      return systemPathPermissions(url).intersection(.read)
+    case .readWrite, .system:
+      return systemPathPermissions(url)
     }
-    return systemPathPermissions(url)
   }
 
   private func localPathAccess(_ url: URL) -> FileSystemUtilities.LocalPathAccess {

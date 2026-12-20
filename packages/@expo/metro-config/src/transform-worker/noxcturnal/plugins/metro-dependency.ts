@@ -212,6 +212,8 @@ function isIgnoredDynamicImport(path: {
     .some((comment) => /@metro-ignore|webpackIgnore\s*:\s*true/.test(comment.value));
 }
 
+// Server code can resolve a computed specifier at runtime. In both collection passes,
+// leave the call intact and skip the graph edge when Metro can't determine the target.
 function warnUnresolvedServerDependency(input: NoxcturnalMetroTransformInput): boolean {
   const environment = input.options.customTransformOptions?.environment;
   if (environment !== 'node' && environment !== 'react-server') return false;
@@ -255,7 +257,8 @@ function dependencyDiagnosticKey(
   return JSON.stringify([name, isESMImport, asyncType]);
 }
 
-/** Source diagnostics belong to a dependency request, never to a later node identity. */
+// Metro renders error frames against the original source. Match requests across transforms
+// by their semantics, since lowering can move a call or inject one with no source location.
 export function createMetroDependencyDiagnosticsPlugin(
   nox: Noxcturnal,
   kinds: { imports: boolean; requires: boolean; workers: boolean }

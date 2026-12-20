@@ -158,7 +158,12 @@ it('matches Babel interop, getters, import order, and ignored requires', () => {
       return this == null ? 7 : -1;
     };
     if (shape === 'esm') {
-      Object.defineProperty(target, '__esModule', { value: true });
+      Object.defineProperty(target, '__esModule', {
+        get() {
+          events.push('interop');
+          return true;
+        },
+      });
       target.default = { value: 17 };
     }
     const cache: Record<string, unknown> = {};
@@ -240,7 +245,12 @@ it('matches Babel interop, getters, import order, and ignored requires', () => {
               plugins: [
                 [
                   liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
-                  { importDefault: '_importDefault', importAll: '_importAll', dev },
+                  {
+                    importDefault: '_importDefault',
+                    importAll: '_importAll',
+                    dev,
+                    inlineRequires: true,
+                  },
                 ],
                 [
                   inlineRequiresPlugin,
