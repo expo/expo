@@ -21,3 +21,9 @@ import androidx.glance.color.ColorProvider as dayNightColorProvider
 internal class WidgetColorPass(private val nightColors: List<Color?>? = null) {
   val recorded = mutableListOf<Color?>()
   private var index = 0
+
+  fun provider(color: Color?): ColorProvider? {
+    if (nightColors == null) {
+      recorded += color
+      return color?.let { ColorProvider(it) }
+    }
