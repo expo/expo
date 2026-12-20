@@ -15,9 +15,11 @@ import {
   GENERATED_HEADER_PREFIX,
   isPublic,
   iteratorReturnType,
+  jsNameKey,
   memberKey,
   memberKeyName,
   MemberNames,
+  memberTakenWarning,
   normalizeNumericLiteral,
   renderParameters,
   stringLiteral,
@@ -97,7 +99,9 @@ type Field = { declared: string; type: string; value: string };
  * views become the `views` export, with their `@JS` functions and properties. A function returns a
  * default value of its result type, such as `false`, `0`, `''`, `null` for an optional, the first case
  * of an enum, or a new instance of a mock class, and an `async` function returns a promise of it. A
- * property starts with such a value, and a test can assign another one.
+ * property starts with such a value, and a test can assign another one. A property whose value would
+ * create an instance of its own class again, or of a class that the file declares later, starts as
+ * `undefined` with a warning.
  *
  * The file declares the members with the types of the types file, and imports the types of records,
  * enums, unions and events from it. It imports only types, because the default export of the types
@@ -110,23 +114,24 @@ export function renderMocks(
   const warnings: RenderWarning[] = [];
   const views = scope.views.filter(isPublic);
 
-  // The `views` export holds the views, so a class with that name would clash with it.
+  // jest-expo reads the `views` export as the views of the package, also when the package has none.
   const withoutViewsName = <T extends { name: string; jsName: string; file: string }>(items: T[]) =>
     items.filter((item) => {
-      if (views.length === 0 || item.jsName !== VIEWS_EXPORT) {
+      if (item.jsName !== VIEWS_EXPORT) {
         return true;
       }
       warnings.push({
         kind: 'skipped',
         file: item.file,
         location: item.name,
-        message: `the mocks export the views as '${VIEWS_EXPORT}', so the mock of this one was skipped`,
+        message: `jest-expo reads the '${VIEWS_EXPORT}' export as the views of the package, so the mock of this one was skipped`,
       });
       return false;
     });
   const sharedObjects = sortBySuperclass(withoutViewsName(scope.sharedObjects));
   const classes = sortBySuperclass(withoutViewsName(scope.classes));
-  const modules = withoutViewsName(scope.modules);
+  // Like the views, only the public modules are in the package, because autolinking registers only these.
+  const modules = withoutViewsName(scope.modules.filter(isPublic));
 
   const mockClasses = new Map<string, MockClass>([
     ...sharedObjects.map((jsClass): [string, MockClass] => [
@@ -223,6 +228,12 @@ export function renderMocks(
         return;
       }
       created.add(className);
+      // `new` also runs the field initializers of the mock superclasses.
+      const mockClass = mockClasses.get(className);
+      const superclass = mockClass && superclassMock(mockClass.jsClass, mockClasses);
+      if (superclass) {
+        add(superclass.jsClass.name);
+      }
       for (const type of instancePropertyTypes(className)) {
         createdClasses(type).forEach(add);
       }
@@ -404,24 +415,28 @@ export function renderMocks(
       return null;
     }
     const type = property.type ? renderType(property.type, ctx) : 'unknown';
-    let value = property.type ? defaultValue(property.type) : 'undefined';
-    if (property.type && owningClass) {
+    if (!property.type) {
+      return { declared: `${isStatic ? 'static ' : ''}${name.declared}`, type, value: 'undefined' };
+    }
+    let problem: string | false = false;
+    if (owningClass) {
       const created = allCreatedClasses(createdClasses(property.type));
       const ownIndex = declarationOrder.indexOf(owningClass);
-      const problem = isStatic
+      problem = isStatic
         ? [...created].some((className) => declarationOrder.indexOf(className) > ownIndex) &&
           'the file declares the class of its value after this class'
         : created.has(owningClass) && 'its value would create an instance of this class again';
-      if (problem) {
-        warnings.push({
-          kind: 'loosened',
-          file: owner.file,
-          location: `${owner.name}.${property.name}`,
-          message: `${problem}, so the mock starts it as undefined`,
-        });
-        value = NO_VALUE;
-      }
     }
+    if (problem) {
+      warnings.push({
+        kind: 'loosened',
+        file: owner.file,
+        location: `${owner.name}.${property.name}`,
+        message: `${problem}, so the mock starts it as undefined. Set it in mocks/native.ts if a test reads it`,
+      });
+    }
+    // The default value is rendered only when it's used, so it imports no unused type.
+    const value = problem ? NO_VALUE : defaultValue(property.type);
     return { declared: `${isStatic ? 'static ' : ''}${name.declared}`, type, value };
   };
 
@@ -503,9 +518,19 @@ export function renderMocks(
     // Like native, the classes in `@ExpoModule(classes:)` are members of the module.
     for (const moduleClass of module.classes) {
       const mockClass = mockClasses.get(moduleClass.name);
-      if (mockClass && moduleClass.jsName && names.claimProperty(moduleClass.jsName)) {
-        members.push(`${memberName(moduleClass.jsName)} = ${mockClass.jsClass.jsName};`);
+      if (!mockClass || !moduleClass.jsName) {
+        continue;
       }
+      if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
+        warnings.push({
+          kind: 'skipped',
+          file: module.file,
+          location: `${module.name}.${moduleClass.jsName}`,
+          message: memberTakenWarning(`JS name '${moduleClass.jsName}'`),
+        });
+        continue;
+      }
+      members.push(`${memberName(moduleClass.jsName)} = ${mockClass.jsClass.jsName};`);
     }
     const base = `globalThis.expo.NativeModule${eventsType ? `<${eventsType}>` : ''}`;
     return body(`export class ${module.jsName} extends ${base} {`, members, '}');

@@ -1066,7 +1066,7 @@ export function iteratorReturnType(fn: ExportedFunction): string | null {
 }
 
 /** How a function or property is declared, and the key it claims in its body. */
-export type MemberKeyName = {
+type MemberKeyName = {
   /** The member name as declared: the JS name, or a computed name such as `[Symbol.iterator]`. */
   declared: string;
   /** The key the member claims, which a JS name and a symbol never share. */
@@ -1087,7 +1087,7 @@ export function memberKeyName(
 ): MemberKeyName | null {
   const { jsName, symbol } = member;
   if (jsName !== undefined) {
-    return { declared: memberName(jsName), key: `name ${jsName}`, label: `JS name '${jsName}'` };
+    return { declared: memberName(jsName), key: jsNameKey(jsName), label: `JS name '${jsName}'` };
   }
   if (symbol?.kind === 'wellKnown') {
     const expression = `${SYMBOL_GLOBAL}.${symbol.name}`;
@@ -1137,13 +1137,18 @@ export function typeName(qualifiedName: string): string {
   return qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1);
 }
 
+/** The key that a member with the JS name claims in its body. A symbol member claims another key. */
+export function jsNameKey(jsName: string): string {
+  return `name ${jsName}`;
+}
+
 /** The namespace-qualified key a member occupies in its body. */
 export function memberKey(jsName: string, isStatic: boolean): string {
   return isStatic ? `static ${jsName}` : jsName;
 }
 
 /** Lays out a declaration body with two-space indentation and a trailing newline. */
-export function block(open: string, members: string[], close: string): string {
+function block(open: string, members: string[], close: string): string {
   if (members.length === 0) {
     return `${open}${close}\n`;
   }

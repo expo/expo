@@ -69,16 +69,16 @@ The scan skips `node_modules`, `Pods`, `.build`, and `.git`, and also test and e
 
 Generates the Jest mocks of the native API that an Expo module exports to JavaScript. jest-expo loads them in the tests of the package and of the apps that use it. The command scans the Swift sources like `typegen` does, and writes one TypeScript file, `mocks/native.generated.ts` by default:
 
-- Each `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it.
+- Each `public` or `open` `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it. Like `NativePackage`, the mocks leave out the other modules, because autolinking doesn't register them.
 - Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`. A class with a `@JS init` has a constructor with its parameters. The parameters are optional, so a subclass can call `super()` without arguments.
-- The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view.
+- The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view. jest-expo reads this export as the views of the package, so a module or class with the JS name `views` gets no mock.
 
 ```sh
 expo-modules typegen packages/expo-clipboard
 expo-modules mockgen packages/expo-clipboard
 ```
 
-A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When that file is missing, the command prints a warning.
+A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value, except when the value would create an instance of the class of the property again, or of a class that the file declares later. Such a property starts as `undefined`, and the command prints a warning: set the property in `mocks/native.ts` if a test reads it. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When that file is missing, the command prints a warning.
 
 jest-expo loads the `mocks/native` file of the package. When that file is missing, the command creates `mocks/native.ts`, which exports everything from the generated file. The command never changes `mocks/native.ts` after that, so write the changes to the mocks there. A class with the same name as a generated one replaces it, and so does a `views` export:
 

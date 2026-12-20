@@ -65,6 +65,7 @@ function module(name: string, options: Partial<Fixture<ExportedModule>> = {}) {
   return {
     name,
     jsName: name,
+    accessLevel: 'public' as const,
     file: FILE,
     functions: [],
     properties: [],
@@ -455,16 +456,55 @@ import type { Empty, Level, Raw, Source, Tree } from '../src/native.types';
         file: FILE,
         location: 'Node.next',
         message:
-          'its value would create an instance of this class again, so the mock starts it as undefined',
+          'its value would create an instance of this class again, so the mock starts it as undefined. Set it in mocks/native.ts if a test reads it',
       },
       {
         kind: 'loosened',
         file: FILE,
         location: 'Node.first',
         message:
-          'the file declares the class of its value after this class, so the mock starts it as undefined',
+          'the file declares the class of its value after this class, so the mock starts it as undefined. Set it in mocks/native.ts if a test reads it',
       },
     ]);
+  });
+
+  it('starts a property as undefined when its value would create an instance of a subclass', () => {
+    const result = render({
+      sharedObjects: [
+        jsClass('LivePlayer', {
+          superclass: { name: 'Player', jsName: 'Player' },
+          properties: [property('live', ref('LivePlayer'), { inheritedFrom: 'Player' })],
+        }),
+        jsClass('Player', { properties: [property('live', ref('LivePlayer'))] }),
+      ],
+    });
+    expect(result.source).toContain(
+      `export class Player extends globalThis.expo.SharedObject {
+  live: LivePlayer = undefined as never;
+}`
+    );
+    expect(result.warnings).toEqual([
+      expect.objectContaining({ kind: 'loosened', location: 'Player.live' }),
+    ]);
+  });
+
+  it("doesn't import the type of a value that the mock leaves out", () => {
+    const result = render({
+      enums: [{ name: 'Kind', rawType: Str, cases: [{ name: 'a', rawValue: 'a' }], file: FILE }],
+      records: [
+        {
+          name: 'Link',
+          file: FILE,
+          properties: [
+            { name: 'kind', type: ref('Kind'), optional: false, required: true },
+            { name: 'node', type: ref('Node'), optional: false, required: true },
+          ],
+        },
+      ],
+      sharedObjects: [jsClass('Node', { properties: [property('link', ref('Link'))] })],
+    });
+    expect(result.source).toContain('link: Link = undefined as never;');
+    expect(result.source).toContain("import type { Link } from '../src/native.types';");
   });
 
   it('gives a class the constructor of its initializer, with optional parameters', () => {
@@ -514,7 +554,41 @@ export class Statement {
     );
   });
 
-  it('skips a declaration named views when the package has public views', () => {
+  it('leaves out the modules that are not public, like the package', () => {
+    const result = render({
+      modules: [module('ExpoVideo'), module('InternalModule', { accessLevel: 'internal' })],
+    });
+    expect(result.source).toContain('export class ExpoVideo extends');
+    expect(result.source).not.toContain('InternalModule');
+    expect(result.counts.modules).toBe(1);
+  });
+
+  it('skips a class of a module when another member of the module has its name', () => {
+    const result = render({
+      classes: [jsClass('Statement')],
+      modules: [
+        module('ExpoSQLite', {
+          properties: [property('Statement', Str)],
+          classes: [{ name: 'Statement', jsName: 'Statement' }],
+        }),
+      ],
+    });
+    expect(result.source).toContain(
+      `export class ExpoSQLite extends globalThis.expo.NativeModule {
+  Statement: string = '';
+}`
+    );
+    expect(result.warnings).toEqual([
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'ExpoSQLite.Statement',
+        message: "another member already uses the JS name 'Statement', so this one was skipped",
+      },
+    ]);
+  });
+
+  it('skips a declaration named views', () => {
     const view = {
       name: 'VideoView',
       jsName: 'VideoView',
@@ -527,17 +601,17 @@ export class Statement {
     const withViews = render({ modules: [module('views')], views: [view] });
     expect(withViews.source).not.toContain('class views');
     expect(withViews.source).toContain('export const views = {\n  VideoView: {},\n};');
-    expect(withViews.warnings).toEqual([
-      {
-        kind: 'skipped',
-        file: FILE,
-        location: 'views',
-        message: "the mocks export the views as 'views', so the mock of this one was skipped",
-      },
-    ]);
+    const warning = {
+      kind: 'skipped',
+      file: FILE,
+      location: 'views',
+      message:
+        "jest-expo reads the 'views' export as the views of the package, so the mock of this one was skipped",
+    };
+    expect(withViews.warnings).toEqual([warning]);
 
     const withoutViews = render({ modules: [module('views')] });
-    expect(withoutViews.source).toContain('export class views extends');
-    expect(withoutViews.warnings).toEqual([]);
+    expect(withoutViews.source).toBeNull();
+    expect(withoutViews.warnings).toEqual([warning]);
   });
 });

@@ -29,6 +29,7 @@ const sampleScan = {
       {
         name: 'MyModule',
         jsName: 'MyModule',
+        accessLevel: 'public',
         file: '/pkg/ios/Demo.swift',
         events: [],
         classes: [],
