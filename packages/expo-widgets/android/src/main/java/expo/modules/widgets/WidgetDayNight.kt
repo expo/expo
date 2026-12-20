@@ -58,3 +58,8 @@ private fun differsOnlyInColorsAndText(light: Any?, dark: Any?, key: String? = n
     light is Map<*, *> && dark is Map<*, *> ->
       light.keys == dark.keys && light.keys.all { differsOnlyInColorsAndText(light[it], dark[it], it as? String) }
     light is List<*> && dark is List<*> ->
+      light.size == dark.size && light.indices.all { differsOnlyInColorsAndText(light[it], dark[it], key) }
+    light is String && dark is String -> key == "text" || (light.isColor() && dark.isColor())
+    else -> false
+  }
+}
