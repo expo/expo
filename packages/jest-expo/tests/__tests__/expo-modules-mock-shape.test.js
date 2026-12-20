@@ -3,11 +3,13 @@ const expoModules = require('../../src/preset/moduleMocks/expoModules');
 const BLACKLIST = [
   // Modules with hand-written mocks.
   'ExpoCrypto',
-  'ExpoClipboard',
   'ExpoLocalization',
   'ExpoLinking',
   'ExpoFont',
   'ExpoFileSystem',
+  // Modules of packages with a `mocks/native` file, which jest-expo loads.
+  'ExpoClipboard',
+  'ExpoUI',
   // bare-expo local test modules — must not leak into the public preset.
   'JestMockSchemaModule',
   'TestExpoUi',
