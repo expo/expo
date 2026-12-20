@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,6 +13,7 @@ import android.os.Parcel
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import expo.modules.notifications.notifications.SoundResolver
 import expo.modules.notifications.notifications.enums.NotificationPriority
@@ -88,6 +90,7 @@ open class ExpoNotificationBuilder(
     notificationContent.categoryId?.let { addActionsToBuilder(builder, it) }
 
     applySoundsAndVibrations(content, builder)
+    applyAlarmCategory(builder)
 
     content.group?.let {
       builder.setGroup(it)
@@ -134,6 +137,21 @@ open class ExpoNotificationBuilder(
       builder.setLargeIcon(largeIcon)
     }
     return builder.build()
+  }
+
+  /**
+   * Android 16 plays a notification with `USAGE_ALARM` audio only when its category is
+   * `CATEGORY_ALARM`. Otherwise it changes the channel's usage to `USAGE_NOTIFICATION`.
+   * A channel with alarm audio asks for alarm behavior, so its notifications get the alarm category.
+   */
+  private fun applyAlarmCategory(builder: NotificationCompat.Builder) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return
+    }
+    val channel = channelId?.let { NotificationManagerCompat.from(context).getNotificationChannel(it) } ?: return
+    if (channel.audioAttributes?.usage == AudioAttributes.USAGE_ALARM) {
+      builder.setCategory(NotificationCompat.CATEGORY_ALARM)
+    }
   }
 
   private fun applySoundsAndVibrations(content: INotificationContent, builder: NotificationCompat.Builder) {

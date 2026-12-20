@@ -3,14 +3,20 @@ package expo.modules.notifications.notifications.model
 import android.app.Notification
 import android.content.Context
 import android.graphics.Color
+import android.media.AudioAttributes
 import android.net.Uri
+import android.provider.Settings
+import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.test.filters.SmallTest
 import androidx.test.platform.app.InstrumentationRegistry
 import expo.modules.notifications.notifications.enums.NotificationPriority
 import expo.modules.notifications.notifications.interfaces.INotificationContent
 import expo.modules.notifications.notifications.presentation.builders.ExpoNotificationBuilder
 import expo.modules.notifications.notifications.categories.NotificationCategoryRecord
+import expo.modules.notifications.notifications.interfaces.NotificationTrigger
+import expo.modules.notifications.notifications.triggers.ChannelAwareTrigger
 import expo.modules.notifications.service.delegates.SharedPreferencesNotificationCategoriesStore
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -38,8 +44,11 @@ class ExpoNotificationBuilderTest {
     categoriesStore.saveNotificationCategory(NotificationCategoryRecord.fromLegacy(nc))
   }
 
-  private fun createTestNotificationBuilder(notificationContent: INotificationContent): ExpoNotificationBuilder {
-    val notificationRequest = NotificationRequest("test-1", notificationContent, null)
+  private fun createTestNotificationBuilder(
+    notificationContent: INotificationContent,
+    trigger: NotificationTrigger? = null
+  ): ExpoNotificationBuilder {
+    val notificationRequest = NotificationRequest("test-1", notificationContent, trigger)
     val exNotification =
       Notification(notificationRequest)
 
@@ -145,5 +154,33 @@ class ExpoNotificationBuilderTest {
     val androidNotification = createTestNotificationBuilder(notificationContent).build()
 
     assertIsSilent(androidNotification)
+  }
+
+  @Test
+  fun alarmChannelGivesAlarmCategory() = runBlocking {
+    val channelId = "test-alarm-channel"
+    NotificationManagerCompat.from(context).createNotificationChannel(
+      NotificationChannelCompat.Builder(channelId, NotificationManagerCompat.IMPORTANCE_HIGH)
+        .setName("Alarms")
+        .setSound(
+          Settings.System.DEFAULT_ALARM_ALERT_URI,
+          AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+        )
+        .build()
+    )
+    val notificationContent = NotificationContent.Builder().setTitle("Wake up").build()
+    val androidNotification =
+      createTestNotificationBuilder(notificationContent, ChannelAwareTrigger(channelId)).build()
+
+    assertEquals(channelId, androidNotification.channelId)
+    assertEquals(NotificationCompat.CATEGORY_ALARM, androidNotification.category)
+  }
+
+  @Test
+  fun defaultChannelGivesNoCategory() = runBlocking {
+    val androidNotification =
+      createTestNotificationBuilder(NotificationContent.Builder().build()).build()
+
+    assertNull(androidNotification.category)
   }
 }
