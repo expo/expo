@@ -103,3 +103,10 @@ private fun EmittableText.withColor(color: ColorProvider): EmittableText {
     it.style = style?.copy(color = color)
   }
 }
+
+private fun Context.withNightMode(night: Boolean): Context {
+  val configuration = Configuration(resources.configuration)
+  val nightMode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+  configuration.uiMode = (configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
+  return createConfigurationContext(configuration)
+}
