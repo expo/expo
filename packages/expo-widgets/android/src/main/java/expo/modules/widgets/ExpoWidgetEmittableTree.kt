@@ -430,7 +430,7 @@ private fun ModifierType.toPeekModifier(converterContext: WidgetConverterContext
     "fillMaxSize" -> asRecord<FillMaxSizeParams>(converterContext)?.let { GlanceModifier.fillMaxSize() }
     "fillMaxWidth" -> asRecord<FillMaxWidthParams>(converterContext)?.let { GlanceModifier.fillMaxWidth() }
     "fillMaxHeight" -> asRecord<FillMaxHeightParams>(converterContext)?.let { GlanceModifier.fillMaxHeight() }
-    "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider()
+    "background" -> asRecord<BackgroundParams>(converterContext)?.color?.toGlanceColorProvider(converterContext)
       ?.let { GlanceModifier.background(it) }
     "cornerRadius" -> asRecord<CornerRadiusParams>(converterContext)?.let { GlanceModifier.cornerRadius(it.radius.dp) }
     "clickable" -> asRecord<WidgetClickableParams>(converterContext)?.target?.let { target ->
@@ -450,7 +450,7 @@ private inline fun <reified T : Record> ModifierType.asRecord(converterContext: 
 
 private fun TextProps.textModifier(converterContext: WidgetConverterContext): GlanceModifier {
   var modifier = modifiers.toPeekModifier(converterContext)
-  background.toGlanceColorProvider()?.let {
+  background.toGlanceColorProvider(converterContext)?.let {
     modifier = modifier.background(it)
   }
   return modifier
