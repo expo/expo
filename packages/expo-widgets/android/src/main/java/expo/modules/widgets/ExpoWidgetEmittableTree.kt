@@ -375,8 +375,8 @@ private fun ReadableMap.toPeekLinearProgress(converterContext: WidgetConverterCo
     it.progress = props.progress ?: 0f
     it.indeterminate = props.progress == null
     it.modifier = props.modifiers.toPeekModifier(converterContext)
-    it.color = props.color.toGlanceColorProvider() ?: it.color
-    it.backgroundColor = props.trackColor.toGlanceColorProvider() ?: it.backgroundColor
+    it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
+    it.backgroundColor = props.trackColor.toGlanceColorProvider(converterContext) ?: it.backgroundColor
   }
 }
 
@@ -386,14 +386,14 @@ private fun ReadableMap.toPeekCircularProgress(converterContext: WidgetConverter
   if (progress == null) {
     return EmittableCircularProgressIndicator().also {
       it.modifier = props.modifiers.toPeekModifier(converterContext)
-      it.color = props.color.toGlanceColorProvider() ?: it.color
+      it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
     }
   }
   return determinateCircularProgressIndicatorEmittable(
     progress = progress,
     modifier = props.modifiers.toPeekModifier(converterContext),
-    color = props.color.toGlanceColorProvider() ?: ProgressIndicatorDefaults.IndicatorColorProvider,
-    trackColor = props.trackColor.toGlanceColorProvider() ?: ProgressIndicatorDefaults.BackgroundColorProvider
+    color = props.color.toGlanceColorProvider(converterContext) ?: ProgressIndicatorDefaults.IndicatorColorProvider,
+    trackColor = props.trackColor.toGlanceColorProvider(converterContext) ?: ProgressIndicatorDefaults.BackgroundColorProvider
   )
 }
 
@@ -401,7 +401,7 @@ private fun ReadableMap.toPeekLoadingIndicator(converterContext: WidgetConverter
   val props = props<LoadingIndicatorProps>(converterContext)
   return EmittableCircularProgressIndicator().also {
     it.modifier = props.modifiers.toPeekModifier(converterContext)
-    it.color = props.color.toGlanceColorProvider() ?: it.color
+    it.color = props.color.toGlanceColorProvider(converterContext) ?: it.color
   }
 }
 
