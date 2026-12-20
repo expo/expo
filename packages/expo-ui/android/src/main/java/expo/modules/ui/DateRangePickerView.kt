@@ -3,7 +3,6 @@ package expo.modules.ui
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerState
@@ -129,51 +128,44 @@ fun ExpoDateRangePickerDialogContent(
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
-  ProvidePickerLocale(props.locale) {
-    DatePickerDialog(
-      onDismissRequest = { onDismissRequest() },
-      confirmButton = {
-        ProvidePickerLocale(props.locale) {
-          TextButton(
-            onClick = {
-              onDateRangeSelected(
-                DateRangePickerResult(
-                  start = state.selectedStartDateMillis,
-                  end = state.selectedEndDateMillis
-                )
-              )
-            },
-            enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
-            colors = buttonColors
-          ) {
-            Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
-          }
-        }
-      },
-      dismissButton = {
-        ProvidePickerLocale(props.locale) {
-          TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
-            Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
-          }
-        }
-      },
-      colors = colors
-    ) {
-      val displayMode = state.displayMode
-      ApplyDatePickerDialogKeyboardBehavior(displayMode)
-
-      ProvidePickerLocale(props.locale) {
-        CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-          MaterialDateRangePicker(
-            state = state,
-            showModeToggle = props.showVariantToggle,
-            showTitle = props.showTitle,
-            showHeadline = props.showHeadline,
-            colors = colors,
-            dateFormatter = dateFormatter
+  LocalizedDatePickerDialog(
+    tag = props.locale,
+    onDismissRequest = { onDismissRequest() },
+    confirmButton = {
+      TextButton(
+        onClick = {
+          onDateRangeSelected(
+            DateRangePickerResult(
+              start = state.selectedStartDateMillis,
+              end = state.selectedEndDateMillis
+            )
           )
-        }
+        },
+        enabled = state.selectedStartDateMillis != null && state.selectedEndDateMillis != null,
+        colors = buttonColors
+      ) {
+        Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
       }
+    },
+    dismissButton = {
+      TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
+        Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
+      }
+    },
+    colors = colors
+  ) {
+    val displayMode = state.displayMode
+    ApplyDatePickerDialogKeyboardBehavior(displayMode)
+
+    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+      MaterialDateRangePicker(
+        state = state,
+        showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
+        colors = colors,
+        dateFormatter = dateFormatter
+      )
     }
   }
 }

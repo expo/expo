@@ -6,7 +6,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
@@ -431,47 +430,40 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
-  ProvidePickerLocale(props.locale) {
-    DatePickerDialog(
-      onDismissRequest = { onDismissRequest() },
-      confirmButton = {
-        ProvidePickerLocale(props.locale) {
-          TextButton(onClick = { onDateSelected(DatePickerResult(date = state.selectedDateMillis)) }, enabled = state.selectedDateMillis != null, colors = buttonColors) {
-            Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
-          }
-        }
-      },
-      dismissButton = {
-        ProvidePickerLocale(props.locale) {
-          TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
-            Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
-          }
-        }
-      },
-      colors = colors
-    ) {
-      val displayMode = state.displayMode
-      ApplyDatePickerDialogKeyboardBehavior(displayMode)
-
-      ProvidePickerLocale(props.locale) {
-        // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
-        // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
-        CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-          MaterialDatePicker(
-            modifier = if (displayMode == DisplayMode.Picker) {
-              Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
-            } else {
-              Modifier
-            },
-            state = state,
-            showModeToggle = props.showVariantToggle,
-            showTitle = props.showTitle,
-            showHeadline = props.showHeadline,
-            colors = colors,
-            dateFormatter = dateFormatter
-          )
-        }
+  LocalizedDatePickerDialog(
+    tag = props.locale,
+    onDismissRequest = { onDismissRequest() },
+    confirmButton = {
+      TextButton(onClick = { onDateSelected(DatePickerResult(date = state.selectedDateMillis)) }, enabled = state.selectedDateMillis != null, colors = buttonColors) {
+        Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
       }
+    },
+    dismissButton = {
+      TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
+        Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
+      }
+    },
+    colors = colors
+  ) {
+    val displayMode = state.displayMode
+    ApplyDatePickerDialogKeyboardBehavior(displayMode)
+
+    // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
+    // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
+    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+      MaterialDatePicker(
+        modifier = if (displayMode == DisplayMode.Picker) {
+          Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
+        } else {
+          Modifier
+        },
+        state = state,
+        showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
+        colors = colors,
+        dateFormatter = dateFormatter
+      )
     }
   }
 }

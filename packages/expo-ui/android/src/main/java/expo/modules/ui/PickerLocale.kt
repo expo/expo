@@ -6,7 +6,11 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.text.TextUtils
 import android.view.View
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,7 +46,7 @@ internal fun rememberPickerLocale(tag: String?): Locale {
  * provider. Pass the formatter from [rememberPickerDateFormatter] to the picker for that.
  *
  * A dialog's window provides its own configuration and context, which hide the ones provided around
- * it. Wrap both the dialog, so its window takes the layout direction, and each of its slots.
+ * it. Use [LocalizedDatePickerDialog] for a dialog.
  */
 @Composable
 internal fun ProvidePickerLocale(tag: String?, content: @Composable () -> Unit) {
@@ -72,6 +76,33 @@ internal fun ProvidePickerLocale(tag: String?, content: @Composable () -> Unit) 
     LocalLayoutDirection provides layoutDirection,
     content = content
   )
+}
+
+/**
+ * Material's [DatePickerDialog] in the language of the BCP 47 [tag]. The dialog's window provides its
+ * own configuration and context, which hide the ones provided around it. So this wraps the dialog, so
+ * its window takes the layout direction, and each of its slots.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LocalizedDatePickerDialog(
+  tag: String?,
+  onDismissRequest: () -> Unit,
+  confirmButton: @Composable () -> Unit,
+  dismissButton: @Composable () -> Unit,
+  colors: DatePickerColors,
+  content: @Composable ColumnScope.() -> Unit
+) {
+  ProvidePickerLocale(tag) {
+    DatePickerDialog(
+      onDismissRequest = onDismissRequest,
+      confirmButton = { ProvidePickerLocale(tag, confirmButton) },
+      dismissButton = { ProvidePickerLocale(tag, dismissButton) },
+      colors = colors
+    ) {
+      ProvidePickerLocale(tag) { content() }
+    }
+  }
 }
 
 /**
