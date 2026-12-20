@@ -67,3 +67,11 @@ private fun differsOnlyInColorsAndText(light: Any?, dark: Any?, key: String? = n
 private fun String.isColor(): Boolean {
   return runCatching { AndroidColor.parseColor(this) }.isSuccess
 }
+
+private fun Emittable.overlayChangedTexts(context: Context, dark: Emittable): Boolean {
+  if (this is EmittableButton && dark is EmittableButton) {
+    return text == dark.text
+  }
+  if (this !is EmittableWithChildren || dark !is EmittableWithChildren) {
+    return true
+  }
