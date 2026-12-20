@@ -6,20 +6,33 @@ import { useNativeState, type ObservableState } from '../State';
 // jest-expo gives the apps, so they use the real `expo`.
 jest.unmock('expo');
 
+async function renderState(initialValue: number): Promise<ObservableState<number>> {
+  let state: ObservableState<number> | undefined;
+  function Component() {
+    state = useNativeState(initialValue);
+    return null;
+  }
+  await render(<Component />);
+  return state!;
+}
+
+function expectToKeepValue(state: ObservableState<number>) {
+  expect(state.value).toBe(1);
+  state.set(2);
+  expect(state.get()).toBe(2);
+  state.value = 3;
+  expect(state.value).toBe(3);
+  expect(state.get()).toBe(3);
+}
+
 describe(useNativeState, () => {
   it('keeps the value that JavaScript sets', async () => {
-    let state: ObservableState<number> | undefined;
-    function Component() {
-      state = useNativeState(1);
-      return null;
-    }
-    await render(<Component />);
+    expectToKeepValue(await renderState(1));
+  });
 
-    expect(state?.value).toBe(1);
-    state!.set(2);
-    expect(state?.get()).toBe(2);
-    state!.value = 3;
-    expect(state?.value).toBe(3);
-    expect(state?.get()).toBe(3);
+  it('keeps the value after jest.resetAllMocks()', async () => {
+    jest.resetAllMocks();
+
+    expectToKeepValue(await renderState(1));
   });
 });

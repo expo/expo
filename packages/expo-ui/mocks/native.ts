@@ -6,8 +6,10 @@ import * as generated from './native.generated';
 export * from './native.generated';
 
 /**
- * Like the native state, the mock keeps the value that JavaScript sets. On Android, `useNativeState`
- * replaces `value` with a property that calls `getValue`, so the functions don't read `value`.
+ * Like the native state, the mock keeps the value that JavaScript sets. Its functions are plain functions,
+ * not mocks, so the state still works after `jest.resetAllMocks()`. They are writable and configurable,
+ * because on Android, `useNativeState` replaces `value`, `get` and `set` with functions that call
+ * `getValue` and `setValue`.
  */
 export class ObservableState extends generated.ObservableState {
   #value: unknown;
@@ -15,26 +17,22 @@ export class ObservableState extends generated.ObservableState {
   constructor(initial?: ObservableStateValue) {
     super();
     this.#value = initial?.value ?? null;
-    Object.defineProperty(this, 'value', {
+    const getValue = () => this.#value;
+    const setValue = (newValue: unknown) => {
+      this.#value = newValue ?? null;
+    };
+    const method = (value: (...args: any[]) => unknown) => ({
       configurable: true,
-      enumerable: true,
-      get: () => this.#value,
-      set: (newValue: unknown) => {
-        this.#value = newValue ?? null;
-      },
+      writable: true,
+      value,
     });
-  }
-  override get() {
-    return this.#value;
-  }
-  override set(newValue?: unknown) {
-    this.#value = newValue ?? null;
-  }
-  override getValue() {
-    return this.#value;
-  }
-  override setValue({ value }: ObservableStateValue) {
-    this.#value = value ?? null;
+    Object.defineProperties(this, {
+      value: { configurable: true, enumerable: true, get: getValue, set: setValue },
+      get: method(getValue),
+      set: method(setValue),
+      getValue: method(getValue),
+      setValue: method(({ value }: ObservableStateValue) => setValue(value)),
+    });
   }
 }
 

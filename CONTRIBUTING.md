@@ -211,7 +211,7 @@ Put Jest tests in the module's `__tests__` directory, such as [`src/hooks/__test
 
 In multi-project Jest watch mode, press `X` to select the platforms to run.
 
-When adding a bridged native function, update its Jest mock. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoClipboard.ts](./packages/expo-clipboard/mocks/ExpoClipboard.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
+When adding a bridged native function or view, update its Jest mock. If the package has `mocks/native.generated.ts`, run `pnpm typegen` and `pnpm mockgen` in the package on macOS, and change the default results in `mocks/native.ts`. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoCrypto.ts](./packages/expo-crypto/mocks/ExpoCrypto.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
 
 #### Native unit tests
 
