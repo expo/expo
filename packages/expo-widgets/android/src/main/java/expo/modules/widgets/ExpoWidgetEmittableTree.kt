@@ -496,8 +496,10 @@ private fun ContentPaddingRecord.toPeekModifier(): GlanceModifier {
   )
 }
 
-private fun AndroidColor?.toGlanceColorProvider(): ColorProvider? {
-  return colorToComposeColorOrNull(this)?.let(::ColorProvider)
+private fun AndroidColor?.toGlanceColorProvider(converterContext: WidgetConverterContext): ColorProvider? {
+  val color = colorToComposeColorOrNull(this)
+  val colorPass = converterContext.colorPass ?: return color?.let(::ColorProvider)
+  return colorPass.provider(color)
 }
 
 private fun LayoutProps.toPeekHorizontalAlignment(): Alignment.Horizontal {
