@@ -11,7 +11,7 @@ import type {
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type ExpoImage from './ExpoImage';
-import type { ExpoImageIntegrationConfig } from './observe';
+import type { ExpoImageIntegrationConfig, ExpoImageLoadErrorCode } from './observe';
 
 export type ImageSource = {
   /**
@@ -901,6 +901,22 @@ export type ImageModuleEvents = {
    * with the decoded pixel size.
    */
   imageLoaded: (event: { url: string; width: number; height: number }) => void;
+  /**
+   * Fires when the rendered `<Image>` view fails to load a source. A cancelled load does not fire it.
+   */
+  imageLoadFailed: (event: ImageLoadFailure) => void;
+};
+
+/**
+ * @hidden
+ */
+export type ImageLoadFailure = {
+  url: string;
+  code: ExpoImageLoadErrorCode;
+  /** The HTTP status, for the `HttpClientError` and `HttpServerError` codes. */
+  httpStatus?: number;
+  /** The native error, for the `Unknown` code. */
+  detail?: string;
 };
 
 /**
