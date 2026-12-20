@@ -119,7 +119,8 @@ private val DefaultUncheckedTrackColor = ColorProvider(Color(0xffe7e0ec))
 private class WidgetConverterContext(
   override val applicationContext: Context,
   val widgetSize: DpSize,
-  val source: InteractionSource
+  val source: InteractionSource,
+  val colorPass: WidgetColorPass? = null
 ) : ConverterContext {
   override val runtime: Runtime? = null
 }
