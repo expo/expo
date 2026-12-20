@@ -29,6 +29,6 @@ internal class ExpoWidgetsPeekWidget(
     val light = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "light"))
     val dark = evaluateLayout(appContext, layout, props, environment + ("colorScheme" to "dark"))
 
-    return node.toPeekRoot(appContext, InteractionSource.Widget(widgetName), size)
+    return toDayNightPeekRoot(appContext, light, dark, InteractionSource.Widget(widgetName), size)
   }
 }
