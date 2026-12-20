@@ -27,6 +27,7 @@ describe('package mocks of Expo Modules API 2.0', () => {
   it('returns null for a package without a mock', () => {
     expect(requireOptionalNative('jest-expo')).toBeNull();
     expect(requireOptionalNative('not-installed-package')).toBeNull();
+    expect('not-installed-package' in globalThis.expo.packages).toBe(false);
     expect(() => requireNative('not-installed-package')).toThrow(
       "Cannot find native modules of the 'not-installed-package' package"
     );
@@ -36,6 +37,7 @@ describe('package mocks of Expo Modules API 2.0', () => {
     const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
 
     expect(requireOptionalNative(FIXTURE_PACKAGE_NAME)).toBe(nativePackage);
+    expect(FIXTURE_PACKAGE_NAME in globalThis.expo.packages).toBe(true);
     expect(Object.keys(nativePackage)).toEqual(
       expect.arrayContaining([
         'ExampleModule',
@@ -130,6 +132,54 @@ describe('package mocks of Expo Modules API 2.0', () => {
     expect(jest.mocked(ref.current.play).mock.contexts[0]).toBe(ref.current);
   });
 
+  it('adds the views of a module to its instance, like native', () => {
+    const { ExampleModule } = requireNative(FIXTURE_PACKAGE_NAME);
+    const { DefaultView, ModuleView } = require('../__fixtures__/native-package/src/views');
+
+    expect(ModuleView).toBe(ExampleModule.ExampleModuleView);
+    expect(Object.keys(ExampleModule)).not.toContain('__expo_default_view__');
+
+    const [moduleHostView] = render(createElement(ModuleView)).container.children;
+    expect(moduleHostView.type).toBe('ViewManagerAdapter_ExampleModule_ExampleModuleView');
+    const [defaultHostView] = render(createElement(DefaultView)).container.children;
+    expect(defaultHostView.type).toBe('ViewManagerAdapter_ExampleModule');
+  });
+
+  it('keeps the other exports of the mock as they are', () => {
+    const { ExampleError, createExampleError } = requireNative(FIXTURE_PACKAGE_NAME);
+
+    expect(jest.isMockFunction(createExampleError)).toBe(false);
+    expect(createExampleError('message')).toBeInstanceOf(ExampleError);
+    expect(jest.isMockFunction(Error.prototype.toString)).toBe(false);
+  });
+
+  it('uses a view that the test assigns to the package object', () => {
+    const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
+    const descriptor = Object.getOwnPropertyDescriptor(nativePackage, 'ExampleView');
+    const CustomView = () => null;
+
+    try {
+      nativePackage.ExampleView = CustomView;
+      expect(requireNative(FIXTURE_PACKAGE_NAME).ExampleView).toBe(CustomView);
+    } finally {
+      Object.defineProperty(nativePackage, 'ExampleView', descriptor);
+    }
+  });
+
+  it('uses a package that the test replaces with jest.replaceProperty', () => {
+    const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
+    const customPackage = {};
+
+    const replacedProperty = jest.replaceProperty(
+      globalThis.expo.packages,
+      FIXTURE_PACKAGE_NAME,
+      customPackage
+    );
+    expect(requireNative(FIXTURE_PACKAGE_NAME)).toBe(customPackage);
+    replacedProperty.restore();
+    expect(requireNative(FIXTURE_PACKAGE_NAME)).toBe(nativePackage);
+  });
+
   it('uses a package that the test assigns to expo.packages', () => {
     const customPackage = {};
     globalThis.expo.packages[FIXTURE_PACKAGE_NAME] = customPackage;
@@ -167,7 +217,8 @@ describe('package mocks of Expo Modules API 2.0', () => {
       jest.resetAllMocks();
     });
 
-    it('renders a view that the test reads for the first time', () => {
+    it('renders a view that the test reads for the first time after the reset', () => {
+      jest.resetAllMocks();
       const { ExampleLabelView } = requireNative(FIXTURE_PACKAGE_NAME);
 
       const root = render(createElement(ExampleLabelView));
@@ -189,6 +240,28 @@ describe('package mocks of Expo Modules API 2.0', () => {
 
         expect(ExampleModule.isAvailable()).toBe(false);
       });
+    });
+  });
+
+  // Runs last, because it loads React and expo-modules-core again.
+  describe('after jest.resetModules()', () => {
+    it('renders a view with the React of the new module registry', () => {
+      expect(requireNative(FIXTURE_PACKAGE_NAME).ExamplePlayerView).toBeDefined();
+
+      jest.resetModules();
+      const React = require('react');
+      const { createRoot: createNewRoot } = require('test-renderer');
+      const { requireNative: requireNewNative } = require('expo-modules-core');
+      const { ExamplePlayerView } = requireNewNative(FIXTURE_PACKAGE_NAME);
+      const ref = React.createRef();
+
+      const root = createNewRoot();
+      React.act(() => {
+        root.render(React.createElement(ExamplePlayerView, { ref }));
+      });
+      ref.current.play();
+
+      expect(ref.current.play).toHaveBeenCalledTimes(1);
     });
   });
 });

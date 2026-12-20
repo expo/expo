@@ -5,6 +5,8 @@
  *
  * ```ts
  * export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
+ *   static views = ['ExampleModuleView'];
+ *
  *   isAvailable(): boolean {
  *     return false;
  *   }
@@ -17,12 +19,21 @@
  *
  * The package object has one instance of each module class, the shared object classes and a component for
  * each view. The functions of the classes and the `@JS` functions of the views become `jest.fn` mocks, with
- * the functions of the file as their default implementations.
+ * the functions of the file as their default implementations. Like native, a module instance also has a
+ * component for each view in the static `views` of its class, and its first view is the module's default view.
+ * Both `views` are an array of view names, or an object with the `@JS` members of each view by its name.
  */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const stackTrace = require('stacktrace-js');
+
+/**
+ * The property of a module object that holds the component of the module's default view.
+ * It must stay in sync with `DEFAULT_VIEW_PROPERTY` in expo-modules-core.
+ */
+const DEFAULT_VIEW_PROPERTY = '__expo_default_view__';
 
 /**
  * The default implementations of the mock functions, so `restoreDefaultImplementations` can give them back
@@ -30,14 +41,20 @@ const path = require('path');
  */
 const defaultImplementations = new Map();
 
-/** The real paths of the package folders by package name, or `null` for packages that aren't installed. */
+/** The real paths of the package folders by package name. Packages that weren't found aren't cached. */
 const packageDirectoriesByName = new Map();
 
 /** The package objects by the real path of their package folder, or `null` for packages without a mock. */
 const packageMocksByDirectory = new Map();
 
+/** The package folders whose mock is loading. */
+const loadingPackageDirectories = new Set();
+
 /** The classes whose functions are already mocks. */
 const mockedClasses = new WeakSet();
+
+/** React Native's mock of `NativeComponentRegistry.get`, which creates the host components of the views. */
+let getNativeComponent = null;
 
 /**
  * Installs the proxy that loads the package mocks as `globalThis.expo.packages`. Packages that a test
@@ -46,15 +63,46 @@ const mockedClasses = new WeakSet();
  */
 function installNativePackageMocks(fallbackPackages = {}) {
   const explicitPackages = globalThis.expo.packages ?? {};
+  const getPackage = (packageName) =>
+    getNativePackageMock(packageName) ?? fallbackPackages[packageName];
 
   globalThis.expo.packages = new Proxy(explicitPackages, {
     get(target, packageName, receiver) {
       if (typeof packageName !== 'string' || Object.hasOwn(target, packageName)) {
         return Reflect.get(target, packageName, receiver);
       }
-      return getNativePackageMock(packageName) ?? fallbackPackages[packageName];
+      return getPackage(packageName);
+    },
+    has(target, packageName) {
+      if (typeof packageName !== 'string' || Reflect.has(target, packageName)) {
+        return Reflect.has(target, packageName);
+      }
+      return getPackage(packageName) != null;
+    },
+    // Without this trap, an assignment would define the property through the descriptor of the trap below,
+    // which makes it read-only.
+    set(target, packageName, value) {
+      return Reflect.set(target, packageName, value);
+    },
+    // Describes the mocks as own properties, so `jest.replaceProperty` can replace a package.
+    getOwnPropertyDescriptor(target, packageName) {
+      if (typeof packageName !== 'string' || Object.hasOwn(target, packageName)) {
+        return Reflect.getOwnPropertyDescriptor(target, packageName);
+      }
+      const nativePackage = getPackage(packageName);
+      return nativePackage == null
+        ? undefined
+        : { configurable: true, enumerable: true, writable: true, value: nativePackage };
     },
   });
+
+  // React Native mocks this function with `jest.fn`, so Jest's `resetMocks` option removes its implementation.
+  // Then a view that a test reads for the first time would get no host component.
+  const registry = require('react-native/Libraries/NativeComponent/NativeComponentRegistry');
+  if (jest.isMockFunction(registry.get)) {
+    keepImplementationAfterReset(registry.get);
+    getNativeComponent = registry.get;
+  }
 }
 
 /**
@@ -81,6 +129,27 @@ function getNativeModuleMock(packageDirectory, moduleName) {
 }
 
 /**
+ * Returns the component of a view of a module from a package mock, like `requireNativeView` on native:
+ * the module's default view when `viewName` is missing. Returns `null` when the module has no such view.
+ */
+function getNativeModuleViewMock(packageDirectory, moduleName, viewName) {
+  const nativeModule = getNativeModuleMock(packageDirectory, moduleName);
+  const component = nativeModule?.[viewName ?? DEFAULT_VIEW_PROPERTY];
+  return typeof component === 'function' ? component : null;
+}
+
+/**
+ * Creates the component of a view with `expo.__createNativeViewComponent`, like native.
+ */
+function createViewComponent(componentName, displayName, members) {
+  // The component is cached by its name, so it must never be created without a host component.
+  if (getNativeComponent) {
+    restoreDefaultImplementation(getNativeComponent);
+  }
+  return globalThis.expo.__createNativeViewComponent(componentName, displayName, {}, {}, members);
+}
+
+/**
  * Makes `restoreDefaultImplementations` give the current implementation of a mock function back,
  * for mocks that the package mocks need.
  */
@@ -96,32 +165,47 @@ function keepImplementationAfterReset(mockFunction) {
  * because Jest's `resetMocks` option removed it.
  */
 function restoreDefaultImplementations() {
-  for (const [mockFunction, implementation] of defaultImplementations) {
-    if (!mockFunction.getMockImplementation()) {
-      mockFunction.mockImplementation(implementation);
-    }
+  for (const mockFunction of defaultImplementations.keys()) {
+    restoreDefaultImplementation(mockFunction);
+  }
+}
+
+function restoreDefaultImplementation(mockFunction) {
+  const implementation = defaultImplementations.get(mockFunction);
+  if (implementation && !mockFunction.getMockImplementation()) {
+    mockFunction.mockImplementation(implementation);
   }
 }
 
 /**
- * Finds the folder of the package with the given name. It looks up from the folder of the test file, then from
- * the current working directory, for the package itself (the package's own tests) or for the package in a
- * `node_modules` folder. jest-expo itself can't resolve the packages of the project when the
- * `node_modules` folder is isolated, as in pnpm.
+ * Finds the folder of the package with the given name. jest-expo itself can't resolve the packages of the
+ * project when the `node_modules` folder is isolated, as in pnpm. So it looks up from the files in the stack
+ * trace (usually the package itself, or a package that depends on it), then from the folder of the test file
+ * and the current working directory, for the package itself or for the package in a `node_modules` folder.
  */
 function findPackageDirectory(packageName) {
-  if (!packageDirectoriesByName.has(packageName)) {
-    packageDirectoriesByName.set(packageName, lookUpPackageDirectory(packageName));
+  let packageDirectory = packageDirectoriesByName.get(packageName);
+  if (!packageDirectory) {
+    packageDirectory = lookUpPackageDirectory(packageName);
+    if (packageDirectory) {
+      packageDirectoriesByName.set(packageName, packageDirectory);
+    }
   }
-  return packageDirectoriesByName.get(packageName);
+  return packageDirectory;
 }
 
 function lookUpPackageDirectory(packageName) {
-  const testPath = globalThis.expect?.getState?.().testPath;
-  const startDirectories = testPath ? [path.dirname(testPath), process.cwd()] : [process.cwd()];
+  const checkedDirectories = new Set();
 
-  for (const startDirectory of startDirectories) {
-    for (let directory = startDirectory; ; directory = path.dirname(directory)) {
+  for (const startDirectory of getLookupStartDirectories()) {
+    // The parents of a checked folder are checked too, so the walk stops there.
+    for (
+      let directory = startDirectory;
+      !checkedDirectories.has(directory);
+      directory = path.dirname(directory)
+    ) {
+      checkedDirectories.add(directory);
+
       if (readPackageName(directory) === packageName) {
         return fs.realpathSync(directory);
       }
@@ -129,12 +213,32 @@ function lookUpPackageDirectory(packageName) {
       if (fs.existsSync(path.join(dependencyDirectory, 'package.json'))) {
         return fs.realpathSync(dependencyDirectory);
       }
-      if (path.dirname(directory) === directory) {
-        break;
-      }
     }
   }
   return null;
+}
+
+function getLookupStartDirectories() {
+  const directories = [];
+
+  for (const { fileName } of stackTrace.getSync()) {
+    // Jest's own files and Node.js internals don't depend on the packages of the project.
+    if (
+      !fileName ||
+      !path.isAbsolute(fileName) ||
+      fileName === __filename ||
+      /[\\/]node_modules[\\/](?:@jest[\\/]|jest-[^\\/]+[\\/])/.test(fileName)
+    ) {
+      continue;
+    }
+    directories.push(path.dirname(fileName));
+  }
+  const testPath = globalThis.expect?.getState?.().testPath;
+  if (testPath) {
+    directories.push(path.dirname(testPath));
+  }
+  directories.push(process.cwd());
+  return directories;
 }
 
 function readPackageName(directory) {
@@ -153,21 +257,50 @@ function getPackageMock(packageDirectory) {
   if (packageMocksByDirectory.has(packageDirectory)) {
     return packageMocksByDirectory.get(packageDirectory);
   }
-  // Set before the mock loads, so a mock that requires its own package gets `null` instead of a loop.
-  packageMocksByDirectory.set(packageDirectory, null);
+  const packageName = readPackageName(packageDirectory);
+
+  if (loadingPackageDirectories.has(packageDirectory)) {
+    throw createMockError(
+      `The Jest mock of the '${packageName}' package reads its own package while it loads. ` +
+        `The 'mocks/native' file, or a file that it imports, calls \`requireNative\`, \`requireOptionalNative\` ` +
+        `or \`requireNativeModule\` for this package. In 'mocks/native', import only types from the code of ` +
+        `the package, for example with \`import type\`.`
+    );
+  }
 
   let mockPath;
   try {
     mockPath = require.resolve(path.join(packageDirectory, 'mocks', 'native'));
   } catch {
+    packageMocksByDirectory.set(packageDirectory, null);
     return null;
   }
-  const packageMock = createPackageMock(
-    jest.requireActual(mockPath),
-    readPackageName(packageDirectory)
-  );
-  packageMocksByDirectory.set(packageDirectory, packageMock);
-  return packageMock;
+
+  loadingPackageDirectories.add(packageDirectory);
+  try {
+    const packageMock = createPackageMock(jest.requireActual(mockPath), packageName);
+    packageMocksByDirectory.set(packageDirectory, packageMock);
+    return packageMock;
+  } catch (error) {
+    if (error?.isNativePackageMockError) {
+      throw error;
+    }
+    // Nothing is cached, so the next read throws this error again.
+    throw createMockError(
+      `Cannot load the Jest mock of the '${packageName}' package from '${mockPath}': ${error?.message ?? error}\n` +
+        `Fix the error in the mock file. If Jest doesn't transform the file, add the package to the ` +
+        `exceptions in \`transformIgnorePatterns\` of the Jest config.`,
+      error
+    );
+  } finally {
+    loadingPackageDirectories.delete(packageDirectory);
+  }
+}
+
+function createMockError(message, cause) {
+  const error = new Error(message, cause === undefined ? undefined : { cause });
+  error.isNativePackageMockError = true;
+  return error;
 }
 
 function createPackageMock(mockExports, packageName) {
@@ -179,11 +312,21 @@ function createPackageMock(mockExports, packageName) {
       continue;
     }
     if (name === 'views') {
-      defineViews(packageMock, value, packageName);
+      // Like native, the component is named like `ExpoNativeView.packageComponentName`.
+      const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
+      defineViews(packageMock, value, (viewName) => `${componentNamePrefix}_${viewName}`);
     } else if (typeof value === 'function' && value.prototype instanceof NativeModule) {
       mockClassFunctions(value);
-      packageMock[name] = new value();
-    } else if (typeof value === 'function') {
+      const nativeModule = new value();
+      // Like native, the component is named like `ExpoFabricView.componentName`.
+      defineViews(
+        nativeModule,
+        value.views,
+        (viewName) => `ViewManagerAdapter_${name}${viewName ? `_${viewName}` : ''}`,
+        { hasDefaultView: true }
+      );
+      packageMock[name] = nativeModule;
+    } else if (isClass(value)) {
       mockClassFunctions(value);
       packageMock[name] = value;
     } else {
@@ -194,8 +337,9 @@ function createPackageMock(mockExports, packageName) {
 }
 
 /**
- * Replaces the functions of the class and its superclasses, up to the classes of expo-modules-core,
- * with mocks that call them. The class stays a class, so `new`, `instanceof` and `extends` work.
+ * Replaces the functions of the class and its superclasses, up to the classes of expo-modules-core or
+ * a built-in class, with mocks that call them. The class stays a class, so `new`, `instanceof` and
+ * `extends` work.
  */
 function mockClassFunctions(mockClass) {
   const { EventEmitter, NativeModule, SharedObject, SharedRef } = globalThis.expo;
@@ -204,9 +348,9 @@ function mockClassFunctions(mockClass) {
 
   for (
     let currentClass = mockClass;
-    typeof currentClass === 'function' &&
-    currentClass !== Function.prototype &&
+    isClass(currentClass) &&
     !coreClasses.includes(currentClass) &&
+    !isNativeCode(currentClass) &&
     !mockedClasses.has(currentClass);
     currentClass = Object.getPrototypeOf(currentClass)
   ) {
@@ -239,11 +383,23 @@ function mockOwnFunctions(target, ownerName) {
   }
 }
 
+/**
+ * Whether the value is a class, also when Babel compiled it to a function. Arrow functions, async functions
+ * and mock functions aren't classes.
+ */
 function isClass(value) {
+  if (typeof value !== 'function' || !value.prototype || jest.isMockFunction(value)) {
+    return false;
+  }
   return (
     Function.prototype.toString.call(value).startsWith('class') ||
-    Object.getOwnPropertyNames(value.prototype ?? {}).length > 1
+    Object.getPrototypeOf(value) !== Function.prototype ||
+    Object.getOwnPropertyNames(value.prototype).length > 1
   );
+}
+
+function isNativeCode(value) {
+  return /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(value));
 }
 
 function createMockFunction(implementation, ownerName, key) {
@@ -253,33 +409,48 @@ function createMockFunction(implementation, ownerName, key) {
 }
 
 /**
- * Defines a property for each view, which creates the component the first time it's read, like native.
- * `views` is an array of view names, or an object with the `@JS` members of each view by its name.
+ * Defines a property for each view. `views` is an array of view names, or an object with the `@JS` members
+ * of each view by its name. Each read creates the component with the current `expo.__createNativeViewComponent`,
+ * which caches it by its name, so after `jest.resetModules()` a view uses the React of the expo-modules-core
+ * that was loaded last. With `hasDefaultView`, the first view is also the default view, like native.
  */
-function defineViews(packageMock, views, packageName) {
-  // Like native, the component is named like `ExpoNativeView.packageComponentName`.
-  const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
+function defineViews(target, views, getComponentName, { hasDefaultView = false } = {}) {
+  if (!views) {
+    return;
+  }
   const entries = Array.isArray(views)
     ? views.map((viewName) => [viewName, undefined])
     : Object.entries(views);
 
-  for (const [viewName, members] of entries) {
-    Object.defineProperty(packageMock, viewName, {
-      configurable: true,
-      enumerable: true,
-      get() {
-        const component = globalThis.expo.__createNativeViewComponent(
-          `${componentNamePrefix}_${viewName}`,
-          viewName,
-          {},
-          {},
-          mockViewMembers(members, viewName)
-        );
-        Object.defineProperty(packageMock, viewName, { enumerable: true, value: component });
-        return component;
-      },
-    });
-  }
+  entries.forEach(([viewName, members], index) => {
+    // Like native, a view doesn't replace a member of the module with the same name.
+    if (viewName in target) {
+      return;
+    }
+    // The components of the view share the mocks, so a test can check them on the ref of either component.
+    const mockedMembers = mockViewMembers(members, viewName);
+
+    defineViewProperty(target, viewName, true, () =>
+      createViewComponent(getComponentName(viewName), viewName, mockedMembers)
+    );
+    if (hasDefaultView && index === 0) {
+      defineViewProperty(target, DEFAULT_VIEW_PROPERTY, false, () =>
+        createViewComponent(getComponentName(null), viewName, mockedMembers)
+      );
+    }
+  });
+}
+
+function defineViewProperty(target, key, enumerable, getComponent) {
+  Object.defineProperty(target, key, {
+    configurable: true,
+    enumerable,
+    get: getComponent,
+    // A test can replace the view by assigning a component to its property.
+    set(value) {
+      Object.defineProperty(this, key, { configurable: true, enumerable, writable: true, value });
+    },
+  });
 }
 
 function mockViewMembers(members, viewName) {
@@ -297,8 +468,9 @@ function mockViewMembers(members, viewName) {
 }
 
 module.exports = {
+  createViewComponent,
   getNativeModuleMock,
+  getNativeModuleViewMock,
   installNativePackageMocks,
-  keepImplementationAfterReset,
   restoreDefaultImplementations,
 };

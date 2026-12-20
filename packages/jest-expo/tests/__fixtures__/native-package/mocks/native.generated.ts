@@ -5,6 +5,8 @@ type ExampleModuleEvents = {
 };
 
 export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
+  static views = ['ExampleModuleView'];
+
   version: string = '1.0.0';
 
   async readAsync(key: string): Promise<string | null> {

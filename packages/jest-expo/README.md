@@ -119,10 +119,12 @@ Alternative to `jest-expo/node`. This runs in a Node environment for testing **S
 
 ## Mocks of Expo Modules API 2.0 packages
 
-A package with modules of the Expo Modules API 2.0 provides its mock in its `mocks/native` file (`.ts` or `.js`). The file exports a class for each module and shared object, and a `views` object with the `@JS` functions of each view:
+A package with modules of the Expo Modules API 2.0 provides its mock in its `mocks/native` file (`.ts` or `.js`). The file exports a class for each module and shared object, and the views of the package:
 
 ```ts
 export class ExampleModule extends globalThis.expo.NativeModule<ExampleModuleEvents> {
+  static views = ['ExampleModuleView'];
+
   isAvailable(): boolean {
     return false;
   }
@@ -135,10 +137,15 @@ export class ExampleSession extends globalThis.expo.SharedObject {
 export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
 ```
 
-- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes and a component for each view. Like native, Android has no package objects.
-- On iOS and Android, `requireNativeModule` from the package's code returns the same module instance.
-- The functions of the classes and views are `jest.fn` mocks that call the functions of the file by default. When Jest's `resetMocks` option removes their implementations, jest-expo gives them back before each test, before the hooks of the test file.
-- A package that a test assigns to `globalThis.expo.packages[name]` wins over the mock.
+- `views` is an array of view names, or an object with the `@JS` functions of each view. The `views` export has the views of the package. The static `views` of a module class has the views of the module, and its first view is the default view of the module, like native.
+- On iOS, `requireNative` and `requireOptionalNative` return the package object: one instance of each module, the shared object classes, the other exports and a component for each view. Like native, Android has no package objects.
+- On iOS and Android, `requireNativeModule` and `requireNativeView` from the code of the package return the same module instance and the components of its views.
+- The functions of the classes and views are `jest.fn` mocks that call the functions of the file by default. When Jest's `resetMocks` option removes their implementations, jest-expo gives them back before each test, before the hooks of the test file. A `jest.resetAllMocks()` call in a test file removes them until the next test.
+- The package objects and the module instances, with their listeners, last for the whole test file, also after `jest.resetModules()`. A view uses the React of the `expo-modules-core` that was loaded last, so after `jest.resetModules()`, load React and the test renderer again too.
+- A package that a test assigns to `globalThis.expo.packages[name]`, or replaces with `jest.replaceProperty`, wins over the mock. A test can also assign a component to a view of a package object.
+- In `mocks/native`, import only types from the code of the package. When the code of the package reads the package while its mock loads, the mock fails to load.
+- Jest must transform a TypeScript mock. The `transformIgnorePatterns` of the preset transform only some packages, for example the packages whose names start with `expo` or `@expo`. For other packages, add an exception to the Jest config of the app.
+- The `$local` package of the local modules of an app has no mock.
 
 ## Regenerating native module mocks
 

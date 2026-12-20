@@ -4,6 +4,8 @@
  */
 'use strict';
 
+const { beforeEach } = require('@jest/globals');
+
 const { restoreDefaultImplementations } = require('./nativePackages');
 
 // Jest's `resetMocks` option removes the implementations of all mock functions before each test. This hook

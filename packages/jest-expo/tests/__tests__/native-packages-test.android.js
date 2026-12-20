@@ -20,4 +20,11 @@ describe('package mocks of Expo Modules API 2.0 on Android', () => {
     await expect(ExampleModule.readAsync('key')).resolves.toBeNull();
     expect(ExampleModule.readAsync).toHaveBeenCalledWith('key');
   });
+
+  it('returns the views of the module from requireNativeViewManager', () => {
+    const ExampleModule = require('../__fixtures__/native-package/src/ExampleModule');
+    const { ModuleView } = require('../__fixtures__/native-package/src/views');
+
+    expect(ModuleView).toBe(ExampleModule.ExampleModuleView);
+  });
 });
