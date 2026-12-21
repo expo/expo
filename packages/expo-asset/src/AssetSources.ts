@@ -3,7 +3,7 @@ import { getBundleOrigin } from 'expo/internal/bundle-origin';
 import { PixelRatio, NativeModules, type PackagerAsset } from 'react-native';
 
 import AssetSourceResolver from './AssetSourceResolver';
-import { getManifest2, manifestBaseUrl } from './PlatformUtils';
+import { getManifest2, getManifestBaseUrlOnce } from './PlatformUtils';
 
 // @docsMissing
 export type AssetMetadata = Pick<
@@ -31,7 +31,7 @@ function resolveDevServerUrl(
   if (!debuggerHost) {
     return null;
   }
-  const scheme = manifestBaseUrl?.startsWith('https://') ? 'https://' : 'http://';
+  const scheme = getManifestBaseUrlOnce()?.startsWith('https://') ? 'https://' : 'http://';
   return scheme + debuggerHost;
 }
 
@@ -101,6 +101,7 @@ export function selectAssetSource(meta: AssetMetadata): AssetSource {
  * base URI.
  */
 export function resolveUri(uri: string): string {
-  // `manifestBaseUrl` is always an absolute URL or `null`.
+  // The manifest base URL is always an absolute URL or `null`.
+  const manifestBaseUrl = getManifestBaseUrlOnce();
   return manifestBaseUrl ? new URL(uri, manifestBaseUrl).href : uri;
 }

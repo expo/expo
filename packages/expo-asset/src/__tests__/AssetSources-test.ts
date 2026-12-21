@@ -350,6 +350,38 @@ if (Platform.OS !== 'web') {
   });
 }
 
+if (Platform.OS !== 'web') {
+  describe('manifest base URL', () => {
+    afterEach(() => {
+      jest.resetModules();
+    });
+
+    it(`doesn't read expo-constants until an asset URI is resolved`, () => {
+      const experienceUrl = jest.fn(() => 'https://example.com/app/expo-manifest.json');
+      jest.doMock('expo-constants', () => ({
+        __esModule: true,
+        default: {
+          get experienceUrl() {
+            return experienceUrl();
+          },
+          __unsafeNoWarnManifest2: {},
+        },
+      }));
+
+      const AssetSources = require('../AssetSources');
+      expect(experienceUrl).not.toHaveBeenCalled();
+
+      expect(AssetSources.resolveUri('/assets/test.png')).toBe(
+        'https://example.com/assets/test.png'
+      );
+      expect(AssetSources.resolveUri('/assets/other.png')).toBe(
+        'https://example.com/assets/other.png'
+      );
+      expect(experienceUrl).toHaveBeenCalledTimes(1);
+    });
+  });
+}
+
 function _mockConstants(constants: { [key: string]: any }): void {
   jest.doMock('expo-constants', () => {
     const Constants = jest.requireActual('expo-constants');

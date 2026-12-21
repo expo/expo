@@ -43,7 +43,17 @@ export function getManifest2(): typeof Constants.__unsafeNoWarnManifest2 {
   return Constants.__unsafeNoWarnManifest2;
 }
 
-// Compute manifest base URL if available
-export const manifestBaseUrl = Constants.experienceUrl
-  ? getManifestBaseUrl(Constants.experienceUrl)
-  : null;
+let manifestBaseUrl: string | null | undefined;
+
+/**
+ * The manifest base URL, if available. Computed on first use rather than at module scope:
+ * reading `Constants` creates the ExponentConstants native module, which is expensive and isn't
+ * needed by apps that only load embedded assets.
+ */
+export function getManifestBaseUrlOnce(): string | null {
+  if (manifestBaseUrl === undefined) {
+    const { experienceUrl } = Constants;
+    manifestBaseUrl = experienceUrl ? getManifestBaseUrl(experienceUrl) : null;
+  }
+  return manifestBaseUrl;
+}

@@ -8,5 +8,6 @@ export function getManifest2() {
   return {};
 }
 
-// Compute manifest base URL if available
-export const manifestBaseUrl = null;
+export function getManifestBaseUrlOnce(): string | null {
+  return null;
+}
