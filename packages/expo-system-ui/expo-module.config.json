@@ -1,7 +1,7 @@
 {
   "platforms": ["apple", "android"],
   "android": {
-    "modules": ["expo.modules.systemui.SystemUIModule"],
+    "modules": [{ "class": "expo.modules.systemui.SystemUIModule", "name": "ExpoSystemUI" }],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.systemui",

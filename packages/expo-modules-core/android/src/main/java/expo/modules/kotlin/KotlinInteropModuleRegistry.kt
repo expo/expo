@@ -43,7 +43,7 @@ class KotlinInteropModuleRegistry(
     trace("KotlinInteropModuleRegistry.exportViewManagerDelegates") {
       registry
         .flatMap { module ->
-          module.definition.viewManagerDefinitions.map { (name, definition) ->
+          module.eagerDefinition?.viewManagerDefinitions.orEmpty().map { (name, definition) ->
             ViewManagerWrapperDelegate(
               module,
               definition,
@@ -60,7 +60,7 @@ class KotlinInteropModuleRegistry(
   fun viewManagersMetadata(): Map<String, Map<String, Any>> =
     trace("KotlinInteropModuleRegistry.viewManagersMetadata") {
       val result = registry.flatMap { module ->
-        module.definition.viewManagerDefinitions.map { (name, definition) ->
+        module.eagerDefinition?.viewManagerDefinitions.orEmpty().map { (name, definition) ->
           val viewName = if (name == DEFAULT_MODULE_VIEW) {
             module.name
           } else {

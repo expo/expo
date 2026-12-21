@@ -17,8 +17,11 @@
   },
   "android": {
     "modules": [
-      "expo.modules.notifications.badge.BadgeModule",
-      "expo.modules.notifications.notifications.background.ExpoBackgroundNotificationTasksModule",
+      { "class": "expo.modules.notifications.badge.BadgeModule", "name": "ExpoBadgeModule" },
+      {
+        "class": "expo.modules.notifications.notifications.background.ExpoBackgroundNotificationTasksModule",
+        "name": "ExpoBackgroundNotificationTasksModule"
+      },
       "expo.modules.notifications.notifications.categories.ExpoNotificationCategoriesModule",
       "expo.modules.notifications.notifications.channels.NotificationChannelGroupManagerModule",
       "expo.modules.notifications.notifications.channels.NotificationChannelManagerModule",
@@ -29,7 +32,10 @@
       "expo.modules.notifications.notifications.scheduling.NotificationScheduler",
       "expo.modules.notifications.serverregistration.ServerRegistrationModule",
       "expo.modules.notifications.tokens.PushTokenModule",
-      "expo.modules.notifications.topics.TopicSubscriptionModule",
+      {
+        "class": "expo.modules.notifications.topics.TopicSubscriptionModule",
+        "name": "ExpoTopicSubscriptionModule"
+      },
       "expo.modules.notifications.notifications.channels.AndroidXNotificationsChannelsProvider"
     ],
     "publication": {

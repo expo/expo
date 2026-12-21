@@ -10,7 +10,9 @@ import expo.modules.kotlin.exception.exceptionDecorator
 import expo.modules.kotlin.functions.AsyncFunctionComponent
 import expo.modules.kotlin.jni.JavaScriptModuleObject
 import expo.modules.kotlin.jni.decorators.JSDecoratorsBridgingObject
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinitionData
 import expo.modules.kotlin.runtime.Runtime
 import expo.modules.kotlin.tracing.trace
 import kotlinx.coroutines.launch
@@ -19,7 +21,35 @@ class ModuleHolder<T : Module>(
   val module: T,
   private val _name: String?
 ) {
-  val definition = module.definition()
+  // A [LazyModuleDefinition] module registered with a name builds its definition on first use.
+  private val hasLazyDefinition = module is LazyModuleDefinition && !_name.isNullOrEmpty()
+
+  private val lazyDefinition = lazy {
+    module.definition().also {
+      if (hasLazyDefinition) {
+        it.checkLazyDefinitionRules()
+      }
+    }
+  }
+
+  val definition: ModuleDefinitionData by lazyDefinition
+
+  init {
+    if (!hasLazyDefinition) {
+      lazyDefinition.value
+    }
+  }
+
+  /**
+   * The definition to read lifecycle listeners, activity contracts, views and classes from.
+   * It's `null` for a lazy definition, which has none of them, so reading them doesn't build it.
+   */
+  internal val eagerDefinition: ModuleDefinitionData?
+    get() = if (hasLazyDefinition) {
+      null
+    } else {
+      definition
+    }
 
   val name get() = _name ?: definition.name
 
@@ -107,27 +137,38 @@ class ModuleHolder<T : Module>(
   }
 
   fun post(eventName: EventName) {
-    val listener = definition.eventListeners[eventName] ?: return
+    val listener = eagerDefinition?.eventListeners?.get(eventName) ?: return
     (listener as? BasicEventListener)?.call()
   }
 
   @Suppress("UNCHECKED_CAST")
   fun <Payload> post(eventName: EventName, payload: Payload) {
-    val listener = definition.eventListeners[eventName] ?: return
+    val listener = eagerDefinition?.eventListeners?.get(eventName) ?: return
     (listener as? EventListenerWithPayload<Payload>)?.call(payload)
   }
 
   @Suppress("UNCHECKED_CAST")
   fun <Sender, Payload> post(eventName: EventName, sender: Sender, payload: Payload) {
-    val listener = definition.eventListeners[eventName] ?: return
+    val listener = eagerDefinition?.eventListeners?.get(eventName) ?: return
     (listener as? EventListenerWithSenderAndPayload<Sender, Payload>)?.call(sender, payload)
   }
 
   fun registerContracts() {
-    definition.registerContracts?.let {
+    eagerDefinition?.registerContracts?.let {
       module.appContext.mainQueue.launch {
         it.invoke(module.appContext.appContextActivityResultCaller)
       }
+    }
+  }
+
+  private fun ModuleDefinitionData.checkLazyDefinitionRules() {
+    check(
+      eventListeners.isEmpty() &&
+        registerContracts == null &&
+        viewManagerDefinitions.isEmpty() &&
+        classData.isEmpty()
+    ) {
+      "The '$name' module implements LazyModuleDefinition, but its definition has lifecycle listeners, activity contracts, views or classes."
     }
   }
 }

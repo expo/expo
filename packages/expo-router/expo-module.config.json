@@ -5,7 +5,7 @@
     "appDelegateSubscribers": ["ExpoHeadAppDelegateSubscriber"]
   },
   "android": {
-    "modules": ["expo.modules.router.ExpoRouterModule"],
+    "modules": [{ "class": "expo.modules.router.ExpoRouterModule", "name": "ExpoRouter" }],
     "publication": {
       "groupId": "expo.modules.router",
       "artifactId": "expo.modules.router",

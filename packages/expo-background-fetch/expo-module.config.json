@@ -4,7 +4,12 @@
     "modules": ["BackgroundFetchModule"]
   },
   "android": {
-    "modules": ["expo.modules.backgroundfetch.BackgroundFetchModule"],
+    "modules": [
+      {
+        "class": "expo.modules.backgroundfetch.BackgroundFetchModule",
+        "name": "ExpoBackgroundFetch"
+      }
+    ],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.backgroundfetch",
