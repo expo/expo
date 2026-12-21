@@ -32,6 +32,18 @@ link(
   'native-package-views',
   path.join(consumerStoreDirectory, 'jest-expo-fixture-native-package-views')
 );
+link(
+  'native-package-unnamed',
+  path.join(appDirectory, 'node_modules/jest-expo-fixture-unnamed-package')
+);
+
+// Another copy of a dependency of the consumer, next to jest-expo, which `requireNative` must not find
+// before the copy that the consumer depends on.
+const SHADOWED_PACKAGE_NAME = 'jest-expo-fixture-shadowed-package';
+const shadowingPath = path.join(__dirname, '../../node_modules', SHADOWED_PACKAGE_NAME);
+fs.rmSync(shadowingPath, { force: true, recursive: true });
+link('native-package', shadowingPath);
+link('native-package-views', path.join(consumerStoreDirectory, SHADOWED_PACKAGE_NAME));
 fs.mkdirSync(path.join(consumerStoreDirectory, 'consumer'));
 fs.writeFileSync(
   path.join(consumerStoreDirectory, 'consumer/package.json'),
@@ -41,6 +53,10 @@ fs.writeFileSync(
   path.join(consumerStoreDirectory, 'consumer/index.js'),
   "module.exports = () => globalThis.expo.packages['jest-expo-fixture-native-package-views'];\n"
 );
+fs.writeFileSync(
+  path.join(consumerStoreDirectory, 'consumer/shadowed.js'),
+  `module.exports = (requireNative) => requireNative('${SHADOWED_PACKAGE_NAME}');\n`
+);
 
 // Jest runs from the app folder. It's not a mock function, because the tests reset them.
 process.cwd = () => appDirectory;
@@ -49,6 +65,7 @@ const { requireNative, requireOptionalNative } = require('expo-modules-core');
 
 afterAll(() => {
   fs.rmSync(appDirectory, { recursive: true, force: true });
+  fs.rmSync(shadowingPath, { force: true, recursive: true });
 });
 
 describe('lookup of the package mocks of Expo Modules API 2.0', () => {
@@ -68,6 +85,18 @@ describe('lookup of the package mocks of Expo Modules API 2.0', () => {
 
     expect(requireOptionalNative('jest-expo-fixture-native-package-views')).toBeNull();
     expect(readPackage().OtherView.displayName).toBe('OtherView');
+  });
+
+  it('finds the dependency of the package that calls requireNative first', () => {
+    const readPackage = require(path.join(consumerStoreDirectory, 'consumer/shadowed'));
+
+    expect(readPackage(requireNative).OtherView.displayName).toBe('OtherView');
+  });
+
+  it('loads a package whose package.json has no name', () => {
+    const { UnnamedView } = requireNative('jest-expo-fixture-unnamed-package');
+
+    expect(UnnamedView.displayName).toBe('UnnamedView');
   });
 
   it('throws the error of a mock that fails to load on each read', () => {

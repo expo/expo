@@ -54,7 +54,8 @@ let getNativeComponentImplementation = null;
  * Installs the proxy that loads the package mocks as `globalThis.expo.packages`. Packages that a test
  * assigns to `globalThis.expo.packages` win over the mocks, and `fallbackPackages` are used for packages
  * that have no mock. `delete` removes a package that the test assigned, so the mock comes back. Without
- * such a package, it removes the mock until the test assigns a package.
+ * such a package, it removes the mock until the test assigns a package. Assigning the mock again, as
+ * `jest.replaceProperty` does when it restores a package, gives the package back to the mock.
  */
 function installNativePackageMocks(fallbackPackages = {}) {
   const explicitPackages = globalThis.expo.packages ?? {};
@@ -63,24 +64,47 @@ function installNativePackageMocks(fallbackPackages = {}) {
     typeof packageName === 'string' &&
     !Object.hasOwn(target, packageName) &&
     !deletedPackageNames.has(packageName);
+  // A package name is never a property of `Object.prototype`, such as `constructor`.
   const getPackage = (packageName) =>
-    getNativePackageMock(packageName) ?? fallbackPackages[packageName];
+    getNativePackageMock(packageName) ??
+    (Object.hasOwn(fallbackPackages, packageName) ? fallbackPackages[packageName] : undefined);
+  const isMockOfPackage = (packageName, value) => {
+    try {
+      return value != null && value === getPackage(packageName);
+    } catch {
+      // The mock of the package fails to load, so the value isn't the mock.
+      return false;
+    }
+  };
 
   globalThis.expo.packages = new Proxy(explicitPackages, {
     get(target, packageName, receiver) {
-      return isMockedPackage(target, packageName)
-        ? getPackage(packageName)
-        : Reflect.get(target, packageName, receiver);
+      if (typeof packageName !== 'string') {
+        return Reflect.get(target, packageName, receiver);
+      }
+      if (isMockedPackage(target, packageName)) {
+        return getPackage(packageName);
+      }
+      return Object.hasOwn(target, packageName) ? target[packageName] : undefined;
     },
     has(target, packageName) {
+      if (typeof packageName !== 'string') {
+        return Reflect.has(target, packageName);
+      }
       return isMockedPackage(target, packageName)
         ? getPackage(packageName) != null
-        : Reflect.has(target, packageName);
+        : Object.hasOwn(target, packageName);
     },
     // Without this trap, an assignment would define the property through the descriptor of the trap below,
     // which makes it read-only.
     set(target, packageName, value) {
-      deletedPackageNames.delete(packageName);
+      if (typeof packageName === 'string') {
+        deletedPackageNames.delete(packageName);
+        if (isMockOfPackage(packageName, value)) {
+          Reflect.deleteProperty(target, packageName);
+          return true;
+        }
+      }
       return Reflect.set(target, packageName, value);
     },
     deleteProperty(target, packageName) {
@@ -136,7 +160,7 @@ function getNativePackageMock(packageName) {
     return undefined;
   }
   const packageDirectory = findPackageDirectory(packageName);
-  return (packageDirectory && getPackageMock(packageDirectory)) ?? undefined;
+  return (packageDirectory && getPackageMock(packageDirectory, packageName)) ?? undefined;
 }
 
 /**
@@ -240,12 +264,17 @@ function getLookupStartDirectories() {
   const directories = [];
 
   for (const { fileName } of stackTrace.getSync()) {
-    // Jest's own files and Node.js internals don't depend on the packages of the project.
+    // Jest's own files and Node.js internals don't depend on the packages of the project. The files of
+    // this preset and the `requireNative` functions of expo-modules-core pass the call on, so a package
+    // next to them may be another copy than the one that the caller depends on.
     if (
       !fileName ||
       !path.isAbsolute(fileName) ||
-      fileName === __filename ||
-      /[\\/]node_modules[\\/](?:@jest[\\/]|jest-[^\\/]+[\\/])/.test(fileName)
+      fileName.startsWith(__dirname + path.sep) ||
+      /[\\/]node_modules[\\/](?:@jest[\\/]|jest-[^\\/]+[\\/])/.test(fileName) ||
+      /[\\/]expo-modules-core[\\/](?:src|build)[\\/]requireNative(?:\.[a-z]+)?\.[jt]s$/.test(
+        fileName
+      )
     ) {
       continue;
     }
@@ -271,11 +300,16 @@ function readPackageName(directory) {
   }
 }
 
-function getPackageMock(packageDirectory) {
+/**
+ * Returns the mock of the package in the given folder, or `null` when the package has no mock.
+ * `requestedName` names the package when its `package.json` has no name.
+ */
+function getPackageMock(packageDirectory, requestedName) {
   if (packageMocksByDirectory.has(packageDirectory)) {
     return packageMocksByDirectory.get(packageDirectory);
   }
-  const packageName = readPackageName(packageDirectory);
+  const packageName =
+    readPackageName(packageDirectory) ?? requestedName ?? path.basename(packageDirectory);
 
   if (loadingPackageDirectories.has(packageDirectory)) {
     throw createMockError(
@@ -399,9 +433,14 @@ function isClass(value) {
   if (typeof value !== 'function' || !value.prototype || jest.isMockFunction(value)) {
     return false;
   }
+  // A generator function has a prototype too, but its prototype has no own `constructor`.
+  if (!Object.hasOwn(value.prototype, 'constructor')) {
+    return false;
+  }
+  const superclass = Object.getPrototypeOf(value);
   return (
     Function.prototype.toString.call(value).startsWith('class') ||
-    Object.getPrototypeOf(value) !== Function.prototype ||
+    (typeof superclass === 'function' && superclass !== Function.prototype) ||
     Object.getOwnPropertyNames(value.prototype).length > 1
   );
 }
@@ -452,18 +491,22 @@ function defineViews(packageMock, views, packageName) {
   }
 }
 
+/**
+ * Returns the members of a view with its functions replaced with mocks. Like native, the getters and setters
+ * of the properties stay, so they run on the ref of the view.
+ */
 function mockViewMembers(members, viewName) {
-  if (!members || Object.keys(members).length === 0) {
+  if (!members || Reflect.ownKeys(members).length === 0) {
     return undefined;
   }
-  const mockedMembers = {};
-  for (const [key, value] of Object.entries(members)) {
-    mockedMembers[key] =
-      typeof value === 'function' && !jest.isMockFunction(value)
-        ? createMockFunction(value, viewName, key)
-        : value;
+  const descriptors = Object.getOwnPropertyDescriptors(members);
+  for (const key of Reflect.ownKeys(descriptors)) {
+    const { value } = descriptors[key];
+    if (typeof value === 'function' && !jest.isMockFunction(value)) {
+      descriptors[key].value = createMockFunction(value, viewName, String(key));
+    }
   }
-  return mockedMembers;
+  return Object.defineProperties({}, descriptors);
 }
 
 module.exports = {

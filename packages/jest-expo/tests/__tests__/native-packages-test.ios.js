@@ -36,6 +36,12 @@ describe('package mocks of Expo Modules API 2.0', () => {
     );
   });
 
+  it('has no packages with the names of the properties of Object.prototype', () => {
+    expect(requireOptionalNative('constructor')).toBeNull();
+    expect('toString' in globalThis.expo.packages).toBe(false);
+    expect(Object.hasOwn(globalThis.expo.packages, 'constructor')).toBe(false);
+  });
+
   it('returns the same package object from requireNative and requireOptionalNative', () => {
     const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
 
@@ -76,6 +82,13 @@ describe('package mocks of Expo Modules API 2.0', () => {
 
     expect(ExampleModule.isAvailable()).toBe(true);
     expect(ExampleModule.isAvailable).toHaveBeenCalledTimes(1);
+  });
+
+  it('mocks a generator function', () => {
+    const { ExampleModule } = requireNative(FIXTURE_PACKAGE_NAME);
+
+    expect(jest.isMockFunction(ExampleModule.keys)).toBe(true);
+    expect([...ExampleModule.keys()]).toEqual(['key']);
   });
 
   it('sends the events of a module to its listeners', () => {
@@ -133,6 +146,15 @@ describe('package mocks of Expo Modules API 2.0', () => {
     expect(jest.isMockFunction(ref.current.play)).toBe(true);
     expect(ref.current.play).toHaveBeenCalledTimes(1);
     expect(jest.mocked(ref.current.play).mock.contexts[0]).toBe(ref.current);
+  });
+
+  it('keeps the getters of a view on its ref', () => {
+    const { ExamplePlayerView } = requireNative(FIXTURE_PACKAGE_NAME);
+    const ref = createRef();
+
+    render(createElement(ExamplePlayerView, { ref }));
+
+    expect(ref.current.player).toBe(ref.current);
   });
 
   it('keeps the other exports of the mock as they are', () => {
@@ -201,7 +223,19 @@ describe('package mocks of Expo Modules API 2.0', () => {
     } finally {
       globalThis.expo.packages[FIXTURE_PACKAGE_NAME] = nativePackage;
     }
+    expect(requireNative(FIXTURE_PACKAGE_NAME)).toBe(nativePackage);
+  });
+
+  it('has no package that the test deletes after jest.replaceProperty restored it', () => {
+    const nativePackage = requireNative(FIXTURE_PACKAGE_NAME);
+
+    jest.replaceProperty(globalThis.expo.packages, FIXTURE_PACKAGE_NAME, {}).restore();
     delete globalThis.expo.packages[FIXTURE_PACKAGE_NAME];
+    try {
+      expect(requireOptionalNative(FIXTURE_PACKAGE_NAME)).toBeNull();
+    } finally {
+      globalThis.expo.packages[FIXTURE_PACKAGE_NAME] = nativePackage;
+    }
     expect(requireNative(FIXTURE_PACKAGE_NAME)).toBe(nativePackage);
   });
 
