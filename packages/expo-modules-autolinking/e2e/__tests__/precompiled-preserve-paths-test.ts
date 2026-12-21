@@ -50,7 +50,7 @@ end
 
 spec = FakeSpec.new(input['name'], input['attributes'])
 patched = Expo::PrecompiledModules.patch_spec_for_prebuilt(spec)
-puts JSON.generate(input['print_keys'] ? input['print_keys'].select { |key| patched.key?(key) } : patched['preserve_paths'])
+puts JSON.generate(input['print_keys'] ? patched.slice(*input['print_keys']) : patched['preserve_paths'])
 `;
 
 const linkSpecScript = `${rubyPrelude}
@@ -123,6 +123,27 @@ const marker = 'artifacts/.last_build_configuration';
       default_subspecs: ['Main'],
     };
     const print_keys = ['subspecs', 'testspecs', 'default_subspecs'];
-    expect(runRuby(patchSpecScript, { name: 'ExpoFoo', attributes, print_keys })).toEqual([]);
+    expect(runRuby(patchSpecScript, { name: 'ExpoFoo', attributes, print_keys })).toEqual({});
+  });
+
+  // expo-dev-menu declares ExpoModulesCore, EXManifests and expo-dev-menu-interface only in `Main`.
+  it('keeps the dependencies of the subspecs CocoaPods would install', () => {
+    const print_keys = ['dependencies'];
+    const subspecs = [
+      { name: 'Main', dependencies: { ExpoModulesCore: [], 'ExpoFoo/Extra': [] } },
+      { name: 'Extra', dependencies: { EXManifests: [] } },
+    ];
+    const attributes = { dependencies: { 'React-Core': [] }, subspecs };
+
+    expect(
+      runRuby(patchSpecScript, {
+        name: 'ExpoFoo',
+        attributes: { ...attributes, default_subspecs: ['Main'] },
+        print_keys,
+      })
+    ).toEqual({ dependencies: { 'React-Core': [], ExpoModulesCore: [] } });
+    expect(runRuby(patchSpecScript, { name: 'ExpoFoo', attributes, print_keys })).toEqual({
+      dependencies: { 'React-Core': [], ExpoModulesCore: [], EXManifests: [] },
+    });
   });
 });
