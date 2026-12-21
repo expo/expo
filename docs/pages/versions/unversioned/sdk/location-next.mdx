@@ -401,9 +401,6 @@ async function startTracking() {
 }
 
 async function stopTracking() {
-  if (Platform.OS !== 'android') {
-    return;
-  }
   await Location.stopBackgroundSession();
 }
 ```
