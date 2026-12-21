@@ -554,6 +554,125 @@ export class Statement {
     );
   });
 
+  it("imports only the types of the values of view properties, which a view mock doesn't declare", () => {
+    const result = render({
+      enums: [{ name: 'Quality', rawType: Str, cases: [{ name: 'low' }], file: FILE }],
+      records: [
+        {
+          name: 'Insets',
+          file: FILE,
+          properties: [{ name: 'top', type: Double, optional: false, required: true }],
+        },
+      ],
+      views: [
+        {
+          name: 'VideoView',
+          jsName: 'VideoView',
+          accessLevel: 'public',
+          propsType: 'VideoViewProps',
+          file: FILE,
+          functions: [],
+          properties: [property('insets', ref('Insets')), property('quality', ref('Quality'))],
+        },
+      ],
+    });
+    expect(result.source).toContain(`import type { Quality } from '../src/native.types';`);
+    expect(result.source).toContain(`  VideoView: {
+    insets: { top: 0 },
+    quality: 'low' as Quality,
+  },`);
+  });
+
+  it('starts a closure as undefined when its result would create the record of the closure again', () => {
+    const getParent: TypeNode = {
+      kind: 'function',
+      typeof: 'function',
+      parameters: [],
+      returns: ref('Tree'),
+      async: false,
+      throws: false,
+    };
+    const result = render({
+      records: [
+        {
+          name: 'Tree',
+          file: FILE,
+          properties: [{ name: 'getParent', type: getParent, optional: false, required: true }],
+        },
+      ],
+      modules: [module('ExpoTree', { functions: [fn('tree', ref('Tree'))] })],
+    });
+    expect(result.source).toContain('return { getParent: () => undefined as never };');
+  });
+
+  it('starts a union as undefined when its first member would create the union again', () => {
+    const result = render({
+      unions: [
+        {
+          name: 'Expr',
+          file: FILE,
+          members: [
+            {
+              name: 'pair',
+              type: { kind: 'tuple', typeof: 'object', elements: [ref('Expr'), Str] },
+            },
+            { name: 'text', type: Str },
+          ],
+        },
+      ],
+      sharedObjects: [jsClass('Parser', { properties: [property('expr', ref('Expr'))] })],
+      modules: [module('ExpoExpr', { functions: [fn('expr', ref('Expr'))] })],
+    });
+    expect(result.source).toContain("expr: Expr = [undefined as never, ''];");
+    expect(result.source).toContain("return [undefined as never, ''];");
+  });
+
+  it('casts the empty dictionary when its keys are not strings or numbers', () => {
+    const result = render({
+      enums: [{ name: 'Quality', rawType: Str, cases: [{ name: 'low' }], file: FILE }],
+      modules: [
+        module('ExpoVideo', {
+          functions: [
+            fn('byName', { kind: 'dictionary', typeof: 'object', key: Str, value: Double }),
+            fn('byQuality', {
+              kind: 'dictionary',
+              typeof: 'object',
+              key: ref('Quality'),
+              value: Double,
+            }),
+          ],
+        }),
+      ],
+    });
+    expect(result.source).toContain(`  byName(): Record<string, number> {
+    return {};
+  }`);
+    expect(result.source).toContain(`  byQuality(): Record<Quality, number> {
+    return {} as never;
+  }`);
+  });
+
+  it('overrides nativeRefType in a subclass that changes it', () => {
+    const superclass = { name: 'BaseImage', jsName: 'BaseImage' };
+    const result = render({
+      sharedObjects: [
+        jsClass('BaseImage', { sharedRef: { native: ref('UIImage'), nativeRefType: 'image' } }),
+        jsClass('PlainImage', {
+          superclass,
+          sharedRef: { native: ref('UIImage'), nativeRefType: 'image' },
+        }),
+        jsClass('AnimatedImage', {
+          superclass,
+          sharedRef: { native: ref('UIImage'), nativeRefType: 'animated-image' },
+        }),
+      ],
+    });
+    expect(result.source).toContain('export class PlainImage extends BaseImage {}');
+    expect(result.source).toContain(`export class AnimatedImage extends BaseImage {
+  override nativeRefType = 'animated-image';
+}`);
+  });
+
   it('leaves out the private members, whose JS names start with two underscores', () => {
     const result = render({
       sharedObjects: [

@@ -133,12 +133,44 @@ export class MyModule extends globalThis.expo.NativeModule {
     );
   });
 
-  it('reports whether the types file exists', async () => {
-    expect((await generate(sampleScan)).typesFileExists).toBe(false);
+  it('reports a missing types file only when the mocks import types from it', async () => {
+    const [sampleModule] = sampleScan.exports.modules;
+    const scanWithoutTypes = {
+      ...sampleScan,
+      exports: {
+        ...emptyExports,
+        modules: [
+          {
+            ...sampleModule,
+            functions: [
+              {
+                name: 'isEnabled',
+                jsName: 'isEnabled',
+                parameters: [],
+                returns: { kind: 'primitive', name: 'Bool', typeof: 'boolean' },
+                async: false,
+                throws: false,
+                static: false,
+              },
+            ],
+          },
+        ],
+      },
+    };
+    expect((await generate(sampleScan)).missingTypesFile).toBe(true);
+    expect((await generate(scanWithoutTypes)).missingTypesFile).toBe(false);
+    expect((await generate(emptyScan, { check: true })).missingTypesFile).toBe(false);
 
     fs.mkdirSync(path.dirname(typesPath), { recursive: true });
     fs.writeFileSync(typesPath, 'export {};\n');
-    expect((await generate(sampleScan)).typesFileExists).toBe(true);
+    expect((await generate(sampleScan)).missingTypesFile).toBe(false);
+  });
+
+  it('exports the mocks from a folder whose name starts with a dot', async () => {
+    outputPath = path.join(packageDir, 'mocks', '.generated', 'native.ts');
+    await generate(sampleScan);
+
+    expect(fs.readFileSync(entryPath, 'utf8')).toContain("export * from './.generated/native';");
   });
 
   it('never changes the file that jest-expo loads after it creates it', async () => {

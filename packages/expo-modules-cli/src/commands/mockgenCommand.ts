@@ -134,8 +134,8 @@ export async function mockgenCommand(argv: string[]) {
       break;
   }
 
-  const warnings = [...result.warnings];
-  if (!result.typesFileExists && outcome.kind !== 'empty' && outcome.kind !== 'removed') {
+  const { warnings } = result;
+  if (result.missingTypesFile) {
     console.warn(
       `\n${styleWarning('Warning:', process.stderr)} the mocks import their types from ` +
         `${styleFileName(displayPath(typesPath), process.stderr)}, which doesn't exist. ` +

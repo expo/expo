@@ -46,8 +46,8 @@ export type GenerateMocksResult = {
   stats: ScanStats;
   /** Mocks written, per kind. */
   counts: MockCounts;
-  /** Whether the file of the generated types exists. The mocks import their types from it. */
-  typesFileExists: boolean;
+  /** Whether the mocks import their types from the file of the generated types, which doesn't exist. */
+  missingTypesFile: boolean;
 };
 
 /** The file that jest-expo loads, relative to the package directory, without its extension. */
@@ -85,7 +85,7 @@ export async function generateMocks({
     warnings: rendered.warnings,
     stats,
     counts: rendered.counts,
-    typesFileExists: fs.existsSync(typesPath),
+    missingTypesFile: rendered.importsTypes && !fs.existsSync(typesPath),
   };
 }
 
@@ -125,5 +125,5 @@ function moduleSpecifier(fromDir: string, file: string): string {
     .replace(/\.(d\.)?[cm]?[jt]sx?$/, '')
     .split(path.sep)
     .join('/');
-  return relative.startsWith('.') ? relative : `./${relative}`;
+  return relative.startsWith('../') ? relative : `./${relative}`;
 }

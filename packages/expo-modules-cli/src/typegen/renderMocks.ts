@@ -45,6 +45,8 @@ export type RenderedMocks = {
   warnings: RenderWarning[];
   /** How many mocks of each kind the source holds. */
   counts: MockCounts;
+  /** Whether the source imports types from the types file. */
+  importsTypes: boolean;
 };
 
 export type MockCounts = {
@@ -176,29 +178,35 @@ export function renderMocks(
   const makeContext: ContextFactory = (): RenderContext => ({ resolveRef, warn: () => {} });
   const ctx = makeContext('', '');
 
-  /** The qualified names of the classes that the default value of the type creates. */
-  const createdClasses = (node: TypeNode, records = new Set<string>()): string[] => {
+  /**
+   * The qualified names of the classes that the default value of the type creates. `visited` has the
+   * records and unions whose values are being created, which the value doesn't create again.
+   */
+  const createdClasses = (node: TypeNode, visited = new Set<string>()): string[] => {
     switch (node.kind) {
       case 'ref': {
         if (mockClasses.has(node.name)) {
           return [node.name];
         }
         const record = recordsByName.get(node.name);
-        if (record && !records.has(record.name)) {
-          const nested = new Set(records).add(record.name);
+        if (record && !visited.has(record.name)) {
+          const nested = new Set(visited).add(record.name);
           return record.properties
             .filter((property) => property.required)
             .flatMap((property) => createdClasses(property.type, nested));
         }
         const union = unionsByName.get(node.name);
-        return union?.members[0] ? createdClasses(union.members[0].type, records) : [];
+        if (union?.members[0] && !visited.has(union.name)) {
+          return createdClasses(union.members[0].type, new Set(visited).add(union.name));
+        }
+        return [];
       }
       case 'promise':
-        return createdClasses(node.value, records);
+        return createdClasses(node.value, visited);
       case 'tuple':
-        return node.elements.flatMap((element) => createdClasses(element, records));
+        return node.elements.flatMap((element) => createdClasses(element, visited));
       case 'object':
-        return node.properties.flatMap((property) => createdClasses(property.type, records));
+        return node.properties.flatMap((property) => createdClasses(property.type, visited));
       default:
         return [];
     }
@@ -243,8 +251,11 @@ export function renderMocks(
     return created;
   };
 
-  /** A value of the type, as a JavaScript expression. */
-  const defaultValue = (node: TypeNode, records = new Set<string>()): string => {
+  /**
+   * A value of the type, as a JavaScript expression. `visited` has the records and unions whose values
+   * are being created: the value of one of them inside its own value is `undefined`.
+   */
+  const defaultValue = (node: TypeNode, visited = new Set<string>()): string => {
     switch (node.kind) {
       case 'primitive':
         return PRIMITIVE_DEFAULTS[node.typeof] ?? 'undefined';
@@ -253,21 +264,22 @@ export function renderMocks(
       case 'array':
         return '[]';
       case 'dictionary':
-        return '{}';
+        // `Record<K, V>` with the keys of an enum or a union requires every key.
+        return node.key.kind === 'primitive' ? '{}' : '{} as never';
       case 'promise':
-        return `Promise.resolve(${defaultValue(node.value, records)})`;
+        return `Promise.resolve(${defaultValue(node.value, visited)})`;
       case 'tuple':
-        return `[${node.elements.map((element) => defaultValue(element, records)).join(', ')}]`;
+        return `[${node.elements.map((element) => defaultValue(element, visited)).join(', ')}]`;
       case 'object':
         return objectLiteral(
           node.properties.map(
-            (property) => `${memberName(property.name)}: ${defaultValue(property.type, records)}`
+            (property) => `${memberName(property.name)}: ${defaultValue(property.type, visited)}`
           )
         );
       case 'function':
-        return closureValue(node);
+        return closureValue(node, visited);
       case 'ref':
-        return refValue(node.name, records);
+        return refValue(node.name, visited);
       case 'sharedRef':
       case 'unknown':
         return 'undefined';
@@ -275,18 +287,21 @@ export function renderMocks(
   };
 
   /** A closure that returns the default value of the result of the function type. */
-  const closureValue = (node: Extract<TypeNode, { kind: 'function' }>): string => {
+  const closureValue = (
+    node: Extract<TypeNode, { kind: 'function' }>,
+    visited: Set<string>
+  ): string => {
     if (!node.returns) {
       return node.async ? 'async () => {}' : '() => {}';
     }
     if (node.async) {
       const value = node.returns.kind === 'promise' ? node.returns.value : node.returns;
-      return `async () => ${arrowBody(defaultValue(value))}`;
+      return `async () => ${arrowBody(defaultValue(value, visited))}`;
     }
-    return `() => ${arrowBody(defaultValue(node.returns))}`;
+    return `() => ${arrowBody(defaultValue(node.returns, visited))}`;
   };
 
-  const refValue = (name: string, records: Set<string>): string => {
+  const refValue = (name: string, visited: Set<string>): string => {
     const mockClass = mockClasses.get(name);
     if (mockClass) {
       return `new ${mockClass.jsClass.jsName}()`;
@@ -297,11 +312,14 @@ export function renderMocks(
     }
     const record = recordsByName.get(name);
     if (record) {
-      return recordValue(record, records);
+      return recordValue(record, visited);
     }
     const union = unionsByName.get(name);
     if (union) {
-      return union.members[0] ? defaultValue(union.members[0].type, records) : NO_VALUE;
+      if (!union.members[0] || visited.has(union.name)) {
+        return NO_VALUE;
+      }
+      return defaultValue(union.members[0].type, new Set(visited).add(union.name));
     }
     // Only native code creates the instance of a module.
     if (modulesByName.has(name)) {
@@ -336,11 +354,11 @@ export function renderMocks(
   };
 
   /** An object with the default values of the properties that JavaScript must pass. */
-  const recordValue = (record: ExportedRecord, records: Set<string>): string => {
-    if (records.has(record.name)) {
+  const recordValue = (record: ExportedRecord, visited: Set<string>): string => {
+    if (visited.has(record.name)) {
       return NO_VALUE;
     }
-    const nested = new Set(records).add(record.name);
+    const nested = new Set(visited).add(record.name);
     return objectLiteral(
       record.properties
         .filter((property) => property.required)
@@ -402,13 +420,18 @@ export function renderMocks(
    * The parts of one property with its default value, or `null` when it can't be declared. The value
    * of an instance property doesn't create an instance of `owningClass` again, which would never end.
    * The value of a static property is created when the file loads, so it creates instances of the
-   * classes that the file declares before `owningClass` only.
+   * classes that the file declares before `owningClass` only. Without `typed`, the field has no type,
+   * so the file doesn't import the type for it.
    */
   const renderField = (
     property: ExportedProperty,
     owner: Owner,
     names: MemberNames,
-    { includeStatic, owningClass }: { includeStatic: boolean; owningClass?: string }
+    {
+      includeStatic,
+      owningClass,
+      typed = true,
+    }: { includeStatic: boolean; owningClass?: string; typed?: boolean }
   ): Field | null => {
     if (isPrivateMember(property)) {
       return null;
@@ -421,7 +444,7 @@ export function renderMocks(
     if (!names.claimProperty(memberKey(name.key, isStatic))) {
       return null;
     }
-    const type = property.type ? renderType(property.type, ctx) : 'unknown';
+    const type = typed && property.type ? renderType(property.type, ctx) : 'unknown';
     if (!property.type) {
       return { declared: `${isStatic ? 'static ' : ''}${name.declared}`, type, value: 'undefined' };
     }
@@ -468,8 +491,10 @@ export function renderMocks(
     const names = new MemberNames();
     const declaredFunctions = new Set<string>();
     const members: string[] = [];
-    if (!superclass && jsClass.sharedRef?.nativeRefType) {
-      members.push(`override nativeRefType = ${stringLiteral(jsClass.sharedRef.nativeRefType)};`);
+    // A subclass inherits the `nativeRefType` of the mock of its superclass, unless it changes it.
+    const nativeRefType = jsClass.sharedRef?.nativeRefType;
+    if (nativeRefType && nativeRefType !== superclass?.jsClass.sharedRef?.nativeRefType) {
+      members.push(`override nativeRefType = ${stringLiteral(nativeRefType)};`);
     }
     if (jsClass.initializer) {
       // The parameters are optional, so the mock of a subclass, and a class in `mocks/native.ts` that
@@ -550,7 +575,7 @@ export function renderMocks(
     const declaredFunctions = new Set<string>();
     const members: string[] = [];
     for (const property of view.properties) {
-      const field = renderField(property, owner, names, { includeStatic: false });
+      const field = renderField(property, owner, names, { includeStatic: false, typed: false });
       if (field) {
         // An object literal has no type annotations.
         members.push(`${field.declared}: ${field.value},`);
@@ -579,7 +604,7 @@ export function renderMocks(
     views: views.length,
   };
   if (declarations.length === 0) {
-    return { source: null, warnings, counts };
+    return { source: null, warnings, counts, importsTypes: false };
   }
   // Packages first, then the relative types file.
   const importBlock = [...imports.keys()]
@@ -591,6 +616,7 @@ export function renderMocks(
     source: [...sections, ...declarations.map((declaration) => `${declaration}\n`)].join('\n'),
     warnings,
     counts,
+    importsTypes: imports.has(typesModule),
   };
 }
 
