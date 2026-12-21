@@ -5,9 +5,9 @@ import { coldOpenLink } from './utils';
 
 type Screen = Parameters<Parameters<typeof test>[2]>[0]['screen'];
 
-// The UIKit card is labeled "Preview" and holds the preview copy of the destination.
 function previewCard(screen: Screen) {
-  return screen.getByLabel('Preview').filter({ has: screen.getByLabel('Details preview') });
+  // Mobile reports the UIKit card as `other`, which the shared role type omits.
+  return screen.getByRole('other' as Parameters<Screen['getByRole']>[0], 'Preview');
 }
 
 async function openPreview(screen: Screen) {
