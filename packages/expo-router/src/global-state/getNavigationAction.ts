@@ -106,6 +106,9 @@ function takeZoomSourceId(state: ResultState): { state: ResultState; zoomSourceI
   if (route.state) {
     // `getStateFromPath` builds every nested state as a `ResultState`.
     const nested = takeZoomSourceId(route.state as ResultState);
+    if (nested.zoomSourceId === undefined) {
+      return { state };
+    }
     return {
       state: { ...state, routes: state.routes.with(index, { ...route, state: nested.state }) },
       zoomSourceId: nested.zoomSourceId,
