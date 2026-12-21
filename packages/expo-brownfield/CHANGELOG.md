@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55615](https://github.com/expo/expo/pull/55615), [#55690](https://github.com/expo/expo/pull/55690))
+  - expo-build-properties@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix the `The signature of "React.xcframework" cannot be verified` build error in the host app with React Native 0.89.1. `build:ios` now keeps the relative symlinks of the React Native XCFrameworks when it copies them. ([#55587](https://github.com/expo/expo/pull/55587) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Make `build:ios` fail when the brownfield framework contains nested frameworks, which the App Store rejects, and print the XCFrameworks that the host app must embed. ([#54997](https://github.com/expo/expo/pull/54997) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Support Swift Package Manager projects in `build:ios`. ([#54996](https://github.com/expo/expo/pull/54996) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Errors that suggest CocoaPods now say to set `"ios": { "useCocoaPods": true }`, because `experiments.swiftPackageManager` is removed. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Support Swift Package Manager in `npx expo prebuild`. Prebuild marks the framework target with `EXPO_SPM_INHERIT_APP_WIRING` and does not edit `ios/Podfile`. `expo-brownfield build:ios` still needs CocoaPods. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389))
+  - expo-build-properties@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

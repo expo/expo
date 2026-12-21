@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import * as Log from '../../log';
 import { env } from '../../utils/env';
 import { learnMore } from '../../utils/link';
+import { startProgramStatus } from '../../utils/programStatus';
 import type { ExpoChoice } from '../../utils/prompts';
 import { selectAsync } from '../../utils/prompts';
 import { printQRCode } from '../../utils/qr';
@@ -67,6 +68,7 @@ const MAX_DEBUG_TARGETS = 9;
 
 export class DevServerManagerActions {
   private debugTargets: MetroInspectorProxyApp[] | null = null;
+  private debugTargetsStatus: ReturnType<typeof startProgramStatus> | null = null;
 
   constructor(
     private devServerManager: DevServerManager,
@@ -181,6 +183,11 @@ export class DevServerManagerActions {
       this.devServerManager
         .getDefaultDevServer()
         .setTerminalMenu(formatInspectorAppMenu(this.debugTargets));
+      this.debugTargetsStatus ??= startProgramStatus({
+        state: 'blocked',
+        kind: 'question',
+        msg: 'Select a debug target',
+      });
     } catch (error: any) {
       // Handle aborting prompt
       if (error.code === 'ABORTED') return;
@@ -208,6 +215,8 @@ export class DevServerManagerActions {
       return false;
     }
     this.debugTargets = null;
+    this.debugTargetsStatus?.clear();
+    this.debugTargetsStatus = null;
     this.devServerManager.getDefaultDevServer().setTerminalMenu(null);
     return true;
   }

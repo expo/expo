@@ -1,5 +1,11 @@
 # expo-insights
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Read one constant of the app context without computing all of the constants. The embedded app config is now read and parsed only once. `expo-insights`, `expo-observe` and `expo-task-manager` no longer compute the list of system fonts and the other constants that they don't use. ([#55708](https://github.com/expo/expo/pull/55708) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.0
 
 ### Major Changes

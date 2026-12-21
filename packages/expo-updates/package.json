@@ -1,6 +1,6 @@
 {
   "name": "expo-updates",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "Fetches and manages remotely-hosted assets and updates to your app's JS bundle.",
   "keywords": [
     "expo",
@@ -65,12 +65,13 @@
     "@expo/env": "workspace:^",
     "@expo/plist": "workspace:^",
     "@expo/spawn-async": "^1.8.0",
-    "@react-native/asset-utils": "0.89.0",
+    "@react-native/asset-utils": "0.89.1",
     "arg": "^4.1.0",
     "chalk": "^4.1.2",
     "debug": "^4.3.4",
     "expo-eas-client": "workspace:~",
     "expo-manifests": "workspace:~",
+    "expo-observe-interface": "workspace:~",
     "expo-structured-headers": "workspace:~",
     "expo-updates-interface": "workspace:~",
     "ignore": "^5.3.1",

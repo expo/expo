@@ -2,15 +2,25 @@
 title: Error reporting
 sidebar_title: Errors
 description: Record JavaScript errors and native crashes from your app and investigate stack traces in the Expo Observe dashboard.
+hasVideoLink: true
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 > **important** Error reporting in Expo Observe requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later.
 
 The `expo-observe` library records JavaScript errors and native crashes from your app alongside its performance metrics. Errors are persisted on-device, batched, and dispatched on the next flush. They appear in the **Errors** page of the Expo Observe dashboard.
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={209}
+  title="The agentic guide to Expo Observe"
+  description="Read a stack trace and follow the session timeline to see what happened before a crash."
+  className="mb-4"
+/>
 
 <ContentSpotlight
   alt="The Errors page of the Expo Observe dashboard, showing the crash-free sessions chart and the list of distinct errors."

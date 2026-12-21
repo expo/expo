@@ -52,11 +52,15 @@ extension DecodedViewProps where Props: AnyViewProps {
   ) {
     let revision = nextViewPropsRevision()
     guard let previous else {
-      // `allProps` has one bit for each prop. `PropName.allCases` would make an array on each call.
+      // One revision for each bit up to the highest bit of `allProps`, because the revisions are indexed by bit.
+      // `allProps` can skip bits: `@ViewProps(extending:)` leaves out the bits of the base props that own props hide.
       self.init(
         props: props,
         events: events,
-        propRevisions: Array(repeating: revision, count: Props.allProps.rawValue.nonzeroBitCount)
+        propRevisions: Array(
+          repeating: revision,
+          count: UInt64.bitWidth - Props.allProps.rawValue.leadingZeroBitCount
+        )
       )
       return
     }
@@ -89,7 +93,9 @@ extension DecodedViewProps where Props: AnyViewProps {
     for index in propRevisions.indices where propRevisions[index] != older.propRevisions[index] {
       changedProps.insert(Props.PropSet(rawValue: 1 << index))
     }
-    return changedProps
+    // The slot of a hidden base prop keeps the revision of the first decode, so it differs when `older` comes from
+    // another first decode. That bit isn't a prop.
+    return changedProps.intersection(Props.allProps)
   }
 }
 

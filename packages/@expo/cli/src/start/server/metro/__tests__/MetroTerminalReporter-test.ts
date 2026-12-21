@@ -841,6 +841,99 @@ describe('bundling events', () => {
   });
 });
 
+describe('bundling program status', () => {
+  const bundleDetails = asBundleDetails({
+    entryFile: 'index.js',
+    platform: 'ios',
+    bundleType: 'bundle',
+  });
+  const msg = (text: string) => `:msg=${Buffer.from(text).toString('base64')}`;
+
+  beforeEach(() => mockIsInteractive.mockReturnValue(true));
+  afterEach(() => {
+    mockIsInteractive.mockReturnValue(false);
+    jest.restoreAllMocks();
+  });
+
+  function createReporter(isExporting?: boolean) {
+    const terminal = { log: jest.fn(), status: jest.fn(), flush: jest.fn() };
+    const reporter = new MetroTerminalReporter('/', terminal as any, isExporting);
+    reporter._getElapsedTime = jest.fn(() => BigInt(100_000_000));
+    return reporter;
+  }
+
+  function getProgramStatusWrites(write: jest.SpyInstance) {
+    return write.mock.calls
+      .map(([data]) => String(data))
+      .filter((data) => data.startsWith('\x1b]7501;'))
+      .map((data) => data.replace(/:id=\d+/, ':id=<id>'));
+  }
+
+  it('reports working with progress for each bundle until it is done', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter();
+
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID: '1',
+      transformedFileCount: 5,
+      totalFileCount: 10,
+    } as any);
+    reporter.update({ type: 'bundle_build_done', buildID: '1', bundleDetails } as any);
+
+    expect(getProgramStatusWrites(write)).toEqual([
+      `\x1b]7501;state=working:app=expo:progress=0${msg('iOS Bundling index.js')}:id=<id>\x1b\\`,
+      `\x1b]7501;state=working:app=expo:progress=25${msg('iOS Bundling index.js')}:id=<id>\x1b\\`,
+      `\x1b]7501;state=clear:id=<id>\x1b\\`,
+    ]);
+  });
+
+  it('reports idle with a message while a bundle fails, until that bundle succeeds again', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter();
+    const androidDetails = { ...bundleDetails, platform: 'android' };
+
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '1' } as any);
+    reporter.update({
+      type: 'bundle_build_started',
+      buildID: '2',
+      bundleDetails: androidDetails,
+    } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '2' } as any);
+    reporter.update({
+      type: 'bundle_build_started',
+      buildID: '3',
+      bundleDetails: androidDetails,
+    } as any);
+    reporter.update({
+      type: 'bundle_build_done',
+      buildID: '3',
+      bundleDetails: androidDetails,
+    } as any);
+    reporter.update({ type: 'bundle_build_started', buildID: '4', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_done', buildID: '4', bundleDetails } as any);
+
+    expect(getProgramStatusWrites(write).filter((data) => data.includes('state=idle'))).toEqual([
+      `\x1b]7501;state=idle:app=expo${msg('iOS Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo${msg('Android Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo${msg('iOS Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo\x1b\\`,
+    ]);
+  });
+
+  it('does not report bundles while exporting', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter(true);
+
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '1' } as any);
+
+    expect(getProgramStatusWrites(write)).toEqual([]);
+  });
+});
+
 describe('extractCodeFrame', () => {
   it('extracts code frame from a message', () => {
     const inputMessage = `
@@ -1012,7 +1105,7 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
     ]);
   });
 
-  describe('in an 80-column terminal', () => {
+  describe('with 80 columns', () => {
     const { isTTY, columns } = process.stdout;
 
     beforeEach(() => {
@@ -1049,15 +1142,16 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
 
       expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toContain(url);
     });
-  });
 
-  it('does not wrap a message when output is not a terminal', () => {
-    const message = Array(40).fill('word').join(' ');
-    reporter.logDeviceConsole({ level: 'log', data: [message] });
+    it('does not wrap a message when output is not a terminal', () => {
+      Object.assign(process.stdout, { isTTY: false });
+      const message = Array(40).fill('word').join(' ');
+      reporter.logDeviceConsole({ level: 'log', data: [message] });
 
-    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
-      ` LOG  ${message}`
-    );
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+        ` LOG  ${message}`
+      );
+    });
   });
 
   it('labels a server log when server code is the only source', () => {

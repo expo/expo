@@ -9,6 +9,8 @@ import { parseJSXShape, type ShapeJSXElement, type ShapeRecordProps } from '../S
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
 
+export type { PaddingValuesRecord };
+
 /**
  * Whether the drawer is open. Mirrors Compose's `DrawerValue`.
  */

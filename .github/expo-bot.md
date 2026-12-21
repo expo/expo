@@ -33,6 +33,12 @@ Incidental mentions in the middle of a comment do nothing. The command has to st
 - **Work mode** (`@expo-bot <task>`) only updates PRs expo-bot itself opened. It will not push to a contributor branch.
 - Reserved verbs (`help`, `verify`, `check`, `review`, `dismiss`, `undismiss`) are never treated as a work-mode task.
 
+## Review requests
+
+Request a review from expo-bot (**Reviewers** → `expo-bot`) to start the same review as `@expo-bot review autonomous`. Re-request it to review new commits. This needs write access, and the PR must target `main`. It also works on a draft PR.
+
+A request from CODEOWNERS, a request from someone without write access, or a request on a PR into another branch adds the `ai-review` label instead (see [Continuous review](#continuous-review)).
+
 ## Continuous review
 
 Label a same-repo PR `ai-review` to run the reviewer on every push. That label cannot start a review on a fork PR (GitHub withholds secrets). Comment `@expo-bot review` instead.

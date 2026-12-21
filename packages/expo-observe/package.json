@@ -1,6 +1,6 @@
 {
   "name": "expo-observe",
-  "version": "59.0.1",
+  "version": "59.0.4",
   "description": "Expo module that dispatches collected app metrics to EAS Observe",
   "keywords": [
     "EAS",
@@ -69,6 +69,7 @@
   },
   "dependencies": {
     "expo-eas-client": "workspace:~",
+    "expo-observe-interface": "workspace:~",
     "expo-updates-interface": "workspace:~"
   },
   "devDependencies": {

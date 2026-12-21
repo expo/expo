@@ -82,9 +82,13 @@ in `headers/xcframeworks`. The plugin wraps them in a generated
 adds the app target build phase "Build ExpoModulesJSI". Before the app's sources
 compile, the phase finds the installed `expo-modules-jsi` and runs its
 `apple/scripts/build-swiftpm-app-phase.sh`, which builds the framework into the
-build folder, then copies it to where the app links and embeds it. When the
-headers carry an `expo-package.json` version stamp, sync fails if that version differs
-from the installed `expo-modules-jsi` or from the copy the phase builds.
+build folder, then copies it to where the app links and embeds it. Prebuild
+copies the phase to framework targets, such as the expo-brownfield framework.
+There, the phase only copies the framework to where the target links it: the App
+Store rejects a framework inside another framework, so the host app embeds
+ExpoModulesJSI. When the headers carry an `expo-package.json` version stamp, sync
+fails if that version differs from the installed `expo-modules-jsi` or from the
+copy the phase builds.
 
 ## Modules built from their checked-in Package.swift
 
@@ -141,9 +145,8 @@ names each such module and its entry.
 
 A module's `spm.config.json` can patch the `Package.swift` of a third-party
 package with `manifestPatches` on an `spmPackages` entry. Each patch is a
-literal find and replace of the first occurrence. Example: expo-image adds
-`arm/cpu.c` back to `libdav1d-Xcode`, because the upstream manifest leaves out
-all of `dav1d/src/arm`.
+literal find and replace of the first occurrence. No module uses
+`manifestPatches` at present.
 
 The plugin applies these patches at sync time, because Xcode resolves packages
 before any build phase runs. For each entry with patches and an `exact`
@@ -186,8 +189,7 @@ these three rules, in this order:
      `packages/expo-camera/spm.config.json`.
    - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
      leave out a whole Swift package, or to swap it for a build with other
-     patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
-     expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
+     patches. No module uses this carrier at present.
    - **A debug-only prebuilt pair.** Use it for code that must not ship in
      Release. The Debug flavor is the real framework. The Release flavor is an
      empty framework with the same headers and Swift module files. Example: the
@@ -278,11 +280,6 @@ Every `autolinkWhen` switch and every rule 3 switch has a key in
 pair has no key, because the build configuration picks its flavor. Some
 switches also have an environment variable:
 
-- For libdav1d, the `expo-image.disable-libdav1d` key wins, as in
-  `ExpoImage.podspec`. `EXPO_IMAGE_DISABLE_LIBDAV1D` applies only when the key
-  is missing. `1` or `true` disables libdav1d, and an empty variable counts as
-  not set. `applyEnvironmentDefaults` in `app-target.js` applies the variable
-  once, after `readPodfileProperties` reads the file.
 - For precompiled modules, `precompiledModulesOffBy` in `plugin.js` follows the
   template Podfile. An `EXPO_USE_PRECOMPILED_MODULES` key of `"false"` wins,
   because EAS Build exports that variable. Otherwise, a variable that is set
@@ -293,6 +290,8 @@ code is not consistent:
 
 - For `EX_DEV_CLIENT_NETWORK_INSPECTOR`, the template Podfile lets the variable
   win.
+- `ExpoImage.podspec` lets the `expo-image.enable-libdav1d` key win over
+  `EXPO_IMAGE_ENABLE_LIBDAV1D`.
 - `EXUpdates.podspec` lets a variable only turn a switch on. When the variable
   is `1`, the key does not count.
 
@@ -343,6 +342,9 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   checked-in `packages/expo-location/Package.swift` sets no define. So with
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
+- The plugin reads neither the `expo-image.enable-libdav1d` key nor the
+  `EXPO_IMAGE_ENABLE_LIBDAV1D` environment variable. CocoaPods reads both to
+  link `libdav1d`, which a SwiftPM build of expo-image does not include.
 - The log-box switches (`EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX`, and
   `EXPO_DEBUG_LOG_BOX`) have no `Podfile.properties.json` key. They are podspec
   compiler flags with no SwiftPM carrier, so a SwiftPM build leaves the log box

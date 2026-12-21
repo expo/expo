@@ -62,17 +62,17 @@ public:
    host must not hold a lock that its dispatch function takes while it releases a task.
    */
   using DispatchTask =
-      void (*)(void *nativeScheduler, int priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction);
+      void (*)(void *_Nullable nativeScheduler, int priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction);
 
 private:
-  void *const nativeScheduler{nullptr};
-  const DispatchTask dispatchTask{nullptr};
+  void *_Nullable const nativeScheduler{nullptr};
+  const DispatchTask _Nullable dispatchTask{nullptr};
 
   std::atomic<int> refCount{1};
 
   std::atomic<bool> runtimeAlive{true};
 
-  RuntimeScheduler(void *scheduler, DispatchTask fn) noexcept
+  RuntimeScheduler(void *_Nullable scheduler, DispatchTask _Nonnull fn) noexcept
       : nativeScheduler(scheduler), dispatchTask(fn) {}
 
   RuntimeScheduler() noexcept {}
@@ -88,7 +88,7 @@ public:
    `scheduleTask` dispatches through `fn`, which the host implements against
    the real react::RuntimeScheduler.
    */
-  static RuntimeScheduler *create(void *scheduler, DispatchTask fn) noexcept SWIFT_RETURNS_RETAINED {
+  static RuntimeScheduler *_Nonnull create(void *_Nullable scheduler, DispatchTask _Nonnull fn) noexcept SWIFT_RETURNS_RETAINED {
     return new RuntimeScheduler(scheduler, fn);
   }
 
@@ -97,7 +97,7 @@ public:
    caller's thread — intended for standalone runtimes (e.g. tests) that have
    no React scheduler.
    */
-  static RuntimeScheduler *create() noexcept SWIFT_RETURNS_RETAINED {
+  static RuntimeScheduler *_Nonnull create() noexcept SWIFT_RETURNS_RETAINED {
     return new RuntimeScheduler();
   }
 
@@ -150,12 +150,12 @@ public:
 } // namespace expo
 
 /** Retains the RuntimeScheduler, called by Swift's ARC. */
-inline void retainRuntimeScheduler(expo::RuntimeScheduler *scheduler) {
+inline void retainRuntimeScheduler(expo::RuntimeScheduler *_Nonnull scheduler) {
   scheduler->retain();
 }
 
 /** Releases the RuntimeScheduler, called by Swift's ARC. Deallocates when the ref count reaches zero. */
-inline void releaseRuntimeScheduler(expo::RuntimeScheduler *scheduler) {
+inline void releaseRuntimeScheduler(expo::RuntimeScheduler *_Nonnull scheduler) {
   scheduler->release();
 }
 

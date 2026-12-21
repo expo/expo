@@ -46,6 +46,7 @@ Pod::Spec.new do |s|
   s.dependency 'React-Core'
   s.dependency 'ExpoStructuredHeaders'
   s.dependency 'EXUpdatesInterface'
+  s.dependency 'ExpoObserveInterface'
   s.dependency 'EXManifests'
   s.dependency 'EASClient'
   s.dependency 'ReachabilitySwift'

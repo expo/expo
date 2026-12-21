@@ -1,5 +1,5 @@
-/** @type {import('jest').Config} */
-module.exports = {
+/** @satisfies {import('jest').Config} */
+const preset = {
   testEnvironment: 'node',
   ...require('jest-expo/config/maxWorkers'),
   passWithNoTests: true,
@@ -10,3 +10,5 @@ module.exports = {
     require.resolve('jest-watch-typeahead/testname'),
   ],
 };
+
+module.exports = preset;

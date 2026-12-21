@@ -6,7 +6,7 @@ import ExpoModulesCore
 @SharedObject
 public final class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayable, SessionCommandTarget {
   @JS
-  let id = UUID().uuidString
+  let id: String = UUID().uuidString
   private let interval: Double
   private(set) var currentRate: Float = 1.0
   var isActiveForLockScreen = false

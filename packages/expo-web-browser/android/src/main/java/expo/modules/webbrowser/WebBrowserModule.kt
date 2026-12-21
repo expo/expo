@@ -99,14 +99,18 @@ class WebBrowserModule : Module() {
           }
         }
 
-        if (!customTabsResolver.canResolveIntent(tabsIntent)) {
-          throw NoMatchingActivityException()
-        }
-
         if (options.browserPackage.isNullOrEmpty() && tabsIntent.intent.`package` == null) {
           customTabsResolver.getPreferredCustomTabsResolvingActivity(null)?.let {
             tabsIntent.intent.setPackage(it)
+            // Keep the implicit intent for URLs the browser can't open, such as the app's own scheme.
+            if (!customTabsResolver.canResolveIntent(tabsIntent)) {
+              tabsIntent.intent.setPackage(null)
+            }
           }
+        }
+
+        if (!customTabsResolver.canResolveIntent(tabsIntent)) {
+          throw NoMatchingActivityException()
         }
 
         customTabsResolver.startCustomTabs(tabsIntent, options)

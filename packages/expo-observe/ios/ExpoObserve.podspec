@@ -26,8 +26,9 @@ Pod::Spec.new do |s|
   s.dependency 'React-Core'
   s.dependency 'EXUpdatesInterface'
   s.dependency 'EASClient'
+  s.dependency 'ExpoObserveInterface'
 
-  s.libraries = 'sqlite3'
+  s.libraries = 'sqlite3', 'z'
 
   s.resource_bundles = {'ExpoObserve_privacy' => ['ExpoObserve/PrivacyInfo.xcprivacy']}
 

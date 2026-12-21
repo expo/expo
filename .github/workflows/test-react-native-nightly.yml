@@ -24,7 +24,11 @@ concurrency:
 
 jobs:
   ios-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     strategy:
       # A failing Swift Package Manager leg must not cancel the CocoaPods legs, and the reverse.
       fail-fast: false
@@ -102,7 +106,11 @@ jobs:
           author_name: React Native Nightly (iOS, ${{ matrix.dependency-manager }})
 
   android-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     strategy:
       fail-fast: true
       matrix:

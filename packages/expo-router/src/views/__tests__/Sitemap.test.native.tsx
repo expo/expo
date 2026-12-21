@@ -210,6 +210,26 @@ it('shows an unknown SDK and omits unavailable optional diagnostics', async () =
   expect(screen.queryByText('Hermes version')).toBeNull();
 });
 
+it('shows system diagnostics when window.location is undefined', async () => {
+  jest.spyOn(Constants, 'expoConfig', 'get').mockReturnValue({
+    name: 'Test',
+    slug: 'test',
+    sdkVersion: '54.0.0',
+  });
+  const location = window.location;
+  Object.defineProperty(window, 'location', { value: undefined });
+
+  try {
+    await renderRouter({ index: () => <Text>Home</Text> }, { initialUrl: '/_sitemap' });
+
+    expect(screen.getByText('System Information')).toBeVisible();
+    expect(within(screen.getByText('Expo SDK').parent!).getByText('54.0.0')).toBeVisible();
+    expect(screen.queryByText('Location origin')).toBeNull();
+  } finally {
+    Object.defineProperty(window, 'location', { value: location });
+  }
+});
+
 it('opens the root index from its file row', async () => {
   await renderRouter(
     {

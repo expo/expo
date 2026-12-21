@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { canResolveDevClient } from '../../../start/detectDevClient';
 import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
@@ -11,6 +12,7 @@ import { event } from '../../events';
 import { expoCompileIos } from '../index';
 
 jest.mock('../../../log');
+jest.mock('../../../start/detectDevClient');
 jest.mock('../../../utils/dir');
 jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => false),
@@ -35,11 +37,23 @@ jest.mock('../compileIosAsync.js', () => jest.requireActual('../compileIosAsync'
 });
 
 const appPath = '/DerivedData/Build/Products/Debug-iphonesimulator/ReactNativeProject.app';
+const buildSettings = JSON.stringify([
+  {
+    target: 'ReactNativeProject',
+    buildSettings: {
+      TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
+      WRAPPER_NAME: 'ReactNativeProject.app',
+    },
+  },
+]);
 
 const mockPlatform = (value: typeof process.platform) =>
   Object.defineProperty(process, 'platform', { value });
 
 const platform = process.platform;
+
+const isBuild = (args?: readonly string[]) =>
+  !!args?.includes('-resultBundlePath') && !args.includes('-showBuildSettings');
 
 beforeEach(() => {
   mockPlatform('darwin');
@@ -48,17 +62,7 @@ beforeEach(() => {
   jest.mocked(spawnAsync).mockImplementation(
     (_command, args) =>
       Promise.resolve({
-        stdout: args?.includes('-showBuildSettings')
-          ? JSON.stringify([
-              {
-                target: 'ReactNativeProject',
-                buildSettings: {
-                  TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
-                  WRAPPER_NAME: 'ReactNativeProject.app',
-                },
-              },
-            ])
-          : '',
+        stdout: args?.includes('-showBuildSettings') ? buildSettings : '',
       }) as any
   );
 });
@@ -126,6 +130,113 @@ it('builds the app for the simulator', async () => {
     mode: 'development',
     outputType: 'app',
     outputPath: appPath,
+  });
+});
+
+it('cleans before building with --no-build-cache', async () => {
+  await expoCompileIos(['--dev', '--no-build-cache']);
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    'xcodebuild',
+    expect.arrayContaining(['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
+    expect.anything()
+  );
+});
+
+it('passes --port to the build', async () => {
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).resolves.toBeUndefined();
+
+  expect(spawnAsync).toHaveBeenCalledWith(
+    'xcodebuild',
+    expect.arrayContaining(['RCT_METRO_PORT=8090']),
+    expect.anything()
+  );
+});
+
+it('refuses --port in an app with expo-dev-client', async () => {
+  jest.mocked(canResolveDevClient).mockReturnValue(true);
+
+  await expect(expoCompileIos(['--dev', '--port', '8090'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'The --port option has no effect in apps with expo-dev-client, since the dev launcher picks the dev server. Omit --port.',
+    })
+  );
+});
+
+describe('--device', () => {
+  const simulator = (name: string, udid: string) => ({
+    name,
+    udid,
+    isAvailable: true,
+    state: 'Shutdown',
+    deviceTypeIdentifier: 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro',
+  });
+  const devices = {
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [
+        simulator('iPhone 18 Pro', 'AAAA'),
+        simulator('iPad Air', 'BBBB'),
+      ],
+      'com.apple.CoreSimulator.SimRuntime.iOS-26-4': [simulator('iPad Air', 'CCCC')],
+    },
+  };
+
+  beforeEach(() => {
+    jest.mocked(spawnAsync).mockImplementation(
+      (command, args) =>
+        Promise.resolve({
+          stdout: args?.includes('simctl')
+            ? JSON.stringify(devices)
+            : args?.includes('-showBuildSettings')
+              ? JSON.stringify([
+                  {
+                    target: 'ReactNativeProject',
+                    buildSettings: {
+                      TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
+                      WRAPPER_NAME: 'ReactNativeProject.app',
+                    },
+                  },
+                ])
+              : '',
+        }) as any
+    );
+  });
+
+  it('builds for the simulator with that name', async () => {
+    await expect(expoCompileIos(['--device', 'iphone 18 pro'])).resolves.toBeUndefined();
+
+    expect(spawnAsync).toHaveBeenCalledWith(
+      'xcodebuild',
+      expect.arrayContaining(['-destination', 'id=AAAA']),
+      expect.anything()
+    );
+  });
+
+  it('refuses a name that several simulators share', async () => {
+    await expect(expoCompileIos(['--device', 'iPad Air'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message:
+          'Several simulators are named "iPad Air". Pass one of their UDIDs to --device:\n  iPad Air (27.2) BBBB\n  iPad Air (26.4) CCCC',
+      })
+    );
+    expect(spawnAsync).not.toHaveBeenCalledWith('xcodebuild', expect.anything(), expect.anything());
+  });
+
+  it('refuses a name no simulator has', async () => {
+    await expect(expoCompileIos(['--device', 'Pixel 9'])).rejects.toThrow(/EXIT_CALLED/);
+
+    expect(Log.exit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'No simulator UDID or name matching "Pixel 9". Pass one of these to --device:\n  iPhone 18 Pro (27.2) AAAA'
+        ),
+      })
+    );
   });
 });
 
@@ -214,14 +325,14 @@ it('only runs on macOS', async () => {
 });
 
 it('reports a failed build', async () => {
-  jest
-    .mocked(spawnAsync)
-    .mockImplementation(
-      (command, args) =>
-        (command === 'xcodebuild' && !args?.includes('-version')
-          ? Promise.reject(Object.assign(new Error(), { status: 65 }))
-          : Promise.resolve({ stdout: '' })) as any
-    );
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && isBuild(args)
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout: args?.includes('-showBuildSettings') ? buildSettings : '',
+          })) as any
+  );
 
   await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
 
@@ -258,10 +369,15 @@ it('reports the errors from the build', async () => {
   };
   jest.mocked(spawnAsync).mockImplementation(
     (command, args) =>
-      (command === 'xcodebuild' && !args?.includes('-version')
+      (command === 'xcodebuild' && isBuild(args)
         ? Promise.reject(Object.assign(new Error(), { status: 65 }))
         : Promise.resolve({
-            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+            stdout:
+              command === 'xcrun'
+                ? JSON.stringify(buildResults)
+                : args?.includes('-showBuildSettings')
+                  ? buildSettings
+                  : '',
           })) as any
   );
 
@@ -325,12 +441,14 @@ it('names the build script that failed first', async () => {
   };
   jest.mocked(spawnAsync).mockImplementation(
     (command, args) =>
-      (command === 'xcodebuild' && !args?.includes('-version')
+      (command === 'xcodebuild' && isBuild(args)
         ? Promise.reject(Object.assign(new Error(), { status: 65 }))
         : Promise.resolve({
             stdout:
               command !== 'xcrun'
-                ? ''
+                ? args?.includes('-showBuildSettings')
+                  ? buildSettings
+                  : ''
                 : JSON.stringify(args?.includes('log') ? buildLog : { errors: [{ message }] }),
           })) as any
   );
@@ -367,10 +485,15 @@ it('reports when another build is using the build database', async () => {
   };
   jest.mocked(spawnAsync).mockImplementation(
     (command, args) =>
-      (command === 'xcodebuild' && !args?.includes('-version')
+      (command === 'xcodebuild' && isBuild(args)
         ? Promise.reject(Object.assign(new Error(), { status: 65 }))
         : Promise.resolve({
-            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+            stdout:
+              command === 'xcrun'
+                ? JSON.stringify(buildResults)
+                : args?.includes('-showBuildSettings')
+                  ? buildSettings
+                  : '',
           })) as any
   );
 
@@ -382,6 +505,28 @@ it('reports when another build is using the build database', async () => {
         'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.',
     })
   );
+});
+
+it(`stops before building when Xcode can't find the scheme`, async () => {
+  const stderr =
+    'xcodebuild: error: The project named "ReactNativeProject" does not contain a scheme named "ReactNativeProject". The "-list" option can be used to find the names of the schemes in the project.';
+  jest
+    .mocked(spawnAsync)
+    .mockImplementation(
+      (command, args) =>
+        (command === 'xcodebuild' && args?.includes('-showBuildSettings')
+          ? Promise.reject(Object.assign(new Error(), { status: 65, stderr: `${stderr}\n` }))
+          : Promise.resolve({ stdout: '' })) as any
+    );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build iOS project. "xcodebuild" exited with error code 65.\n${stderr}`,
+    })
+  );
+  expect(jest.mocked(spawnAsync).mock.calls.some(([, args]) => isBuild(args))).toBe(false);
 });
 
 it(`reports when Xcode isn't set up`, async () => {
@@ -428,10 +573,12 @@ it('stops xcodebuild and fails when compile is terminated', async () => {
   let fail: ((error: Error) => void) | undefined;
   const kill = jest.fn(() => fail?.(Object.assign(new Error(), { status: 65, signal: null })));
   jest.mocked(spawnAsync).mockImplementation((command, args) => {
-    if (command === 'xcodebuild' && args?.includes('-resultBundlePath')) {
+    if (command === 'xcodebuild' && isBuild(args)) {
       return Object.assign(new Promise((_, reject) => (fail = reject)), { child: { kill } }) as any;
     }
-    return Promise.resolve({ stdout: '' }) as any;
+    return Promise.resolve({
+      stdout: args?.includes('-showBuildSettings') ? buildSettings : '',
+    }) as any;
   });
   const listeners = process.listeners('SIGTERM');
   const reraise = jest.spyOn(process, 'kill').mockImplementation(() => true);

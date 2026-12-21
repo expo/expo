@@ -122,6 +122,8 @@ async function transformSources(files, srcDir, outDir, format, writeFileIfChange
       const sourcePath = path.join(srcDir, file);
       const sourceText = await fs.promises.readFile(sourcePath, 'utf-8');
 
+      // SWC needs both the absolute filename and baseUrl to resolve relative imports
+      // to .mjs files, including directory imports that resolve to index.mjs.
       const result = await transform(sourceText, {
         filename: format === 'mjs' ? sourcePath : file,
         sourceFileName: format === 'mjs' ? file : undefined,

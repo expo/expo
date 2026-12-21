@@ -116,20 +116,20 @@ importers:
         specifier: link:../packages/@expo/sdk-compatibility
         version: link:../packages/@expo/sdk-compatibility
       '@expo/styleguide':
-        specifier: ^16.9.0
-        version: 16.9.0(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^16.15.0
+        version: 16.15.0(@radix-ui/react-tooltip@1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       '@expo/styleguide-base':
         specifier: ^4.1.0
         version: 4.1.0(react@19.3.1)
       '@expo/styleguide-cookie-consent':
-        specifier: 4.0.3
-        version: 4.0.3(react@19.3.1)
+        specifier: 4.0.6
+        version: 4.0.6(react@19.3.1)
       '@expo/styleguide-icons':
-        specifier: ^5.1.2
-        version: 5.1.2(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^5.1.3
+        version: 5.1.3(react@19.3.1)(tailwindcss@4.3.5)
       '@expo/styleguide-search-ui':
-        specifier: ^11.2.0
-        version: 11.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^11.3.0
+        version: 11.3.0(@radix-ui/react-tooltip@1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
       '@floating-ui/dom':
         specifier: ^1.8.0
         version: 1.8.0
@@ -921,16 +921,15 @@ packages:
     peerDependencies:
       react: '>= 19'
 
-  '@expo/styleguide-cookie-consent@4.0.3':
-    resolution: {integrity: sha512-j3ONI0ywbBKyUz/GHtuITRBkUfncnHlqsKOaeicpmpEdNoxWaXPypVtqd1fTqyfkN5zbbukRwks3MyEoCHmEng==}
+  '@expo/styleguide-base@4.1.2':
+    resolution: {integrity: sha512-rgYaPepjoDH2P0NSD3buNoUmy2CBoG5KTI7agMbT6BLyvsTO8frceYoh/ayk4JxgJATeNJopJwZSbLueFM3BHw==}
     peerDependencies:
       react: '>= 19'
 
-  '@expo/styleguide-icons@5.1.2':
-    resolution: {integrity: sha512-KIu1fIxbYXQrdM0joQjFU4GpkPkiNGG126r82qjUwYKrL7FJg7+NkEm9f9loJWmXDTf/ifzmVdGaSiQYrU17lg==}
+  '@expo/styleguide-cookie-consent@4.0.6':
+    resolution: {integrity: sha512-vJbc8//InSSMkKJd7rrtTtlSRaFHs61zNyCH5KdjmDSqzebUCpA3DlrEMU514Vl6/VwCOYzWWmrxNozcr0LTEA==}
     peerDependencies:
       react: '>= 19'
-      tailwindcss: ^4.2.2
 
   '@expo/styleguide-icons@5.1.3':
     resolution: {integrity: sha512-S6w85pvYWbauZH34YIL6VlpBqstRNy2kAyUM/cB6skVhzT5L5DMcvAtLdABDO9IK1ylrg5uz69vbKK6mBNUgJg==}
@@ -938,15 +937,16 @@ packages:
       react: '>= 19'
       tailwindcss: ^4.2.2
 
-  '@expo/styleguide-search-ui@11.2.0':
-    resolution: {integrity: sha512-jXpEiYipsKlH2s8g3c2fdDvBIiiy36stYJsKjpGiq2g2F0FMSFw081f2uJpN+y4K+yalINkhKvdUXxzdajU96w==}
+  '@expo/styleguide-search-ui@11.3.0':
+    resolution: {integrity: sha512-34kCQpC/qgJuCe0oyJ3+zakT2wt+gvjo2NeVl8cBcDloCruMIHaLIOg7mngkeTZFzVjGlokSyY8j5Vp1sOs2bA==}
     peerDependencies:
       react: '>= 19'
       tailwindcss: ^4.2.2
 
-  '@expo/styleguide@16.9.0':
-    resolution: {integrity: sha512-jbI/3sgZy2fc1qtaFARbDF1UXZPcl6+/FOlx8urlI7jpRKZjSGiKorlaPA7AIbd+pphzljDp36AdZFze2F0A2Q==}
+  '@expo/styleguide@16.15.0':
+    resolution: {integrity: sha512-DPJT2TEtSSVCxBXFyJkhFVC65DBVlNZA5Wefzjw45SBDvJy5MJpC73Dl2Tc0xWBfjivW7aLm86vSO7EVTmypUA==}
     peerDependencies:
+      '@radix-ui/react-tooltip': ^1.2.16
       react: '>= 19.2'
       tailwindcss: ^4.2.2
 
@@ -3773,11 +3773,6 @@ packages:
     resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
     engines: {node: 20 || >=22}
 
-  browserslist@4.28.7:
-    resolution: {integrity: sha512-JxV13hNrFxqjOc8alRbq9dK1MM79NEXYpma2B2J4wAtpWS5zIEIKqWPGCl7N4o7Uc7B7itylh7SuDujATRyyTw==}
-    engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
-    hasBin: true
-
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -4235,9 +4230,6 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
-
-  electron-to-chromium@1.5.395:
-    resolution: {integrity: sha512-7zt9Aw+SrmxLWLN0zhaTWZQiCdryLVrYTq5R7iZakLvi2UQPYMMsROYV/2qVCzMeCiSXHwKOU+sZ4zOVVlrtKA==}
 
   electron-to-chromium@1.5.501:
     resolution: {integrity: sha512-UVcdnFm1UW3UZBBL/Nsi7mLqdxGqUbzW0rO0WsdEqwJr4vnFWrs93MBig2neS0TnQ5MUCwg3y91FhM/+oZE4hg==}
@@ -6119,10 +6111,6 @@ packages:
   node-int64@0.4.0:
     resolution: {integrity: sha512-O5lz91xSOeoXP6DulyHfllpq+Eg00MWitZIbtPfoSEvqIHdl5gfcY6hYzDWnj0qD5tz52PI08u9qUvSVeUBeHw==}
 
-  node-releases@2.0.51:
-    resolution: {integrity: sha512-wRNIrw4DmVLKQlbgOMdkMx27Wrpzes2hh5Jtbi2bjPd+4wJstWIqP5A+lscnqbm0xxmT5Bpg8Lec5ItEBwx6BQ==}
-    engines: {node: '>=18'}
-
   node-releases@2.0.67:
     resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
     engines: {node: '>=18'}
@@ -6756,11 +6744,6 @@ packages:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -7335,12 +7318,6 @@ packages:
   unrs-resolver@1.13.0:
     resolution: {integrity: sha512-mcPQo9Vm6kXd84d/WqMiYBi2CcA57QHBX/ev5PoUEb8b2oQzUvJ6xYsfseQblnCncgnVmCZGWiFwK7KkS5JZJA==}
 
-  update-browserslist-db@1.2.3:
-    resolution: {integrity: sha512-Js0m9cx+qOgDxo0eMiFGEueWztz+d4+M3rGlmKPT+T4IS/jP4ylw3Nwpu6cpTTP8R1MAC1kF4VbdLt3ARf209w==}
-    hasBin: true
-    peerDependencies:
-      browserslist: '>= 4.21.0'
-
   update-browserslist-db@1.4.0:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
@@ -7718,7 +7695,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.29.7
       '@babel/helper-validator-option': 7.29.7
-      browserslist: 4.28.7
+      browserslist: 4.29.6
       lru-cache: 5.1.1
       semver: 6.3.1
 
@@ -8082,15 +8059,15 @@ snapshots:
       react: 19.3.1
       tailwind-merge: 3.6.0
 
-  '@expo/styleguide-cookie-consent@4.0.3(react@19.3.1)':
+  '@expo/styleguide-base@4.1.2(react@19.3.1)':
     dependencies:
+      '@radix-ui/colors': 3.0.0
       react: 19.3.1
+      tailwind-merge: 3.6.0
 
-  '@expo/styleguide-icons@5.1.2(react@19.3.1)(tailwindcss@4.3.5)':
+  '@expo/styleguide-cookie-consent@4.0.6(react@19.3.1)':
     dependencies:
-      '@expo/styleguide-base': 4.1.0(react@19.3.1)
       react: 19.3.1
-      tailwindcss: 4.3.5
 
   '@expo/styleguide-icons@5.1.3(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
@@ -8098,10 +8075,10 @@ snapshots:
       react: 19.3.1
       tailwindcss: 4.3.5
 
-  '@expo/styleguide-search-ui@11.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
+  '@expo/styleguide-search-ui@11.3.0(@radix-ui/react-tooltip@1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
-      '@expo/styleguide': 16.9.0(react@19.3.1)(tailwindcss@4.3.5)
-      '@expo/styleguide-icons': 5.1.2(react@19.3.1)(tailwindcss@4.3.5)
+      '@expo/styleguide': 16.15.0(@radix-ui/react-tooltip@1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)
+      '@expo/styleguide-icons': 5.1.3(react@19.3.1)(tailwindcss@4.3.5)
       '@kapaai/react-sdk': 0.9.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@sanity/client': 7.23.0
@@ -8114,6 +8091,7 @@ snapshots:
       react: 19.3.1
       tailwindcss: 4.3.5
     transitivePeerDependencies:
+      - '@radix-ui/react-tooltip'
       - '@types/react'
       - '@types/react-dom'
       - react-dom
@@ -8121,10 +8099,12 @@ snapshots:
       - solid-js
       - vue
 
-  '@expo/styleguide@16.9.0(react@19.3.1)(tailwindcss@4.3.5)':
+  '@expo/styleguide@16.15.0(@radix-ui/react-tooltip@1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
-      '@expo/styleguide-base': 4.1.1(react@19.3.1)
+      '@expo/styleguide-base': 4.1.2(react@19.3.1)
       '@expo/styleguide-icons': 5.1.3(react@19.3.1)(tailwindcss@4.3.5)
+      '@radix-ui/colors': 3.0.0
+      '@radix-ui/react-tooltip': 1.4.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       tailwind-merge: 3.6.0
       tailwindcss: 4.3.5
@@ -8645,7 +8625,7 @@ snapshots:
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
       '@jridgewell/trace-mapping': 0.3.31
 
   '@jridgewell/remapping@2.3.5':
@@ -8668,7 +8648,7 @@ snapshots:
   '@jridgewell/trace-mapping@0.3.31':
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
 
   '@jridgewell/trace-mapping@0.3.9':
     dependencies:
@@ -10775,14 +10755,6 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
-  browserslist@4.28.7:
-    dependencies:
-      baseline-browser-mapping: 2.11.41
-      caniuse-lite: 1.0.30001806
-      electron-to-chromium: 1.5.395
-      node-releases: 2.0.51
-      update-browserslist-db: 1.2.3(browserslist@4.28.7)
-
   browserslist@4.29.6:
     dependencies:
       baseline-browser-mapping: 2.11.41
@@ -11244,8 +11216,6 @@ snapshots:
   eastasianwidth@0.2.0: {}
 
   ee-first@1.1.1: {}
-
-  electron-to-chromium@1.5.395: {}
 
   electron-to-chromium@1.5.501: {}
 
@@ -13817,8 +13787,6 @@ snapshots:
 
   node-int64@0.4.0: {}
 
-  node-releases@2.0.51: {}
-
   node-releases@2.0.67: {}
 
   nopt@7.2.1:
@@ -14645,8 +14613,6 @@ snapshots:
 
   semver@6.3.1: {}
 
-  semver@7.8.5: {}
-
   semver@7.8.6: {}
 
   send@1.2.1(supports-color@10.2.2):
@@ -14706,7 +14672,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.5
       '@img/sharp-darwin-x64': 0.35.5
@@ -15360,12 +15326,6 @@ snapshots:
       '@unrs/resolver-binding-win32-arm64-msvc': 1.13.0
       '@unrs/resolver-binding-win32-ia32-msvc': 1.13.0
       '@unrs/resolver-binding-win32-x64-msvc': 1.13.0
-
-  update-browserslist-db@1.2.3(browserslist@4.28.7):
-    dependencies:
-      browserslist: 4.28.7
-      escalade: 3.2.0
-      picocolors: 1.1.1
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:

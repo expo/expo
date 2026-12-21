@@ -191,8 +191,11 @@ export function mapTypeToTsTypeNode(type: Type): ts.TypeNode {
         (type.type as ParametrizedType).name,
         (type.type as ParametrizedType).types.map(mapTypeToTsTypeNode)
       );
+    default: {
+      type.kind satisfies never;
+      return mapBasicTypeToTypeNode(BasicType.UNRESOLVED);
+    }
   }
-  return mapBasicTypeToTypeNode(BasicType.UNRESOLVED);
 }
 
 //

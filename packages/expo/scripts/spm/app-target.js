@@ -22,9 +22,6 @@ const xcode = require(
 const { spmUpdateCommand } = require('./commands');
 const { immediateDiagnostics, pluginError, rerunSpmUpdate } = require('./diagnostics');
 
-/** Written by RN's SwiftPM injector into the .xcodeproj it modified. */
-const INJECTION_MARKER = '.spm-injected.json';
-
 /** In the order IOSConfig.Paths.getAllPBXProjectPaths picks them, which prebuild writes through. */
 function listXcodeProjects(appRoot) {
   try {
@@ -50,10 +47,8 @@ function listXcodeProjects(appRoot) {
  * recompile the registry. The marker names the target that actually compiles
  * the provider, whoever is asking.
  */
-function readInjectionMarker(appRoot, projects, diagnostics) {
-  const markers = projects
-    .map((project) => path.join(project, INJECTION_MARKER))
-    .filter((marker) => fs.existsSync(marker));
+function readInjectionMarker(appRoot, diagnostics) {
+  const markers = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPaths(appRoot);
   if (markers.length > 1) {
     // RN injects into the first project it finds; matching that guess could
     // register inline modules against a target nobody builds. Say so instead —
@@ -63,7 +58,7 @@ function readInjectionMarker(appRoot, projects, diagnostics) {
       why:
         `${markers.length} Xcode projects under ${appRoot} carry a SwiftPM injection marker ` +
         `(${markers.map((m) => path.basename(path.dirname(m))).join(', ')}), so the app target is ambiguous.`,
-      next: `Delete the ${INJECTION_MARKER} marker of the project you no longer build.`,
+      next: `Delete the ${path.basename(markers[0])} marker of the project you no longer build.`,
     });
   }
   if (markers.length !== 1) return null;
@@ -211,7 +206,7 @@ function findEntitlementsFile(appRoot, projectPath, targetName, diagnostics) {
  */
 function resolveAppTarget(appRoot, diagnostics = immediateDiagnostics) {
   const projects = listXcodeProjects(appRoot);
-  const marker = readInjectionMarker(appRoot, projects, diagnostics);
+  const marker = readInjectionMarker(appRoot, diagnostics);
   const targetName = marker?.targetName ?? null;
   const podfilePropertiesPath = path.join(appRoot, 'Podfile.properties.json');
   return {
@@ -242,18 +237,6 @@ function readPodfileProperties(propertiesPath) {
   }
 }
 
-const DISABLE_LIBDAV1D_PROPERTY = 'expo-image.disable-libdav1d';
-
-/**
- * Fills in `expo-image.disable-libdav1d` from `EXPO_IMAGE_DISABLE_LIBDAV1D` when the file has no
- * key, as ExpoImage.podspec does. Returns a new object.
- */
-function applyEnvironmentDefaults(properties, env) {
-  const value = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (properties[DISABLE_LIBDAV1D_PROPERTY] != null || !value) return { ...properties };
-  return { ...properties, [DISABLE_LIBDAV1D_PROPERTY]: String(value === '1' || value === 'true') };
-}
-
 function unusablePropertiesError(propertiesPath, reason, options) {
   return pluginError(
     {
@@ -272,7 +255,6 @@ function xcodeProjectsContaining(appRoot, text) {
 }
 
 module.exports = {
-  applyEnvironmentDefaults,
   readPodfileProperties,
   resolveAppTarget,
   xcodeProjectsContaining,

@@ -11,7 +11,7 @@ import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getXcodeBuildArgs(
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'simulator'>
 ): string[] {
   return [
     props.xcodeProject.isWorkspace ? '-workspace' : '-project',
@@ -21,7 +21,7 @@ export function getXcodeBuildArgs(
     '-scheme',
     props.scheme,
     '-destination',
-    'generic/platform=iOS Simulator',
+    props.simulator ? `id=${props.simulator.udid}` : 'generic/platform=iOS Simulator',
     '-hideShellScriptEnvironment',
     'COCOAPODS_PARALLEL_CODE_SIGN=true',
     'COMPILER_INDEX_STORE_ENABLE=NO',
@@ -31,45 +31,30 @@ export function getXcodeBuildArgs(
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<
+    BuildProps,
+    'xcodeProject' | 'configuration' | 'scheme' | 'buildCache' | 'simulator' | 'port'
+  >
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
   try {
     await spawnBuildAsync(
       'xcodebuild',
-      [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
+      [
+        ...getXcodeBuildArgs(props),
+        ...(props.buildCache ? [] : ['clean', 'build', 'COMPILATION_CACHE_ENABLE_CACHING=NO']),
+        ...(props.port ? [`RCT_METRO_PORT=${props.port}`] : []),
+        '-resultBundlePath',
+        resultBundlePath,
+      ],
       {
         stdio: 'inherit',
         env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
       }
     );
   } catch (error: any) {
-    if (error.signal) {
-      throw Object.assign(
-        new CommandError(
-          `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
-        ),
-        {
-          exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
-          signal: error.receivedSignal,
-        }
-      );
-    }
-    if (error.code) {
-      throw new CommandError(
-        `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
-      );
-    }
-    const setupError = await spawnAsync('xcodebuild', ['-version']).then(
-      () => null,
-      (versionError) => versionError
-    );
-    if (setupError) {
-      throw new CommandError(
-        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
-      );
-    }
+    await assertXcodeRanAsync(error);
     const buildErrors = await getBuildErrorsAsync(resultBundlePath);
     if (
       buildErrors.includes('database is locked') &&
@@ -84,6 +69,32 @@ export async function buildAsync(
     );
   } finally {
     await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
+  }
+}
+
+async function assertXcodeRanAsync(error: any): Promise<void> {
+  if (error.signal) {
+    throw Object.assign(
+      new CommandError(`Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`),
+      {
+        exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
+        signal: error.receivedSignal,
+      }
+    );
+  }
+  if (error.code) {
+    throw new CommandError(
+      `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
+    );
+  }
+  const setupError = await spawnAsync('xcodebuild', ['-version']).then(
+    () => null,
+    (versionError) => versionError
+  );
+  if (setupError) {
+    throw new CommandError(
+      `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+    );
   }
 }
 
@@ -195,13 +206,27 @@ async function removeExtendedAttributesAsync(projectRoot: string): Promise<void>
 }
 
 export async function getAppPathAsync(
-  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
+  props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme' | 'simulator'>
 ): Promise<string> {
-  const { stdout } = await spawnAsync('xcodebuild', [
-    ...getXcodeBuildArgs(props),
-    '-showBuildSettings',
-    '-json',
-  ]);
+  const resultBundlePath = createTempFilePath('build-settings.xcresult');
+  let stdout: string;
+  try {
+    ({ stdout } = await spawnAsync('xcodebuild', [
+      ...getXcodeBuildArgs(props),
+      '-showBuildSettings',
+      '-json',
+      '-resultBundlePath',
+      resultBundlePath,
+    ]));
+  } catch (error: any) {
+    await assertXcodeRanAsync(error);
+    const reason = error.stderr?.trim();
+    throw new CommandError(
+      `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${reason ? `\n${reason}` : ''}`
+    );
+  } finally {
+    await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
+  }
   let settings;
   try {
     settings = JSON.parse(stdout);

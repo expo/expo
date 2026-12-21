@@ -199,7 +199,7 @@
 
 - (void)updateState:(const facebook::react::State::Shared &)state oldState:(const facebook::react::State::Shared &)oldState
 {
-  // `NewViewShadowNode` has no state.
+  // Only the views that report their intrinsic content size have a state, and a SwiftUI view doesn't.
 }
 
 - (void)updateLayoutMetrics:(const facebook::react::LayoutMetrics &)layoutMetrics

@@ -14,10 +14,11 @@ export const expoCompileAndroid: Command = async (argv) => {
       return;
     }
 
-    const { resolveOptions } = await import('../resolveOptions.js');
+    const { assertPortApplies, resolveOptions } = await import('../resolveOptions.js');
     const options = resolveOptions('android', values);
 
     const projectRoot = findUpProjectRootOrAssert(process.cwd());
+    assertPortApplies(projectRoot, values.port);
     const { loadEnvFiles } = await import('../../utils/nodeEnv.js');
     loadEnvFiles(projectRoot, { mode: options.mode });
 

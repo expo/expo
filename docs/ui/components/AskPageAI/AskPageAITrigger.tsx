@@ -1,8 +1,13 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import {
+  Button,
+  mergeClasses,
+  TooltipContent,
+  TooltipRoot,
+  TooltipTrigger,
+} from '@expo/styleguide';
 import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
 
 import { FOOTNOTE } from '../Text';
-import * as Tooltip from '../Tooltip';
 
 type AskPageAITriggerProps = {
   onClick: () => void;
@@ -11,8 +16,8 @@ type AskPageAITriggerProps = {
 
 export function AskPageAITrigger({ onClick, isActive = false }: AskPageAITriggerProps) {
   return (
-    <Tooltip.Root delayDuration={500}>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot delayDuration={500}>
+      <TooltipTrigger asChild>
         <Button
           type="button"
           theme="quaternary"
@@ -27,18 +32,18 @@ export function AskPageAITrigger({ onClick, isActive = false }: AskPageAITrigger
             </FOOTNOTE>
           </div>
         </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content sideOffset={8} className="max-w-75 text-center">
+      </TooltipTrigger>
+      <TooltipContent sideOffset={8}>
         <FOOTNOTE>Open the contextual AI assistant for this SDK page</FOOTNOTE>
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </TooltipRoot>
   );
 }
 
 export function AskPageAIConfigTrigger({ onClick, isActive = false }: AskPageAITriggerProps) {
   return (
-    <Tooltip.Root delayDuration={500}>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot delayDuration={500}>
+      <TooltipTrigger asChild>
         <Button
           type="button"
           theme="quaternary"
@@ -53,10 +58,10 @@ export function AskPageAIConfigTrigger({ onClick, isActive = false }: AskPageAIT
             </FOOTNOTE>
           </div>
         </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content sideOffset={8} className="max-w-75 text-center">
+      </TooltipTrigger>
+      <TooltipContent sideOffset={8}>
         <FOOTNOTE>Open the contextual AI assistant for this configuration reference</FOOTNOTE>
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </TooltipRoot>
   );
 }

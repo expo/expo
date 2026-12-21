@@ -25,15 +25,16 @@ private struct ObservedTab: SwiftUI.TabContent {
   @ObservedChild var tab: NativeChild<TabComponent>
 
   var body: some SwiftUI.TabContent<String> {
-    SwiftUI.Tab(
-      tab.props.label ?? "",
-      systemImage: tab.props.systemImage ?? "",
-      value: tab.props.value
-    ) {
-      tab
+    let label = tab.props.label ?? ""
+    let item = if let assetName = tab.props.assetName {
+      SwiftUI.Tab(label, image: assetName, value: tab.props.value) { tab }
+    } else {
+      SwiftUI.Tab(label, systemImage: tab.props.systemImage ?? "", value: tab.props.value) { tab }
     }
+
+    item
 #if !os(tvOS)
-    .badge(Self.badgeText(from: tab.props.base.modifiers))
+      .badge(Self.badgeText(from: tab.props.base.modifiers))
 #endif
   }
 

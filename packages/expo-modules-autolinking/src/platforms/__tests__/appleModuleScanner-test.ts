@@ -184,33 +184,6 @@ describe(groupScannedModules, () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/InternalModule.+public/));
   });
 
-  it('assigns a module whose reported path goes through a symlink to the package root', () => {
-    const realFile = '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift';
-    vol.fromJSON({ [realFile]: '' });
-    vol.symlinkSync('/private/tmp', '/tmp');
-    // On macOS the scanner reports `/tmp` for a root in `/private/tmp`.
-    const file = '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift';
-    const output = scannerOutput({
-      modules: [
-        {
-          name: 'ClipboardModule',
-          jsName: 'Clipboard',
-          accessLevel: 'public',
-          file,
-          platforms: ALL_PLATFORMS,
-        },
-      ],
-    });
-
-    const grouped = groupScannedModules(
-      output,
-      { 'expo-clipboard': '/private/tmp/app/node_modules/expo-clipboard' },
-      'ios'
-    );
-
-    expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'ClipboardModule', file: realFile }] });
-  });
-
   it('keeps a symlinked source file in the package that contains the link', () => {
     vol.fromJSON({ '/app/shared/SharedModule.swift': '' });
     vol.mkdirSync('/app/node_modules/expo-clipboard/ios', { recursive: true });
@@ -252,6 +225,42 @@ describe(groupScannedModules, () => {
     expect(warn).toHaveBeenCalledWith(
       expect.stringMatching(/StrayModule.+\/somewhere\/else\/StrayModule\.swift.+won't be linked/)
     );
+  });
+
+  it('assigns a module whose reported path reaches its package through a symlink', () => {
+    // On macOS `/tmp` and `/var` are symlinks into `/private`. The roots come from
+    // `fs.realpathSync`, while the scanner reports the path without the `/private` prefix.
+    vol.fromJSON({
+      '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift': '',
+    });
+    vol.symlinkSync('/private/tmp', '/tmp');
+    const output = scannerOutput({
+      modules: [
+        {
+          name: 'ClipboardModule',
+          jsName: 'ExpoClipboard',
+          accessLevel: 'public',
+          file: '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+          platforms: ALL_PLATFORMS,
+        },
+      ],
+    });
+
+    expect(
+      groupScannedModules(
+        output,
+        { 'expo-clipboard': '/private/tmp/app/node_modules/expo-clipboard' },
+        'ios'
+      )
+    ).toEqual({
+      'expo-clipboard': [
+        {
+          name: 'ClipboardModule',
+          // The real path, which is what the pod lookup in `apple.ts` compares with.
+          file: '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+        },
+      ],
+    });
   });
 
   it('skips a class that does not compile for the platform being linked', () => {

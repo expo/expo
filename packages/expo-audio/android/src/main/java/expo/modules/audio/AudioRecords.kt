@@ -32,7 +32,7 @@ class AudioMode(
 
 @Record
 data class RecordingOptions(
-  val extension: String,
+  val extension: String = "",
   val sampleRate: Double? = null,
   val numberOfChannels: Double? = null,
   val bitRate: Double? = null,
@@ -108,8 +108,8 @@ enum class AndroidAudioEncoder(val value: String) : Enumerable {
 
 @Record
 class AudioLockScreenOptions(
-  val showSeekForward: Boolean,
-  val showSeekBackward: Boolean,
+  val showSeekForward: Boolean = false,
+  val showSeekBackward: Boolean = false,
   val showNextTrack: Boolean = false,
   val showPreviousTrack: Boolean = false,
   val isLiveStream: Boolean? = null,

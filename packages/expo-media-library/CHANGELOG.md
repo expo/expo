@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Do not log the Android media library permission warning in Expo Go on iOS. ([#55577](https://github.com/expo/expo/pull/55577) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.2
+
+### Patch Changes
+
+- [Android] `Asset.getWidth()` and `Asset.getHeight()` return `0` when the media store does not know the asset size, as on iOS. Before, they rejected the promise. ([#55487](https://github.com/expo/expo/pull/55487) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.1
 
 ### Patch Changes

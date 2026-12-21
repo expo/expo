@@ -1,6 +1,6 @@
 {
   "name": "create-expo-module",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "The script to create the Expo module",
   "keywords": [
     "expo",

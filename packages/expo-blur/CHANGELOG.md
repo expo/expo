@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Fix a crash (`IllegalArgumentException: nativePtr is null`) when `blurTarget` is set while `intensity` is `0`. ([#55447](https://github.com/expo/expo/pull/55447) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+
 ## 59.0.0
 
 ### Major Changes

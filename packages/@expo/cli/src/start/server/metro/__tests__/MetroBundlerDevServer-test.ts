@@ -349,7 +349,7 @@ describe('getStaticRenderFunctionAsync', () => {
     const { renderAsync } = await devServer.getStaticRenderFunctionAsync();
     const options = {
       hydrate: true,
-      loader: { data: { postId: '123' }, key: '/posts/[postId]' },
+      loader: { data: { postId: '123' } },
       assets: { css: [{ type: 'css' as const, href: '/app.css' }], js: ['/app.js'] },
     };
     const runtimeRoute = { contextKey: './posts/[postId].tsx' } as any;
@@ -873,7 +873,7 @@ describe('getStaticPageAsync', () => {
         undefined
       );
       expect(getStreamingContent).toHaveBeenCalledWith(new URL('http://localhost:8081/posts/123'), {
-        loader: { data: { postId: '123' }, key: '/posts/123' },
+        loader: { data: { postId: '123' } },
         metadata: resolvedMetadata,
         route: { file: './posts/[postId].tsx', page: '/posts/[postId]' },
         params: { postId: '123' },
@@ -952,7 +952,6 @@ describe('getStaticPageAsync', () => {
       metadata: { headNodes: [] },
       loader: {
         data: { postId: '123' },
-        key: '/posts/123',
       },
     });
     expect(resolveMetadata).toHaveBeenCalledWith({
@@ -1015,6 +1014,116 @@ describe('executeServerDataLoaderAsync', () => {
     expect(response?.headers.get('X-Custom-Header')).toBeNull();
     await expect(response!.json()).resolves.toEqual({ foo: 'bar' });
   });
+});
+
+describe('loader graph invalidation', () => {
+  const loaderInvalidate = [
+    'sendDevCommand',
+    { name: 'loader-invalidate', data: { scope: 'all' } },
+  ];
+
+  beforeEach(() => {
+    vol.fromJSON({ 'node_modules/expo-router/package.json': JSON.stringify({}) }, '/');
+    jest.mocked(getConfig).mockReturnValue({
+      exp: { web: { bundler: 'metro', output: 'server' } },
+      pkg: { dependencies: { 'expo-router': '*' } },
+    } as unknown as ReturnType<typeof getConfig>);
+  });
+
+  it('sends one `loader-invalidate` only for a file in a graph with a loader', async () => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx', { imports: ['/lib/data.ts'] });
+    recordLoaderGraph(devServer, '/app/posts.tsx', { imports: ['/lib/data.ts'] });
+    recordLoaderGraph(devServer, '/app/no-loader.tsx', { hasLoader: false });
+
+    changeFiles({ modifiedFiles: [['components/Other.tsx']] });
+    changeFiles({ modifiedFiles: [['app/no-loader.tsx']] });
+    changeFiles({ addedFiles: [['components/New.tsx']] });
+    expect(broadcastMessage).not.toHaveBeenCalled();
+
+    changeFiles({ modifiedFiles: [['lib/data.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  it.each([
+    ['a new file matches a `require.context`', { addedFiles: [['data/new.ts']] }],
+    ['a `package.json` file changes', { modifiedFiles: [['node_modules/pkg/package.json']] }],
+    ['a symlink changes', { modifiedFiles: [['linked', { isSymlink: true }]] }],
+  ] as [string, FileChanges][])('sends `loader-invalidate` when %s', async (_name, changes) => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx', { requireContextDirectory: '/data/' });
+
+    changeFiles(changes);
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  it('sends `loader-invalidate` for each change until a failed loader build passes', async () => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx');
+
+    devServer['markLoaderBuildFailed']('/app/index.tsx');
+    changeFiles({ addedFiles: [['lib/missing.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+
+    recordLoaderGraph(devServer, '/app/index.tsx');
+    changeFiles({ addedFiles: [['lib/other.ts']] });
+    expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  type FileChange = [canonicalPath: string, metadata?: { isSymlink: boolean }];
+  type FileChanges = { addedFiles?: FileChange[]; modifiedFiles?: FileChange[] };
+
+  async function startDevServerWithFileWatcher() {
+    const devServer = await getStartedDevServer();
+    const emitChange = jest.mocked(observeAnyFileChanges).mock.calls[0]![1];
+    devServer['metro'] = { _config: { transformer: {} } } as unknown as (typeof devServer)['metro'];
+    const broadcastMessage = jest.spyOn(devServer, 'broadcastMessage').mockImplementation(() => {});
+
+    const withMetadata = (files: FileChange[] = []) =>
+      files.map(([canonicalPath, metadata = { isSymlink: false }]) => [canonicalPath, metadata]);
+    const changeFiles = ({ addedFiles, modifiedFiles }: FileChanges) =>
+      emitChange({
+        changes: {
+          addedDirectories: [],
+          removedDirectories: [],
+          addedFiles: withMetadata(addedFiles),
+          modifiedFiles: withMetadata(modifiedFiles),
+          removedFiles: [],
+        },
+        pluginChanges: new Map(),
+        rootDir: '/',
+      } as unknown as ChangeEvent);
+    return { devServer, broadcastMessage, changeFiles };
+  }
+
+  function recordLoaderGraph(
+    devServer: MetroBundlerDevServer,
+    entryFile: string,
+    {
+      hasLoader = true,
+      imports = [],
+      requireContextDirectory,
+    }: { hasLoader?: boolean; imports?: string[]; requireContextDirectory?: string } = {}
+  ) {
+    const entryModule = { output: hasLoader ? [{ data: { loaderReference: entryFile } }] : [] };
+    const graph = {
+      entryPoints: new Set([entryFile]),
+      dependencies: new Map<string, { output: unknown[] }>([
+        [entryFile, entryModule],
+        ...imports.map((file): [string, { output: unknown[] }] => [file, { output: [] }]),
+      ]),
+      markModifiedContextModules(filePath: string, modifiedPaths: Set<string>) {
+        if (requireContextDirectory && filePath.startsWith(requireContextDirectory)) {
+          modifiedPaths.add(`${requireContextDirectory}?ctx`);
+        }
+      },
+    };
+    devServer['recordLoaderGraph'](
+      entryFile,
+      entryFile,
+      graph as unknown as Parameters<(typeof devServer)['recordLoaderGraph']>[2]
+    );
+  }
 });
 
 describe('exportServerRouteAsync', () => {

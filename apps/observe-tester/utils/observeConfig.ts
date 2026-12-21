@@ -6,6 +6,10 @@ import e2eNames from '@/utils/e2eNames.json';
 
 export const e2eNavigation = Constants.expoConfig?.extra?.observeE2E;
 
+/**
+ * The config that the root layout passes to `Observe.configure`. The example screens that change the
+ * config start from it, because each `configure` call replaces the whole config.
+ */
 export const observeConfig: ObserveConfig = {
   environment: e2eNavigation ? e2eNames.environment : 'custom-env',
   dispatchingEnabled: true,

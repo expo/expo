@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix a crash when the image picker opens a source that is not available, for example the camera on a simulator that has no camera. The promise now rejects with `ERR_SOURCE_TYPE_UNAVAILABLE`. ([#55473](https://github.com/expo/expo/pull/55473) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.0
 
 ### Major Changes

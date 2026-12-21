@@ -1,5 +1,5 @@
 import type { ModPlatform } from '@expo/config-plugins';
-import { AndroidConfig, IOSConfig } from '@expo/config-plugins';
+import { AndroidConfig, IOSConfig, UnsupportedXcodeProjectFormatError } from '@expo/config-plugins';
 import chalk from 'chalk';
 import { isNativeModuleAsync } from 'expo/internal/unstable-autolinking-exports';
 import fs from 'fs';
@@ -7,6 +7,7 @@ import path from 'path';
 
 import * as Log from '../log';
 import { directoryExistsAsync } from '../utils/dir';
+import { CommandError } from '../utils/errors';
 import { isInteractive } from '../utils/interactive';
 import { logNewSection } from '../utils/ora';
 import { confirmAsync } from '../utils/prompts';
@@ -62,7 +63,11 @@ export async function hasRequiredIOSFilesAsync(projectRoot: string) {
       IOSConfig.Paths.getAllPBXProjectPaths(projectRoot),
     ]);
     return true;
-  } catch {
+  } catch (error) {
+    // Stop here so the caller doesn't clear a valid project that only uses an unsupported format.
+    if (error instanceof UnsupportedXcodeProjectFormatError) {
+      throw new CommandError('UNSUPPORTED_XCODE_PROJECT_FORMAT', error.message);
+    }
     return false;
   }
 }

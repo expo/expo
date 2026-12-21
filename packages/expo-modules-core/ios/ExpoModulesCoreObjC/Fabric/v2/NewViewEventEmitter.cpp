@@ -12,4 +12,10 @@ void NewViewEventEmitter::dispatch(std::string eventName, const react::ValueFact
   dispatchEvent(std::move(eventName), payloadFactory);
 }
 
+void NewViewEventEmitter::dispatchSync(std::string eventName, const react::ValueFactory &payloadFactory) const {
+  experimental_flushSync([&]() {
+    dispatchEvent(std::move(eventName), payloadFactory, react::RawEvent::Category::Discrete);
+  });
+}
+
 } // namespace expo::views

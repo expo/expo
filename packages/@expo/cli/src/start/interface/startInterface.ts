@@ -4,6 +4,7 @@ import * as Log from '../../log';
 import { openInEditorAsync } from '../../utils/editor';
 import { AbortCommandError } from '../../utils/errors';
 import { getAllSpinners, ora } from '../../utils/ora';
+import { reportProgramIdle } from '../../utils/programStatus';
 import { getProgressBar, setProgressBar } from '../../utils/progress';
 import { addInteractionListener, pauseInteractions } from '../../utils/prompts';
 import { WebSupportProjectPrerequisite } from '../doctor/web/WebSupportProjectPrerequisite';
@@ -98,7 +99,6 @@ export async function startInterfaceAsync(
           spinner.fail('Failed to stop server');
           throw error;
         }
-        break;
       }
       case CTRL_L:
         return Log.clear();
@@ -230,4 +230,5 @@ export async function startInterfaceAsync(
 
   // Start observing...
   keyPressHandler.startInterceptingKeyStrokes();
+  reportProgramIdle();
 }

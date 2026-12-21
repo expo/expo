@@ -27,7 +27,6 @@ import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
 import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
 import { createCorsMiddleware } from '../middleware/CorsMiddleware';
-import { prependMiddleware } from '../middleware/mutations';
 import { getPlatformBundlers } from '../platformBundlers';
 import { createDevToolsPluginWebsocketEndpoint } from './DevToolsPluginWebsocketEndpoint';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
@@ -265,7 +264,7 @@ export async function loadMetroConfigAsync(
     Log.warn(`React 19 is enabled by default. Remove unused experiments.reactCanary flag.`);
   }
 
-  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal);
+  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal, isExporting);
 
   let config: ExpoMetroConfig = await loadUserConfig({
     projectRoot,
@@ -462,8 +461,12 @@ export async function instantiateMetroAsync(
   let expectReloads: (() => void) | undefined;
 
   if (!isExporting) {
-    // Enable correct CORS headers for Expo Router features
-    prependMiddleware(middleware, createCorsMiddleware(exp));
+    // Metro runs `server.unstable_priorityMiddleware` before `enhanceMiddleware`,
+    // so the CORS check must come first in it to cover all middleware.
+    asWritable(metroConfig.server).unstable_priorityMiddleware = [
+      createCorsMiddleware(exp),
+      ...metroConfig.server.unstable_priorityMiddleware,
+    ];
 
     // Enable debug middleware for CDP-related debugging
     const {
@@ -720,7 +723,7 @@ export async function instantiateMetroAsync(
         });
         return {
           type: 'error',
-          body: formattedError,
+          body: { ...formattedError, revisionId: group.revisionId },
         };
       }
     };

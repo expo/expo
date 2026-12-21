@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.2
+
+### Patch Changes
+
+- Resolve Expo CLI from the installed Expo package when bundling an Android app. ([#55590](https://github.com/expo/expo/pull/55590) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 0.19.1
+
+### Patch Changes
+
+- [Android] Fix the Gradle build failing with "It is too late to call `finalizeDsl`" by applying the `expo-root-project` plugin before the React Native root project plugin. ([#55462](https://github.com/expo/expo/pull/55462) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Resolve Expo CLI from the installed Expo package when bundling an Android app. ([#55463](https://github.com/expo/expo/pull/55463) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 0.19.0
 
 ### Minor Changes

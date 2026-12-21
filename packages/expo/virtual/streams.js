@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * @license
  * web-streams-polyfill v4.1.0

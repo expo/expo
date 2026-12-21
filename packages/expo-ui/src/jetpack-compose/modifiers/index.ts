@@ -677,6 +677,11 @@ export type SemanticsConfig = {
    * content does not read well aloud, as with an abbreviation or a glyph.
    */
   contentDescription?: string;
+  /**
+   * Hides this element from accessibility services without removing its semantics for tests.
+   * @default false
+   */
+  hideFromAccessibility?: boolean;
 };
 
 /**

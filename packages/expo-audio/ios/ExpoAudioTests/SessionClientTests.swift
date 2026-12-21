@@ -162,7 +162,7 @@ struct AudioPlayerSessionUseTests {
 
   @Test
   func `the end of playback ends the use`() throws {
-    let item = AVPlayerItem(url: URL(string: "https://example.invalid/track.mp3")!)
+    let item = AVPlayerItem(asset: makeLoadingAsset())
     let (player, _) = makePlayer(items: [item])
     player.play()
     let use = try #require(session.uses.last)
@@ -229,6 +229,8 @@ struct AudioPlaylistSessionUseTests {
   }
 }
 
+// After `evalAsync`, an `execute` closure continues off the JavaScript thread. So JavaScript that runs
+// after it goes in a new `execute`.
 @Suite("AudioModule session client", .serialized)
 @JavaScriptActor
 struct AudioModuleSessionClientTests {
@@ -272,6 +274,8 @@ struct AudioModuleSessionClientTests {
   func `a player use continues in the background when the mode allows it`() async throws {
     try await runtime.execute {
       _ = try await runtime.evalAsync("expo.modules.ExpoAudio.setAudioModeAsync({ shouldPlayInBackground: true })")
+    }
+    try await runtime.execute {
       _ = try runtime.eval("new expo.modules.ExpoAudio.AudioPlayer(null, 500, false, 0, false).play()")
     }
 
@@ -295,6 +299,8 @@ struct AudioModuleSessionClientTests {
       _ = try runtime.eval("globalThis.player = new expo.modules.ExpoAudio.AudioPlayer(null, 500, true, 0, false)")
       _ = try runtime.eval("player.play()")
       _ = try await runtime.evalAsync("expo.modules.ExpoAudio.setIsAudioActiveAsync(false)")
+    }
+    try await runtime.execute {
       _ = try runtime.eval("player.play()")
     }
 

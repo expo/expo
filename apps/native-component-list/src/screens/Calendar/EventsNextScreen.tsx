@@ -162,8 +162,8 @@ const EventsScreen = ({ route }: Props) => {
       const attendee = await event.createAttendee({
         email: 'test@example.com',
         name: 'Test Attendee',
-        type: AttendeeType.RESOURCE,
-        status: AttendeeStatus.PENDING,
+        type: AttendeeType.REQUIRED,
+        status: AttendeeStatus.INVITED,
         role: AttendeeRole.SPEAKER,
       });
       Alert.alert('Attendee created using createAttendee', JSON.stringify(attendee));

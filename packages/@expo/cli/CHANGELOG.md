@@ -1,5 +1,79 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Dismiss the Fast Refresh error screen when undoing a syntax error restores the previous code. ([#55733](https://github.com/expo/expo/pull/55733) by [@behenate](https://github.com/behenate))
+- Run the development server's CORS check before Metro's `server.unstable_priorityMiddleware`, so that the check also covers that middleware. ([#55777](https://github.com/expo/expo/pull/55777) by [@vzaidman](https://github.com/vzaidman))
+- Updated dependencies. ([#55806](https://github.com/expo/expo/pull/55806), [#55568](https://github.com/expo/expo/pull/55568), [#55788](https://github.com/expo/expo/pull/55788))
+  - @expo/metro-config@59.0.5
+
+## 59.0.4
+
+### Patch Changes
+
+- [Internal] Add `--arch <archs>` to `expo compile:android` to build only the given ABIs, for example `--arch x86_64`. ([#55718](https://github.com/expo/expo/pull/55718) by [@filip131311](https://github.com/filip131311))
+- [Internal] Add `--device` to `expo compile:android` to build only the ABI of a running device or emulator. ([#55689](https://github.com/expo/expo/pull/55689) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Stop `expo compile:android` when the mode disagrees with React Native's `debuggableVariants`. ([#55698](https://github.com/expo/expo/pull/55698) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `--device` to `expo compile:ios` to build for one simulator by name or UDID. ([#55686](https://github.com/expo/expo/pull/55686) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `--port` to `expo compile` to set the dev server port the app connects to. ([#55683](https://github.com/expo/expo/pull/55683) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Add the error `code` to the JSON error body of the dev server middlewares. The `error` field does not change. ([#54281](https://github.com/expo/expo/pull/54281) by [@vonovak](https://github.com/vonovak))
+- Stop `expo prebuild --no-clean` and `expo run:ios` with an error when the iOS project uses the Xcode 27.2 `project.xcproj` format, instead of reporting the project as malformed and clearing the `ios` folder. ([#55740](https://github.com/expo/expo/pull/55740) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Pass the app target to React Native's `setup-apple-spm.js` with `--product-name`, so Swift Package Manager setup no longer fails with "multiple application targets" in projects that have another application target, such as an App Clip. ([#55714](https://github.com/expo/expo/pull/55714) by [@mozzius](https://github.com/mozzius))
+- Updated dependencies. ([#55739](https://github.com/expo/expo/pull/55739), [#52693](https://github.com/expo/expo/pull/52693), [#52466](https://github.com/expo/expo/pull/52466), [#51012](https://github.com/expo/expo/pull/51012), [#55275](https://github.com/expo/expo/pull/55275))
+  - @expo/config-plugins@59.0.3
+  - @expo/image-utils@0.13.1
+  - @expo/metro-config@59.0.4
+  - @expo/plist@0.11.1
+  - @expo/config@59.0.3
+  - @expo/inline-modules@0.3.3
+  - @expo/prebuild-config@59.0.3
+  - @expo/router-server@59.0.4
+
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/log-box@59.0.3
+  - @expo/config-plugins@59.0.2
+  - @expo/prebuild-config@59.0.2
+  - @expo/router-server@59.0.3
+  - @expo/config@59.0.2
+  - @expo/inline-modules@0.3.2
+  - @expo/metro-config@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- [Internal] Show Xcode's error when `expo compile:ios` can't find the scheme. ([#55540](https://github.com/expo/expo/pull/55540) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show what to do when CocoaPods aren't installed in `expo compile:ios`. ([#55535](https://github.com/expo/expo/pull/55535) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `--no-build-cache` to `expo compile` to build without Xcode's or Gradle's build caches. ([#55551](https://github.com/expo/expo/pull/55551) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status while `expo start` opens the app on a simulator or emulator. ([#55387](https://github.com/expo/expo/pull/55387) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status for `expo run:ios` and `expo run:android`. ([#55308](https://github.com/expo/expo/pull/55308) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status `error` for failures the CLI already printed. ([#55398](https://github.com/expo/expo/pull/55398) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status for `expo start`. ([#55383](https://github.com/expo/expo/pull/55383) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Upload to the build cache when `expo run` doesn't start its own dev server. ([#55300](https://github.com/expo/expo/pull/55300) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [iOS] Use Swift Package Manager for iOS by default in `expo prebuild`. Set `"ios": { "useCocoaPods": true }` in the app config to keep CocoaPods. Prebuild stops with an error when React Native is older than 0.88 and `ios.useCocoaPods` is not set. Prebuild without `--clean` stops with an error when CocoaPods is installed in the existing **ios** directory and `ios.useCocoaPods` is not set. `experiments.swiftPackageManager` is removed and only logs a warning. When the iOS project uses Swift Package Manager, `expo run:ios` syncs its package list before every build instead of running CocoaPods. `--no-install` skips the sync. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Report Expo as idle when the interactive CLI starts in terminals that support OSC 7501. ([#55593](https://github.com/expo/expo/pull/55593) by [@kitten](https://github.com/kitten))
+- Fixed handling of malformed request URLs in the `expo serve` static server. ([#55436](https://github.com/expo/expo/pull/55436) by [@hassankhan](https://github.com/hassankhan))
+- Enable compact QR code for Rex. ([#55594](https://github.com/expo/expo/pull/55594) by [@kitten](https://github.com/kitten))
+- Under Swift Package Manager, `expo prebuild` adds the app target's package dependencies to framework targets that set `EXPO_SPM_INHERIT_APP_WIRING = YES`, and bases them on the `ReactNativeSPM.xcconfig` that React Native generates. It also copies the app target's expo-constants and expo-updates resource phases, so those modules find their resource bundles inside the framework. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Set up Swift Package Manager for iOS on macOS when you use `--no-install`. EAS Build uses this flag, so EAS Build now sets up Swift Package Manager projects. ([#55411](https://github.com/expo/expo/pull/55411) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389), [#54991](https://github.com/expo/expo/pull/54991), [#55371](https://github.com/expo/expo/pull/55371), [#55598](https://github.com/expo/expo/pull/55598), [#54847](https://github.com/expo/expo/pull/54847), [#55567](https://github.com/expo/expo/pull/55567), [#55516](https://github.com/expo/expo/pull/55516))
+  - @expo/config-plugins@59.0.1
+  - expo-server@59.0.1
+  - @expo/metro-config@59.0.2
+  - @expo/log-box@59.0.2
+  - @expo/prebuild-config@59.0.1
+  - @expo/config@59.0.1
+  - @expo/inline-modules@0.3.1
+  - @expo/router-server@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

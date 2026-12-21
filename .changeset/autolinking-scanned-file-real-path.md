@@ -2,4 +2,4 @@
 'expo-modules-autolinking': patch
 ---
 
-Fix `@ExpoModule`, `@SharedObject` and `@ExpoView` classes that were not linked on Apple platforms when the project is in `/tmp` or `/var` on macOS.
+[iOS] Link `@ExpoModule`, `@SharedObject` and `@ExpoView` classes whose source file is a symlink to a file outside the package, and warn about an `@ExpoModule` class that is outside every scanned package.

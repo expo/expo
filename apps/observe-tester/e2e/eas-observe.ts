@@ -10,7 +10,10 @@ const { environment } = e2eNames;
 
 class EasCommandError extends Error {
   get isUsageError() {
-    return /invalid argument|unexpected argument|nonexistent flag/i.test(this.message);
+    // The last pattern is a GraphQL error for an input field that the API does not have.
+    return /invalid argument|unexpected argument|nonexistent flag|is not defined by type/i.test(
+      this.message
+    );
   }
 }
 
@@ -42,6 +45,7 @@ export type Span = {
   attributes: Property[];
   http: { statusCode: number; method: string; urlHost: string; urlFull: string } | null;
 };
+export type ErrorOccurrence = { id: string; sessionId: string | null; properties: Property[] };
 type Page = { pageInfo?: { hasNextPage: boolean; endCursor: string | null } };
 type Session = {
   entries: Entry[];
@@ -89,6 +93,10 @@ async function pages<T>(key: string, ...args: string[]): Promise<T[]> {
   throw new Error(`EAS CLI result exceeded ten pages for ${args.slice(0, 2).join(' ')}`);
 }
 
+function startTime() {
+  return process.env.OBSERVE_E2E_STARTED_AT ?? new Date(Date.now() - 3_600_000).toISOString();
+}
+
 export function events(name: string, sessionId?: string) {
   return pages<Event>(
     'events',
@@ -97,8 +105,24 @@ export function events(name: string, sessionId?: string) {
     '--environment',
     environment,
     '--start',
-    process.env.OBSERVE_E2E_STARTED_AT ?? new Date(Date.now() - 3_600_000).toISOString(),
+    startTime(),
     ...(sessionId ? ['--session-id', sessionId] : [])
+  );
+}
+
+// Lists the occurrences of one error group that have the attribute `key=value`.
+export function errorOccurrences(fingerprint: string, attribute: string) {
+  return pages<ErrorOccurrence>(
+    'occurrences',
+    'errors',
+    '--fingerprint',
+    fingerprint,
+    '--attribute',
+    attribute,
+    '--environment',
+    environment,
+    '--start',
+    startTime()
   );
 }
 

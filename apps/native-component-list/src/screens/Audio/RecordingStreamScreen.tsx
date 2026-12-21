@@ -8,6 +8,8 @@ import {
   AudioStreamEncoding,
   AudioStreamFileRecordingResult,
 } from 'expo-audio';
+import { randomUUID } from 'expo-crypto';
+import { File, FileMode, Paths } from 'expo-file-system';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -15,6 +17,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import Button from '../../components/Button';
 import HeadingText from '../../components/HeadingText';
 import Colors from '../../constants/Colors';
+import { createWavHeader } from '../../utilities/createWavHeader';
 
 const MAX_BARS = 60;
 const BAR_WIDTH = 3;
@@ -88,7 +91,61 @@ function Waveform({ amplitude }: { amplitude: number }) {
 
 type RecordedFile = AudioStreamFileRecordingResult;
 
-function PlaybackControls({ uri, onClose }: { uri: string; onClose: () => void }) {
+// The player needs a container. Keep the headerless recording intact for appending.
+async function writeWavPreview(file: RecordedFile, preview: File, signal: AbortSignal) {
+  preview.create();
+  const input = new File(file.uri).open(FileMode.ReadOnly);
+  try {
+    const output = preview.open(FileMode.WriteOnly);
+    try {
+      // A continued recording may report only the bytes written in its latest segment.
+      const size = input.size ?? file.size;
+      await output.writeBytes(createWavHeader({ ...file, size }));
+      let remaining = size;
+      while (remaining > 0 && !signal.aborted) {
+        const chunk = await input.readBytes(Math.min(remaining, 256 * 1024));
+        if (!chunk.length) {
+          throw new Error('The PCM recording is incomplete. Record the audio again.');
+        }
+        await output.writeBytes(chunk);
+        remaining -= chunk.length;
+      }
+    } finally {
+      output.close();
+    }
+  } finally {
+    input.close();
+  }
+}
+
+function PlaybackControls({ file, onClose }: { file: RecordedFile; onClose: () => void }) {
+  const isPcm = file.uri.endsWith('.pcm');
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+  const uri = isPcm ? previewUri : file.uri;
+
+  useEffect(() => {
+    if (!isPcm) return;
+
+    const controller = new AbortController();
+    const preview = new File(Paths.cache, `${randomUUID()}.wav`);
+    const ready = writeWavPreview(file, preview, controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) setPreviewUri(preview.uri);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) Alert.alert('Error preparing playback', error.message);
+      });
+
+    return () => {
+      controller.abort();
+      ready
+        .then(() => {
+          if (preview.exists) preview.delete();
+        })
+        .catch((error) => console.warn('Could not delete the temporary WAV file', error));
+    };
+  }, [file, isPcm]);
+
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
 
@@ -101,7 +158,7 @@ function PlaybackControls({ uri, onClose }: { uri: string; onClose: () => void }
   return (
     <View style={styles.playbackContainer}>
       <Text style={styles.playbackUri} numberOfLines={2}>
-        {uri}
+        {file.uri}
       </Text>
       <View style={styles.playbackRow}>
         {status.playing ? (
@@ -113,12 +170,14 @@ function PlaybackControls({ uri, onClose }: { uri: string; onClose: () => void }
         ) : (
           <TouchableOpacity
             style={[styles.playbackButton, { backgroundColor: Colors.tintColor }]}
+            disabled={!uri}
             onPress={() => player.play()}>
             <Ionicons name="play" style={styles.playbackIcon} />
           </TouchableOpacity>
         )}
         <TouchableOpacity
           style={[styles.playbackButton, { backgroundColor: '#888' }]}
+          disabled={!uri}
           onPress={() => {
             player.pause();
             player.seekTo(0);
@@ -155,6 +214,7 @@ export default function RecordingStreamScreen() {
   const [recordedFiles, setRecordedFiles] = useState<RecordedFile[]>([]);
   const [selectedUri, setSelectedUri] = useState<string | null>(null);
   const [continuationUri, setContinuationUri] = useState<string | null>(null);
+  const selectedFile = recordedFiles.find((file) => file.uri === selectedUri);
 
   useEffect(() => {
     (async () => {
@@ -388,12 +448,12 @@ export default function RecordingStreamScreen() {
       )}
 
       {/* ── Playback ───────────────────────────────────────────── */}
-      {selectedUri && (
+      {selectedFile && (
         <>
           <HeadingText>Playback</HeadingText>
           <PlaybackControls
-            key={selectedUri}
-            uri={selectedUri}
+            key={`${selectedFile.uri}:${selectedFile.size}`}
+            file={selectedFile}
             onClose={() => setSelectedUri(null)}
           />
         </>
