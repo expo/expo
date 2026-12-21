@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [Internal] Pass Babel's own source maps to the minifier, and drop the `@jridgewell/gen-mapping` dependency. ([#55672](https://github.com/expo/expo/pull/55672) by [@robhogan](https://github.com/robhogan))
+- Updated dependencies.
+  - @expo/config@59.0.4
+
 ## 59.0.5
 
 ### Patch Changes

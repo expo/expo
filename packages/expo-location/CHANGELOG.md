@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [next][iOS] Make the Android-only `ensureBackgroundSessionStarted` and `stopBackgroundSession` do nothing on iOS. The other Android-only functions of `expo-location/next` now throw `UnavailabilityError` instead of a `TypeError`: `getBackgroundSessionStatus`, `setLocationProvider`, the `LocationProvider` functions, `getSelectedLocationProviderName` and `LocationUpdatesHandle.status`. ([#55749](https://github.com/expo/expo/pull/55749) by [@HubertBer](https://github.com/HubertBer))
+- [next] Make `useNotificationPermissions` return a denied response on platforms other than Android instead of rejecting with `UnavailabilityError` on mount. ([#55869](https://github.com/expo/expo/pull/55869) by [@Wenszel](https://github.com/Wenszel))
+
 ## 59.0.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Fix a crash (`UninitializedPropertyAccessException: lateinit property weakContext has not been initialized`) when the playback service is destroyed before a player connects to it. ([#55574](https://github.com/expo/expo/pull/55574) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.1
 
 ### Patch Changes

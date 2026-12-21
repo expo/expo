@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Explain the likely cause and next step for each Play Age Signals error code, for example when Google Play did not install the app or the Play Store needs an update. The error `code` is still the numeric Play Age Signals code. ([#55727](https://github.com/expo/expo/pull/55727) by [@behenate](https://github.com/behenate))
+
 ## 59.0.0
 
 ### Major Changes

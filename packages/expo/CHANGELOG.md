@@ -1,5 +1,20 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [iOS] A module built from its checked-in Package.swift can depend on the `ExpoObserveInterfaceHeaders` package, which the SwiftPM plugin emits over the `ExpoObserveInterfaceHeaders.xcframework` of `expo-observe-interface`. ([#54109](https://github.com/expo/expo/pull/54109) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55880](https://github.com/expo/expo/pull/55880), [#53414](https://github.com/expo/expo/pull/53414), [#55814](https://github.com/expo/expo/pull/55814), [#54261](https://github.com/expo/expo/pull/54261), [#55758](https://github.com/expo/expo/pull/55758), [#55751](https://github.com/expo/expo/pull/55751), [#55672](https://github.com/expo/expo/pull/55672), [#55386](https://github.com/expo/expo/pull/55386))
+  - expo-modules-core@59.0.6
+  - @expo/config-plugins@59.0.4
+  - expo-modules-autolinking@59.0.6
+  - @expo/cli@59.0.6
+  - @expo/metro-config@59.0.6
+  - @expo/config@59.0.4
+  - babel-preset-expo@59.0.5
+  - @expo/local-build-cache-provider@59.0.4
+
 ## 59.0.5
 
 ### Patch Changes

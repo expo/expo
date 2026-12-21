@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [iOS] Fix `pod install` failing with `Unable to find a specification named expo-dev-menu/Main` when precompiled modules are on. A precompiled pod drops its subspecs, and now also the default subspecs that name them. It keeps the dependencies those subspecs declare. ([#55814](https://github.com/expo/expo/pull/55814) by [@meabed](https://github.com/meabed))
+
 ## 59.0.5
 
 ### Patch Changes

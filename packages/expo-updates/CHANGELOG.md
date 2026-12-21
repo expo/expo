@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Add the `updates.useReactNativeHttpClient` config option. It defaults to `true`, which keeps downloading updates with a client built from React Native's `OkHttpClientProvider`. Set it to `false` to download updates with a separate OkHttp client that does not inherit interceptors, certificate pinning, or other customizations installed through `OkHttpClientProvider.setOkHttpClientFactory`. ([#53414](https://github.com/expo/expo/pull/53414) by [@dustinsoftware](https://github.com/dustinsoftware))
+- Add the Expo Observe integration of `expo-updates`, which reports the errors that `expo-updates` logs, and its warnings when `reportWarnings` is set. The `ignoredCodes` and `ignoredKeys` options skip log entries. `expo-observe` runs it when `Observe.configure` enables `integrations['expo-updates']`, starting at launch with the config of the last `configure` call. ([#55101](https://github.com/expo/expo/pull/55101) by [@douglowder](https://github.com/douglowder))
+- Updated dependencies. ([#54108](https://github.com/expo/expo/pull/54108))
+  - expo-observe-interface@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

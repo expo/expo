@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Fix the launch screen ignoring `backgroundColor` and `dark.backgroundColor` when no `image` is configured. The generated `SplashScreen.storyboard` now uses the `SplashScreenBackground` color in place of the system background, and drops the template's leftover splash image resource and image constraints. ([#55876](https://github.com/expo/expo/pull/55876) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-plugins@59.0.4
+
 ## 59.0.3
 
 ### Patch Changes

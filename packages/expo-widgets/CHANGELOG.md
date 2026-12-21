@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#55837](https://github.com/expo/expo/pull/55837))
+  - @expo/ui@59.0.5
+
 ## 59.0.4
 
 ### Patch Changes

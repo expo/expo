@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [Internal] Add `AppMetrics.reportIntegrationError` and `AppMetrics.logIntegrationEvent`, and `IntegrationReports` on Android, which record the errors and log events of native integrations with the integration's name. ([#54106](https://github.com/expo/expo/pull/54106) by [@tsapeta](https://github.com/tsapeta))
+- Run the integrations that other packages register with `expo-observe-interface`: JavaScript integrations from `registerObserveIntegration`, and native integrations from `ObserveIntegrationRegistry`. ([#54109](https://github.com/expo/expo/pull/54109) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#54108](https://github.com/expo/expo/pull/54108))
+  - expo-observe-interface@59.0.1
+
 ## 59.0.4
 
 ### Patch Changes

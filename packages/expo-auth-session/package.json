@@ -1,6 +1,6 @@
 {
   "name": "expo-auth-session",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Expo module for browser-based authentication",
   "keywords": [
     "auth",

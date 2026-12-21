@@ -1,5 +1,9 @@
 # Changelog
 
+## 59.0.5
+
+No changes in this release.
+
 ## 59.0.4
 
 ### Patch Changes

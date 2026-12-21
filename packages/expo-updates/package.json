@@ -1,6 +1,6 @@
 {
   "name": "expo-updates",
-  "version": "59.0.1",
+  "version": "59.0.2",
   "description": "Fetches and manages remotely-hosted assets and updates to your app's JS bundle.",
   "keywords": [
     "expo",

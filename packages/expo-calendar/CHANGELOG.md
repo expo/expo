@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Make `useRemindersPermissions` return the same response and functions on every render, so an effect that depends on them no longer runs on each render. ([#55870](https://github.com/expo/expo/pull/55870) by [@Wenszel](https://github.com/Wenszel))
+
 ## 59.0.2
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [Android] Update Pika to 1.2.0, which adds support for Kotlin 2.5.0. ([#55880](https://github.com/expo/expo/pull/55880) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Update `expo-modules-macros` to 0.50.0. `@ExpoView` adds `isolated deinit {}` to a UIKit view that has no `deinit`, so the module interface of a `public` view stays valid in library-evolution builds, such as the precompiled XCFrameworks. ([#55758](https://github.com/expo/expo/pull/55758) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add `SelfSizingNativeView` for UIKit views of Expo Modules v2. Yoga sizes a view type that adopts it with the `intrinsicContentSize` that each view reports, without a React render. ([#55751](https://github.com/expo/expo/pull/55751) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix a crash in a view of Expo Modules API 2.0 whose `@ViewProps(extending:)` struct declares a prop with the same name as a base prop, when React changes one of the last base props. ([#55386](https://github.com/expo/expo/pull/55386) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55762](https://github.com/expo/expo/pull/55762))
+  - expo-modules-jsi@59.0.4
+
 ## 59.0.5
 
 ### Patch Changes
