@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.getRoutes = getRoutes;
 exports.extrapolateGroups = extrapolateGroups;
 exports.generateDynamic = generateDynamic;
+const constants_1 = require("./constants");
 const matchers_1 = require("./matchers");
 const url_1 = require("./utils/url");
 /**
@@ -98,7 +99,8 @@ function getMiddleware(contextModule, options) {
  */
 function getDirectoryTree(contextModule, options) {
     const importMode = options.importMode || process.env.EXPO_ROUTER_IMPORT_MODE;
-    const ignoreList = [/^\.\/\+(html|native-intent)\.[tj]sx?$/]; // Ignore the top level ./+html file
+    // Ignore the top level ./+html and ./+native-intent files
+    const ignoreList = [/^\.\/\+html\.[tj]sx?$/, constants_1.NATIVE_INTENT_FILE_REGEX];
     if (options.ignore) {
         ignoreList.push(...options.ignore);
     }

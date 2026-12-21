@@ -39,9 +39,7 @@ function getLinkingConfig(routes, context, getRouteInfo, { metaOnly = true, serv
     // Returning `undefined` / `null from `getInitialURL` are valid values, so we need to track if it's been called.
     let hasCachedInitialUrl = false;
     let initialUrl;
-    const nativeLinkingKey = context
-        .keys()
-        .find((key) => key.match(/^\.\/\+native-intent\.[tj]sx?$/));
+    const nativeLinkingKey = context.keys().find((key) => constants_1.NATIVE_INTENT_FILE_REGEX.test(key));
     const nativeLinking = nativeLinkingKey
         ? context(nativeLinkingKey)
         : undefined;
