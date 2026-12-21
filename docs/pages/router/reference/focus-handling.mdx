@@ -40,6 +40,8 @@ The callback runs when the screen comes into focus. While the screen remains foc
 
 Return a cleanup function to stop the work when the screen loses focus, the dependencies change, or the component unmounts.
 
+In development, React Strict Mode can run an extra setup and cleanup cycle when a focused screen mounts.
+
 ### Pass dependencies to `useFocusEffect`
 
 `useFocusEffect` accepts only one argument. Put dependencies in the `useCallback` dependency array:

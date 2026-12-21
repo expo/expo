@@ -7,9 +7,7 @@ import { createContext, StrictMode, use, useState } from 'react';
 import { ExpoRoot } from '../../ExpoRoot';
 import { router } from '../../imperative-api';
 import { Stack } from '../../layouts/Stack';
-import { useFocusEffect as useEagerFocusEffect } from '../../react-navigation/core/useFocusEffect';
 import { getMockContext } from '../../testing-library/mock-config';
-import * as focusEffect from '../../useFocusEffect';
 import { Redirect } from '../Redirect';
 
 expect.extend({ toBeVisible });
@@ -86,8 +84,6 @@ it('replaces the redirect source in browser history', async () => {
 });
 
 it('replaces the initial entry once for a directory-relative Redirect in Strict Mode', async () => {
-  // Exercise replay on mount even while Router's focus hook waits for navigation to load.
-  jest.spyOn(focusEffect, 'useFocusEffect').mockImplementation(useEagerFocusEffect);
   window.history.replaceState(null, '', '/gate');
   const replaceState = jest.spyOn(window.history, 'replaceState');
   const context = getMockContext({

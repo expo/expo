@@ -56,8 +56,7 @@ export { ThemeProvider } from './theming/ThemeProvider';
 export { useTheme } from './theming/useTheme';
 export * from './types';
 /**
- * @deprecated Import `useFocusEffect` from `expo-router` instead — it is typed for the
- * Expo Router route tree. Will be removed in a future SDK.
+ * @deprecated Import `useFocusEffect` from `expo-router` instead. Will be removed in a future SDK.
  */
 export { useFocusEffect } from './useFocusEffect';
 /**

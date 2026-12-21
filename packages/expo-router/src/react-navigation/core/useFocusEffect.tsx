@@ -4,20 +4,52 @@ import * as React from 'react';
 import { IsFocusedContext } from './useIsFocused';
 import { useNavigation } from './useNavigation';
 
-type EffectCallback = () => undefined | void | (() => void);
+/**
+ * Memoized callback containing the effect, should optionally return a cleanup function.
+ */
+export type EffectCallback = () => undefined | void | (() => void);
 
 /**
- * Hook to run an effect in a focused screen, similar to `React.useEffect`.
- * This can be used to perform side-effects such as fetching data or subscribing to events.
- * The passed callback should be wrapped in `React.useCallback` to avoid running the effect too often.
+ * Hook to run an effect whenever a route is **focused**. Similar to
+ * [`React.useEffect`](https://react.dev/reference/react/useEffect), but the effect re-runs
+ * each time the screen comes into focus, and the optional cleanup function runs when the
+ * screen loses focus or unmounts. This makes it the right primitive for refetching
+ * data, restarting subscriptions, or resetting transient screen state every time a user
+ * returns to the route.
  *
- * @param callback Memoized callback containing the effect, should optionally return a cleanup function.
+ * The passed callback should be wrapped in [`React.useCallback`](https://react.dev/reference/react/useCallback)
+ * to avoid running the effect too often.
+ *
+ * @example
+ * ```tsx
+ * import { useFocusEffect } from 'expo-router';
+ * import { useCallback } from 'react';
+ *
+ * export default function Route() {
+ *   useFocusEffect(
+ *     // Callback should be wrapped in `React.useCallback` to avoid running the effect too often.
+ *     useCallback(() => {
+ *       // Invoked whenever the route is focused.
+ *       console.log("Hello, I'm focused!");
+ *
+ *       // Clean up when the route loses focus or unmounts.
+ *       return () => {
+ *         console.log('This route is now unfocused.');
+ *       };
+ *     }, []),
+ *   );
+ *
+ *   return null;
+ * }
+ * ```
+ *
+ * @param effect Memoized callback containing the effect, should optionally return a cleanup function.
+ * @param do_not_pass_a_second_prop
  */
-export function useFocusEffect(effect: EffectCallback) {
+export function useFocusEffect(effect: EffectCallback, do_not_pass_a_second_prop?: never) {
   const navigation = useNavigation();
 
-  // eslint-disable-next-line prefer-rest-params
-  if (arguments[1] !== undefined) {
+  if (do_not_pass_a_second_prop !== undefined) {
     const message =
       "You passed a second argument to 'useFocusEffect', but it only accepts one argument. " +
       "If you want to pass a dependency array, you can use 'React.useCallback':\n\n" +
@@ -26,7 +58,7 @@ export function useFocusEffect(effect: EffectCallback) {
       '    // Your code here\n' +
       '  }, [depA, depB])\n' +
       ');\n\n' +
-      'See usage guide: https://docs.expo.dev/versions/latest/sdk/router/#usefocuseffecteffect-do_not_pass_a_second_prop';
+      'See usage guide: https://docs.expo.dev/router/reference/focus-handling/#pass-dependencies-to-usefocuseffect';
 
     console.error(message);
   }
@@ -67,7 +99,7 @@ export function useFocusEffect(effect: EffectCallback) {
             '    fetchData();\n' +
             '  }, [someId])\n' +
             ');\n\n' +
-            'See usage guide: https://docs.expo.dev/versions/latest/sdk/router/#usefocuseffecteffect-do_not_pass_a_second_prop';
+            'See usage guide: https://docs.expo.dev/router/reference/focus-handling/';
         } else {
           message += ` You returned '${JSON.stringify(destroy)}'.`;
         }

@@ -1,14 +1,60 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { createContext, use, useCallback, useState } from 'react';
+import { createContext, StrictMode, use, useCallback, useState } from 'react';
 import { Button, Text } from 'react-native';
 
-import { router, useFocusEffect, useNavigationContainerRef, useRouter } from '../exports';
+import { router, Slot, useFocusEffect, useNavigationContainerRef, useRouter } from '../exports';
 import { Stack } from '../layouts/Stack';
 import { renderRouter } from '../testing-library';
 
 afterEach(() => {
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+it('renders a pushed screen once when it uses a focus effect', async () => {
+  let renders = 0;
+  const onFocus = jest.fn();
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Home</Text>,
+    second: function Second() {
+      renders++;
+      useFocusEffect(useCallback(() => onFocus(), []));
+      return <Text>Second</Text>;
+    },
+  });
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(onFocus).toHaveBeenCalledTimes(1);
+  expect(renders).toBe(1);
+});
+
+it('replays the initial focus effect in Strict Mode', async () => {
+  const log: string[] = [];
+
+  await renderRouter(
+    {
+      _layout: () => <Slot />,
+      index: function Home() {
+        useFocusEffect(
+          useCallback(() => {
+            log.push('setup');
+            return () => {
+              log.push('cleanup');
+            };
+          }, [])
+        );
+        return <Text>Home</Text>;
+      },
+    },
+    { wrapper: StrictMode }
+  );
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(log).toEqual(['setup', 'cleanup', 'setup']);
 });
 
 it('replaces a redirect screen each time it is opened', async () => {
@@ -513,9 +559,8 @@ it('reports a second argument and still runs the callback', async () => {
 
   expect(screen.getByText('Second')).toBeVisible();
   expect(onFocus.mock.calls).toEqual([['Home'], ['Second']]);
-  expect(error).toHaveBeenCalledTimes(2);
-  expect(error).toHaveBeenNthCalledWith(1, message);
-  expect(error).toHaveBeenNthCalledWith(2, message);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(error).toHaveBeenCalledWith(message);
 });
 
 it('reports a null cleanup once per focus', async () => {
