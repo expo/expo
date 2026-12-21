@@ -1,7 +1,12 @@
 import * as Linking from 'expo-linking';
 
 import type { RouteNode } from './Route';
-import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './constants';
+import {
+  INTERNAL_SLOT_NAME,
+  NATIVE_INTENT_FILE_REGEX,
+  NOT_FOUND_ROUTE_NAME,
+  SITEMAP_ROUTE_NAME,
+} from './constants';
 import type { State } from './fork/getPathFromState';
 import { getReactNavigationConfig } from './getReactNavigationConfig';
 import { resolveIncomingRedirect } from './getRoutesRedirects';
@@ -80,9 +85,7 @@ export function getLinkingConfig(
   let initialUrl: ReturnType<typeof getInitialURL> | undefined;
   let initialExternalHref: string | undefined;
 
-  const nativeLinkingKey = context
-    .keys()
-    .find((key) => key.match(/^\.\/\+native-intent\.[tj]sx?$/));
+  const nativeLinkingKey = context.keys().find((key) => NATIVE_INTENT_FILE_REGEX.test(key));
   const nativeLinking: NativeIntent | undefined = nativeLinkingKey
     ? context(nativeLinkingKey)
     : undefined;

@@ -1,4 +1,5 @@
 import { Observe } from 'expo-observe';
+import { useGlobalSearchParams } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -28,8 +29,16 @@ function reportNonError() {
   }
 }
 
+// Attributes go on this error only. An E2E link adds its run ID, so the test can filter by it.
+function reportErrorWithAttributes(runId: string | undefined) {
+  Observe.reportError(new Error('Failed to load order: request was rejected'), {
+    attributes: { 'api.operation': 'loadOrder', ...(runId && { 'e2e.run_id': runId }) },
+  });
+}
+
 export function ReportErrorSection() {
   const theme = useTheme();
+  const { runId } = useGlobalSearchParams<{ runId?: string }>();
 
   return (
     <>
@@ -50,6 +59,13 @@ export function ReportErrorSection() {
         testID="report-error-non-error"
         description="A thrown string, stringified into the message with no stacktrace"
         onPress={reportNonError}
+        theme="secondary"
+      />
+      <Button
+        title="Report an Error with attributes"
+        testID="report-error-attributes"
+        description="Attributes on this error only, which you can filter errors by"
+        onPress={() => reportErrorWithAttributes(runId)}
         theme="secondary"
       />
     </>
