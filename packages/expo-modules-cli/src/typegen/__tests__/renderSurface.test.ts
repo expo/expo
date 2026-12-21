@@ -741,6 +741,72 @@ export declare class M extends NativeModule {
     ]);
   });
 
+  it('leaves out the private members, whose JS names start with two underscores', () => {
+    const property = (name: string, jsName: string, type: TypeNode) => ({
+      name,
+      jsName,
+      type,
+      readonly: true,
+      static: false,
+    });
+    const fn = (name: string) => ({
+      name,
+      jsName: name,
+      parameters: [],
+      async: false,
+      throws: false,
+      static: false,
+    });
+    const result = render({
+      ...emptySurface,
+      sharedObjects: [
+        {
+          name: 'State',
+          jsName: 'State',
+          file: FILE,
+          events: [],
+          properties: [
+            property('isState', '__expo_state__', Bool),
+            property('value', 'value', Double),
+          ],
+          functions: [fn('__reset'), fn('reset')],
+        },
+      ],
+      modules: [
+        {
+          name: 'ExpoState',
+          jsName: 'ExpoState',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [property('version', '__version', Str)],
+          functions: [fn('__install')],
+        },
+      ],
+      views: [
+        {
+          name: 'StateView',
+          jsName: 'StateView',
+          propsType: 'StateViewProps',
+          file: FILE,
+          props: [],
+          events: [],
+          properties: [property('isStateView', '__brand', Bool)],
+          functions: [fn('__focus')],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export declare class State extends SharedObject {
+  private constructor();
+  readonly value: number;
+  reset(): void;
+}`);
+    expect(result.source).toContain('export declare class ExpoState extends NativeModule {');
+    expect(result.source).toContain('export type StateViewRef = HostInstance;');
+    expect(result.source).not.toContain('__');
+    expect(result.warnings).toEqual([]);
+  });
+
   it('keeps functions sharing a JS name, which TypeScript reads as overloads', () => {
     const fn = (name: string, type: TypeNode) => ({
       name,

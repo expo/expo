@@ -13,6 +13,7 @@ import { memberName, parameterName } from './identifiers';
 import {
   CORE_TYPES,
   GENERATED_HEADER_PREFIX,
+  isPrivateMember,
   isPublic,
   iteratorReturnType,
   jsNameKey,
@@ -591,14 +592,6 @@ export function renderMocks(
     warnings,
     counts,
   };
-}
-
-/**
- * Whether the JS name of the member starts with two underscores, which makes it private to the package,
- * like the `__expo_ui_shared_object__` property of `@expo/ui`. The mocks leave these members out.
- */
-function isPrivateMember({ jsName }: { jsName?: string }): boolean {
-  return jsName?.startsWith('__') ?? false;
 }
 
 /** The mock of the superclass of a class, when the file declares one. */

@@ -922,6 +922,15 @@ export function isPublic({ accessLevel }: ExportedAccess): boolean {
   return accessLevel === 'public' || accessLevel === 'open';
 }
 
+/**
+ * Whether the JS name of the member starts with two underscores, which makes it private to the package,
+ * like the `__expo_ui_shared_object__` property of `@expo/ui`. The types and the mocks leave these
+ * members out.
+ */
+export function isPrivateMember({ jsName }: { jsName?: string }): boolean {
+  return jsName?.startsWith('__') ?? false;
+}
+
 type Owner = { name: string; file: string };
 type EventOwner = Owner & { events: ExportedEvent[] };
 
@@ -982,7 +991,7 @@ function renderEvents(
 
 type MemberOptions = { includeStatic: boolean };
 
-/** Renders one property, or `null` when its name is already taken in the body. */
+/** Renders one property, or `null` when it's private or its name is already taken in the body. */
 function renderProperty(
   property: ExportedProperty,
   owner: Owner,
@@ -990,6 +999,9 @@ function renderProperty(
   names: MemberNames,
   { includeStatic }: MemberOptions
 ): string | null {
+  if (isPrivateMember(property)) {
+    return null;
+  }
   const ctx = makeContext(owner.file, `${owner.name}.${property.name}`);
   const name = memberKeyName(property, ctx);
   if (name === null) {
@@ -1010,7 +1022,7 @@ function renderProperty(
   return `${modifiers}${name.declared}: ${type};`;
 }
 
-/** Renders one function, or `null` when a property already owns its name in the body. */
+/** Renders one function, or `null` when it's private or a property already owns its name in the body. */
 function renderFunction(
   fn: ExportedFunction,
   owner: Owner,
@@ -1018,6 +1030,9 @@ function renderFunction(
   names: MemberNames,
   { includeStatic }: MemberOptions
 ): string | null {
+  if (isPrivateMember(fn)) {
+    return null;
+  }
   const location = `${owner.name}.${fn.name}`;
   const name = memberKeyName(fn, makeContext(owner.file, location));
   if (name === null) {
