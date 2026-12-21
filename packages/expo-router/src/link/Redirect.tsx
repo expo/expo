@@ -1,8 +1,13 @@
 'use client';
 
-import { useRouter } from '../hooks/useRouter';
+import { useInsertionEffect, useRef } from 'react';
+
+import type { RedirectAttempt } from '../global-state/routingQueue';
+import { useRouterActions } from '../global-state/useRouterActions';
+import { useNavigation } from '../react-navigation/core/useNavigation';
 import type { Href } from '../types';
 import { useFocusEffect } from '../useFocusEffect';
+import { resolveHref } from './href';
 import { useIsPreview } from './preview/PreviewRouteContext';
 
 export type RedirectProps = {
@@ -64,15 +69,49 @@ export type RedirectProps = {
  * ```
  */
 export function Redirect({ href, relativeToDirectory, withAnchor }: RedirectProps) {
-  const router = useRouter();
+  const { linkTo } = useRouterActions();
+  const navigation = useNavigation();
   const isPreview = useIsPreview();
+  const attempt = useRef<RedirectAttempt | undefined>(undefined);
+
+  // Activity can disconnect passive effects before blur is emitted.
+  useInsertionEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        attempt.current = undefined;
+      }),
+    [navigation]
+  );
+
+  // A later render can retry after a guard or removal prevention rejected the redirect.
   useFocusEffect(() => {
-    if (!isPreview) {
-      try {
-        router.replace(href, { relativeToDirectory, withAnchor });
-      } catch (error) {
-        console.error(error);
+    if (isPreview) {
+      return;
+    }
+
+    try {
+      const path = resolveHref(href);
+      if (
+        attempt.current?.href !== path ||
+        attempt.current.relativeToDirectory !== relativeToDirectory ||
+        attempt.current.withAnchor !== withAnchor
+      ) {
+        let completed = false;
+        attempt.current = {
+          href: path,
+          relativeToDirectory,
+          withAnchor,
+          isComplete: () => completed,
+          complete: () => {
+            completed = true;
+          },
+        };
       }
+      if (!attempt.current.isComplete()) {
+        linkTo(path, { event: 'REPLACE', relativeToDirectory, withAnchor }, attempt.current);
+      }
+    } catch (error) {
+      console.error(error);
     }
   });
   return null;

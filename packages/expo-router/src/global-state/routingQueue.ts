@@ -14,6 +14,7 @@ interface NavigateToHrefIntent {
 
 type RoutingIntentOptions = {
   inTransition?: boolean;
+  redirect?: RedirectAttempt;
 };
 
 export type RoutingIntent = (
@@ -40,6 +41,14 @@ export type RoutingIntent = (
 
 // The queue tags each intent with the id reported by the action-enqueued and action-dispatched marks.
 export type QueuedRoutingIntent = RoutingIntent & { actionId: number };
+
+export type RedirectAttempt = {
+  href: string;
+  relativeToDirectory?: boolean;
+  withAnchor?: boolean;
+  isComplete: () => boolean;
+  complete: () => void;
+};
 
 let lastActionId = 0;
 

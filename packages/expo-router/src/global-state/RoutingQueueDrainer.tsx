@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import type { QueuedRoutingIntent, RoutingIntent } from './routingQueue';
+import type { QueuedRoutingIntent, RedirectAttempt, RoutingIntent } from './routingQueue';
 import { PendingIntentsContext, RoutingQueueApiContext } from './routingQueueContext';
 import type { NavigationTransitionMode } from './types';
 
@@ -46,7 +46,16 @@ export function RoutingQueueDrainer({ processIntent }: Props) {
     dequeue(intents);
     const inTransition = shouldUseTransition(intents, transitionMode);
     const process = () => {
+      // Strict Mode can enqueue the same redirect twice before the queue drains.
+      const redirects = new Set<RedirectAttempt>();
       for (const intent of intents) {
+        const { redirect } = intent;
+        if (redirect) {
+          if (redirect.isComplete() || redirects.has(redirect)) {
+            continue;
+          }
+          redirects.add(redirect);
+        }
         // Only catches errors thrown while dispatching. The navigation reducer runs
         // during the next render, so errors from it surface there, not here.
         try {

@@ -14,7 +14,7 @@ import { withWarnOnceIfCalledDuringRender } from '../react-navigation/core/isRen
 import type { Href, RoutePath, RouteInputParams } from '../types';
 import { assertSafeExternalHref, shouldLinkExternally } from '../utils/url';
 import { navigationRef } from './navigationRef';
-import type { RoutingIntent } from './routingQueue';
+import type { RedirectAttempt, RoutingIntent } from './routingQueue';
 import type {
   LinkToOptions,
   NavigationOptions,
@@ -160,13 +160,15 @@ export function setParams(
 function linkToImpl(
   enqueue: (intent: RoutingIntent) => void,
   originalHref: Href | string,
-  options: LinkToOptions = {}
+  options: LinkToOptions = {},
+  redirect?: RedirectAttempt
 ) {
   const { inTransition, ...navigationOptions } = options;
   let href: string | undefined | null =
     typeof originalHref == 'string' ? originalHref : resolveHref(originalHref);
 
   if (emitDomLinkEvent(href, options)) {
+    redirect?.complete();
     return;
   }
 
@@ -191,15 +193,19 @@ function linkToImpl(
     }
 
     Linking.openURL(href);
+    redirect?.complete();
     return;
   }
 
+  const enqueueLink = redirect
+    ? (intent: RoutingIntent) => enqueue({ ...intent, redirect })
+    : enqueue;
   if (href === '..' || href === '../') {
     if (options.event === 'PRELOAD') {
       return;
     }
 
-    return goBackImpl(enqueue, { inTransition });
+    return goBackImpl(enqueueLink, { inTransition });
   }
 
   // TODO(@ubax): Extract this change to standalone PR
@@ -212,7 +218,7 @@ function linkToImpl(
     inTransition,
   };
 
-  enqueue(linkAction);
+  enqueueLink(linkAction);
 }
 
 /**
@@ -309,7 +315,7 @@ export type ImperativeRouter = {
  */
 type InternalRouter = ImperativeRouter & {
   goBack: (options?: TransitionOptions) => void;
-  linkTo: (href: Href | string, options?: LinkToOptions) => void;
+  linkTo: (href: Href | string, options?: LinkToOptions, redirect?: RedirectAttempt) => void;
 };
 
 export function createImperativeRouter(
@@ -340,7 +346,7 @@ export function createImperativeRouter(
       setTransitionMode(mode);
     },
     setParams: setParams as ImperativeRouter['setParams'],
-    linkTo: (href, options) => linkToImpl(enqueue, href, options),
+    linkTo: (href, options, redirect) => linkToImpl(enqueue, href, options, redirect),
   };
 }
 
