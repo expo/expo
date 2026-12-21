@@ -1020,7 +1020,6 @@ export type PickerSelection = string | number;
 
 export declare class ObservableState extends SharedObject {
   constructor(initial: ObservableStateValue);
-  readonly __expo_ui_shared_object__: boolean;
   value: unknown | null;
   get(): unknown | null;
   set(newValue?: unknown | null): void;
@@ -1031,7 +1030,6 @@ export declare class ObservableState extends SharedObject {
 
 export declare class WorkletCallback extends SharedObject {
   constructor(worklet: unknown);
-  readonly __expo_ui_shared_object__: boolean;
   setWorklet(worklet: unknown): void;
 }
 
