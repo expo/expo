@@ -833,8 +833,21 @@ module Expo
         # Clear platform-specific source attributes
         clear_platform_source_attributes(spec_json)
 
-        # Remove subspecs and testspecs (source file groupings / test files not in tarball)
+        # The xcframework links against what the installed subspecs (the default ones, or all of them
+        # when there is no default) depend on, so keep those dependencies on the root spec
+        default_subspecs = Array(spec_json['default_subspecs'])
+        (spec_json['subspecs'] || []).each do |subspec|
+          next unless default_subspecs.empty? || default_subspecs.include?(subspec['name'])
+          (subspec['dependencies'] || {}).each do |dep_name, requirement|
+            next if dep_name.split('/').first == spec.name
+            (spec_json['dependencies'] ||= {})[dep_name] ||= requirement
+          end
+        end
+
+        # Remove subspecs and testspecs (source file groupings / test files not in tarball), and the
+        # default subspecs that name them, which CocoaPods would otherwise fail to resolve
         spec_json.delete('subspecs')
+        spec_json.delete('default_subspecs')
         spec_json.delete('testspecs')
 
         strip_bundled_deps_from_json(spec_json, pod_info, spec.name)
