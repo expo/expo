@@ -91,6 +91,17 @@ it('uses a +native-intent override when rendering an app directory', async () =>
   expect(screen.getByText('Fixture details')).toBeVisible();
 });
 
+it('keeps a ./+native-intent.tsx override key when the app directory has no +native-intent file', () => {
+  const nativeIntent = { redirectSystemPath: () => '/nested/details' };
+  const context = getMockContext({
+    appDir: './src/testing-library/__tests__/fixtures/app',
+    overrides: { './+native-intent.tsx': nativeIntent },
+  });
+
+  expect(context.keys()).toEqual(['./+native-intent.tsx', 'index', 'nested/details']);
+  expect(context('./+native-intent.tsx')).toBe(nativeIntent);
+});
+
 it('prefers a +native-intent override over the app directory +native-intent.tsx file', async () => {
   await renderRouter(
     {

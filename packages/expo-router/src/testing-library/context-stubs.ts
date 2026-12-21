@@ -98,7 +98,13 @@ export function requireContextWithOverrides(dir: string, overrides: MemoryContex
       routeOverrides.push(key);
     }
   }
-  const nativeIntentKey = nativeIntentFile ?? (nativeIntentOverride && './+native-intent.js');
+  // Keep an override key that is already a root file key, such as `./+native-intent.tsx`.
+  const nativeIntentKey =
+    nativeIntentFile ??
+    (nativeIntentOverride &&
+      (/^\.\/\+native-intent\.[tj]sx?$/.test(nativeIntentOverride)
+        ? nativeIntentOverride
+        : './+native-intent.js'));
 
   const uniqueKeys = Array.from(
     new Set([
