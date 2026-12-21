@@ -41,13 +41,7 @@ export function useRemindersPermissions(
   if (Platform.OS !== 'ios') {
     // While for getRemindersPermissions and other iOS-specific functions we throw UnavailabilityError,
     // returning a denied permission response is a deliberate choice to make it work without needing to wrap it in try/catch.
-    const response: PermissionResponse = {
-      canAskAgain: false,
-      expires: 'never',
-      granted: false,
-      status: PermissionStatus.DENIED,
-    };
-    return [response, async () => response, async () => response];
+    return [UNAVAILABLE_RESPONSE, getUnavailableResponse, getUnavailableResponse];
   }
   return createRemindersPermissionHook(options);
 }
@@ -56,3 +50,16 @@ const createRemindersPermissionHook = createPermissionHook({
   getMethod: () => Calendar.getRemindersPermissions(),
   requestMethod: () => Calendar.requestRemindersPermissions(),
 });
+
+// Module-level so the hook returns the same references on every render;
+// a new object each time would re-run effects that depend on it.
+const UNAVAILABLE_RESPONSE: PermissionResponse = {
+  canAskAgain: false,
+  expires: 'never',
+  granted: false,
+  status: PermissionStatus.DENIED,
+};
+
+async function getUnavailableResponse(): Promise<PermissionResponse> {
+  return UNAVAILABLE_RESPONSE;
+}
