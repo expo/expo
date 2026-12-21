@@ -271,6 +271,7 @@ export declare class MathUtils {
 
 export declare class Shapes extends NativeModule {
   length(point: Point): number;
+  Point: typeof Point;
 }
 `
     );
@@ -839,6 +840,50 @@ export declare class M extends NativeModule {
     expect(result.source).toContain('export type StateViewRef = HostInstance;');
     expect(result.source).not.toContain('__');
     expect(result.warnings).toEqual([]);
+  });
+
+  it('declares the classes of a module as its members, like native', () => {
+    const jsClass = (name: string, jsName: string) => ({
+      name,
+      jsName,
+      file: FILE,
+      events: [],
+      properties: [],
+      functions: [],
+    });
+    const result = render({
+      ...emptySurface,
+      sharedObjects: [jsClass('Database.Statement', 'Statement')],
+      classes: [jsClass('Row', 'Row')],
+      modules: [
+        {
+          name: 'SQLiteModule',
+          jsName: 'ExpoSQLite',
+          file: FILE,
+          events: [],
+          functions: [],
+          properties: [{ name: 'Row', jsName: 'Row', type: Str, readonly: true, static: false }],
+          // The scan found no class named `Cursor`, so it has no JS name.
+          classes: [
+            { name: 'Database.Statement', jsName: 'Statement' },
+            { name: 'Row', jsName: 'Row' },
+            { name: 'Cursor' },
+          ],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export declare class ExpoSQLite extends NativeModule {
+  readonly Row: string;
+  Statement: typeof Statement;
+}`);
+    expect(result.warnings).toEqual([
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'SQLiteModule.Row',
+        message: "another member already uses the JS name 'Row', so this one was skipped",
+      },
+    ]);
   });
 
   it('keeps functions sharing a JS name, which TypeScript reads as overloads', () => {

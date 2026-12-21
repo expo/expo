@@ -55,6 +55,7 @@ const sampleScan = {
         name: 'MyModule',
         jsName: 'MyModule',
         file: '/pkg/ios/Demo.swift',
+        classes: [],
         events: [],
         functions: [],
         properties: [

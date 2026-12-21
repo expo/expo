@@ -321,6 +321,10 @@ export function renderSurface(
   for (const module of modules) {
     refs.set(module.name, module.jsName);
   }
+  // Qualified Swift class name -> the TS name of a shared object or `@JSClass` class in this file.
+  const classNames = new Map(
+    [...sharedObjects, ...classes].map((jsClass) => [jsClass.name, jsClass.jsName])
+  );
 
   // Module specifier -> rendered type import specifiers (`Foo` or `Foo as Bar`).
   const imports = new Map<string, Set<string>>();
@@ -464,7 +468,9 @@ export function renderSurface(
       renderSharedObject(sharedObject, makeContext, claimTypeName, eventsTypes)
     ),
     ...classes.map((jsClass) => renderJSClass(jsClass, makeContext)),
-    ...modules.flatMap((module) => renderModule(module, makeContext, claimTypeName, eventsTypes)),
+    ...modules.flatMap((module) =>
+      renderModule(module, makeContext, claimTypeName, eventsTypes, classNames)
+    ),
     ...views.flatMap((view) => renderView(view, makeContext, addImport)),
   ];
   const counts: DeclarationCounts = {
@@ -780,12 +786,17 @@ function renderClassMembers(jsClass: ExportedJSClass, makeContext: ContextFactor
   return members;
 }
 
-/** The events type (when it got its own declaration) and the class, in that order. */
+/**
+ * The events type (when it got its own declaration) and the class, in that order. Like native, the
+ * class has the classes of `@ExpoModule(classes:)` that this file declares as members, after the
+ * properties and functions.
+ */
 function renderModule(
   module: ExportedModule,
   makeContext: ContextFactory,
   claimTypeName: (name: string) => boolean,
-  eventsTypes: Map<string, string>
+  eventsTypes: Map<string, string>,
+  classNames: Map<string, string>
 ): string[] {
   // JS only ever sees the module instance that `requireNativeModule` returns, so a member the Swift
   // side declares `static` is still an instance member of that class in TS.
@@ -798,6 +809,20 @@ function renderModule(
       renderFunction(fn, module, makeContext, names, { includeStatic: false })
     ),
   ].filter((member): member is string => member !== null);
+  for (const moduleClass of module.classes) {
+    const className = classNames.get(moduleClass.name);
+    if (!className || !moduleClass.jsName) {
+      continue;
+    }
+    if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
+      makeContext(module.file, `${module.name}.${moduleClass.jsName}`).warn(
+        'skipped',
+        memberTakenWarning(`JS name '${moduleClass.jsName}'`)
+      );
+      continue;
+    }
+    members.push(`${memberName(moduleClass.jsName)}: typeof ${className};`);
+  }
   const events = renderEvents(module, module.jsName, makeContext, claimTypeName);
   if (events.typeName) {
     eventsTypes.set(module.jsName, events.typeName);

@@ -166,6 +166,7 @@ describe(typegenCommand, () => {
           events: [],
           functions: [],
           properties: [],
+          classes: [],
         },
       ],
       enums: [],
