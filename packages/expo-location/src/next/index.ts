@@ -52,7 +52,6 @@ export {
   LocationButtonIOSText,
   type LocationButtonText,
   type LocationButtonStyle,
-  type LocationButtonPermissionResult,
   type LocationButtonError,
   type LocationButtonProps,
 } from './types';

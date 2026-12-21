@@ -274,8 +274,7 @@ export type Props = {
    * Whether the app uses precise location only through `LocationButton`. When `true`, the
    * `ACCESS_FINE_LOCATION` permission gets the `onlyForLocationButton` flag, so the normal
    * permission dialog no longer offers precise location and precise location is only available
-   * from a location button session. Set it when no other feature needs precise location. Run
-   * `npx expo prebuild` after you change this option.
+   * from a location button session. Set it when no other feature needs precise location.
    * @default false
    * @platform android
    */

@@ -1,60 +1,54 @@
 package expo.modules.location.next.locationbutton
 
-import android.Manifest
 import android.content.Context
 import android.graphics.Color
+import android.util.TypedValue
+import android.view.View
 import androidx.core.locationbutton.LocationButton
 import expo.modules.kotlin.AppContext
+import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.types.ColorCompat
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
+import expo.modules.location.next.LocationPermissionResponse
 import expo.modules.location.next.NoPermissionsModuleException
-import expo.modules.location.next.requestForegroundPermissions
+import expo.modules.location.next.getLocationPermissions
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-private const val DEFAULT_BACKGROUND_COLOR = 0xFF023C69.toInt()
+private const val FALLBACK_BACKGROUND_COLOR = 0xFF023C69.toInt()
 private const val DEFAULT_TINT_COLOR = 0xFFA4A4A4.toInt()
 private const val DEFAULT_CORNER_RADIUS = 8.0
-
-private fun detailOf(throwable: Throwable): String = throwable.message ?: throwable.javaClass.name
-
-private fun sessionErrorMessage(throwable: Throwable): String =
-  "The location button failed; the system location button session reported an error (${detailOf(throwable)}). " +
-    "The button does not react until it is mounted again. " +
-    "Check that the merged app manifest has the android.permission.USE_LOCATION_BUTTON permission, then mount the button again."
-
-private fun permissionRequestErrorMessage(throwable: Throwable): String =
-  "The location button failed; the precise location request after the tap threw an error (${detailOf(throwable)}). " +
-    "Tap the button again. Report the error detail if it persists."
+private const val SYSTEM_MIN_PADDING = 4
+private const val WIDTH_FROM_LAYOUT = -1
 
 class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   override val shouldUseAndroidLayout = true
 
-  private val onPermissionResult by EventDispatcher<Map<String, Any>>()
+  private val onPermissionResult by EventDispatcher<LocationPermissionResponse>()
   private val onError by EventDispatcher<Map<String, Any>>()
 
   var textType = LocationButton.TEXT_TYPE_NONE
   var buttonBackgroundColor: Color? = null
   var tintColor: Color? = null
   var cornerRadius: Double? = null
+  var stretchesWidth = false
 
-  private var permissionRequest: Job? = null
-  private var usesIntrinsicWidth = false
-  private var usesIntrinsicHeight = false
+  private var reportedWidth = 0
+  private var reportedHeight = 0
   private val button = LocationButton(context)
+  private val defaultBackgroundColor = themePrimaryColor()
 
   init {
+    val horizontalPadding = (SYSTEM_MIN_PADDING * resources.displayMetrics.density).toInt()
+    button.setPadding(horizontalPadding, 0, horizontalPadding, 0)
+    button.id = View.generateViewId()
     button.parentActivity = appContext.currentActivity
-    button.setOnPermissionResultListener { isGranted ->
-      onPermissionResult(mapOf("granted" to isGranted))
+    button.setOnPermissionResultListener {
+      reportPermissions()
     }
     button.setOnErrorListener { throwable ->
-      onError(mapOf("message" to sessionErrorMessage(throwable)))
-    }
-    button.setOnRequestPermissionsListener {
-      requestPreciseLocation()
+      reportError(LocationButtonSessionFailed(throwable))
     }
     addView(button, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
@@ -62,52 +56,63 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
   fun applyProps() {
     val tint = tintColor?.let { ColorCompat.toArgb(it) } ?: DEFAULT_TINT_COLOR
     button.setTextType(textType)
-    button.setBackgroundColor(buttonBackgroundColor?.let { ColorCompat.toArgb(it) } ?: DEFAULT_BACKGROUND_COLOR)
+    button.setBackgroundColor(buttonBackgroundColor?.let { ColorCompat.toArgb(it) } ?: defaultBackgroundColor)
     button.setTextColor(tint)
     button.setIconTint(tint)
     button.setCornerRadius(((cornerRadius ?: DEFAULT_CORNER_RADIUS) * resources.displayMetrics.density).toFloat())
+    requestLayout()
   }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    if (MeasureSpec.getSize(widthMeasureSpec) == 0) {
-      usesIntrinsicWidth = true
+    val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+    button.measure(unspecified, unspecified)
+    val ownHeight = button.measuredHeight
+    val givenHeight = MeasureSpec.getSize(heightMeasureSpec)
+    if (givenHeight > 0) {
+      button.measure(unspecified, MeasureSpec.makeMeasureSpec(givenHeight, MeasureSpec.EXACTLY))
     }
-    if (MeasureSpec.getSize(heightMeasureSpec) == 0) {
-      usesIntrinsicHeight = true
+    val ownWidth = if (stretchesWidth) {
+      WIDTH_FROM_LAYOUT
+    } else {
+      button.measuredWidth
     }
-    if (usesIntrinsicWidth || usesIntrinsicHeight) {
-      val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-      button.measure(unspecified, unspecified)
+    if (ownWidth != reportedWidth || ownHeight != reportedHeight) {
+      reportedWidth = ownWidth
+      reportedHeight = ownHeight
       val density = resources.displayMetrics.density.toDouble()
-      val width = if (usesIntrinsicWidth) {
-        button.measuredWidth / density
-      } else {
+      val width = if (ownWidth == WIDTH_FROM_LAYOUT) {
         Double.NaN
-      }
-      val height = if (usesIntrinsicHeight) {
-        button.measuredHeight / density
       } else {
-        Double.NaN
+        ownWidth / density
       }
-      shadowNodeProxy.setViewSize(width, height)
+      shadowNodeProxy.setViewSize(width, ownHeight / density)
     }
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
   }
 
-  private fun requestPreciseLocation() {
-    if (permissionRequest?.isActive == true) {
-      return
+  private fun themePrimaryColor(): Int {
+    val value = TypedValue()
+    val isResolved = context.theme.resolveAttribute(android.R.attr.colorPrimary, value, true)
+    if (isResolved && value.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT) {
+      return value.data
     }
-    permissionRequest = appContext.mainQueue.launch {
+    return FALLBACK_BACKGROUND_COLOR
+  }
+
+  private fun reportPermissions() {
+    appContext.mainQueue.launch {
       try {
         val permissions = appContext.permissions ?: throw NoPermissionsModuleException()
-        permissions.requestForegroundPermissions(null)
-        onPermissionResult(mapOf("granted" to permissions.hasGrantedPermissions(Manifest.permission.ACCESS_FINE_LOCATION)))
+        onPermissionResult(permissions.getLocationPermissions(false))
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        onError(mapOf("message" to permissionRequestErrorMessage(e)))
+        reportError(LocationButtonPermissionReadFailed(e))
       }
     }
+  }
+
+  private fun reportError(error: CodedException) {
+    onError(mapOf("code" to error.code, "message" to (error.message ?: error.toString())))
   }
 }

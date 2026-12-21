@@ -3,8 +3,8 @@ import type { ColorValue, NativeSyntheticEvent, StyleProp } from 'react-native';
 import type {
   LocationButtonAndroidText,
   LocationButtonError,
-  LocationButtonPermissionResult,
   LocationButtonStyle,
+  LocationPermissionResponse,
 } from '../../types';
 
 export type NativeLocationButtonViewProps = {
@@ -13,6 +13,9 @@ export type NativeLocationButtonViewProps = {
   tintColor?: ColorValue;
   cornerRadius?: number;
   style?: StyleProp<LocationButtonStyle>;
-  onPermissionResult?: (event: NativeSyntheticEvent<LocationButtonPermissionResult>) => void;
+  accessibilityLabel?: string;
+  testID?: string;
+  stretchesWidth?: boolean;
+  onPermissionResult?: (event: NativeSyntheticEvent<LocationPermissionResponse>) => void;
   onError?: (event: NativeSyntheticEvent<LocationButtonError>) => void;
 };

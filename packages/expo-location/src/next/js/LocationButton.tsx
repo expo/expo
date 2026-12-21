@@ -1,11 +1,11 @@
 import { Platform, UnavailabilityError } from 'expo';
-import type { NativeSyntheticEvent } from 'react-native';
+import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
 
 import { NativeLocationButtonView } from '../native';
 import type {
   LocationButtonError,
-  LocationButtonPermissionResult,
   LocationButtonProps,
+  LocationPermissionResponse,
 } from '../types';
 
 /**
@@ -46,17 +46,20 @@ export function LocationButton(props: LocationButtonProps) {
   if (Platform.OS !== 'android') {
     throw new UnavailabilityError('expo-location', 'LocationButton');
   }
-  const { text, onPermissionResult, onError } = props;
+  const { text, style, onPermissionResult, onError } = props;
+  const stretchesWidth = StyleSheet.flatten(style)?.alignSelf === 'stretch';
 
   return (
     <NativeLocationButtonView
       {...props}
       text={text?.android}
-      onPermissionResult={(event: NativeSyntheticEvent<LocationButtonPermissionResult>) => {
-        onPermissionResult?.({ granted: event.nativeEvent.granted });
+      stretchesWidth={stretchesWidth}
+      onPermissionResult={(event: NativeSyntheticEvent<LocationPermissionResponse>) => {
+        const { status, granted, canAskAgain, expires, scope, accuracy } = event.nativeEvent;
+        onPermissionResult?.({ status, granted, canAskAgain, expires, scope, accuracy });
       }}
       onError={(event: NativeSyntheticEvent<LocationButtonError>) => {
-        onError?.({ message: event.nativeEvent.message });
+        onError?.({ code: event.nativeEvent.code, message: event.nativeEvent.message });
       }}
     />
   );
