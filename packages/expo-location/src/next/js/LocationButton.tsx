@@ -9,6 +9,8 @@ import type {
   LocationPermissionResponse,
 } from '../types';
 
+let NativeLocationButtonView: ComponentType<NativeLocationButtonViewProps> | undefined;
+
 /**
  * A button that asks for the precise location with a text that the user recognizes from the
  * system.
@@ -45,8 +47,6 @@ import type {
  * ```
  * @platform android
  */
-let NativeLocationButtonView: ComponentType<NativeLocationButtonViewProps> | undefined;
-
 export function LocationButton(props: LocationButtonProps) {
   if (Platform.OS !== 'android') {
     throw new UnavailabilityError('expo-location', 'LocationButton');
