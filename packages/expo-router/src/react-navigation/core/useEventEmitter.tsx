@@ -6,6 +6,8 @@ import type { EventArg, EventConsumer, EventEmitter } from './types';
 
 export type NavigationEventEmitter<T extends Record<string, any>> = EventEmitter<T> & {
   create: (target: string) => EventConsumer<T>;
+  addFocusEffectCleanup: (target: string, cleanup: () => void) => () => void;
+  runFocusEffectCleanups: (target: string) => void;
 };
 
 type Listeners = Set<(e: any) => void>;
@@ -19,6 +21,32 @@ export function useEventEmitter<T extends Record<string, any>>(
   const latestListen = useLatestCallback((e: any) => listen?.(e));
 
   const listeners = React.useRef<Record<string, Record<string, Listeners>>>(Object.create(null));
+  // Like event listeners, these registrations outlive replacements of a route's navigation object.
+  const focusEffectCleanups = React.useRef(new Map<string, Set<() => void>>());
+
+  const addFocusEffectCleanup = React.useCallback((target: string, cleanup: () => void) => {
+    let callbacks = focusEffectCleanups.current.get(target);
+    if (!callbacks) {
+      callbacks = new Set();
+      focusEffectCleanups.current.set(target, callbacks);
+    }
+
+    callbacks.add(cleanup);
+    return () => {
+      if (callbacks.delete(cleanup) && callbacks.size === 0) {
+        focusEffectCleanups.current.delete(target);
+      }
+    };
+  }, []);
+
+  const runFocusEffectCleanups = React.useCallback((target: string) => {
+    const callbacks = focusEffectCleanups.current.get(target);
+    if (callbacks) {
+      for (const cleanup of [...callbacks]) {
+        cleanup();
+      }
+    }
+  }, []);
 
   const create = React.useCallback((target: string) => {
     const removeListener = (type: string, callback: (data: any) => void) => {
@@ -137,5 +165,8 @@ export function useEventEmitter<T extends Record<string, any>>(
     [latestListen]
   );
 
-  return React.useMemo(() => ({ create, emit }), [create, emit]);
+  return React.useMemo(
+    () => ({ create, emit, addFocusEffectCleanup, runFocusEffectCleanups }),
+    [create, emit, addFocusEffectCleanup, runFocusEffectCleanups]
+  );
 }

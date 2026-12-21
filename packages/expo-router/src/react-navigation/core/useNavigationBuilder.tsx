@@ -598,9 +598,7 @@ export function useNavigationBuilder<
     routeNode,
   });
   const focusedRouteKey = state.routes[state.index]?.key;
-  useFocusedRouteCleanup(
-    focusedRouteKey === undefined ? undefined : descriptors[focusedRouteKey]?.navigation
-  );
+  useFocusedRouteCleanup(focusedRouteKey, emitter.runFocusEffectCleanups);
 
   useCurrentRender({
     state,

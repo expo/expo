@@ -8,7 +8,7 @@ import {
   type ParamListBase,
   type Router,
 } from '../routers';
-import { focusEffectCleanups } from './focusEffectCleanup';
+import { registerFocusEffectCleanup } from './focusEffectCleanup';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';
@@ -39,10 +39,7 @@ type NavigationCache<
   State extends NavigationState,
   ScreenOptions extends object,
   EventMap extends Record<string, any>,
-> = Record<
-  string,
-  NavigationItem<State, ScreenOptions, EventMap> & { [focusEffectCleanups]?: Set<() => void> }
->;
+> = Record<string, NavigationItem<State, ScreenOptions, EventMap>>;
 
 /**
  * Hook to cache navigation objects for each screen in the navigator.
@@ -167,18 +164,15 @@ export function useNavigationCache<
     route: { key: string; name: string },
     isPreloaded: boolean
   ): NavigationItem<State, ScreenOptions, EventMap> => {
-    const preloadedKey = `p\0${route.key}`;
-    const key = isPreloaded ? preloadedKey : route.key;
+    const key = isPreloaded ? `p\0${route.key}` : route.key;
     const cachedNavigation = cache.current[key];
     if (cachedNavigation) {
       return cachedNavigation;
     }
 
     const navigation = createNavigation(route, isPreloaded);
-    // Suspense can keep a focus effect registered with the other navigation object for this route.
-    const otherNavigation = cache.current[isPreloaded ? route.key : preloadedKey];
-    Object.defineProperty(navigation, focusEffectCleanups, {
-      value: otherNavigation?.[focusEffectCleanups] ?? new Set<() => void>(),
+    Object.defineProperty(navigation, registerFocusEffectCleanup, {
+      value: (cleanup: () => void) => emitter.addFocusEffectCleanup(route.key, cleanup),
     });
     cache.current[key] = navigation;
     return navigation;

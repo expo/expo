@@ -1,46 +1,35 @@
 'use client';
-import { use, useEffect } from 'react';
+import { use, useCallback, useEffect } from 'react';
 
 import { NavigationContext } from './NavigationContext';
 
-export const focusEffectCleanups = Symbol('focusEffectCleanups');
+export const registerFocusEffectCleanup = Symbol('registerFocusEffectCleanup');
 
-type CleanupOwner = object & { [focusEffectCleanups]?: Set<() => void> };
+type CleanupOwner = object & {
+  [registerFocusEffectCleanup]?: (cleanup: () => void) => () => void;
+};
 
 export function addFocusEffectCleanup(navigation: CleanupOwner, cleanup: () => void) {
-  const callbacks = navigation[focusEffectCleanups];
-  if (!callbacks) {
-    return;
-  }
-
-  callbacks.add(cleanup);
-  return () => {
-    callbacks.delete(cleanup);
-  };
+  return navigation[registerFocusEffectCleanup]?.(cleanup);
 }
 
-export function useFocusedRouteCleanup(focusedNavigation: CleanupOwner | undefined) {
+export function useFocusedRouteCleanup(
+  focusedRouteKey: string | undefined,
+  runFocusEffectCleanups: (target: string) => void
+) {
   const parentNavigation = use(NavigationContext);
 
-  useEffect(() => {
-    const callbacks = focusedNavigation?.[focusEffectCleanups];
-    if (!callbacks) {
-      return;
+  const cleanup = useCallback(() => {
+    if (focusedRouteKey !== undefined) {
+      runFocusEffectCleanups(focusedRouteKey);
     }
+  }, [focusedRouteKey, runFocusEffectCleanups]);
 
-    const cleanup = () => {
-      for (const callback of [...callbacks]) {
-        callback();
-      }
-    };
+  // Suspense can preserve the old passive effects. Clean them up before passive setup.
+  useEffect(() => cleanup, [cleanup]);
 
+  useEffect(() => {
     // A suspended child navigator can still have active effects when its parent loses focus.
-    const unregister = parentNavigation && addFocusEffectCleanup(parentNavigation, cleanup);
-
-    return () => {
-      unregister?.();
-      // Suspense can preserve the old passive effects. Clean them up before passive setup.
-      cleanup();
-    };
-  }, [focusedNavigation, parentNavigation]);
+    return parentNavigation && addFocusEffectCleanup(parentNavigation, cleanup);
+  }, [parentNavigation, cleanup]);
 }

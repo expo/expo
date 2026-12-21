@@ -120,6 +120,63 @@ it('cleans up before the next focus effect when a prefetched screen suspends on 
   expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
 });
 
+it('cleans up a suspended leaf after its prefetched parent is promoted', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function Second() {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push('setup Second');
+        return () => {
+          effects.push('cleanup Second');
+        };
+      }, [])
+    );
+    if (pathname !== '/') {
+      use(pending);
+    }
+    return <Text>Second</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => <Text>Home</Text>,
+    'second/_layout': () => (
+      <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />
+    ),
+    'second/index': () => (
+      <Suspense fallback={<Text>Loading Second</Text>}>
+        <Second />
+      </Suspense>
+    ),
+    third: function Third() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Third');
+        }, [])
+      );
+      return <Text>Third</Text>;
+    },
+  });
+
+  await act(() => router.prefetch('/second'));
+
+  expect(screen.getByText('Second', { includeHiddenElements: true })).not.toBeVisible();
+  expect(effects).toEqual([]);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Loading Second')).toBeVisible();
+  expect(effects).toEqual(['setup Second']);
+
+  await act(() => router.push('/third'));
+
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
+});
+
 it('cleans up a prefetched child navigator that suspends on push', async () => {
   const effects: string[] = [];
   const pending = new Promise<never>(() => {});
