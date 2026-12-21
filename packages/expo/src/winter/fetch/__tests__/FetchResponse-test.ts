@@ -2,6 +2,7 @@
 
 /** @jest-environment node */
 
+import { FetchError } from '../FetchErrors';
 import { FetchResponse } from '../FetchResponse';
 
 globalThis.ReadableStream = require('node:stream/web').ReadableStream;
@@ -191,6 +192,54 @@ describe('FetchResponse', () => {
       response.body!.getReader();
       response.abort();
       expect(() => response.abort()).not.toThrow();
+    });
+  });
+
+  describe('native failure while reading the body', () => {
+    const NativeResponse = Object.getPrototypeOf(FetchResponse.prototype);
+    const lost = () => new Error('The network connection was lost.');
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    async function expectFetchError(read: Promise<unknown>) {
+      const error = await read.then(
+        () => null,
+        (e: unknown) => e
+      );
+      expect(error).toBeInstanceOf(FetchError);
+      expect((error as Error).message).toBe('fetch failed: The network connection was lost.');
+    }
+
+    it('rejects text() and json() with a FetchError', async () => {
+      jest.spyOn(NativeResponse, 'text').mockRejectedValue(lost());
+      await expectFetchError(makeResponse().text());
+      await expectFetchError(makeResponse().json());
+    });
+
+    it('rejects arrayBuffer() with a FetchError', async () => {
+      jest.spyOn(NativeResponse, 'arrayBuffer').mockRejectedValue(lost());
+      await expectFetchError(makeResponse().arrayBuffer());
+    });
+
+    it('errors the body stream with a FetchError when native fails mid-body', async () => {
+      const response = makeResponse();
+      (response as any).startStreaming = async () => null;
+
+      const read = response.body!.getReader().read();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      (response as any).emit('didFailWithError', 'The network connection was lost.');
+      await expectFetchError(read);
+    });
+
+    it('errors the body stream with a FetchError when the request failed before the first read', async () => {
+      const response = makeResponse();
+      (response as any).startStreaming = async () => {
+        throw lost();
+      };
+
+      await expectFetchError(response.body!.getReader().read());
     });
   });
 
