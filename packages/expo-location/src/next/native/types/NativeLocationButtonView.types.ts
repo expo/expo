@@ -1,20 +1,17 @@
-import type { ColorValue, NativeSyntheticEvent, StyleProp } from 'react-native';
+import type { NativeSyntheticEvent } from 'react-native';
 
 import type {
   LocationButtonAndroidText,
   LocationButtonError,
-  LocationButtonStyle,
+  LocationButtonProps,
   LocationPermissionResponse,
 } from '../../types';
 
-export type NativeLocationButtonViewProps = {
+export type NativeLocationButtonViewProps = Omit<
+  LocationButtonProps,
+  'text' | 'onPermissionResult' | 'onError'
+> & {
   text?: LocationButtonAndroidText;
-  backgroundColor?: ColorValue;
-  tintColor?: ColorValue;
-  cornerRadius?: number;
-  style?: StyleProp<LocationButtonStyle>;
-  accessibilityLabel?: string;
-  testID?: string;
   stretchesWidth?: boolean;
   onPermissionResult?: (event: NativeSyntheticEvent<LocationPermissionResponse>) => void;
   onError?: (event: NativeSyntheticEvent<LocationButtonError>) => void;

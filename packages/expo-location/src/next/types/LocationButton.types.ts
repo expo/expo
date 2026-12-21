@@ -1,6 +1,7 @@
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
 import type { LocationPermissionResponse } from './Permissions.types';
+import type { WatchError } from './Watch.types';
 
 /**
  * A text that the Android location button shows. Each value is the exact English text that the
@@ -91,18 +92,11 @@ export type LocationButtonStyle = Pick<
 };
 
 /**
- * An error that the location button reports.
+ * An error that the location button reports. `code` is `ERR_LOCATION_BUTTON_SESSION_FAILED` when
+ * the session with the system button fails, and `ERR_LOCATION_BUTTON_PERMISSION_REQUEST_FAILED`
+ * when the permission request fails.
  */
-export type LocationButtonError = {
-  /**
-   * A stable identifier of the failure, for branching in code.
-   */
-  code: string;
-  /**
-   * A description of what failed.
-   */
-  message: string;
-};
+export type LocationButtonError = WatchError;
 
 /**
  * Props of the [`LocationButton`](#locationbutton) component.
@@ -114,10 +108,9 @@ export type LocationButtonProps = {
    */
   text?: LocationButtonText;
   /**
-   * The background color of the button. The default is the primary color of the Android app
-   * theme, which the `primaryColor` field of the app config sets.
+   * The background color of the button.
    *
-   * @default '#023C69'
+   * @default The primary color of the Android app theme
    */
   backgroundColor?: ColorValue;
   /**
@@ -135,8 +128,10 @@ export type LocationButtonProps = {
   /**
    * The layout of the button: size, flex, margins and position. Colors and corners come from
    * `backgroundColor`, `tintColor` and `cornerRadius`. Without a size, the button takes the size
-   * of its platform button. On Android API 37 and higher, the system ignores a tap on a button
-   * that is smaller than 48 by 48 density-independent pixels, and no callback runs.
+   * of its platform button. For a button as wide as a column parent, set `alignSelf: 'stretch'`.
+   * The button is at most 136 density-independent pixels high. On Android API 37 and higher, the
+   * system ignores a tap on a button that is smaller than 48 by 48 density-independent pixels,
+   * and no callback runs.
    */
   style?: StyleProp<LocationButtonStyle>;
   /**
@@ -149,14 +144,16 @@ export type LocationButtonProps = {
   testID?: string;
   /**
    * Called after a tap with the foreground location permission, the same value that
-   * [`getForegroundPermissions`](#getforegroundpermissions) returns. On Android API 37 and
-   * higher, the system grants the location one time; the response does not tell a one-time grant
-   * apart from a normal grant.
+   * [`getForegroundPermissions`](#getforegroundpermissions) returns. `granted` is also `true` for
+   * an approximate location, so check that `accuracy` is `LocationAccuracy.FULL`. On Android API
+   * 37 and higher, the system grants the location one time. The response does not show that:
+   * `expires` is `'never'`, and a later session can need a new tap.
    */
   onPermissionResult?: (response: LocationPermissionResponse) => void;
   /**
-   * Called when the button fails to handle a tap. On Android API 37 and higher, the session with
-   * the system button can fail. On all API levels, the read of the permission after a tap can fail.
+   * Called when the button fails. On Android API 37 and higher, the session with the system
+   * button can fail, also without a tap. On lower API levels, the permission request after a tap
+   * can fail.
    */
   onError?: (error: LocationButtonError) => void;
 };

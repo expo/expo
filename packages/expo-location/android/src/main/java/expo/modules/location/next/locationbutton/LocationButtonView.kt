@@ -3,7 +3,6 @@ package expo.modules.location.next.locationbutton
 import android.content.Context
 import android.graphics.Color
 import android.util.TypedValue
-import android.view.View
 import androidx.core.locationbutton.LocationButton
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.exception.CodedException
@@ -13,14 +12,15 @@ import expo.modules.kotlin.views.ExpoView
 import expo.modules.location.next.LocationPermissionResponse
 import expo.modules.location.next.NoPermissionsModuleException
 import expo.modules.location.next.getLocationPermissions
+import expo.modules.location.next.requestForegroundPermissions
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 private const val FALLBACK_BACKGROUND_COLOR = 0xFF023C69.toInt()
 private const val DEFAULT_TINT_COLOR = 0xFFA4A4A4.toInt()
 private const val DEFAULT_CORNER_RADIUS = 8.0
 private const val SYSTEM_MIN_PADDING = 4
-private const val WIDTH_FROM_LAYOUT = -1
 
 class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   override val shouldUseAndroidLayout = true
@@ -34,7 +34,8 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
   var cornerRadius: Double? = null
   var stretchesWidth = false
 
-  private var reportedWidth = 0
+  private var reportedWidth: Int? = 0
+  private var permissionRequest: Job? = null
   private var reportedHeight = 0
   private val button = LocationButton(context)
   private val defaultBackgroundColor = themePrimaryColor()
@@ -42,10 +43,12 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
   init {
     val horizontalPadding = (SYSTEM_MIN_PADDING * resources.displayMetrics.density).toInt()
     button.setPadding(horizontalPadding, 0, horizontalPadding, 0)
-    button.id = View.generateViewId()
     button.parentActivity = appContext.currentActivity
     button.setOnPermissionResultListener {
-      reportPermissions()
+      reportPermissions(shouldRequest = false)
+    }
+    button.setOnRequestPermissionsListener {
+      reportPermissions(shouldRequest = true)
     }
     button.setOnErrorListener { throwable ->
       reportError(LocationButtonSessionFailed(throwable))
@@ -72,7 +75,7 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
       button.measure(unspecified, MeasureSpec.makeMeasureSpec(givenHeight, MeasureSpec.EXACTLY))
     }
     val ownWidth = if (stretchesWidth) {
-      WIDTH_FROM_LAYOUT
+      null
     } else {
       button.measuredWidth
     }
@@ -80,12 +83,7 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
       reportedWidth = ownWidth
       reportedHeight = ownHeight
       val density = resources.displayMetrics.density.toDouble()
-      val width = if (ownWidth == WIDTH_FROM_LAYOUT) {
-        Double.NaN
-      } else {
-        ownWidth / density
-      }
-      shadowNodeProxy.setViewSize(width, ownHeight / density)
+      shadowNodeProxy.setViewSize(ownWidth?.div(density) ?: Double.NaN, ownHeight / density)
     }
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
   }
@@ -99,15 +97,21 @@ class LocationButtonView(context: Context, appContext: AppContext) : ExpoView(co
     return FALLBACK_BACKGROUND_COLOR
   }
 
-  private fun reportPermissions() {
-    appContext.mainQueue.launch {
+  private fun reportPermissions(shouldRequest: Boolean) {
+    if (shouldRequest && permissionRequest?.isActive == true) {
+      return
+    }
+    permissionRequest = appContext.mainQueue.launch {
       try {
         val permissions = appContext.permissions ?: throw NoPermissionsModuleException()
+        if (shouldRequest) {
+          permissions.requestForegroundPermissions(null)
+        }
         onPermissionResult(permissions.getLocationPermissions(false))
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        reportError(LocationButtonPermissionReadFailed(e))
+        reportError(LocationButtonPermissionRequestFailed(e))
       }
     }
   }

@@ -1,7 +1,8 @@
-import { Platform, UnavailabilityError } from 'expo';
+import { Platform, UnavailabilityError, requireNativeView } from 'expo';
+import type { ComponentType } from 'react';
 import { StyleSheet, type NativeSyntheticEvent } from 'react-native';
 
-import { NativeLocationButtonView } from '../native';
+import type { NativeLocationButtonViewProps } from '../native/types/NativeLocationButtonView.types';
 import type {
   LocationButtonError,
   LocationButtonProps,
@@ -27,25 +28,33 @@ import type {
  *
  * @example
  * ```tsx
- * <LocationButton
- *   text={{
- *     ios: LocationButtonIOSText.SHARE_CURRENT_LOCATION,
- *     android: LocationButtonAndroidText.SHARE_PRECISE_LOCATION,
- *   }}
- *   onPermissionResult={({ granted }) => {
- *     if (granted) {
- *       Location.getPosition().then(setPosition);
- *     }
- *   }}
- *   onError={({ message }) => console.warn(message)}
- * />
+ * {Platform.OS === 'android' && (
+ *   <LocationButton
+ *     text={{
+ *       ios: LocationButtonIOSText.SHARE_CURRENT_LOCATION,
+ *       android: LocationButtonAndroidText.SHARE_PRECISE_LOCATION,
+ *     }}
+ *     onPermissionResult={({ accuracy }) => {
+ *       if (accuracy === LocationAccuracy.FULL) {
+ *         Location.getPosition().then(setPosition);
+ *       }
+ *     }}
+ *     onError={({ message }) => console.warn(message)}
+ *   />
+ * )}
  * ```
  * @platform android
  */
+let NativeLocationButtonView: ComponentType<NativeLocationButtonViewProps> | undefined;
+
 export function LocationButton(props: LocationButtonProps) {
   if (Platform.OS !== 'android') {
     throw new UnavailabilityError('expo-location', 'LocationButton');
   }
+  NativeLocationButtonView ??= requireNativeView<NativeLocationButtonViewProps>(
+    'LocationModuleNext',
+    'LocationButton'
+  );
   const { text, style, onPermissionResult, onError } = props;
   const stretchesWidth = StyleSheet.flatten(style)?.alignSelf === 'stretch';
 

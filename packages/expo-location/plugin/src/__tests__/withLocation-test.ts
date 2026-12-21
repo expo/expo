@@ -7,10 +7,11 @@ function fakeConfig(): ExpoConfig {
   return { name: 'test', slug: 'test' };
 }
 
-async function evalIosModAsync<T>(
+async function evalModAsync<T>(
   config: ExportedConfig,
   mod: Mod<T> | undefined,
-  modResults: T
+  modResults: T,
+  platform: 'ios' | 'android' = 'ios'
 ): Promise<T> {
   if (!mod) {
     throw new Error('Expected the mod to be registered');
@@ -20,32 +21,9 @@ async function evalIosModAsync<T>(
     modResults,
     modRequest: {
       projectRoot: '/app',
-      platformProjectRoot: '/app/ios',
+      platformProjectRoot: `/app/${platform}`,
       modName: 'test',
-      platform: 'ios',
-      introspect: true,
-    },
-    modRawConfig: config,
-  });
-  return result.modResults;
-}
-
-async function evalAndroidModAsync<T>(
-  config: ExportedConfig,
-  mod: Mod<T> | undefined,
-  modResults: T
-): Promise<T> {
-  if (!mod) {
-    throw new Error('Expected the mod to be registered');
-  }
-  const result = await mod({
-    ...config,
-    modResults,
-    modRequest: {
-      projectRoot: '/app',
-      platformProjectRoot: '/app/android',
-      modName: 'test',
-      platform: 'android',
+      platform,
       introspect: true,
     },
     modRawConfig: config,
@@ -56,7 +34,7 @@ async function evalAndroidModAsync<T>(
 describe('withLocation iOS motion configuration', () => {
   it('sets expo.location.motionActivityEnabled in podfile properties when motionUsagePermission is false', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), { motionUsagePermission: false });
-    const properties = await evalIosModAsync(config, config.mods?.ios?.podfileProperties, {});
+    const properties = await evalModAsync(config, config.mods?.ios?.podfileProperties, {});
     expect(properties['expo.location.motionActivityEnabled']).toBe('false');
   });
 
@@ -64,7 +42,7 @@ describe('withLocation iOS motion configuration', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       motionUsagePermission: 'Allow motion',
     });
-    const properties = await evalIosModAsync(config, config.mods?.ios?.podfileProperties, {
+    const properties = await evalModAsync(config, config.mods?.ios?.podfileProperties, {
       'expo.location.motionActivityEnabled': 'false',
     });
     expect(properties['expo.location.motionActivityEnabled']).toBeUndefined();
@@ -72,7 +50,7 @@ describe('withLocation iOS motion configuration', () => {
 
   it('removes a stale expo.location.motionActivityEnabled left by a previous prebuild without --clean when motionUsagePermission is not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const properties = await evalIosModAsync(config, config.mods?.ios?.podfileProperties, {
+    const properties = await evalModAsync(config, config.mods?.ios?.podfileProperties, {
       'expo.location.motionActivityEnabled': 'false',
     });
     expect(properties['expo.location.motionActivityEnabled']).toBeUndefined();
@@ -82,13 +60,13 @@ describe('withLocation iOS motion configuration', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       motionUsagePermission: 'Allow motion',
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSMotionUsageDescription).toBe('Allow motion');
   });
 
   it('sets the default NSMotionUsageDescription when not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSMotionUsageDescription).toBe(
       'Allow $(PRODUCT_NAME) to detect your current motion activity'
     );
@@ -99,7 +77,7 @@ describe('withLocation iOS motion configuration', () => {
       { ...fakeConfig(), ios: { infoPlist: { NSMotionUsageDescription: 'My own message' } } },
       { motionUsagePermission: false }
     );
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {
       NSMotionUsageDescription: 'My own message',
     });
     expect(infoPlist.NSMotionUsageDescription).toBeUndefined();
@@ -108,7 +86,7 @@ describe('withLocation iOS motion configuration', () => {
   it('writes ExpoLocation_motionActivityEnabled to Info.plist as false only when motionUsagePermission is false', async () => {
     const disabled: ExportedConfig = withLocation(fakeConfig(), { motionUsagePermission: false });
     expect(
-      (await evalIosModAsync(disabled, disabled.mods?.ios?.infoPlist, {}))
+      (await evalModAsync(disabled, disabled.mods?.ios?.infoPlist, {}))
         .ExpoLocation_motionActivityEnabled
     ).toBe(false);
 
@@ -117,7 +95,7 @@ describe('withLocation iOS motion configuration', () => {
     });
     expect(
       (
-        await evalIosModAsync(enabled, enabled.mods?.ios?.infoPlist, {
+        await evalModAsync(enabled, enabled.mods?.ios?.infoPlist, {
           ExpoLocation_motionActivityEnabled: false,
         })
       ).ExpoLocation_motionActivityEnabled
@@ -130,7 +108,7 @@ describe('withLocation iOS full accuracy message', () => {
 
   it('sets the default message when locationFullAccuracyPermission is not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({
       ExpoLocationFullAccuracy: DEFAULT_MESSAGE,
     });
@@ -140,7 +118,7 @@ describe('withLocation iOS full accuracy message', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       locationFullAccuracyPermission: 'Allow precise location',
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({
       ExpoLocationFullAccuracy: 'Allow precise location',
     });
@@ -150,7 +128,7 @@ describe('withLocation iOS full accuracy message', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       locationFullAccuracyPermission: false,
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toBeUndefined();
   });
 
@@ -158,7 +136,7 @@ describe('withLocation iOS full accuracy message', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       locationFullAccuracyPermission: 'Allow precise location',
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {
       NSLocationTemporaryUsageDescriptionDictionary: { Delivery: 'Track your delivery' },
     });
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({
@@ -171,7 +149,7 @@ describe('withLocation iOS full accuracy message', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       locationFullAccuracyPermission: false,
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {
       NSLocationTemporaryUsageDescriptionDictionary: { Delivery: 'Track your delivery' },
     });
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({
@@ -183,7 +161,7 @@ describe('withLocation iOS full accuracy message', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       locationFullAccuracyPermission: 'Allow precise location',
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {
       NSLocationTemporaryUsageDescriptionDictionary: { ExpoLocationFullAccuracy: 'Old message' },
     });
     expect(infoPlist.NSLocationTemporaryUsageDescriptionDictionary).toEqual({
@@ -197,7 +175,7 @@ describe('withLocation iOS reduced accuracy default', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       isIosReducedAccuracyByDefault: true,
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationDefaultAccuracyReduced).toBe(true);
   });
 
@@ -205,19 +183,19 @@ describe('withLocation iOS reduced accuracy default', () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {
       isIosReducedAccuracyByDefault: false,
     });
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationDefaultAccuracyReduced).toBeUndefined();
   });
 
   it('does not write NSLocationDefaultAccuracyReduced when isIosReducedAccuracyByDefault is not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {});
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {});
     expect(infoPlist.NSLocationDefaultAccuracyReduced).toBeUndefined();
   });
 
   it('leaves an existing NSLocationDefaultAccuracyReduced in place when isIosReducedAccuracyByDefault is not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const infoPlist = await evalIosModAsync(config, config.mods?.ios?.infoPlist, {
+    const infoPlist = await evalModAsync(config, config.mods?.ios?.infoPlist, {
       NSLocationDefaultAccuracyReduced: true,
     });
     expect(infoPlist.NSLocationDefaultAccuracyReduced).toBe(true);
@@ -241,10 +219,11 @@ describe('withLocation Android precise location only for the location button', (
     const config: ExportedConfig = withLocation(fakeConfig(), {
       isAndroidPreciseLocationOnlyForLocationButton: true,
     });
-    const manifest = await evalAndroidModAsync(
+    const manifest = await evalModAsync(
       config,
       config.mods?.android?.manifest,
-      manifestWith([{ 'android:name': FINE_LOCATION }])
+      manifestWith([{ 'android:name': FINE_LOCATION }]),
+      'android'
     );
     const permission = manifest.manifest['uses-permission'].find(
       (item: any) => item.$['android:name'] === FINE_LOCATION
@@ -256,10 +235,11 @@ describe('withLocation Android precise location only for the location button', (
     const config: ExportedConfig = withLocation(fakeConfig(), {
       isAndroidPreciseLocationOnlyForLocationButton: true,
     });
-    const manifest = await evalAndroidModAsync(
+    const manifest = await evalModAsync(
       config,
       config.mods?.android?.manifest,
-      manifestWith([])
+      manifestWith([]),
+      'android'
     );
     const fineLocation = manifest.manifest['uses-permission'].filter(
       (item: any) => item.$['android:name'] === FINE_LOCATION
@@ -270,12 +250,13 @@ describe('withLocation Android precise location only for the location button', (
 
   it('removes a stale onlyForLocationButton flag when the option is not provided', async () => {
     const config: ExportedConfig = withLocation(fakeConfig(), {});
-    const manifest = await evalAndroidModAsync(
+    const manifest = await evalModAsync(
       config,
       config.mods?.android?.manifest,
       manifestWith([
         { 'android:name': FINE_LOCATION, 'android:usesPermissionFlags': 'onlyForLocationButton' },
-      ])
+      ]),
+      'android'
     );
     const permission = manifest.manifest['uses-permission'].find(
       (item: any) => item.$['android:name'] === FINE_LOCATION
@@ -287,10 +268,11 @@ describe('withLocation Android precise location only for the location button', (
     const config: ExportedConfig = withLocation(fakeConfig(), {
       isAndroidPreciseLocationOnlyForLocationButton: false,
     });
-    const manifest = await evalAndroidModAsync(
+    const manifest = await evalModAsync(
       config,
       config.mods?.android?.manifest,
-      manifestWith([{ 'android:name': FINE_LOCATION, 'android:usesPermissionFlags': 'other' }])
+      manifestWith([{ 'android:name': FINE_LOCATION, 'android:usesPermissionFlags': 'other' }]),
+      'android'
     );
     const permission = manifest.manifest['uses-permission'].find(
       (item: any) => item.$['android:name'] === FINE_LOCATION
