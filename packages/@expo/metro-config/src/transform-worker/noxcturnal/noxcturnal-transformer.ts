@@ -249,8 +249,7 @@ export interface MetroLiveModule {
 
 export interface MetroLiveBindingsState {
   sawEsm: boolean;
-  modules: Map<string, MetroLiveModule>;
-  moduleOrder: MetroLiveModule[];
+  modules: Map<string, MetroLiveModule | undefined>;
   importedBindings: Map<string, string>;
   legacyImports: string[];
   legacyDefaultExports: string[];

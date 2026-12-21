@@ -675,6 +675,47 @@ it('keeps only loader exports in a native loader bundle', async () => {
   expect(result.result.metadata.loaderReference).toBe(route);
 });
 
+it('excludes screen-only dependencies from a production loader bundle', () => {
+  const result = transformFileFullyWithNoxcturnalSync({
+    filename: '/app/app/route.tsx',
+    projectRoot: '/app',
+    source: `
+      import './setup';
+      import { ui } from './ui';
+      import { read } from './data';
+
+      export function loader() { return read(); }
+      export default function Route() { return Screen(); }
+      function Screen() { return ui(); }
+    `,
+    options: options({
+      platform: 'web',
+      customTransformOptions: { environment: 'node', isLoaderBundle: 'true' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  if (result.status === 'fallback') throw new Error(result.reason);
+
+  const dependencyMap = result.dependencies.map(({ name }) => name);
+  expect(dependencyMap).toEqual(['./setup', './data']);
+
+  const loaded: string[] = [];
+  const modules = { './setup': {}, './data': { read: () => 42 } };
+  function load(name: keyof typeof modules) {
+    loaded.push(name);
+    return modules[name];
+  }
+  const exports: { loader?: () => number } = {};
+  runInNewContext(result.result.code, {
+    __d(factory: (...args: unknown[]) => void) {
+      factory(globalThis, load, undefined, undefined, { exports }, exports, dependencyMap);
+    },
+  });
+  expect(exports.loader?.()).toBe(42);
+  expect(loaded).toEqual(['./setup', './data']);
+});
+
 describe('Router loader export specifiers', () => {
   const route = '/app/app/route.tsx';
 
