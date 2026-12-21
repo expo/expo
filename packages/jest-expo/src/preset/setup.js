@@ -11,6 +11,13 @@ const path = require('path');
 const mockNativeModules = require('react-native/Libraries/BatchedBridge/NativeModules').default;
 const stackTrace = require('stacktrace-js');
 
+const {
+  createMissingPackageError,
+  createViewComponent,
+  getNativeModuleMock,
+  installNativePackageMocks,
+} = require('./nativePackages');
+
 const publicExpoModules = require('./moduleMocks/expoModules');
 const internalExpoModules = require('./moduleMocks/internalExpoModules');
 const thirdPartyModules = require('./moduleMocks/thirdPartyModules');
@@ -234,7 +241,11 @@ jest.doMock('react-native/Libraries/LogBox/LogBox', () => ({
   },
 }));
 
-function attemptLookup(moduleName) {
+/**
+ * Returns the folder of the package that calls `requireNativeModule` with the given module name,
+ * or `null` when no file in the stack trace calls it.
+ */
+function findCallerPackageDirectory(moduleName) {
   // hack to get the package name from the module name
   const filePath = stackTrace.getSync().find((line) => {
     if (line.fileName.includes(moduleName)) {
@@ -251,7 +262,7 @@ function attemptLookup(moduleName) {
     const fileContents = fs.readFileSync(line.fileName, { encoding: 'utf8' });
     // Matches requireNativeModule<OptionalGeneric>("ModuleName")
     const regexPattern = new RegExp(
-      `require(?:Optional)?NativeModule\\s*(?:<${moduleName}Module>)?\\s*\\(['"]${moduleName}['"]\\)`
+      `require(?:Optional)?NativeModule\\s*(?:<[^>]*>)?\\s*\\(\\s*['"]${moduleName}['"]\\s*\\)`
     );
 
     if (regexPattern.test(fileContents)) {
@@ -263,19 +274,23 @@ function attemptLookup(moduleName) {
     return null;
   }
 
-  let modulePath = null;
   for (let dir = filePath.fileName; path.dirname(dir) !== dir; dir = path.dirname(dir)) {
-    const file = path.resolve(dir, 'package.json');
-    if (fs.existsSync(file)) {
-      modulePath = file;
-      break;
+    if (fs.existsSync(path.resolve(dir, 'package.json'))) {
+      return dir;
     }
   }
+  return null;
+}
 
-  const moduleMockPath = path.join(modulePath, '..', 'mocks', moduleName);
+/**
+ * Loads the mock of a module from the `mocks/<moduleName>` file of its package.
+ */
+function requireModuleMockFile(packageDirectory, moduleName) {
+  if (!packageDirectory) {
+    return null;
+  }
   try {
-    const mockedPackageNativeModule = jest.requireActual(moduleMockPath);
-    return mockedPackageNativeModule;
+    return jest.requireActual(path.join(packageDirectory, 'mocks', moduleName));
   } catch {
     return null;
   }
@@ -332,11 +347,21 @@ jest.doMock(expoModulesCorePath, () => {
   }
 
   function requireMockModule(name) {
+    const packageDirectory = findCallerPackageDirectory(name);
+
+    // The module from the `mocks/native` file of a package of Expo Modules API 2.0. It's the same object
+    // that `requireNative` returns, so it's not copied.
+    const packageModuleMock = packageDirectory && getNativeModuleMock(packageDirectory, name);
+    if (packageModuleMock) {
+      return packageModuleMock;
+    }
+
     // Support auto-mocking of expo-modules that:
     // 1. have a mock in the `mocks` directory
     // 2. the native module (e.g. ExpoCrypto) name matches the package name (expo-crypto)
     const nativeModuleMock =
-      attemptLookup(name) ?? ExpoModulesCore.requireOptionalNativeModule(name);
+      requireModuleMockFile(packageDirectory, name) ??
+      ExpoModulesCore.requireOptionalNativeModule(name);
     if (!nativeModuleMock) {
       return null;
     }
@@ -373,6 +398,13 @@ jest.doMock(expoModulesCorePath, () => {
       return ref;
     },
 
+    requireNative(packageName) {
+      const nativePackage = ExpoModulesCore.requireOptionalNative(packageName);
+      if (!nativePackage) {
+        throw createMissingPackageError(packageName);
+      }
+      return nativePackage;
+    },
     requireOptionalNativeModule: requireMockModule,
     requireNativeModule(moduleName) {
       const module = requireMockModule(moduleName);
@@ -382,7 +414,7 @@ jest.doMock(expoModulesCorePath, () => {
       return module;
     },
     requireNativeViewManager: (name) => {
-      const nativeModuleMock = attemptLookup(name);
+      const nativeModuleMock = requireModuleMockFile(findCallerPackageDirectory(name), name);
       if (!nativeModuleMock || !nativeModuleMock.View) {
         return ExpoModulesCore.requireNativeViewManager(name);
       }
@@ -440,29 +472,27 @@ globalThis.expo.modules.ExpoUI = {
 // Older `expo-modules-core` versions do not define `globalThis.expo.packages` in `installExpoGlobalPolyfill`.
 globalThis.expo.packages ??= {};
 
-// These packages read their views of the Expo Modules API 2.0 from their package object, which only iOS has.
-// Like native, the mock creates the component of a view with `expo.__createNativeViewComponent`,
-// and names it like `ExpoNativeView.packageComponentName`.
+// These packages read their views of the Expo Modules API 2.0 from their package object, but don't have
+// a `mocks/native` file yet. Like native, the mock creates the component of a view with
+// `expo.__createNativeViewComponent`, and names it like `ExpoNativeView.packageComponentName`.
+const viewOnlyPackages = {};
 for (const packageName of ['@expo/ui', 'expo-clipboard', 'expo-live-photo']) {
   const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
 
-  globalThis.expo.packages[packageName] = new Proxy(
+  viewOnlyPackages[packageName] = new Proxy(
     {},
     {
       get(_target, viewName) {
         if (typeof viewName !== 'string') {
           return undefined;
         }
-        return globalThis.expo.__createNativeViewComponent(
-          `${componentNamePrefix}_${viewName}`,
-          viewName,
-          {},
-          {}
-        );
+        return createViewComponent(`${componentNamePrefix}_${viewName}`, viewName);
       },
     }
   );
 }
+
+installNativePackageMocks(viewOnlyPackages);
 
 jest.doMock('expo/src/winter/FormData', () => ({
   // The `installFormDataPatch` function is for native runtime only,
