@@ -1,4 +1,5 @@
 import { EventSubscription } from 'expo';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { getAllScheduledNotificationsAsync } from 'expo-notifications';
@@ -16,6 +17,17 @@ const BACKGROUND_TEST_INFO = `[notification-tester app only]: To test background
 const remotePushSupported = Device.isDevice;
 
 const welcomeCategoryId = 'welcome';
+
+function getCustomSound() {
+  switch (Constants.expoConfig?.slug) {
+    case 'bare-expo':
+      return 'notification.wav';
+    case 'notification-tester':
+      return 'pop_sound.wav';
+    default:
+      return 'cat.wav';
+  }
+}
 
 export default class NotificationScreen extends React.Component<
   void,
@@ -362,11 +374,13 @@ export default class NotificationScreen extends React.Component<
 
   _scheduleLocalNotificationWithCustomSoundAsync = async () => {
     await this._obtainUserFacingNotifPermissionsAsync();
-    // Prepare the notification channel
-    await Notifications.setNotificationChannelAsync('custom-sound', {
+    const sound = getCustomSound();
+    // Android keeps the sound assigned when a channel is first created.
+    const channelId = `custom-sound-${sound}`;
+    await Notifications.setNotificationChannelAsync(channelId, {
       name: 'Notification with custom sound',
       importance: Notifications.AndroidImportance.HIGH,
-      sound: 'cat.wav', // <- for Android 8.0+
+      sound,
     });
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -376,11 +390,11 @@ export default class NotificationScreen extends React.Component<
           hello: 'there',
           future: 'self',
         },
-        sound: 'cat.wav',
+        sound,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        channelId: 'custom-sound',
+        channelId,
         seconds: 1,
       },
     });

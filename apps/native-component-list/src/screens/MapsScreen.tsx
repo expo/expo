@@ -1,10 +1,12 @@
 import React from 'react';
 import { ScrollView, Switch, Text, View } from 'react-native';
-import MapView from 'react-native-maps';
+import type MapViewRef from 'react-native-maps';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BodyText } from '../components/BodyText';
 import ListButton from '../components/ListButton';
 import Layout from '../constants/Layout';
+import { MapView } from '../utilities/optionalMaps';
 
 const REGION = {
   latitude: 37.78825,
@@ -30,9 +32,18 @@ export default class MapsScreen extends React.Component<object, State> {
     isGoogleMap: false,
   };
 
-  _mapView?: MapView | null;
+  _mapView?: MapViewRef | null;
 
   render() {
+    if (!MapView) {
+      return (
+        <BodyText style={{ margin: 20 }}>
+          This build does not include react-native-maps. Open this example in a development build
+          with react-native-maps installed.
+        </BodyText>
+      );
+    }
+
     const provider: 'google' | undefined = this.state.isGoogleMap ? 'google' : undefined;
     return (
       <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>

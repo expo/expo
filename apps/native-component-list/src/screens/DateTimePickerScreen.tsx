@@ -242,7 +242,7 @@ const DateTimePickerScreen = () => {
               textColor={textColor || undefined}
               accentColor={accentColor || undefined}
               disabled={disabled}
-              {...(Platform.OS !== 'android' && {
+              {...(Platform.OS === 'android' && {
                 is24Hour: true,
                 neutralButton: neutralButtonLabel
                   ? { label: neutralButtonLabel, textColor: 'grey' }
