@@ -66,8 +66,20 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   private fun EventInput.toContentValues() = ContentValues().apply {
-    val start = dtStart?.let { if (allDay == true) it.toUtcMidnight(eventTimezone) else it }
-    val end = dtEnd?.let { if (allDay == true) it.toUtcMidnight(eventTimezone) else it }
+    val start = dtStart?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(eventTimezone)
+      } else {
+        it
+      }
+    }
+    val end = dtEnd?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(eventTimezone)
+      } else {
+        it
+      }
+    }
     start?.let {
       put(CalendarContract.Events.DTSTART, it)
     }
@@ -132,8 +144,20 @@ class EventRepository(private val contentResolver: ContentResolver) {
 
   private fun EventUpdate.toContentValues() = ContentValues().apply {
     val isAllDay = allDay.optional == true
-    val start = dtStart.optional?.let { if (isAllDay) it.toUtcMidnight(eventTimezone.optional) else it }
-    val end = dtEnd.optional?.let { if (isAllDay) it.toUtcMidnight(eventTimezone.optional) else it }
+    val start = dtStart.optional?.let {
+      if (isAllDay) {
+        it.toUtcMidnight(eventTimezone.optional)
+      } else {
+        it
+      }
+    }
+    val end = dtEnd.optional?.let {
+      if (isAllDay) {
+        it.toUtcMidnight(eventTimezone.optional)
+      } else {
+        it
+      }
+    }
     if (!dtStart.isUndefined) {
       put(CalendarContract.Events.DTSTART, start)
     }

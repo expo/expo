@@ -47,8 +47,20 @@ abstract class EventInputBase : Record {
   @Field val endDate: DateTimeInput? = null
 
   fun toContentValues() = ContentValues().apply {
-    val start = startDate?.getTimeInMillis()?.let { if (allDay == true) it.toUtcMidnight(timeZone) else it }
-    val end = endDate?.getTimeInMillis()?.let { if (allDay == true) it.toUtcMidnight(timeZone) else it }
+    val start = startDate?.getTimeInMillis()?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(timeZone)
+      } else {
+        it
+      }
+    }
+    val end = endDate?.getTimeInMillis()?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(timeZone)
+      } else {
+        it
+      }
+    }
     start?.let { put(CalendarContract.Events.DTSTART, it) }
     end?.let { put(CalendarContract.Events.DTEND, it) }
 
