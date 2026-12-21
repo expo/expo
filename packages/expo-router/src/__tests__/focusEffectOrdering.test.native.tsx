@@ -177,6 +177,73 @@ it('cleans up a suspended leaf after its prefetched parent is promoted', async (
   expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
 });
 
+it('cleans up a suspended leaf when its prefetched layout resumes during blur', async () => {
+  const effects: string[] = [];
+  const pendingLayout = new Promise<never>(() => {});
+  const pendingLeaf = new Promise<never>(() => {});
+
+  function Second() {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push('setup Second');
+        return () => {
+          effects.push('cleanup Second');
+        };
+      }, [])
+    );
+    if (pathname === '/third') {
+      use(pendingLeaf);
+    }
+    return <Text>Second</Text>;
+  }
+
+  function ChildLayout() {
+    if (usePathname() === '/second') {
+      use(pendingLayout);
+    }
+    return <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => <Text>Home</Text>,
+    'second/_layout': () => (
+      <Suspense fallback={<Text>Loading Layout</Text>}>
+        <ChildLayout />
+      </Suspense>
+    ),
+    'second/index': () => (
+      <Suspense fallback={<Text>Loading Second</Text>}>
+        <Second />
+      </Suspense>
+    ),
+    third: function Third() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Third');
+        }, [])
+      );
+      return <Text>Third</Text>;
+    },
+  });
+
+  await act(() => router.prefetch('/second'));
+
+  expect(screen.getByText('Second', { includeHiddenElements: true })).not.toBeVisible();
+  expect(effects).toEqual([]);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Loading Layout')).toBeVisible();
+  expect(effects).toEqual(['setup Second']);
+
+  await act(() => router.push('/third'));
+
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
+});
+
 it('cleans up a prefetched child navigator that suspends on push', async () => {
   const effects: string[] = [];
   const pending = new Promise<never>(() => {});

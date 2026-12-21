@@ -3,6 +3,7 @@ import * as React from 'react';
 
 import useLatestCallback from '../../utils/useLatestCallback';
 import type { EventArg, EventConsumer, EventEmitter } from './types';
+import { useLazyValue } from './useLazyValue';
 
 export type NavigationEventEmitter<T extends Record<string, any>> = EventEmitter<T> & {
   create: (target: string) => EventConsumer<T>;
@@ -22,31 +23,37 @@ export function useEventEmitter<T extends Record<string, any>>(
 
   const listeners = React.useRef<Record<string, Record<string, Listeners>>>(Object.create(null));
   // Like event listeners, these registrations outlive replacements of a route's navigation object.
-  const focusEffectCleanups = React.useRef(new Map<string, Set<() => void>>());
+  const focusEffectCleanups = useLazyValue(() => new Map<string, Set<() => void>>());
 
-  const addFocusEffectCleanup = React.useCallback((target: string, cleanup: () => void) => {
-    let callbacks = focusEffectCleanups.current.get(target);
-    if (!callbacks) {
-      callbacks = new Set();
-      focusEffectCleanups.current.set(target, callbacks);
-    }
-
-    callbacks.add(cleanup);
-    return () => {
-      if (callbacks.delete(cleanup) && callbacks.size === 0) {
-        focusEffectCleanups.current.delete(target);
+  const addFocusEffectCleanup = React.useCallback(
+    (target: string, cleanup: () => void) => {
+      let callbacks = focusEffectCleanups.get(target);
+      if (!callbacks) {
+        callbacks = new Set();
+        focusEffectCleanups.set(target, callbacks);
       }
-    };
-  }, []);
 
-  const runFocusEffectCleanups = React.useCallback((target: string) => {
-    const callbacks = focusEffectCleanups.current.get(target);
-    if (callbacks) {
-      for (const cleanup of [...callbacks]) {
-        cleanup();
+      callbacks.add(cleanup);
+      return () => {
+        if (callbacks.delete(cleanup) && callbacks.size === 0) {
+          focusEffectCleanups.delete(target);
+        }
+      };
+    },
+    [focusEffectCleanups]
+  );
+
+  const runFocusEffectCleanups = React.useCallback(
+    (target: string) => {
+      const callbacks = focusEffectCleanups.get(target);
+      if (callbacks) {
+        for (const cleanup of [...callbacks]) {
+          cleanup();
+        }
       }
-    }
-  }, []);
+    },
+    [focusEffectCleanups]
+  );
 
   const create = React.useCallback((target: string) => {
     const removeListener = (type: string, callback: (data: any) => void) => {

@@ -8,7 +8,10 @@ import {
   type ParamListBase,
   type Router,
 } from '../routers';
-import { registerFocusEffectCleanup } from './focusEffectCleanup';
+import {
+  focusEffectCleanupRegistration,
+  type FocusEffectCleanupRegistration,
+} from './focusEffectCleanup';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';
@@ -171,8 +174,11 @@ export function useNavigationCache<
     }
 
     const navigation = createNavigation(route, isPreloaded);
-    Object.defineProperty(navigation, registerFocusEffectCleanup, {
-      value: (cleanup: () => void) => emitter.addFocusEffectCleanup(route.key, cleanup),
+    Object.defineProperty(navigation, focusEffectCleanupRegistration, {
+      value: {
+        target: route.key,
+        addCleanup: emitter.addFocusEffectCleanup,
+      } satisfies FocusEffectCleanupRegistration,
     });
     cache.current[key] = navigation;
     return navigation;
