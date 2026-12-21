@@ -43,7 +43,7 @@ const ExponentCamera = ({
       ...props,
       flashMode: props.enableTorch ? 'torch' : props.flashMode,
     }),
-    [props.enableTorch, props.flashMode, props.zoom, props.autoFocus]
+    [props.enableTorch, props.flashMode, props.zoom, props.autoFocus, props.pictureSize]
   );
 
   const native = useWebCameraStream(video, facing as CameraType, cameraSettings, {

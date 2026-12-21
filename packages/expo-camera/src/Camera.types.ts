@@ -612,6 +612,7 @@ export type CameraNativeProps = {
   mute?: boolean;
   zoom?: number;
   ratio?: CameraRatio;
+  pictureSize?: string;
   barcodeScannerSettings?: BarcodeSettings;
   barcodeScannerEnabled?: boolean;
   poster?: string;

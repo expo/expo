@@ -10,6 +10,11 @@ import type {
 import * as Utils from './WebCameraUtils';
 import { FacingModeToCameraType } from './WebConstants';
 
+const DEFAULT_PICTURE_SIZE = {
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+};
+
 const VALID_SETTINGS_KEYS = [
   'autoFocus',
   'flashMode',
@@ -54,6 +59,14 @@ export function useWebCameraStream(
 } {
   const isStartingCamera = React.useRef<boolean | null>(false);
   const activeStreams = React.useRef<MediaStream[]>([]);
+  const preferredSize = React.useMemo(
+    () => Utils.parsePictureSize(settings.pictureSize) ?? DEFAULT_PICTURE_SIZE,
+    [settings.pictureSize]
+  );
+  const preferredSizeRef = React.useRef(preferredSize);
+  preferredSizeRef.current = preferredSize;
+  // The size last requested for each stream, set before the request settles.
+  const requestedSizes = React.useRef(new WeakMap<MediaStream, typeof preferredSize>());
   const capabilities = React.useRef<WebCameraSettings>({
     autoFocus: 'continuous',
     flashMode: 'off',
@@ -61,10 +74,11 @@ export function useWebCameraStream(
     zoom: 0,
   });
   const [stream, setStream] = React.useState<MediaStream | null>(null);
+  const [settingsVersion, refreshSettings] = React.useReducer((version: number) => version + 1, 0);
 
   const mediaTrackSettings = React.useMemo(() => {
     return stream?.getTracks()[0]?.getSettings() ?? null;
-  }, [stream]);
+  }, [stream, settingsVersion]);
 
   // The actual camera type - this can be different from the incoming camera type.
   const type = React.useMemo(() => {
@@ -78,7 +92,14 @@ export function useWebCameraStream(
 
   const getStreamDeviceAsync = React.useCallback(async (): Promise<MediaStream | null> => {
     try {
-      return await Utils.getPreferredStreamDevice(preferredType);
+      const size = preferredSizeRef.current;
+      const nextStream = await Utils.getPreferredStreamDevice(
+        preferredType,
+        size.width,
+        size.height
+      );
+      requestedSizes.current.set(nextStream, size);
+      return nextStream;
     } catch (nativeEvent: any) {
       if (__DEV__) {
         console.warn(`Error requesting UserMedia for type "${preferredType}":`, nativeEvent);
@@ -139,7 +160,7 @@ export function useWebCameraStream(
 
     const hasChanges = Object.keys(changes).length > 0;
     if (hasChanges) {
-      Utils.syncTrackCapabilities(preferredType, stream, changes);
+      Utils.syncTrackCapabilities(preferredType, stream, changes, preferredSizeRef.current);
     }
 
     capabilities.current = { ...capabilities.current, ...changes };
@@ -157,6 +178,39 @@ export function useWebCameraStream(
     settings.whiteBalance,
     settings.zoom,
   ]);
+
+  React.useEffect(() => {
+    if (!stream || requestedSizes.current.get(stream) === preferredSize) {
+      return;
+    }
+    const track = stream.getVideoTracks?.()[0];
+    if (!track || typeof track.applyConstraints !== 'function') {
+      return;
+    }
+    // Recorded before the request settles: a size that changes back while the request is pending is
+    // requested again instead of being taken as applied.
+    requestedSizes.current.set(stream, preferredSize);
+    // The size alone: in Chromium a call that contains a camera setting (zoom, torch, focus) goes to
+    // `ImageCapture` and leaves the size unchanged. `applyConstraints` replaces every constraint of the
+    // track, so the camera settings are applied again afterwards, together with the new size.
+    track.applyConstraints(preferredSize).then(
+      () => {
+        if (requestedSizes.current.get(stream) !== preferredSize) {
+          // A newer size was requested meanwhile; its own request applies the camera settings.
+          return;
+        }
+        refreshSettings();
+        Utils.syncTrackCapabilities(preferredType, stream, capabilities.current, preferredSize);
+      },
+      (error) => {
+        if (requestedSizes.current.get(stream) === preferredSize) {
+          // Not applied: the same size can be requested again.
+          requestedSizes.current.delete(stream);
+        }
+        if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
+      }
+    );
+  }, [preferredSize, stream]);
 
   const onCameraReadyRef = React.useRef(onCameraReady);
   onCameraReadyRef.current = onCameraReady;
@@ -210,7 +264,12 @@ export function useWebCameraStream(
 
   // Update props when the video loads.
   useLoadedVideo(video.current, () => {
-    Utils.syncTrackCapabilities(preferredType, stream, capabilities.current);
+    Utils.syncTrackCapabilities(
+      preferredType,
+      stream,
+      capabilities.current,
+      preferredSizeRef.current
+    );
   });
 
   return {
