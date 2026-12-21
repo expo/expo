@@ -180,10 +180,23 @@ describe('ExperimentalStack — basic navigation', () => {
     await act(() => router.dismiss());
 
     expect(screen.getByText('Details')).toBeVisible();
+    const detachedReview = Object.entries(screenPropsByKey()).find(([key]) =>
+      key.startsWith('review:')
+    )?.[1];
+    expect(detachedReview?.activityMode).toBe('detached');
+    expect(screen.getByText('Review')).toBeVisible();
+
+    await act(() => detachedReview.onDismiss(detachedReview.screenKey));
     expect(screen.queryByText('Review', { includeHiddenElements: true })).toBeNull();
 
     await act(() => router.dismiss());
     expect(screen.getByText('Home')).toBeVisible();
+    const detachedDetails = Object.entries(screenPropsByKey()).find(([key]) =>
+      key.startsWith('details:')
+    )?.[1];
+    expect(detachedDetails?.activityMode).toBe('detached');
+
+    await act(() => detachedDetails.onDismiss(detachedDetails.screenKey));
     expect(screen.queryByText('Details', { includeHiddenElements: true })).toBeNull();
     expect(router.canGoBack()).toBe(false);
   });
@@ -374,24 +387,68 @@ describe('ExperimentalStack — Screen activityMode', () => {
 });
 
 describe('ExperimentalStack — dismiss handlers', () => {
-  it('does not subscribe to onDismiss — JS-initiated pops would otherwise double-pop', async () => {
+  it('retains a JS-popped screen as detached until onDismiss without double-popping', async () => {
     await renderRouter(
       {
-        a: () => null,
-        b: () => null,
+        a: () => <Text testID="a">A</Text>,
+        b: () => <Text testID="b">B</Text>,
+        c: () => <Text testID="c">C</Text>,
         _layout: () => <ExperimentalStack />,
       },
       { initialUrl: '/a' }
     );
 
     await act(() => router.push('/b'));
-    const propsB = MockedScreen.mock.calls
+    await act(() => router.push('/c'));
+    await act(() => router.dismiss());
+
+    expect(screen).toHavePathname('/b');
+    expect(screen.getByTestId('c')).toBeVisible();
+
+    const propsC = MockedScreen.mock.calls
       .map((c) => c[0])
       .reverse()
-      .find((p: any) => p.screenKey?.startsWith('b:'));
+      .find((p: any) => p.screenKey?.startsWith('c:'));
 
-    expect(propsB).toBeDefined();
-    expect(propsB.onDismiss).toBeUndefined();
+    expect(propsC).toBeDefined();
+    expect(propsC.activityMode).toBe('detached');
+    expect(propsC.onDismiss).toBeDefined();
+
+    await act(() => {
+      propsC.onDismiss(propsC.screenKey);
+    });
+
+    expect(screen.queryByTestId('c', { includeHiddenElements: true })).toBeNull();
+    expect(screen).toHavePathname('/b');
+  });
+
+  it('unmounts a Protected route immediately when its guard flips false', async () => {
+    let setGuard: Dispatch<SetStateAction<boolean>>;
+
+    await renderRouter({
+      _layout: function Layout() {
+        const [guard, setState] = useState(true);
+        setGuard = setState;
+        return (
+          <ExperimentalStack>
+            <ExperimentalStack.Screen name="index" />
+            <ExperimentalStack.Protected guard={guard}>
+              <ExperimentalStack.Screen name="secret" />
+            </ExperimentalStack.Protected>
+          </ExperimentalStack>
+        );
+      },
+      index: () => <Text testID="index">index</Text>,
+      secret: () => <Text testID="secret">secret</Text>,
+    });
+
+    await act(() => router.push('/secret'));
+    expect(screen.getByTestId('secret')).toBeVisible();
+
+    await act(() => setGuard(false));
+
+    expect(screen).toHavePathname('/');
+    expect(screen.queryByTestId('secret', { includeHiddenElements: true })).toBeNull();
   });
 
   it('does not log a useDismissedRouteError when JS pops the route', async () => {
@@ -422,11 +479,11 @@ describe('ExperimentalStack — dismiss handlers', () => {
     }
   });
 
-  it('onNativeDismiss pops and advances state', async () => {
+  it('onNativeDismiss pops and unmounts immediately without waiting for onDismiss', async () => {
     await renderRouter(
       {
-        a: () => null,
-        b: () => null,
+        a: () => <Text testID="a">A</Text>,
+        b: () => <Text testID="b">B</Text>,
         _layout: () => <ExperimentalStack />,
       },
       { initialUrl: '/a' }
@@ -443,6 +500,7 @@ describe('ExperimentalStack — dismiss handlers', () => {
     });
 
     expect(screen).toHavePathname('/a');
+    expect(screen.queryByTestId('b', { includeHiddenElements: true })).toBeNull();
   });
 
   it('onNativeDismissPrevented warns without prevention context', async () => {
