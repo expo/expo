@@ -81,6 +81,18 @@ export type AppleMapsUISettings = {
    * Whether the user is allowed to change the pitch type.
    */
   togglePitchEnabled?: boolean;
+
+  /**
+   * Whether the user can rotate the map with a two-finger twist.
+   * @default true
+   */
+  rotationGesturesEnabled?: boolean;
+
+  /**
+   * Whether the user can pitch the map with a two-finger vertical drag.
+   * @default true
+   */
+  pitchGesturesEnabled?: boolean;
 };
 
 /**
