@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react-native';
-import { useEffect, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { Button, Text } from 'react-native';
 
 import {
@@ -129,6 +129,36 @@ it('binds the singleton after first render and clears Back capability on unmount
   expect(retained?.canGoBack()).toBe(false);
   expect(() => router.canGoBack()).toThrow(
     new Error('The imperative router is unavailable before the first render has finished.')
+  );
+});
+
+it('keeps stack history available during Strict Mode screen cleanup', async () => {
+  const readBack = jest.fn<void, [boolean]>();
+  const { unmount } = await renderRouter(
+    {
+      _layout: { unstable_settings: { anchor: 'index' }, default: () => <Stack /> },
+      index: () => <Text>Home</Text>,
+      detail: function Detail() {
+        useEffect(
+          () => () => {
+            readBack(router.canGoBack());
+          },
+          []
+        );
+        return <Text>Detail</Text>;
+      },
+    },
+    { initialUrl: '/detail', wrapper: StrictMode }
+  );
+
+  expect(readBack.mock.calls).toEqual([[true]]);
+  expect(router.canGoBack()).toBe(true);
+
+  await unmount();
+
+  expect(readBack).toHaveBeenCalledTimes(2);
+  expect(() => router.canGoBack()).toThrow(
+    'The imperative router is unavailable before the first render has finished.'
   );
 });
 

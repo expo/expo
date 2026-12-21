@@ -40,5 +40,6 @@ export function useFocusedListenersChildrenAdapter({ navigation, focusedListener
     [focusedListeners, navigation]
   );
 
-  React.useEffect(() => addListener?.('focus', listener), [addListener, listener]);
+  // Register before screen effects and keep the listener through Strict Mode effect replay.
+  React.useInsertionEffect(() => addListener?.('focus', listener), [addListener, listener]);
 }

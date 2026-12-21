@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
 import { act, cleanup, screen, waitFor } from '@testing-library/react-native';
-import { createElement } from 'react';
+import { createElement, useEffect } from 'react';
 
 import { router, useLocalSearchParams, useUnstableGlobalHref } from '../exports';
 import Stack from '../layouts/Stack';
@@ -17,6 +17,23 @@ beforeEach(() => {
 afterEach(async () => {
   await cleanup();
   jest.useRealTimers();
+});
+
+it('sets params from the initial screen effect', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: function Home() {
+      const { tab } = useLocalSearchParams();
+      useEffect(() => {
+        router.setParams({ tab: 'activity' });
+      }, []);
+      return createElement('Text', null, 'Tab: ', tab);
+    },
+  });
+  jest.useRealTimers();
+
+  expect(screen.getByText('Tab: activity')).toBeVisible();
+  expect(window.location.search).toBe('?tab=activity');
 });
 
 it('edits the current browser entry and preserves a shared route on Forward', async () => {

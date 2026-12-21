@@ -721,9 +721,7 @@ test('throws if there is no navigator rendered', async () => {
   spy.mockRestore();
 });
 
-test("throws if the ref hasn't finished initializing", async () => {
-  expect.assertions(2);
-
+test('dispatches through the ref from the initial screen effect', async () => {
   const ref = createNavigationContainerRef<ParamListBase>();
 
   const TestNavigator = (props: any) => {
@@ -736,14 +734,7 @@ test("throws if the ref hasn't finished initializing", async () => {
 
   const TestScreen = () => {
     React.useEffect(() => {
-      const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-
-      ref.current?.dispatch({ type: 'WHATEVER' });
-
-      expect(spy.mock.calls[0]![0]).toMatch("The 'navigation' object hasn't been initialized yet.");
-      expect(spy.mock.calls[0]![0]).toContain('mount a navigator in a route layout');
-
-      spy.mockRestore();
+      ref.current?.setParams({ ready: true });
     }, []);
 
     return null;
@@ -758,6 +749,8 @@ test("throws if the ref hasn't finished initializing", async () => {
   );
 
   await render(element);
+
+  expect(ref.current?.getCurrentRoute()?.params).toEqual({ ready: true });
 });
 
 test('isReady always returns true', async () => {

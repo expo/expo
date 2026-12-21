@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react-native';
 import { expectTypeOf } from 'expect-type';
 import { _emitGlobalEvent } from 'expo/dom/global';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Text, View } from 'react-native';
 
 import { ExpoRoot } from '../ExpoRoot';
@@ -29,6 +29,21 @@ afterEach(async () => {
   await cleanup();
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+it('sets params from the initial screen effect', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: function Home() {
+      const { tab } = useLocalSearchParams();
+      useEffect(() => {
+        router.setParams({ tab: 'activity' });
+      }, []);
+      return <Text>Tab: {tab}</Text>;
+    },
+  });
+
+  expect(screen.getByText('Tab: activity')).toBeVisible();
 });
 
 it('merges a partial query patch with the current params', async () => {

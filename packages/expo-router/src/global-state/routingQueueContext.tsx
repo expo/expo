@@ -3,7 +3,9 @@
 import {
   createContext,
   use,
+  useEffect,
   useInsertionEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,8 +16,7 @@ import {
 } from 'react';
 
 import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
-import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
-import { setNavigationRef } from './navigationRef';
+import { navigationRef } from './navigationRef';
 import {
   createImperativeRouter,
   getDefaultTransitionMode,
@@ -107,35 +108,38 @@ export function useSetRoutingTransitionMode() {
 export function ImperativeRoutingQueueBridge({ queue }: { queue: RoutingQueueApi }) {
   const { enqueue, setTransitionMode, mountOrder } = queue;
   const navigation = use(NavigationContainerRefContext);
-  useClientLayoutEffect(() => {
-    if (__DEV__ && boundRootOrder) {
+  // Bind the router before screens run their passive effects.
+  useLayoutEffect(() => {
+    const order = mountOrder.current;
+    if (__DEV__ && boundRootOrder && boundRootOrder !== order) {
       console.warn(
         'Your app mounted a second time while the first instance was still running. This can happen during an Android Activity relaunch when a configuration change is not listed in `android:configChanges`. Expo Router keeps working, but the app state may reset.'
       );
     }
 
-    const order = mountOrder.current;
     if (order < boundRootOrder) {
       return;
     }
 
     boundRootOrder = order;
     // The container provides the app's root navigation object with its route types erased.
-    const clearNavigationRef = setNavigationRef(
-      (navigation ?? null) as Parameters<typeof setNavigationRef>[0]
-    );
+    navigationRef.current = (navigation ?? null) as typeof navigationRef.current;
     // The exported router identity must stay stable, so the bridge mutates it in place.
     Object.assign(router, createImperativeRouter(enqueue, setTransitionMode));
+  }, [enqueue, mountOrder, navigation, setTransitionMode]);
 
+  // This bridge follows the screens so their passive cleanups can still call the router.
+  useEffect(() => {
+    const order = mountOrder.current;
     return () => {
       // A newer root may own `router` now. An Android Activity relaunch unmounts the old root last.
       if (boundRootOrder === order) {
         boundRootOrder = 0;
-        clearNavigationRef();
+        navigationRef.current = null;
         Object.assign(router, unboundRouter);
       }
     };
-  }, [enqueue, mountOrder, navigation, setTransitionMode]);
+  }, [mountOrder]);
 
   return null;
 }
