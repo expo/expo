@@ -63,12 +63,11 @@ int NativeDatabaseBinding::sqlite3_enable_load_extension(int onoff) {
 }
 
 int NativeDatabaseBinding::sqlite3_exec(const std::string &source) {
-  char *error;
-  int ret = ::exsqlite3_exec(db, source.c_str(), nullptr, nullptr, &error);
-  if (ret != SQLITE_OK && error) {
-    std::string errorString(error);
-    ::exsqlite3_free(error);
-    jni::throwNewJavaException(SQLiteErrorException::create(errorString).get());
+  SQLiteDatabaseLock lock(db);
+  int ret = ::exsqlite3_exec(db, source.c_str(), nullptr, nullptr, nullptr);
+  if (ret != SQLITE_OK) {
+    jni::throwNewJavaException(
+        SQLiteErrorException::create(sqliteErrorMessage(db, ret)).get());
   }
   return ret;
 }
