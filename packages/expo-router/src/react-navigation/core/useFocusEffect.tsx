@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 
+import { IsFocusedContext } from './useIsFocused';
 import { useNavigation } from './useNavigation';
 
 type EffectCallback = () => undefined | void | (() => void);
@@ -29,6 +30,9 @@ export function useFocusEffect(effect: EffectCallback) {
 
     console.error(message);
   }
+
+  // React runs the outgoing screen's cleanup before starting the incoming screen's effect.
+  const screenIsFocused = React.use(IsFocusedContext);
 
   React.useEffect(() => {
     let isFocused = false;
@@ -73,7 +77,7 @@ export function useFocusEffect(effect: EffectCallback) {
     };
 
     // We need to run the effect on initial render/dep changes if the screen is focused
-    if (navigation.isFocused()) {
+    if (screenIsFocused !== false && navigation.isFocused()) {
       cleanup = callback();
       isFocused = true;
     }
@@ -110,5 +114,5 @@ export function useFocusEffect(effect: EffectCallback) {
       unsubscribeFocus();
       unsubscribeBlur();
     };
-  }, [effect, navigation]);
+  }, [effect, navigation, screenIsFocused]);
 }
