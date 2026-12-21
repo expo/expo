@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { use, useCallback, useId, useMemo, useRef, useState } from 'react';
 
 import {
   getInternalExpoRouterParams,
@@ -123,5 +123,10 @@ export function ZoomTransitionTargetContextProvider({
       );
     }
   }
-  return children;
+  // Keep the prefetched screen mounted when its route gains a zoom ID.
+  return (
+    <ZoomTransitionTargetContext value={use(ZoomTransitionTargetContext)}>
+      {children}
+    </ZoomTransitionTargetContext>
+  );
 }

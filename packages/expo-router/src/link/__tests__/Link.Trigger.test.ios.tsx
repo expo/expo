@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { useState, type PropsWithChildren } from 'react';
+import { use, useState, type PropsWithChildren } from 'react';
 import { Button, Pressable, Text, View } from 'react-native';
 
 import { router } from '../../imperative-api';
@@ -7,6 +7,7 @@ import Stack from '../../layouts/Stack';
 import { renderRouter } from '../../testing-library';
 import { Link } from '../Link';
 import type { NativeLinkPreviewProps } from '../preview/native';
+import { ZoomTransitionTargetContext } from '../zoom/zoom-transition-context';
 
 jest.mock('../preview/native', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -232,7 +233,8 @@ it('enables zoom on the pushed layout when a plain link opens a nested stack', a
   expect(screen.getByTestId('detail-trigger')).toBeVisible();
 });
 
-it('enables zoom only on the pushed layout when a plain link opens a prefetched nested stack', async () => {
+it('preserves the prefetched nested layout state when a plain link opens it with zoom', async () => {
+  let draftSeed = 'Prepared detail draft';
   await renderRouter({
     _layout: () => <Stack />,
     index: () => (
@@ -247,22 +249,34 @@ it('enables zoom only on the pushed layout when a plain link opens a prefetched 
         </Link>
       </>
     ),
-    'detail/_layout': () => (
-      <View testID="detail-layout" style={{ flex: 1 }}>
-        <Stack />
-      </View>
-    ),
-    'detail/index': () => <Text>Detail</Text>,
+    'detail/_layout': function DetailLayout() {
+      const [draft] = useState(draftSeed);
+      return (
+        <View testID="detail-layout" style={{ flex: 1 }}>
+          <Text>{draft}</Text>
+          <Stack />
+        </View>
+      );
+    },
+    'detail/index': function Detail() {
+      const { hasEnabler } = use(ZoomTransitionTargetContext);
+      return <Text>Detail zoom enabled: {String(hasEnabler)}</Text>;
+    },
   });
 
-  // The prefetch mounts the nested stack, so it also reduces the navigation to the nested index.
   await act(() => router.prefetch('/detail'));
+  expect(
+    screen.getByText('Prepared detail draft', { includeHiddenElements: true })
+  ).not.toBeVisible();
+
+  draftSeed = 'Fresh detail draft';
   await fireEvent.press(screen.getByTestId('detail-trigger'));
-  expect(screen.getByText('Detail')).toBeVisible();
   expect(screen.getAllByTestId('link-zoom-transition-enabler')).toHaveLength(1);
   expect(
     within(screen.getByTestId('detail-layout')).queryByTestId('link-zoom-transition-enabler')
   ).toBeNull();
+  expect(screen.getByText('Detail zoom enabled: true')).toBeVisible();
+  expect(screen.getByText('Prepared detail draft')).toBeVisible();
 });
 
 it('opens the destination without zoom when withAppleZoom is false', async () => {
