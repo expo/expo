@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { LogBox, Platform } from 'react-native';
@@ -39,7 +38,7 @@ export async function test(t) {
       });
 
       t.it('can open its own URLs', async () => {
-        t.expect(await Linking.canOpenURL(Constants.linkingUri)).toBe(true);
+        t.expect(await Linking.canOpenURL(Linking.createURL('redirect'))).toBe(true);
       });
 
       t.it('can open http:// URLs', async () => {
@@ -140,7 +139,9 @@ export async function test(t) {
           handlerCalled = true;
         };
         const subscription = Linking.addEventListener('url', handler);
-        await Linking.openURL(Linking.createURL('++test/path?query=param'));
+        await Linking.openURL(
+          Linking.createURL('++test/path?query=param', { isTripleSlashed: true })
+        );
         await waitFor(500);
         t.expect(handlerCalled).toBe(true);
         subscription.remove();
