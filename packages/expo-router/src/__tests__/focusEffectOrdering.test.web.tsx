@@ -102,3 +102,52 @@ it('cleans up focus effects before starting the next one when the outgoing scree
     'setup Home',
   ]);
 });
+
+it('runs the retained screen focus effect once when returning suspends', async () => {
+  const effects: string[] = [];
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let shouldSuspend = false;
+
+  function Home() {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push('setup');
+        return () => {
+          effects.push('cleanup');
+        };
+      }, [])
+    );
+    if (pathname === '/' && shouldSuspend) {
+      use(promise);
+    }
+    return <div>Home</div>;
+  }
+
+  const context = getMockContext({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Suspense fallback={<div>Loading Home</div>}>
+        <Home />
+      </Suspense>
+    ),
+    second: () => <div>Second</div>,
+  });
+  render(<ExpoRoot context={context} location="/" />);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(effects).toEqual(['setup', 'cleanup']);
+
+  shouldSuspend = true;
+  await act(() => router.back());
+
+  expect(screen.getByText('Loading Home')).toBeVisible();
+  expect(effects).toEqual(['setup', 'cleanup', 'setup']);
+
+  await act(async () => resolve());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(effects).toEqual(['setup', 'cleanup', 'setup']);
+});

@@ -2,7 +2,6 @@
 import * as React from 'react';
 
 import { addFocusEffectCleanup } from './focusEffectCleanup';
-import { IsFocusedContext } from './useIsFocused';
 import { useNavigation } from './useNavigation';
 
 type EffectCallback = () => undefined | void | (() => void);
@@ -31,8 +30,6 @@ export function useFocusEffect(effect: EffectCallback) {
 
     console.error(message);
   }
-
-  const screenIsFocused = React.use(IsFocusedContext);
 
   React.useEffect(() => {
     let isFocused = false;
@@ -77,7 +74,7 @@ export function useFocusEffect(effect: EffectCallback) {
     };
 
     // We need to run the effect on initial render/dep changes if the screen is focused
-    if (screenIsFocused !== false && navigation.isFocused()) {
+    if (navigation.isFocused()) {
       cleanup = callback();
       isFocused = true;
     }
@@ -109,5 +106,5 @@ export function useFocusEffect(effect: EffectCallback) {
       unregisterCleanup();
       stop();
     };
-  }, [effect, navigation, screenIsFocused]);
+  }, [effect, navigation]);
 }
