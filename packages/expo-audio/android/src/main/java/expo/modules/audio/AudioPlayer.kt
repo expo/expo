@@ -233,8 +233,10 @@ class AudioPlayer @JS constructor(
     seekTo(seekTime)
   }
 
+  // `pitchCorrectionQuality` is iOS-only. It is declared so that a call with 2 arguments is accepted.
+  @Suppress("UNUSED_PARAMETER")
   @JS("setPlaybackRate")
-  fun setPlaybackRateFromJS(rate: Float) {
+  fun setPlaybackRateFromJS(rate: Float, pitchCorrectionQuality: String?) {
     module.appContext.mainQueue.launch {
       setPlaybackRate(rate)
     }
