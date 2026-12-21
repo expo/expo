@@ -35,6 +35,7 @@ import { NavigationStateContext } from './NavigationStateContext';
 import { NavigatorTypeContext } from './NavigatorTypeContext';
 import { RootNavigationStateContext } from './RootNavigationStateContext';
 import { Screen } from './Screen';
+import { useFocusedRouteCleanup } from './focusEffectCleanup';
 import { isArrayEqual } from './isArrayEqual';
 import {
   type DefaultNavigatorOptions,
@@ -596,6 +597,11 @@ export function useNavigationBuilder<
     emitter,
     routeNode,
   });
+  const focusedRouteKey = state.routes[state.index]?.key;
+  useFocusedRouteCleanup(
+    focusedRouteKey === undefined ? undefined : descriptors[focusedRouteKey]?.navigation
+  );
+
   useCurrentRender({
     state,
     descriptors,
@@ -616,7 +622,7 @@ export function useNavigationBuilder<
       <NavigationMetaContext.Provider value={undefined}>
         <NavigationHelpersContext.Provider value={navigation}>
           <NavigatorStateContext.Provider value={state}>
-            <FocusedRouteKeyContext.Provider value={state.routes[state.index]?.key}>
+            <FocusedRouteKeyContext.Provider value={focusedRouteKey}>
               <NavigatorTypeContext.Provider value={router.type}>
                 {element}
               </NavigatorTypeContext.Provider>

@@ -2,7 +2,7 @@
 // @ts-expect-error React Native does not ship types for this internal setup module.
 import 'react-native/Libraries/Core/setUpNavigator';
 import { useFocusEffect } from 'expo-router/react-navigation';
-import { memo, useCallback, useEffect, useLayoutEffect } from 'react';
+import { memo, Suspense, use, useCallback, useEffect, useLayoutEffect } from 'react';
 import { Text } from 'react-native';
 
 import { router, useIsFocused, useNavigation, usePathname } from '../exports';
@@ -17,6 +17,112 @@ jest.mock('react-native/Libraries/Core/setUpNavigator', () => {
 
 afterEach(() => {
   jest.useRealTimers();
+});
+
+it('cleans up focus effects before starting the next one when the outgoing screen suspends', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function Screen({ name }: { name: string }) {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push(`setup ${name}`);
+        return () => {
+          effects.push(`cleanup ${name}`);
+        };
+      }, [name])
+    );
+    if (name === 'Home' && pathname === '/second') {
+      use(pending);
+    }
+    return <Text>{name}</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Suspense fallback={<Text>Loading Home</Text>}>
+        <Screen name="Home" />
+      </Suspense>
+    ),
+    second: () => <Screen name="Second" />,
+  });
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(effects).toEqual(['setup Home', 'cleanup Home', 'setup Second']);
+
+  await act(() => router.back());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(effects).toEqual([
+    'setup Home',
+    'cleanup Home',
+    'setup Second',
+    'cleanup Second',
+    'setup Home',
+  ]);
+});
+
+it('cleans up a focused child when its parent navigates away while the child navigator is suspended', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function ChildLayout() {
+    if (usePathname() === '/second') {
+      use(pending);
+    }
+    return <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    '(home)/_layout': () => (
+      <Suspense fallback={<Text>Loading Home</Text>}>
+        <ChildLayout />
+      </Suspense>
+    ),
+    '(home)/index': function Home() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Home');
+          return () => {
+            effects.push('cleanup Home');
+          };
+        }, [])
+      );
+      return <Text>Home</Text>;
+    },
+    second: function Second() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Second');
+          return () => {
+            effects.push('cleanup Second');
+          };
+        }, [])
+      );
+      return <Text>Second</Text>;
+    },
+  });
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(effects).toEqual(['setup Home', 'cleanup Home', 'setup Second']);
+
+  await act(() => router.back());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(effects).toEqual([
+    'setup Home',
+    'cleanup Home',
+    'setup Second',
+    'cleanup Second',
+    'setup Home',
+  ]);
 });
 
 it('cleans up focus effects before starting the next one and delivers blur to retained listeners', async () => {

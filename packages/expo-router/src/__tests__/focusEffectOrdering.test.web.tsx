@@ -3,10 +3,10 @@
 import { toBeVisible } from '@testing-library/jest-dom/matchers';
 import { act, render, screen } from '@testing-library/react';
 import { useFocusEffect } from 'expo-router/react-navigation';
-import { useCallback } from 'react';
+import { Suspense, use, useCallback } from 'react';
 
 import { ExpoRoot } from '../ExpoRoot';
-import { router } from '../exports';
+import { router, usePathname } from '../exports';
 import { Stack } from '../layouts/Stack';
 import { getMockContext } from '../testing-library/mock-config';
 
@@ -53,4 +53,52 @@ it('cleans up the retained screen before starting the pushed screen focus effect
 
   expect(screen.getByText('Second')).toBeVisible();
   expect(effects).toEqual(['setup Home', 'cleanup Home', 'setup Second']);
+});
+
+it('cleans up focus effects before starting the next one when the outgoing screen suspends', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function Screen({ name }: { name: string }) {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push(`setup ${name}`);
+        return () => {
+          effects.push(`cleanup ${name}`);
+        };
+      }, [name])
+    );
+    if (name === 'Home' && pathname === '/second') {
+      use(pending);
+    }
+    return <div>{name}</div>;
+  }
+
+  const context = getMockContext({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Suspense fallback={<div>Loading Home</div>}>
+        <Screen name="Home" />
+      </Suspense>
+    ),
+    second: () => <Screen name="Second" />,
+  });
+  render(<ExpoRoot context={context} location="/" />);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(effects).toEqual(['setup Home', 'cleanup Home', 'setup Second']);
+
+  await act(() => router.back());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(effects).toEqual([
+    'setup Home',
+    'cleanup Home',
+    'setup Second',
+    'cleanup Second',
+    'setup Home',
+  ]);
 });

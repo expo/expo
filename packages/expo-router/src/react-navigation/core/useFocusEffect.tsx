@@ -1,6 +1,7 @@
 'use client';
 import * as React from 'react';
 
+import { addFocusEffectCleanup } from './focusEffectCleanup';
 import { IsFocusedContext } from './useIsFocused';
 import { useNavigation } from './useNavigation';
 
@@ -31,7 +32,6 @@ export function useFocusEffect(effect: EffectCallback) {
     console.error(message);
   }
 
-  // React runs the outgoing screen's cleanup before starting the incoming screen's effect.
   const screenIsFocused = React.use(IsFocusedContext);
 
   React.useEffect(() => {
@@ -89,30 +89,25 @@ export function useFocusEffect(effect: EffectCallback) {
         return;
       }
 
-      if (cleanup !== undefined) {
-        cleanup();
-      }
-
       cleanup = callback();
       isFocused = true;
     });
 
-    const unsubscribeBlur = navigation.addListener('blur', () => {
-      if (cleanup !== undefined) {
-        cleanup();
-      }
-
+    const stop = () => {
+      const destroy = cleanup;
       cleanup = undefined;
       isFocused = false;
-    });
+      destroy?.();
+    };
+
+    const unsubscribeBlur = navigation.addListener('blur', stop);
+    const unregisterCleanup = addFocusEffectCleanup(navigation, stop);
 
     return () => {
-      if (cleanup !== undefined) {
-        cleanup();
-      }
-
       unsubscribeFocus();
       unsubscribeBlur();
+      unregisterCleanup();
+      stop();
     };
   }, [effect, navigation, screenIsFocused]);
 }
