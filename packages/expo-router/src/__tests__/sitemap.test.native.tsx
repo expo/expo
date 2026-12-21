@@ -13,7 +13,6 @@ jest.mock('expo-constants', () => ({
 }));
 
 // TODO(@hassankhan): Move this mock to __mocks__
-// `window.location` is set on all platforms in Expo Router
 const originalWindow = (global as any).window;
 beforeAll(() => {
   (global as any).window = {
@@ -193,6 +192,25 @@ describe('system information', () => {
 
     expect(screen.getByText('Hermes version')).toBeOnTheScreen();
     expect(screen.getByText('for RN 0.79.5')).toBeOnTheScreen();
+  });
+
+  it('shows system information when window.location is undefined', () => {
+    const location = window.location;
+    Object.defineProperty(window, 'location', { value: undefined });
+
+    try {
+      renderRouter({
+        _layout: () => <Slot />,
+        index: () => <Text />,
+      });
+      act(() => router.replace('/_sitemap'));
+
+      expect(screen.getByText('System Information')).toBeOnTheScreen();
+      expect(screen.getByText('54.0.0')).toBeOnTheScreen();
+      expect(screen.queryByText('Location origin')).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'location', { value: location });
+    }
   });
 });
 
