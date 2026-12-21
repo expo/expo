@@ -7,8 +7,8 @@ import Foundation
 /**
  * A ReaperSelectionPolicy which chooses which updates to delete taking into account manifest filters
  * originating from the server. If older updates are available, it will choose to keep up to
- * `maxUpdatesToKeep - 1` older launchable updates in addition to the one currently running,
- * preferring updates that match the same filters if available.
+ * `maxUpdatesToKeep - 1` older updates in addition to the one currently running, preferring
+ * launchable updates and then updates that match the same filters if available.
  *
  * Uses `commitTime` to determine ordering of updates.
  *
@@ -61,27 +61,32 @@ public final class ReaperSelectionPolicyFilterAware: NSObject, ReaperSelectionPo
       }
     }
 
-    // Embedded rows from previous binaries and updates that failed and never launched successfully
-    // cannot be launched, so they must not occupy fallback slots, or error recovery may find no
-    // update to fall back to.
-    let launchableOlderUpdates = olderUpdates.filter {
-      ($0.status != .StatusEmbedded || $0.updateId == embeddedUpdateId)
-        && ($0.successfulLaunchCount > 0 || $0.failedLaunchCount < 1)
-    }
     let maxOlderUpdatesToKeep = maxUpdatesToKeep - 1
-    let matchingUpdatesToKeep = launchableOlderUpdates
-      .filter { SelectionPolicies.doesUpdate($0, matchFilters: filters) }
-      .sorted { $0.commitTime.compare($1.commitTime) == .orderedDescending }
-      .prefix(maxOlderUpdatesToKeep)
-    var olderUpdatesToKeep = Set(matchingUpdatesToKeep)
-
-    if matchingUpdatesToKeep.count < maxOlderUpdatesToKeep {
-      let remainingUpdatesToKeep = launchableOlderUpdates
+    var olderUpdatesToKeep = Set<Update>()
+    func keepNewest(_ candidates: [Update]) {
+      let remainingSlots = maxOlderUpdatesToKeep - olderUpdatesToKeep.count
+      guard remainingSlots > 0 else {
+        return
+      }
+      let newestCandidates = candidates
         .filter { !olderUpdatesToKeep.contains($0) }
         .sorted { $0.commitTime.compare($1.commitTime) == .orderedDescending }
-        .prefix(maxOlderUpdatesToKeep - matchingUpdatesToKeep.count)
-      olderUpdatesToKeep.formUnion(remainingUpdatesToKeep)
+        .prefix(remainingSlots)
+      olderUpdatesToKeep.formUnion(newestCandidates)
     }
+
+    // Embedded rows from previous binaries cannot be launched and must not occupy fallback slots.
+    let retainableOlderUpdates = olderUpdates.filter {
+      $0.status != .StatusEmbedded || $0.updateId == embeddedUpdateId
+    }
+    // Updates that failed and never launched successfully cannot be launched again. Keep them only
+    // in slots left after launchable fallbacks, or error recovery may find no update to fall back to.
+    let launchableOlderUpdates = retainableOlderUpdates.filter {
+      $0.successfulLaunchCount > 0 || $0.failedLaunchCount < 1
+    }
+    keepNewest(launchableOlderUpdates.filter { SelectionPolicies.doesUpdate($0, matchFilters: filters) })
+    keepNewest(launchableOlderUpdates)
+    keepNewest(retainableOlderUpdates)
 
     return olderUpdates.filter { !olderUpdatesToKeep.contains($0) && $0.updateId != embeddedUpdateId }
   }
