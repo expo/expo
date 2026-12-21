@@ -7,7 +7,6 @@ export class ObservableState extends globalThis.expo.SharedObject {
   constructor(initial?: ObservableStateValue) {
     super();
   }
-  __expo_ui_shared_object__: boolean = false;
   value: unknown | null = null;
   get(): unknown | null {
     return null;
@@ -24,7 +23,6 @@ export class WorkletCallback extends globalThis.expo.SharedObject {
   constructor(worklet?: unknown) {
     super();
   }
-  __expo_ui_shared_object__: boolean = false;
   setWorklet(worklet: unknown): void {}
 }
 
