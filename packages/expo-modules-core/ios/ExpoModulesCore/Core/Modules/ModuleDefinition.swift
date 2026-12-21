@@ -102,8 +102,22 @@ public final class ModuleDefinition: ObjectDefinition {
     let viewPrototypesObject = try appContext.runtime.createObject()
 
     try views.forEach { key, view in
+      let prototypeName = key == DEFAULT_MODULE_VIEW ? name : "\(name)_\(view.name)"
+
+      // The prototype needs the functions of the view, so a view that isn't built yet gets its prototype on first read.
+      if let lazyView = view as? LazyViewDefinition, !lazyView.isBuilt {
+        viewPrototypesObject.defineLazyProperty(prototypeName, options: [.configurable, .enumerable, .writable]) {
+          [weak appContext] (_: borrowing JavaScriptBorrowedValue, _: borrowing JavaScriptRuntime) throws -> JavaScriptObject in
+          guard let appContext else {
+            throw Exceptions.AppContextLost()
+          }
+          return try lazyView.createReactComponentPrototype(appContext: appContext)
+        }
+        return
+      }
+
       let reactComponentPrototype = try view.createReactComponentPrototype(appContext: appContext)
-      viewPrototypesObject.setProperty(key == DEFAULT_MODULE_VIEW ? name : "\(name)_\(view.name)", value: reactComponentPrototype)
+      viewPrototypesObject.setProperty(prototypeName, value: reactComponentPrototype)
     }
 
     object.setProperty("ViewPrototypes", value: viewPrototypesObject)
