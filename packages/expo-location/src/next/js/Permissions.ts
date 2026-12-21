@@ -1,5 +1,5 @@
-import { Platform, UnavailabilityError, createPermissionHook } from 'expo';
-import type { PermissionResponse } from 'expo';
+import { PermissionStatus, Platform, UnavailabilityError, createPermissionHook } from 'expo';
+import type { PermissionHookOptions, PermissionResponse } from 'expo';
 
 import { NativeLocationModuleNext } from '../native';
 import type { LocationPermissionResponse, RequestPermissionsOptions } from '../types';
@@ -147,7 +147,29 @@ export const useBackgroundLocationPermissions = createPermissionHook({
  * ```
  * @platform android
  */
-export const useNotificationPermissions = createPermissionHook({
+export function useNotificationPermissions(
+  options?: PermissionHookOptions<object>
+): ReturnType<typeof createNotificationPermissionHook> {
+  if (Platform.OS !== 'android') {
+    return [UNAVAILABLE_RESPONSE, getUnavailableResponse, getUnavailableResponse];
+  }
+  return createNotificationPermissionHook(options);
+}
+
+const createNotificationPermissionHook = createPermissionHook({
   getMethod: getNotificationPermissions,
   requestMethod: requestNotificationPermissions,
 });
+
+// Module-level so the hook returns the same references on every render;
+// a new object each time would re-run effects that depend on it.
+const UNAVAILABLE_RESPONSE: PermissionResponse = {
+  canAskAgain: false,
+  expires: 'never',
+  granted: false,
+  status: PermissionStatus.DENIED,
+};
+
+async function getUnavailableResponse(): Promise<PermissionResponse> {
+  return UNAVAILABLE_RESPONSE;
+}
