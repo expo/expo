@@ -212,7 +212,7 @@ export function renderMocks(
       current = superclassMock(current.jsClass, mockClasses)
     ) {
       for (const property of current.jsClass.properties) {
-        if (!property.static && property.type) {
+        if (!property.static && property.type && !isPrivateMember(property)) {
           types.push(property.type);
         }
       }
@@ -375,6 +375,9 @@ export function renderMocks(
     declaredFunctions: Set<string>,
     includeStatic: boolean
   ): string | null => {
+    if (isPrivateMember(fn)) {
+      return null;
+    }
     const location = `${owner.name}.${fn.name}`;
     const name = memberKeyName(fn, ctx);
     if (name === null) {
@@ -406,6 +409,9 @@ export function renderMocks(
     names: MemberNames,
     { includeStatic, owningClass }: { includeStatic: boolean; owningClass?: string }
   ): Field | null => {
+    if (isPrivateMember(property)) {
+      return null;
+    }
     const name = memberKeyName(property, ctx);
     if (name === null) {
       return null;
@@ -585,6 +591,14 @@ export function renderMocks(
     warnings,
     counts,
   };
+}
+
+/**
+ * Whether the JS name of the member starts with two underscores, which makes it private to the package,
+ * like the `__expo_ui_shared_object__` property of `@expo/ui`. The mocks leave these members out.
+ */
+function isPrivateMember({ jsName }: { jsName?: string }): boolean {
+  return jsName?.startsWith('__') ?? false;
 }
 
 /** The mock of the superclass of a class, when the file declares one. */

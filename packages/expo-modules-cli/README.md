@@ -72,6 +72,7 @@ Generates the Jest mocks of the native API that an Expo module exports to JavaSc
 - Each `public` or `open` `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it. Like `NativePackage`, the mocks leave out the other modules, because autolinking doesn't register them.
 - Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`. A class with a `@JS init` has a constructor with its parameters. The parameters are optional, so a subclass can call `super()` without arguments.
 - The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view. jest-expo reads this export as the views of the package, so a module or class with the JS name `views` gets no mock.
+- The mocks leave out the properties and functions with a JS name that starts with `__`, because such a name is private to the package.
 
 ```sh
 expo-modules typegen packages/expo-clipboard

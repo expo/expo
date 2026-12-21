@@ -554,6 +554,43 @@ export class Statement {
     );
   });
 
+  it('leaves out the private members, whose JS names start with two underscores', () => {
+    const result = render({
+      sharedObjects: [
+        jsClass('Owner', { properties: [property('state', ref('State'))] }),
+        jsClass('State', {
+          properties: [
+            property('isState', Bool, { jsName: '__expo_state__' }),
+            property('__owner', ref('Owner')),
+            property('value', Double),
+          ],
+          functions: [fn('__reset'), fn('getValue', Double)],
+        }),
+      ],
+      modules: [
+        module('ExpoState', {
+          properties: [property('__version', Str)],
+          functions: [fn('__install')],
+        }),
+      ],
+    });
+    expect(result.source).toContain(
+      `export class Owner extends globalThis.expo.SharedObject {
+  state: State = new State();
+}`
+    );
+    expect(result.source).toContain(
+      `export class State extends globalThis.expo.SharedObject {
+  value: number = 0;
+  getValue(): number {
+    return 0;
+  }
+}`
+    );
+    expect(result.source).not.toContain('__');
+    expect(result.warnings).toEqual([]);
+  });
+
   it('leaves out the modules that are not public, like the package', () => {
     const result = render({
       modules: [module('ExpoVideo'), module('InternalModule', { accessLevel: 'internal' })],
