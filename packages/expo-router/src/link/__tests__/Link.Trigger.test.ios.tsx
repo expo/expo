@@ -195,6 +195,76 @@ it('uses the whole trigger as the zoom source when a plain link is pressed', asy
   expect(screen.getByTestId('detail-trigger')).toBeVisible();
 });
 
+it('enables zoom on the pushed layout when a plain link opens a nested stack', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <>
+        <Text>Home</Text>
+        <Link href="/detail" asChild>
+          <Link.Trigger withAppleZoom>
+            <Pressable testID="detail-trigger">
+              <Text>Open detail</Text>
+            </Pressable>
+          </Link.Trigger>
+        </Link>
+      </>
+    ),
+    'detail/_layout': () => (
+      <View testID="detail-layout" style={{ flex: 1 }}>
+        <Stack />
+      </View>
+    ),
+    'detail/index': () => <Text>Detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByTestId('detail-trigger'));
+  expect(screen.getByText('Detail')).toBeVisible();
+  // The outer stack pushes the layout screen, so the enabler belongs to it, not to the nested index.
+  expect(screen.getAllByTestId('link-zoom-transition-enabler')).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('detail-layout')).queryByTestId('link-zoom-transition-enabler')
+  ).toBeNull();
+  expect(screen.queryByText('Home')).toBeNull();
+
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen.getByTestId('detail-trigger')).toBeVisible();
+});
+
+it('enables zoom only on the pushed layout when a plain link opens a prefetched nested stack', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <>
+        <Text>Home</Text>
+        <Link href="/detail" asChild>
+          <Link.Trigger withAppleZoom>
+            <Pressable testID="detail-trigger">
+              <Text>Open detail</Text>
+            </Pressable>
+          </Link.Trigger>
+        </Link>
+      </>
+    ),
+    'detail/_layout': () => (
+      <View testID="detail-layout" style={{ flex: 1 }}>
+        <Stack />
+      </View>
+    ),
+    'detail/index': () => <Text>Detail</Text>,
+  });
+
+  // The prefetch mounts the nested stack, so it also reduces the navigation to the nested index.
+  await act(() => router.prefetch('/detail'));
+  await fireEvent.press(screen.getByTestId('detail-trigger'));
+  expect(screen.getByText('Detail')).toBeVisible();
+  expect(screen.getAllByTestId('link-zoom-transition-enabler')).toHaveLength(1);
+  expect(
+    within(screen.getByTestId('detail-layout')).queryByTestId('link-zoom-transition-enabler')
+  ).toBeNull();
+});
+
 it('opens the destination without zoom when withAppleZoom is false', async () => {
   await renderRouter({
     _layout: () => <Stack />,

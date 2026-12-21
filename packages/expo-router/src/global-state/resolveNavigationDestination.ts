@@ -4,7 +4,11 @@ import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
 import {
   appendInternalExpoRouterParams,
+  getInternalExpoRouterParams,
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+  removeParams,
   type InternalExpoRouterParams,
 } from '../navigationParams';
 import { createInitialState } from '../react-navigation/core/createInitialState';
@@ -213,6 +217,12 @@ function createResolvedAction({
     return baseAction;
   }
 
+  // The route this navigator presents owns the zoom, so nested navigators must not claim it too.
+  const ownsZoomTransition =
+    selectedRoute !== undefined &&
+    getInternalExpoRouterParams(selectedRoute.params)[
+      INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
+    ] === selectedRoute.key;
   // Resolution and dispatch reduce the same state, so speculative minting produces the same key.
   const parentChain = getChainFromRouteKey(
     selectedRoute?.key ?? createRouteKeyMinter(navigationState).mint(targetRoute.name)
@@ -224,7 +234,9 @@ function createResolvedAction({
     rootRouteNode,
     registry,
     withAnchor,
-    internalParams,
+    internalParams: ownsZoomTransition
+      ? removeParams(internalParams, [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME])!
+      : internalParams,
     parentChain,
     previewKey: action.payload.__internal__PreviewKey,
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.

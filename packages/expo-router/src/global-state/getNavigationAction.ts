@@ -1,9 +1,13 @@
 import type { RouteNode } from '../Route';
+import type { ResultState } from '../fork/getStateFromPath';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { resolveRedirects } from '../getRoutesRedirects';
 import { resolveHrefStringWithSegments } from '../link/href';
 import {
+  getInternalExpoRouterParams,
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+  removeParams,
   type InternalExpoRouterParams,
 } from '../navigationParams';
 import type { NavigationAction } from '../react-navigation/native';
@@ -51,12 +55,22 @@ export function getNavigateAction(
     return { status: 'external', href: href.externalHref };
   }
 
-  const state = config.linking.getStateFromPath!(href, config.linking.config, routeInfo.segments);
-  if (!state || state.routes.length === 0) {
+  const parsedState = config.linking.getStateFromPath!(
+    href,
+    config.linking.config,
+    routeInfo.segments
+  );
+  if (!parsedState || parsedState.routes.length === 0) {
     return { status: 'invalid', href };
   }
 
+  // The href puts the zoom source ID on the focused screen. Move it to the internal params, so
+  // the navigator that presents the destination, which can be a nested layout, owns the zoom.
+  const { state, zoomSourceId } = takeZoomSourceId(parsedState);
   const internalParams: InternalExpoRouterParams = {
+    ...(zoomSourceId !== undefined
+      ? { [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: zoomSourceId }
+      : {}),
     ...(options.__internal__previewId !== undefined
       ? {
           [INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME]: options.__internal__previewId,
@@ -81,4 +95,33 @@ export function getNavigateAction(
   });
 
   return action ? { status: 'action', action } : { status: 'rejected' };
+}
+
+function takeZoomSourceId(state: ResultState): { state: ResultState; zoomSourceId?: unknown } {
+  const index = state.index ?? state.routes.length - 1;
+  const route = state.routes[index];
+  if (!route) {
+    return { state };
+  }
+  if (route.state) {
+    // `getStateFromPath` builds every nested state as a `ResultState`.
+    const nested = takeZoomSourceId(route.state as ResultState);
+    return {
+      state: { ...state, routes: state.routes.with(index, { ...route, state: nested.state }) },
+      zoomSourceId: nested.zoomSourceId,
+    };
+  }
+  const zoomSourceId = getInternalExpoRouterParams(route.params)[
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME
+  ];
+  if (zoomSourceId === undefined) {
+    return { state };
+  }
+  const params = removeParams(route.params, [
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+  ]);
+  return {
+    state: { ...state, routes: state.routes.with(index, { ...route, params }) },
+    zoomSourceId,
+  };
 }
