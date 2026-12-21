@@ -1,6 +1,6 @@
 'use client';
 import type { ReactElement, ReactNode } from 'react';
-import { isValidElement } from 'react';
+import { isValidElement, useCallback, useInsertionEffect, useRef } from 'react';
 
 import { useNavigation } from '../useNavigation';
 import { useSafeLayoutEffect } from './useSafeLayoutEffect';
@@ -25,14 +25,28 @@ export function Screen<TOptions extends object = object>({ name, options }: Scre
     );
   }
   const navigation = useNavigation();
+  const pendingOptions = useRef<TOptions | undefined>(undefined);
 
-  useSafeLayoutEffect(() => {
+  const applyPendingOptions = useCallback(() => {
+    const options = pendingOptions.current;
+    pendingOptions.current = undefined;
     if (options && Object.keys(options).length) {
       // React Navigation will infinitely loop in some cases if an empty object is passed to setOptions.
       // https://github.com/expo/router/issues/452
       navigation.setOptions(options);
     }
-  }, [navigation, options]);
+  }, [navigation]);
+
+  // React runs insertion effects, and no layout effects, in a route that an `Activity` hides.
+  useInsertionEffect(() => {
+    pendingOptions.current = options;
+    Promise.resolve().then(applyPendingOptions);
+    return () => {
+      pendingOptions.current = undefined;
+    };
+  }, [applyPendingOptions, options]);
+
+  useSafeLayoutEffect(applyPendingOptions, [applyPendingOptions, options]);
 
   return null;
 }
