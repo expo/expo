@@ -12,6 +12,7 @@ exports.requireContextWithOverrides = requireContextWithOverrides;
 const path_1 = __importDefault(require("path"));
 const require_context_ponyfill_1 = __importDefault(require("./require-context-ponyfill"));
 exports.requireContext = require_context_ponyfill_1.default;
+const constants_1 = require("../constants");
 const validExtensions = ['.js', '.jsx', '.ts', '.tsx'];
 function inMemoryContext(context) {
     return Object.assign(function (id) {
@@ -59,13 +60,38 @@ function requireContextWithOverrides(dir, overrides) {
     const rawContext = (0, require_context_ponyfill_1.default)(path_1.default.resolve(process.cwd(), dir));
     // Normalize the require-context keys (`./name.ext`) to the extension-free form
     // used by override keys, so `overrides` can be matched directly.
-    const normalizedKeys = normalizeKeys(rawContext.keys());
+    const { '+native-intent': nativeIntentFile, ...normalizedKeys } = normalizeKeys(rawContext.keys());
     const existingContext = Object.assign((id) => rawContext(normalizedKeys[id] ?? id), {
         keys: () => Object.keys(normalizedKeys),
     });
-    const uniqueKeys = Array.from(new Set([...Object.keys(overrides), ...existingContext.keys()]));
+    // Router finds `+native-intent` only by its root file key (`./+native-intent.tsx`), so expose
+    // one such key. The first override for it wins over the file in `dir`.
+    let nativeIntentOverride;
+    const routeOverrides = [];
+    for (const key of Object.keys(overrides)) {
+        if (normalizeKey(key) === '+native-intent') {
+            nativeIntentOverride ??= key;
+        }
+        else {
+            routeOverrides.push(key);
+        }
+    }
+    // Keep an override key that is already a root file key, such as `./+native-intent.tsx`.
+    const nativeIntentKey = nativeIntentFile ??
+        (nativeIntentOverride &&
+            (constants_1.NATIVE_INTENT_FILE_REGEX.test(nativeIntentOverride)
+                ? nativeIntentOverride
+                : './+native-intent.js'));
+    const uniqueKeys = Array.from(new Set([
+        ...(nativeIntentKey ? [nativeIntentKey] : []),
+        ...routeOverrides,
+        ...existingContext.keys(),
+    ]));
     return Object.assign(function (id) {
-        if (id in overrides) {
+        if (id === nativeIntentKey) {
+            return nativeIntentOverride ? overrides[nativeIntentOverride] : rawContext(id);
+        }
+        else if (id in overrides) {
             const route = overrides[id];
             return typeof route === 'function' ? { default: route } : route;
         }
