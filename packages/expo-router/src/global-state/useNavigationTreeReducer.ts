@@ -38,7 +38,11 @@ import {
 import { getNavigateAction } from './getNavigationAction';
 import { indexNavigationTree, reduceNavigationTree, resolveOrigin } from './reduceNavigationTree';
 import type { RouterRegistry } from './routerRegistry';
-import { markActionEnqueuedAndReturnId, type QueuedRoutingIntent } from './routingQueue';
+import {
+  markActionEnqueuedAndReturnId,
+  type QueuedRoutingIntent,
+  type RedirectAttempt,
+} from './routingQueue';
 import { findStateByKey, resetNavigatorState } from './stateUtils';
 import type { StoreRedirects } from './types';
 
@@ -120,6 +124,7 @@ type NavigationTreeReportEventData =
       action: NavigationAction;
       state: NavigationState;
       actionId: number;
+      redirect?: RedirectAttempt;
     }
   | {
       type: 'route-preloaded';
@@ -131,6 +136,7 @@ type NavigationTreeReportEventData =
       href: string;
       identity: object;
       replace?: boolean;
+      redirect?: RedirectAttempt;
     }
   | BrowserHistoryEvent;
 
@@ -295,6 +301,15 @@ function reduceOperation(
     }
   }
 
+  // Two queue drains can reach the same reducer render before either outcome commits.
+  const redirect = 'redirect' in operation ? operation.redirect : undefined;
+  if (
+    redirect &&
+    result.report?.events.some((event) => 'redirect' in event && event.redirect === redirect)
+  ) {
+    return result;
+  }
+
   const next = reduceTree({ ...result, browserHistoryAction: undefined }, operation, config);
   if (next.state === result.state || !next.history) {
     return next;
@@ -376,6 +391,7 @@ function reduceTree(
             type: 'open-external-url',
             href: resolution.href,
             identity: operation,
+            redirect: operation.redirect,
             ...(replaceExternal && { replace: true }),
           },
         ]);
@@ -386,6 +402,7 @@ function reduceTree(
           type: 'ACTION',
           payload: { action: resolution.action },
           actionId: operation.actionId,
+          redirect: operation.redirect,
         },
         config
       );
@@ -486,6 +503,7 @@ function reduceTree(
                 action: operation.payload.action,
                 state: committedState,
                 actionId: operation.actionId,
+                redirect: operation.redirect,
               },
             ];
       return appendReportEvents(

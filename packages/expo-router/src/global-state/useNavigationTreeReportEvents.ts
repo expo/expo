@@ -99,6 +99,7 @@ export function useNavigationTreeReportEvents(
             }
             break;
           case 'action-dispatched':
+            event.redirect?.complete();
             // `mark` does not throw, so it runs first and a throwing listener cannot skip it.
             mark('expo-router:action-dispatched', {
               actionType: event.action.type,
@@ -120,7 +121,7 @@ export function useNavigationTreeReportEvents(
             });
             break;
           case 'open-external-url':
-            if (!openedExternalUrlOperations.has(event.identity)) {
+            if (!openedExternalUrlOperations.has(event.identity) && !event.redirect?.isComplete()) {
               openedExternalUrlOperations.add(event.identity);
               try {
                 assertSafeExternalHref(event.href);
@@ -133,6 +134,7 @@ export function useNavigationTreeReportEvents(
               } else {
                 Linking.openURL(event.href);
               }
+              event.redirect?.complete();
             }
             break;
         }

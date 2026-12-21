@@ -1,8 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { createContext, use, useState } from 'react';
+import { createContext, StrictMode, use, useState } from 'react';
 import { Button, Linking, Text } from 'react-native';
 
-import * as routerHook from '../../hooks/useRouter';
 import {
   type Href,
   Redirect,
@@ -11,6 +10,7 @@ import {
   router,
   useLocalSearchParams,
   usePathname,
+  usePreventRemove,
   useRouter,
 } from '../../index';
 import { Tabs } from '../../layouts/Tabs';
@@ -359,6 +359,130 @@ it('removes a redirecting tab from tab history', async () => {
   expect(screen.getByText('Second screen')).toBeVisible();
 });
 
+it('opens an external href once per focus in Strict Mode when the screen can hide', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+
+  await renderRouter(
+    {
+      _layout: () => <Stack activityEnabled={1} />,
+      'home/_layout': () => <Stack />,
+      'home/index': () => (
+        <>
+          <Text>Home</Text>
+          <Redirect href="https://example.com/help" />
+        </>
+      ),
+      second: () => <Text>Second</Text>,
+    },
+    { initialUrl: '/home', wrapper: StrictMode }
+  );
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+
+  await act(() => router.push('/second'));
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(screen.getByText('Home', { includeHiddenElements: true })).not.toBeVisible();
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+  await act(() => router.back());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(openURL.mock.calls).toEqual([['https://example.com/help'], ['https://example.com/help']]);
+});
+
+it('retries a redirect when an ancestor guard opens while the source stays focused', async () => {
+  const SignInContext = createContext(() => {});
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [signedIn, setSignedIn] = useState(false);
+        return (
+          <SignInContext value={() => setSignedIn(true)}>
+            <Stack>
+              <Stack.Screen name="home" />
+              <Stack.Protected guard={signedIn}>
+                <Stack.Screen name="account" />
+              </Stack.Protected>
+            </Stack>
+          </SignInContext>
+        );
+      },
+      'home/_layout': () => <Stack />,
+      'home/index': function Home() {
+        const signIn = use(SignInContext);
+        return (
+          <>
+            <Button title="Sign in" accessibilityLabel="Sign in" onPress={signIn} />
+            <Redirect href="/account" />
+          </>
+        );
+      },
+      account: () => <Text>Account</Text>,
+    },
+    { initialUrl: '/home' }
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+  expect(screen.getByText('Account')).toBeVisible();
+});
+
+it('retries a back redirect when the screen can be removed', async () => {
+  const onBlocked = jest.fn();
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Home</Text>,
+    editor: function Editor() {
+      const [dirty, setDirty] = useState(true);
+      const [redirect, setRedirect] = useState(false);
+      usePreventRemove(dirty, onBlocked);
+      return (
+        <>
+          <Button title="Leave" accessibilityLabel="Leave" onPress={() => setRedirect(true)} />
+          <Button title="Save" accessibilityLabel="Save" onPress={() => setDirty(false)} />
+          {redirect && <Redirect href=".." />}
+        </>
+      );
+    },
+  });
+
+  await act(() => router.push('/editor'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+  expect(onBlocked).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+  expect(screen.getByText('Home')).toBeVisible();
+});
+
+it('opens an external href once when the focused route rerenders after a button press', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+
+  await renderRouter({
+    index: function Home() {
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <Button
+            title="Increment"
+            accessibilityLabel="Increment"
+            onPress={() => setCount(count + 1)}
+          />
+          <Text>Count: {count}</Text>
+          <Redirect href="https://example.com/help" />
+        </>
+      );
+    },
+  });
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Increment' })));
+
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+});
+
 it('opens an external href and redirects when href changes while focused', async () => {
   const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
 
@@ -532,15 +656,8 @@ it('uses the latest href when the redirecting tab regains focus', async () => {
   expect(screen.getByText('Other screen')).toBeVisible();
 });
 
-it('logs a replacement error and leaves the screen usable', async () => {
-  const error = new Error('Replacement failed');
+it('logs a malformed href error and leaves the screen usable', async () => {
   const logError = jest.spyOn(console, 'error').mockImplementation(() => {});
-  jest.spyOn(routerHook, 'useRouter').mockReturnValue({
-    ...router,
-    replace() {
-      throw error;
-    },
-  });
 
   await renderRouter({
     _layout: () => <Stack />,
@@ -548,7 +665,7 @@ it('logs a replacement error and leaves the screen usable', async () => {
     gate: () => (
       <>
         <Text>Gate</Text>
-        <Redirect href="/login" />
+        <Redirect href={{ pathname: '/login', params: { query: '\uD800' } }} />
       </>
     ),
     login: () => <Text>Login</Text>,
@@ -557,7 +674,7 @@ it('logs a replacement error and leaves the screen usable', async () => {
   await act(() => router.push('/gate'));
   expect(screen.getByText('Gate')).toBeVisible();
   expect(logError).toHaveBeenCalledTimes(1);
-  expect(logError).toHaveBeenCalledWith(error);
+  expect(logError).toHaveBeenCalledWith(new URIError('URI malformed'));
 
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();

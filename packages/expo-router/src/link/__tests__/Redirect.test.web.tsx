@@ -2,12 +2,14 @@
 
 import { toBeVisible } from '@testing-library/jest-dom/matchers';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createContext, use, useState } from 'react';
+import { createContext, StrictMode, use, useState } from 'react';
 
 import { ExpoRoot } from '../../ExpoRoot';
 import { router } from '../../imperative-api';
 import { Stack } from '../../layouts/Stack';
+import { useFocusEffect as useEagerFocusEffect } from '../../react-navigation/core/useFocusEffect';
 import { getMockContext } from '../../testing-library/mock-config';
+import * as focusEffect from '../../useFocusEffect';
 import { Redirect } from '../Redirect';
 
 expect.extend({ toBeVisible });
@@ -81,4 +83,28 @@ it('replaces the redirect source in browser history', async () => {
     expect(screen.getByText('Done')).toBeVisible();
     expect(window.location.pathname).toBe('/done');
   });
+});
+
+it('replaces the initial entry once for a directory-relative Redirect in Strict Mode', async () => {
+  // Exercise replay on mount even while Router's focus hook waits for navigation to load.
+  jest.spyOn(focusEffect, 'useFocusEffect').mockImplementation(useEagerFocusEffect);
+  window.history.replaceState(null, '', '/gate');
+  const replaceState = jest.spyOn(window.history, 'replaceState');
+  const context = getMockContext({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    gate: () => <Redirect href="./next" relativeToDirectory />,
+    'gate/next': () => <div>Destination</div>,
+    'gate/next/next': () => <div>Wrong destination</div>,
+  });
+
+  render(
+    <StrictMode>
+      <ExpoRoot context={context} location="/gate" />
+    </StrictMode>
+  );
+
+  expect(await screen.findByText('Destination')).toBeVisible();
+  expect(window.location.pathname).toBe('/gate/next');
+  const destinations = replaceState.mock.calls.map(([, , href]) => href);
+  expect(destinations.filter((href) => href === '/gate/next')).toEqual(['/gate/next']);
 });
