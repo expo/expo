@@ -268,7 +268,7 @@ jobs:
       message: string # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
-    steps: step[] # optional - steps to run in place of the job's defaults.
+    steps: step[] # optional - the list of steps that the job runs.
 ```
 
 #### Gradle build parameters
@@ -376,7 +376,7 @@ See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the gene
 
 #### Gradle build steps
 
-Set `steps` to run your own list of steps. The job then runs only this list. In the list, `eas/build` runs the default steps of the job. They check out your project, build the app with the settings from `params`, and upload it.
+To run your own steps in addition to the default steps of the job, set `steps`. The job then runs only the steps in this list, so add `eas/build` to the list to run the default steps. These steps check out your project, build the app with the settings from `params`, and upload it. Put your own steps before or after `eas/build`: they run before the checkout or after the upload.
 
 ```yaml
 jobs:
@@ -542,7 +542,7 @@ jobs:
       message: string # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
-    steps: step[] # optional - steps to run in place of the job's defaults.
+    steps: step[] # optional - the list of steps that the job runs.
 ```
 
 #### Xcode build parameters
@@ -616,7 +616,7 @@ See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the gene
 
 #### Xcode build steps
 
-Set `steps` to run your own list of steps. The job then runs only this list. In the list, `eas/build` runs the default steps of the job. They check out your project, build the app with the settings from `params`, and upload it.
+To run your own steps in addition to the default steps of the job, set `steps`. The job then runs only the steps in this list, so add `eas/build` to the list to run the default steps. These steps check out your project, build the app with the settings from `params`, and upload it. Put your own steps before or after `eas/build`: they run before the checkout or after the upload.
 
 ```yaml
 jobs:
