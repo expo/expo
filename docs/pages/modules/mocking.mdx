@@ -22,15 +22,15 @@ However, to provide default mocks in your Expo Module, we offer a method to bund
 Create a file with the same name as the native module you want to mock and place it in your module's **mocks** directory. Make sure to export the mock implementation from this file.
 The `jest-expo` preset will automatically return the exported functions because of a `requireNativeModule` call when running during a unit test.
 
-For example, the `expo-clipboard` library has a native module called `ExpoClipboard`. You will create an **ExpoClipboard.ts** in the **mocks** directory to mock it.
+For example, the `expo-crypto` library has a native module called `ExpoCrypto`. You will create an **ExpoCrypto.ts** in the **mocks** directory to mock it.
 
-```ts ExpoClipboard.ts
-export async function hasStringAsync(): Promise<boolean> {
-  return false;
+```ts ExpoCrypto.ts
+export async function digestStringAsync(algorithm: string, str: string): Promise<string> {
+  return '';
 }
 ```
 
-Now, in a unit test, calling `ExpoClipboard.hasStringAsync()` returns `false`.
+Now, in a unit test, calling `ExpoCrypto.digestStringAsync()` returns an empty string.
 
 ## Automatic generation of mocks
 

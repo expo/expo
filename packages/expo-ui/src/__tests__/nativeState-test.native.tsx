@@ -30,6 +30,10 @@ describe(useNativeState, () => {
     expectToKeepValue(await renderState(1));
   });
 
+  it('leaves the value out of snapshots of the state', async () => {
+    expect(Object.keys(await renderState(1))).toEqual([]);
+  });
+
   it('keeps the value after jest.resetAllMocks()', async () => {
     jest.resetAllMocks();
 
