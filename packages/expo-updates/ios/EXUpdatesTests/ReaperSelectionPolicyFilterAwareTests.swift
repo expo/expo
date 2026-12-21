@@ -320,6 +320,19 @@ struct ReaperSelectionPolicyFilterAwareTests {
     #expect(deleted == [update2])
   }
 
+  @Test
+  func `failed updates do not consume fallback slots`() {
+    let failedUpdate = createUpdate(commitTime: 1608667854)
+    failedUpdate.failedLaunchCount = 1
+    let policy = ReaperSelectionPolicyFilterAware(maxUpdatesToKeep: 2)
+    let deleted = policy.updatesToDelete(
+      withLaunchedUpdate: update5,
+      updates: [update3, failedUpdate, update5],
+      filters: nil
+    )
+    #expect(deleted == [failedUpdate])
+  }
+
   func createUpdate(
     commitTime: TimeInterval,
     scopeKey: String = "dummyScope",

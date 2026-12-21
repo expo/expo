@@ -10,8 +10,8 @@ private const val MIN_MAX_UPDATES_TO_KEEP = 2
 /**
  * ReaperSelectionPolicy which chooses which updates to delete taking into account manifest filters
  * originating from the server. If older updates are available, it will choose to keep up to
- * `maxUpdatesToKeep - 1` older updates in addition to the one currently running, preferring
- * updates that match the same filters if available.
+ * `maxUpdatesToKeep - 1` older launchable updates in addition to the one currently running,
+ * preferring updates that match the same filters if available.
  *
  * Uses `commitTime` to determine ordering of updates.
  *
@@ -42,9 +42,12 @@ class ReaperSelectionPolicyFilterAware @JvmOverloads constructor(
       }
     }
 
+    // Updates that failed and never launched successfully cannot be launched again and must not
+    // occupy fallback slots, or error recovery may find no update to fall back to.
+    val launchableOlderUpdates = olderUpdates.filter { it.successfulLaunchCount > 0 || it.failedLaunchCount < 1 }
     val maxOlderUpdatesToKeep = maxUpdatesToKeep - 1
     // Use a set so fallback selection and deletion do not scan all retained updates per candidate.
-    val olderUpdatesToKeep = olderUpdates
+    val olderUpdatesToKeep = launchableOlderUpdates
       .filter { SelectionPolicies.matchesFilters(it, filters) }
       .sortedByDescending { it.commitTime }
       .take(maxOlderUpdatesToKeep)
@@ -52,7 +55,7 @@ class ReaperSelectionPolicyFilterAware @JvmOverloads constructor(
 
     if (olderUpdatesToKeep.size < maxOlderUpdatesToKeep) {
       olderUpdatesToKeep.addAll(
-        olderUpdates
+        launchableOlderUpdates
           .filter { !olderUpdatesToKeep.contains(it) }
           .sortedByDescending { it.commitTime }
           .take(maxOlderUpdatesToKeep - olderUpdatesToKeep.size)

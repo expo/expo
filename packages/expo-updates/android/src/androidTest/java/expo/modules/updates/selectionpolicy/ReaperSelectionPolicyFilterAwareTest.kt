@@ -156,6 +156,22 @@ class ReaperSelectionPolicyFilterAwareTest {
   }
 
   @Test
+  fun shouldNotKeepAFailedUpdateInsteadOfALaunchableFallback() {
+    val launchableUpdate = createUpdate(1608667857774L)
+    val failedUpdate = createUpdate(1608667857775L).apply { failedLaunchCount = 1 }
+    val launchedUpdate = createUpdate(1608667857776L)
+    val selectionPolicy: ReaperSelectionPolicy = ReaperSelectionPolicyFilterAware()
+
+    val updatesToDelete = selectionPolicy.selectUpdatesToDelete(
+      listOf(launchableUpdate, failedUpdate, launchedUpdate),
+      launchedUpdate,
+      null
+    )
+
+    Assert.assertEquals(listOf(failedUpdate), updatesToDelete)
+  }
+
+  @Test
   fun shouldKeepEverythingWithoutALaunchedUpdate() {
     val updates = listOf(createUpdate(1), createUpdate(2))
     Assert.assertTrue(ReaperSelectionPolicyFilterAware().selectUpdatesToDelete(updates, null, null).isEmpty())
