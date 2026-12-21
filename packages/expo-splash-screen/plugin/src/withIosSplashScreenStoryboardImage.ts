@@ -1,6 +1,7 @@
 import { ConfigPlugin } from 'expo/config-plugins';
 
 import {
+  applyBackgroundColorToSplashScreenXML,
   applyImageToSplashScreenXML,
   IBSplashScreenDocument,
   ImageContentMode,
@@ -32,7 +33,9 @@ export function applySplashScreenStoryboard(obj: IBSplashScreenDocument, splash:
     });
   }
 
-  return removeImageFromSplashScreen(obj, { imageName });
+  return applyBackgroundColorToSplashScreenXML(removeImageFromSplashScreen(obj, { imageName }), {
+    backgroundColor: splash.backgroundColor,
+  });
 }
 
 function getImageContentMode(resizeMode: string): ImageContentMode {
