@@ -103,7 +103,7 @@ export function useFocusEffect(effect: EffectCallback) {
     return () => {
       unsubscribeFocus();
       unsubscribeBlur();
-      unregisterCleanup();
+      unregisterCleanup?.();
       stop();
     };
   }, [effect, navigation]);

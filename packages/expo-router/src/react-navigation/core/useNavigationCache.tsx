@@ -8,6 +8,7 @@ import {
   type ParamListBase,
   type Router,
 } from '../routers';
+import { focusEffectCleanups } from './focusEffectCleanup';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';
@@ -155,6 +156,9 @@ export function useNavigationCache<
         return navigation ? navigation.isFocused() : true;
       }, 'navigation.isFocused() was called during render, which can return a stale value. Use the useIsFocused() hook to read focus during render, or call navigation.isFocused() in an effect or event handler.'),
     };
+
+    // Keep callbacks on the navigator's cached route object and out of navigation helper spreads.
+    Object.defineProperty(navigationItem, focusEffectCleanups, { value: new Set<() => void>() });
 
     return navigationItem;
   };

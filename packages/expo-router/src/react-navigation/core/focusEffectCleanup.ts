@@ -3,34 +3,34 @@ import { use, useEffect } from 'react';
 
 import { NavigationContext } from './NavigationContext';
 
-const cleanups = new WeakMap<object, Set<() => void>>();
+export const focusEffectCleanups = Symbol('focusEffectCleanups');
 
-export function addFocusEffectCleanup(navigation: object, cleanup: () => void) {
-  let callbacks = cleanups.get(navigation);
+type CleanupOwner = object & { [focusEffectCleanups]?: Set<() => void> };
+
+export function addFocusEffectCleanup(navigation: CleanupOwner, cleanup: () => void) {
+  const callbacks = navigation[focusEffectCleanups];
   if (!callbacks) {
-    callbacks = new Set();
-    cleanups.set(navigation, callbacks);
+    return;
   }
+
   callbacks.add(cleanup);
   return () => {
     callbacks.delete(cleanup);
   };
 }
 
-export function useFocusedRouteCleanup(focusedNavigation: object | undefined) {
+export function useFocusedRouteCleanup(focusedNavigation: CleanupOwner | undefined) {
   const parentNavigation = use(NavigationContext);
 
   useEffect(() => {
-    if (!focusedNavigation) {
+    const callbacks = focusedNavigation?.[focusEffectCleanups];
+    if (!callbacks) {
       return;
     }
 
     const cleanup = () => {
-      const callbacks = cleanups.get(focusedNavigation);
-      if (callbacks) {
-        for (const callback of [...callbacks]) {
-          callback();
-        }
+      for (const callback of [...callbacks]) {
+        callback();
       }
     };
 
