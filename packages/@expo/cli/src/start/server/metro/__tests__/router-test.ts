@@ -1,6 +1,7 @@
 import { vol } from 'memfs';
 
 import * as Log from '../../../../log';
+import { stripAnsi } from '../../../../utils/ansi';
 import {
   getAppRouterRelativeEntryPath,
   getApiRoutesForDirectory,
@@ -22,10 +23,8 @@ describe(warnInvalidWebOutput, () => {
     warnInvalidWebOutput();
     warnInvalidWebOutput();
     expect(Log.warn).toHaveBeenCalledTimes(1);
-    expect(Log.warn).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'API routes are disabled. Remove the API routes or set apiRoutes: true in the expo-router config plugin to enable them.'
-      )
+    expect(stripAnsi(jest.mocked(Log.warn).mock.calls[0]?.[0])).toContain(
+      'API routes are disabled. Remove the API routes or set apiRoutes: true in the expo-router config plugin to enable them.'
     );
   });
 });
