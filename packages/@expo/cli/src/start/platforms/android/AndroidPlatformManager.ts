@@ -7,6 +7,7 @@ import type { BaseOpenInCustomProps, BaseResolveDeviceProps } from '../PlatformM
 import { PlatformManager } from '../PlatformManager';
 import { withDeviceLoginParamsAsync } from '../deviceLogin';
 import { event } from '../events';
+import { redactDeviceLoginParamsFromError } from '../redactDeviceLoginParams';
 import { AndroidAppIdResolver } from './AndroidAppIdResolver';
 import { AndroidDeviceManager } from './AndroidDeviceManager';
 import type { Device } from './adb';
@@ -114,12 +115,15 @@ export class AndroidPlatformManager extends PlatformManager<Device, AndroidOpenI
 
     deviceManager.logOpeningUrl(url ?? launchActivity);
     await deviceManager.activateWindowAsync();
-    await deviceManager.launchActivityAsync(
-      launchActivity,
+    const launchUrl =
       url && this._isVirtualDevice(deviceManager.device)
         ? await withDeviceLoginParamsAsync(url, this.projectRoot)
-        : url
-    );
+        : url;
+    try {
+      await deviceManager.launchActivityAsync(launchActivity, launchUrl);
+    } catch (error) {
+      throw redactDeviceLoginParamsFromError(error);
+    }
 
     return { url: url ?? launchActivity };
   }

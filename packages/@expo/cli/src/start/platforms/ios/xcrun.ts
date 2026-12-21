@@ -4,6 +4,7 @@ import chalk from 'chalk';
 
 import { CommandError } from '../../../utils/errors';
 import { event } from '../events';
+import { redactDeviceLoginParams } from '../redactDeviceLoginParams';
 
 export function isSpawnResultError(obj: any): obj is Error & SpawnResult {
   return (
@@ -16,7 +17,7 @@ export function isSpawnResultError(obj: any): obj is Error & SpawnResult {
 }
 
 export async function xcrunAsync(args: (string | undefined)[], options?: SpawnOptions) {
-  event('xcrun_run', { command: 'xcrun ' + args.join(' ') });
+  event('xcrun_run', { command: redactDeviceLoginParams('xcrun ' + args.join(' ')) });
   try {
     return await spawnAsync('xcrun', args.filter(Boolean) as string[], options);
   } catch (e) {

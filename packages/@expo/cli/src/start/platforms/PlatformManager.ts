@@ -10,6 +10,7 @@ import type { AppIdResolver } from './AppIdResolver';
 import type { DeviceManager } from './DeviceManager';
 import { withDeviceLoginParamsAsync } from './deviceLogin';
 import { event as debugEvent } from './events';
+import { redactDeviceLoginParamsFromError } from './redactDeviceLoginParams';
 
 declare module '2g' {
   interface EventRegistry {
@@ -177,13 +178,18 @@ export class PlatformManager<
     deviceManager.logOpeningUrl(url);
     await deviceManager.activateWindowAsync();
 
-    // The device login params are not in the logged or returned URL: they contain an approved code.
+    // The device login params are not in the logged or returned URL, or in an error: they contain
+    // an approved code.
     const launchUrl = this._isVirtualDevice(deviceManager.device)
       ? await withDeviceLoginParamsAsync(url, this.projectRoot)
       : url;
-    await deviceManager.openUrlAsync(launchUrl, {
-      appId: applicationId,
-    });
+    try {
+      await deviceManager.openUrlAsync(launchUrl, {
+        appId: applicationId,
+      });
+    } catch (error) {
+      throw redactDeviceLoginParamsFromError(error);
+    }
 
     event('open', { platform: this.props.platform, target: 'custom', appId: applicationId });
 

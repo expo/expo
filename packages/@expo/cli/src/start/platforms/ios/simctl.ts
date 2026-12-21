@@ -12,6 +12,7 @@ import { learnMore } from '../../../utils/link';
 import { parsePlistAsync } from '../../../utils/plist';
 import { profile } from '../../../utils/profile';
 import { event } from '../events';
+import { redactDeviceLoginParams } from '../redactDeviceLoginParams';
 import { isSpawnResultError, xcrunAsync } from './xcrun';
 
 type DeviceState = 'Shutdown' | 'Booted';
@@ -129,10 +130,14 @@ async function updateSimulatorLinkingPermissionsAsync(
   { url, appId }: { url: string; appId?: string }
 ) {
   if (!device.udid || !appId) {
-    event('simctl_skip_deep_link_perms', { url, appId, udid: device.udid });
+    event('simctl_skip_deep_link_perms', {
+      url: redactDeviceLoginParams(url),
+      appId,
+      udid: device.udid,
+    });
     return;
   }
-  event('simctl_deep_link_perms', { url, appId, udid: device.udid });
+  event('simctl_deep_link_perms', { url: redactDeviceLoginParams(url), appId, udid: device.udid });
   let scheme: string;
   try {
     // Attempt to extract the scheme from the URL.

@@ -1,5 +1,6 @@
 import * as Log from '../../../../log';
 import { hasDirectDevClientDependency } from '../../../detectDevClient';
+import { withDeviceLoginParamsAsync } from '../../deviceLogin';
 import type { AndroidAppIdResolver } from '../AndroidAppIdResolver';
 import { AndroidDeviceManager } from '../AndroidDeviceManager';
 import { AndroidPlatformManager } from '../AndroidPlatformManager';
@@ -9,6 +10,7 @@ jest.mock(`../../../../log`);
 jest.mock('../../../detectDevClient');
 jest.mock('../adb');
 jest.mock('../../ExpoGoInstaller');
+jest.mock('../../deviceLogin', () => ({ withDeviceLoginParamsAsync: jest.fn() }));
 jest.mock('../adbReverse', () => ({
   startAdbReverseAsync: jest.fn(),
 }));
@@ -133,6 +135,46 @@ describe('openAsync', () => {
       url: 'exp://dev-client-url',
     });
     expect(hasDirectDevClientDependency).toHaveBeenCalledWith('/');
+  });
+
+  it('removes the device login params from the error of a failed launch', async () => {
+    const url = 'my-app://?__expo_url=http%3A%2F%2Flocalhost%3A8081';
+    const device = new AndroidDeviceManager({ udid: '123', name: 'Pixel 5' } as any);
+    const platform = new AndroidPlatformManager('/', 8081, {
+      getCustomRuntimeUrl: () => url,
+      getDevServerUrl: () => null,
+      getExpoGoUrl: () => '',
+      getRedirectUrl: () => null,
+    });
+
+    jest.spyOn(AndroidDeviceManager, 'resolveAsync').mockResolvedValue(device);
+    jest
+      .spyOn(device, 'isAppInstalledAndIfSoReturnContainerPathForIOSAsync')
+      .mockResolvedValue(true);
+    jest.spyOn(platform, '_isVirtualDevice').mockReturnValue(true);
+    jest.mocked(hasDirectDevClientDependency).mockReturnValue(true);
+    jest
+      .mocked(withDeviceLoginParamsAsync)
+      .mockImplementationOnce(async (url) => `${url}&__expo_device_code=secret-code`);
+    jest.spyOn(device, 'launchActivityAsync').mockImplementationOnce(async (_, launchUrl) => {
+      throw new Error(`Error: Activity not started, unable to resolve Intent { dat=${launchUrl} }`);
+    });
+
+    await expect(
+      platform.openAsync({
+        runtime: 'custom',
+        props: {
+          launchActivity: 'dev.bacon.app/dev.bacon.app.MainActivity',
+          customAppId: 'dev.bacon.app',
+        },
+      })
+    ).rejects.toThrow(
+      new Error(`Error: Activity not started, unable to resolve Intent { dat=${url} }`)
+    );
+    expect(device.launchActivityAsync).toHaveBeenCalledWith(
+      'dev.bacon.app/dev.bacon.app.MainActivity',
+      `${url}&__expo_device_code=secret-code`
+    );
   });
 
   it('re-opens with custom runtime props if set', async () => {

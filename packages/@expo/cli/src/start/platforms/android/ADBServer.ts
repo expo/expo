@@ -2,6 +2,7 @@ import { Log } from '../../../log';
 import { env } from '../../../utils/env';
 import { AbortCommandError, CommandError } from '../../../utils/errors';
 import { event } from '../events';
+import { redactDeviceLoginParams } from '../redactDeviceLoginParams';
 import { assertSdkRoot } from './AndroidSdk';
 import {
   AdbProcessWaitError,
@@ -44,7 +45,7 @@ export class ADBServer {
     // NOTE(@kitten): We removed start-server/stop-server calls,
     // because each command already negotiates the server automatically
 
-    event('adb_server_run', { command: [adb, ...args].join(' ') });
+    event('adb_server_run', { command: redactDeviceLoginParams([adb, ...args].join(' ')) });
     const result = await this.resolveAdbPromise(
       runBoundedAdbDeviceQueryAsync(adb, args, operation, waitLimitMs, signal)
     );
@@ -59,7 +60,7 @@ export class ADBServer {
     waitLimitMs?: number
   ): Promise<string> {
     const adb = this.getAdbExecutablePath();
-    event('adb_server_run', { command: [adb, ...args].join(' ') });
+    event('adb_server_run', { command: redactDeviceLoginParams([adb, ...args].join(' ')) });
     const result = await this.resolveAdbPromise(
       waitLimitMs == null
         ? runAdbDeviceMutationAsync(adb, args, operation, signal)

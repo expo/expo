@@ -1,6 +1,9 @@
 import spawnAsync from '@expo/spawn-async';
 
+import { event } from '../../events';
 import { xcrunAsync } from '../xcrun';
+
+jest.mock('../../events', () => ({ event: jest.fn() }));
 
 it(`throws on invalid license`, async () => {
   // Mock Simulator.app installed for CI
@@ -25,4 +28,19 @@ it(`throws on invalid setup`, async () => {
   });
 
   await expect(xcrunAsync(['simctl', 'help'])).rejects.toThrow(/sudo xcode-select -s/);
+});
+
+it(`removes the device login params from the logged command`, async () => {
+  jest.mocked(spawnAsync).mockResolvedValueOnce({} as any);
+
+  await xcrunAsync([
+    'simctl',
+    'openurl',
+    'booted',
+    'my-app://?__expo_url=http%3A%2F%2Flocalhost%3A8081&__expo_device_code=secret-code',
+  ]);
+
+  expect(event).toHaveBeenCalledWith('xcrun_run', {
+    command: 'xcrun simctl openurl booted my-app://?__expo_url=http%3A%2F%2Flocalhost%3A8081',
+  });
 });

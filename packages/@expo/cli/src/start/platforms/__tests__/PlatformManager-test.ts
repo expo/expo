@@ -1,10 +1,12 @@
 import * as Log from '../../../log';
 import type { DeviceManager } from '../DeviceManager';
 import { PlatformManager } from '../PlatformManager';
+import { withDeviceLoginParamsAsync } from '../deviceLogin';
 
 // NOTE(Bacon): An extremely self contained system for testing the majority of the complex 'open in device' logic.
 jest.mock(`../../../log`);
 jest.mock('../ExpoGoInstaller');
+jest.mock('../deviceLogin', () => ({ withDeviceLoginParamsAsync: jest.fn() }));
 jest.mock('@expo/config', () => ({
   getConfig: jest.fn(() => ({
     pkg: {},
@@ -288,6 +290,25 @@ describe('openAsync', () => {
     expect(device.logOpeningUrl).toHaveBeenCalledTimes(0);
     expect(Log.warn).toHaveBeenCalledTimes(0);
     expect(Log.error).toHaveBeenCalledTimes(0);
+  });
+
+  it(`removes the device login params from the error of a failed launch`, async () => {
+    const url = 'custom://path?__expo_url=http%3A%2F%2Flocalhost%3A8081';
+    const { manager, device } = createManager({ customUrl: url });
+    jest.spyOn(manager, '_isVirtualDevice').mockReturnValue(true);
+    jest
+      .mocked(withDeviceLoginParamsAsync)
+      .mockImplementationOnce(async (url) => `${url}&__expo_device_code=secret-code`);
+    jest.mocked(device.openUrlAsync).mockImplementationOnce(async (launchUrl) => {
+      throw new Error(`Device iPhone 13 has no app to handle the URI: ${launchUrl}`);
+    });
+
+    await expect(manager.openAsync({ runtime: 'custom' })).rejects.toThrow(
+      new Error(`Device iPhone 13 has no app to handle the URI: ${url}`)
+    );
+    expect(device.openUrlAsync).toHaveBeenCalledWith(`${url}&__expo_device_code=secret-code`, {
+      appId: 'dev.bacon.app',
+    });
   });
 
   it(`opens a project in a custom development client using app identifier`, async () => {
