@@ -1,6 +1,7 @@
 import type { LoaderFunction } from 'expo-server';
 import path from 'path';
 
+import { NATIVE_INTENT_FILE_REGEX } from '../constants';
 import type { NativeIntent } from '../types';
 import requireContext from './require-context-ponyfill';
 
@@ -80,16 +81,45 @@ export function requireContextWithOverrides(dir: string, overrides: MemoryContex
 
   // Normalize the require-context keys (`./name.ext`) to the extension-free form
   // used by override keys, so `overrides` can be matched directly.
-  const normalizedKeys = normalizeKeys(rawContext.keys());
+  const { '+native-intent': nativeIntentFile, ...normalizedKeys } = normalizeKeys(
+    rawContext.keys()
+  );
   const existingContext = Object.assign((id: string) => rawContext(normalizedKeys[id] ?? id), {
     keys: () => Object.keys(normalizedKeys),
   });
 
-  const uniqueKeys = Array.from(new Set([...Object.keys(overrides), ...existingContext.keys()]));
+  // Router finds `+native-intent` only by its root file key (`./+native-intent.tsx`), so expose
+  // one such key. The first override for it wins over the file in `dir`.
+  let nativeIntentOverride: string | undefined;
+  const routeOverrides: string[] = [];
+  for (const key of Object.keys(overrides)) {
+    if (normalizeKey(key) === '+native-intent') {
+      nativeIntentOverride ??= key;
+    } else {
+      routeOverrides.push(key);
+    }
+  }
+  // Keep an override key that is already a root file key, such as `./+native-intent.tsx`.
+  const nativeIntentKey =
+    nativeIntentFile ??
+    (nativeIntentOverride &&
+      (NATIVE_INTENT_FILE_REGEX.test(nativeIntentOverride)
+        ? nativeIntentOverride
+        : './+native-intent.js'));
+
+  const uniqueKeys = Array.from(
+    new Set([
+      ...(nativeIntentKey ? [nativeIntentKey] : []),
+      ...routeOverrides,
+      ...existingContext.keys(),
+    ])
+  );
 
   return Object.assign(
     function (id: string) {
-      if (id in overrides) {
+      if (id === nativeIntentKey) {
+        return nativeIntentOverride ? overrides[nativeIntentOverride] : rawContext(id);
+      } else if (id in overrides) {
         const route = overrides[id];
         return typeof route === 'function' ? { default: route } : route;
       } else {
