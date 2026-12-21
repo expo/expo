@@ -6,10 +6,32 @@
 #include <CoreComponentsRegistry.h>
 #include <react/renderer/componentregistry/ComponentDescriptorProvider.h>
 
+#include <mutex>
+#include <unordered_map>
+
 namespace jni = facebook::jni;
 namespace react = facebook::react;
 
 namespace expo {
+
+namespace {
+
+// Each new React instance registers the components again. The component handle is the address of
+// the flavor's string, and the process-wide provider registry skips a provider only when it knows
+// its handle, so the flavor of a component must be the same object for the life of the process.
+std::shared_ptr<std::string const> componentFlavor(const std::string &componentName) {
+  static std::mutex mutex;
+  static std::unordered_map<std::string, std::shared_ptr<std::string const>> flavors;
+
+  std::lock_guard lock(mutex);
+  auto &flavor = flavors[componentName];
+  if (flavor == nullptr) {
+    flavor = std::make_shared<std::string const>(componentName);
+  }
+  return flavor;
+}
+
+} // namespace
 
 // static
 void FabricComponentsRegistry::registerNatives() {
@@ -42,7 +64,7 @@ void FabricComponentsRegistry::registerComponentsRegistry(
   auto frontendConverterProvider = FrontendConverterProvider::instance();
 
   for (size_t i = 0; i < size; ++i) {
-    auto flavor = std::make_shared<std::string const>(componentNames->getElement(i)->toStdString());
+    auto flavor = componentFlavor(componentNames->getElement(i)->toStdString());
     auto componentName = react::ComponentName{flavor->c_str()};
 
     std::unordered_map<std::string, std::shared_ptr<FrontendConverter>> propMap;

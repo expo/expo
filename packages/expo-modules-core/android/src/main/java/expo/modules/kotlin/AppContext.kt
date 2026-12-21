@@ -72,9 +72,10 @@ class AppContext(
 
   private var hostWasDestroyed = false
 
-  private val modulesQueueDispatcher = HandlerThread("expo.modules.AsyncFunctionQueue")
+  private val modulesQueueThread = HandlerThread("expo.modules.AsyncFunctionQueue")
     .apply { start() }
-    .looper.let { Handler(it) }
+
+  private val modulesQueueDispatcher = Handler(modulesQueueThread.looper)
     .asCoroutineDispatcher()
 
   /**
@@ -290,6 +291,7 @@ class AppContext(
     }
 
     modulesQueue.cancel(ContextDestroyedException())
+    modulesQueueThread.quitSafely()
     mainQueue.cancel(ContextDestroyedException())
     backgroundCoroutineScope.cancel(ContextDestroyedException())
 
