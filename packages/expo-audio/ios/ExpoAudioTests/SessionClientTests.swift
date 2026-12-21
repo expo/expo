@@ -162,7 +162,7 @@ struct AudioPlayerSessionUseTests {
 
   @Test
   func `the end of playback ends the use`() throws {
-    let item = AVPlayerItem(url: URL(string: "https://example.invalid/track.mp3")!)
+    let item = AVPlayerItem(asset: makeLoadingAsset())
     let (player, _) = makePlayer(items: [item])
     player.play()
     let use = try #require(session.uses.last)
