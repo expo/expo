@@ -1,6 +1,7 @@
 import type { LoaderFunction } from 'expo-server';
 import path from 'path';
 
+import { NATIVE_INTENT_FILE_REGEX } from '../constants';
 import type { NativeIntent } from '../types';
 import requireContext from './require-context-ponyfill';
 
@@ -102,7 +103,7 @@ export function requireContextWithOverrides(dir: string, overrides: MemoryContex
   const nativeIntentKey =
     nativeIntentFile ??
     (nativeIntentOverride &&
-      (/^\.\/\+native-intent\.[tj]sx?$/.test(nativeIntentOverride)
+      (NATIVE_INTENT_FILE_REGEX.test(nativeIntentOverride)
         ? nativeIntentOverride
         : './+native-intent.js'));
 
