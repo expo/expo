@@ -66,6 +66,118 @@ it('cleans up focus effects before starting the next one when the outgoing scree
   ]);
 });
 
+it('cleans up before the next focus effect when a prefetched screen suspends on push', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function Second() {
+    const pathname = usePathname();
+    useFocusEffect(
+      useCallback(() => {
+        effects.push('setup Second');
+        return () => {
+          effects.push('cleanup Second');
+        };
+      }, [])
+    );
+    if (pathname !== '/') {
+      use(pending);
+    }
+    return <Text>Second</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => <Text>Home</Text>,
+    second: () => (
+      <Suspense fallback={<Text>Loading Second</Text>}>
+        <Second />
+      </Suspense>
+    ),
+    third: function Third() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Third');
+        }, [])
+      );
+      return <Text>Third</Text>;
+    },
+  });
+
+  await act(() => router.prefetch('/second'));
+
+  expect(screen.getByText('Second', { includeHiddenElements: true })).not.toBeVisible();
+  expect(effects).toEqual([]);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Loading Second')).toBeVisible();
+  expect(effects).toEqual(['setup Second']);
+
+  await act(() => router.push('/third'));
+
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
+});
+
+it('cleans up a prefetched child navigator that suspends on push', async () => {
+  const effects: string[] = [];
+  const pending = new Promise<never>(() => {});
+
+  function Second() {
+    useFocusEffect(
+      useCallback(() => {
+        effects.push('setup Second');
+        return () => {
+          effects.push('cleanup Second');
+        };
+      }, [])
+    );
+    return <Text>Second</Text>;
+  }
+
+  function ChildLayout() {
+    if (usePathname() !== '/') {
+      use(pending);
+    }
+    return <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+    index: () => <Text>Home</Text>,
+    'second/_layout': () => (
+      <Suspense fallback={<Text>Loading Second</Text>}>
+        <ChildLayout />
+      </Suspense>
+    ),
+    'second/index': Second,
+    third: function Third() {
+      useFocusEffect(
+        useCallback(() => {
+          effects.push('setup Third');
+        }, [])
+      );
+      return <Text>Third</Text>;
+    },
+  });
+
+  await act(() => router.prefetch('/second'));
+
+  expect(screen.getByText('Second', { includeHiddenElements: true })).not.toBeVisible();
+  expect(effects).toEqual([]);
+
+  await act(() => router.push('/second'));
+
+  expect(screen.getByText('Loading Second')).toBeVisible();
+  expect(effects).toEqual(['setup Second']);
+
+  await act(() => router.push('/third'));
+
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(effects).toEqual(['setup Second', 'cleanup Second', 'setup Third']);
+});
+
 it('runs the retained screen focus effect once when returning suspends', async () => {
   const effects: string[] = [];
   const { promise, resolve } = Promise.withResolvers<void>();

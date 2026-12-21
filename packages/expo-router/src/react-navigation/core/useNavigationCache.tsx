@@ -39,7 +39,10 @@ type NavigationCache<
   State extends NavigationState,
   ScreenOptions extends object,
   EventMap extends Record<string, any>,
-> = Record<string, NavigationItem<State, ScreenOptions, EventMap>>;
+> = Record<
+  string,
+  NavigationItem<State, ScreenOptions, EventMap> & { [focusEffectCleanups]?: Set<() => void> }
+>;
 
 /**
  * Hook to cache navigation objects for each screen in the navigator.
@@ -157,20 +160,26 @@ export function useNavigationCache<
       }, 'navigation.isFocused() was called during render, which can return a stale value. Use the useIsFocused() hook to read focus during render, or call navigation.isFocused() in an effect or event handler.'),
     };
 
-    // Keep callbacks on the navigator's cached route object and out of navigation helper spreads.
-    Object.defineProperty(navigationItem, focusEffectCleanups, { value: new Set<() => void>() });
-
     return navigationItem;
   };
 
-  return (route: { key: string; name: string }, isPreloaded: boolean) => {
-    const key = `${isPreloaded ? 'p\0' : ''}${route.key}`;
+  return (
+    route: { key: string; name: string },
+    isPreloaded: boolean
+  ): NavigationItem<State, ScreenOptions, EventMap> => {
+    const preloadedKey = `p\0${route.key}`;
+    const key = isPreloaded ? preloadedKey : route.key;
     const cachedNavigation = cache.current[key];
     if (cachedNavigation) {
       return cachedNavigation;
     }
 
     const navigation = createNavigation(route, isPreloaded);
+    // Suspense can keep a focus effect registered with the other navigation object for this route.
+    const otherNavigation = cache.current[isPreloaded ? route.key : preloadedKey];
+    Object.defineProperty(navigation, focusEffectCleanups, {
+      value: otherNavigation?.[focusEffectCleanups] ?? new Set<() => void>(),
+    });
     cache.current[key] = navigation;
     return navigation;
   };
