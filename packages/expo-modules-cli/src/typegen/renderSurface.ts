@@ -134,6 +134,38 @@ export function memberTakenWarning(label: string): string {
 }
 
 /**
+ * The classes of `@ExpoModule(classes:)` that are members of the module object, as the main runtime
+ * installs them (a worklet runtime gets only the `@JS` members). `className` gives the name that the
+ * file declares for a class, or nothing when the file doesn't declare it; such a class and a class
+ * without a JS name are left out. Call it after `names` has the properties and functions: native
+ * installs the classes first, so a `@JS` member with the same name replaces the class. `warn` gets
+ * the location and the message for each class that is left out for this reason.
+ */
+export function moduleClassMembers(
+  module: ExportedModule,
+  className: (qualifiedName: string) => string | undefined,
+  names: MemberNames,
+  warn: (location: string, message: string) => void
+): { jsName: string; className: string }[] {
+  const members: { jsName: string; className: string }[] = [];
+  for (const moduleClass of module.classes) {
+    const declaredName = className(moduleClass.name);
+    if (!declaredName || !moduleClass.jsName) {
+      continue;
+    }
+    if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
+      warn(
+        `${module.name}.${moduleClass.jsName}`,
+        memberTakenWarning(`JS name '${moduleClass.jsName}'`)
+      );
+      continue;
+    }
+    members.push({ jsName: moduleClass.jsName, className: declaredName });
+  }
+  return members;
+}
+
+/**
  * The start of every generated file; identifies files this tool owns, whatever text follows it on
  * the first line.
  */
@@ -787,9 +819,9 @@ function renderClassMembers(jsClass: ExportedJSClass, makeContext: ContextFactor
 }
 
 /**
- * The events type (when it got its own declaration) and the class, in that order. Like native, the
- * class has the classes of `@ExpoModule(classes:)` that this file declares as members, after the
- * properties and functions.
+ * The events type (when it got its own declaration) and the class, in that order. Like the module
+ * object in the main runtime, the class has the classes of `@ExpoModule(classes:)` that this file
+ * declares as members, after the properties and functions.
  */
 function renderModule(
   module: ExportedModule,
@@ -809,19 +841,14 @@ function renderModule(
       renderFunction(fn, module, makeContext, names, { includeStatic: false })
     ),
   ].filter((member): member is string => member !== null);
-  for (const moduleClass of module.classes) {
-    const className = classNames.get(moduleClass.name);
-    if (!className || !moduleClass.jsName) {
-      continue;
-    }
-    if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
-      makeContext(module.file, `${module.name}.${moduleClass.jsName}`).warn(
-        'skipped',
-        memberTakenWarning(`JS name '${moduleClass.jsName}'`)
-      );
-      continue;
-    }
-    members.push(`${memberName(moduleClass.jsName)}: typeof ${className};`);
+  const classMembers = moduleClassMembers(
+    module,
+    (qualifiedName) => classNames.get(qualifiedName),
+    names,
+    (location, message) => makeContext(module.file, location).warn('skipped', message)
+  );
+  for (const { jsName, className } of classMembers) {
+    members.push(`${memberName(jsName)}: typeof ${className};`);
   }
   const events = renderEvents(module, module.jsName, makeContext, claimTypeName);
   if (events.typeName) {

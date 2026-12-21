@@ -16,11 +16,10 @@ import {
   isPrivateMember,
   isPublic,
   iteratorReturnType,
-  jsNameKey,
   memberKey,
   memberKeyName,
   MemberNames,
-  memberTakenWarning,
+  moduleClassMembers,
   normalizeNumericLiteral,
   renderParameters,
   stringLiteral,
@@ -546,22 +545,15 @@ export function renderMocks(
         members.push(method);
       }
     }
-    // Like native, the classes in `@ExpoModule(classes:)` are members of the module.
-    for (const moduleClass of module.classes) {
-      const mockClass = mockClasses.get(moduleClass.name);
-      if (!mockClass || !moduleClass.jsName) {
-        continue;
-      }
-      if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
-        warnings.push({
-          kind: 'skipped',
-          file: module.file,
-          location: `${module.name}.${moduleClass.jsName}`,
-          message: memberTakenWarning(`JS name '${moduleClass.jsName}'`),
-        });
-        continue;
-      }
-      members.push(`${memberName(moduleClass.jsName)} = ${mockClass.jsClass.jsName};`);
+    const classMembers = moduleClassMembers(
+      module,
+      (qualifiedName) => mockClasses.get(qualifiedName)?.jsClass.jsName,
+      names,
+      (location, message) =>
+        warnings.push({ kind: 'skipped', file: module.file, location, message })
+    );
+    for (const { jsName, className } of classMembers) {
+      members.push(`${memberName(jsName)} = ${className};`);
     }
     const base = `globalThis.expo.NativeModule${eventsType ? `<${eventsType}>` : ''}`;
     return body(`export class ${module.jsName} extends ${base} {`, members, '}');
