@@ -1,8 +1,14 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { createContext, use, useCallback, useState } from 'react';
+import { createContext, StrictMode, use, useCallback, useState } from 'react';
 import { Button, Text } from 'react-native';
 
-import { router, useFocusEffect, useNavigationContainerRef, useRouter } from '../exports';
+import {
+  type ErrorBoundaryProps,
+  router,
+  useFocusEffect,
+  useNavigationContainerRef,
+  useRouter,
+} from '../exports';
 import { Stack } from '../layouts/Stack';
 import { renderRouter } from '../testing-library';
 
@@ -47,30 +53,37 @@ it('replaces a redirect screen each time it is opened', async () => {
   expect(screen.queryByText('Redirecting', { includeHiddenElements: true })).toBeNull();
 });
 
-it('can push from the first focused route and push again on refocus', async () => {
+it('can push from the first focused route and push again on refocus in Strict Mode', async () => {
   const readiness: boolean[] = [];
 
-  await renderRouter({
-    _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
-    index: function Home() {
-      const navigation = useNavigationContainerRef();
+  await renderRouter(
+    {
+      _layout: () => <Stack activityEnabled={false} screenOptions={{ headerShown: false }} />,
+      index: function Home() {
+        const navigation = useNavigationContainerRef();
 
-      useFocusEffect(
-        useCallback(() => {
-          readiness.push(navigation.isReady());
-          router.push('/second');
-        }, [navigation])
-      );
+        useFocusEffect(
+          useCallback(() => {
+            readiness.push(navigation.isReady());
+            router.push('/second');
+          }, [navigation])
+        );
 
-      return <Text>Home</Text>;
+        return <Text>Home</Text>;
+      },
+      second: function Second() {
+        const [draft, setDraft] = useState('Second');
+        return (
+          <Button
+            title={draft}
+            accessibilityLabel={draft}
+            onPress={() => setDraft('Second draft')}
+          />
+        );
+      },
     },
-    second: function Second() {
-      const [draft, setDraft] = useState('Second');
-      return (
-        <Button title={draft} accessibilityLabel={draft} onPress={() => setDraft('Second draft')} />
-      );
-    },
-  });
+    { wrapper: StrictMode }
+  );
 
   expect(screen.getByRole('button', { name: 'Second' })).toBeVisible();
   expect(readiness).toEqual([true]);
@@ -107,6 +120,50 @@ it('waits for a prefetched screen to gain focus before running its effect', asyn
   await act(() => router.back());
 
   expect(screen.getByText('Home')).toBeVisible();
+});
+
+it('renders a pushed screen once when it uses a focus effect', async () => {
+  let renders = 0;
+  const onFocus = jest.fn();
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => <Text>Home</Text>,
+    details: function Details() {
+      renders++;
+      useFocusEffect(useCallback(() => onFocus(), []));
+
+      return <Text>Details</Text>;
+    },
+  });
+
+  await act(() => router.push('/details'));
+
+  expect(screen.getByText('Details')).toBeVisible();
+  expect(onFocus).toHaveBeenCalledTimes(1);
+  expect(renders).toBe(1);
+});
+
+it('runs the first focus effect without another render and forwards errors to the route boundary', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  let renders = 0;
+
+  await renderRouter({
+    index: {
+      default: function Home() {
+        renders++;
+        useFocusEffect(
+          useCallback(() => {
+            throw new Error(`Focus failed on render ${renders}`);
+          }, [])
+        );
+        return <Text>Home</Text>;
+      },
+      ErrorBoundary: ({ error }: ErrorBoundaryProps) => <Text>{error.message}</Text>,
+    },
+  });
+
+  expect(screen.getByText('Focus failed on render 1')).toBeVisible();
 });
 
 it('keeps a memoized effect active through unrelated renders', async () => {
@@ -513,9 +570,8 @@ it('reports a second argument and still runs the callback', async () => {
 
   expect(screen.getByText('Second')).toBeVisible();
   expect(onFocus.mock.calls).toEqual([['Home'], ['Second']]);
-  expect(error).toHaveBeenCalledTimes(2);
-  expect(error).toHaveBeenNthCalledWith(1, message);
-  expect(error).toHaveBeenNthCalledWith(2, message);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(error).toHaveBeenCalledWith(message);
 });
 
 it('reports a null cleanup once per focus', async () => {

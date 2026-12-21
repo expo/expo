@@ -1,9 +1,6 @@
 'use client';
-// A fork of `useFocusEffect` that waits for the navigation state to load before
-// running the effect. This is especially useful for native redirects.
 import * as React from 'react';
 
-import { useOptionalNavigation } from './link/useLoadedNavigation';
 import { useNavigation } from './useNavigation';
 
 /**
@@ -49,8 +46,8 @@ export type EffectCallback = () => undefined | void | (() => void);
  * @param do_not_pass_a_second_prop
  */
 export function useFocusEffect(effect: EffectCallback, do_not_pass_a_second_prop?: never) {
-  const optionalNavigation = useOptionalNavigation();
   const navigation = useNavigation();
+  const [, setError] = React.useState<unknown>();
 
   if (do_not_pass_a_second_prop !== undefined) {
     const message =
@@ -67,10 +64,6 @@ export function useFocusEffect(effect: EffectCallback, do_not_pass_a_second_prop
   }
 
   React.useEffect(() => {
-    if (!navigation || !optionalNavigation) {
-      return;
-    }
-
     let isFocused = false;
     let cleanup: undefined | void | (() => void);
 
@@ -112,43 +105,56 @@ export function useFocusEffect(effect: EffectCallback, do_not_pass_a_second_prop
       }
     };
 
-    // We need to run the effect on initial render/dep changes if the screen is focused
-    if (navigation.isFocused()) {
-      cleanup = callback();
-      isFocused = true;
-    }
+    let isCancelled = false;
+    let unsubscribeFocus: undefined | (() => void);
+    let unsubscribeBlur: undefined | (() => void);
 
-    const unsubscribeFocus = navigation.addListener('focus', () => {
-      // If callback was already called for focus, avoid calling it again
-      // The focus event may also fire on initial render, so we guard against running the effect twice
+    const onFocus = () => {
       if (isFocused) {
         return;
       }
 
-      if (cleanup !== undefined) {
-        cleanup();
-      }
-
-      cleanup = callback();
       isFocused = true;
-    });
-
-    const unsubscribeBlur = navigation.addListener('blur', () => {
-      if (cleanup !== undefined) {
-        cleanup();
+      cleanup = callback();
+      // The callback can synchronously unmount the screen.
+      if (isCancelled) {
+        cleanup?.();
       }
+    };
 
+    const onBlur = () => {
+      cleanup?.();
       cleanup = undefined;
       isFocused = false;
+    };
+
+    // Let the router finish binding and Strict Mode cancel the first setup before we navigate.
+    Promise.resolve().then(() => {
+      if (isCancelled) {
+        return;
+      }
+
+      try {
+        if (navigation.isFocused()) {
+          onFocus();
+        }
+        if (!isCancelled) {
+          unsubscribeFocus = navigation.addListener('focus', onFocus);
+          unsubscribeBlur = navigation.addListener('blur', onBlur);
+        }
+      } catch (error) {
+        // Rethrow during render so the nearest error boundary catches it.
+        setError(() => {
+          throw error;
+        });
+      }
     });
 
     return () => {
-      if (cleanup !== undefined) {
-        cleanup();
-      }
-
-      unsubscribeFocus();
-      unsubscribeBlur();
+      isCancelled = true;
+      unsubscribeFocus?.();
+      unsubscribeBlur?.();
+      onBlur();
     };
-  }, [effect, navigation, optionalNavigation]);
+  }, [effect, navigation]);
 }
