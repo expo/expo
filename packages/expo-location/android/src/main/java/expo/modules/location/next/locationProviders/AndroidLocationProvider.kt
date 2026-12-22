@@ -233,7 +233,6 @@ private class AndroidPositionUpdatesSource(
   }
 
   @Synchronized
-  @SuppressLint("MissingPermission")
   override fun stopUpdates() {
     clearState()
     clearConfig()
@@ -244,7 +243,6 @@ private class AndroidPositionUpdatesSource(
   @Synchronized override fun canDeliverUpdates(): Boolean = state != null
 
   @Synchronized
-  @SuppressLint("MissingPermission")
   override fun onReceive(receiverContext: Context?, intent: Intent?) {
     val config = config ?: return
     val currentState = state
@@ -269,7 +267,7 @@ class AndroidLocationTaskConsumer(
   private val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
   @SuppressLint("MissingPermission")
-  override fun requestLocationUpdates(pendingIntent: PendingIntent, options: BackgroundUpdatesParameters, updateExisting: Boolean): Boolean {
+  override fun requestLocationUpdates(pendingIntent: PendingIntent, options: BackgroundUpdatesParameters): Boolean {
     val locationManager = locationManager ?: return false
     val provider = runCatching {
       val systemProviders = getPermittedSystemProviders(

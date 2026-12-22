@@ -6,6 +6,7 @@ import android.app.job.JobService
 import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
+import expo.modules.interfaces.permissions.Permissions
 import expo.modules.interfaces.taskManager.TaskConsumer
 import expo.modules.interfaces.taskManager.TaskInterface
 import expo.modules.interfaces.taskManager.TaskManagerInterface
@@ -65,11 +66,7 @@ abstract class LocationTaskConsumer(
     }
   }
 
-  abstract fun requestLocationUpdates(
-    pendingIntent: PendingIntent,
-    options: BackgroundUpdatesParameters,
-    updateExisting: Boolean = false
-  ): Boolean
+  abstract fun requestLocationUpdates(pendingIntent: PendingIntent, options: BackgroundUpdatesParameters): Boolean
 
   final override fun didUnregister() {
     task?.let { statuses.remove(it.name) }
@@ -83,7 +80,7 @@ abstract class LocationTaskConsumer(
   final override fun setOptions(options: MutableMap<String, Any>?) {
     val currentTask = task ?: return
     val pendingIntentNow = pendingIntent ?: return
-    val started = requestLocationUpdates(pendingIntentNow, currentOptions, updateExisting = true)
+    val started = requestLocationUpdates(pendingIntentNow, currentOptions)
 
     statuses.compute(currentTask.name) { _, previousStatus ->
       val status = previousStatus ?: BackgroundTaskStatus()
@@ -159,7 +156,42 @@ class LocationUpdatesHandle(
   @Volatile
   var profile: LocationProfile,
   val locationProvider: LocationProvider
-) : SharedObject()
+) : SharedObject() {
+  fun start(permissionsManager: Permissions, taskManager: TaskManagerInterface) {
+    permissionsManager.ensureBackgroundPermissions()
+
+    val locationTaskConsumer = registeredOrDefaultConsumerClass(taskManager)
+      .getOrThrow("getLocationTaskConsumerClass")
+
+    val optionsMap = profile.toBackgroundUpdatesParameters().toMap()
+    taskManager.registerTask(taskName, locationTaskConsumer, optionsMap)
+  }
+
+  fun stop(taskManager: TaskManagerInterface) {
+    val registeredConsumer = locationProvider.getRegisteredTaskConsumerClass(taskManager, taskName)
+    if (registeredConsumer is ProviderResult.Available) {
+      taskManager.unregisterTask(taskName, registeredConsumer.value)
+    }
+  }
+
+  fun hasStarted(taskManager: TaskManagerInterface): Boolean {
+    val registeredConsumer = locationProvider.getRegisteredTaskConsumerClass(taskManager, taskName)
+    return registeredConsumer is ProviderResult.Available
+  }
+
+  fun status(taskManager: TaskManagerInterface): BackgroundTaskStatus {
+    val registeredConsumer = locationProvider.getRegisteredTaskConsumerClass(taskManager, taskName)
+    return LocationTaskConsumer.statusOf(taskName, registeredConsumer is ProviderResult.Available)
+  }
+
+  private fun registeredOrDefaultConsumerClass(taskManager: TaskManagerInterface): ProviderResult<Class<out TaskConsumer>> {
+    val existing = locationProvider.getRegisteredTaskConsumerClass(taskManager, taskName)
+    if (existing is ProviderResult.Available) {
+      return existing
+    }
+    return locationProvider.getLocationTaskConsumerClass()
+  }
+}
 
 @OptimizedRecord
 data class BackgroundTaskStatus(
@@ -170,9 +202,9 @@ data class BackgroundTaskStatus(
 ) : Record
 
 class BatchedPositions(
-  @Field val data: List<Position>? = null,
-  @Field val error: String? = null
-) : Record {
+  val data: List<Position>? = null,
+  val error: String? = null
+) {
   fun toPersistableBundleList(): List<PersistableBundle> {
     val bundles = if (data != null) {
       data.map { it.toPersistableBundle() }
@@ -194,12 +226,4 @@ fun List<PersistableBundle>.toBatchedPositions(): BatchedPositions = if (isEmpty
     mapNotNull { it.toPosition() }.takeIf { it.isNotEmpty() },
     null
   )
-}
-
-fun getExistingOrNewLocationTaskConsumer(handle: LocationUpdatesHandle, taskManager: TaskManagerInterface): ProviderResult<Class<out TaskConsumer>> {
-  val existing = handle.locationProvider.getRegisteredTaskConsumerClass(taskManager, handle.taskName)
-  if (existing is ProviderResult.Available) {
-    return existing
-  }
-  return handle.locationProvider.getLocationTaskConsumerClass()
 }

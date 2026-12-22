@@ -116,7 +116,6 @@ class GmsLocationProvider(
         settingsClient.checkLocationSettings(settingsRequest)
           .addOnSuccessListener { continuation.resume(EnableLocationServicesResult.Enabled) }
           .addOnFailureListener { continuation.resumeWithException(it) }
-          .addOnCanceledListener { continuation.cancel() }
       }
       return ProviderResult.Available(enableServicesResult)
     } catch (resolvable: ResolvableApiException) {
@@ -228,7 +227,7 @@ class GmsLocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUti
   }
 
   @SuppressLint("MissingPermission")
-  override fun requestLocationUpdates(pendingIntent: PendingIntent, options: BackgroundUpdatesParameters, updateExisting: Boolean): Boolean {
+  override fun requestLocationUpdates(pendingIntent: PendingIntent, options: BackgroundUpdatesParameters): Boolean {
     try {
       val request = LocationRequest.Builder(
         options.priority.toGmsPriority(),
