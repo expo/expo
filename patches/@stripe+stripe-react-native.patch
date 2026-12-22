@@ -1,0 +1,492 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..989cbc4
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,66 @@
++// swift-tools-version: 6.0
++
++import Foundation
++import PackageDescription
++
++let swiftSources = try FileManager.default
++    .subpathsOfDirectory(atPath: "\(Context.packageDirectory)/ios")
++    .filter { $0.hasSuffix(".swift") && $0 != "OnrampErrors.swift" }
++    .sorted()
++
++let reactHeaders: [Target.Dependency] = [
++    .product(name: "ReactHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++    .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++]
++
++// React Native's autolinker evaluates this package through its libs/stripe_react_native
++// symlink; the React dependencies are relative to that generated location.
++let package = Package(
++    name: "stripe_react_native",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "stripe_react_native", targets: ["stripe_react_native", "StripeReactNativeObjC"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++        // Keep in sync with stripe_version in stripe-react-native.podspec.
++        .package(url: "https://github.com/stripe/stripe-ios-spm.git", exact: "27.0.0"),
++    ],
++    targets: [
++        .target(
++            name: "stripe_react_native",
++            dependencies: reactHeaders + [
++                .product(name: "Stripe", package: "stripe-ios-spm"),
++                .product(name: "StripeApplePay", package: "stripe-ios-spm"),
++                .product(name: "StripeFinancialConnections", package: "stripe-ios-spm"),
++                .product(name: "StripePayments", package: "stripe-ios-spm"),
++                .product(name: "StripePaymentSheet", package: "stripe-ios-spm"),
++                .product(name: "StripePaymentsUI", package: "stripe-ios-spm"),
++            ],
++            path: "ios",
++            sources: swiftSources
++        ),
++        .target(
++            name: "StripeReactNativeObjC",
++            dependencies: reactHeaders + ["stripe_react_native"],
++            path: "ios",
++            exclude: swiftSources + ["OnrampErrors.swift", "StripeOnrampSdk.mm"],
++            publicHeadersPath: ".",
++            cSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++            ],
++            cxxSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++                .define("DEBUG", .when(configuration: .debug)),
++                .define("NDEBUG", .when(configuration: .release)),
++                .headerSearchPath("."),
++                .headerSearchPath("../spm"),
++            ]
++        ),
++    ],
++    swiftLanguageModes: [.v5],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/ios/ConnectAccountOnboarding/ConnectAccountOnboardingViewManager.swift b/ios/ConnectAccountOnboarding/ConnectAccountOnboardingViewManager.swift
+index 5a066b2..266ebdd 100644
+--- a/ios/ConnectAccountOnboarding/ConnectAccountOnboardingViewManager.swift
++++ b/ios/ConnectAccountOnboarding/ConnectAccountOnboardingViewManager.swift
+@@ -7,12 +7,12 @@ import Foundation
+ import React
+ 
+ @objc(ConnectAccountOnboardingViewManager)
+-class ConnectAccountOnboardingViewManager: RCTViewManager {
+-    override func view() -> UIView! {
++public class ConnectAccountOnboardingViewManager: RCTViewManager {
++    public override func view() -> UIView! {
+         return ConnectAccountOnboardingView()
+     }
+ 
+-    override class func requiresMainQueueSetup() -> Bool {
++    public override class func requiresMainQueueSetup() -> Bool {
+         return true
+     }
+ }
+diff --git a/ios/CustomerSheet/CustomerSheetUtils.swift b/ios/CustomerSheet/CustomerSheetUtils.swift
+index 11d4bc6..848e622 100644
+--- a/ios/CustomerSheet/CustomerSheetUtils.swift
++++ b/ios/CustomerSheet/CustomerSheetUtils.swift
+@@ -7,6 +7,7 @@
+ 
+ import Foundation
+ @_spi(ReactNativeSDK) import StripePaymentSheet
++import UIKit
+ 
+ class CustomerSheetUtils {
+     internal class func buildCustomerSheetConfiguration(
+diff --git a/ios/Errors.swift b/ios/Errors.swift
+index 451728e..d2af47b 100644
+--- a/ios/Errors.swift
++++ b/ios/Errors.swift
+@@ -1,5 +1,6 @@
+ import Stripe
+ @_spi(ReactNativeSDK) import StripeCore
++import UIKit
+ 
+ enum ErrorType {
+     static let Failed = "Failed"
+diff --git a/ios/Mappers.swift b/ios/Mappers.swift
+index 968bc4b..ebb7775 100644
+--- a/ios/Mappers.swift
++++ b/ios/Mappers.swift
+@@ -2,6 +2,7 @@ import Contacts
+ import PassKit
+ import Stripe
+ import StripePayments
++import UIKit
+ #if canImport(StripeCryptoOnramp)
+ @_spi(CryptoOnrampAlpha) import StripeCryptoOnramp
+ @_spi(CryptoOnrampAlpha) import StripePaymentSheet
+diff --git a/ios/PaymentMethodMessagingElementConfig.swift b/ios/PaymentMethodMessagingElementConfig.swift
+index 54d516c..f08f86b 100644
+--- a/ios/PaymentMethodMessagingElementConfig.swift
++++ b/ios/PaymentMethodMessagingElementConfig.swift
+@@ -6,6 +6,7 @@
+ //
+ 
+ @_spi(PaymentMethodMessagingElementPreview) @_spi(ReactNativeSDK) import StripePaymentSheet
++import UIKit
+ 
+ internal class PaymentMethodMessagingElementConfig {
+     class func buildAppearanceFromParams(params: NSDictionary?) -> PaymentMethodMessagingElement.Appearance {
+diff --git a/ios/PaymentMethodMessagingElementView.swift b/ios/PaymentMethodMessagingElementView.swift
+index 7b81c32..12ccbaf 100644
+--- a/ios/PaymentMethodMessagingElementView.swift
++++ b/ios/PaymentMethodMessagingElementView.swift
+@@ -4,13 +4,13 @@ import React
+ import UIKit
+ 
+ @objc(PaymentMethodMessagingElementView)
+-class PaymentMethodMessagingElementView: RCTViewManager {
++public class PaymentMethodMessagingElementView: RCTViewManager {
+ 
+-    override static func requiresMainQueueSetup() -> Bool {
++    public override static func requiresMainQueueSetup() -> Bool {
+         return true
+     }
+ 
+-    override func view() -> UIView! {
++    public override func view() -> UIView! {
+         return PaymentMethodMessagingElementContainerView(frame: .zero)
+     }
+ }
+diff --git a/ios/PaymentSheetAppearance.swift b/ios/PaymentSheetAppearance.swift
+index 6e7e0fc..a4d37f7 100644
+--- a/ios/PaymentSheetAppearance.swift
++++ b/ios/PaymentSheetAppearance.swift
+@@ -5,6 +5,7 @@
+ //  Created by Charles Cruzan on 5/11/22.
+ //
+ import StripePaymentSheet
++import UIKit
+ 
+ internal class PaymentSheetAppearance {
+     class func buildAppearanceFromParams(userParams: NSDictionary?) throws -> PaymentSheet.Appearance {
+diff --git a/ios/StripeSwiftInterop.h b/ios/StripeSwiftInterop.h
+index ff6b4cf..8c88f90 100644
+--- a/ios/StripeSwiftInterop.h
++++ b/ios/StripeSwiftInterop.h
+@@ -19,7 +19,9 @@ typedef NS_ENUM(NSInteger, STPPaymentStatus);
+ #import <React/RCTViewManager.h>
+ 
+ // When using frameworks the import is different.
+-#if __has_include("stripe_react_native/stripe_react_native-Swift.h")
++#if SWIFT_PACKAGE
++#import "StripeReactNativeSwift.h"
++#elif __has_include("stripe_react_native/stripe_react_native-Swift.h")
+ #import <stripe_react_native/stripe_react_native-Swift.h>
+ #elif __has_include(<stripe_react_native-Swift.h>)
+ #import <stripe_react_native-Swift.h>
+diff --git a/ios/UIColorExtension.swift b/ios/UIColorExtension.swift
+index aa88f62..a9366d4 100644
+--- a/ios/UIColorExtension.swift
++++ b/ios/UIColorExtension.swift
+@@ -5,6 +5,8 @@
+ //  Created by Arkadiusz Kubaczkowski on 24/11/2020.
+ //
+ 
++import UIKit
++
+ extension UIColor {
+     public convenience init(hexString: String) {
+         let hex = hexString.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+diff --git a/package.json b/package.json
+index 4fe34eb..80915e4 100644
+--- a/package.json
++++ b/package.json
+@@ -42,6 +42,8 @@
+     "api-extractor:check": "bob build && api-extractor run --verbose"
+   },
+   "files": [
++    "Package.swift",
++    "spm",
+     "src",
+     "lib",
+     "android",
+@@ -222,5 +224,8 @@
+     "name": "rnstripe",
+     "type": "all",
+     "jsSrcsDir": "./src/specs"
++  },
++  "swiftpmConfig": {
++    "name": "stripe_react_native"
+   }
+ }
+diff --git a/spm/StripeReactNativeSwift.h b/spm/StripeReactNativeSwift.h
+new file mode 100644
+index 0000000..57b4395
+--- /dev/null
++++ b/spm/StripeReactNativeSwift.h
+@@ -0,0 +1,264 @@
++// Objective-C declarations of the Swift API that the Objective-C++ sources use.
++// Xcode passes the generated stripe_react_native-Swift.h of a SwiftPM target to
++// dependents only as a module, and Objective-C++ cannot import modules. Keep the
++// declarations in sync with that header when the Swift API changes.
++
++#import <React/RCTBridgeModule.h>
++#import <React/RCTComponent.h>
++#import <UIKit/UIKit.h>
++
++NS_ASSUME_NONNULL_BEGIN
++
++@protocol StripeSdkEmitter
++- (void)emitCheckoutServerUpdateRequested:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnConfirmHandlerCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnConfirmationTokenHandlerCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnFinancialConnectionsEvent:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnOrderTrackingCallback;
++- (void)emitOnCustomerAdapterFetchPaymentMethodsCallback;
++- (void)emitOnCustomerAdapterAttachPaymentMethodCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnCustomerAdapterDetachPaymentMethodCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnCustomerAdapterSetSelectedPaymentOptionCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnCustomerAdapterFetchSelectedPaymentOptionCallback;
++- (void)emitOnCustomerAdapterSetupIntentClientSecretForCustomerAttachCallback;
++- (void)emitOnCustomerSessionProviderSetupIntentClientSecret;
++- (void)emitOnCustomerSessionProviderCustomerSessionClientSecret:(NSDictionary<NSString *, id> *)value;
++- (void)emitEmbeddedPaymentElementDidUpdateHeight:(NSDictionary<NSString *, id> *)value;
++- (void)emitEmbeddedPaymentElementWillPresent;
++- (void)emitEmbeddedPaymentElementDidUpdatePaymentOption:(NSDictionary<NSString *, id> *)value;
++- (void)emitEmbeddedPaymentElementFormSheetConfirmComplete:(NSDictionary<NSString *, id> *)value;
++- (void)emitEmbeddedPaymentElementRowSelectionImmediateAction;
++- (void)emitEmbeddedPaymentElementLoadingFailed:(NSDictionary<NSString *, id> *)value;
++- (void)emitOnCustomPaymentMethodConfirmHandlerCallback:(NSDictionary<NSString *, id> *)value;
++- (void)emitPaymentMethodMessagingElementDidUpdateHeight:(NSDictionary<NSString *, id> *)value;
++- (void)emitPaymentMethodMessagingElementConfigureResult:(NSDictionary<NSString *, id> *)value;
++- (void)emitCheckoutControllerDidUpdate:(NSDictionary<NSString *, id> *)value;
++- (void)emitCheckoutControllerDidSelectPaymentOption:(NSDictionary<NSString *, id> *)value;
++- (void)emitCheckoutExpressCheckoutDidComplete:(NSDictionary<NSString *, id> *)value;
++@end
++
++@interface AddToWalletButtonView : UIView
++@property (nonatomic) BOOL testEnv;
++@property (nonatomic, strong) NSString * _Nullable iOSButtonStyle;
++@property (nonatomic, strong) NSDictionary * _Nullable cardDetails;
++@property (nonatomic, strong) NSDictionary * _Nullable ephemeralKey;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onCompleteAction;
++- (void)didSetProps;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface AddressSheetView : UIView
++@property (nonatomic) BOOL visible;
++@property (nonatomic, copy) NSString *presentationStyle;
++@property (nonatomic, copy) NSString *animationStyle;
++@property (nonatomic, strong) NSDictionary * _Nullable appearance;
++@property (nonatomic, strong) NSDictionary * _Nullable defaultValues;
++@property (nonatomic, strong) NSDictionary * _Nullable additionalFields;
++@property (nonatomic, copy) NSArray<NSString *> *allowedCountries;
++@property (nonatomic, copy) NSArray<NSString *> *autocompleteCountries;
++@property (nonatomic, copy) NSString * _Nullable primaryButtonTitle;
++@property (nonatomic, copy) NSString * _Nullable sheetTitle;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onSubmitAction;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onErrorAction;
++- (instancetype)initWithFrame:(CGRect)frame;
++- (void)didSetProps;
++@end
++
++@interface ApplePayButtonView : UIView
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onShippingMethodSelectedAction;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onShippingContactSelectedAction;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onCouponCodeEnteredAction;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onOrderTrackingAction;
++@property (nonatomic) BOOL hasShippingMethodCallback;
++@property (nonatomic) BOOL hasShippingContactCallback;
++@property (nonatomic) BOOL hasCouponCodeCallback;
++@property (nonatomic) BOOL hasOrderTrackingCallback;
++@property (nonatomic, strong) NSNumber * _Nullable type;
++@property (nonatomic, strong) NSNumber * _Nullable buttonStyle;
++@property (nonatomic, strong) NSNumber * _Nullable buttonBorderRadius;
++@property (nonatomic) BOOL disabled;
++- (void)didSetProps;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface AuBECSDebitFormView : UIView
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onCompleteAction;
++@property (nonatomic, strong) NSString * _Nullable companyName;
++- (void)didSetProps;
++@property (nonatomic, strong) NSDictionary *formStyle;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface CardFieldView : UIView
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onCardChange;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onFocusChange;
++@property (nonatomic) BOOL dangerouslyGetFullCardDetails;
++@property (nonatomic) BOOL disabled;
++@property (nonatomic) BOOL postalCodeEnabled;
++@property (nonatomic, copy) NSString * _Nullable countryCode;
++@property (nonatomic, copy) NSString * _Nullable onBehalfOf;
++@property (nonatomic, copy) NSArray<NSNumber *> * _Nullable preferredNetworks;
++@property (nonatomic, strong) NSDictionary *placeholders;
++@property (nonatomic) BOOL autofocus;
++@property (nonatomic, strong) NSDictionary *cardStyle;
++- (instancetype)initWithFrame:(CGRect)frame;
++- (void)focus;
++- (void)blur;
++- (void)clear;
++@end
++
++@interface CardFormView : UIView
++@property (nonatomic) BOOL dangerouslyGetFullCardDetails;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onFormComplete;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onFocusChange;
++@property (nonatomic) BOOL autofocus;
++@property (nonatomic) BOOL disabled;
++@property (nonatomic, copy) NSArray<NSNumber *> * _Nullable preferredNetworks;
++- (void)didSetProps;
++@property (nonatomic, strong) NSDictionary *cardStyle;
++- (void)focus;
++- (void)blur;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface CheckoutCurrencySelectorElementContainerView : UIView
++@property (nonatomic, copy) NSString * _Nullable controllerId;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onHeightChanged;
++- (void)detach;
++- (instancetype)initWithFrame:(CGRect)frame;
++- (nullable instancetype)initWithCoder:(NSCoder *)coder;
++@end
++
++@interface CheckoutExpressCheckoutElementContainerView : UIView
++@property (nonatomic, copy) NSString * _Nullable controllerId;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onHeightChanged;
++- (void)detach;
++- (instancetype)initWithFrame:(CGRect)frame;
++- (nullable instancetype)initWithCoder:(NSCoder *)coder;
++@end
++
++@interface CheckoutPaymentElementContainerView : UIView
++@property (nonatomic, copy) NSString * _Nullable controllerId;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onHeightChanged;
++- (void)detach;
++- (instancetype)initWithFrame:(CGRect)frame;
++- (nullable instancetype)initWithCoder:(NSCoder *)coder;
++@end
++
++@interface ConnectInlineSheetCoordinator : NSObject
++@property (nonatomic, copy) NSString * _Nullable connectJsOrigin;
++@property (nonatomic, strong) UIColor * _Nullable sheetBackgroundColor;
++@property (nonatomic, copy) void (^ _Nullable onAttach)(BOOL);
++@property (nonatomic, copy) void (^ _Nullable onOpenUrl)(NSString *);
++- (instancetype)initWithHostView:(UIView *)hostView;
++- (void)setNeedsAttach;
++- (void)sheetChangedWithSheetId:(NSString *)sheetId height:(double)height dismissible:(BOOL)dismissible;
++- (void)resetSheets;
++- (void)detach;
++@end
++
++@interface EmbeddedPaymentElementContainerView : UIView
++@end
++
++@interface NavigationBarView : UIView
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onCloseButtonPress;
++@property (nonatomic, strong) NSString * _Nullable title;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface PMMEDirectEventQueue : NSObject
++@property (nonatomic, readonly) NSUInteger generation;
++- (void)enqueueConfigureResult:(NSDictionary *)event;
++- (void)enqueueHeightChanged:(NSDictionary *)event;
++- (void)invalidate;
++- (void)flushWithConfigureDeliver:(void (^ _Nullable)(NSDictionary *))configureDeliver heightDeliver:(void (^ _Nullable)(NSDictionary *))heightDeliver;
++@end
++
++@interface PaymentMethodMessagingElementContainerView : UIView
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onConfigureResult;
++@property (nonatomic, copy) RCTDirectEventBlock _Nullable onHeightChanged;
++@property (nonatomic, strong) NSDictionary * _Nullable appearance;
++@property (nonatomic, strong) NSDictionary * _Nullable configuration;
++- (void)prepareForRecycle;
++@end
++
++@interface StripeContainerView : UIView
++@property (nonatomic) BOOL keyboardShouldPersistTaps;
++- (instancetype)initWithFrame:(CGRect)frame;
++@end
++
++@interface StripeSdkImpl : NSObject
++@property (nonatomic, class, readonly, strong) StripeSdkImpl *shared;
++@property (nonatomic, weak) id <StripeSdkEmitter> _Nullable emitter;
++- (void)invalidateCheckoutControllers;
++- (NSDictionary *)getConstants;
++- (void)initialise:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)initPaymentSheet:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject __attribute__((objc_method_family(none)));
++- (void)intentCreationCallback:(NSDictionary *)result resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmationTokenCreationCallback:(NSDictionary *)result resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customPaymentMethodResultCallback:(NSDictionary *)result resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmPaymentSheetPayment:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)resetPaymentSheetCustomer:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)presentPaymentSheet:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createTokenForCVCUpdate:(NSString * _Nullable)cvc resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmSetupIntent:(NSString *)setupIntentClientSecret data:(NSDictionary *)params options:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)updatePlatformPaySheet:(NSArray *)summaryItems shippingMethods:(NSArray *)shippingMethods errors:(NSArray<NSDictionary *> *)errors resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)openApplePaySetup:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)handleURLCallback:(NSString * _Nullable)url resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)isPlatformPaySupported:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createPlatformPayPaymentMethod:(NSDictionary *)params usesDeprecatedTokenFlow:(BOOL)usesDeprecatedTokenFlow resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)dismissPlatformPay:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmPlatformPay:(NSString * _Nullable)clientSecret params:(NSDictionary *)params isPaymentIntent:(BOOL)isPaymentIntent resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createPaymentMethod:(NSDictionary *)params options:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createToken:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)handleNextAction:(NSString *)paymentIntentClientSecret returnURL:(NSString * _Nullable)returnURL resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)handleNextActionForSetup:(NSString *)setupIntentClientSecret returnURL:(NSString * _Nullable)returnURL resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)collectBankAccount:(BOOL)isPaymentIntent clientSecret:(NSString *)clientSecret params:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmPayment:(NSString *)paymentIntentClientSecret data:(NSDictionary * _Nullable)params options:(NSDictionary *)options resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)retrievePaymentIntent:(NSString *)clientSecret resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)retrieveSetupIntent:(NSString *)clientSecret resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)verifyMicrodeposits:(BOOL)isPaymentIntent clientSecret:(NSString *)clientSecret params:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)canAddCardToWallet:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)isCardInWallet:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)collectBankAccountToken:(NSString *)clientSecret params:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)collectFinancialConnectionsAccounts:(NSString *)clientSecret params:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)configureOrderTracking:(NSString *)orderTypeIdentifier orderIdentifier:(NSString *)orderIdentifier webServiceUrl:(NSString *)webServiceUrl authenticationToken:(NSString *)authenticationToken resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createRadarSession:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)setFinancialConnectionsForceNativeFlow:(BOOL)enabled resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)openAuthenticatedWebView:(NSString *)id url:(NSString *)url resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)downloadAndShareFile:(NSString *)url filename:(NSString * _Nullable)filename resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)initLinkController:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject __attribute__((objc_method_family(none)));
++- (void)presentLinkController:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmLinkControllerSetupIntent:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createEmbeddedPaymentElement:(NSDictionary *)intentConfig configuration:(NSDictionary *)configuration resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
++- (void)confirmEmbeddedPaymentElement:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
++- (void)updateEmbeddedPaymentElement:(NSDictionary *)intentConfig resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject;
++- (void)clearEmbeddedPaymentOption;
++- (void)initCustomerSheet:(NSDictionary *)params customerAdapterOverrides:(NSDictionary *)customerAdapterOverrides resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject __attribute__((objc_method_family(none)));
++- (void)invalidateCustomerSessionRequests;
++- (void)presentCustomerSheet:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)retrieveCustomerSheetPaymentOptionSelection:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterFetchPaymentMethodsCallback:(NSArray<NSDictionary *> *)paymentMethods resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterAttachPaymentMethodCallback:(NSDictionary *)unusedPaymentMethod resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterDetachPaymentMethodCallback:(NSDictionary *)unusedPaymentMethod resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterSetSelectedPaymentOptionCallback:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterFetchSelectedPaymentOptionCallback:(NSString * _Nullable)paymentOption resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)customerAdapterSetupIntentClientSecretForCustomerAttachCallback:(NSString *)clientSecret resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)clientSecretProviderSetupIntentClientSecretCallback:(NSString *)setupIntentClientSecret resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)clientSecretProviderCustomerSessionClientSecretCallback:(NSDictionary *)customerSessionClientSecretDict resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)clearCheckoutLocalCustomerData:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)createCheckout:(NSDictionary *)params controllerId:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)destroyCheckout:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)updateCheckoutEmail:(NSString *)controllerId email:(NSString * _Nullable)email resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)updateCheckoutShippingAddress:(NSString *)controllerId params:(NSDictionary *)params resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)applyCheckoutPromotionCode:(NSString *)controllerId promotionCode:(NSString *)promotionCode resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)removeCheckoutPromotionCode:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)clearCheckoutPaymentOption:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)confirmCheckout:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)presentCheckoutPaymentElement:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)presentCheckoutShippingAddressElement:(NSString *)controllerId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)runCheckoutServerUpdate:(NSString *)controllerId operationId:(NSString *)operationId resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++- (void)completeCheckoutServerUpdate:(NSString *)controllerId operationId:(NSString *)operationId error:(NSString * _Nullable)error resolver:(RCTPromiseResolveBlock)resolve rejecter:(RCTPromiseRejectBlock)reject;
++@end
++
++NS_ASSUME_NONNULL_END

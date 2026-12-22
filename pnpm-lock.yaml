@@ -122,6 +122,7 @@ patchedDependencies:
   '@react-native-community/slider': 3b4699b0c2b43b68051fb1ba613bea6ba49e1846f2886778ee67092108c72961
   '@react-native-masked-view/masked-view': 88c65d37baa4f3a25263dfdfad8a4a973bcfcc4031b30f4b2338803b4d20944a
   '@react-native-segmented-control/segmented-control': 32a4198ddefcd010d1d1acfd6d3433c702a26ed5778b10bf46327c0876fd9eb9
+  '@stripe/stripe-react-native': e1c8c55553a7a0c6ecc2383978188b1a06028079f3fce3283a58d198f5f9224b
   react-native-maps: 5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c02586fe536e879
   react-server-dom-webpack: ba3362195bbec23b932749a969f0231184584999e30a5859dae27748b974c24a
 
@@ -588,7 +589,7 @@ importers:
         version: 2.14.0(react-native-reanimated@4.8.1(react-native-worklets@0.14.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native-worklets@0.14.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@stripe/stripe-react-native':
         specifier: 0.87.0
-        version: 0.87.0(expo@packages+expo)(react-native-webview@17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 0.87.0(patch_hash=e1c8c55553a7a0c6ecc2383978188b1a06028079f3fce3283a58d198f5f9224b)(expo@packages+expo)(react-native-webview@17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       expo:
         specifier: workspace:*
         version: link:../../packages/expo
@@ -20020,7 +20021,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@stripe/stripe-react-native@0.87.0(expo@packages+expo)(react-native-webview@17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@stripe/stripe-react-native@0.87.0(patch_hash=e1c8c55553a7a0c6ecc2383978188b1a06028079f3fce3283a58d198f5f9224b)(expo@packages+expo)(react-native-webview@17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       react: 19.3.0
       react-native: 0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
