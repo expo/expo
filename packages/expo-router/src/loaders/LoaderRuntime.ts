@@ -5,10 +5,11 @@ import type { LoaderFetcher, LoaderResult } from './types';
 
 export const ROOT_LOADER_OWNER = Symbol('root loader owner');
 export type LoaderOwner = string | typeof ROOT_LOADER_OWNER;
-type Owner = { speculative: boolean; awaiting: boolean; stale: boolean };
+type Owner = { phase: 'candidate' | 'stale' | 'committed'; awaiting: boolean };
 type LoaderRecord = {
   path: string;
   hydrated?: boolean;
+  revalidating: boolean;
   owners: Map<LoaderOwner, Owner>;
   observers: Set<() => void>;
 };
@@ -44,7 +45,6 @@ export class LoaderRuntime {
   private liveRoutes = new Set<string>();
   private mounts = 0;
   private disposed = false;
-  private refreshes = new Map<string, Set<() => void>>();
   private statusListeners = new Map<string, Set<() => void>>();
 
   constructor(fetcher?: LoaderFetcher) {
@@ -52,17 +52,13 @@ export class LoaderRuntime {
   }
 
   read<T>(owner: LoaderOwner, path: string): LoaderRead<T> {
-    let record = this.records.get(path);
-    if (!record) {
-      record = { path, owners: new Map(), observers: new Set() };
-      this.records.set(path, record);
-    }
+    const record = this.getOrCreateRecord(path);
+    const previous = record.owners.get(owner);
     const freshVisit =
       this.store.value(path) &&
       !record.hydrated &&
-      (record.owners.get(owner)?.stale ||
-        (!record.owners.has(owner) &&
-          [...record.owners.values()].every((claim) => claim.speculative)));
+      (previous?.phase === 'stale' ||
+        (!previous && [...record.owners.values()].every((claim) => claim.phase !== 'committed')));
     const claim = this.acquire(record, owner);
     const hydration = globalThis.__EXPO_ROUTER_LOADER_DATA__;
     if (hydration && path in hydration) {
@@ -72,7 +68,7 @@ export class LoaderRuntime {
     if (this.store.value(path) && !this.client.isLoading(path)) claim.awaiting = false;
     if (freshVisit) {
       claim.awaiting = true;
-      claim.stale = false;
+      claim.phase = 'candidate';
     }
     if ((!this.store.value(path) || freshVisit) && !this.client.isLoading(path)) this.start(record);
 
@@ -107,9 +103,6 @@ export class LoaderRuntime {
       onChange();
       return detach;
     }
-    this.acquire(record, owner);
-    const claim = record.owners.get(owner)!;
-    claim.speculative = false;
     record.hydrated = false;
     record.observers.add(onChange);
 
@@ -170,28 +163,28 @@ export class LoaderRuntime {
     }
   }
 
-  revalidate(owner: LoaderOwner, path: string): Promise<void> {
-    if (this.disposed || (owner !== ROOT_LOADER_OWNER && !this.liveRoutes.has(owner))) {
-      return Promise.resolve();
+  async revalidate(owner: LoaderOwner, path: string): Promise<void> {
+    if (owner !== ROOT_LOADER_OWNER) {
+      // A page's first layout effect can run before the navigation container commits its tree.
+      if (!this.liveRoutes.has(owner)) await Promise.resolve();
+      const current = this.claims.get(owner);
+      if (!this.liveRoutes.has(owner) || (current && current.path !== path)) return;
     }
-    let record = this.records.get(path);
-    if (!record) {
-      record = { path, owners: new Map(), observers: new Set() };
-      this.records.set(path, record);
-    }
-    this.acquire(record, owner);
+    if (this.disposed) return;
+    const record = this.getOrCreateRecord(path);
     this.commitClaim(record, owner);
-    let waiters = this.refreshes.get(path);
-    if (!waiters) this.refreshes.set(path, (waiters = new Set()));
-    const completion = new Promise<void>((resolve) => waiters.add(resolve));
+    record.revalidating = true;
     // Native fetch does not implement RequestInit.cache, so also send the HTTP directive.
-    this.start(record, { cache: 'no-cache', headers: { 'Cache-Control': 'no-cache' } });
+    const completion = this.start(record, {
+      cache: 'no-cache',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
     this.notifyStatus(path);
     return completion;
   }
 
   isRevalidating(path: string): boolean {
-    return this.refreshes.has(path);
+    return this.records.get(path)?.revalidating ?? false;
   }
 
   subscribeStatus(path: string, listener: () => void): () => void {
@@ -215,7 +208,7 @@ export class LoaderRuntime {
   }
 
   private commitClaim(record: LoaderRecord, owner: LoaderOwner) {
-    record.owners.get(owner)!.speculative = false;
+    this.acquire(record, owner).phase = 'committed';
     if (owner === ROOT_LOADER_OWNER || this.claims.get(owner) === record) return;
     this.claims.set(owner, record);
     // An interrupted candidate may finish, but a later visit after another path
@@ -224,8 +217,8 @@ export class LoaderRuntime {
       if (candidate === record) continue;
       const previous = candidate.owners.get(owner);
       if (!previous) continue;
-      if (previous.speculative) previous.stale = true;
-      else candidate.owners.delete(owner);
+      if (previous.phase === 'committed') candidate.owners.delete(owner);
+      else previous.phase = 'stale';
       this.releaseIfUnused(candidate);
     }
   }
@@ -251,12 +244,20 @@ export class LoaderRuntime {
     }
   }
 
+  private getOrCreateRecord(path: string) {
+    let record = this.records.get(path);
+    if (!record) {
+      record = { path, owners: new Map(), observers: new Set(), revalidating: false };
+      this.records.set(path, record);
+    }
+    return record;
+  }
+
   private acquire(record: LoaderRecord, owner: LoaderOwner) {
     if (!record.owners.has(owner)) {
       record.owners.set(owner, {
-        speculative: true,
+        phase: 'candidate',
         awaiting: !this.store.value(record.path),
-        stale: false,
       });
     }
     return record.owners.get(owner)!;
@@ -305,27 +306,26 @@ export class LoaderRuntime {
     if (record.observers.size === 0 && this.records.get(record.path) === record) {
       this.records.delete(record.path);
     }
+    record.revalidating = false;
     this.store.release(record.path);
-    const waiters = this.refreshes.get(record.path);
-    this.refreshes.delete(record.path);
     this.client.abort(record.path);
     this.notifyStatus(record.path);
-    for (const resolve of waiters ?? []) resolve();
   }
 
   private start(record: LoaderRecord, init?: RequestInit) {
     const value = this.store.value(record.path);
     if (value && 'error' in value) this.store.evict(record.path, value);
-    this.store.suspend(record.path);
+    // Replacements share this wakeable until the accepted request settles or the path is released.
+    const completion = this.store.suspend(record.path);
     if (!this.store.value(record.path)) {
       for (const owner of record.owners.values()) owner.awaiting = true;
     }
     this.client.start(record.path, (result) => this.settle(record, result), init);
+    return completion;
   }
 
   private settle(record: LoaderRecord, value: LoaderResult) {
-    const waiters = this.refreshes.get(record.path);
-    this.refreshes.delete(record.path);
+    record.revalidating = false;
     if ('error' in value && value.error instanceof Error) {
       errorRetries.set(value.error, () => {
         if (this.store.value(record.path) !== value || record.owners.size === 0) return;
@@ -337,6 +337,5 @@ export class LoaderRuntime {
     this.store.settle(record.path, value);
     for (const onChange of record.observers) onChange();
     this.notifyStatus(record.path);
-    for (const resolve of waiters ?? []) resolve();
   }
 }

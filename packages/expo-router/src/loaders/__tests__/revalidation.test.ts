@@ -130,6 +130,67 @@ it('does not revive a disposed root through a saved refresh callback', async () 
   expect(runtime.peek('/p')).toBeUndefined();
 });
 
+it('starts only refreshes whose routes remain live after the first commit', async () => {
+  const fetcher = jest.fn(async (path: string) => path);
+  const runtime = new LoaderRuntime(fetcher);
+  const removed = runtime.revalidate('one', '/removed');
+  const current = runtime.revalidate('two', '/current');
+  runtime.commit({
+    stale: false,
+    key: 'root',
+    routeKeySeq: 2,
+    index: 1,
+    routeNames: ['removed', 'current'],
+    routes: [
+      { key: 'one', name: 'removed' },
+      { key: 'two', name: 'current' },
+    ],
+  });
+  runtime.commit({
+    stale: false,
+    key: 'root',
+    routeKeySeq: 2,
+    index: 0,
+    routeNames: ['removed', 'current'],
+    routes: [{ key: 'two', name: 'current' }],
+  });
+  await Promise.all([removed, current]);
+
+  expect(runtime.peek('/current')).toEqual({ data: '/current' });
+  expect(runtime.peek('/removed')).toBeUndefined();
+  expect(fetcher.mock.calls.map(([path]) => path)).toEqual(['/current']);
+});
+
+it('keeps a failed refresh of a stale candidate until the reader retries', async () => {
+  const fetcher = jest
+    .fn<Promise<unknown>, [string, RequestInit]>()
+    .mockResolvedValueOnce('stale')
+    .mockResolvedValueOnce('other')
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce('recovered');
+  const runtime = new LoaderRuntime(fetcher);
+  runtime.commit({
+    stale: false,
+    key: 'root',
+    routeKeySeq: 1,
+    index: 0,
+    routeNames: ['user'],
+    routes: [{ key: 'user', name: 'user' }],
+  });
+  await runtime.read('user', '/slow').ready;
+  await runtime.read('user', '/other').ready;
+  runtime.attach(runtime.read('user', '/other'), jest.fn())();
+  runtime.updatePath('user', '/slow');
+  await runtime.revalidate('user', '/slow');
+
+  const reader = runtime.read('user', '/slow');
+  await reader.ready;
+  expect(() => reader.get()).toThrow('Failed to load loader data for route: /slow');
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  await runtime.revalidate('user', '/slow');
+  expect(reader.get()).toBe('recovered');
+});
+
 it('clears an unconsumed error before a replacement request starts', async () => {
   let finish!: (data: unknown) => void;
   const fetcher = jest

@@ -1,16 +1,19 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Activity, useState } from 'react';
+import { Activity, startTransition, useEffect, useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { router, Slot, type ErrorBoundaryProps, useLoaderRevalidator } from '../../exports';
 import { fetchLoader } from '../../loaders/utils';
+import { CommonActions, useNavigation } from '../../react-navigation/native';
 import { renderRouter } from '../../testing-library';
 import { Try } from '../../views/Try';
 import { useLoaderData } from '../useLoaderData';
+import { useLocalSearchParams } from '../useLocalSearchParams';
 
 jest.mock('../../loaders/utils', () => ({ fetchLoader: jest.fn() }));
 
 afterEach(() => {
+  jest.mocked(fetchLoader).mockReset();
   jest.restoreAllMocks();
   delete globalThis.__EXPO_ROUTER_LOADER_DATA__;
 });
@@ -103,6 +106,38 @@ it('does not fetch or retain an entry just by mounting the control', async () =>
   expect(fetchLoader).not.toHaveBeenCalled();
 });
 
+it('refreshes hydrated data from the first layout effect', async () => {
+  globalThis.__EXPO_ROUTER_LOADER_DATA__ = { '/index': 'initial' };
+  jest.mocked(fetchLoader).mockResolvedValueOnce('refreshed');
+  await renderRouter({
+    index: function Index() {
+      const { revalidate } = useLoaderRevalidator();
+      useLayoutEffect(() => {
+        revalidate();
+      }, [revalidate]);
+      return <Text>{useLoaderData<() => string>()}</Text>;
+    },
+  });
+  expect(screen.getByText('refreshed')).toBeVisible();
+  expect(fetchLoader).toHaveBeenCalledTimes(1);
+});
+
+it('refreshes hydrated data from the first passive effect', async () => {
+  globalThis.__EXPO_ROUTER_LOADER_DATA__ = { '/index': 'initial' };
+  jest.mocked(fetchLoader).mockResolvedValueOnce('refreshed');
+  await renderRouter({
+    index: function Index() {
+      const { revalidate } = useLoaderRevalidator();
+      useEffect(() => {
+        revalidate();
+      }, [revalidate]);
+      return <Text>{useLoaderData<() => string>()}</Text>;
+    },
+  });
+  expect(screen.getByText('refreshed')).toBeVisible();
+  expect(fetchLoader).toHaveBeenCalledTimes(1);
+});
+
 it('refreshes while a conditional reader is removed and reuses the result on remount', async () => {
   globalThis.__EXPO_ROUTER_LOADER_DATA__ = { '/index': 'old' };
   jest.mocked(fetchLoader).mockResolvedValueOnce('new');
@@ -164,6 +199,104 @@ it('uses the latest committed parameters even through a saved callback', async (
     '/users/2',
     expect.objectContaining({ signal: expect.any(AbortSignal) })
   );
+});
+
+it('ignores a removed control without interrupting the current path refresh', async () => {
+  const refresh = Promise.withResolvers<string>();
+  jest
+    .mocked(fetchLoader)
+    .mockResolvedValueOnce('first')
+    .mockResolvedValueOnce('second')
+    .mockReturnValueOnce(refresh.promise)
+    .mockResolvedValue('obsolete');
+  let saved!: () => Promise<void>;
+  function Control() {
+    saved = useLoaderRevalidator().revalidate;
+    return null;
+  }
+  await renderRouter(
+    {
+      'users/[id]': function User() {
+        const { id } = useLocalSearchParams();
+        const { revalidate } = useLoaderRevalidator();
+        return (
+          <>
+            {id === '1' && <Control />}
+            <Text
+              onPress={() => {
+                revalidate();
+              }}>
+              {useLoaderData<() => string>()}
+            </Text>
+          </>
+        );
+      },
+    },
+    { initialUrl: '/users/1' }
+  );
+  jest.useRealTimers();
+  expect(screen.getByText('first')).toBeVisible();
+  await act(() => router.setParams({ id: '2' }));
+  await fireEvent.press(screen.getByText('second'));
+  const signal = jest.mocked(fetchLoader).mock.calls[2]?.[1]?.signal;
+
+  await act(() => saved());
+  expect(signal?.aborted).toBe(false);
+  await act(() => refresh.resolve('updated second'));
+  expect(screen.getByText('updated second')).toBeVisible();
+  expect(fetchLoader).toHaveBeenCalledTimes(3);
+});
+
+it('uses an explicit refresh after an interrupted visit to the same parameters', async () => {
+  const interrupted = Promise.withResolvers<string>();
+  jest
+    .mocked(fetchLoader)
+    .mockResolvedValueOnce('initial')
+    .mockReturnValueOnce(interrupted.promise)
+    .mockResolvedValueOnce('other')
+    .mockResolvedValueOnce('refreshed')
+    .mockResolvedValue('duplicate');
+  let changeUser!: () => void;
+  function Reader() {
+    return <Text>{useLoaderData<() => string>()}</Text>;
+  }
+  await renderRouter(
+    {
+      _layout: { default: () => <Slot />, SuspenseFallback: () => <Text>Loading</Text> },
+      'users/[id]': function User() {
+        const navigation = useNavigation();
+        changeUser = () => navigation.dispatchSync(CommonActions.setParams({ id: 'slow' }));
+        const { revalidate } = useLoaderRevalidator();
+        const [shown, setShown] = useState(true);
+        return (
+          <>
+            <Text onPress={() => setShown(!shown)}>Toggle</Text>
+            <Text onPress={revalidate}>Refresh</Text>
+            {shown && <Reader />}
+          </>
+        );
+      },
+    },
+    { initialUrl: '/users/1' }
+  );
+  jest.useRealTimers();
+  await act(() => startTransition(changeUser));
+  expect(screen.getByText('initial')).toBeVisible();
+  await act(() => router.setParams({ id: '2' }));
+  await act(() => interrupted.resolve('stale'));
+  expect(screen.getByText('other')).toBeVisible();
+  await fireEvent.press(screen.getByText('Toggle'));
+  await act(() => router.setParams({ id: 'slow' }));
+  await fireEvent.press(screen.getByText('Refresh'));
+  await fireEvent.press(screen.getByText('Toggle'));
+
+  expect(screen.getByText('refreshed')).toBeVisible();
+  expect(jest.mocked(fetchLoader).mock.calls.map(([path]) => path)).toEqual([
+    '/users/1',
+    '/users/slow',
+    '/users/2',
+    '/users/slow',
+  ]);
 });
 
 it('updates hidden Activity readers without starting another load on reveal', async () => {

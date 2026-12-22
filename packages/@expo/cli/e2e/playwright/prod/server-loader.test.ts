@@ -66,6 +66,7 @@ test.describe('server loaders in production', () => {
     await expect.poll(() => statuses).toEqual([200, 200]);
     await expect(page.getByTestId('refresh-pending')).toHaveText('false');
     await page.getByTestId('refresh-toggle').click();
+    await expect(page.getByTestId('refresh-data')).toBeVisible();
     await expect(page.getByTestId('refresh-data')).not.toHaveText(firstRefresh!);
     await expect(page.getByTestId('refresh-input')).toHaveValue('keep this text');
     await page.screenshot({ path: test.info().outputPath('refresh-after.png'), fullPage: true });
@@ -90,6 +91,7 @@ test.describe('server loaders in production', () => {
       fullPage: true,
     });
     await page.getByTestId('toggle-route-activity').click();
+    await expect(page.getByTestId('loader-result')).toBeVisible();
     await expect(page.getByTestId('loader-result')).toContainText('root-index');
     await expect(page.getByTestId('index-count')).toHaveText('1');
     await page.screenshot({

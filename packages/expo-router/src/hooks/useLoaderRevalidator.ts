@@ -12,8 +12,9 @@ const getServerSnapshot = () => false;
  * Refreshes the calling page's loader without hiding its existing data while pending.
  * Errors are handled by the error boundary around `useLoaderData()` readers.
  *
- * The completion promise never rejects. It resolves when the refresh finishes or its
- * route is released, not when React paints or when the refresh succeeds.
+ * The completion promise never rejects. It resolves when the refresh finishes or the
+ * last route using that loader path releases its data. Completion does not indicate
+ * success or wait for React to paint.
  */
 export function useLoaderRevalidator(): {
   revalidate: () => Promise<void>;
