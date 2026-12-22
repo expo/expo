@@ -59,6 +59,7 @@ class EnabledUpdatesController(
   private var updatesConfiguration: UpdatesConfiguration,
   override val updatesDirectory: File
 ) : IUpdatesController, UpdatesInterface {
+  private val lastResumedActivity = LastResumedActivity()
   private val logger = UpdatesLogger(context.filesDir)
   override val eventManager: IUpdatesEventManager = UpdatesEventManager(logger)
 
@@ -161,7 +162,9 @@ class EnabledUpdatesController(
     startupProcedure.onDidCreateDevSupportManager(devSupportManager)
   }
 
-  override fun onDidCreateReactInstance(reactContext: ReactContext) {}
+  override fun onDidCreateReactInstance(reactContext: ReactContext) {
+    lastResumedActivity.track(reactContext)
+  }
 
   override fun onReactInstanceException(exception: Exception): Boolean =
     startupProcedure.onReactInstanceException(exception)
@@ -184,6 +187,7 @@ class EnabledUpdatesController(
   private fun relaunchReactApplication(shouldRunReaper: Boolean, callback: LauncherCallback) {
     val procedure = RelaunchProcedure(
       context,
+      lastResumedActivity,
       updatesConfiguration,
       logger,
       database,

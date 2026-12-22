@@ -48,6 +48,7 @@ class DisabledUpdatesController(
   private val context: Context,
   private val fatalException: Exception?
 ) : IUpdatesController, UpdatesInterface {
+  private val lastResumedActivity = LastResumedActivity()
   private val controllerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   private val logger = UpdatesLogger(context.filesDir)
@@ -94,7 +95,9 @@ class DisabledUpdatesController(
 
   override fun onDidCreateDevSupportManager(devSupportManager: DevSupportManager) {}
 
-  override fun onDidCreateReactInstance(reactContext: ReactContext) {}
+  override fun onDidCreateReactInstance(reactContext: ReactContext) {
+    lastResumedActivity.track(reactContext)
+  }
 
   override fun onReactInstanceException(exception: java.lang.Exception): Boolean = false
 
@@ -136,6 +139,7 @@ class DisabledUpdatesController(
   override suspend fun relaunchReactApplicationForModule() = suspendCancellableCoroutine { continuation ->
     val procedure = RecreateReactContextProcedure(
       context,
+      lastResumedActivity,
       object : Launcher.LauncherCallback {
         override fun onFailure(e: Exception) {
           continuation.resumeWithException(e.toCodedException())
