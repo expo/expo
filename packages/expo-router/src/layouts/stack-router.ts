@@ -1,4 +1,6 @@
 import {
+  getInternalExpoRouterParams,
+  getZoomTransitionSourceId,
   INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
@@ -65,18 +67,13 @@ const getPreviewKey = (action: NavigationAction): string | undefined => {
     : undefined;
 };
 
-const getZoomTransitionIdFromAction = (action: NavigationAction): string | undefined => {
-  const payload = action.payload as { __internal__zoomTransitionSourceId?: unknown } | undefined;
-  const val = payload?.__internal__zoomTransitionSourceId;
-  return typeof val === 'string' ? val : undefined;
-};
-
 // Stamp the zoom source id and the screen id on the single route this navigator presents. The id
 // rides on the action payload, so the stack writes both into the route params for the target
 // provider, which mounts the enabler only when the screen id matches the route key.
 function withZoomTransitionParams<R extends { key: string; params?: object }>(
   route: R,
-  zoomSourceId: string
+  zoomSourceId: string,
+  wasPreview = false
 ): R {
   return {
     ...route,
@@ -84,6 +81,7 @@ function withZoomTransitionParams<R extends { key: string; params?: object }>(
       ...route.params,
       [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: zoomSourceId,
       [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: route.key,
+      ...(wasPreview && { [INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME]: true }),
     },
   };
 }
@@ -286,7 +284,7 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             };
           }
 
-          const zoomTransitionId = getZoomTransitionIdFromAction(action);
+          const zoomTransitionId = getZoomTransitionSourceId(action);
           if (zoomTransitionId && affectedRouteKey !== undefined) {
             return {
               ...actionResult,
@@ -310,16 +308,36 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             return actionResult;
           }
 
-          const zoomSourceId = getZoomTransitionIdFromAction(action);
           const { affectedRouteKey } = actionResult;
-          if (zoomSourceId && affectedRouteKey !== undefined) {
+          // A route already on the stack keeps the zoom identity from its original presentation.
+          const revealedRoute =
+            action.type === 'POP_TO'
+              ? state.routes.find(
+                  (route, index) => index <= state.index && route.key === affectedRouteKey
+                )
+              : undefined;
+          const revealedParams = getInternalExpoRouterParams(revealedRoute?.params);
+          let zoomSourceId: unknown = getZoomTransitionSourceId(action);
+          if (revealedRoute) {
+            zoomSourceId =
+              revealedParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME] ===
+              revealedRoute.key
+                ? revealedParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]
+                : undefined;
+          }
+          if (typeof zoomSourceId === 'string' && zoomSourceId && affectedRouteKey !== undefined) {
             actionResult = {
               ...actionResult,
               state: {
                 ...actionResult.state,
                 routes: actionResult.state.routes.map((route) =>
                   route.key === affectedRouteKey
-                    ? withZoomTransitionParams(route, zoomSourceId)
+                    ? withZoomTransitionParams(
+                        route,
+                        zoomSourceId,
+                        revealedParams[INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME] ===
+                          true
+                      )
                     : route
                 ),
               },

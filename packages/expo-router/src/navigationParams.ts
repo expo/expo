@@ -53,6 +53,15 @@ const internalExpoRouterParamNames = [
 export type InternalExpoRouterParamName = (typeof internalExpoRouterParamNames)[number];
 export type InternalExpoRouterParams = Partial<Record<InternalExpoRouterParamName, unknown>>;
 
+export function getZoomTransitionSourceId(action: { payload?: object }): string | undefined {
+  const { payload } = action;
+  return payload &&
+    '__internal__zoomTransitionSourceId' in payload &&
+    typeof payload.__internal__zoomTransitionSourceId === 'string'
+    ? payload.__internal__zoomTransitionSourceId
+    : undefined;
+}
+
 const paramsObjectsWarnedForScreen = new WeakSet<object>();
 const paramsObjectsWarnedForNestedParams = new WeakSet<object>();
 

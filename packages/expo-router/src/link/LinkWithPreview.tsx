@@ -22,8 +22,6 @@ const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.i
 export function LinkWithPreview({ children, ...rest }: LinkProps) {
   const { linkTo } = useRouterActions();
   const zoomTransitionSourceId = useZoomTransitionSourceId();
-  // The old transport baked the zoom id into `rest.href`. Now the trigger and the preview share the
-  // plain href and carry the zoom id as a private option, so a preview tap zooms like a plain press.
   const navigateToPreview = (previewKey: string | undefined) =>
     linkTo(rest.href, {
       event: 'NAVIGATE',

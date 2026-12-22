@@ -250,6 +250,97 @@ it('zooms only the marked children when the caption opens the link', async () =>
   expect(screen.getByText('Caption')).toBeVisible();
 });
 
+it('preserves AppleZoomTarget child state when dismissing to an existing screen', async () => {
+  function Photo() {
+    const [label, setLabel] = useState('Show photo');
+    return <Button title={label} onPress={() => setLabel('Photo shown')} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => <Link href="/detail">Open detail</Link>,
+    detail: () => (
+      <>
+        <Link.AppleZoomTarget>
+          <Photo />
+        </Link.AppleZoomTarget>
+        <Link href="/other" push>
+          Open other
+        </Link>
+      </>
+    ),
+    other: () => (
+      <Link href="/detail" dismissTo asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Dismiss to detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  await fireEvent.press(screen.getByText('Open other'));
+  await fireEvent.press(screen.getByText('Dismiss to detail'));
+
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.queryByTestId('zoom-target')).toBeNull();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+});
+
+it('preserves the original zoom source when dismissing to an existing zoomed screen', async () => {
+  function Photo() {
+    const [label, setLabel] = useState('Show photo');
+    return <Button title={label} onPress={() => setLabel('Photo shown')} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Open detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    detail: () => (
+      <>
+        <Link.AppleZoomTarget>
+          <Photo />
+        </Link.AppleZoomTarget>
+        <Link href="/other" push>
+          Open other
+        </Link>
+      </>
+    ),
+    other: () => (
+      <Link href="/detail" dismissTo asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Dismiss to detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  await fireEvent.press(screen.getByText('Open detail'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
+  await fireEvent.press(screen.getByText('Open other'));
+  await fireEvent.press(screen.getByText('Dismiss to detail'));
+
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('zoom-target')).toHaveProp('nativeID', sourceId);
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
+});
+
 it('keeps the target interactive on a plain visit and measures it on a zoom visit', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
