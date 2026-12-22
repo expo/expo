@@ -4860,6 +4860,19 @@ index 0000000..13e2aef
 +  getMavenRepositoryUrls,
 +  isMavenArtifactVersionPublished,
 +};
+diff --git a/scripts/react-native-xcode.sh b/scripts/react-native-xcode.sh
+index fcf05ff..97d2c98 100755
+--- a/scripts/react-native-xcode.sh
++++ b/scripts/react-native-xcode.sh
+@@ -93,7 +93,7 @@ HERMES_ENGINE_PATH="$PODS_ROOT/hermes-engine"
+ # rejects.
+ if [[ ( -z "$PODS_ROOT" || ! -d "$PODS_ROOT" ) && ! -f "$HERMES_CLI_PATH" ]]; then
+   NODE_HERMESC=$(RN_DIR="$REACT_NATIVE_DIR" "$NODE_BINARY" --print \
+-    "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', {paths: [process.env.RN_DIR]})), 'hermesc', 'osx-bin', 'hermesc')" \
++    "require('path').join(require('path').dirname(require.resolve('hermes-compiler/package.json', {paths: [require('fs').realpathSync(process.env.RN_DIR)]})), 'hermesc', 'osx-bin', 'hermesc')" \
+     2>/dev/null || true)
+   if [[ -n "$NODE_HERMESC" && -f "$NODE_HERMESC" ]]; then
+     HERMES_CLI_PATH="$NODE_HERMESC"
 diff --git a/scripts/setup-apple-spm.js b/scripts/setup-apple-spm.js
 index 38d1e40..1eae7ff 100644
 --- a/scripts/setup-apple-spm.js
