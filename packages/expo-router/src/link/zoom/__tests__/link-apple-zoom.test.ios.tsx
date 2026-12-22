@@ -33,6 +33,25 @@ jest.mock('expo', () => {
           </View>
         );
       }
+      if (
+        moduleName === 'ExpoRouterNativeLinkPreview' &&
+        viewName === 'LinkZoomTransitionAlignmentRectDetector'
+      ) {
+        return ({
+          children,
+          identifier,
+          disableForceFlatten,
+          ...props
+        }: ComponentProps<typeof LinkZoomTransitionAlignmentRectDetector> &
+          ComponentProps<typeof View> & { disableForceFlatten?: boolean }) => (
+          <View
+            {...props}
+            testID={disableForceFlatten ? 'zoom-target' : 'inactive-zoom-target'}
+            nativeID={identifier}>
+            {children}
+          </View>
+        );
+      }
       return expo.requireNativeView(moduleName, viewName);
     },
   };
@@ -55,14 +74,6 @@ jest.mock('../../preview/native', () => {
   }
   return {
     ...native,
-    LinkZoomTransitionAlignmentRectDetector: ({
-      children,
-      identifier,
-    }: ComponentProps<typeof LinkZoomTransitionAlignmentRectDetector>) => (
-      <View testID="zoom-target" nativeID={identifier}>
-        {children}
-      </View>
-    ),
     LinkZoomTransitionEnabler: ({
       zoomTransitionSourceIdentifier,
     }: ComponentProps<typeof LinkZoomTransitionEnabler>) => (
@@ -287,6 +298,7 @@ it('preserves AppleZoomTarget child state when dismissing to an existing screen'
   await fireEvent.press(screen.getByText('Dismiss to detail'));
 
   expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('inactive-zoom-target')).toBeVisible();
   expect(screen.queryByTestId('zoom-target')).toBeNull();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
 });
@@ -370,6 +382,7 @@ it('keeps the target interactive on a plain visit and measures it on a zoom visi
   await fireEvent.press(screen.getByText('Open plain'));
   await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
   expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('inactive-zoom-target')).toBeVisible();
   expect(screen.queryByTestId('zoom-target')).toBeNull();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
 

@@ -1,12 +1,17 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { use, useState, type PropsWithChildren } from 'react';
+import { use, useState, type ComponentProps } from 'react';
 import { Button, Pressable, Text, View } from 'react-native';
 
 import { router } from '../../imperative-api';
 import Stack from '../../layouts/Stack';
 import { renderRouter } from '../../testing-library';
 import { Link } from '../Link';
-import type { NativeLinkPreviewProps } from '../preview/native';
+import type {
+  LinkZoomTransitionAlignmentRectDetector,
+  LinkZoomTransitionEnabler,
+  LinkZoomTransitionSource,
+  NativeLinkPreviewProps,
+} from '../preview/native';
 import { ZoomTransitionTargetContext } from '../zoom/zoom-transition-context';
 
 jest.mock('../preview/native', () => {
@@ -14,10 +19,27 @@ jest.mock('../preview/native', () => {
   return {
     ...jest.requireActual<typeof import('../preview/native')>('../preview/native'),
     NativeLinkPreview: ({ children }: NativeLinkPreviewProps) => <View>{children}</View>,
-    LinkZoomTransitionSource: ({ children }: PropsWithChildren) => (
-      <View testID="link-zoom-transition-source">{children}</View>
+    LinkZoomTransitionSource: ({
+      children,
+      identifier,
+    }: ComponentProps<typeof LinkZoomTransitionSource>) => (
+      <View testID="link-zoom-transition-source" nativeID={identifier}>
+        {children}
+      </View>
     ),
-    LinkZoomTransitionEnabler: () => <View testID="link-zoom-transition-enabler" />,
+    LinkZoomTransitionEnabler: ({
+      zoomTransitionSourceIdentifier,
+    }: ComponentProps<typeof LinkZoomTransitionEnabler>) => (
+      <View testID="link-zoom-transition-enabler" nativeID={zoomTransitionSourceIdentifier} />
+    ),
+    LinkZoomTransitionAlignmentRectDetector: ({
+      children,
+      identifier,
+    }: ComponentProps<typeof LinkZoomTransitionAlignmentRectDetector>) => (
+      <View testID="detail-zoom-target" nativeID={identifier}>
+        {children}
+      </View>
+    ),
   };
 });
 
@@ -233,8 +255,13 @@ it('enables zoom on the pushed layout when a plain link opens a nested stack', a
   expect(screen.getByTestId('detail-trigger')).toBeVisible();
 });
 
-it('preserves the prefetched nested layout state when a plain link opens it with zoom', async () => {
+it('preserves the prefetched nested layout and inherited zoom target state', async () => {
   let draftSeed = 'Prepared detail draft';
+  function Photo() {
+    const [draft] = useState(draftSeed);
+    return <Text>Photo: {draft}</Text>;
+  }
+
   await renderRouter({
     _layout: () => <Stack />,
     index: () => (
@@ -260,7 +287,14 @@ it('preserves the prefetched nested layout state when a plain link opens it with
     },
     'detail/index': function Detail() {
       const { hasEnabler } = use(ZoomTransitionTargetContext);
-      return <Text>Detail zoom enabled: {String(hasEnabler)}</Text>;
+      return (
+        <>
+          <Text>Detail zoom enabled: {String(hasEnabler)}</Text>
+          <Link.AppleZoomTarget>
+            <Photo />
+          </Link.AppleZoomTarget>
+        </>
+      );
     },
   });
 
@@ -277,10 +311,18 @@ it('preserves the prefetched nested layout state when a plain link opens it with
   ).toBeNull();
   expect(screen.getByText('Detail zoom enabled: true')).toBeVisible();
   expect(screen.getByText('Prepared detail draft')).toBeVisible();
+  expect(
+    within(screen.getByTestId('detail-zoom-target')).getByText('Photo: Prepared detail draft')
+  ).toBeVisible();
 });
 
 it('preserves the prefetched flat route state when a plain link opens it with zoom', async () => {
   let draftSeed = 'Prepared detail draft';
+  function Photo() {
+    const [draft] = useState(draftSeed);
+    return <Text>{draft}</Text>;
+  }
+
   await renderRouter({
     _layout: () => <Stack />,
     index: () => (
@@ -296,11 +338,12 @@ it('preserves the prefetched flat route state when a plain link opens it with zo
       </>
     ),
     detail: function Detail() {
-      const [draft] = useState(draftSeed);
       const { hasEnabler } = use(ZoomTransitionTargetContext);
       return (
         <>
-          <Text>{draft}</Text>
+          <Link.AppleZoomTarget>
+            <Photo />
+          </Link.AppleZoomTarget>
           <Text>Detail zoom enabled: {String(hasEnabler)}</Text>
         </>
       );
@@ -317,7 +360,46 @@ it('preserves the prefetched flat route state when a plain link opens it with zo
   // The href stays plain, so the plain press reuses the prefetched route instead of replacing it.
   expect(screen.getByTestId('link-zoom-transition-enabler')).toBeVisible();
   expect(screen.getByText('Detail zoom enabled: true')).toBeVisible();
-  expect(screen.getByText('Prepared detail draft')).toBeVisible();
+  expect(
+    within(screen.getByTestId('detail-zoom-target')).getByText('Prepared detail draft')
+  ).toBeVisible();
+});
+
+it('preserves AppleZoomTarget child state when opening a Link prefetch destination', async () => {
+  let draftSeed = 'Prepared photo';
+  function Photo() {
+    const [draft] = useState(draftSeed);
+    return <Text>{draft}</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail" prefetch asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Open detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    detail: () => (
+      <Link.AppleZoomTarget>
+        <Photo />
+      </Link.AppleZoomTarget>
+    ),
+  });
+
+  expect(screen.getByText('Prepared photo', { includeHiddenElements: true })).not.toBeVisible();
+  const sourceId: unknown = screen.getByTestId('link-zoom-transition-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  draftSeed = 'Fresh photo';
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  const target = screen.getByTestId('detail-zoom-target');
+  expect(within(target).getByText('Prepared photo')).toBeVisible();
+  expect(target).toHaveProp('nativeID', sourceId);
+  expect(screen.getByTestId('link-zoom-transition-enabler')).toHaveProp('nativeID', sourceId);
 });
 
 it('opens the destination without zoom when withAppleZoom is false', async () => {
