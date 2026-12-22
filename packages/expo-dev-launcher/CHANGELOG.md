@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Sign in to the launcher on a simulator from the `__expo_device_code`, `__expo_device_match`, and `__expo_device_client` params in the query of the `--initialUrl` launch argument. ([#55311](https://github.com/expo/expo/pull/55311) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

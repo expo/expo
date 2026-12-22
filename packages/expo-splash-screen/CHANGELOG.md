@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Fixed a TypeScript error in the config plugin that stopped the package from being published. ([#55905](https://github.com/expo/expo/pull/55905) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.4
 
 ### Patch Changes
