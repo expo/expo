@@ -130,6 +130,11 @@ export function useNavigationCache<
       ...helpers,
       // FIXME: too much work to fix the types for now
       ...(emitter.create(route.key) as any),
+      // Replace any parent route registration inherited through `rest`.
+      [focusEffectCleanupRegistration]: {
+        target: route.key,
+        addCleanup: emitter.addFocusEffectCleanup,
+      } satisfies FocusEffectCleanupRegistration,
       dispatch,
       dispatchSync,
       getParent: (id?: string) => {
@@ -174,12 +179,6 @@ export function useNavigationCache<
     }
 
     const navigation = createNavigation(route, isPreloaded);
-    Object.defineProperty(navigation, focusEffectCleanupRegistration, {
-      value: {
-        target: route.key,
-        addCleanup: emitter.addFocusEffectCleanup,
-      } satisfies FocusEffectCleanupRegistration,
-    });
     cache.current[key] = navigation;
     return navigation;
   };
