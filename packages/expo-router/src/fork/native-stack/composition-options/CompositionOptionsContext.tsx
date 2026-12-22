@@ -13,6 +13,7 @@ import {
 
 import { useRoute } from '../../../react-navigation/native';
 import type { NativeStackNavigationOptions } from '../../../react-navigation/native-stack';
+import { useActivityLayoutEffect } from '../../../views/useActivityLayoutEffect';
 import { useSafeLayoutEffect } from '../../../views/useSafeLayoutEffect';
 import type { CompositionContextValue, CompositionRegistry } from './types';
 
@@ -149,7 +150,7 @@ export function CompositionActivityScope({ children }: { children: ReactNode }) 
 /**
  * Hook used by composition components to register their options in the composition registry.
  *
- * Registers options on mount/update via useSafeLayoutEffect, and unregisters on unmount.
+ * Registers options on mount/update via useActivityLayoutEffect, and unregisters on unmount.
  * Callers should memoize the options object to avoid unnecessary re-registrations.
  */
 export function useCompositionOption(options: Partial<NativeStackNavigationOptions>) {
@@ -163,10 +164,11 @@ export function useCompositionOption(options: Partial<NativeStackNavigationOptio
   const route = useRoute();
   const { set, unset } = context;
 
-  useSafeLayoutEffect(() => {
+  const register = useCallback(() => {
     set(route.key, options);
     return () => {
       unset(route.key, options);
     };
   }, [route.key, set, unset, options]);
+  useActivityLayoutEffect(register);
 }
