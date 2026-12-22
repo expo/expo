@@ -3,13 +3,19 @@ import { getOriginalEnv } from '@expo/env';
 import spawnAsync from '@expo/spawn-async';
 import chalk from 'chalk';
 import type { Props as SplashProps } from 'expo-splash-screen/plugin';
+import type { Dirent } from 'fs';
+import fs from 'fs/promises';
 import path from 'path';
 import semver from 'semver';
 
 import type { LoadedModuleSource } from '../ExpoConfigLoader';
 import { resolveExpoAutolinkingCliPath } from '../ExpoResolver';
 import type { HashSource, NormalizedOptions } from '../Fingerprint.types';
-import { getNodeModulesPackageJsonPath, toPosixPath } from '../utils/Path';
+import {
+  getNodeModulesPackageJsonPath,
+  isIgnoredPathWithMatchObjects,
+  toPosixPath,
+} from '../utils/Path';
 import { profile } from '../utils/Profile';
 import { normalizeAutolinkingConfig } from './AutolinkingConfig';
 import { SourceSkips } from './SourceSkips';
@@ -100,6 +106,9 @@ export async function getExpoConfigSourcesAsync(
     // google service files
     isAndroid ? expoConfig.android?.googleServicesFile : undefined,
     isIos ? expoConfig.ios?.googleServicesFile : undefined,
+
+    // expo-app-intents Siri skills
+    isIos ? getSiriSkillsDirectory(expoConfig, projectRoot) : undefined,
   ]
     .filter((file): file is string => Boolean(file))
     .map((filePath) => ensureRelativePath(projectRoot, filePath));
@@ -112,6 +121,7 @@ export async function getExpoConfigSourcesAsync(
     )
   ).filter(Boolean) as HashSource[];
   results.push(...externalFileSources);
+  results.push(...(await getInlineModulesSourcesAsync(projectRoot, expoConfig, options)));
 
   expoConfig = postUpdateExpoConfig(expoConfig, projectRoot);
   results.push({
@@ -259,6 +269,62 @@ function collectIosIcons(icon: NonNullable<ExpoConfig['ios']>['icon']): string[]
     return [icon];
   }
   return [icon.light, icon.dark, icon.tinted].filter((file): file is string => Boolean(file));
+}
+
+/**
+ * The `expo-app-intents` plugin reads Siri skills from a sibling of its intents directory.
+ * Must stay in sync with expo-app-intents/plugin/src/withAppIntents.ts
+ */
+function getSiriSkillsDirectory(config: ExpoConfig, projectRoot: string): string | undefined {
+  const pluginName = 'expo-app-intents';
+  if (!config.plugins?.some((plugin) => plugin === pluginName || plugin[0] === pluginName)) {
+    return undefined;
+  }
+  const props = getConfigPluginProps<{ directory?: string }>(config, pluginName);
+  return `${path.resolve(projectRoot, props?.directory ?? 'app-intents')}-skills`;
+}
+
+/**
+ * Native files that inline modules compile into the app. A watched directory can also contain
+ * JavaScript, which does not affect the native build, so do not hash the whole directory.
+ */
+async function getInlineModulesSourcesAsync(
+  projectRoot: string,
+  config: ExpoConfig,
+  options: NormalizedOptions
+): Promise<HashSource[]> {
+  const extensions = [
+    ...(options.platforms.includes('android') ? ['.kt'] : []),
+    ...(options.platforms.includes('ios') ? ['.swift'] : []),
+  ];
+  const results: HashSource[] = [];
+
+  async function visitAsync(directory: string): Promise<void> {
+    if (isIgnoredPathWithMatchObjects(directory, options.ignoreDirMatchObjects)) {
+      return;
+    }
+    let dirents: Dirent[];
+    try {
+      dirents = await fs.readdir(path.join(projectRoot, directory), { withFileTypes: true });
+    } catch {
+      // The build also skips a watched directory that does not exist.
+      return;
+    }
+    for (const dirent of dirents) {
+      const filePath = toPosixPath(path.join(directory, dirent.name));
+      if (dirent.isDirectory() && dirent.name !== 'node_modules') {
+        await visitAsync(filePath);
+      } else if (dirent.isFile() && extensions.includes(path.extname(dirent.name))) {
+        debug(`Adding inline module file - ${chalk.dim(filePath)}`);
+        results.push({ type: 'file', filePath, reasons: ['expoInlineModules'] });
+      }
+    }
+  }
+
+  for (const directory of config.experiments?.inlineModules?.watchedDirectories ?? []) {
+    await visitAsync(toPosixPath(ensureRelativePath(projectRoot, directory)));
+  }
+  return results;
 }
 
 /**
