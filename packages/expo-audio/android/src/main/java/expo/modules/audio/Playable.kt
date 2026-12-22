@@ -36,7 +36,9 @@ interface Playable {
   val isPlaying: Boolean get() = player.isPlaying
   val volume: Float get() = player.volume
 
-  fun play() = player.play()
+  fun play() {
+    player.play()
+  }
 
   fun requestPlay() = onPlayRequest?.invoke() ?: player.play()
 
