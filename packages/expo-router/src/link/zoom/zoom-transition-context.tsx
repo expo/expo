@@ -47,11 +47,14 @@ export interface ZoomTransitionTargetContextValueType {
   hasEnabler: boolean;
 }
 
-export const ZoomTransitionTargetContext = createContext<ZoomTransitionTargetContextValueType>({
+export const emptyZoomTransitionTarget: ZoomTransitionTargetContextValueType = {
   identifier: null,
   dismissalBoundsRect: null,
   setDismissalBoundsRect: () => {},
   addEnabler: () => {},
   removeEnabler: () => {},
   hasEnabler: false,
-});
+};
+
+export const ZoomTransitionTargetContext =
+  createContext<ZoomTransitionTargetContextValueType>(emptyZoomTransitionTarget);

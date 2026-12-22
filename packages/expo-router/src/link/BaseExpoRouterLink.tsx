@@ -92,7 +92,7 @@ export function BaseExpoRouterLink({
 
   return prefetch ? (
     <>
-      <Prefetch href={href} />
+      <Prefetch href={href} zoomTransitionSourceId={zoomTransitionSourceId} />
       {element}
     </>
   ) : (

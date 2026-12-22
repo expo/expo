@@ -140,7 +140,7 @@ export function resolveNavigationDestination({
     delete resolvedAction.source;
   }
 
-  const action_ = createResolvedAction({
+  return createResolvedAction({
     targetState: target,
     navigationState: current,
     routeNode: node,
@@ -149,16 +149,8 @@ export function resolveNavigationDestination({
     action: resolvedAction,
     withAnchor,
     internalParams,
+    zoomTransitionSourceId,
   });
-  if (!action_ || zoomTransitionSourceId === undefined) {
-    return action_;
-  }
-  // Attach the zoom source id to the final targeted action, as a sibling of name/params. Only the
-  // navigator that presents the destination reads it, so nested navigators never claim the zoom.
-  return {
-    ...action_,
-    payload: { ...action_.payload, __internal__zoomTransitionSourceId: zoomTransitionSourceId },
-  };
 }
 
 function getActiveStackPreloadRoute(
@@ -179,6 +171,7 @@ function createResolvedAction({
   navigationState,
   routeNode,
   rootRouteNode,
+  zoomTransitionSourceId,
   registry,
   action,
   withAnchor = false,
@@ -201,6 +194,10 @@ function createResolvedAction({
     shouldPopTo({ targetRoute, navigationState, routeNode, rootRouteNode, childNode });
   const payload = {
     ...actionPayload,
+    // The targeted stack uses the source to match its prepared route during resolution and dispatch.
+    ...(zoomTransitionSourceId !== undefined && {
+      __internal__zoomTransitionSourceId: zoomTransitionSourceId,
+    }),
     ...(shouldPop ? { pop } : undefined),
     name: targetRoute.name,
     params,

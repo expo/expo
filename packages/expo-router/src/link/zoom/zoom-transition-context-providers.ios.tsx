@@ -11,6 +11,7 @@ import { shouldLinkExternally } from '../../utils/url';
 import { useIsPreview } from '../preview/PreviewRouteContext';
 import { isZoomTransitionEnabled } from './ZoomTransitionEnabler';
 import {
+  emptyZoomTransitionTarget,
   ZoomTransitionSourceContext,
   ZoomTransitionTargetContext,
   type ZoomTransitionSourceContextValueType,
@@ -90,6 +91,8 @@ export function ZoomTransitionTargetContextProvider({
   const removeEnabler = useCallback(() => setNumberOfEnablers((prev) => prev - 1), []);
   const hasEnabler = numberOfEnablers > 0;
   const isPreview = useIsPreview();
+  const isPreloaded =
+    route && typeof route === 'object' && 'isPreloaded' in route && route.isPreloaded === true;
   if (
     isZoomTransitionEnabled() &&
     !isPreview &&
@@ -123,9 +126,11 @@ export function ZoomTransitionTargetContextProvider({
       );
     }
   }
-  // Keep the prefetched screen mounted when its route gains a zoom ID.
+  // A preloaded child must not register its alignment for the active parent's zoom.
+  // Keep the provider mounted so the children retain state when the child becomes active.
   return (
-    <ZoomTransitionTargetContext value={use(ZoomTransitionTargetContext)}>
+    <ZoomTransitionTargetContext
+      value={isPreloaded ? emptyZoomTransitionTarget : use(ZoomTransitionTargetContext)}>
       {children}
     </ZoomTransitionTargetContext>
   );

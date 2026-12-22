@@ -267,7 +267,7 @@ it('preserves the prefetched nested layout and inherited zoom target state', asy
     index: () => (
       <>
         <Text>Home</Text>
-        <Link href="/detail" asChild>
+        <Link href="/detail" prefetch asChild>
           <Link.Trigger withAppleZoom>
             <Pressable testID="detail-trigger">
               <Text>Open detail</Text>
@@ -287,21 +287,47 @@ it('preserves the prefetched nested layout and inherited zoom target state', asy
     },
     'detail/index': function Detail() {
       const { hasEnabler } = use(ZoomTransitionTargetContext);
+      const [showPhotoLink, setShowPhotoLink] = useState(false);
       return (
         <>
           <Text>Detail zoom enabled: {String(hasEnabler)}</Text>
           <Link.AppleZoomTarget>
             <Photo />
           </Link.AppleZoomTarget>
+          <Button title="Prepare photo" onPress={() => setShowPhotoLink(true)} />
+          {showPhotoLink && (
+            <Link href="/detail/photo" prefetch asChild>
+              <Link.Trigger withAppleZoom>
+                <Pressable testID="photo-trigger">
+                  <Text>Open photo</Text>
+                </Pressable>
+              </Link.Trigger>
+            </Link>
+          )}
         </>
       );
     },
+    'detail/photo': () => (
+      <Link.AppleZoomTarget>
+        <Text>Nested photo target</Text>
+      </Link.AppleZoomTarget>
+    ),
   });
 
-  await act(() => router.prefetch('/detail'));
+  const hidden = { includeHiddenElements: true };
+  const sourceId: unknown = screen.getByTestId('link-zoom-transition-source').props.nativeID;
+  expect(screen.getByText('Prepared detail draft', hidden)).not.toBeVisible();
+  expect(screen.getByTestId('link-zoom-transition-enabler', hidden)).toHaveProp(
+    'nativeID',
+    sourceId
+  );
+  expect(screen.getByTestId('detail-zoom-target', hidden)).toHaveProp('nativeID', sourceId);
   expect(
-    screen.getByText('Prepared detail draft', { includeHiddenElements: true })
-  ).not.toBeVisible();
+    within(screen.getByTestId('detail-layout', hidden)).queryByTestId(
+      'link-zoom-transition-enabler',
+      hidden
+    )
+  ).toBeNull();
 
   draftSeed = 'Fresh detail draft';
   await fireEvent.press(screen.getByTestId('detail-trigger'));
@@ -314,6 +340,17 @@ it('preserves the prefetched nested layout and inherited zoom target state', asy
   expect(
     within(screen.getByTestId('detail-zoom-target')).getByText('Photo: Prepared detail draft')
   ).toBeVisible();
+
+  await fireEvent.press(screen.getByText('Prepare photo'));
+  const photoSourceId: unknown = screen.getByTestId('link-zoom-transition-source').props.nativeID;
+  expect(photoSourceId).not.toBe(sourceId);
+  const [, photoTarget] = screen.getAllByTestId('detail-zoom-target', hidden);
+  expect(photoTarget).not.toBeVisible();
+  expect(photoTarget).toHaveProp('nativeID', photoSourceId);
+
+  await fireEvent.press(screen.getByTestId('photo-trigger'));
+  expect(screen.getByText('Nested photo target')).toBeVisible();
+  expect(screen.getByTestId('detail-zoom-target')).toHaveProp('nativeID', photoSourceId);
 });
 
 it('preserves the prefetched flat route state when a plain link opens it with zoom', async () => {
@@ -393,6 +430,12 @@ it('preserves AppleZoomTarget child state when opening a Link prefetch destinati
   expect(screen.getByText('Prepared photo', { includeHiddenElements: true })).not.toBeVisible();
   const sourceId: unknown = screen.getByTestId('link-zoom-transition-source').props.nativeID;
   expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  const hidden = { includeHiddenElements: true };
+  expect(screen.getByTestId('link-zoom-transition-enabler', hidden)).toHaveProp(
+    'nativeID',
+    sourceId
+  );
+  expect(screen.getByTestId('detail-zoom-target', hidden)).toHaveProp('nativeID', sourceId);
   draftSeed = 'Fresh photo';
   await fireEvent.press(screen.getByText('Open detail'));
 
@@ -400,6 +443,75 @@ it('preserves AppleZoomTarget child state when opening a Link prefetch destinati
   expect(within(target).getByText('Prepared photo')).toBeVisible();
   expect(target).toHaveProp('nativeID', sourceId);
   expect(screen.getByTestId('link-zoom-transition-enabler')).toHaveProp('nativeID', sourceId);
+});
+
+it('keeps an imperatively prefetched child from registering the parent zoom alignment', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Open detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    'detail/_layout': () => <Stack />,
+    'detail/index': () => (
+      <Link href="/detail/photo" asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Open photo</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    'detail/photo': () => (
+      <Link.AppleZoomTarget>
+        <Text>Photo target</Text>
+      </Link.AppleZoomTarget>
+    ),
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+  await act(() => router.prefetch('/detail/photo'));
+
+  const photo = screen.getByTestId('detail-zoom-target', { includeHiddenElements: true });
+  expect(photo).toHaveProp('nativeID', '');
+  const sourceId: unknown = screen.getByTestId('link-zoom-transition-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+
+  await fireEvent.press(screen.getByText('Open photo'));
+  expect(screen.getByTestId('detail-zoom-target')).toHaveProp('nativeID', sourceId);
+});
+
+it('does not open a route prepared for a zoom source when navigating without zoom', async () => {
+  let draftSeed = 'Prepared for zoom';
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail" prefetch asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Zoom to detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    detail: function Detail() {
+      const [draft] = useState(draftSeed);
+      return <Text>{draft}</Text>;
+    },
+  });
+
+  expect(
+    screen.getByTestId('link-zoom-transition-enabler', { includeHiddenElements: true })
+  ).not.toBeVisible();
+  draftSeed = 'Opened without zoom';
+  await act(() => router.push('/detail'));
+  expect(screen.getByText('Opened without zoom')).toBeVisible();
+  expect(screen.queryByTestId('link-zoom-transition-enabler')).toBeNull();
 });
 
 it('opens the destination without zoom when withAppleZoom is false', async () => {

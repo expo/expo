@@ -401,6 +401,14 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           );
           let routes = actionResult.state.routes;
 
+          const zoomSourceId = getZoomTransitionSourceId(action);
+          if (affectedIndex > state.index && zoomSourceId) {
+            routes = routes.toSpliced(
+              affectedIndex,
+              1,
+              withZoomTransitionParams(routes[affectedIndex]!, zoomSourceId)
+            );
+          }
           if (affectedIndex > state.index + 1) {
             const affectedRoute = routes[affectedIndex]!;
             routes = routes
