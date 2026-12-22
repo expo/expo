@@ -310,16 +310,30 @@ describe(LoaderRuntime, () => {
     expect(runtime.peek('/new')).toEqual({ data: '/new' });
   });
 
-  it('releases a reader previous path when its new claim attaches', async () => {
-    const runtime = new LoaderRuntime(async (path) => path);
+  it('releases the previous path and catches up a late attachment after recreation', async () => {
+    const fetcher = jest
+      .fn<Promise<unknown>, [string, RequestInit]>()
+      .mockResolvedValueOnce('original')
+      .mockResolvedValueOnce('other')
+      .mockResolvedValueOnce('revisited');
+    const runtime = new LoaderRuntime(fetcher);
     await runtime.read('one', '/old').ready;
-    runtime.attach(runtime.read('one', '/old'), jest.fn());
+    const original = runtime.read('one', '/old');
+    runtime.attach(original, jest.fn());
     await runtime.read('one', '/new').ready;
 
     runtime.attach(runtime.read('one', '/new'), jest.fn());
 
     expect(runtime.peek('/old')).toBeUndefined();
-    expect(runtime.peek('/new')).toEqual({ data: '/new' });
+    expect(runtime.peek('/new')).toEqual({ data: 'other' });
+
+    await runtime.read('one', '/old').ready;
+    const onChange = jest.fn();
+    runtime.attach(original, onChange);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(original.get()).toBe('revisited');
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it('does not serve a settled speculative result to a new route visit', async () => {

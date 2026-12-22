@@ -75,7 +75,7 @@ export class LoaderSuspenseStore {
 
   release(path: string) {
     const pending = this.entries.get(path)?.pending;
-    this.entries.set(path, { version: ++this.revision });
+    this.entries.delete(path);
     pending?.wake();
   }
 }

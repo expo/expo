@@ -29,18 +29,18 @@ describe(LoaderSuspenseStore, () => {
     await observed;
   });
 
-  it('does not repeat versions after releasing and recreating a path', () => {
+  it('drops the released version and assigns a fresh version on recreation', () => {
     const store = new LoaderSuspenseStore();
     store.seed('/p', 'old');
     const original = store.version('/p');
     store.release('/p');
-    const released = store.version('/p');
+    expect(store.version('/p')).toBe(0);
+
     store.seed('/other', 'other');
     const other = store.version('/other');
     store.seed('/p', 'new');
 
-    expect(released).toBeGreaterThan(original);
-    expect(other).toBeGreaterThan(released);
+    expect(other).toBeGreaterThan(original);
     expect(store.version('/p')).toBeGreaterThan(other);
   });
 });

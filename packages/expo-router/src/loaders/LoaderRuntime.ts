@@ -5,7 +5,7 @@ import type { LoaderFetcher, LoaderResult } from './types';
 
 export const ROOT_LOADER_OWNER = Symbol('root loader owner');
 type LoaderOwner = string | typeof ROOT_LOADER_OWNER;
-type Owner = { speculative: boolean; retained: boolean; awaiting: boolean; stale: boolean };
+type Owner = { speculative: boolean; awaiting: boolean; stale: boolean };
 type LoaderRecord = {
   path: string;
   hydrated?: boolean;
@@ -192,7 +192,6 @@ export class LoaderRuntime {
     if (!record.owners.has(owner)) {
       record.owners.set(owner, {
         speculative: true,
-        retained: owner === ROOT_LOADER_OWNER || this.liveRoutes.has(owner),
         awaiting: !this.store.value(record.path),
         stale: false,
       });
@@ -224,12 +223,12 @@ export class LoaderRuntime {
       }
     };
     visit(this.navigationState);
+    const previousLiveRoutes = this.liveRoutes;
     this.liveRoutes = live;
     for (const record of this.records.values()) {
       record.hydrated = false;
-      for (const [key, owner] of record.owners) {
-        if (key === ROOT_LOADER_OWNER || live.has(key)) owner.retained = true;
-        else if (owner.retained) {
+      for (const key of record.owners.keys()) {
+        if (key !== ROOT_LOADER_OWNER && previousLiveRoutes.has(key) && !live.has(key)) {
           if (this.claims.get(key) === record) this.claims.delete(key);
           record.owners.delete(key);
         }
