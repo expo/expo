@@ -23,4 +23,11 @@ class PlayableTest {
 
     override fun currentStatus(): Map<String, Any?> = emptyMap()
   }
+
+  private fun makePlayer(playbackState: Int, mediaItemCount: Int): Player {
+    val player = mockk<Player>(relaxed = true)
+    every { player.playbackState } returns playbackState
+    every { player.mediaItemCount } returns mediaItemCount
+    return player
+  }
 }
