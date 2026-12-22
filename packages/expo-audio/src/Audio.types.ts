@@ -799,6 +799,16 @@ export type AudioPlaylistOptions = {
 };
 
 /**
+ * Information about a playlist track that failed to load.
+ */
+export type AudioPlaylistError = {
+  /** Description of the error. */
+  message: string;
+  /** Error code from the native player. */
+  code: number;
+};
+
+/**
  * Status information for an audio playlist.
  */
 export type AudioPlaylistStatus = {
