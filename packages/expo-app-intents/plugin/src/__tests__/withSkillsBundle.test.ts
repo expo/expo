@@ -1,9 +1,19 @@
-import { compileModsAsync, IOSConfig, type XcodeProject } from 'expo/config-plugins';
+import {
+  compileModsAsync,
+  IOSConfig,
+  WarningAggregator,
+  type XcodeProject,
+} from 'expo/config-plugins';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
 import withAppIntents from '../withAppIntents';
+
+jest.mock('expo/config-plugins', () => ({
+  ...jest.requireActual('expo/config-plugins'),
+  WarningAggregator: { addWarningIOS: jest.fn() },
+}));
 
 const templateProject = path.join(
   __dirname,
@@ -22,6 +32,7 @@ function writeFile(relativePath: string, contents: string) {
 }
 
 beforeEach(() => {
+  jest.clearAllMocks();
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-app-intents-skills-'));
   writeFile(PBXPROJ_PATH, fs.readFileSync(templateProject, 'utf8'));
   writeFile('ios/HelloWorld/AppDelegate.swift', '');
@@ -102,7 +113,7 @@ describe('Siri skills bundle', () => {
       lastKnownFileType: 'wrapper.skillsbundle',
       name: '"Skills.skillsbundle"',
       path: '"HelloWorld/Skills.skillsbundle"',
-      sourceTree: '"<group>"',
+      sourceTree: 'SOURCE_ROOT',
     });
     expect(resourceBuildFilesFor(project, references[0].uuid)).toHaveLength(1);
   });
@@ -144,6 +155,21 @@ describe('Siri skills bundle', () => {
     expect(readProject().writeSync()).not.toContain('Skills.skillsbundle');
   });
 
+  it('warns and keeps the bundle when the skills directory is missing', async () => {
+    writeSkill('find-notes');
+    await prebuild();
+    expect(WarningAggregator.addWarningIOS).not.toHaveBeenCalled();
+
+    fs.rmSync(path.join(projectRoot, 'app-intents-skills'), { recursive: true });
+    await prebuild();
+
+    expect(WarningAggregator.addWarningIOS).toHaveBeenCalledWith(
+      'expo-app-intents',
+      expect.stringContaining(`'${BUNDLE_PATH}'`)
+    );
+    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+  });
+
   it('finds the app folder when AppDelegate is directly in ios/', async () => {
     fs.rmSync(path.join(projectRoot, 'ios/HelloWorld/AppDelegate.swift'));
     writeFile('ios/AppDelegate.swift', '');
@@ -157,8 +183,10 @@ describe('Siri skills bundle', () => {
     expect(references[0]!.path).toBe('"HelloWorld/Skills.skillsbundle"');
   });
 
-  it('copies a symlinked skill as real files and ignores a broken link', async () => {
-    writeFile('shared/SKILL.md', '---\nname: find-notes\ndescription: Does a thing.\n---\n');
+  it('copies symlinks as real files and ignores a broken link and .DS_Store', async () => {
+    writeFile('SKILL.md', '---\nname: find-notes\ndescription: Does a thing.\n---\n');
+    writeFile('shared/.DS_Store', '');
+    fs.symlinkSync(path.join(projectRoot, 'SKILL.md'), path.join(projectRoot, 'shared/SKILL.md'));
     const skillsDirectory = path.join(projectRoot, 'app-intents-skills');
     fs.mkdirSync(skillsDirectory);
     fs.symlinkSync(path.join(projectRoot, 'shared'), path.join(skillsDirectory, 'find-notes'));
@@ -169,5 +197,6 @@ describe('Siri skills bundle', () => {
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
     const copiedSkill = path.join(projectRoot, BUNDLE_PATH, 'Skills/find-notes');
     expect(fs.lstatSync(copiedSkill).isDirectory()).toBe(true);
+    expect(fs.lstatSync(path.join(copiedSkill, 'SKILL.md')).isFile()).toBe(true);
   });
 });

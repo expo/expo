@@ -1,4 +1,10 @@
-import { ConfigPlugin, IOSConfig, XcodeProject, withXcodeProject } from 'expo/config-plugins';
+import {
+  ConfigPlugin,
+  IOSConfig,
+  WarningAggregator,
+  XcodeProject,
+  withXcodeProject,
+} from 'expo/config-plugins';
 import fs from 'fs';
 import path from 'path';
 
@@ -36,6 +42,8 @@ function addSkillsBundleReference(project: XcodeProject, projectName: string): X
       delete reference.fileEncoding;
       delete reference.explicitFileType;
       delete reference.includeInIndex;
+      // The app group may have a `path`, so do not resolve the bundle relative to the group.
+      reference.sourceTree = 'SOURCE_ROOT';
       project.addToPbxBuildFileSection(file);
       project.addToPbxResourcesBuildPhase(file);
     },
@@ -65,30 +73,44 @@ function removeSkillsBundleReference(project: XcodeProject, projectName: string)
 
 /**
  * Copies the Siri skills in `skillsDirectory` (`<name>/SKILL.md` each) into the app's skills bundle
- * at prebuild. Xcode validates them. A project without a skills directory is left unchanged.
+ * at prebuild. Xcode validates them. Without a skills directory, the project is left unchanged.
  */
 export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
   config,
   { skillsDirectory }
 ) => {
-  if (!fs.existsSync(skillsDirectory)) {
-    return config;
-  }
   return withXcodeProject(config, (config) => {
     const { projectRoot, platformProjectRoot } = config.modRequest;
     const projectName = path.basename(
       IOSConfig.Paths.getXcodeProjectPath(projectRoot),
       '.xcodeproj'
     );
-    const skillFolders = findSkillFolders(skillsDirectory);
-
     const bundlePath = path.join(platformProjectRoot, projectName, SKILLS_BUNDLE);
+
+    if (!fs.existsSync(skillsDirectory)) {
+      // The bundle may be made by hand in Xcode, so do not delete it.
+      if (fs.existsSync(bundlePath)) {
+        const bundle = path.relative(projectRoot, bundlePath);
+        WarningAggregator.addWarningIOS(
+          'expo-app-intents',
+          `The Siri skills directory '${path.relative(projectRoot, skillsDirectory)}' does not ` +
+            `exist, but '${bundle}' does, so the app still ships the skills in it. If you removed ` +
+            `your skills, run prebuild without --no-clean, or delete the bundle in Xcode. If you ` +
+            `made the bundle in Xcode, ignore this warning.`
+        );
+      }
+      return config;
+    }
+
+    const skillFolders = findSkillFolders(skillsDirectory);
     fs.rmSync(bundlePath, { recursive: true, force: true });
     for (const folder of skillFolders) {
-      // `dereference` copies files, not links that point to absolute paths on this machine.
+      // `dereference` copies files, not links that point to absolute paths on this machine. Some
+      // Node versions ignore it for nested links unless `filter` is also set.
       fs.cpSync(path.join(skillsDirectory, folder), path.join(bundlePath, 'Skills', folder), {
         recursive: true,
         dereference: true,
+        filter: (source) => path.basename(source) !== '.DS_Store',
       });
     }
     config.modResults = skillFolders.length
