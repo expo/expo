@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Updated dependencies. ([#55208](https://github.com/expo/expo/pull/55208))
+  - expo-dev-launcher@59.0.4
+
 ## 59.0.3
 
 ### Patch Changes

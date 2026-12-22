@@ -1,5 +1,12 @@
 # expo-template-bare-minimum
 
+## 59.0.7
+
+### Patch Changes
+
+- Updated dependencies. ([#55901](https://github.com/expo/expo/pull/55901))
+  - expo@59.0.7
+
 ## 59.0.6
 
 ### Patch Changes
