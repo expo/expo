@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import path from 'path';
 
+import { runAnalyze, type AnalyzeOptions } from './analyze.js';
 import { normalizeDirectory, resolveExamplesAsync, runInit } from './init.js';
 
 type InitCommandOptions = {
@@ -86,6 +87,22 @@ program
       'donateIntentAsync().'
   )
   .action(runInitCommand);
+
+program
+  .command('analyze')
+  .description(
+    "Check the app's App Intents metadata for Siri with Apple's analyzer. Needs Xcode 27.3 or later."
+  )
+  .option(
+    '--app <path>',
+    'The built .app, Metadata.appintents folder, or extract.actionsdata file to analyze. ' +
+      'Defaults to the newest iOS build of the project in ios/build or Xcode DerivedData.'
+  )
+  .option('--language <code>', 'Analyze the metadata for this language, such as en or de.')
+  .option('--format <format>', 'Output format: text, json, diagnostics, or preview.')
+  .action(async (options: Pick<AnalyzeOptions, 'app' | 'language' | 'format'>) => {
+    process.exitCode = await runAnalyze({ projectRoot: process.cwd(), ...options });
+  });
 
 program.parseAsync(process.argv).catch((error) => {
   console.error(error.message);
