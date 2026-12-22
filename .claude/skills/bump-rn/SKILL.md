@@ -1,6 +1,6 @@
 ---
 name: bump-rn
-description: Upgrade React Native in expo/expo to a new patch or RC version end to end - rebase the expo/react-native fork (react-native-lab submodule) onto the upstream release tag, bump react-native and @react-native/* with `et bump-rn`, regenerate the committed Podfile.locks, verify, and make the two conventional commits. Use when the user says "bump-rn", "bump react-native", "upgrade React Native to 0.xx", or a new React Native RC/patch is out.
+description: Upgrade React Native in expo/expo to a new patch or RC version end to end - rebase the expo/react-native fork (react-native-lab submodule) onto the upstream release tag, bump react-native and @react-native/* with `et bump-rn`, regenerate the committed Podfile.locks and the Expo Go Swift package setup, verify, and make the two conventional commits. Use when the user says "bump-rn", "bump react-native", "upgrade React Native to 0.xx", or a new React Native RC/patch is out.
 argument-hint: "[-v] <version>"
 allowed-tools: "Read,Edit,Bash"
 ---
@@ -74,7 +74,7 @@ keeps the old tip).
 git -C "$LAB" push origin "$SDK-$NEW"
 ```
 
-CI and the EAS Expo Go build fetch the submodule and fail until this is pushed. Keep going locally.
+CI and the EAS Expo Go build for Android fetch the submodule and fail until this is pushed. Keep going locally.
 
 ## 3. Commit 1
 
@@ -84,25 +84,27 @@ git -C "$REPO" commit -m "[react-native-lab] Update to $NEW"
 git -C "$REPO" show --stat --format= HEAD     # only react-native-lab/react-native
 ```
 
-## 4. Packages and pods
+## 4. Packages, pods and Swift packages
 
 ```sh
 cd "$REPO" && direnv exec "$REPO" et bump-rn -v "$NEW" > "$TMPDIR/bump-rn.log" 2>&1
 ```
 
 Budget 20+ minutes: run it in the background and poll the log (or `--no-pods`, then per app
-`direnv exec "$REPO" pod install` in `<app>/ios`; expo-go: `pnpm run install:react-native-lab`
-in `$REPO` then `pod update hermes-engine --no-repo-update`). Without a TTY it installs pods
-without asking. It bumps every package.json (apps, packages incl. e2e fixtures, templates), the
-pnpm-workspace.yaml override and bundledNativeModules.json, runs `pnpm install`, then `pod install`
-sequentially in the 5 apps with a committed Podfile.lock (bare-expo, brownfield-tester/integrated,
-minimal-tester, native-tests, expo-go last). expo-go needs the lab codegen built and
-`pod update hermes-engine` because hermes-engine is an external podspec at a fixed lab path that a
-plain `pod install` never re-reads.
+`direnv exec "$REPO" pod install` in `<app>/ios`; expo-go: `$REPO/apps/expo-go/scripts/setup-ios.sh`).
+Without a TTY it installs pods without asking. It bumps every package.json (apps, packages incl.
+e2e fixtures, templates), the pnpm-workspace.yaml override, the version in the
+`react-native@<version>` key of `patchedDependencies` and bundledNativeModules.json, runs
+`pnpm install`, then `pod install` sequentially in the 4 apps with a committed Podfile.lock
+(bare-expo, brownfield-tester/integrated, minimal-tester, native-tests). Last, it runs
+`apps/expo-go/scripts/setup-ios.sh`, because Expo Go for iOS builds the npm `react-native` with
+SwiftPM. Commit what that changes in `apps/expo-go/ios`.
+
+`patches/react-native.patch` holds the SwiftPM source build that Expo Go for iOS needs. If `pnpm install`
+fails with `ERR_PNPM_PATCH_FAILED`, port the patch to `$NEW` (section 8), then re-run `et bump-rn`.
 
 If one app fails: fix the cause, then re-run `pod install` in that app's `ios` dir only
-(expo-go: `pod update hermes-engine --no-repo-update`). Corrupted Pods dir ->
-`rm -rf <app>/ios/Pods` and re-run.
+(expo-go: `scripts/setup-ios.sh`). Corrupted Pods dir -> `rm -rf <app>/ios/Pods` and re-run.
 
 Then, always, dedupe with the repo-pinned pnpm (`et bump-rn` used whatever `pnpm` is on PATH):
 
@@ -118,25 +120,22 @@ version of a package that also appears in a Podfile.lock, re-run `pod install` i
 ```sh
 cd "$REPO"
 grep -rn --include=package.json "$OLD" apps packages templates | grep -v node_modules      # empty
-grep -n 'react-native: ' pnpm-workspace.yaml; grep -n '"react-native":' packages/expo/bundledNativeModules.json   # $NEW
+grep -nE 'react-native(: |@)' pnpm-workspace.yaml; grep -n '"react-native":' packages/expo/bundledNativeModules.json   # $NEW
 grep -oE '^  react-native@[0-9][^(:]*' pnpm-lock.yaml | sort -u                            # react-native@$NEW only
 grep -c "$OLD" pnpm-lock.yaml                                                             # 0
-for app in apps/bare-expo apps/brownfield-tester/integrated apps/expo-go apps/minimal-tester apps/native-tests; do
+for app in apps/bare-expo apps/brownfield-tester/integrated apps/minimal-tester apps/native-tests; do
   echo "== $app"
   grep -m1 -E '^  - React-Core \(' "$app/ios/Podfile.lock"        # React-Core ($NEW)
   grep -m1 -E '^  - hermes-engine \(' "$app/ios/Podfile.lock"     # hermes-engine ($HERMES)
   grep -c "$OLD" "$app/ios/Podfile.lock"                          # 0
 done
 git ls-files 'apps/*project.pbxproj' | xargs grep -l "react-native@$OLD"                  # none (apps/sandbox is gitignored, skip it)
-git status --porcelain --untracked-files=no | grep -vE 'package.json$|Podfile.lock$|project.pbxproj$|pnpm-lock.yaml|pnpm-workspace.yaml|bundledNativeModules.json|PrivacyInfo.xcprivacy'   # empty
+git status --porcelain --untracked-files=no | grep -vE 'package.json$|Podfile.lock$|project.pbxproj$|pnpm-lock.yaml|pnpm-workspace.yaml|bundledNativeModules.json|PrivacyInfo.xcprivacy|patches/react-native.patch|apps/expo-go/ios/'   # empty
 git diff -U0 pnpm-lock.yaml | grep -E '^[-+][^-+]' | grep -vE "$OLD|$NEW|integrity:|\([0-9a-f]{20,}\)"   # empty, or only lines listed in section 8
 ```
 
 Expected noise in `git diff pnpm-lock.yaml`: new `integrity` lines of the `$NEW` entries and hashed peer
 suffixes such as `@shopify/react-native-skia` `2.11.2(<hash>)`, which encode the react-native version.
-
-The expo-go lock keeps `:tag: hermes-v…` under `CHECKOUT OPTIONS` at the value of
-`packages/react-native/sdks/.hermesv1version`; only the PODS line and the checksum change.
 
 ## 6. Commit 2
 
@@ -168,7 +167,7 @@ Follow up of https://github.com/expo/expo/pull/<previous bump PR>
 
 # Test Plan
 
-<what you ran and the result, e.g. `pod install` in the 5 apps; bare-expo and minimal-tester
+<what you ran and the result, e.g. `pod install` in the 4 apps, `setup-ios.sh` and a build of Expo Go; bare-expo and minimal-tester
 on iOS / Android; or "not run yet">
 
 # Checklist
@@ -186,8 +185,7 @@ on iOS / Android; or "not run yet">
 
 | Symptom | Fix |
 |---|---|
-| expo-go pod install: `Cannot find module '@react-native/codegen/lib/cli/combine/combine-js-to-schema.js'` | `pnpm run install:react-native-lab` in `$REPO`, re-run |
-| expo-go lock still has the old `hermes-engine (…)`; EAS says "could not find compatible versions for pod hermes-engine" | `pod update hermes-engine --no-repo-update` in `apps/expo-go/ios` |
+| `ERR_PNPM_PATCH_FAILED` for `patches/react-native.patch` | fix the rejected hunks against the `$NEW` package, then re-run `et bump-rn`. Do not drop hunks: Expo Go for iOS does not build without them |
 | CocoaPods: "run `pod update X --no-repo-update` to apply changes" | `et` retries it; by hand, run that command in the app |
 | the pnpm-lock grep shows two `react-native@` variants | the optional `@types/react` peer split: keep the root `@types/react` devDependency, run plain `pnpm install` |
 | `ERR_PNPM_NO_MATCHING_VERSION` | not on npm yet; wait |

@@ -31,10 +31,10 @@ The `EXShellManager` class keeps track of how the code is being run. Mostly it r
 
 ## Dependencies
 
-We use CocoaPods to manage dependencies. Rather than committing `Podfile`, we use `template-files/ios/dependencies.json`. To add a dependency:
+We use Swift Package Manager to manage dependencies.
 
-- Add it to `dependencies.json`
-- Run `et ios-generate-dynamic-macros`. This will write `Podfile` (for the Expo Client) and `ExpoKit.podspec` (for standalone apps, which use almost all of the same code as Expo Client, and therefore have the same dependencies).
+- To add a React Native library or an Expo module, add it to `apps/expo-go/package.json`. Run `pnpm install`, then `./scripts/setup-ios.sh` in the `apps/expo-go` directory. The library needs a `Package.swift`.
+- To add any other native library, add its Swift package to `Exponent.xcodeproj` in Xcode. Commit the project and `Exponent.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
 
 ## Testing
 
