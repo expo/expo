@@ -311,9 +311,9 @@ export function removeImageFromSplashScreen(
     }
 
     // Remove Constraints
-    const constraints = mainView.constraints[0]?.constraint;
-    if (constraints != null) {
-      mainView.constraints[0].constraint = constraints.filter(
+    const constraintSection = mainView.constraints[0];
+    if (constraintSection?.constraint != null) {
+      constraintSection.constraint = constraintSection.constraint.filter(
         (constraint) => constraint.$.firstItem !== IMAGE_ID && constraint.$.secondItem !== IMAGE_ID
       );
     }
