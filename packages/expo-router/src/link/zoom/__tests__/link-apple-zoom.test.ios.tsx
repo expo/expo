@@ -883,7 +883,7 @@ it('pairs a modal opened from a preview with its zoom source', async () => {
 });
 
 const crossTabZoomWarning =
-  'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.';
+  'Apple Zoom requires the source and destination to be in the same native tab. Use a standard Link to switch tabs.';
 
 it('does not warn when a zoom link navigates within the focused native tab', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
@@ -1323,6 +1323,9 @@ it('warns when a zoom link commits a suspended tab through its mounted stack', a
 
   expect(screen.getByText('Slow screen')).toBeVisible();
   await act(() => router.navigate('/'));
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+
   suspendSlow = true;
   await act(() => router.push('/slow'));
   await fireEvent.press(screen.getByText('Open Slow detail'));
@@ -1332,13 +1335,14 @@ it('warns when a zoom link commits a suspended tab through its mounted stack', a
   await act(async () => resolveSlow('Ready'));
 
   expect(screen.getByText('Slow detail')).toBeVisible();
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
   expect(committedPathnames).toEqual(['/slow', '/', '/slow/detail']);
   expect(emit).toHaveBeenCalledWith(
     'actionDispatched',
     expect.objectContaining({
       payload: expect.objectContaining({
         name: 'detail',
-        __internal__zoomTransitionSourceId: expect.any(String),
+        __internal__zoomTransitionSourceId: sourceId,
       }),
     })
   );
@@ -1437,6 +1441,10 @@ it('warns when an urgent zoom link commits while native tabs are suspended', asy
   await fireEvent.press(screen.getByText('Open Slow'));
   expect(screen.getByText('Fallback')).toBeVisible();
   expect(committedPathnames).toEqual(['/', '/slow']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
   await act(async () => resolveSlow('Slow screen'));
   expect(screen.getByText('Slow screen')).toBeVisible();
   expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([

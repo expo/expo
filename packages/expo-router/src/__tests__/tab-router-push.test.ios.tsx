@@ -183,6 +183,6 @@ it('push switches native tabs without warning about a stray zoom source param', 
 
   expect(screen).toHavePathname('/second');
   expect(warn).not.toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+    'Apple Zoom requires the source and destination to be in the same native tab. Use a standard Link to switch tabs.'
   );
 });

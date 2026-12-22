@@ -49,7 +49,7 @@ export function useWarnOnCrossTabZoom() {
         getFocusedTab(event.state, navigatorKey) === committedTab
       ) {
         console.warn(
-          'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+          'Apple Zoom requires the source and destination to be in the same native tab. Use a standard Link to switch tabs.'
         );
       }
     });
