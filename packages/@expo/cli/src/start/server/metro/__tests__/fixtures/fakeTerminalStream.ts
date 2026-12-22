@@ -3,7 +3,7 @@ import tty from 'node:tty';
 import { stripVTControlCharacters } from 'node:util';
 
 const ESC = String.fromCharCode(0x1b);
-const TOKEN = new RegExp(`${ESC}\\[(\\d*)([A-Za-z])|\\n|\\r|[^${ESC}\\n\\r]+`, 'g');
+const TOKEN = new RegExp(`${ESC}\\[([\\d;]*)([A-Za-z])|\\n|\\r|[^${ESC}\\n\\r]+`, 'g');
 
 /** A TTY stream that applies the cursor movement Metro's `Terminal` writes to a screen of lines. */
 export function createFakeTTYStream({ columns = 80, rows = 24 } = {}) {

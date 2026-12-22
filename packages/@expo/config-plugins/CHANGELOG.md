@@ -1,5 +1,38 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [Android] Add the `updates.useReactNativeHttpClient` config option. It defaults to `true`, which keeps downloading updates with a client built from React Native's `OkHttpClientProvider`. Set it to `false` to download updates with a separate OkHttp client that does not inherit interceptors, certificate pinning, or other customizations installed through `OkHttpClientProvider.setOkHttpClientFactory`. ([#53414](https://github.com/expo/expo/pull/53414) by [@dustinsoftware](https://github.com/dustinsoftware))
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-types@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- Throw `UnsupportedXcodeProjectFormatError` with conversion steps when an iOS project uses the Xcode 27.2 `project.xcproj` format, instead of reporting a missing `project.pbxproj`. ([#55739](https://github.com/expo/expo/pull/55739) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/plist@0.11.1
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-types@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- `IOSConfig.SwiftPackageManager.isSwiftPMEnabled` now returns `true` unless the app config sets `"ios": { "useCocoaPods": true }`. It no longer reads `experiments.swiftPackageManager`. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Add `IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath` and `getSwiftPMMarkerPaths`, which find the marker that React Native writes into each Xcode project it sets up for Swift Package Manager. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389))
+  - @expo/config-types@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

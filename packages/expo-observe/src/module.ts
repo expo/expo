@@ -179,10 +179,11 @@ const Observe: ObserveModule = new Proxy(native, {
 });
 
 export function registerIntegrationImpl<K extends keyof ObserveIntegrationsConfig>(
-  target: Pick<ObserveModule, 'addListener' | 'getIntegrations'>,
+  target: Pick<ObserveModule, 'addListener' | 'getIntegrations' | 'markIntegrationRegistered'>,
   name: K,
   callback: (config: ObserveIntegrationsConfig[K]) => void
 ): void {
+  target.markIntegrationRegistered?.(name);
   const integrations = target.getIntegrations();
   if (integrations) {
     if (integrations[name]) {

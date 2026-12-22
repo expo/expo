@@ -1,5 +1,41 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Fixed a TypeScript error in the config plugin that stopped the package from being published. ([#55905](https://github.com/expo/expo/pull/55905) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Fix the launch screen ignoring `backgroundColor` and `dark.backgroundColor` when no `image` is configured. The generated `SplashScreen.storyboard` now uses the `SplashScreenBackground` color in place of the system background, and drops the template's leftover splash image resource and image constraints. ([#55876](https://github.com/expo/expo/pull/55876) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-plugins@59.0.4
+
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55739](https://github.com/expo/expo/pull/55739), [#52693](https://github.com/expo/expo/pull/52693))
+  - @expo/config-plugins@59.0.3
+  - @expo/image-utils@0.13.1
+
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-plugins@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389), [#54991](https://github.com/expo/expo/pull/54991))
+  - @expo/config-plugins@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

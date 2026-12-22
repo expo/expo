@@ -31,6 +31,7 @@ const styles = StyleSheet.create({
   text: {
     color: colors.foreground,
     flexGrow: 1,
+    flexShrink: 1,
     userSelect: 'none',
   },
   track: {

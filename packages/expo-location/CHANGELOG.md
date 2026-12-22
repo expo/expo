@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [next][iOS] Make the Android-only `ensureBackgroundSessionStarted` and `stopBackgroundSession` do nothing on iOS. The other Android-only functions of `expo-location/next` now throw `UnavailabilityError` instead of a `TypeError`: `getBackgroundSessionStatus`, `setLocationProvider`, the `LocationProvider` functions, `getSelectedLocationProviderName` and `LocationUpdatesHandle.status`. ([#55749](https://github.com/expo/expo/pull/55749) by [@HubertBer](https://github.com/HubertBer))
+- [next] Make `useNotificationPermissions` return a denied response on platforms other than Android instead of rejecting with `UnavailabilityError` on mount. ([#55869](https://github.com/expo/expo/pull/55869) by [@Wenszel](https://github.com/Wenszel))
+
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Avoid `ClassCastException` warnings in logcat when converting motion activity `PersistableBundle` values in `MotionActivityTaskConsumer`. ([#55636](https://github.com/expo/expo/pull/55636) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.2
+
+### Patch Changes
+
+- [web] Add a web stub for `NativeLocationModuleNext` so importing `expo-location/next` does not crash at module evaluation time and throws `UnavailabilityError` when APIs are called. ([#55629](https://github.com/expo/expo/pull/55629) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#52693](https://github.com/expo/expo/pull/52693))
+  - @expo/image-utils@0.13.1
+
 ## 59.0.1
 
 ### Patch Changes

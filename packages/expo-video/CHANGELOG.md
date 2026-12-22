@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Fix a crash (`UninitializedPropertyAccessException: lateinit property weakContext has not been initialized`) when the playback service is destroyed before a player connects to it. ([#55574](https://github.com/expo/expo/pull/55574) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.1
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+
 ## 59.0.0
 
 ### Major Changes

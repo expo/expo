@@ -2,12 +2,14 @@
 title: Introduction to agentic workflows
 sidebar_title: Introduction
 description: Learn how a coding agent can test your app on a cloud simulator and return evidence for you to review.
+hasVideoLink: true
 ---
 
 import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
 
 import { BoxLink } from '~/ui/components/BoxLink';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 import { AgenticWorkflowDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
 
@@ -50,6 +52,14 @@ For example, Agentic CI posts this evidence in a comment on the PR:
   alt="Agentic CI comment on a GitHub pull request with a PASS verdict and links to the session recording, the agent report, and a browser preview"
   src="/static/images/eas-workflows/agentic-ci-comment.webp"
   darkSrc="/static/images/eas-workflows/agentic-ci-comment-dark.webp"
+/>
+
+<VideoBoxLink
+  videoId="Hd5Cl1qTGbA"
+  time={47}
+  title="You don't need a laptop to ship anymore"
+  description="Review a pull request on your phone and check the agent's fix in a simulator recording."
+  className="mb-4"
 />
 
 [What the agent can do](/agentic-workflows/setup/#what-the-agent-can-do) explains the limits of the agent in these workflows.

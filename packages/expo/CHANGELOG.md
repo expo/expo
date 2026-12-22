@@ -1,5 +1,98 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [iOS] A module built from its checked-in Package.swift can depend on the `ExpoObserveInterfaceHeaders` package, which the SwiftPM plugin emits over the `ExpoObserveInterfaceHeaders.xcframework` of `expo-observe-interface`. ([#54109](https://github.com/expo/expo/pull/54109) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55880](https://github.com/expo/expo/pull/55880), [#53414](https://github.com/expo/expo/pull/53414), [#55814](https://github.com/expo/expo/pull/55814), [#54261](https://github.com/expo/expo/pull/54261), [#55758](https://github.com/expo/expo/pull/55758), [#55751](https://github.com/expo/expo/pull/55751), [#55672](https://github.com/expo/expo/pull/55672), [#55386](https://github.com/expo/expo/pull/55386))
+  - expo-modules-core@59.0.6
+  - @expo/config-plugins@59.0.4
+  - expo-modules-autolinking@59.0.6
+  - @expo/cli@59.0.6
+  - @expo/metro-config@59.0.6
+  - @expo/config@59.0.4
+  - babel-preset-expo@59.0.5
+  - @expo/local-build-cache-provider@59.0.4
+
+## 59.0.5
+
+### Patch Changes
+
+- Upgrade `react-native-webview` to 17.1.0 (New Architecture / Fabric only; upstream drops Legacy Architecture/Paper support and requires React Native 0.80+). ([#55687](https://github.com/expo/expo/pull/55687) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Dismiss the Fast Refresh error screen when undoing a syntax error restores the previous code. ([#55733](https://github.com/expo/expo/pull/55733) by [@behenate](https://github.com/behenate))
+- Updated dependencies. ([#55737](https://github.com/expo/expo/pull/55737), [#55733](https://github.com/expo/expo/pull/55733), [#55777](https://github.com/expo/expo/pull/55777), [#55552](https://github.com/expo/expo/pull/55552), [#55550](https://github.com/expo/expo/pull/55550), [#55806](https://github.com/expo/expo/pull/55806), [#55568](https://github.com/expo/expo/pull/55568), [#55788](https://github.com/expo/expo/pull/55788))
+  - expo-modules-autolinking@59.0.5
+  - @expo/cli@59.0.5
+  - expo-modules-core@59.0.5
+  - @expo/metro-config@59.0.5
+
+## 59.0.4
+
+### Patch Changes
+
+- Updated `@react-native-async-storage/async-storage` to 2.2.1 in bundled native modules. ([#55716](https://github.com/expo/expo/pull/55716) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Guard `window` access in `useDOMImperativeHandle` during server-side rendering. ([#55630](https://github.com/expo/expo/pull/55630) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] The Expo SwiftPM plugin now reports the `expo-image.enable-libdav1d` Podfile property and the `EXPO_IMAGE_ENABLE_LIBDAV1D` environment variable as CocoaPods-only settings. The plugin no longer reads the `expo-image.disable-libdav1d` Podfile property or the `EXPO_IMAGE_DISABLE_LIBDAV1D` environment variable, because `expo-image` no longer links `libdav1d` under Swift Package Manager. ([#54985](https://github.com/expo/expo/pull/54985) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53871](https://github.com/expo/expo/pull/53871), [#55558](https://github.com/expo/expo/pull/55558), [#55718](https://github.com/expo/expo/pull/55718), [#55689](https://github.com/expo/expo/pull/55689), [#55698](https://github.com/expo/expo/pull/55698), [#55686](https://github.com/expo/expo/pull/55686), [#55683](https://github.com/expo/expo/pull/55683), [#54281](https://github.com/expo/expo/pull/54281), [#55740](https://github.com/expo/expo/pull/55740), [#55739](https://github.com/expo/expo/pull/55739), [#55709](https://github.com/expo/expo/pull/55709), [#55441](https://github.com/expo/expo/pull/55441), [#55653](https://github.com/expo/expo/pull/55653), [#55656](https://github.com/expo/expo/pull/55656), [#55708](https://github.com/expo/expo/pull/55708), [#52466](https://github.com/expo/expo/pull/52466), [#55275](https://github.com/expo/expo/pull/55275), [#55714](https://github.com/expo/expo/pull/55714))
+  - expo-modules-core@59.0.4
+  - babel-preset-expo@59.0.4
+  - @expo/cli@59.0.4
+  - @expo/config-plugins@59.0.3
+  - expo-constants@59.0.1
+  - expo-modules-autolinking@59.0.4
+  - expo-file-system@59.0.3
+  - @expo/metro-config@59.0.4
+  - @expo/config@59.0.3
+  - expo-asset@59.0.2
+  - @expo/local-build-cache-provider@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- Upgrade `@react-native-community/netinfo` to 12.1.2. ([#55685](https://github.com/expo/expo/pull/55685) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Android] Report the redirects that `expo/fetch`, `expo-image` and `expo-asset` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. Add `OkHttpClient.Builder.addExpoNetworkReporter()`, which adds `ExpoNetworkReporter` to a client along with its redirect reporting. ([#54210](https://github.com/expo/expo/pull/54210) by [@huntie](https://github.com/huntie))
+- [iOS] Report the redirects that `expo/fetch` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. ([#54209](https://github.com/expo/expo/pull/54209) by [@huntie](https://github.com/huntie))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [iOS] The Swift Package Manager integration no longer warns that a module's CocoaPods dependency has no SwiftPM counterpart when the module's `Package.swift` declares a package with that name, such as `ReachabilitySwift` for `expo-updates`. ([#55647](https://github.com/expo/expo/pull/55647) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55459](https://github.com/expo/expo/pull/55459), [#54210](https://github.com/expo/expo/pull/54210), [#54209](https://github.com/expo/expo/pull/54209), [#54208](https://github.com/expo/expo/pull/54208), [#55520](https://github.com/expo/expo/pull/55520), [#55654](https://github.com/expo/expo/pull/55654), [#55388](https://github.com/expo/expo/pull/55388), [#55645](https://github.com/expo/expo/pull/55645), [#55651](https://github.com/expo/expo/pull/55651), [#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55690](https://github.com/expo/expo/pull/55690))
+  - expo-modules-autolinking@59.0.3
+  - expo-modules-core@59.0.3
+  - expo-asset@59.0.1
+  - expo-file-system@59.0.2
+  - @expo/cli@59.0.3
+  - expo-font@59.0.1
+  - @expo/log-box@59.0.3
+  - @expo/config-plugins@59.0.2
+  - @expo/config@59.0.2
+  - babel-preset-expo@59.0.3
+  - @expo/local-build-cache-provider@59.0.2
+  - @expo/metro-config@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- Upgrade `@react-native-community/datetimepicker` to 9.3.1. ([#55461](https://github.com/expo/expo/pull/55461) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Android] Fix a crash (`NoSuchMethodError: setCanPlayMoveAnimation`) on Android 13 when the dev loading banner shows. ([#55450](https://github.com/expo/expo/pull/55450) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- [Web] Fix `expo/AppEntry.js` loading the native `registerRootComponent()` on web. ([#54735](https://github.com/expo/expo/pull/54735) by [@hassankhan](https://github.com/hassankhan))
+- [iOS] A module built from its checked-in Package.swift can depend on the `ExpoMediaSessionHeaders` package, which the SwiftPM plugin emits over the new `ExpoMediaSessionHeaders.xcframework` of `expo-media-session`. `expo-media-session` publishes its precompiled XCFrameworks, including the headers XCFramework, in the npm package. ([#54849](https://github.com/expo/expo/pull/54849) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Cover the checked-in expo-router `Package.swift` in the Swift Package Manager manifest tests. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Updated `@stripe/stripe-react-native` to 0.87.0 in bundled native modules. ([#55467](https://github.com/expo/expo/pull/55467) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+- Updated dependencies. ([#55262](https://github.com/expo/expo/pull/55262), [#54389](https://github.com/expo/expo/pull/54389), [#55596](https://github.com/expo/expo/pull/55596), [#55540](https://github.com/expo/expo/pull/55540), [#55535](https://github.com/expo/expo/pull/55535), [#55551](https://github.com/expo/expo/pull/55551), [#55387](https://github.com/expo/expo/pull/55387), [#55308](https://github.com/expo/expo/pull/55308), [#55398](https://github.com/expo/expo/pull/55398), [#55383](https://github.com/expo/expo/pull/55383), [#55300](https://github.com/expo/expo/pull/55300), [#54991](https://github.com/expo/expo/pull/54991), [#55593](https://github.com/expo/expo/pull/55593), [#55490](https://github.com/expo/expo/pull/55490), [#55554](https://github.com/expo/expo/pull/55554), [#55436](https://github.com/expo/expo/pull/55436), [#55503](https://github.com/expo/expo/pull/55503), [#55517](https://github.com/expo/expo/pull/55517), [#55594](https://github.com/expo/expo/pull/55594), [#54973](https://github.com/expo/expo/pull/54973), [#54976](https://github.com/expo/expo/pull/54976), [#55367](https://github.com/expo/expo/pull/55367), [#54964](https://github.com/expo/expo/pull/54964), [#55598](https://github.com/expo/expo/pull/55598), [#54847](https://github.com/expo/expo/pull/54847), [#55567](https://github.com/expo/expo/pull/55567), [#55516](https://github.com/expo/expo/pull/55516), [#55411](https://github.com/expo/expo/pull/55411))
+  - expo-modules-core@59.0.2
+  - expo-modules-autolinking@59.0.2
+  - babel-preset-expo@59.0.2
+  - @expo/cli@59.0.2
+  - @expo/config-plugins@59.0.1
+  - expo-file-system@59.0.1
+  - @expo/metro-config@59.0.2
+  - @expo/log-box@59.0.2
+  - @expo/config@59.0.1
+  - @expo/local-build-cache-provider@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

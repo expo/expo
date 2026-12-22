@@ -26,7 +26,6 @@ import type {
   NativeStackHeaderItemMenuSubmenu,
   NativeStackNavigationOptions,
 } from '../types';
-import { processFonts } from './FontProcessor';
 import { getPlatformHeaderTransparent, isLegacyHeaderAppearanceEnabled } from './headerAppearance';
 
 type Props = NativeStackNavigationOptions & {
@@ -35,6 +34,11 @@ type Props = NativeStackNavigationOptions & {
   headerBack: { title?: string | undefined; href: undefined } | undefined;
   route: Route<string>;
 };
+
+const getLetterSpacing = (style: object): number | undefined =>
+  'letterSpacing' in style && typeof style.letterSpacing === 'number'
+    ? style.letterSpacing
+    : undefined;
 
 const processBarButtonItems = (
   items: NativeStackHeaderItem[] | undefined,
@@ -246,16 +250,12 @@ export function useHeaderConfigProps({
       ? 'transparent'
       : colors.card);
 
-  const [backTitleFontFamily, largeTitleFontFamily, titleFontFamily] = processFonts([
-    headerBackTitleStyleFlattened.fontFamily,
-    headerLargeTitleStyleFlattened.fontFamily,
-    headerTitleStyleFlattened.fontFamily,
-  ]);
-
+  const backTitleFontFamily = headerBackTitleStyleFlattened.fontFamily;
   const backTitleFontSize =
     'fontSize' in headerBackTitleStyleFlattened
       ? headerBackTitleStyleFlattened.fontSize
       : undefined;
+  const backTitleLetterSpacing = getLetterSpacing(headerBackTitleStyleFlattened);
 
   const titleText = getHeaderTitle({ title, headerTitle }, route.name);
   const titleColor =
@@ -273,6 +273,7 @@ export function useHeaderConfigProps({
       ? headerTitleStyleFlattened.fontSize
       : undefined;
   const titleFontWeight = headerTitleStyleFlattened.fontWeight;
+  const titleLetterSpacing = getLetterSpacing(headerTitleStyleFlattened);
 
   // Also used by react-native-screens for the scroll edge appearance of a regular title
   const largeTitleBackgroundColor =
@@ -285,6 +286,7 @@ export function useHeaderConfigProps({
       ? headerLargeTitleStyleFlattened.fontSize
       : undefined;
   const largeTitleFontWeight = headerLargeTitleStyleFlattened.fontWeight;
+  const largeTitleLetterSpacing = getLetterSpacing(headerLargeTitleStyleFlattened);
 
   const headerTitleStyleSupported: TextStyle = {
     color: titleColor,
@@ -293,6 +295,7 @@ export function useHeaderConfigProps({
       : null),
     ...(titleFontSize != null ? { fontSize: titleFontSize } : null),
     ...(titleFontWeight != null ? { fontWeight: titleFontWeight } : null),
+    ...(titleLetterSpacing != null ? { letterSpacing: titleLetterSpacing } : null),
   };
 
   const canGoBack = headerBack != null;
@@ -474,6 +477,7 @@ export function useHeaderConfigProps({
       : undefined,
     backTitleFontFamily,
     backTitleFontSize,
+    backTitleLetterSpacing,
     blurEffect: headerBlurEffect,
     color: tintColor,
     direction,
@@ -487,15 +491,17 @@ export function useHeaderConfigProps({
     largeTitle: headerLargeTitleEnabled,
     largeTitleBackgroundColor,
     largeTitleColor,
-    largeTitleFontFamily,
+    largeTitleFontFamily: headerLargeTitleStyleFlattened.fontFamily,
     largeTitleFontSize,
     largeTitleFontWeight: largeTitleFontWeight != null ? String(largeTitleFontWeight) : undefined,
     largeTitleHideShadow: headerLargeTitleShadowVisible === false,
+    largeTitleLetterSpacing,
     title: titleText,
     titleColor,
-    titleFontFamily,
+    titleFontFamily: headerTitleStyleFlattened.fontFamily,
     titleFontSize,
     titleFontWeight: titleFontWeight != null ? String(titleFontWeight) : undefined,
+    titleLetterSpacing,
     topInsetEnabled: headerTopInsetEnabled,
     translucent: translucent === true,
     children,

@@ -729,10 +729,11 @@ import { testID } from '@expo/ui/jetpack-compose/modifiers';
 
 Sets semantic properties that accessibility and autofill services read.
 
-| Parameter                   | Type     | Description                                                                                 |
-| --------------------------- | -------- | ------------------------------------------------------------------------------------------- |
-| `params.contentDescription` | `string` | What TalkBack announces for the element, in place of content that does not read well aloud. |
-| `params.contentType`        | `string` | An autofill hint, such as `'email'` or `'password'`.                                        |
+| Parameter                      | Type      | Description                                                                                 |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
+| `params.contentDescription`    | `string`  | What TalkBack announces for the element, in place of content that does not read well aloud. |
+| `params.contentType`           | `string`  | An autofill hint, such as `'email'` or `'password'`.                                        |
+| `params.hideFromAccessibility` | `boolean` | Hides the element from accessibility services. Defaults to `false`.                         |
 
 ```tsx
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
@@ -740,6 +741,11 @@ import { semantics } from '@expo/ui/jetpack-compose/modifiers';
 // The visible label is an abbreviation; TalkBack reads the full phrase.
 <Text modifiers={[semantics({ contentDescription: '1 week' })]}>
   1W
+</Text>;
+
+// Keep a decorative separator visible without having TalkBack announce it.
+<Text modifiers={[semantics({ hideFromAccessibility: true })]}>
+  ◆ ◆ ◆
 </Text>;
 ```
 

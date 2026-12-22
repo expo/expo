@@ -1,5 +1,47 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [Internal] Pass Babel's own source maps to the minifier, and drop the `@jridgewell/gen-mapping` dependency. ([#55672](https://github.com/expo/expo/pull/55672) by [@robhogan](https://github.com/robhogan))
+- Updated dependencies.
+  - @expo/config@59.0.4
+
+## 59.0.5
+
+### Patch Changes
+
+- Fix `inlineRequires` not deferring default and namespace imports when live bindings are enabled. ([#55806](https://github.com/expo/expo/pull/55806) by [@kitten](https://github.com/kitten))
+- Support `serializer.unstable_inlineDependencyMap` with `transformer.unstable_dependencyMapReservedName`. The serializer now writes dependency module IDs into each module, as Metro's serializer does. ([#55568](https://github.com/expo/expo/pull/55568) by [@vzaidman](https://github.com/vzaidman))
+- Resolve `useAppState` and `useVerticalBarEdgeIOS` imports directly to their React Native Web modules when using the experimental Noxcturnal transformer. ([#55788](https://github.com/expo/expo/pull/55788) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.4
+
+### Patch Changes
+
+- Recover when composing source maps whose later map has segments pointing at a source index outside its `sources`. ([#52466](https://github.com/expo/expo/pull/52466) by [@juliusmarminge](https://github.com/juliusmarminge))
+- Handle `export { loader }`, `export { getData as loader }`, and `export { loader } from './file'` in Expo Router routes. Keep the exported helpers that a loader uses in loader bundles. ([#55275](https://github.com/expo/expo/pull/55275) by [@hassankhan](https://github.com/hassankhan))
+- Updated dependencies.
+  - @expo/config@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config@59.0.2
+
+## 59.0.2
+
+### Patch Changes
+
+- Update Noxcturnal to 0.2.3 to fix a native abort on class static blocks that write to a read-only binding. ([#55598](https://github.com/expo/expo/pull/55598) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Internal] Parse widget functions with `flow-parser` in the experimental noxcturnal `expo-widgets` plugin and remove the `hermes-parser` dependency. ([#54847](https://github.com/expo/expo/pull/54847) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Fix `hermesc` rejecting bundles built with the `unstable_staticHermesOptimizedRequire` custom transform option. The serializer now writes each module's ID into its Static Hermes module factory. ([#55567](https://github.com/expo/expo/pull/55567) by [@vzaidman](https://github.com/vzaidman))
+- Updated dependencies.
+  - @expo/config@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

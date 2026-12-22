@@ -8,7 +8,9 @@ import { CommandError } from '../../utils/errors';
 import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
-export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>): string[] {
+export function getGradleArgs(
+  props: Pick<BuildProps, 'variant' | 'outputType' | 'buildCache' | 'port' | 'architecture'>
+): string[] {
   const task = props.variant.charAt(0).toUpperCase() + props.variant.slice(1);
   return [
     `app:${props.outputType === 'aab' ? 'bundle' : 'assemble'}${task}`,
@@ -17,16 +19,22 @@ export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>)
     '-x',
     'test',
     '--configure-on-demand',
-    '--build-cache',
+    props.buildCache ? '--build-cache' : '--no-build-cache',
+    ...(props.port ? [`-PreactNativeDevServerPort=${props.port}`] : []),
+    ...(props.architecture ? [`-PreactNativeArchitectures=${props.architecture}`] : []),
   ];
 }
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'variant' | 'outputType'>
+  props: Pick<
+    BuildProps,
+    'variant' | 'outputType' | 'buildCache' | 'mode' | 'port' | 'architecture'
+  >
 ): Promise<void> {
   const androidProjectRoot = path.join(projectRoot, 'android');
   const failurePath = createTempFilePath('build-failure.txt');
+  const modeCheckPath = path.join(path.dirname(failurePath), 'mode-check.txt');
   try {
     await spawnBuildAsync(
       path.join(androidProjectRoot, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'),
@@ -37,11 +45,22 @@ export async function buildAsync(
           require.resolve('@expo/cli/package.json'),
           '../static/compile/build-failure.init.gradle'
         ),
+        '-I',
+        path.join(
+          require.resolve('@expo/cli/package.json'),
+          '../static/compile/mode-check.init.gradle'
+        ),
       ],
       {
         cwd: androidProjectRoot,
         stdio: 'inherit',
-        env: { ...process.env, EXPO_COMPILE_BUILD_FAILURE_PATH: failurePath },
+        env: {
+          ...process.env,
+          EXPO_COMPILE_BUILD_FAILURE_PATH: failurePath,
+          EXPO_COMPILE_MODE: props.mode,
+          EXPO_COMPILE_VARIANT: props.variant,
+          EXPO_COMPILE_MODE_CHECK_PATH: modeCheckPath,
+        },
       }
     );
   } catch (error: any) {
@@ -60,6 +79,10 @@ export async function buildAsync(
       throw new CommandError(
         `Failed to build Android project. Could not run "gradlew" (${error.code}).`
       );
+    }
+    const refusal = await fs.promises.readFile(modeCheckPath, 'utf8').catch(() => undefined);
+    if (refusal) {
+      throw new CommandError('BAD_ARGS', refusal);
     }
     const setupError = process.env.JAVA_HOME
       ? null

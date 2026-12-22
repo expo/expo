@@ -59,7 +59,7 @@ struct AudioPlayerStatusTests {
   }
 
   private func makePlayer() -> (AudioPlayer, SpyPlayerItem) {
-    let item = SpyPlayerItem(url: URL(string: "https://example.invalid/track.mp3")!)
+    let item = SpyPlayerItem(asset: makeLoadingAsset())
     return (AudioPlayer(AVQueuePlayer(items: [item]), interval: 500), item)
   }
 }

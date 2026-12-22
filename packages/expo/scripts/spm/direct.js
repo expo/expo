@@ -88,6 +88,12 @@ const HEADERS_STAND_INS = {
     standIns: ['ExpoModulesCoreHeaders'],
     packages: [],
   },
+  ExpoObserveInterfaceHeaders: {
+    packageName: 'expo-observe-interface',
+    productName: 'ExpoObserveInterface',
+    standIns: [],
+    packages: [],
+  },
   EXManifestsHeaders: {
     packageName: 'expo-manifests',
     productName: 'EXManifests',
@@ -674,6 +680,11 @@ function emitDirectPackage({
           ...placeholders.map((name) => RN_LIBRARY_PLACEHOLDERS[name].productName),
         ]),
       ],
+      spmPackageNames: (manifest.dependencies ?? []).flatMap((dependency) =>
+        (dependency.sourceControl ?? [])
+          .filter((declared) => declared.location?.remote != null && declared.identity != null)
+          .map((declared) => declared.identity)
+      ),
       partlyProvidedPackages: [],
       localPackages: [...localPackages, ...declaredLocalPackages(manifest)],
       iosDeploymentTarget: dumpedIosFloor(manifest),

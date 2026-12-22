@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import {
   eas,
   errorEntries,
+  errorOccurrences,
   events,
   hasMessage,
   marker,
@@ -18,6 +19,10 @@ import { test } from './fixtures';
 // Hermes writes the messages of the errors that the "TypeError" and "RangeError" buttons cause.
 const typeErrorMessage = "Cannot read property 'metrics' of undefined";
 const rangeErrorMessage = 'invalid array length';
+// The EAS CLI flag error, or the GraphQL error of an API without the field. The CLI can escape the
+// quotes.
+const attributeFiltersUnsupported =
+  /nonexistent flag: --attribute\b|Field \W*attributeFilters\W* is not defined by type \W*AppObserveErrorOccurrencesFilter\b/i;
 
 test(
   'Sends reported errors, global handler errors and render boundary errors',
@@ -44,6 +49,41 @@ test(
     expect(details.every(({ type, event }) => type === 'error' && event.isFatal === false)).toBe(
       true
     );
+  }
+);
+
+test(
+  'Filters reported errors by their attributes',
+  { timeout: 270_000 },
+  async ({ device, run, tap }) => {
+    await run.open('debug');
+    await tap('report-error-attributes');
+    await device.home();
+    const { sessionId } = await marker(run.id);
+    const [entry] = await errorEntries(sessionId, ['Failed to load order: request was rejected']);
+    const {
+      event: { fingerprint },
+    } = await eas<{ event: { fingerprint: string | null } }>('event', entry.id);
+    if (!fingerprint) throw new Error(`Error ${entry.id} has no fingerprint`);
+    let matching;
+    try {
+      matching = await poll(
+        `error with e2e.run_id ${run.id}`,
+        () => errorOccurrences(fingerprint, `e2e.run_id=${run.id}`),
+        (result) => result.length > 0
+      );
+    } catch (error) {
+      test.skip(
+        error instanceof Error && attributeFiltersUnsupported.test(error.message),
+        'The EAS CLI or API does not support error attribute filters yet'
+      );
+      throw error;
+    }
+    expect(matching.map(({ id }) => id)).toEqual([entry.id]);
+    expect(
+      ['e2e.run_id', 'api.operation'].map((key) => property(matching[0].properties, key)?.value)
+    ).toEqual([run.id, 'loadOrder']);
+    expect(await errorOccurrences(fingerprint, `e2e.run_id=${run.id}-other`)).toEqual([]);
   }
 );
 

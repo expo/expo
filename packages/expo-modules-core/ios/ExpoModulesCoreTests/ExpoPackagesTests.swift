@@ -26,7 +26,7 @@ private final class PackagePlayer: SharedObject {
 @SharedObject("Audio")
 private final class PackageNamedAudio: SharedObject {}
 
-@ExpoModule(classes: [PackageCounter.self])
+@ExpoModule(.availableInWorklets, classes: [PackageCounter.self])
 private final class PackageCounterModule: Module {
   @JS
   func greet() -> String {
@@ -34,7 +34,7 @@ private final class PackageCounterModule: Module {
   }
 }
 
-@ExpoModule
+@ExpoModule(.availableInWorklets)
 private final class PackageOnlyModule: Module {}
 
 private final class PackagesProviderMock: ModulesProvider {
@@ -85,11 +85,11 @@ struct ExpoPackagesTests {
       Name("ModuleWithoutPackage")
     })
     // A module with the same name in another package and in `expo.modules`.
-    packageRegistry.register(holder: mockModuleHolder(appContext) {
+    packageRegistry.register(holder: mockWorkletModuleHolder(appContext) {
       Name("Audio")
       Constants(["isOtherAudio": true])
     }, inPackage: "other-audio")
-    moduleRegistry.register(holder: mockModuleHolder(appContext) {
+    moduleRegistry.register(holder: mockWorkletModuleHolder(appContext) {
       Name("Audio")
       Constants(["isModulesAudio": true])
     })
@@ -168,6 +168,14 @@ struct ExpoPackagesTests {
     try attachedRuntime.eval("modulesAudio = expo.modules.Audio")
     #expect(try attachedRuntime.eval("expo.packages['other-audio'].Audio !== modulesAudio").asBool())
     #expect(try attachedRuntime.eval("expo.modules.Audio === modulesAudio").asBool())
+  }
+
+  @Test
+  func `package module without the availableInWorklets option is undefined in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(try attachedRuntime.eval("expo.packages['expo-audio'].AudioModule === undefined").asBool())
+    #expect(try runtime.eval("expo.packages['expo-audio'].AudioModule !== undefined").asBool())
   }
 
   @Test

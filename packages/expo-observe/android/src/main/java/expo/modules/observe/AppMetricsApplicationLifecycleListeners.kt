@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReactMarker
 import com.facebook.react.bridge.ReactMarkerConstants
 import expo.modules.core.interfaces.ApplicationLifecycleListener
 import expo.modules.easclient.EASClientID
+import expo.modules.observe.integrations.IntegrationHost
 import expo.modules.observe.networkrequests.OkHttpClientProviderHook
 import expo.modules.observe.shared.AppMetrics
 import expo.modules.observe.shared.AppMetricsHost
@@ -14,6 +15,8 @@ import expo.modules.observe.shared.appstartup.AppStartupManager
 import expo.modules.observe.shared.crashreporting.CrashFileWriter
 import expo.modules.observe.shared.crashreporting.JvmCrashHandler
 import expo.modules.observe.shared.deleteStoredDataIfNotGranted
+import expo.modules.observe.shared.dispatch.ObservePreferences
+import expo.modules.observe.shared.jserrors.IntegrationReports
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleListener {
@@ -22,6 +25,10 @@ internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleLis
     // Set before the main session starts: the session reads these values when it builds its row.
     configureAppMetricsHost(application)
     ObserveConsent.load(application)
+    IntegrationReports.initialize(application)
+    // Before the app code, so the integrations that the stored config enables see what the
+    // libraries log from the start of the launch.
+    IntegrationHost.shared.apply(ObservePreferences.getIntegrations(application) ?: emptyMap())
     deleteStoredDataIfNotGranted(application)
     ReactMarker.addListener { name, _, _ ->
       when (name) {

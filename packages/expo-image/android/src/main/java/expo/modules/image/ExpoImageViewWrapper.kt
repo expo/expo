@@ -669,7 +669,7 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
           // at its own size for any view, so every view of the same source can use one cache entry.
           override(Target.SIZE_ORIGINAL)
         }
-        .addListener(GlideRequestListener(WeakReference(this)))
+        .addListener(GlideRequestListener(WeakReference(this), downsampleStrategy))
         .encodeQuality(100)
         .format(decodeFormat.toGlideFormat())
         .apply(propOptions)

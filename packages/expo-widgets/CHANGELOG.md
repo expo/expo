@@ -1,5 +1,36 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#55837](https://github.com/expo/expo/pull/55837))
+  - @expo/ui@59.0.5
+
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Stop the `ExpoWidgets` checksum in `Podfile.lock` from changing with the project path. The resource copy phase now uses `${PODS_TARGET_SRCROOT}` instead of an absolute path. ([#52143](https://github.com/expo/expo/pull/52143) by [@martintreurnicht](https://github.com/martintreurnicht))
+- Updated dependencies. ([#55753](https://github.com/expo/expo/pull/55753), [#55719](https://github.com/expo/expo/pull/55719), [#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/ui@59.0.4
+  - @expo/plist@0.11.1
+
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55622](https://github.com/expo/expo/pull/55622), [#54488](https://github.com/expo/expo/pull/54488), [#55388](https://github.com/expo/expo/pull/55388), [#55620](https://github.com/expo/expo/pull/55620))
+  - @expo/ui@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- Set up Swift Package Manager linking for the widget target by default. Set `"ios": { "useCocoaPods": true }` in the app config to keep CocoaPods. `experiments.swiftPackageManager` has no effect. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55410](https://github.com/expo/expo/pull/55410), [#55515](https://github.com/expo/expo/pull/55515), [#55589](https://github.com/expo/expo/pull/55589), [#55492](https://github.com/expo/expo/pull/55492), [#55499](https://github.com/expo/expo/pull/55499), [#55439](https://github.com/expo/expo/pull/55439), [#55614](https://github.com/expo/expo/pull/55614), [#55536](https://github.com/expo/expo/pull/55536), [#55538](https://github.com/expo/expo/pull/55538), [#55514](https://github.com/expo/expo/pull/55514))
+  - @expo/ui@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

@@ -7,14 +7,21 @@ import path from 'node:path';
 
 import { usesCompose, usesExpoUI, usesSwiftUI } from './features';
 import { MIN_SUPPORTED_LOCAL_SDK } from './localSdk';
-import type { Platform } from './prompts';
+import { getModulesApiV2Dir, type ModulesApiByPlatform } from './modulesApi';
+import type { NativePlatform, Platform } from './prompts';
 import {
   buildAppSnippets,
   buildModuleSnippets,
   buildViewSnippets,
   buildWebModuleSnippets,
 } from './snippets';
-import type { LocalSubstitutionData, SubstitutionData } from './types';
+import type {
+  GeneratedNames,
+  LocalSubstitutionData,
+  ProjectData,
+  SubstitutionData,
+  TemplateProjectData,
+} from './types';
 import { env } from './utils/env';
 import { UserError } from './utils/errors';
 import { writeFileAsync, type WriteFile } from './utils/files';
@@ -66,13 +73,13 @@ const PNPM_WORKSPACE_FILES: Record<string, string> = {
  * Maps template top-level directory names to the platform name in `expo-module.config.json`.
  * Files under these directories are only copied when the corresponding platform is selected.
  */
-export const TEMPLATE_DIR_TO_PLATFORM: Record<string, Platform> = {
+export const TEMPLATE_DIR_TO_PLATFORM: Record<string, NativePlatform> = {
   ios: 'apple',
   android: 'android',
 };
 
 /** Template files outside those directories that are copied only with their platform too. */
-const TEMPLATE_FILE_TO_PLATFORM: Record<string, Platform> = {
+const TEMPLATE_FILE_TO_PLATFORM: Record<string, NativePlatform> = {
   '$spm.config.json': 'apple',
 };
 
@@ -84,11 +91,50 @@ export function getGeneratedWebStubSentinel(moduleName: string): string {
   return `${moduleName} is not available on the web platform`;
 }
 
-export function handleSuffix(name: string, suffix: string): string {
+function handleSuffix(name: string, suffix: string): string {
   if (name.endsWith(suffix)) {
     return name;
   }
   return `${name}${suffix}`;
+}
+
+/**
+ * Derives the generated class names from the native module name.
+ */
+function getGeneratedNames(name: string): GeneratedNames {
+  const moduleName = handleSuffix(name, 'Module');
+  return {
+    moduleName,
+    viewName: handleSuffix(name, 'View'),
+    swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
+    swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
+    composeViewName: handleSuffix(name, 'ComposeView'),
+    composeModifierName: handleSuffix(name, 'ComposeModifier'),
+    sharedObjectName: `${moduleName}SharedObject`,
+  };
+}
+
+type StandaloneMetadata = Pick<SubstitutionData, 'author' | 'license' | 'repo'> &
+  Pick<SubstitutionData['project'], 'version' | 'description'>;
+
+/**
+ * Builds the template data of a local module, or of a standalone module when `metadata` is set.
+ * Generated names that `project` doesn't set are derived from the native module name.
+ */
+export function createSubstitutionData(
+  project: Omit<ProjectData, keyof GeneratedNames> & Partial<GeneratedNames>,
+  metadata: StandaloneMetadata | null
+): SubstitutionData | LocalSubstitutionData {
+  const projectData = { ...getGeneratedNames(project.name), ...project };
+  if (!metadata) {
+    return { project: projectData, type: 'local' };
+  }
+  const { version, description, ...packageMetadata } = metadata;
+  return {
+    project: { ...projectData, version, description },
+    ...packageMetadata,
+    type: 'standalone',
+  };
 }
 
 function lowerFirst(value: string): string {
@@ -309,13 +355,15 @@ export async function withTemplateAsync<T>(
 
 /**
  * Builds the augmented substitution data object by rendering all snippet slots.
- * Extracted from `createModuleFromTemplate` for reuse.
  */
 export async function buildAugmentedData(
   snippetsDir: string,
-  data: SubstitutionData | LocalSubstitutionData
+  substitutionData: SubstitutionData | LocalSubstitutionData,
+  modulesApi: ModulesApiByPlatform
 ) {
-  const features = data.project.features;
+  const { features } = substitutionData.project;
+  const project: TemplateProjectData = { ...substitutionData.project, modulesApi };
+  const data = { ...substitutionData, project };
 
   // Build view-level snippets first (used inside the View() block)
   const [viewSnippetsSwift, viewSnippetsKt] = await Promise.all([
@@ -325,8 +373,8 @@ export async function buildAugmentedData(
 
   // Build module-level snippets, passing the view snippets for injection
   const [moduleSnippetsSwift, moduleSnippetsKt] = await Promise.all([
-    buildModuleSnippets(snippetsDir, features, data, 'swift', viewSnippetsSwift),
-    buildModuleSnippets(snippetsDir, features, data, 'kt', viewSnippetsKt),
+    buildModuleSnippets(snippetsDir, features, data, 'swift', viewSnippetsSwift, modulesApi.apple),
+    buildModuleSnippets(snippetsDir, features, data, 'kt', viewSnippetsKt, modulesApi.android),
   ]);
 
   // Build web module snippets and helpers
@@ -391,13 +439,15 @@ export async function buildAugmentedData(
   };
 }
 
+export type AugmentedData = Awaited<ReturnType<typeof buildAugmentedData>>;
+
 /**
  * Copies template files to the target directory.
  */
 export async function copyTemplateFiles(
   templatePath: string,
   targetPath: string,
-  augmentedData: Awaited<ReturnType<typeof buildAugmentedData>>,
+  augmentedData: AugmentedData,
   options: {
     platforms: Platform[];
     platformsOnly?: boolean;
@@ -422,19 +472,37 @@ export async function copyTemplateFiles(
       }
     }
 
-    const renderedRelativePath = ejs.render(file.replace(/^\$/, ''), augmentedData, {
-      openDelimiter: '{',
-      closeDelimiter: '}',
-      escape: (value: string) => value.replace(/\./g, path.sep),
-    });
-    const fromPath = path.join(templatePath, file);
-    const toPath = path.join(targetPath, renderedRelativePath);
+    const fromPath = getTemplateFileSource(templatePath, file, requiredPlatform, augmentedData);
+    const toPath = path.join(targetPath, renderTemplatePath(file, augmentedData));
     if (KEPT_TEMPLATE_FILES.has(file) && fs.existsSync(toPath)) continue;
     const template = await fs.promises.readFile(fromPath, 'utf8');
-    const renderedContent = ejs.render(template, augmentedData);
-
-    await writeFile(toPath, renderedContent);
+    await writeFile(toPath, ejs.render(template, augmentedData));
   }
+}
+
+/**
+ * Gets the source to render a template file from. The Expo Modules API 2.0 code of a platform uses
+ * the file's version in `snippets/v2` when there is one, which replaces the Module DSL module file.
+ */
+function getTemplateFileSource(
+  templatePath: string,
+  file: string,
+  platform: NativePlatform | undefined,
+  data: AugmentedData
+): string {
+  const v2File = path.join(getModulesApiV2Dir(templatePath), file);
+  if (platform && data.project.modulesApi[platform] === 'v2' && fs.existsSync(v2File)) {
+    return v2File;
+  }
+  return path.join(templatePath, file);
+}
+
+function renderTemplatePath(file: string, data: object): string {
+  return ejs.render(file.replace(/^\$/, ''), data, {
+    openDelimiter: '{',
+    closeDelimiter: '}',
+    escape: (value: string) => value.replace(/\./g, path.sep),
+  });
 }
 
 /**
@@ -463,25 +531,15 @@ export async function copyPnpmWorkspaceFiles(
 export async function updateWebStub(
   templatePath: string,
   targetDir: string,
-  data: SubstitutionData | LocalSubstitutionData,
+  augmentedData: AugmentedData,
   writeFile: WriteFile = writeFileAsync
 ): Promise<void> {
-  const snippetsDir = path.join(templatePath, 'snippets');
-  const augmentedData = await buildAugmentedData(snippetsDir, data);
-
-  // Template filename uses EJS: src/{%- project.moduleName %}.web.ts
   const templateRelFile = path.join('src', `{%- project.moduleName %}.web.ts`);
-  const renderedFileName = ejs.render(templateRelFile.replace(/^\$/, ''), augmentedData, {
-    openDelimiter: '{',
-    closeDelimiter: '}',
-    escape: (value: string) => value.replace(/\./g, path.sep),
-  });
-
   const fromPath = path.join(templatePath, templateRelFile);
-  const toPath = path.join(targetDir, renderedFileName);
+  const toPath = path.join(targetDir, renderTemplatePath(templateRelFile, augmentedData));
   if (fs.existsSync(toPath)) {
     const currentContent = await fs.promises.readFile(toPath, 'utf8');
-    const sentinel = getGeneratedWebStubSentinel(data.project.moduleName);
+    const sentinel = getGeneratedWebStubSentinel(augmentedData.project.moduleName);
     if (!currentContent.includes(sentinel)) {
       throw new Error(
         `Refusing to overwrite ${toPath} because it does not look like the generated web stub.\n` +

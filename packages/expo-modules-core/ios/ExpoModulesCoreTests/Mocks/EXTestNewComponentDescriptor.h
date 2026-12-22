@@ -1,5 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
 #import <ExpoModulesCore/EXViewPropsDecoding.h>
@@ -46,6 +47,29 @@ NS_ASSUME_NONNULL_BEGIN
  props of the result.
  */
 - (nullable id)updateWithPreparedDynamicProps NS_SWIFT_NAME(updateWithPreparedDynamicProps());
+
+/**
+ Creates a shadow node with the current props, lays it out with Yoga as the root of a tree no larger than
+ `maximumSize`, and returns the size of its frame.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize NS_SWIFT_NAME(layoutSize(maximumSize:));
+
+/**
+ Like `layoutSizeWithMaximumSize:`, with the given font size multiplier and number of pixels in a point in the layout
+ context.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
+                 fontSizeMultiplier:(CGFloat)fontSizeMultiplier
+                   pointScaleFactor:(CGFloat)pointScaleFactor
+    NS_SWIFT_NAME(layoutSize(maximumSize:fontSizeMultiplier:pointScaleFactor:));
+
+/**
+ Like `layoutSizeWithMaximumSize:`, after the view reported the given intrinsic content size to the state of the shadow
+ node, as a mounted view does. A node without a state, of a view that doesn't report its size, keeps no size.
+ */
+- (CGSize)layoutSizeWithMaximumSize:(CGSize)maximumSize
+               intrinsicContentSize:(CGSize)intrinsicContentSize
+    NS_SWIFT_NAME(layoutSize(maximumSize:intrinsicContentSize:));
 
 /**
  Drops the current props, as Fabric does when the view's shadow node goes away.

@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Make `createClass` about 29 times faster by checking the class name without a regular expression. Modules create their classes when JavaScript first uses them, often at app launch. ([#55762](https://github.com/expo/expo/pull/55762) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Convert `UUID` to and from a string, and `Duration` to and from a number of seconds, in Expo Modules API 2.0. ([#55522](https://github.com/expo/expo/pull/55522) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix iOS archives failing on Xcode 27 in the `Build ExpoModulesJSI xcframework` build phase with `the following command failed with exit code 0 but produced no further output`. ([#55584](https://github.com/expo/expo/pull/55584) by [@madebyjulz](https://github.com/madebyjulz))
+- [iOS] Reduce the overhead of converting JavaScript strings to Swift strings when the engine stores ASCII-only text as UTF-16, such as the results of `repeat`, `padEnd` and `join` in Hermes. A 4 KB string argument of a `@JS` function is about 15 times faster. ([#55669](https://github.com/expo/expo/pull/55669) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Reduce the overhead of converting JavaScript strings with non-ASCII characters to Swift strings. On iOS 26 and later, a 4 KB string argument of a `@JS` function with Polish or CJK text is about 6 times faster, and with emoji about 3.5 times faster. On earlier iOS versions, these strings are about 1.5 times faster. ([#55676](https://github.com/expo/expo/pull/55676) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Fix the Swift Package Manager `Build ExpoModulesJSI` build phase embedding `ExpoModulesJSI.framework` inside a framework target, which the App Store rejects. The phase now embeds the framework only in app targets. ([#54997](https://github.com/expo/expo/pull/54997) by [@chrfalch](https://github.com/chrfalch))
+- The Swift Package Manager build phase that builds ExpoModulesJSI now takes a lock, so two targets that build in the same build folder at the same time do not overwrite each other's output. The system releases the lock when a build stops, so a build that was killed does not block the next build. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+
 ## 59.0.1
 
 ### Patch Changes

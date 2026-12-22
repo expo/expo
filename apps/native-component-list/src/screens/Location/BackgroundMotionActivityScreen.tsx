@@ -4,8 +4,9 @@ import { useFocusEffect } from 'expo-router';
 import * as TaskManager from 'expo-task-manager';
 import { EventEmitter, EventSubscription } from 'fbemitter';
 import * as React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
 import Colors from '../../constants/Colors';
 import usePermissions from '../../utilities/usePermissions';
@@ -27,10 +28,11 @@ export default function BackgroundMotionActivityScreen() {
 
   if (!permission) {
     return (
-      <Text style={styles.errorText}>
-        Motion & Fitness permission is required in order to use this feature. You can manually
-        enable it at any time in the Settings app.
-      </Text>
+      <BodyText style={styles.errorText}>
+        {Platform.OS === 'android' ? 'Physical activity' : 'Motion & Fitness'} permission is
+        required in order to use this feature. You can manually enable it at any time in the
+        Settings app.
+      </BodyText>
     );
   }
 
@@ -127,11 +129,13 @@ function BackgroundMotionActivityView() {
         onPress={toggleKeepAlive}
       />
       <ScrollView style={styles.log}>
-        {log.length === 0 && <Text style={styles.text}>No motion activity received yet.</Text>}
+        {log.length === 0 && (
+          <BodyText style={styles.text}>No motion activity received yet.</BodyText>
+        )}
         {log.map((entry, index) => (
-          <Text key={index} style={styles.text}>
+          <BodyText key={index} style={styles.text}>
             {entry.receivedAt} — {describeActivities(entry.activities)}
-          </Text>
+          </BodyText>
         ))}
       </ScrollView>
     </View>
@@ -208,7 +212,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 15,
-    color: 'rgba(0,0,0,0.7)',
     margin: 20,
   },
 });

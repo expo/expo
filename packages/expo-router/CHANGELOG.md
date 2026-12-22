@@ -1,5 +1,44 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- Fix a sitemap crash in native release builds without a configured origin. ([#52665](https://github.com/expo/expo/pull/52665) by [@developerdanx](https://github.com/developerdanx))
+- Fix `renderRouter({ appDir, overrides })` rejecting a `+native-intent` override or a `+native-intent.tsx` file in `appDir`. ([#55864](https://github.com/expo/expo/pull/55864) by [@jakub-agent](https://github.com/jakub-agent))
+
+## 59.0.5
+
+### Patch Changes
+
+- Fix navigation in production builds to a route whose name starts with the `baseUrl` text. ([#55747](https://github.com/expo/expo/pull/55747) by [@hassankhan](https://github.com/hassankhan))
+- Support `letterSpacing` in native stack header styles. `headerTitleStyle` (iOS and Android), `headerLargeTitleStyle` (iOS), `headerBackTitleStyle` (iOS), and the `labelStyle` of header items (iOS) pass it to `react-native-screens`. `Stack.Title` accepts it in `style` and `largeStyle`, and `Stack.Screen.BackButton` accepts it in `style`. Requires `react-native-screens` 4.31.0 or later. Earlier versions ignore it. ([#55754](https://github.com/expo/expo/pull/55754) by [@maxlapides](https://github.com/maxlapides))
+
+## 59.0.4
+
+No changes in this release.
+
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Internal] Remove the no-op `FontProcessor` private `ReactNativeStyleAttributes` import in native-stack headers. ([#55601](https://github.com/expo/expo/pull/55601) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602), [#55600](https://github.com/expo/expo/pull/55600))
+  - @expo/log-box@59.0.3
+  - @expo/metro-runtime@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Declare the react-native-screens dependency for Swift Package Manager, so ExpoRouter can import RNScreens. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Export the `ToolbarAxisBehavior` type from `expo-router/stack`. The `axisBehavior` prop of `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` uses it. ([#55530](https://github.com/expo/expo/pull/55530) by [@amandeepmittal](https://github.com/amandeepmittal))
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371), [#55516](https://github.com/expo/expo/pull/55516))
+  - expo-server@59.0.1
+  - @expo/log-box@59.0.2
+  - @expo/metro-runtime@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "expo-modules-core",
-  "version": "59.0.1",
+  "version": "59.0.6",
   "description": "The core of Expo Modules architecture",
   "keywords": [
     "expo",
@@ -81,7 +81,7 @@
   },
   "dependencies": {
     "expo-modules-jsi": "workspace:~",
-    "expo-modules-macros": "0.48.0",
+    "expo-modules-macros": "0.50.0",
     "invariant": "^2.2.4"
   },
   "devDependencies": {

@@ -227,7 +227,7 @@ function restoreModuleMocks() {
 
 // The plugin reads these variables, so a value exported in the shell must not decide what a test
 // sees.
-const pluginEnvNames = ['EXPO_USE_PRECOMPILED_MODULES', 'EXPO_IMAGE_DISABLE_LIBDAV1D'];
+const pluginEnvNames = ['EXPO_USE_PRECOMPILED_MODULES', 'EXPO_IMAGE_ENABLE_LIBDAV1D'];
 const shellPluginEnv = Object.fromEntries(pluginEnvNames.map((name) => [name, process.env[name]]));
 beforeEach(() => {
   for (const name of pluginEnvNames) delete process.env[name];
@@ -1142,7 +1142,7 @@ describe('the SwiftPM packages a precompiled module links', () => {
   });
 });
 
-// expo-image's podspec drops libdav1d, and with it libavif's dav1d codec, under this property.
+// Synthetic property used to test autolinkWhen and variant selection.
 const DISABLE_LIBDAV1D = 'expo-image.disable-libdav1d';
 const libdav1dDisabled = { [DISABLE_LIBDAV1D]: 'true' };
 
@@ -1234,19 +1234,6 @@ describe('the SwiftPM packages a precompiled module links under Podfile properti
       expect(consumer.spmDependencyVariants ?? {}).toEqual({});
     }
   });
-
-  it.each(['1', 'true'])(
-    'leaves out libdav1d when EXPO_IMAGE_DISABLE_LIBDAV1D is "%s" and there is no key',
-    (value) => {
-      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = value;
-      expect(imageConsumer(null)).toEqual(
-        expect.objectContaining({
-          spmDependencies: ['SDWebImage', 'libavif'],
-          spmDependencyVariants: { libavif: { name: 'core', podfileProperty: DISABLE_LIBDAV1D } },
-        })
-      );
-    }
-  );
 
   it('names the linked packages that declare variants, whichever variant is selected', () => {
     for (const properties of [null, libdav1dDisabled]) {
@@ -1935,10 +1922,14 @@ describe('a module with a checked-in manifest', () => {
       ]);
     });
 
-    it('does not warn about EXPO_IMAGE_DISABLE_LIBDAV1D, which the plugin reads', () => {
-      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = '1';
+    it('warns about EXPO_IMAGE_ENABLE_LIBDAV1D', () => {
+      process.env.EXPO_IMAGE_ENABLE_LIBDAV1D = '1';
       sync({ onCoreHeaders: true, precompiled: true });
-      expect(podfileOnlyWarnings()).toEqual([]);
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'EXPO_IMAGE_ENABLE_LIBDAV1D = "1" (environment variable)',
+        ]),
+      ]);
     });
 
     it('warns about the autolinking flags the resolved modules carry', () => {
@@ -6662,6 +6653,105 @@ describe('a source-emitted module keeping a package whose other product is preco
     );
   });
 });
+
+// A manifest that depends on a headers stand-in is built as it stands (`direct.js`), as
+// expo-updates is; one without is mirrored into a generated package (`manifests.js`).
+describe.each([['mirrored'], ['direct']])(
+  'a %s checked-in manifest declaring the package a pod dependency names',
+  (route) => {
+    const logs = captureConsole();
+    const direct = route === 'direct';
+
+    beforeAll(() => {
+      const tmp = makeTempDir(`expo-spm-declared-package-${route}-`);
+      const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+      const updatesRoot = path.join(tmp, 'expo-updates');
+      const updates = pureSwiftModule(
+        updatesRoot,
+        'EXUpdates',
+        spec(
+          "  s.dependency 'ExpoModulesCore'",
+          "  s.dependency 'ReachabilitySwift'",
+          "  s.dependency 'UndeclaredKit'"
+        )
+      );
+      fs.writeFileSync(path.join(updatesRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      const reachability = {
+        sourceControl: [
+          {
+            identity: 'reachability.swift',
+            location: {
+              remote: [{ urlString: 'https://github.com/ashleymills/Reachability.swift' }],
+            },
+            productFilter: null,
+            requirement: { range: [{ lowerBound: '5.2.4', upperBound: '6.0.0' }] },
+          },
+        ],
+      };
+      const coreHeaders = {
+        product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null],
+      };
+      runDumpPackage.mockReturnValue(
+        JSON.stringify({
+          name: 'EXUpdates',
+          dependencies: [
+            ...(direct ? [{ fileSystem: [{ identity: 'expomodulescoreheaders' }] }] : []),
+            reachability,
+          ],
+          products: [
+            { name: 'EXUpdates', type: { library: ['automatic'] }, targets: ['EXUpdates'] },
+          ],
+          targets: [
+            {
+              name: 'EXUpdates',
+              type: 'regular',
+              path: 'ios',
+              dependencies: [
+                ...(direct ? [coreHeaders] : []),
+                { product: ['Reachability', 'Reachability.swift', null, null] },
+              ],
+            },
+          ],
+        })
+      );
+      const modules = [coreAt(core), ['expo-updates', [['EXUpdates', updates]]]];
+      if (direct) {
+        // The direct route needs the ExpoModulesJSI headers the core headers re-export.
+        const jsi = pureSwiftModule(path.join(tmp, 'expo-modules-jsi'), 'ExpoModulesJSI', spec());
+        const jsiHeaders = path.join(tmp, 'npm', 'ExpoModulesJSIHeaders.xcframework');
+        fs.mkdirSync(jsiHeaders, { recursive: true });
+        fs.writeFileSync(path.join(jsiHeaders, 'Info.plist'), '<plist/>');
+        resolveHeadersXCFramework.mockReturnValue(jsiHeaders);
+        modules.push(['expo-modules-jsi', [['ExpoModulesJSI', jsi]]]);
+        emitDirectPackage.mockImplementation(jest.requireActual('../direct').emitDirectPackage);
+      }
+      resolveExpoModules.mockReturnValue(modulesOf(modules));
+      providerWrittenTo(path.join(tmp, 'out'));
+      runPlugin(tmp);
+    });
+
+    afterAll(() => {
+      emitDirectPackage.mockReset();
+      restoreModuleMocks();
+    });
+
+    it(`builds the module on the ${route} route`, () => {
+      expect(emitDirectPackage).toHaveBeenCalledTimes(direct ? 1 : 0);
+      const directLog = 'source via direct checked-in manifest (1): expo-updates';
+      if (direct) expect(printed(logs.log)).toContain(directLog);
+      else expect(printed(logs.log)).not.toContain(directLog);
+    });
+
+    it('does not report the pod as having no SwiftPM counterpart', () => {
+      const warning = printedWarnings(logs.warn).find((text) =>
+        text.includes('with no Swift Package Manager counterpart')
+      );
+      expect(warning).toContain('Expo module "expo-updates" (pod EXUpdates)');
+      expect(warning).toContain(': UndeclaredKit.');
+      expect(warning).not.toContain('ReachabilitySwift');
+    });
+  }
+);
 
 describe('a pod name two packages both list', () => {
   captureConsole();

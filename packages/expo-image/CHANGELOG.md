@@ -1,5 +1,39 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Register the Expo Observe integration with `expo-observe-interface`. `expo-observe` starts it when `Observe.configure` enables `integrations['expo-image']`. The config keys and the `expo-image.oversized` event do not change. The integration needs an `expo-observe` version that supports integrations from other packages; with an earlier version, a development build prints a warning when `Observe.configure` enables it. ([#55307](https://github.com/expo/expo/pull/55307) by [@douglowder](https://github.com/douglowder))
+- With the new `reportErrors` option, the Expo Observe integration reports image load failures as `image.error` errors with a code in `expo.error.code` and a sanitized URL. Cancelled loads are not reported. Add codes to `ignoredCodes` in the `expo-image` integration config to skip them. On Android, the oversized-image check uses the size of the source image instead of the downscaled size. ([#55346](https://github.com/expo/expo/pull/55346) by [@douglowder](https://github.com/douglowder))
+- Updated dependencies. ([#54108](https://github.com/expo/expo/pull/54108))
+  - expo-observe-interface@59.0.1
+
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Create the image prefetcher on first use instead of at app launch. ([#55768](https://github.com/expo/expo/pull/55768) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] `expo-image` no longer links `libdav1d`, `libavif`, and `SDWebImageAVIFCoder`, and decodes AVIF images with the system decoder. This makes an app about 0.6 MB smaller, and HDR AVIF images now render in HDR when `preferHighDynamicRange` is enabled. ImageIO also applies AVIF clean-aperture (`clap`) crops that `libdav1d` ignored, so cropped AVIF images render the cropped area and report the cropped dimensions. Before iOS 26.5, the system decoder does not keep the transparency of an animated AVIF image, and on iOS 16 and iOS 17 it does not render some cropped AVIF images. To decode AVIF images with `libdav1d` again, set `enableLibdav1d` to `true` in the `expo-image` config plugin, or set the `expo-image.enable-libdav1d` Podfile property to `"true"`, and build `expo-image` from source with CocoaPods. Prebuilt and SwiftPM builds of `expo-image` no longer include `libdav1d`. The `disableLibdav1d` option, the `expo-image.disable-libdav1d` Podfile property, and the `EXPO_IMAGE_DISABLE_LIBDAV1D` environment variable no longer have an effect. ([#54985](https://github.com/expo/expo/pull/54985) by [@huntie](https://github.com/huntie))
+
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Report the redirects that `expo/fetch`, `expo-image` and `expo-asset` requests follow to React Native's core network reporter, so they show in the React Native DevTools Network panel. Add `OkHttpClient.Builder.addExpoNetworkReporter()`, which adds `ExpoNetworkReporter` to a client along with its redirect reporting. ([#54210](https://github.com/expo/expo/pull/54210) by [@huntie](https://github.com/huntie))
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Decode GIFs at their own size when `allowDownscaling` is `false`. Before, GIFs were still downscaled to the size of the view. ([#54788](https://github.com/expo/expo/pull/54788) by [@behenate](https://github.com/behenate))
+
 ## 59.0.0
 
 ### Major Changes

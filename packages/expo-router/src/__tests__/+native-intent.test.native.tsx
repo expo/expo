@@ -76,6 +76,70 @@ it('loads redirectSystemPath from a +native-intent.tsx file', async () => {
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+it('uses a +native-intent override when rendering an app directory', async () => {
+  await renderRouter(
+    {
+      appDir: './src/testing-library/__tests__/fixtures/app',
+      overrides: {
+        old: () => <Text>Old</Text>,
+        '+native-intent': { redirectSystemPath: () => '/nested/details' },
+      },
+    },
+    { initialUrl: '/old' }
+  );
+
+  expect(screen.getByText('Fixture details')).toBeVisible();
+});
+
+it('prefers a +native-intent override over the app directory +native-intent.tsx file', async () => {
+  await renderRouter(
+    {
+      appDir: './src/__tests__/fixtures/native-intent',
+      overrides: {
+        index: () => <Text>Home</Text>,
+        old: () => <Text>Old</Text>,
+        new: () => <Text>New</Text>,
+        '+native-intent': { redirectSystemPath: () => '/new' },
+      },
+    },
+    { initialUrl: '/old' }
+  );
+
+  expect(screen.getByText('New')).toBeVisible();
+});
+
+it('loads the app directory +native-intent.tsx file when overrides add routes', async () => {
+  await renderRouter(
+    {
+      appDir: './src/__tests__/fixtures/native-intent',
+      overrides: {
+        index: () => <Text>Home</Text>,
+        old: () => <Text>Old</Text>,
+      },
+    },
+    { initialUrl: '/old' }
+  );
+
+  expect(screen.getByText('Home')).toBeVisible();
+});
+
+it('prefers a ./+native-intent.js override over the app directory +native-intent.tsx file', async () => {
+  await renderRouter(
+    {
+      appDir: './src/__tests__/fixtures/native-intent',
+      overrides: {
+        index: () => <Text>Home</Text>,
+        old: () => <Text>Old</Text>,
+        new: () => <Text>New</Text>,
+        './+native-intent.js': { redirectSystemPath: () => '/new' },
+      },
+    },
+    { initialUrl: '/old' }
+  );
+
+  expect(screen.getByText('New')).toBeVisible();
+});
+
 it('waits for an async cold rewrite before showing a route', async () => {
   const { promise, resolve } = Promise.withResolvers<string>();
   const redirectSystemPath = jest.fn(() => promise);

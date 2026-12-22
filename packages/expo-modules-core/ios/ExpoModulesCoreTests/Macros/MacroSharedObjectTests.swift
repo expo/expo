@@ -13,7 +13,7 @@ private struct MacroPoint {
   var y: Int = 0
 }
 
-@SharedObject
+@SharedObject(.availableInWorklets)
 private final class MacroCounter: SharedObject {
   private var value: Int
 
@@ -634,6 +634,22 @@ private struct MacroSharedObjectTests {
   }
 
   @Test
+  func `binds the members of a class without the availableInWorklets option only in the main runtime`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let id = try runtime.eval(
+      """
+      named = new expo.modules.MacroSharedObjectModule.RenamedCounter('a')
+      named.__expo_shared_object_id__
+      """).asInt()
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("named = expo.SharedObject.__resolveInWorklet(\(id))")
+
+    #expect(try runtime.eval("named.ping()").asString() == "pong")
+    #expect(try attachedRuntime.eval("typeof named.ping").asString() == "undefined")
+    #expect(try attachedRuntime.eval("Object.getPrototypeOf(named) === expo.SharedObject.prototype").asBool())
+  }
+
+  @Test
   func `resolves a shared object to the same JS object in an attached runtime`() throws {
     let id = try createCounter()
     let attachedRuntime = try appContext.addRuntime()
@@ -865,6 +881,14 @@ private struct MacroSharedObjectTests {
   }
 
   @Test
+  func `release() in the main runtime removes the listeners of a frozen JS object`() throws {
+    _ = try createCounter()
+    let listener = try addListener()
+    try runtime.eval("Object.freeze(counter); counter.release(); listener = undefined")
+    #expect(try isCollected(listener))
+  }
+
+  @Test
   func `clearing the registry removes a listener added after release() in the main runtime`() throws {
     let id = try createCounter()
     let attachedRuntime = try appContext.addRuntime()
@@ -878,13 +902,12 @@ private struct MacroSharedObjectTests {
   }
 
   @Test
-  func `clearing the registry removes the listeners of a shared object released in an attached runtime`() throws {
+  func `release() in an attached runtime removes the listeners in the main runtime`() throws {
     let id = try createCounter()
     let attachedRuntime = try appContext.addRuntime()
     let listener = try addListener()
     try attachedRuntime.eval("expo.SharedObject.__resolveInWorklet(\(id)).release()")
     try runtime.eval("listener = undefined")
-    appContext.sharedObjectRegistry.clear()
     #expect(try isCollected(listener))
   }
 
