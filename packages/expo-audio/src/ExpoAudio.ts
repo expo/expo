@@ -9,7 +9,6 @@ import type {
   AudioPlaylistStatus,
   AudioSource,
   AudioStatus,
-  PitchCorrectionQuality,
   PreloadOptions,
   RecordingOptions,
   RecordingStatus,
@@ -29,18 +28,6 @@ import { resolveSource, resolveSources, resolveSourceWithDownload } from './util
 const replace = AudioModule.AudioPlayer.prototype.replace;
 AudioModule.AudioPlayer.prototype.replace = function (source: AudioSource) {
   return replace.call(this, resolveSource(source));
-};
-
-const setPlaybackRate = AudioModule.AudioPlayer.prototype.setPlaybackRate;
-AudioModule.AudioPlayer.prototype.setPlaybackRate = function (
-  rate: number,
-  pitchCorrectionQuality?: PitchCorrectionQuality
-) {
-  if (Platform.OS === 'android') {
-    return setPlaybackRate.call(this, rate);
-  } else {
-    return setPlaybackRate.call(this, rate, pitchCorrectionQuality);
-  }
 };
 
 // Audio recording prototypes should not be shimmed on tvOS, where they do not exist

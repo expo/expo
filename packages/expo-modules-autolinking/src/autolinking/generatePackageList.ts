@@ -9,6 +9,9 @@ interface GenerateModulesProviderParams {
   watchedDirectories: string[];
   inlineModulesTargets: { mainTarget?: string; targets: string[] };
   appRoot: string;
+  corePath?: string | null;
+  /** The concrete Apple platform the target builds for. */
+  targetPlatform?: SupportedPlatform;
 }
 
 /** Generates ExpoModulesProvider file listing all packages to link (Apple-only)

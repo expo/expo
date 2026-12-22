@@ -1,7 +1,7 @@
 import GithubSlugger from 'github-slugger';
 import { ReactNode, isValidElement, PropsWithChildren } from 'react';
 
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 const { BETA_VERSION, LATEST_VERSION } = versions;
 

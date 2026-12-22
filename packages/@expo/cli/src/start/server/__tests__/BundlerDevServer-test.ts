@@ -214,6 +214,16 @@ describe('startHeadlessAsync', () => {
     await devServer.stopAsync();
     expect(events('devserver')).toHaveBeenCalledWith('stop', expect.anything());
   });
+
+  it(`does not announce a headless server over Bonjour`, async () => {
+    const devServer = new MockBundlerDevServer(
+      '/',
+      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+    );
+    await devServer.startAsync({ location: {}, port: 3000, headless: true });
+
+    expect(devServer['bonjour']).toBeNull();
+  });
 });
 
 describe('openPlatformAsync', () => {
@@ -273,6 +283,20 @@ describe('openPlatformAsync', () => {
         expect(url).toBe(platform === 'ios' ? 'mock-apple-url' : 'mock-android-url');
       });
     }
+
+    it(`reports working while opening an ${platform} project`, async () => {
+      const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const devServer = await getRunningServer();
+      const runtime = platform === 'ios' ? 'simulator' : 'emulator';
+      await devServer.openPlatformAsync(runtime);
+
+      const label = platform === 'ios' ? 'iOS' : 'Android';
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        `\x1b]7501;state=working:app=expo:msg=${Buffer.from(`Opening on ${label}`).toString('base64')}\x1b\\`,
+        `\x1b]7501;state=clear\x1b\\`,
+      ]);
+      write.mockRestore();
+    });
   }
 });
 
@@ -608,15 +632,16 @@ describe('getDevServerUrl', () => {
     expect(devServer.getDevServerUrl()).toBe('http://localhost:3000');
   });
 
-  it('returns proxy url for ws tunnel', async () => {
+  it('returns proxy url instead of the app scheme for ws tunnel', async () => {
     // Enable the auto-ws tunnel
     jest.mocked(envIsWebcontainer).mockReturnValue(true);
 
     const devServer = new MockMetroBundlerDevServer(
       '/',
-      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+      getPlatformBundlers('/', { web: { bundler: 'metro' } }),
+      { isDevClient: true }
     );
-    await devServer.startAsync({ location: { hostType: 'tunnel' } });
+    await devServer.startAsync({ location: { hostType: 'tunnel', scheme: 'myapp' } });
     expect(devServer.getDevServerUrl()).toBe('http://exp.ws-tunnel.dev');
     // Also return the proxied URL for localhost types, as webcontainers can't connect through `http://localhost` URLs
     expect(devServer.getDevServerUrl({ hostType: 'localhost' })).toBe('http://exp.ws-tunnel.dev');

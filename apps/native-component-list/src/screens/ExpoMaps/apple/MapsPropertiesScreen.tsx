@@ -1,5 +1,6 @@
 import { AppleMaps } from 'expo-maps';
 import { View, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FunctionParameter, useArguments } from '../../../components/FunctionDemo';
 import Configurator from '../../../components/FunctionDemo/Configurator';
@@ -40,7 +41,7 @@ export default function MapsCameraControlsScreen() {
     boolean,
   ];
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <View style={styles.container}>
         <AppleMaps.View
           style={{ width: 'auto', height: '100%' }}
@@ -63,7 +64,7 @@ export default function MapsCameraControlsScreen() {
       <View style={styles.configurator}>
         <Configurator parameters={parameters} onChange={updateArgument} value={args} />
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

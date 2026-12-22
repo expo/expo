@@ -83,7 +83,9 @@ function NativeStackNavigator({
     });
   }, [meta, navigation, state.index, state.key]);
 
-  const pop = makePopAction(navigation.dispatchSync, state.key);
+  const { dispatchSync } = navigation;
+  const { key: stateKey } = state;
+  const pop = React.useMemo(() => makePopAction(dispatchSync, stateKey), [dispatchSync, stateKey]);
 
   return (
     <NavigationContent>

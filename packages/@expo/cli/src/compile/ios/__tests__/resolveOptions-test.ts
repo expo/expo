@@ -14,9 +14,12 @@ describe(resolveOptionsAsync, () => {
     async ({ mode, configuration }) => {
       vol.fromJSON(rnFixture, '/app');
 
-      expect(await resolveOptionsAsync('/app', { mode, outputType: 'app' })).toEqual({
+      expect(
+        await resolveOptionsAsync('/app', { mode, outputType: 'app', buildCache: true })
+      ).toEqual({
         mode,
         outputType: 'app',
+        buildCache: true,
         configuration,
         xcodeProject: { name: '/app/ios/ReactNativeProject.xcodeproj', isWorkspace: false },
         scheme: 'ReactNativeProject',
@@ -24,24 +27,6 @@ describe(resolveOptionsAsync, () => {
       });
     }
   );
-
-  it(`rejects --device`, async () => {
-    await expect(
-      resolveOptionsAsync('/app', {
-        mode: 'development',
-        device: 'iPhone 18 Pro',
-        outputType: 'app',
-      })
-    ).rejects.toThrow(
-      'Device builds are not supported yet. Omit --device to build for the simulator.'
-    );
-  });
-
-  it(`rejects an output type other than app`, async () => {
-    await expect(
-      resolveOptionsAsync('/app', { mode: 'development', outputType: 'ipa' })
-    ).rejects.toThrow('Building an ipa is not supported yet. Omit --output-type to build an app.');
-  });
 
   it(`rejects a non-iOS app`, async () => {
     const pbxprojPath = 'ios/ReactNativeProject.xcodeproj/project.pbxproj';
@@ -57,9 +42,39 @@ describe(resolveOptionsAsync, () => {
     );
 
     await expect(
-      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app', buildCache: true })
     ).rejects.toThrow(
       'The ReactNativeProject scheme builds a tvOS app. compile:ios only supports iOS apps for now. Use `npx expo run:ios` to build it.'
+    );
+  });
+
+  it(`rejects an ios project without an app target`, async () => {
+    const pbxprojPath = 'ios/ReactNativeProject.xcodeproj/project.pbxproj';
+    vol.fromJSON(
+      {
+        ...rnFixture,
+        [pbxprojPath]: rnFixture[pbxprojPath].replace(
+          'com.apple.product-type.application',
+          'com.apple.product-type.framework'
+        ),
+      },
+      '/app'
+    );
+
+    await expect(
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app', buildCache: true })
+    ).rejects.toThrow(
+      'The ios project has no app target. You can regenerate it with `npx expo prebuild`'
+    );
+  });
+
+  it(`rejects an ios project without installed CocoaPods`, async () => {
+    vol.fromJSON({ ...rnFixture, 'ios/Podfile': '' }, '/app');
+
+    await expect(
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app', buildCache: true })
+    ).rejects.toThrow(
+      'The ios project has no installed CocoaPods. Run `npx pod-install` to install them.'
     );
   });
 
@@ -67,7 +82,7 @@ describe(resolveOptionsAsync, () => {
     vol.fromJSON({ 'ios/App.xcodeproj': null }, '/app');
 
     await expect(
-      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app', buildCache: true })
     ).rejects.toThrow(
       'The ios project is malformed. You can regenerate it with `npx expo prebuild`'
     );

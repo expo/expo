@@ -4,9 +4,9 @@ import androidx.annotation.VisibleForTesting
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.core.logging.localizedMessageWithCauseLocalizedMessage
 import expo.modules.jsonutils.require
-import expo.modules.structuredheaders.Dictionary
-import expo.modules.structuredheaders.OuterList
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.StructuredDictionary
+import expo.modules.structuredheaders.StructuredItem
+import expo.modules.structuredheaders.StructuredList
 import expo.modules.updates.BSPatch
 import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.UpdatesUtils
@@ -17,6 +17,8 @@ import expo.modules.updates.db.entity.AssetEntity
 import expo.modules.updates.db.entity.UpdateEntity
 import expo.modules.updates.launcher.NoDatabaseLauncher
 import expo.modules.updates.logging.UpdatesErrorCode
+import expo.modules.updates.logging.LoggedException
+import expo.modules.updates.logging.LoadFailures
 import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updates.manifest.ManifestMetadata
 import expo.modules.updates.manifest.ResponseHeaderData
@@ -25,6 +27,7 @@ import expo.modules.updates.manifest.ResponsePartInfo
 import expo.modules.updates.manifest.UpdateFactory
 import expo.modules.updates.selectionpolicy.SelectionPolicies
 import expo.modules.updates.utils.AndroidResourceAssetUtils
+import expo.modules.updatesinterface.UpdatesLogMessage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Cache
 import okhttp3.Headers
@@ -77,7 +80,13 @@ class FileDownloader(
   // If the configured launch wait milliseconds is greater than the okhttp default (10_000)
   // we should use that as the timeout. For example, let's say launchWaitMs is 20 seconds,
   // the HTTP timeout should be at least 20 seconds.
-  private var client: OkHttpClient = OkHttpClientProvider.getOkHttpClient().newBuilder()
+  private var client: OkHttpClient = (
+    if (configuration.useReactNativeHttpClient) {
+      OkHttpClientProvider.getOkHttpClient().newBuilder()
+    } else {
+      OkHttpClient.Builder()
+    }
+    )
     .cache(getCache())
     .connectTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
     .readTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
@@ -146,10 +155,10 @@ class FileDownloader(
 
             if (!shouldAttemptPatch) {
               logger.warn(
-                "Received patch response even though patch application is disabled; retrying with full asset download",
-                UpdatesErrorCode.AssetsFailedToLoad,
-                requestedUpdateId,
-                asset.key
+                UpdatesLogMessage.RemotePatchFallback,
+                values = mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key), "reason" to "patchDisabled"),
+                updateId = requestedUpdateId,
+                assetId = asset.key
               )
               return@use fallbackBundleDownload(
                 asset = asset,
@@ -162,10 +171,10 @@ class FileDownloader(
 
             if (!validatePatchResponseMetadata(patchMetadata, launchedUpdate)) {
               logger.warn(
-                "Patch response missing required headers or had mismatched identifiers; retrying with full asset download",
-                UpdatesErrorCode.AssetsFailedToLoad,
-                requestedUpdateId,
-                asset.key
+                UpdatesLogMessage.RemotePatchFallback,
+                values = mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key), "reason" to "invalidHeaders"),
+                updateId = requestedUpdateId,
+                assetId = asset.key
               )
               return@use fallbackBundleDownload(
                 asset = asset,
@@ -189,10 +198,10 @@ class FileDownloader(
               )
             }.getOrElse { e ->
               logger.warn(
-                "Patch application failed for asset ${asset.key}; retrying with full asset download: ${e.localizedMessageWithCauseLocalizedMessage()}",
-                UpdatesErrorCode.AssetsFailedToLoad,
-                requestedUpdateId,
-                asset.key
+                UpdatesLogMessage.RemotePatchFallback,
+                values = mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key), "reason" to "applyFailed", "cause" to e.localizedMessageWithCauseLocalizedMessage()),
+                updateId = requestedUpdateId,
+                assetId = asset.key
               )
               fallbackBundleDownload(
                 asset = asset,
@@ -393,12 +402,6 @@ class FileDownloader(
         null
       }
       if (actualBaseHash != null && expectedBaseHash != actualBaseHash) {
-        logger.warn(
-          "Asset hash mismatch for update $currentUpdateId; expected=$expectedBaseHash actual=$actualBaseHash",
-          UpdatesErrorCode.AssetsFailedToLoad,
-          currentUpdateId.toString(),
-          asset.key
-        )
         if (isEmbeddedLaunchAsset) {
           baseFile.delete()
         }
@@ -640,32 +643,34 @@ class FileDownloader(
     //    has the correct info for code signing. If the code signing certificate doesn't specify a particular
     //    project, it is assumed to be valid for all projects
     // 3. consider the directive verified if both of these pass
-    try {
-      configuration.codeSigningConfiguration?.let { codeSigningConfiguration ->
-        val signatureValidationResult = codeSigningConfiguration.validateSignature(
+    configuration.codeSigningConfiguration?.let { codeSigningConfiguration ->
+      val signatureValidationResult = try {
+        codeSigningConfiguration.validateSignature(
           directiveResponsePartInfo.responsePartHeaderData.signature,
           body.toByteArray(),
-          certificateChainFromManifestResponse
+          certificateChainFromManifestResponse,
+          logger
         )
-        if (signatureValidationResult.validationResult == ValidationResult.INVALID) {
-          throw IOException("Incorrect signature")
-        }
+      } catch (e: Exception) {
+        throw codeSigningFailure("directive", e)
+      }
+      if (signatureValidationResult.validationResult == ValidationResult.INVALID) {
+        throw codeSigningFailure("directive", IOException("Incorrect signature"))
+      }
 
-        if (signatureValidationResult.validationResult != ValidationResult.SKIPPED) {
-          val directiveForProjectInformation = UpdateDirective.fromJSONString(body)
-          signatureValidationResult.expoProjectInformation?.let { expoProjectInformation ->
-            if (expoProjectInformation.projectId != directiveForProjectInformation.signingInfo?.easProjectId ||
-              expoProjectInformation.scopeKey != directiveForProjectInformation.signingInfo.scopeKey
-            ) {
-              throw CertificateException("Code signing certificate project ID or scope key does not match project ID or scope key in response part")
-            }
+      if (signatureValidationResult.validationResult != ValidationResult.SKIPPED) {
+        val directiveForProjectInformation = UpdateDirective.fromJSONString(body)
+        signatureValidationResult.expoProjectInformation?.let { expoProjectInformation ->
+          if (expoProjectInformation.projectId != directiveForProjectInformation.signingInfo?.easProjectId ||
+            expoProjectInformation.scopeKey != directiveForProjectInformation.signingInfo.scopeKey
+          ) {
+            throw codeSigningFailure(
+              "directive",
+              CertificateException("Code signing certificate project ID or scope key does not match project ID or scope key in response part")
+            )
           }
         }
       }
-    } catch (e: Exception) {
-      val message = "Code signing verification failed for directive"
-      logger.error(message, e, UpdatesErrorCode.UpdateCodeSigningError)
-      throw IOException(message, e)
     }
 
     return UpdateResponsePart.DirectiveUpdateResponsePart(UpdateDirective.fromJSONString(body))
@@ -697,7 +702,7 @@ class FileDownloader(
     val body = try {
       response.body?.string()
     } catch (e: IOException) {
-      logger.warn("Could not read body of unsuccessful remote update response: ${e.localizedMessageWithCauseLocalizedMessage()}", UpdatesErrorCode.UpdateFailedToLoad)
+      logger.info("Could not read body of unsuccessful remote update response: ${e.localizedMessageWithCauseLocalizedMessage()}", UpdatesErrorCode.UpdateFailedToLoad)
       null
     }
     val summary = body?.takeIf { it.isNotBlank() }?.let { truncateForErrorMessage(it) } ?: "Unknown error"
@@ -812,9 +817,10 @@ class FileDownloader(
       UpdatesUtils.toBase64Url(UpdatesUtils.sha256(path))
     } catch (e: Exception) {
       logger.warn(
-        "Failed to hash existing file for asset ${asset.key}; re-downloading: ${e.message}",
-        UpdatesErrorCode.AssetsFailedToLoad,
-        requestedUpdate?.id?.toString(),
+        UpdatesLogMessage.LocalAssetFileInvalid,
+        e,
+        mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key), "reason" to "hashFailed"),
+        requestedUpdate?.loggingId,
         asset.key
       )
       return false
@@ -823,10 +829,10 @@ class FileDownloader(
       return true
     }
     logger.warn(
-      "Existing file for asset ${asset.key} did not match expected hash (size ${path.length()} bytes); re-downloading",
-      UpdatesErrorCode.AssetsFailedToLoad,
-      requestedUpdate?.id?.toString(),
-      asset.key
+      UpdatesLogMessage.LocalAssetFileInvalid,
+      values = mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key), "reason" to "hashMismatch", "size" to path.length().toString()),
+      updateId = requestedUpdate?.loggingId,
+      assetId = asset.key
     )
     return false
   }
@@ -834,8 +840,9 @@ class FileDownloader(
   private fun logAssetDownloadFailure(asset: AssetEntity, requestedUpdate: UpdateEntity?, cause: Exception): IOException {
     val error = IOException("Failed to download asset ${asset.key}", cause)
     logger.warn(
-      error.localizedMessageWithCauseLocalizedMessage(),
-      UpdatesErrorCode.forLoadFailure(cause, otherwise = UpdatesErrorCode.AssetsFailedToLoad),
+      LoadFailures.message(cause, UpdatesLogMessage.RemoteAssetDownloadFailed, UpdatesLogMessage.RemoteAssetDownloadUnreachable),
+      cause,
+      mapOf("assetKey" to UpdatesLogger.assetKeyValue(asset.key)),
       requestedUpdate?.loggingId,
       asset.key
     )
@@ -933,40 +940,42 @@ class FileDownloader(
     //    has the correct info for code signing. If the code signing certificate doesn't specify a particular
     //    project, it is assumed to be valid for all projects
     // 3. mark the manifest as verified if both of these pass
-    try {
-      configuration.codeSigningConfiguration?.let { codeSigningConfiguration ->
-        val signatureValidationResult = codeSigningConfiguration.validateSignature(
+    configuration.codeSigningConfiguration?.let { codeSigningConfiguration ->
+      val signatureValidationResult = try {
+        codeSigningConfiguration.validateSignature(
           responsePartHeaderData.signature,
           bodyString.toByteArray(),
-          certificateChainFromManifestResponse
+          certificateChainFromManifestResponse,
+          logger
         )
-        if (signatureValidationResult.validationResult == ValidationResult.INVALID) {
-          throw IOException("Incorrect signature")
-        }
-
-        if (signatureValidationResult.validationResult != ValidationResult.SKIPPED) {
-          val manifestForProjectInformation = UpdateFactory.getUpdate(
-            preManifest,
-            responseHeaderData,
-            extensions,
-            configuration
-          ).manifest
-          signatureValidationResult.expoProjectInformation?.let { expoProjectInformation ->
-            if (expoProjectInformation.projectId != manifestForProjectInformation.getEASProjectID() ||
-              expoProjectInformation.scopeKey != manifestForProjectInformation.getScopeKey()
-            ) {
-              throw CertificateException("Code signing certificate project ID or scope key does not match project ID or scope key in response")
-            }
-          }
-
-          logger.info("Manifest code signing signature verified successfully")
-          preManifest.put("isVerified", true)
-        }
+      } catch (e: Exception) {
+        throw codeSigningFailure("manifest", e)
       }
-    } catch (e: Exception) {
-      val message = "Code signing verification failed for manifest"
-      logger.error(message, e, UpdatesErrorCode.UpdateCodeSigningError)
-      throw IOException(message, e)
+      if (signatureValidationResult.validationResult == ValidationResult.INVALID) {
+        throw codeSigningFailure("manifest", IOException("Incorrect signature"))
+      }
+
+      if (signatureValidationResult.validationResult != ValidationResult.SKIPPED) {
+        val manifestForProjectInformation = UpdateFactory.getUpdate(
+          preManifest,
+          responseHeaderData,
+          extensions,
+          configuration
+        ).manifest
+        signatureValidationResult.expoProjectInformation?.let { expoProjectInformation ->
+          if (expoProjectInformation.projectId != manifestForProjectInformation.getEASProjectID() ||
+            expoProjectInformation.scopeKey != manifestForProjectInformation.getScopeKey()
+          ) {
+            throw codeSigningFailure(
+              "manifest",
+              CertificateException("Code signing certificate project ID or scope key does not match project ID or scope key in response")
+            )
+          }
+        }
+
+        logger.info("Manifest code signing signature verified successfully")
+        preManifest.put("isVerified", true)
+      }
     }
 
     val update = UpdateFactory.getUpdate(preManifest, responseHeaderData, extensions, configuration)
@@ -975,6 +984,16 @@ class FileDownloader(
     } else {
       return UpdateResponsePart.ManifestUpdateResponsePart(update)
     }
+  }
+
+  /**
+   * Logs a code signing failure and returns the exception to throw, which [UpdatesLogger.errorForLoadFailure]
+   * does not log again. Manifest and directive parse errors are not code signing failures and must not
+   * come here.
+   */
+  private fun codeSigningFailure(kind: String, cause: Exception): LoggedException {
+    logger.error(UpdatesLogMessage.SystemCodeSigningVerificationFailed, cause, mapOf("kind" to kind))
+    return LoggedException("Code signing verification failed for $kind", cause)
   }
 
   private fun Request.Builder.addHeadersFromJSONObject(headers: JSONObject?): Request.Builder {
@@ -1042,13 +1061,14 @@ class FileDownloader(
       database: UpdatesDatabase,
       configuration: UpdatesConfiguration,
       launchedUpdate: UpdateEntity?,
-      embeddedUpdate: UpdateEntity?
+      embeddedUpdate: UpdateEntity?,
+      logger: UpdatesLogger
     ): JSONObject {
       val extraHeaders =
-        ManifestMetadata.getServerDefinedHeaders(database, configuration) ?: JSONObject()
+        ManifestMetadata.getServerDefinedHeaders(database, configuration, logger) ?: JSONObject()
 
-      ManifestMetadata.getExtraParams(database, configuration)?.let {
-        extraHeaders.put("Expo-Extra-Params", Dictionary.valueOf(it.mapValues { elem -> StringItem.valueOf(elem.value) }).serialize())
+      ManifestMetadata.getExtraParams(database, configuration, logger)?.let {
+        extraHeaders.put("Expo-Extra-Params", StructuredDictionary(it.mapValues { (_, v) -> StructuredItem.string(v) }).serialize())
       }
 
       launchedUpdate?.let {
@@ -1062,7 +1082,7 @@ class FileDownloader(
         if (it.isNotEmpty()) {
           extraHeaders.put(
             "Expo-Recent-Failed-Update-IDs",
-            OuterList.valueOf(it.map { elem -> StringItem.valueOf(elem.toString()) }).serialize()
+            StructuredList(it.map { elem -> StructuredItem.string(elem.toString()) }).serialize()
           )
         }
       }

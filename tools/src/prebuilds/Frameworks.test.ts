@@ -3,6 +3,7 @@
  *  - copyResourceBundlesIntoXCFrameworkAsync (resource bundle placement)
  *  - rewriteInternalTargetModuleReferences (.swiftinterface module rewriting)
  *  - Frameworks.findFrameworkAtAnyVersion (locating a built product on disk)
+ *  - createProductTarballAsync (the product tarball the SwiftPM plugin extracts)
  */
 import fs from 'fs-extra';
 import assert from 'node:assert/strict';
@@ -13,11 +14,13 @@ import path from 'path';
 import type { SPMPackageSource } from './ExternalPackage';
 import {
   copyResourceBundlesIntoXCFrameworkAsync,
+  copySPMDependencyVariantsAsync,
+  createProductTarballAsync,
   Frameworks,
   rewriteInternalTargetModuleReferences,
 } from './Frameworks';
 import { SPMBuild } from './SPMBuild';
-import type { SPMConfig, SPMProduct } from './SPMConfig.types';
+import type { SPMConfig, SPMPackageDependencyConfig, SPMProduct } from './SPMConfig.types';
 import { setForceNonInteractive } from './Utils';
 
 setForceNonInteractive(true);
@@ -315,8 +318,8 @@ describe('rewriteInternalTargetModuleReferences', () => {
         podName: 'ExpoModulesCore',
         platforms: ['iOS(.v15)'],
         targets: [
-          { type: 'swift', name: 'ExpoModulesCore', path: 'ios' },
-          { type: 'objc', name: 'ExpoModulesCore_ios_objc', path: 'ios/ObjC' },
+          { type: 'swift', name: 'ExpoModulesCore', path: 'ios/ExpoModulesCore' },
+          { type: 'objc', name: 'ExpoModulesCoreObjC', path: 'ios/ExpoModulesCoreObjC' },
         ],
       },
     ],
@@ -325,7 +328,7 @@ describe('rewriteInternalTargetModuleReferences', () => {
   it('rewrites module selector references, keeping the `::` separator', () => {
     assert.equal(
       rewriteInternalTargetModuleReferences(
-        'public func register(_ registry: ExpoModulesCore_ios_objc::EXModuleRegistry)',
+        'public func register(_ registry: ExpoModulesCoreObjC::EXModuleRegistry)',
         CORE_CONFIG
       ),
       'public func register(_ registry: ExpoModulesCore::EXModuleRegistry)'
@@ -335,7 +338,7 @@ describe('rewriteInternalTargetModuleReferences', () => {
   it('rewrites dot-qualified references, keeping the `.` separator', () => {
     assert.equal(
       rewriteInternalTargetModuleReferences(
-        'public func register(_ registry: ExpoModulesCore_ios_objc.EXModuleRegistry)',
+        'public func register(_ registry: ExpoModulesCoreObjC.EXModuleRegistry)',
         CORE_CONFIG
       ),
       'public func register(_ registry: ExpoModulesCore.EXModuleRegistry)'
@@ -344,8 +347,8 @@ describe('rewriteInternalTargetModuleReferences', () => {
 
   it('rewrites both separators in the same interface, each keeping its own', () => {
     const contents = [
-      'public var registry: ExpoModulesCore_ios_objc::EXModuleRegistry',
-      'public var legacyRegistry: ExpoModulesCore_ios_objc.EXModuleRegistry',
+      'public var registry: ExpoModulesCoreObjC::EXModuleRegistry',
+      'public var legacyRegistry: ExpoModulesCoreObjC.EXModuleRegistry',
     ].join('\n');
 
     assert.equal(
@@ -358,10 +361,9 @@ describe('rewriteInternalTargetModuleReferences', () => {
   });
 
   it('rewrites imports of the internal target to the product module', () => {
-    const contents = [
-      '@_exported import ExpoModulesCore_ios_objc',
-      'import ExpoModulesCore_ios_objc',
-    ].join('\n');
+    const contents = ['@_exported import ExpoModulesCoreObjC', 'import ExpoModulesCoreObjC'].join(
+      '\n'
+    );
 
     assert.equal(
       rewriteInternalTargetModuleReferences(contents, CORE_CONFIG),
@@ -414,5 +416,94 @@ describe('rewriteInternalTargetModuleReferences', () => {
     ].join('\n');
 
     assert.equal(rewriteInternalTargetModuleReferences(contents, CORE_CONFIG), contents);
+  });
+});
+
+describe('createProductTarballAsync', () => {
+  /** The SwiftPM plugin's reader, which extracts the tarball when the app syncs its packages. */
+  const swiftPMPlugin = require(
+    path.resolve(__dirname, '../../../packages/expo/scripts/spm/flavored-frameworks.js')
+  ) as {
+    resolveFlavoredFramework(lookup: {
+      packageName: string;
+      moduleRoot: string;
+      frameworkName: string;
+      cacheDir: string;
+    }): { flavors: Record<'debug' | 'release', string> } | null;
+  };
+
+  const libavifWithVariant: SPMPackageDependencyConfig = {
+    url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+    productName: 'libavif',
+    version: { exact: '1.0.0' },
+    variants: [
+      {
+        name: 'core',
+        when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+        manifestPatches: [{ find: 'libaom', replace: '' }],
+      },
+    ],
+  };
+  const productWithVariant: SPMProduct = {
+    ...productWithoutResources,
+    spmPackages: [libavifWithVariant],
+  };
+
+  it('packs a tarball the SwiftPM plugin reads when a bundled dependency has a variant', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'prebuild-product-tarball-'));
+    tempRoots.push(root);
+    const pkg: SPMPackageSource = {
+      path: path.join(root, 'packages', PACKAGE_NAME),
+      buildPath: path.join(root, 'build'),
+      packageName: PACKAGE_NAME,
+      packageVersion: '1.0.0',
+      getSwiftPMConfiguration: (): SPMConfig => ({ products: [productWithVariant] }),
+    };
+    const downloaded = path.join(root, 'downloaded');
+    const spmDepsRoot = path.join(root, 'spm-deps');
+    for (const buildType of ['Debug', 'Release'] as const) {
+      const outputDir = Frameworks.getFrameworksOutputPath(pkg.buildPath, buildType);
+      for (const xcframework of [`${PRODUCT_NAME}.xcframework`, 'libavif.xcframework']) {
+        await fs.outputFile(path.join(outputDir, xcframework, 'Info.plist'), '<plist/>');
+      }
+      await fs.outputFile(
+        path.join(
+          spmDepsRoot,
+          'libavif-core',
+          buildType.toLowerCase(),
+          'libavif.xcframework',
+          'Info.plist'
+        ),
+        '<plist/>'
+      );
+      await copySPMDependencyVariantsAsync(spmDepsRoot, libavifWithVariant, buildType, outputDir);
+      await createProductTarballAsync(pkg, productWithVariant, buildType, true);
+      const tarball = Frameworks.getTarballPath(pkg.buildPath, PRODUCT_NAME, buildType);
+      await fs.copy(
+        tarball,
+        path.join(downloaded, PACKAGE_NAME, path.relative(pkg.buildPath, tarball))
+      );
+    }
+
+    const savedOverride = process.env.EXPO_PRECOMPILED_MODULES_PATH;
+    process.env.EXPO_PRECOMPILED_MODULES_PATH = downloaded;
+    try {
+      const framework = swiftPMPlugin.resolveFlavoredFramework({
+        packageName: PACKAGE_NAME,
+        moduleRoot: pkg.path,
+        frameworkName: PRODUCT_NAME,
+        cacheDir: path.join(root, 'cache'),
+      });
+      assert.ok(framework);
+      for (const xcframework of Object.values(framework.flavors)) {
+        assert.ok(await fs.pathExists(path.join(xcframework, 'Info.plist')));
+      }
+    } finally {
+      if (savedOverride === undefined) {
+        delete process.env.EXPO_PRECOMPILED_MODULES_PATH;
+      } else {
+        process.env.EXPO_PRECOMPILED_MODULES_PATH = savedOverride;
+      }
+    }
   });
 });

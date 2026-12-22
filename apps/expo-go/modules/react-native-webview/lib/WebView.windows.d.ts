@@ -10,8 +10,24 @@
  * Licensed under the MIT License.
  */
 import React from 'react';
-
-import { WindowsWebViewProps } from './WebViewTypes';
+export type { NativeProps as NativeWebViewWindows } from './RCTWebView2NativeComponent.windows';
+import { WebViewSharedProps, WebViewOpenWindowEvent, WebViewNavigationEvent } from './WebViewTypes';
+export interface WindowsWebViewProps extends WebViewSharedProps {
+  /**
+   * Boolean value that determines whether the web view should use the new chromium based edge webview.
+   */
+  useWebView2?: boolean;
+  /**
+   * Function that is invoked when the `WebView` should open a new window.
+   * @platform windows
+   */
+  onOpenWindow?: (event: WebViewOpenWindowEvent) => void;
+  /**
+   * Function that is invoked when the `WebView` responds to a request to load a new resource.
+   * @platform windows
+   */
+  onSourceChanged?: (event: WebViewNavigationEvent) => void;
+}
 declare const WebView: React.ForwardRefExoticComponent<
   WindowsWebViewProps & React.RefAttributes<unknown>
 > & {

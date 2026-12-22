@@ -11,7 +11,7 @@ import {
 import type { RoutingIntent } from '../../../global-state/routingQueue';
 import type { RouteNode } from '../../../Route';
 import { defaultRouteInfo, getRouteInfoFromState } from '../../../global-state/getRouteInfoFromState';
-import { RouteInfoContext } from '../../../global-state/routeInfoContext';
+import { RouteInfoProvider } from '../../../global-state/routeInfoContext';
 import { RemovalPreventionProvider } from '../../../global-state/removalPrevention';
 import { RouterConfigContext } from '../../../global-state/routerConfigContext';
 import type { NavigationState } from '../../../react-navigation/routers';
@@ -47,7 +47,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     <RoutingQueueProvider>
       <RouterConfigContext.Provider value={{ linking: undefined, redirects: [], routeNode }}>
         <RemovalPreventionProvider>
-          <RouteInfoContext.Provider value={routeInfo}>{children}</RouteInfoContext.Provider>
+          <RouteInfoProvider value={routeInfo}>{children}</RouteInfoProvider>
         </RemovalPreventionProvider>
         <PendingIntentsProbe />
       </RouterConfigContext.Provider>

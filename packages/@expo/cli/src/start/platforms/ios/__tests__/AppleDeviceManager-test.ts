@@ -1,8 +1,16 @@
+import spawnAsync from '@expo/spawn-async';
+
+import * as Log from '../../../../log';
 import { CommandError } from '../../../../utils/errors';
+import { isInteractive } from '../../../../utils/interactive';
 import { AppleDeviceManager } from '../AppleDeviceManager';
 import type { Device } from '../simctl';
 import { getInfoPlistValueAsync, openAppIdAsync, openUrlAsync } from '../simctl';
 
+jest.mock('../../../../log');
+jest.mock('../../../../utils/interactive', () => ({
+  isInteractive: jest.fn(() => false),
+}));
 jest.mock('../simctl', () => ({
   openAppIdAsync: jest.fn(),
   openUrlAsync: jest.fn(),
@@ -106,5 +114,67 @@ describe('openUrlAsync', () => {
     device.launchApplicationIdAsync = jest.fn(async () => {});
     await device.openUrlAsync('@foobar');
     expect(device.launchApplicationIdAsync).toHaveBeenCalledWith('@foobar');
+  });
+});
+
+describe('activateWindowAsync', () => {
+  beforeEach(() => {
+    jest.mocked(spawnAsync).mockReset();
+    jest.mocked(isInteractive).mockReturnValue(true);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('focuses an already running Simulator in interactive mode', async () => {
+    const device = createDevice();
+    jest
+      .mocked(spawnAsync)
+      .mockResolvedValueOnce({ stdout: 'ASN:0x0-0x1234-"Simulator":\n\n' } as any)
+      .mockResolvedValueOnce({} as any);
+
+    await device.activateWindowAsync();
+
+    expect(spawnAsync).toHaveBeenNthCalledWith(2, 'open', [
+      '-a',
+      'Simulator',
+      '--args',
+      '-CurrentDeviceUDID',
+      '123',
+    ]);
+  });
+
+  it('does not focus an already running Simulator in non-interactive mode', async () => {
+    jest.mocked(isInteractive).mockReturnValue(false);
+    const device = createDevice();
+    jest
+      .mocked(spawnAsync)
+      .mockResolvedValueOnce({ stdout: 'ASN:0x0-0x1234-"Simulator":\n\n' } as any);
+
+    await device.activateWindowAsync();
+
+    expect(spawnAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns without throwing on simulator open timeout only in interactive mode', async () => {
+    jest.useFakeTimers();
+    const device = createDevice();
+    jest.mocked(spawnAsync).mockImplementation((async (cmd: string) => {
+      return cmd === 'lsappinfo' ? { stdout: '\n\n' } : {};
+    }) as any);
+
+    const interactivePromise = device.activateWindowAsync();
+    await jest.advanceTimersByTimeAsync(25000);
+    await expect(interactivePromise).resolves.toBeUndefined();
+    expect(Log.warn).toHaveBeenCalledTimes(1);
+
+    jest.mocked(Log.warn).mockClear();
+    jest.mocked(isInteractive).mockReturnValue(false);
+
+    const nonInteractivePromise = device.activateWindowAsync();
+    await jest.advanceTimersByTimeAsync(25000);
+    await expect(nonInteractivePromise).resolves.toBeUndefined();
+    expect(Log.warn).not.toHaveBeenCalled();
   });
 });

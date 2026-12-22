@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import ListButton from '../../components/ListButton';
 import SimpleActionDemo from '../../components/SimpleActionDemo';
@@ -12,6 +12,15 @@ type SubscriptionDemoProps = {
   title: string;
   subscribe: (setValue: SetValueType) => Subscription | Promise<Subscription>;
 };
+
+function sortMotionActivities(activity: Location.MotionActivityObject) {
+  const activities: Record<string, { detected: boolean | 'TRUE'; confidence: number }> = {};
+  for (const type of Object.values(Location.MotionActivityType)) {
+    const { detected, confidence } = activity.activities[type];
+    activities[type] = { detected: detected ? 'TRUE' : false, confidence };
+  }
+  return { activities, timestamp: activity.timestamp };
+}
 
 function SubscriptionDemo(props: SubscriptionDemoProps) {
   const [subscription, setSubscription] = React.useState<Subscription | null>(null);
@@ -102,12 +111,19 @@ export default function LocationScreen() {
       />
       <SubscriptionDemo
         title="watchMotionActivityAsync"
-        subscribe={(setValue) => Location.watchMotionActivityAsync(setValue, setValue)}
+        subscribe={(setValue) =>
+          Location.watchMotionActivityAsync(
+            (activity) => setValue(sortMotionActivities(activity)),
+            setValue
+          )
+        }
       />
 
-      <View style={{ marginTop: 30, paddingHorizontal: 10 }}>
-        <ListButton onPress={() => router.push('/apis/geofencing')} title="Geofencing map" />
-      </View>
+      {Platform.OS !== 'android' && (
+        <View style={{ marginTop: 30, paddingHorizontal: 10 }}>
+          <ListButton onPress={() => router.push('/apis/geofencing')} title="Geofencing map" />
+        </View>
+      )}
     </ScrollView>
   );
 }

@@ -1,6 +1,7 @@
 import chalk from 'chalk';
 
 import * as Log from '../../log';
+import { reportProgramResult, withProgramStatus } from '../../utils/programStatus';
 import { copyBinaryToOutputAsync } from '../copyBinaryToOutputAsync';
 import { debugEvent, event } from '../events';
 import type { ResolvedOptions } from '../resolveOptions';
@@ -19,15 +20,22 @@ export async function compileIosAsync(projectRoot: string, options: ResolvedOpti
   });
 
   const doneBuild = event.span();
+  let binaryPath: string;
   try {
-    await buildAsync(projectRoot, props);
+    binaryPath = await withProgramStatus(
+      { state: 'working', msg: 'Building iOS app' },
+      async () => {
+        const appPath = await getAppPathAsync(props);
+        await buildAsync(projectRoot, props);
+        return appPath;
+      }
+    );
   } catch (error) {
     event('build:failed', { platform: 'ios', error: event.error(error as Error) });
     throw error;
   }
   doneBuild('build:done', { platform: 'ios', mode: props.mode });
 
-  let binaryPath = await getAppPathAsync(props);
   if (props.outputDir) {
     binaryPath = await copyBinaryToOutputAsync(binaryPath, props.outputDir);
   }
@@ -37,6 +45,7 @@ export async function compileIosAsync(projectRoot: string, options: ResolvedOpti
     outputType: props.outputType,
     outputPath: event.path(binaryPath),
   });
+  reportProgramResult({ state: 'done', msg: 'Build complete' });
   Log.log(chalk`\n{green ✓} Build complete`);
   Log.log(chalk`{bold Binary:} ${binaryPath}`);
 }

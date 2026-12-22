@@ -24,13 +24,13 @@ expoModule {
 }
 
 group = "host.exp.exponent"
-version = "58.0.15"
+version = "59.0.3"
 
 android {
   namespace "expo.modules.devlauncher"
   defaultConfig {
     versionCode 9
-    versionName "58.0.15"
+    versionName "59.0.3"
   }
 
   buildTypes {
@@ -135,5 +135,5 @@ dependencies {
   testImplementation "com.google.truth:truth:1.4.5"
   testImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
   testImplementation 'io.mockk:mockk:1.12.3'
-  testImplementation "org.robolectric:robolectric:4.16"
+  testImplementation "org.robolectric:robolectric:4.18.1"
 }

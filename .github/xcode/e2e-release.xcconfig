@@ -1,0 +1,11 @@
+// Loaded through the `XCODE_XCCONFIG_FILE` environment variable by the iOS e2e build in `test-suite.yml`.
+#include "active-arch-only.xcconfig"
+
+// Caches Swift compilation in the store that the `swift-compile-cache` input of `expo-caches`
+// restores. C and Objective-C stay on ccache: with the Clang cache on, the extra
+// explicit-module dependency scans cost more time than the cache saves.
+SWIFT_ENABLE_COMPILE_CACHE = YES
+CLANG_ENABLE_COMPILE_CACHE = NO
+COMPILATION_CACHE_CAS_PATH = $(RUNNER_TEMP)/.swift-cas
+// One full build stays under this limit. Xcode prunes the store when it grows past it.
+COMPILATION_CACHE_LIMIT_SIZE = 1500M

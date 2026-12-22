@@ -58,6 +58,53 @@
                         "required": [ "find", "replace" ],
                         "additionalProperties": false
                     }
+                },
+                "autolinkWhen": {
+                    "description": "Links the package under a Podfile property, as a product's autolinkWhen with podfileProperty does. Consumed by the SwiftPM plugin.",
+                    "allOf": [
+                        { "$ref": "#/definitions/product/properties/autolinkWhen" },
+                        { "required": [ "podfileProperty" ] }
+                    ]
+                },
+                "variants": {
+                    "type": "array",
+                    "maxItems": 1,
+                    "description": "A build of the package with other manifest patches. The prebuild pipeline builds it into .spm-deps/<productName>-<name>; the SwiftPM plugin links it in place of the default build when its condition holds. A package has at most one variant: the app links one build of a package, so with two variants a gate on the Podfile property of one could leave out a package that the build of the other needs.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "One directory name: the build is stored under <productName>-<name>, so it must not contain \"..\".",
+                                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$",
+                                "not": {
+                                    "pattern": "\\.\\."
+                                }
+                            },
+                            "when": {
+                                "type": "object",
+                                "description": "Selects the variant when the Podfile property is set to equals.",
+                                "properties": {
+                                    "podfileProperty": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The Podfile property whose value selects the variant."
+                                    },
+                                    "equals": {
+                                        "type": "string",
+                                        "description": "The value of podfileProperty that selects the variant."
+                                    }
+                                },
+                                "required": [ "podfileProperty", "equals" ],
+                                "additionalProperties": false
+                            },
+                            "manifestPatches": {
+                                "$ref": "#/definitions/spmPackageDependency/properties/manifestPatches"
+                            }
+                        },
+                        "required": [ "name", "when", "manifestPatches" ],
+                        "additionalProperties": false
+                    }
                 }
             },
             "required": [ "url", "productName", "version" ],
@@ -130,7 +177,7 @@
                 },
                 "podName": {
                     "type": "string",
-                    "description": "The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file."
+                    "description": "The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file. A manifestOnly product has no pod and no .podspec: this only names its entry in the prebuilt metadata."
                 },
                 "codegenName": {
                     "type": "string",
@@ -186,7 +233,7 @@
                 },
                 "targets": {
                     "type": "array",
-                    "description": "List of targets included in this product",
+                    "description": "List of targets included in this product. Empty for a manifestOnly product, whose targets the checked-in Package.swift declares.",
                     "items": {
                         "$ref": "#/definitions/target"
                     }
@@ -217,11 +264,15 @@
                 },
                 "sourceOnly": {
                     "type": "boolean",
-                    "description": "When true, the product is never prebuilt as an xcframework. The prebuild flow skips it entirely — it does not generate sources, build, or resolve its externalDependencies. The product entry remains so autolinking (`autolinkWhen`) can still register the matching CocoaPods source pod. Use this for companion adapters that must always compile from source because they bridge to a peer pod that may not be present."
+                    "description": "When true, the product is never prebuilt as an xcframework. The prebuild flow skips it entirely — it does not generate sources, build, or resolve its externalDependencies. The product entry remains so autolinking (`autolinkWhen`) can still register the matching CocoaPods source pod. Use this for companion adapters that must always compile from source because they bridge to a peer pod that may not be present. A manifestOnly product has no such pod; it sets sourceOnly only so the prebuild flow skips it."
+                },
+                "manifestOnly": {
+                    "type": "boolean",
+                    "description": "When true, the product exists only in the package's checked-in Package.swift: it has no CocoaPods pod and no prebuild unit. CocoaPods autolinking ignores it, and the Swift Package Manager plugin links it from the checked-in manifest when its autolinkWhen condition holds. Requires sourceOnly, so the prebuild flow skips it."
                 },
                 "autolinkWhen": {
                     "type": "object",
-                    "description": "Registers this product's CocoaPods pod as a companion pod, linked only when the condition holds. Give exactly one selector: the first of podName, npmPackage and podfileProperty present is the one evaluated, so a second is silently ignored, and a condition with none of them never links. Consumed by precompiled_modules.rb.",
+                    "description": "Registers this product's CocoaPods pod as a companion pod, linked only when the condition holds. The Swift Package Manager plugin applies the same condition to a product of a checked-in Package.swift; for a manifestOnly product, which has no pod, that is all it decides. Give exactly one selector: the first of podName, npmPackage and podfileProperty present is the one evaluated, so a second is silently ignored, and a condition with none of them never links. Consumed by precompiled_modules.rb and the Swift Package Manager plugin.",
                     "properties": {
                         "podName": {
                             "type": "string",
@@ -233,11 +284,16 @@
                         },
                         "podfileProperty": {
                             "type": "string",
-                            "description": "Opt-out selector: link unless this Podfile property equals disabledValue."
+                            "minLength": 1,
+                            "description": "Link unless this Podfile property equals disabledValue or, when equals is given, only when it has that value."
                         },
                         "disabledValue": {
                             "type": "string",
                             "description": "The podfileProperty value that disables linking. Only meaningful alongside podfileProperty; without it the companion links whenever the property is absent or differs."
+                        },
+                        "equals": {
+                            "type": "string",
+                            "description": "The only podfileProperty value that enables linking: the companion is not linked while the property is absent or differs. Only meaningful alongside podfileProperty, and not together with disabledValue."
                         }
                     },
                     "oneOf": [
@@ -251,13 +307,21 @@
                         },
                         {
                             "required": ["podfileProperty"],
-                            "not": { "anyOf": [{ "required": ["podName"] }, { "required": ["npmPackage"] }] }
+                            "not": {
+                                "anyOf": [
+                                    { "required": ["podName"] },
+                                    { "required": ["npmPackage"] },
+                                    { "required": ["disabledValue", "equals"] }
+                                ]
+                            }
                         }
                     ],
                     "additionalProperties": false
                 }
             },
             "required": [ "name", "podName", "targets" ],
+            "if": { "properties": { "manifestOnly": { "const": true } }, "required": ["manifestOnly"] },
+            "then": { "properties": { "sourceOnly": { "const": true } }, "required": ["sourceOnly"] },
             "additionalProperties": false
         },
         "target": {

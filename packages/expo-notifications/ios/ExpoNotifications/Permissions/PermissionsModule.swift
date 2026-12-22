@@ -16,14 +16,8 @@ public class PermissionsModule: Module {
       ])
     }
 
-    AsyncFunction("getPermissionsAsync") { (promise: Promise) in
-      appContext?
-        .permissions?
-        .getPermissionUsingRequesterClass(
-          ExpoNotificationsPermissionsRequester.self,
-          resolve: promise.legacyResolver,
-          reject: promise.legacyRejecter
-        )
+    AsyncFunction("getPermissionsAsync") { () async -> [AnyHashable: Any] in
+      EXPermissionsService.parsePermission(fromRequester: await requester.getPermissionsAsync())
     }
 
     AsyncFunction("requestPermissionsAsync") { (requestedPermissions: NotificationPermissionRecord, promise: Promise) in

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+### Minor Changes
+
+- Add Apple Foundation Models guardrail selection through the `expo-ai/apple` entrypoint. ([#53547](https://github.com/expo/expo/pull/53547) by [@chrfalch](https://github.com/chrfalch))
+- Add image input on Android. The package sends local images to Gemini Nano after the prompt text, each with its label. ML Kit does not report whether the device model accepts images, so Android reports the `images` capability as `unknown`. A device model that does not accept images can reject the request, for example with `ERR_UNSUPPORTED_FEATURE`, or can ignore the images. ([#52684](https://github.com/expo/expo/pull/52684) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Publish `expo-ai` to npm. ([#52082](https://github.com/expo/expo/pull/52082) by [@chrfalch](https://github.com/chrfalch))
+- Remove the alpha and experimental labels. ([#54635](https://github.com/expo/expo/pull/54635) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+
 ## 0.1.1
 
 ### Patch Changes

@@ -4,7 +4,12 @@ import Contacts
 
 public class ContactsNextModule: Module {
   private static let contactsDidChangeEvent = "contactsDidChange"
-  private let contactStore = CNContactStore()
+  // Creating a contact store takes about a millisecond, so it is created on first use, not at app launch. A static
+  // property is initialized lazily and thread-safely: the functions of this module run on more than one thread.
+  private static let contactStore = CNContactStore()
+  private var contactStore: CNContactStore {
+    return Self.contactStore
+  }
   private lazy var contactRepository = ContactRepository(store: contactStore)
   private lazy var groupRepository = GroupRepository(store: contactStore)
   private lazy var containerRepository = ContainerRepository(store: contactStore)
@@ -18,13 +23,16 @@ public class ContactsNextModule: Module {
     appContext: appContext,
     contactRepository: contactRepository,
     groupRepository: groupRepository,
-    contactFactory: contactFactory
+    contactFactory: contactFactory,
+    imageService: imageService
   )
-  private lazy var contactsObserver = ContactsObserver(onChange: { [weak self] body in
-    guard let self = self else {
-      return
-    }
-    self.sendEvent(ContactsNextModule.contactsDidChangeEvent, body)
+  private lazy var contactsObserver = ContactsObserver(
+    makeStore: { ContactsNextModule.contactStore },
+    onChange: { [weak self] body in
+      guard let self = self else {
+        return
+      }
+      self.sendEvent(ContactsNextModule.contactsDidChangeEvent, body)
     }
   )
   private var contactPickingPromise: Promise?
@@ -388,6 +396,14 @@ public class ContactsNextModule: Module {
 
       StaticAsyncFunction("presentPicker") { (promise: Promise) in
         return try formDelegate.presentPicker(promise: promise)
+      }.runOnQueue(.main)
+
+      StaticAsyncFunction("pickDetails") { (fields: [ContactField], promise: Promise) in
+        return try formDelegate.pickDetails(fields: fields, promise: promise)
+      }.runOnQueue(.main)
+
+      StaticAsyncFunction("pickMultipleDetails") { (fields: [ContactField], promise: Promise) in
+        return try formDelegate.pickMultipleDetails(fields: fields, promise: promise)
       }.runOnQueue(.main)
 
       StaticAsyncFunction("presentAccessPicker") { (promise: Promise) in

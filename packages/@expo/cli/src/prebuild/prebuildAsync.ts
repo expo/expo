@@ -21,7 +21,13 @@ import { configureProjectAsync } from './configureProjectAsync';
 import { ensureConfigAsync } from './ensureConfigAsync';
 import { event } from './events';
 import { assertPlatforms, ensureValidPlatforms, resolveTemplateOption } from './resolveOptions';
-import { assertNoSwiftPMMarker, isSwiftPMEnabled, setupSwiftPMAsync } from './setupSwiftPM';
+import {
+  assertCanSetUpSwiftPM,
+  assertNoCocoaPodsProject,
+  assertNoSwiftPMMarker,
+  setupSwiftPMAsync,
+  shouldUseSwiftPM,
+} from './setupSwiftPM';
 import { updateFromTemplateAsync } from './updateFromTemplate';
 
 export type PrebuildResults = {
@@ -66,7 +72,9 @@ export async function prebuildAsync(
     };
     /** List of node modules to skip updating. */
     skipDependencyUpdate?: string[];
-  }
+  },
+  /** Runs after native configuration, before native dependency installation. */
+  onProjectReady?: () => Promise<void>
 ): Promise<PrebuildResults | null> {
   const initialExp = getConfig(projectRoot).exp;
   const { platforms } = initialExp;
@@ -81,6 +89,12 @@ export async function prebuildAsync(
         chalk`⚠️  Requested prebuild for "${requestedPlatforms}", but only "${platforms.join(', ')}" is present in app config ("expo.platforms" entry). Continuing with "${requestedPlatforms}".`
       );
     }
+  }
+  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
+  const validPlatforms = ensureValidPlatforms(options.platforms);
+  if (options.clean && validPlatforms.includes('ios')) {
+    // `--clean` deletes the Swift Package Manager marker, so stop before any native folder is deleted.
+    assertCanSetUpSwiftPM(projectRoot, initialExp, { install: !!options.install });
   }
   if (options.clean) {
     // Only run the destructive-path guards when there are native folders to delete, so a
@@ -104,14 +118,19 @@ export async function prebuildAsync(
     await promptToClearMalformedNativeProjectsAsync(projectRoot, options.platforms);
   }
 
-  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
-  options.platforms = ensureValidPlatforms(options.platforms);
+  options.platforms = validPlatforms;
   // Assert if no platforms are left over after filtering.
   assertPlatforms(options.platforms);
 
-  const useSwiftPM = options.platforms.includes('ios') && isSwiftPMEnabled(initialExp);
-  if (options.platforms.includes('ios') && !useSwiftPM) {
-    // Runs after `--clean`, which already removed the marker with the ios directory.
+  const useSwiftPM =
+    options.platforms.includes('ios') &&
+    shouldUseSwiftPM(projectRoot, initialExp, {
+      install: !!options.install,
+    });
+  // Runs after `--clean`, which already removed the ios directory.
+  if (useSwiftPM) {
+    assertNoCocoaPodsProject(projectRoot);
+  } else if (options.platforms.includes('ios')) {
     assertNoSwiftPMMarker(projectRoot);
   }
 
@@ -144,10 +163,15 @@ export async function prebuildAsync(
       // command. We now opt to not change dependencies unless a template
       // indicates a new dependency is required, or if the core dependencies are wrong.
       if (
-        await confirmAsync({
-          message: `Install the updated dependencies?`,
-          initial: true,
-        })
+        await confirmAsync(
+          {
+            message: `Install the updated dependencies?`,
+            initial: true,
+          },
+          {
+            nonInteractiveHelp: '--no-install: flag must be provided in non-interactive mode.',
+          }
+        )
       ) {
         const startedAt = Date.now();
         await installAsync([], {
@@ -188,6 +212,8 @@ export async function prebuildAsync(
     configSyncingStep.fail('Prebuild failed');
     throw error;
   }
+
+  await onProjectReady?.();
 
   let podsInstalled: boolean = false;
   // err towards running pod install less because it's slow and users can easily run npx pod-install afterwards.

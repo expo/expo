@@ -1,7 +1,7 @@
 {
   "branches": {
     "main": {
-      "publish": null,
+      "publish": "next",
       "canary": "canary",
       "allowMajor": true
     },

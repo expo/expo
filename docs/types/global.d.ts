@@ -6,6 +6,10 @@ interface Window {
 
   __sidebarScroll: number;
   sidebarState: Record<string, boolean>;
+  __expoWebMcpReady?: () => void;
+
+  cometlyDomainOverrides?: string[];
+  cometToken?: () => string;
 }
 
 interface ImportMeta {
@@ -16,12 +20,12 @@ interface ImportMeta {
 
 declare module NodeJS {
   interface Global {
-    tippy: any;
     __NEXT_DATA__: any;
   }
 }
 
 // Module declarations for non-typed libraries or types not exposed;
+declare module 'prismjs/components/*';
 declare module 'react-diff-view';
 declare module 'react-player/lib/players/FilePlayer';
 declare module 'turndown-plugin-gfm' {

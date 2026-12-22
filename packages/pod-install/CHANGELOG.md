@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Fix `pod install` recovery when an SDK update changes more than one local pod. ([#52151](https://github.com/expo/expo/pull/52151) by [@ramonclaudio](https://github.com/ramonclaudio))
+
 ## 1.2.1
 
 ### Patch Changes

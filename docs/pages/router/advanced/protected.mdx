@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## Overview
 
-Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to navigate to a protected screen, or if a screen becomes protected while it is active, they will be redirected to the anchor route (usually the index screen) or the first available screen in the stack.
+Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to open a screen whose guard fails and has no `redirectTo`, the navigation does nothing. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
 
 <FileTree
   files={[
@@ -50,7 +50,7 @@ export function AppLayout() {
 }
 ```
 
-In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to access `/private`, they are redirected to the anchor route, which is the **index** screen.
+In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to navigate to `/private`, the navigation does nothing. When the app opens at `/private`, it shows the anchor route, which is the **index** screen.
 
 Additionally, if the user is on `/private/page` and the `guard` condition changes to **false**, they will be redirected automatically.
 
@@ -112,7 +112,9 @@ In this case:
 
 ## Use the default redirect
 
-If access is denied, the navigator redirects to its anchor route or the first available screen.
+If the app opens at a protected route, the navigator shows its anchor route or the first available screen. If a guard changes while the protected screen shows, the stack returns to the nearest available screen below it, or to the anchor route when none remains. A navigation to a protected route without `redirectTo` does nothing.
+
+> **info** A navigation does nothing only when the navigator that contains the `Protected` component is already mounted. A navigation into a layout that is not mounted yet opens the anchor route of that layout. This includes a push that adds a new copy of a layout to the stack.
 
 <FileTree
   files={[
@@ -151,7 +153,7 @@ In this example, the **index** screen is protected and the `guard` is **false**,
 
 > **info** Available in **SDK 58 and later**.
 
-Use the `redirectTo` prop when a protected route should redirect to a specific route. It accepts the same string or object href as [`Link`](/router/basics/navigation/#links-and-buttons).
+Use the `redirectTo` prop when a protected route should redirect to a specific route. Set it to the name of a route in the same navigator, such as `login`:
 
 ```tsx src/app/_layout.tsx
 import { Stack } from 'expo-router';
@@ -161,7 +163,7 @@ const isLoggedIn = false;
 export function AppLayout() {
   return (
     <Stack>
-      <Stack.Protected guard={isLoggedIn} redirectTo="/login">
+      <Stack.Protected guard={isLoggedIn} redirectTo="login">
         <Stack.Screen name="private" />
       </Stack.Protected>
 
@@ -170,6 +172,34 @@ export function AppLayout() {
   );
 }
 ```
+
+> **warning** A link in `redirectTo`, such as `/login`, is deprecated. In development, the router shows a warning once per layout for each link, and only when the guard fails. A guard that passes shows no warning. A future release will remove support for links in `redirectTo`. Use a route name of the same navigator instead.
+
+When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
+
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+
+const isLoggedIn = false;
+const isSubscribed = false;
+
+export default function AppLayout() {
+  return (
+    <Stack>
+      <Stack.Protected guard={isLoggedIn} redirectTo="login">
+        <Stack.Protected guard={isSubscribed} redirectTo="upgrade">
+          <Stack.Screen name="premium" />
+        </Stack.Protected>
+      </Stack.Protected>
+
+      <Stack.Screen name="login" />
+      <Stack.Screen name="upgrade" />
+    </Stack>
+  );
+}
+```
+
+In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `upgrade`.
 
 ## Tabs and Drawer
 
@@ -205,4 +235,13 @@ Navigators created with `createStandardRouterNavigator` or `integrateWithRouter`
 
 ## Static rendering considerations
 
-Protected screens are evaluated on the client side only. During static site generation, no HTML files are created for protected routes. However, if users know the URLs of these routes, they can still request the corresponding HTML or JavaScript files directly. Protected screens are not a replacement for server-side authentication or access control.
+A static export generates an HTML file for each protected route. If the guard fails at build time, that file contains the screen that the app opens at that URL, such as the anchor route. See [Use the default redirect](#use-the-default-redirect). If the guard passes at build time, the HTML file contains the protected screen's content.
+
+After the app loads, Expo Router evaluates guards in the browser. Users can request the exported files directly, so use server-side authentication and access control to protect sensitive data.
+
+## Limitations
+
+- On the first render of the replacement screen, route hooks such as `usePathname` can still return the values of the removed screen.
+- If a handler changes a guard and then navigates, the guard change applies first. For example, if the handler then calls `router.push('/settings')`, the stack places the settings screen above the replacement screen.
+- `usePreventRemove` cannot stop a guard from removing a screen.
+- In a tab navigator, declare a tab for the replacement route. Otherwise, the navigator briefly shows no screen before it switches to the first visible tab, if one is available.

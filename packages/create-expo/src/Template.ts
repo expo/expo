@@ -10,7 +10,6 @@ import { glob } from 'tinyglobby';
 
 import { consumeMonorepoConfigAsync } from './createExpoConfig';
 import { sanitizedName } from './createFileTransform';
-import { SwiftPMUnsupportedError } from './error';
 import { Log } from './log';
 import type { PackageManagerName } from './resolvePackageManager';
 import { formatRunCommand } from './resolvePackageManager';
@@ -127,8 +126,8 @@ export function resolvePackageModuleId(moduleId: string) {
  */
 export async function extractAndPrepareTemplateAppAsync(
   projectRoot: string,
-  { npmPackage, swiftpm }: { npmPackage?: string | null; swiftpm?: boolean }
-): Promise<string> {
+  { npmPackage, cocoapods }: { npmPackage?: string | null; cocoapods?: boolean }
+): Promise<{ useCocoaPods: boolean }> {
   const projectName = path.basename(projectRoot);
 
   debug(`Extracting template app (pkg: ${npmPackage}, projectName: ${projectName})`);
@@ -145,10 +144,6 @@ export async function extractAndPrepareTemplateAppAsync(
       expName: projectName,
       disableCache: type === 'file',
     });
-  }
-
-  if (swiftpm) {
-    await assertSwiftPMSupportedAsync(projectRoot, 'template');
   }
 
   const monorepoConfig = await consumeMonorepoConfigAsync(projectRoot);
@@ -168,39 +163,63 @@ export async function extractAndPrepareTemplateAppAsync(
     throw error;
   }
 
-  await sanitizeTemplateAsync(projectRoot, { swiftpm });
-
-  return projectRoot;
+  return await sanitizeTemplateAsync(projectRoot, { cocoapods });
 }
 
-// Android resource XML (strings.xml): aapt2 resolves XML entities before its
-// own escape rules, so only &, <, > take entities; the rest (quotes, @, ?,
-// whitespace) needs Android's backslash escapes. The backslash escaping is a
-// copy of `XML.escapeAndroidString` from `@expo/config-plugins`, which this
-// package does not depend on.
-function escapeAndroidResourceValue(original: string): string {
-  const noAmps = original.replace(/&/g, '&amp;');
-  const noLt = noAmps.replace(/</g, '&lt;');
-  const noGt = noLt.replace(/>/g, '&gt;');
-  const escaped = noGt.replace(/[\n\r\t'"@?\\]/g, (m) => {
-    switch (m) {
+// Keep in sync with packages/@expo/config-plugins/src/utils/XML.ts.
+// Kept separate to avoid a runtime dependency on @expo/config-plugins.
+function escapeAndroidString(value: string): string {
+  let result = '';
+  let needsQuotes = false;
+
+  for (let index = 0; index < value.length; index++) {
+    const character = value.charAt(index);
+    switch (character) {
+      case '\0':
+        break;
       case '"':
       case "'":
       case '@':
       case '?':
       case '\\':
-        return '\\' + m;
+        result += '\\' + character;
+        break;
       case '\n':
-        return '\\n';
-      case '\r':
-        return '\\r';
+        result += '\\n';
+        break;
       case '\t':
-        return '\\t';
-      default:
-        throw new Error(`Cannot escape unhandled XML character: ${m}`);
+        result += '\\t';
+        break;
+      default: {
+        const code = value.charCodeAt(index);
+        if (code < 0x20 || code === 0xfffe || code === 0xffff) {
+          result += '\\u' + code.toString(16).padStart(4, '0');
+        } else {
+          result += character;
+          if (character === ' ' && result.charAt(result.length - 2) === ' ') {
+            needsQuotes = true;
+          }
+        }
+        break;
+      }
     }
-  });
-  return escaped.match(/(^\s|\s$)/) ? `"${escaped}"` : escaped;
+  }
+
+  if (
+    result.length === 0 ||
+    result.charAt(0).trim() === '' ||
+    result.charAt(result.length - 1).trim() === ''
+  ) {
+    needsQuotes = true;
+  }
+  return needsQuotes ? '"' + result + '"' : result;
+}
+
+function escapeAndroidResourceValue(original: string): string {
+  return escapeAndroidString(original)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function escapeXMLCharacters(original: string): string {
@@ -394,36 +413,28 @@ function templateHasNativeCode(root: string): boolean {
 }
 
 /**
- * Throw a `SwiftPMUnsupportedError` when the extracted project depends on a React Native version
- * older than 0.88. Versions that cannot be read here are left for `expo prebuild` to reject.
+ * Returns `false` when the project depends on a React Native version older than 0.88, which cannot
+ * set up Swift Package Manager. Versions that cannot be read here are left for `expo prebuild`.
  */
-export async function assertSwiftPMSupportedAsync(
-  projectRoot: string,
-  source: 'template' | 'example'
-): Promise<void> {
-  const packageJsonPath = path.join(projectRoot, 'package.json');
-  if (!fs.existsSync(packageJsonPath)) {
-    return;
-  }
+async function isSwiftPMSupportedAsync(projectRoot: string): Promise<boolean> {
   const { dependencies } = await JsonFile.readAsync<{ dependencies?: Record<string, string> }>(
-    packageJsonPath
+    path.join(projectRoot, 'package.json')
   );
-  const reactNativeVersion = dependencies?.['react-native'];
-  const [, major, minor] = reactNativeVersion?.match(/(\d+)\.(\d+)/) ?? [];
+  const [, major, minor] = dependencies?.['react-native']?.match(/(\d+)\.(\d+)/) ?? [];
   // Nightlies are versioned `0.0.0-<date>-<sha>`, so a minor of 0 is not an old release.
-  if (reactNativeVersion && Number(major) === 0 && Number(minor) >= 1 && Number(minor) < 88) {
-    const projectDir = path.relative(process.cwd(), projectRoot) || path.basename(projectRoot);
-    throw new SwiftPMUnsupportedError(source, reactNativeVersion, projectDir);
-  }
+  return !(Number(major) === 0 && Number(minor) >= 1 && Number(minor) < 88);
 }
 
 /**
- * Sanitize a template (or example) with expected `package.json` properties and files.
+ * Sanitize a template (or example) with expected `package.json` properties and files. Sets
+ * `ios.useCocoaPods` to `false` by default for new projects on supported React Native versions, or
+ * `true` with `cocoapods`, when the React Native version cannot use Swift Package Manager, or when
+ * the template already sets it to `true`, and returns whether the project uses CocoaPods.
  */
 export async function sanitizeTemplateAsync(
   projectRoot: string,
-  { swiftpm = false }: { swiftpm?: boolean } = {}
-) {
+  { cocoapods = false }: { cocoapods?: boolean } = {}
+): Promise<{ useCocoaPods: boolean }> {
   const projectName = path.basename(projectRoot);
 
   debug(`Sanitizing template or example app (projectName: ${projectName})`);
@@ -447,17 +458,19 @@ export async function sanitizeTemplateAsync(
     }
   }
 
-  // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema yet.
-  const defaultConfig: ExpoConfig & { experiments?: { swiftPackageManager?: boolean } } = {
-    name: projectName,
-    slug: projectName,
-    ...(swiftpm && { experiments: { swiftPackageManager: true } }),
-  };
-
+  const forceCocoaPods = cocoapods || !(await isSwiftPMSupportedAsync(projectRoot));
   const appFile = new JsonFile(path.join(projectRoot, 'app.json'), {
     default: {},
   });
   const appContent = (await appFile.readAsync()) as ExpoConfig | Record<'expo', ExpoConfig>;
+  const existingIos = ('expo' in appContent ? appContent.expo : appContent).ios;
+  const useCocoaPods = forceCocoaPods || existingIos?.useCocoaPods === true;
+  const defaultConfig: ExpoConfig = {
+    name: projectName,
+    slug: projectName,
+    ios: { useCocoaPods },
+  };
+
   const appJson = deepMerge(
     appContent,
     'expo' in appContent ? { expo: defaultConfig } : defaultConfig
@@ -514,6 +527,9 @@ export async function sanitizeTemplateAsync(
   }
 
   await packageFile.writeAsync(packageJson);
+
+  const { ios } = 'expo' in appJson ? appJson.expo : appJson;
+  return { useCocoaPods: ios?.useCocoaPods !== false };
 }
 
 export function validateName(name?: string): string | true {

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { getRouteInfoFromState } from '../global-state/getRouteInfoFromState';
+import { getNavigationHrefFromState } from '../global-state/getRouteInfoFromState';
 import {
   useStateForPath,
   type NavigationRoute,
@@ -45,7 +45,7 @@ export function useBuildHref() {
 
         return state;
       };
-      const href = getRouteInfoFromState(addState(currentState)).pathnameWithParams;
+      const href = getNavigationHrefFromState(addState(currentState));
       cache.set(route, href);
       return href;
     };

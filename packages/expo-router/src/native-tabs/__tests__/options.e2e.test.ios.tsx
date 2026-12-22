@@ -1,20 +1,12 @@
-import { screen, act, fireEvent } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import React from 'react';
-import { Button, View } from 'react-native';
+import { View } from 'react-native';
 import { Tabs, type TabsScreenProps } from 'react-native-screens';
 
 import { HrefPreview } from '../../link/preview/HrefPreview';
 import { renderRouter, within } from '../../testing-library';
 import { NativeTabs } from '../NativeTabs';
-import type {
-  DrawableIcon,
-  MaterialIcon,
-  NativeTabsTriggerIconProps,
-  SFSymbolIcon,
-  SrcIcon,
-} from '../common/elements';
-import type { NativeTabOptions } from '../types';
-import { appendIconOptions } from '../utils/optionsIconConverter';
+import type { DrawableIcon, MaterialIcon, SFSymbolIcon, SrcIcon } from '../common/elements';
 
 jest.mock('react-native-screens', () => {
   const { View }: typeof import('react-native') = jest.requireActual('react-native');
@@ -31,11 +23,20 @@ jest.mock('react-native-screens', () => {
   };
 });
 
+// Mocked so a test can replace `isScreens5`; everything else stays real.
+jest.mock('../../optional-libraries/react-native-screens', () => ({
+  ...jest.requireActual('../../optional-libraries/react-native-screens'),
+}));
+
 // `Tabs` is mocked by `jest.mock` above; cast to read `.mock` with the props type.
 // `icon` and `selectedIcon` are not in `TabsScreenProps`. Tests check that they are not passed at the top level.
 const TabsScreen = Tabs.Screen as jest.MockedFunction<
   (props: TabsScreenProps & { icon?: unknown; selectedIcon?: unknown }) => React.ReactNode
 >;
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 it('can pass props via unstable_nativeProps', async () => {
   const indexOptions = {
@@ -289,28 +290,6 @@ describe('Icons', () => {
     } as TabsScreenProps);
   });
 
-  it('when using Icon with sf object, values are passed correctly', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Icon sf={{ default: 'stairs', selected: 'star.bubble' }} />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
-      ios: {
-        icon: { type: 'sfSymbol', name: 'stairs' },
-        selectedIcon: { type: 'sfSymbol', name: 'star.bubble' },
-      },
-    } as TabsScreenProps);
-  });
-
   it('when using Icon drawable on iOS, no value is passed', async () => {
     await renderRouter({
       _layout: () => (
@@ -509,17 +488,29 @@ describe('Icons', () => {
     },
     {
       src: { uri: 'some-uri' },
-      expectedIcon: { type: 'imageSource', imageSource: { uri: 'some-uri' } },
+      expectedIcon: {
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      },
     },
     {
       src: { uri: 'some-uri' },
       drawable: 'ic_some_drawable',
-      expectedIcon: { type: 'imageSource', imageSource: { uri: 'some-uri' } },
+      expectedIcon: {
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      },
     },
     {
       src: { uri: 'some-uri' },
       md: 'home',
-      expectedIcon: { type: 'imageSource', imageSource: { uri: 'some-uri' } },
+      expectedIcon: {
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      },
     },
   ] as (DrawableIcon &
     MaterialIcon &
@@ -546,78 +537,218 @@ describe('Icons', () => {
     }
   );
 
-  // React Native Screens throws when `icon` and `selectedIcon` have different types, so both
-  // states have to use the same rendering mode — the one resolved for the normal state.
   describe('rendering mode', () => {
-    let warnSpy: jest.SpyInstance;
+    it('renders an image as a template in a state with an icon color and keeps its colors in a state without one', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs iconColor={{ selected: 'red' }}>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon src={{ uri: 'some-uri' }} />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
 
-    beforeEach(() => {
-      warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'template',
+      });
     });
 
-    afterEach(() => {
-      warnSpy.mockRestore();
+    it('renders an image as a template in both states when iconColor is set', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs iconColor="red">
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon src={{ uri: 'some-uri' }} />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'template',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'template',
+      });
     });
 
-    it.each([
-      {
-        name: 'only selectedIconColor is set',
-        iconColor: { selected: 'red' } as const,
-        expectedType: 'imageSource',
-        expectsWarning: true,
-      },
-      {
-        // `iconColor` applies to every state, so both icons agree without a warning.
-        name: 'only iconColor is set',
-        iconColor: { default: 'red' } as const,
-        expectedType: 'templateSource',
-        expectsWarning: false,
-      },
-      {
-        name: 'both icon colors are set',
-        iconColor: { default: 'blue', selected: 'red' } as const,
-        expectedType: 'templateSource',
-        expectsWarning: false,
-      },
-      {
-        name: 'no icon color is set',
-        iconColor: undefined,
-        expectedType: 'imageSource',
-        expectsWarning: false,
-      },
-    ])(
-      'icon and selectedIcon are $expectedType when $name',
-      async ({ iconColor, expectedType, expectsWarning }) => {
-        await renderRouter({
-          _layout: () => (
-            <NativeTabs iconColor={iconColor}>
-              <NativeTabs.Trigger name="index">
-                <NativeTabs.Trigger.Icon src={{ uri: 'some-uri' }} />
-              </NativeTabs.Trigger>
-            </NativeTabs>
-          ),
-          index: () => <View testID="index" />,
-        });
+    it('keeps the image colors in both states when no icon color is set', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon src={{ uri: 'some-uri' }} />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
 
-        expect(screen.getByTestId('index')).toBeVisible();
-        expect(TabsScreen).toHaveBeenCalledTimes(1);
-        const { icon, selectedIcon } = TabsScreen.mock.calls[0]![0].ios ?? {};
-        expect(icon?.type).toBe(expectedType);
-        expect(selectedIcon?.type).toBe(expectedType);
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+    });
 
-        if (expectsWarning) {
-          expect(warnSpy).toHaveBeenCalledWith(
-            expect.stringContaining(
-              'NativeTabs does not currently support rendering icons in different modes'
-            )
-          );
-          // The warning names the tab so it can be found in a layout with many triggers.
-          expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('"index" tab'));
-        } else {
-          expect(warnSpy).not.toHaveBeenCalled();
-        }
-      }
-    );
+    it('keeps the image colors when renderingMode is "original" and an icon color is set', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs iconColor="red">
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon src={{ uri: 'some-uri' }} renderingMode="original" />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+    });
+
+    it('passes a different renderingMode for each image state', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon
+                src={{ default: { uri: 'default-uri' }, selected: { uri: 'selected-uri' } }}
+                renderingMode={{ default: 'template', selected: 'original' }}
+              />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'default-uri' },
+        renderingMode: 'template',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'selected-uri' },
+        renderingMode: 'original',
+      });
+    });
+
+    it('renders one image differently in the selected state when only the selected renderingMode is set', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs iconColor="red">
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon
+                src={{ uri: 'some-uri' }}
+                renderingMode={{ selected: 'original' }}
+              />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'template',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'imageSource',
+        imageSource: { uri: 'some-uri' },
+        renderingMode: 'original',
+      });
+    });
+
+    it('renders an SF Symbol in monochrome when renderingMode is "template"', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon sf="cloud.sun.fill" renderingMode="template" />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'sfSymbol',
+        name: 'cloud.sun.fill',
+        renderingMode: 'monochrome',
+      });
+    });
+
+    it('passes a different renderingMode for each SF Symbol state', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon
+                sf={{ default: 'cloud.sun', selected: 'cloud.sun.fill' }}
+                renderingMode={{ default: 'template', selected: 'original' }}
+              />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(TabsScreen).toHaveBeenCalledTimes(1);
+      expect(TabsScreen.mock.calls[0]![0].ios?.icon).toEqual({
+        type: 'sfSymbol',
+        name: 'cloud.sun',
+        renderingMode: 'monochrome',
+      });
+      expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toEqual({
+        type: 'sfSymbol',
+        name: 'cloud.sun.fill',
+        renderingMode: 'original',
+      });
+    });
   });
 
   it('when using Icon xcasset, it is passed as an asset catalog icon', async () => {
@@ -687,62 +818,45 @@ describe('Icons', () => {
 
     warnSpy.mockRestore();
   });
+
+  it('when using Icon xcasset with react-native-screens 5, it does not pass the icon and warns', async () => {
+    const isScreens5Replacement = jest.replaceProperty(
+      jest.requireMock<typeof import('../../optional-libraries/react-native-screens')>(
+        '../../optional-libraries/react-native-screens'
+      ),
+      'isScreens5',
+      true
+    );
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await renderRouter({
+      _layout: () => (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index">
+            <NativeTabs.Trigger.Icon
+              xcasset={{ default: 'home-outline', selected: 'home-filled' }}
+            />
+          </NativeTabs.Trigger>
+        </NativeTabs>
+      ),
+      index: () => <View testID="index" />,
+    });
+
+    expect(screen.getByTestId('index')).toBeVisible();
+    expect(TabsScreen).toHaveBeenCalledTimes(1);
+    expect(TabsScreen.mock.calls[0]![0].ios?.icon).toBeUndefined();
+    expect(TabsScreen.mock.calls[0]![0].ios?.selectedIcon).toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledWith(
+      'The "index" tab uses an `xcasset` icon, which NativeTabs cannot show with react-native-screens 5 yet. ' +
+        'Use the `sf` or `src` prop of `NativeTabs.Trigger.Icon` instead.'
+    );
+
+    warnSpy.mockRestore();
+    isScreens5Replacement.restore();
+  });
 });
 
 describe('Badge', () => {
-  it('passes badge value via Badge element', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge>5</NativeTabs.Trigger.Badge>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
-      badgeValue: '5',
-    } as TabsScreenProps);
-  });
-
-  it('passes badge value as string', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge>New</NativeTabs.Trigger.Badge>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
-      badgeValue: 'New',
-    } as TabsScreenProps);
-  });
-
-  it('does not pass badge when Badge is not used', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0]).not.toHaveProperty('badgeValue');
-  });
-
   it('uses last Badge value when multiple are provided', async () => {
     await renderRouter({
       _layout: () => (
@@ -762,23 +876,6 @@ describe('Badge', () => {
     expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
       badgeValue: '3',
     } as TabsScreenProps);
-  });
-
-  it('when empty Badge is used, passes space to badgeValue', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0].badgeValue).toBe(' '); // Space is used to show empty badge
   });
 
   it('when empty Badge is used with hidden, passes undefined to badgeValue', async () => {
@@ -876,21 +973,34 @@ describe('Label', () => {
     expect(TabsScreen.mock.calls[0]![0].title).toBe('index'); // Route name is used as title when Label is empty
   });
 
-  it('when Label with hidden is used, passes empty string to title', async () => {
+  it('uses the visible Label as the accessibility label when a screen replaces a hidden Label', async () => {
     await renderRouter({
       _layout: () => (
         <NativeTabs>
           <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Label hidden />
+            <NativeTabs.Trigger.Label hidden>Home</NativeTabs.Trigger.Label>
           </NativeTabs.Trigger>
         </NativeTabs>
       ),
-      index: () => <View testID="index" />,
+      index: () => (
+        <View testID="index">
+          <NativeTabs.Trigger name="index">
+            <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
+          </NativeTabs.Trigger>
+        </View>
+      ),
     });
 
     expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(1);
-    expect(TabsScreen.mock.calls[0]![0].title).toBe(''); // Route name is used as title when Label is empty
+    expect(TabsScreen).toHaveBeenCalledTimes(2);
+    // First render uses the layout options only.
+    expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
+      title: '',
+      tabBarItemAccessibilityLabel: 'Home',
+    } as TabsScreenProps);
+    const lastProps = TabsScreen.mock.calls[1]![0];
+    expect(lastProps.title).toBe('Profile');
+    expect(lastProps.tabBarItemAccessibilityLabel).toBe('Profile');
   });
 
   it('when selectedLabelStyle is provided, it is passed to screen', async () => {
@@ -962,29 +1072,6 @@ describe('Label', () => {
 
 describe('Tab options', () => {
   describe('disablePopToTop', () => {
-    it('When disablePopToTop is true, popToRoot is false', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs>
-            <NativeTabs.Trigger name="index" disablePopToTop>
-              <NativeTabs.Trigger.Label>Custom Title</NativeTabs.Trigger.Label>
-            </NativeTabs.Trigger>
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(TabsScreen).toHaveBeenCalledTimes(1);
-      expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
-        specialEffects: {
-          repeatedTabSelection: {
-            popToRoot: false,
-          },
-        },
-      } as TabsScreenProps);
-    });
-
     it('When disablePopToTop is not set or false, popToRoot is true', async () => {
       await renderRouter({
         _layout: () => (
@@ -1023,29 +1110,6 @@ describe('Tab options', () => {
   });
 
   describe('disableScrollToTop', () => {
-    it('When disableScrollToTop is true, scrollToTop is false', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs>
-            <NativeTabs.Trigger name="index" disableScrollToTop>
-              <NativeTabs.Trigger.Label>Custom Title</NativeTabs.Trigger.Label>
-            </NativeTabs.Trigger>
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(TabsScreen).toHaveBeenCalledTimes(1);
-      expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
-        specialEffects: {
-          repeatedTabSelection: {
-            scrollToTop: false,
-          },
-        },
-      } as TabsScreenProps);
-    });
-
     it('When disableScrollToTop is not set or false, scrollToTop is true', async () => {
       await renderRouter({
         _layout: () => (
@@ -1302,40 +1366,6 @@ describe('Dynamic options', () => {
     } as TabsScreenProps);
   });
 
-  it('can dynamically update options with state update', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Label>Initial Title</NativeTabs.Trigger.Label>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: function Index() {
-        const [value, setValue] = React.useState(0);
-        const label = `Updated Title ${value}`;
-        return (
-          <View testID="index">
-            <NativeTabs.Trigger name="index">
-              <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
-            </NativeTabs.Trigger>
-            <Button title="Update" testID="update-button" onPress={() => setValue((v) => v + 1)} />
-          </View>
-        );
-      },
-    });
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsScreen).toHaveBeenCalledTimes(2);
-    expect(TabsScreen.mock.calls[0]![0].title).toBe('Initial Title');
-    expect(TabsScreen.mock.calls[1]![0].title).toBe('Updated Title 0');
-    await act(() => fireEvent.press(screen.getByTestId('update-button')));
-    expect(TabsScreen).toHaveBeenCalledTimes(3);
-    expect(TabsScreen.mock.calls[2]![0].title).toBe('Updated Title 1');
-    await act(() => fireEvent.press(screen.getByTestId('update-button')));
-    expect(TabsScreen).toHaveBeenCalledTimes(4);
-    expect(TabsScreen.mock.calls[3]![0].title).toBe('Updated Title 2');
-  });
-
   it('can be used in preview', async () => {
     await renderRouter({
       _layout: () => (
@@ -1388,61 +1418,5 @@ describe('Dynamic options', () => {
         selectedIcon: undefined,
       },
     } as TabsScreenProps);
-  });
-});
-
-describe(appendIconOptions, () => {
-  const ICON_FAMILY = {
-    getImageSource: (name: 'a' | 'b' | 'c') => Promise.resolve({ uri: name }),
-  };
-  it.each([
-    [{}, {}],
-    [{ sf: '0.circle' }, { icon: { sf: '0.circle' }, selectedIcon: undefined }],
-    [
-      { sf: { default: '0.circle', selected: 'o.circle.fill' } },
-      { icon: { sf: '0.circle' }, selectedIcon: { sf: 'o.circle.fill' } },
-    ],
-    [
-      { sf: { selected: 'o.circle.fill' } },
-      { icon: undefined, selectedIcon: { sf: 'o.circle.fill' } },
-    ],
-    [
-      { src: { uri: 'xxx', scale: 2 } },
-      { icon: { src: { uri: 'xxx', scale: 2 } }, selectedIcon: undefined },
-    ],
-    [
-      { src: { default: 'xxx', selected: 'yyy' } },
-      { icon: { src: 'xxx' }, selectedIcon: { src: 'yyy' } },
-    ],
-    [
-      {
-        sf: '0.circle',
-        src: <NativeTabs.Trigger.VectorIcon family={ICON_FAMILY} name="a" />,
-      },
-      { icon: { sf: '0.circle' }, selectedIcon: undefined },
-    ],
-  ] as [NativeTabsTriggerIconProps, NativeTabOptions][])(
-    'should append icon props %p to options correctly',
-    (props, expected) => {
-      const options: NativeTabOptions = {};
-      appendIconOptions(options, props);
-      expect(options).toEqual(expected);
-    }
-  );
-  it('when vector icon is used, promise is set', () => {
-    const options: NativeTabOptions = {};
-    const props: NativeTabsTriggerIconProps = {
-      src: {
-        default: <NativeTabs.Trigger.VectorIcon family={ICON_FAMILY} name="a" />,
-        selected: { uri: 'yyy' },
-      },
-    };
-    appendIconOptions(options, props);
-    expect(options).toEqual({
-      icon: { src: expect.any(Promise) },
-      selectedIcon: {
-        src: { uri: 'yyy' },
-      },
-    });
   });
 });

@@ -1,4 +1,5 @@
 import type { DynamicConvention, MiddlewareNode, RouteNode } from './Route';
+import { NATIVE_INTENT_FILE_REGEX } from './constants';
 import {
   matchArrayGroupName,
   matchDynamicName,
@@ -34,6 +35,8 @@ export type Options = {
   redirects?: RedirectConfig[];
   /** Rewrite rules declared in config plugin options */
   rewrites?: RewriteConfig[];
+  /** Production origin declared in config plugin options */
+  origin?: string | boolean;
   /** Global headers declared in config plugin options */
   headers?: Record<string, string | string[]>;
   /** Per-path header rules declared in config plugin options */
@@ -183,7 +186,8 @@ function getMiddleware(contextModule: RequireContext, options: Options): Middlew
 function getDirectoryTree(contextModule: RequireContext, options: Options) {
   const importMode = options.importMode || process.env.EXPO_ROUTER_IMPORT_MODE;
 
-  const ignoreList: RegExp[] = [/^\.\/\+(html|native-intent)\.[tj]sx?$/]; // Ignore the top level ./+html file
+  // Ignore the top level ./+html and ./+native-intent files
+  const ignoreList: RegExp[] = [/^\.\/\+html\.[tj]sx?$/, NATIVE_INTENT_FILE_REGEX];
 
   if (options.ignore) {
     ignoreList.push(...options.ignore);

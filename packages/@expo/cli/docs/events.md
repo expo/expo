@@ -1,29 +1,49 @@
-# Structured Event Logging (`2g`)
+# Structured event logs with [`2g`](https://github.com/kitten/2g)
 
-Expo CLI emits structured JSONL events through [`2g`](https://github.com/kitten/2g), a
-low-overhead session logger that automated tooling and agents can discover, replay, tail,
-and export. The CLI uses the library directly — there is no in-tree wrapper. This doc covers
-how we define and emit events; to _read_ sessions, run `2g --help`, which is self-describing.
+## Reading logs
 
-## Activation
+From the repository root, find the running or recently stopped session by command and project directory. [Ready dev servers](../src/start/server/DevServerManager.ts) also report their URL and port.
 
-`installEventLogger()` runs once per process. `src/index.ts` parses enough argv to identify the
-Expo command, then calls `installEventLogger({ command, version })` before any output. That single
-call honors `LOG_EVENTS`, child-process IPC, and bounded sessions under the system temp dir in
-`2g`'s precedence order.
-
-`LOG_EVENTS` overrides the destination — a file, or `1`/`2` for stdout/stderr:
-
-```bash
-LOG_EVENTS=events.jsonl npx expo start    # write to a file
-LOG_EVENTS=1 npx expo start               # stdout (console → stderr)
+```sh
+pnpx 2g ps --json
+pnpx 2g tap <session-id> --debug
 ```
+
+See `pnpx 2g --help` for live streaming and filtering, and `pnpx 2g export --help` for traces from running sessions or saved logs.
+
+### Finding events
+
+For bundling, check `metro` and `resolve` in the CLI, [`config`, `transform` and `serializer`](../../metro-config/README.md#diagnostics) in Metro config, and [`filemap`](../../metro-file-map/README.md#diagnostics) in the file map.
+
+When investigating a failed bundle, omit `--spans`. It hides [`metro:bundling:failed`](../src/start/server/metro/MetroTerminalReporter.ts) because the event has no duration.
+
+List event names and payloads from the package that defines them. Use its local `2g` because `pnpx 2g` omits TypeScript.
+
+```sh
+pnpm -C packages/@expo/cli exec 2g typegen -p tsconfig.json --json
+```
+
+## Recording debug events
+
+`tap --debug` can only replay what was recorded. If debug events are missing, rerun the command with `LOG_DEBUG`. For example, `LOG_DEBUG='filemap:*'` records all debug categories but mirrors only file map events to stderr. `EXPO_DEBUG=1` and `DEBUG=expo:*` default `LOG_DEBUG` to `*`.
+
+## Capturing output directly
+
+[Expo CLI](../src/index.ts) normally keeps a bounded session in the system temporary directory. Inspection commands skip logging. An inherited IPC logger takes precedence over `LOG_EVENTS`.
+
+```sh
+LOG_EVENTS=events.jsonl npx expo start
+```
+
+Explicit targets include debug events by default and bypass `pnpx 2g ps`. Use a file to preserve stdout for machine-readable output. `LOG_EVENTS=1` sends events to stdout and console output to stderr. `LOG_EVENTS=2` sends events to stderr.
 
 ## Defining events
 
-Create a logger with `events(category)` and declare its payloads by augmenting `2g`'s
-`EventRegistry` via declaration merging. Keys are fully-qualified `category:event_name`
-strings; there is no central registry file.
+Scripts can read non-debug events through [`npx expo command:events`](../src/command/events/eventsAsync.ts). Treat names and payloads as user-facing. Check compatibility before renaming events, changing fields or moving events to debug level.
+
+Reuse an existing category where possible. Use `events(category)` for normal sessions and `events.debug(category)` for high-volume diagnostics or implementation details.
+
+Augment `2g`'s `EventRegistry` near the feature that emits the events. Use fully qualified `category:event_name` keys.
 
 ```ts
 import { events } from '2g';
@@ -42,15 +62,14 @@ Payload fields must not use the reserved wire keys `_e`, `_t`, `_d`, `_l`, or `_
 
 ## Emitting events
 
-Names and payloads are type-checked against the merged registry; when the logger is inactive,
-`event()` is a cheap no-op.
+TypeScript checks names and payloads against the merged registry. When the logger is inactive, `event()` is a cheap no-op.
 
 ```ts
 event('something_started', { platform: 'ios' });
 event('something_started', { wrong: true }); // TS error
 ```
 
-Use `event.span()` for a start/end pair with a measured duration (recorded as `_d`, ms):
+Calling the function returned by `event.span()` emits one completion event with elapsed time in milliseconds (`_d`).
 
 ```ts
 const done = event.span();
@@ -58,44 +77,20 @@ const done = event.span();
 done('something_finished', { platform: 'ios' });
 ```
 
-### `events` vs `events.debug`
-
-`events.debug(category)` creates a logger for chatty, debug-level events (marked `_l: 1`). A
-session records them only when the process runs with `LOG_DEBUG` set, and `2g` reads them back
-only with `--debug`. Use `events()` for events worth keeping in the bounded history;
-`events.debug()` for high-volume diagnostics.
-
-The CLI's diagnostic logging is organized into one category per sub-feature (`devserver`,
-`tunnel`, `metro`, `resolve`, `hmr`, `inspector`, `manifest`, `middleware`, `ssr`, `rsc`,
-`router`, `atlas`, `typegen`, `devtools`, `interface`, `platform`, `run`, `prebuild`, `export`,
-`install`, `doctor`, `api`, `utils`, `telemetry`, …) so `LOG_DEBUG=<category>:*` targets a
-single subsystem — the structured successor to the old `DEBUG=expo:<area>:*` namespaces.
-
-`src/index.ts` bridges the legacy switches: `EXPO_DEBUG=1` (or `DEBUG=expo:*`) sets `LOG_DEBUG=*`,
-so existing muscle memory keeps surfacing debug events on stderr.
-
 ## Deferred payload helpers
 
 `event.path(absolutePath)` and `event.error(error)` return `Serialized<T>` wrappers
 (`{ toJSON(): T }`) that only do their work when an event is actually written, so inactive
 loggers skip the cost. Payloads accept `Serialized<T>` wherever the declared type expects `T`.
 
-- `event.path(p)` — logs a path relative to the log target (e.g.
+- `event.path(p)` — logs a path relative to the working directory (e.g.
   `event('config', { serverRoot: event.path(serverRoot) })`).
 - `event.error(err)` — serializes an error to `{ name, message, code, stack, cause }`, with
   cause chains resolved recursively.
 
-## Reading logs
-
-Run `2g --help`. It covers everything — selectors, filters, formats, and which command to
-use (follow a live session, save a Chrome/OTLP trace, or run and trace a one-off command).
-Read it before reaching for a recipe; it is the source of truth, and duplicating it here
-would only go stale.
-
 ## Testing
 
-Capture a subprocess's events with `captureEvents` from `2g/api`, which hands the child a pipe
-as its `LOG_EVENTS` target (the same mechanism `2g record` uses):
+Use `captureEvents` to pipe events from a subprocess into a test.
 
 ```ts
 import { spawn } from 'node:child_process';
@@ -106,11 +101,8 @@ const child = spawn('expo', ['export'], capture.spawnOptions({ env: process.env 
 const events = await capture.attach(child).collect();
 ```
 
-Events flush on natural exit; child code that calls `process.exit()` should
-`await flushEventLogger()` first, or trailing events may be lost.
+Events flush on natural exit. Before calling `process.exit()`, call `await flushEventLogger()` to avoid losing trailing events.
 
 ## Reducing terminal noise
 
-`src/utils/interactive.ts` exposes `shouldReduceLogs()` — true when the logger is active and
-`EXPO_UNSTABLE_HEADLESS` is set — used to quiet interactive/noisy terminal output in favor of
-the event log. It also backs `isInteractive()`.
+With an active logger and `EXPO_UNSTABLE_HEADLESS` set, [`shouldReduceLogs()`](../src/utils/interactive.ts) returns true and `isInteractive()` returns false. Check the event log for missing terminal output.

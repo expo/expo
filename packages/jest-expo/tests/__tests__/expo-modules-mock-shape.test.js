@@ -13,6 +13,10 @@ const BLACKLIST = [
   'TestExpoUi',
   'WorkletsTesterModule',
   'ExpoVideoDashSupportModule',
+  'BenchmarkingExpoModule',
+  'NativeModulesTester',
+  'SimpleModule',
+  'TestView',
   // Dev-client tooling — not shipped by published apps.
   'ExpoDevMenu',
   'ExpoDevLauncher',
@@ -44,5 +48,13 @@ describe('generated expoModules mock', () => {
   it('includes a representative sample of SDK modules', () => {
     const methodModules = Object.keys(proxy.exportedMethods.mock);
     expect(methodModules.length).toBeGreaterThan(30);
+  });
+
+  it('includes the API of modules written with the @ExpoModule macro', () => {
+    expect(proxy.exportedMethods.mock.ExpoHaptics).toContainEqual(
+      expect.objectContaining({ name: 'impactAsync', argumentsCount: 1 })
+    );
+    expect(proxy.modulesConstants.mockDefinition.ExpoBattery.isSupported.type).toBe('boolean');
+    expect(proxy.viewManagersMetadata.mock.ExpoBlur.propNames).toContain('intensity');
   });
 });

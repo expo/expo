@@ -1,0 +1,31 @@
+package <%- project.package %>
+
+import android.content.Context
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.LinearLayout
+import android.widget.TextView
+import io.github.expo.modules.v2.ExpoView
+import io.github.expo.modules.v2.ViewProps
+import io.github.expo.modules.v2.react.views.ExpoNativeView
+
+@ViewProps
+class <%- project.viewName %>Props
+
+@ExpoView
+class <%- project.viewName %>(context: Context) : ExpoNativeView<<%- project.viewName %>Props>(context) {
+  init {
+    val container = LinearLayout(context).apply {
+      layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(Color.parseColor("#aabbcc"))
+    }
+    val label = TextView(context).apply {
+      text = "<%- project.name %> - native view"
+      gravity = Gravity.CENTER
+    }
+    container.addView(label)
+    addView(container)
+  }
+}

@@ -3,9 +3,11 @@
  *
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
+ *
+ * @flow strict-local
+ * @format
  */
 
-import fs from 'fs';
 import invariant from 'invariant';
 import path from 'path';
 
@@ -13,6 +15,7 @@ import H from '../constants';
 import { isFallbackDir, shouldFallbackCrawlDir } from '../crawlers/node/fallback';
 import type {
   CacheData,
+  CanonicalPath,
   FallbackFilesystem,
   FileData,
   FileMetadata,
@@ -20,119 +23,173 @@ import type {
   FileSystemListener,
   LookupResult,
   MutableFileSystem,
+  Observations,
   Path,
   ProcessFileFunction,
 } from '../types';
-import { RootPathUtils, getAncestorOfRootIdx, pathsToPattern } from './RootPathUtils';
-import normalizePathSeparatorsToPosix from './normalizePathSeparatorsToPosix';
+import {
+  RootPathUtils,
+  getAncestorOfRootIdx,
+  joinNormalPath,
+  pathsToPattern,
+} from './RootPathUtils';
 import normalizePathSeparatorsToSystem from './normalizePathSeparatorsToSystem';
 
 type DirectoryNode = Map<string, MixedNode | null>;
 type FileNode = FileMetadata;
 type MixedNode = FileNode | DirectoryNode;
 
-type SegmentCallback = (
-  node: DirectoryNode,
-  normalPath: string,
-  segmentName: string,
-  ancestorOfRootIdx: number | undefined
-) => void;
-
-type MakeDirsSegmentCallback = (
-  node: DirectoryNode,
-  normalPath: string,
-  segmentName: string,
-  ancestorOfRootIdx: number | undefined,
-  isNewlyCreated: boolean
-) => void;
-
-type WalkResult =
-  | {
-      exists: true;
-      ancestorOfRootIdx: number | undefined;
-      canonicalPath: string;
-      node: MixedNode;
-      parentNode: DirectoryNode;
-    }
-  | {
-      exists: true;
-      ancestorOfRootIdx: number | undefined;
-      canonicalPath: string;
-      node: DirectoryNode;
-      parentNode: undefined;
-    }
-  | {
-      exists: false;
-      canonicalMissingPath: string;
-      missingSegmentName: string;
-    };
-
-type FollowState = {
-  parentNode: DirectoryNode;
-  ancestorOfRootIdx: number | undefined;
-  targetNormalPath: string;
-  fromIdx: number;
-  unseenPathFromIdx: number;
-  followedSymlinks: number;
-};
-
-type HierAncestor = {
-  ancestorOfRootIdx: number | undefined;
-  node: DirectoryNode;
-  normalPath: string;
-  segmentName: string;
-};
-
 function isDirectory(node: MixedNode | null | undefined): node is DirectoryNode {
-  return node != null && typeof (node as DirectoryNode).get === 'function';
+  return node != null && !Array.isArray(node);
 }
 
-function isRegularFile(node: FileMetadata | null | undefined): boolean {
+function isRegularFile(node: FileNode | null | undefined): boolean {
   return node != null && node[H.SYMLINK] === 0;
 }
 
-// POSIX SYMLOOP_MAX. Bounded counter instead of a per-walk `Set` of
-// visited targets — cycles are rare; bailing after N follows is enough.
-const SYMLOOP_MAX = 40;
+// The limit Linux applies when resolving a path (`MAXSYMLINKS`). A count rather
+// than a set of visited targets because a symlink into itself (`a -> a/b`)
+// gives a longer target on every follow, and so never repeats one.
+const MAX_SYMLINK_FOLLOWS = 40;
 
-interface DeserializedSnapshotInput {
+type LookupOptions = Readonly<{
+  collectAncestors:
+    | {
+        ancestorOfRootIdx: number | null | undefined;
+        node: DirectoryNode;
+        normalPath: string;
+        segmentName: string;
+      }[]
+    | null
+    | undefined;
+  // Record into which the canonical paths of traversed symlinks will be
+  // added, as `content`. Null for performance if not needed.
+  observations: Observations | null | undefined;
+
+  // Low-level callbacks called on mutations of TreeFS data.
+  // Null for performance if not needed.
+  changeListener: FileSystemListener | null | undefined;
+
+  // Like lstat vs stat, whether to follow a symlink at the basename of
+  // the given path, or return the details of the symlink itself.
+  followLeaf: boolean;
+  // Whether to (recursively) create missing directory nodes during
+  // traversal, useful when adding files. Will throw if an expected
+  // directory is already present as a file.
+  makeDirectories: boolean;
+  // Resume traversal from a known directory node, whose normal path is
+  // the prefix of the requested path ending at pathIdx - 1.
+  start:
+    | {
+        ancestorOfRootIdx: number | null | undefined;
+        node: DirectoryNode;
+        pathIdx: number;
+      }
+    | null
+    | undefined;
+}>;
+
+// All fields of `LookupOptions` are required so that each lookup passes the same
+// object shape, which keeps reading them monomorphic on the hottest path in
+// resolution. Extend these rather than writing out new options.
+const LOOKUP_OPTIONS: LookupOptions = {
+  collectAncestors: null,
+  observations: null,
+  changeListener: null,
+  followLeaf: true,
+  makeDirectories: false,
+  start: null,
+};
+const LOOKUP_OPTIONS_NO_FOLLOW_LEAF: LookupOptions = {
+  ...LOOKUP_OPTIONS,
+  followLeaf: false,
+};
+
+// Whether a normal path is within an ancestor ('' contains every path).
+function isWithinNormal(normalPath: string, ancestorNormalPath: string): boolean {
+  return (
+    ancestorNormalPath === '' ||
+    (normalPath.startsWith(ancestorNormalPath) &&
+      (normalPath.length === ancestorNormalPath.length ||
+        normalPath[ancestorNormalPath.length] === path.sep))
+  );
+}
+
+// Where the deepest missing parent named `segment` of a hierarchical lookup's
+// start path ends, as an index into the lookup's canonical missing path joined
+// with its remaining path, or -1 if there is none. The start path's own name
+// doesn't count, and nor do the ancestors of a symlink's target, which the
+// lookup doesn't walk. `lookup` is #lookupByNormalPath's result for the
+// missing start path.
+function missingParentSegmentEnd(
+  lookup: Readonly<{
+    canonicalMissingPath: string;
+    missingSegmentName: string;
+    remainingPath: string;
+    unseenPathFromIdx: number;
+  }>,
+  segment: string
+): number {
+  const { canonicalMissingPath, missingSegmentName, remainingPath, unseenPathFromIdx } = lookup;
+  if (remainingPath === '') {
+    return -1;
+  }
+  let segmentEnd =
+    missingSegmentName === segment && canonicalMissingPath.length > unseenPathFromIdx
+      ? canonicalMissingPath.length
+      : -1;
+  // Every segment of the remaining path but the last, which may be followed
+  // by a trailing separator.
+  const remainingFromIdx = canonicalMissingPath.length + 1;
+  let start = Math.max(0, unseenPathFromIdx - remainingFromIdx);
+  let end = remainingPath.indexOf(path.sep, start);
+  while (end !== -1 && end !== remainingPath.length - 1) {
+    if (end - start === segment.length && remainingPath.startsWith(segment, start)) {
+      segmentEnd = remainingFromIdx + end;
+    }
+    start = end + 1;
+    end = remainingPath.indexOf(path.sep, start);
+  }
+  return segmentEnd;
+}
+
+type DeserializedSnapshotInput = {
   rootDir: string;
   fileSystemData: DirectoryNode;
   processFile: ProcessFileFunction;
   fallbackFilesystem?: FallbackFilesystem | null | undefined;
   roots?: readonly string[];
   serverRoot?: string | null | undefined;
-}
+};
 
-interface TreeFSOptions {
+type TreeFSOptions = {
   rootDir: Path;
   files?: FileData;
   processFile: ProcessFileFunction;
   fallbackFilesystem?: FallbackFilesystem | null | undefined;
   roots?: readonly string[];
   serverRoot?: string | null | undefined;
-}
+};
 
-interface MatchFilesOptions {
+type MatchFilesOptions = Readonly<{
   /* Filter relative paths against a pattern. */
-  readonly filter?: RegExp | null;
+  filter?: RegExp | null | undefined;
   /* `filter` is applied against absolute paths, vs rootDir-relative. (default: false) */
-  readonly filterCompareAbsolute?: boolean;
+  filterCompareAbsolute?: boolean;
   /* `filter` is applied against posix-delimited paths, even on Windows. (default: false) */
-  readonly filterComparePosix?: boolean;
+  filterComparePosix?: boolean;
   /* Follow symlinks when enumerating paths. (default: false) */
-  readonly follow?: boolean;
+  follow?: boolean;
   /* Should search for files recursively. (default: true) */
-  readonly recursive?: boolean;
+  recursive?: boolean;
   /* Match files under a given root, or null for all files */
-  readonly rootDir?: Path | null;
-}
+  rootDir?: Path | null | undefined;
+}>;
 
-interface MetadataIteratorOptions {
-  readonly includeSymlinks: boolean;
-  readonly includeNodeModules: boolean;
-}
-
+type MetadataIteratorOptions = Readonly<{
+  includeSymlinks: boolean;
+  includeNodeModules: boolean;
+}>;
 /**
  * OVERVIEW:
  *
@@ -154,10 +211,16 @@ interface MetadataIteratorOptions {
  *
  * SYMLINKS:
  *
- * Symlinks are represented as nodes whose metadata contains their literal
- * target. Literal targets are resolved to normal paths at runtime, and cached.
- * If a symlink is encountered during traversal, we restart traversal at the
- * root node targeting join(normal symlink target, remaining path suffix).
+ * Symlinks are represented as nodes whose metadata contains their target,
+ * lexically resolved to a normal path with POSIX separators when the node was
+ * populated. Lexical resolution only interprets the literal target relative to
+ * the symlink's directory: it does not follow symlinks in the target, and the
+ * target need not exist, so it is a normalPath, not a canonicalPath (see
+ * TERMINOLOGY). The target is the only path stored inside the tree, so it must
+ * not use system separators, or the snapshot would not be portable between
+ * operating systems. If a symlink is encountered during traversal, we restart
+ * traversal at the root node targeting join(normal symlink target, remaining
+ * path suffix).
  *
  * NODE TYPES:
  *
@@ -166,8 +229,8 @@ interface MetadataIteratorOptions {
  * - A file is represented by an `Array`  (tuple) of metadata, of which:
  *   - A regular file has node[H.SYMLINK] === 0
  *   - A symlink has node[H.SYMLINK] === 1 or
- *     typeof node[H.SYMLINK] === 'string', where a string is the literal
- *     content of the symlink (i.e. from readlink), if known.
+ *     typeof node[H.SYMLINK] === 'string', where a string is the target
+ *     lexically resolved to a normal path with POSIX separators, if known.
  *
  * TERMINOLOGY:
  *
@@ -188,41 +251,16 @@ export default class TreeFS implements MutableFileSystem {
   readonly #pathUtils: RootPathUtils;
   readonly #processFile: ProcessFileFunction;
   readonly #rootDir: Path;
-  readonly #rootPattern: RegExp | null;
-  readonly #roots: readonly string[];
+  #rootPattern: RegExp | null;
+  #roots: readonly string[];
   #rootNode: DirectoryNode = new Map();
-
-  readonly #followScratch: FollowState = {
-    parentNode: new Map(),
-    ancestorOfRootIdx: undefined,
-    targetNormalPath: '',
-    fromIdx: 0,
-    unseenPathFromIdx: 0,
-    followedSymlinks: 0,
-  };
-
-  // Hier isn't recursive; pool entries are mutated in place per call.
-  readonly #hierAncestorsBuf: HierAncestor[] = [];
-  readonly #hierAncestorsPool: HierAncestor[] = [];
-  readonly #pushHierAncestor: SegmentCallback = (
-    node,
-    normalPath,
-    segmentName,
-    ancestorOfRootIdx
-  ) => {
-    const i = this.#hierAncestorsBuf.length;
-    let entry = this.#hierAncestorsPool[i];
-    if (entry === undefined) {
-      entry = { ancestorOfRootIdx, node, normalPath, segmentName };
-      this.#hierAncestorsPool[i] = entry;
-    } else {
-      entry.ancestorOfRootIdx = ancestorOfRootIdx;
-      entry.node = node;
-      entry.normalPath = normalPath;
-      entry.segmentName = segmentName;
-    }
-    this.#hierAncestorsBuf.push(entry);
-  };
+  // Normal paths of the mapped roots other than the root and its ancestors, or
+  // null if every path is mapped.
+  #normalRoots: readonly string[] | null = null;
+  // The nearest of the root ('') and its ancestors ('..', '../..', ...) that is
+  // not mapped. A normal path with fewer leading '..' segments than it has is
+  // within a mapped ancestor.
+  #unmappedAncestor: string = '';
 
   constructor(opts: TreeFSOptions) {
     const { rootDir, files, processFile, fallbackFilesystem, roots, serverRoot } = opts;
@@ -245,8 +283,102 @@ export default class TreeFS implements MutableFileSystem {
     }
   }
 
+  /**
+   * Set the directories whose every retained file this file system holds. A
+   * path outside all of them is unmapped. Until this is called, every path is
+   * mapped.
+   */
+  setRoots(mixedRoots: readonly Path[]): void {
+    this.#unmappedAncestor = '';
+    const normalRoots = [];
+    for (const root of mixedRoots) {
+      let normalRoot = this.#normalizePath(root);
+      // A root given with a trailing separator (always, for a filesystem root)
+      // normalizes with one.
+      if (normalRoot.endsWith(path.sep)) {
+        normalRoot = normalRoot.slice(0, -1);
+      }
+      // The root or an ancestor of it.
+      if (normalRoot === '' || normalRoot === '..' || normalRoot.endsWith(path.sep + '..')) {
+        const parent = joinNormalPath(normalRoot, '..');
+        if (parent.length > this.#unmappedAncestor.length) {
+          this.#unmappedAncestor = parent;
+        }
+      } else {
+        normalRoots.push(normalRoot);
+      }
+    }
+    this.#normalRoots = normalRoots;
+  }
+
+  isMapped(canonicalPath: CanonicalPath): boolean {
+    const roots = this.#normalRoots;
+    // A normal path has '..' segments only at its start, so a path within a
+    // root that has another segment starts with that root.
+    if (roots == null || !isWithinNormal(canonicalPath, this.#unmappedAncestor)) {
+      return true;
+    }
+    for (const root of roots) {
+      if (isWithinNormal(canonicalPath, root)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Record a lookup that went missing at canonicalMissingPath and, if the
+  // record has an `unmapped` bucket and the path it looked for is unmapped,
+  // that path. For a hierarchicalLookup whose start path is missing,
+  // `candidates` also records the unmapped candidates of the start path's
+  // missing ancestors, which are not checked because they are missing too.
+  #observeMissing(
+    observations: Observations,
+    canonicalMissingPath: string,
+    remainingPath: string,
+    candidates?: Readonly<{
+      // Where ancestors of the path looked for start to be candidates, i.e.
+      // below the ancestors the lookup doesn't walk (see unseenPathFromIdx in
+      // #lookupByNormalPath) and below a `breakOnSegment` it stops at.
+      fromIdx: number;
+      subpath: string;
+    }>
+  ): void {
+    observations.existence.add(canonicalMissingPath);
+    const unmapped = observations.unmapped;
+    // Below a mapped path, everything is mapped.
+    if (unmapped == null || this.isMapped(canonicalMissingPath)) {
+      return;
+    }
+    let target = joinNormalPath(canonicalMissingPath, remainingPath);
+    // A path looked up with a trailing separator keeps it.
+    if (target.endsWith(path.sep)) {
+      target = target.slice(0, -1);
+    }
+    if (!this.isMapped(target)) {
+      unmapped.add(target);
+    }
+    if (candidates == null) {
+      return;
+    }
+    let dir = target;
+    while (dir.length > canonicalMissingPath.length) {
+      dir = dir.slice(0, dir.lastIndexOf(path.sep));
+      if (dir.length <= candidates.fromIdx) {
+        return;
+      }
+      const candidate = joinNormalPath(dir, candidates.subpath);
+      if (!this.isMapped(candidate)) {
+        unmapped.add(candidate);
+      }
+    }
+  }
+
   getSerializableSnapshot(): CacheData['fileSystemData'] {
-    return this.#cloneTree(this.#rootNode);
+    return this.#cloneTree(this.#treeUnderRoots(this.#rootNode));
+  }
+
+  getSerializableState(): CacheData['fileSystemData'] {
+    return this.#treeUnderRoots(this.#rootNode);
   }
 
   static fromDeserializedSnapshot(args: DeserializedSnapshotInput): TreeFS {
@@ -262,127 +394,216 @@ export default class TreeFS implements MutableFileSystem {
     return tfs;
   }
 
-  getSize(mixedPath: Path): number | null {
-    const result = this.#lookup(this.#normalizePath(mixedPath));
-    if (!result.exists || isDirectory(result.node)) {
-      return null;
+  /**
+   * Set the directories that are crawled and watched, which this file system
+   * saves and does not fill on demand. Files that were filled on demand under
+   * a new root are dropped without notifying listeners, which were never told
+   * of them, so that the root's crawl reports them. Unlike `setRoots`, this
+   * takes a root before its crawl is applied.
+   */
+  setCrawledRoots(roots: readonly Path[]): void {
+    const previousRoots = this.#roots.map((root) => this.#pathUtils.normalToAbsolute(root));
+    const newRootPrefixes = roots
+      .filter((root) => !previousRoots.includes(root))
+      .map((root) => this.#absoluteDirPrefix(this.#normalizePath(root)));
+    if (this.#fallbackFilesystem != null && newRootPrefixes.length > 0) {
+      const filledPaths = Array.from(this.pathsOutsideRoots(previousRoots)).filter((filePath) => {
+        const absolutePath = this.#pathUtils.normalToAbsolute(filePath);
+        return newRootPrefixes.some((prefix) => absolutePath.startsWith(prefix));
+      });
+      for (const filePath of filledPaths) {
+        this.#removeNormalPath(filePath);
+      }
     }
-    return result.node[H.SIZE] ?? null;
+    this.#roots = roots.map((root) => this.#pathUtils.absoluteToNormal(root));
+    this.#rootPattern = pathsToPattern(roots, this.#pathUtils);
+  }
+
+  /**
+   * Canonical paths of all files and symlinks outside every given directory.
+   * Does not visit the contents of any directory within one.
+   */
+  *pathsOutsideRoots(mixedRoots: readonly Path[]): Iterable<string> {
+    const rootPrefixes = mixedRoots.map((root) =>
+      this.#absoluteDirPrefix(this.#normalizePath(root))
+    );
+    yield* this.#pathsOutsideRoots(this.#rootNode, '', rootPrefixes);
+  }
+
+  /**
+   * The absolute path of `mixedPath` with each symlink it passes through in
+   * this file system resolved, whether or not the path itself exists here.
+   * Segments beyond the first missing one are kept as given.
+   */
+  resolveSymlinks(mixedPath: Path): Path {
+    const result = this.#lookupByNormalPath(this.#normalizePath(mixedPath), LOOKUP_OPTIONS);
+    if (result.exists) {
+      return this.#pathUtils.normalToAbsolute(result.canonicalPath);
+    }
+    return this.#pathUtils.normalToAbsolute(
+      joinNormalPath(result.canonicalMissingPath, result.remainingPath)
+    );
+  }
+
+  *#pathsOutsideRoots(
+    node: DirectoryNode,
+    prefix: string,
+    rootPrefixes: readonly string[]
+  ): Iterable<string> {
+    for (const [name, child] of node) {
+      if (child == null) {
+        continue;
+      }
+      const childPath = joinNormalPath(prefix, name);
+      if (name === '..' && isDirectory(child)) {
+        // Past the top of a Windows drive, '..' holds the other drives, which
+        // a root containing its own path does not contain.
+        yield* this.#pathsOutsideRoots(child, childPath, rootPrefixes);
+        continue;
+      }
+      const childPrefix = this.#absoluteDirPrefix(childPath);
+      if (rootPrefixes.some((root) => childPrefix.startsWith(root))) {
+        continue;
+      }
+      if (!isDirectory(child)) {
+        yield childPath;
+      } else if (rootPrefixes.some((root) => root.startsWith(childPrefix))) {
+        yield* this.#pathsOutsideRoots(child, childPath, rootPrefixes);
+      } else {
+        for (const { canonicalPath } of this.#metadataIterator(
+          child,
+          { includeNodeModules: true, includeSymlinks: true },
+          childPath
+        )) {
+          yield canonicalPath;
+        }
+      }
+    }
+  }
+
+  // The absolute path of a normal path, with a trailing separator.
+  #absoluteDirPrefix(normalPath: string): string {
+    const absolutePath = this.#pathUtils.normalToAbsolute(normalPath);
+    return absolutePath.endsWith(path.sep) ? absolutePath : absolutePath + path.sep;
+  }
+
+  getSize(mixedPath: Path): number | null | undefined {
+    const fileMetadata = this.#getFileData(mixedPath);
+    return (fileMetadata && fileMetadata[H.SIZE]) ?? null;
   }
 
   getDifference(
     files: FileData,
-    options?: {
-      /**
-       * Only consider files under this normal subdirectory when computing
-       * removedFiles. If not provided, all files in the file system are
-       * considered.
-       */
-      readonly subpath?: string;
-    }
+    options?: Readonly<{
+      // Only consider files under this normal subdirectory when computing
+      // removedFiles. If not provided, all files in the file system are
+      // considered.
+      subpath?: string;
+    }>
   ): {
     changedFiles: FileData;
     removedFiles: Set<string>;
+    filesToStat: Map<string, number>;
   } {
     const changedFiles: FileData = new Map(files);
     const removedFiles: Set<string> = new Set();
+    const filesToStat: Map<string, number> = new Map();
     const subpath = options?.subpath;
 
     // If a subpath is specified, start iteration from that node
     let rootNode: DirectoryNode = this.#rootNode;
     let prefix: string = '';
-    if (subpath != null && subpath !== '') {
-      const lookupResult = this.#lookup(subpath);
-      if (!lookupResult.exists || !isDirectory(lookupResult.node)) {
+    if (subpath === '') {
+      // '..' holds files outside rootDir, which are not under this subpath
+      rootNode = new Map([...this.#rootNode].filter(([name]) => name !== '..'));
+    } else if (subpath != null) {
+      const lookupResult = this.#lookupByNormalPath(subpath, LOOKUP_OPTIONS_NO_FOLLOW_LEAF);
+      if (!lookupResult.exists) {
         // Directory doesn't exist, nothing to compare - all files are new
-        return { changedFiles, removedFiles };
+        return { changedFiles, removedFiles, filesToStat };
+      }
+      if (!isDirectory(lookupResult.node)) {
+        // A file or symlink has been replaced by this directory, so it is
+        // removed and everything under the directory is new.
+        removedFiles.add(lookupResult.canonicalPath);
+        return { changedFiles, removedFiles, filesToStat };
       }
       rootNode = lookupResult.node;
       prefix = lookupResult.canonicalPath;
     }
 
-    this.#forEachMetadata(
+    for (const { canonicalPath, metadata } of this.#metadataIterator(
       rootNode,
-      { includeNodeModules: true, includeSymlinks: true },
-      prefix,
-      (_baseName, canonicalPath, metadata) => {
-        const newMetadata = files.get(canonicalPath);
-        if (newMetadata) {
-          if (isRegularFile(newMetadata) !== isRegularFile(metadata)) {
-            // Types differ, file has changed
-            return;
-          }
-          if (
-            newMetadata[H.MTIME] != null &&
-            newMetadata[H.MTIME] !== 0 &&
-            newMetadata[H.MTIME] === metadata[H.MTIME]
-          ) {
-            // Types and modified time match - not changed.
-            changedFiles.delete(canonicalPath);
-          } else if (
-            (newMetadata[H.MTIME] == null || newMetadata[H.MTIME] === 0) &&
-            (metadata[H.MTIME] == null || metadata[H.MTIME] === 0)
-          ) {
-            // If file is still untouched then mark it as unchanged
-            changedFiles.delete(canonicalPath);
-          } else if (
-            newMetadata[H.SHA1] != null &&
-            newMetadata[H.SHA1] === metadata[H.SHA1] &&
-            metadata[H.VISITED] === 1
-          ) {
-            // Content matches - update modified time but don't revisit
-            const updatedMetadata = [...metadata] as FileMetadata;
-            updatedMetadata[H.MTIME] = newMetadata[H.MTIME];
-            changedFiles.set(canonicalPath, updatedMetadata);
-          }
-        } else {
-          removedFiles.add(canonicalPath);
+      {
+        includeNodeModules: true,
+        includeSymlinks: true,
+      },
+      prefix
+    )) {
+      const newMetadata = files.get(canonicalPath);
+      if (newMetadata) {
+        if (isRegularFile(newMetadata) !== isRegularFile(metadata)) {
+          // Types differ, file has changed
+          continue;
         }
+        if (
+          newMetadata[H.MTIME] != null &&
+          // TODO: Remove when mtime is null if not populated
+          newMetadata[H.MTIME] !== 0 &&
+          newMetadata[H.MTIME] === metadata[H.MTIME]
+        ) {
+          // Types and modified time match - not changed.
+          changedFiles.delete(canonicalPath);
+        } else if (
+          isRegularFile(metadata) &&
+          newMetadata[H.MTIME] == null &&
+          metadata[H.MTIME] == null
+        ) {
+          // A regular file not stat'd before or now, so nothing could be
+          // stale (see `FileMetadata`).
+          changedFiles.delete(canonicalPath);
+        } else if (
+          newMetadata[H.SHA1] != null &&
+          newMetadata[H.SHA1] === metadata[H.SHA1] &&
+          metadata[H.VISITED] === 1
+        ) {
+          // Content matches - update modified time but don't revisit
+          const updatedMetadata = [...metadata] as FileMetadata;
+          updatedMetadata[H.MTIME] = newMetadata[H.MTIME];
+          changedFiles.set(canonicalPath, updatedMetadata);
+        } else if (
+          isRegularFile(metadata) &&
+          newMetadata[H.MTIME] == null &&
+          metadata[H.MTIME] != null
+        ) {
+          // Stat'd before but not now, so it may be unmodified.
+          filesToStat.set(canonicalPath, metadata[H.MTIME]!);
+        }
+      } else {
+        removedFiles.add(canonicalPath);
       }
-    );
+    }
     return {
       changedFiles,
       removedFiles,
+      filesToStat,
     };
   }
 
-  getMtimeByNormalPath(normalPath: Path): number | null {
-    // skipFallback=true: this is a cache-validation lookup; consulting the
-    // fallback filesystem here would be expensive AND mutate the tree as a
-    // side effect via `#populateFromFilesystem`.
-    const result = this.#walkLookupNoFollow(this.#rootNode, 0, 0, normalPath, undefined, true);
-    return result.exists && !isDirectory(result.node) ? result.node[H.MTIME] : null;
-  }
-
-  getSha1(mixedPath: Path): string | null {
-    const result = this.#lookup(this.#normalizePath(mixedPath));
-    if (!result.exists || isDirectory(result.node)) {
-      return null;
-    }
-    return result.node[H.SHA1] ?? null;
+  getSha1(mixedPath: Path): string | null | undefined {
+    const fileMetadata = this.#getFileData(mixedPath);
+    return (fileMetadata && fileMetadata[H.SHA1]) ?? null;
   }
 
   async getOrComputeSha1(
     mixedPath: Path
   ): Promise<{ sha1: string; content?: Buffer } | null | undefined> {
     const normalPath = this.#normalizePath(mixedPath);
-    const result = this.#lookup(normalPath);
+    const result = this.#lookupByNormalPath(normalPath, LOOKUP_OPTIONS);
     if (!result.exists || isDirectory(result.node)) {
       return null;
     }
     const { canonicalPath, node: fileMetadata } = result;
-
-    // Populate mtime and size on demand
-    if (fileMetadata[H.MTIME] == null || fileMetadata[H.MTIME] === 0) {
-      fileMetadata[H.SHA1] = null;
-      const absolutePath = this.#pathUtils.normalToAbsolute(canonicalPath);
-      try {
-        const stat = await fs.promises.lstat(absolutePath);
-        const diskMtime = stat.mtime.getTime();
-        fileMetadata[H.MTIME] = diskMtime;
-        fileMetadata[H.SIZE] = stat.size;
-      } catch {}
-    }
 
     // Empty strings
     const existing = fileMetadata[H.SHA1];
@@ -413,26 +634,33 @@ export default class TreeFS implements MutableFileSystem {
   }
 
   exists(mixedPath: Path): boolean {
-    const result = this.#lookup(this.#normalizePath(mixedPath));
-    return result.exists && !isDirectory(result.node);
+    const result = this.#getFileData(mixedPath);
+    return result != null;
   }
 
-  lookup(mixedPath: Path): LookupResult {
+  lookup(mixedPath: Path, observations?: Observations | null | undefined): LookupResult {
     const normalPath = this.#normalizePath(mixedPath);
-    const links = new Set<string>();
-    const result = this.#lookup(normalPath, links);
+    const result = this.#lookupByNormalPath(
+      normalPath,
+      observations == null ? LOOKUP_OPTIONS : { ...LOOKUP_OPTIONS, observations }
+    );
     if (!result.exists) {
-      const { canonicalMissingPath } = result;
+      if (observations) {
+        this.#observeMissing(observations, result.canonicalMissingPath, result.remainingPath);
+      }
       return {
         exists: false,
-        links,
-        missing: this.#pathUtils.normalToAbsolute(canonicalMissingPath),
+        canonicalMissingPath: result.canonicalMissingPath,
+        remainingPath: result.remainingPath,
       };
     }
     const { canonicalPath, node } = result;
+    if (observations) {
+      observations.existence.add(canonicalPath);
+    }
     const realPath = this.#pathUtils.normalToAbsolute(canonicalPath);
     if (isDirectory(node)) {
-      return { exists: true, links, realPath, type: 'd' };
+      return { exists: true, canonicalPath, realPath, type: 'd' };
     }
     invariant(
       isRegularFile(node),
@@ -440,38 +668,27 @@ export default class TreeFS implements MutableFileSystem {
       mixedPath,
       canonicalPath
     );
-    return { exists: true, links, realPath, type: 'f', metadata: node };
+    return { exists: true, canonicalPath, realPath, type: 'f', metadata: node };
   }
 
   getAllFiles(): Path[] {
-    const result: Path[] = [];
-    this.#collectAllFilesInto(this.#rootNode, '', result);
-    return result;
+    return Array.from(
+      this.metadataIterator({
+        includeNodeModules: true,
+        includeSymlinks: false,
+      }),
+      ({ canonicalPath }) => this.#pathUtils.normalToAbsolute(canonicalPath)
+    );
   }
 
-  // NOTE(@kitten): Specialize the `getAllFiles` collector, to avoid a megamorphic deopt in V8
-  #collectAllFilesInto(node: DirectoryNode, prefix: string, result: Path[]): void {
-    for (const [name, child] of node) {
-      if (child == null) {
-        continue;
-      }
-      const prefixedName = prefix === '' ? name : prefix + path.sep + name;
-      if (isDirectory(child)) {
-        this.#collectAllFilesInto(child, prefixedName, result);
-      } else if (isRegularFile(child)) {
-        result.push(this.#pathUtils.normalToAbsolute(prefixedName));
-      }
-    }
-  }
-
-  linkStats(mixedPath: Path): FileStats | null {
-    const result = this.#lookupNoFollow(this.#normalizePath(mixedPath));
-    if (!result.exists || isDirectory(result.node)) {
+  linkStats(mixedPath: Path): FileStats | null | undefined {
+    const fileMetadata = this.#getFileData(mixedPath, LOOKUP_OPTIONS_NO_FOLLOW_LEAF);
+    if (fileMetadata == null) {
       return null;
     }
-    const fileMetadata = result.node;
+    const fileType = isRegularFile(fileMetadata) ? 'f' : 'l';
     return {
-      fileType: isRegularFile(fileMetadata) ? 'f' : 'l',
+      fileType,
       modifiedTime: fileMetadata[H.MTIME],
       size: fileMetadata[H.SIZE],
     };
@@ -482,7 +699,10 @@ export default class TreeFS implements MutableFileSystem {
    * The query matches against normalized paths which start with `./`,
    * for example: `a/b.js` -> `./a/b.js`
    */
-  *matchFiles(opts: MatchFilesOptions): Generator<Path> {
+  *matchFiles(
+    opts: MatchFilesOptions,
+    observations?: Observations | null | undefined
+  ): Iterable<Path> {
     const {
       filter = null,
       filterCompareAbsolute = false,
@@ -492,17 +712,21 @@ export default class TreeFS implements MutableFileSystem {
       rootDir = null,
     } = opts;
     const normalRoot = rootDir == null ? '' : this.#normalizePath(rootDir);
-    const contextRootResult = this.#lookup(normalRoot);
+    const contextRootResult = this.#lookupByNormalPath(
+      normalRoot,
+      observations == null ? LOOKUP_OPTIONS : { ...LOOKUP_OPTIONS, observations }
+    );
     if (!contextRootResult.exists) {
+      if (observations) {
+        observations.existence.add(contextRootResult.canonicalMissingPath);
+      }
       return;
     }
-    const {
-      ancestorOfRootIdx,
-      canonicalPath: rootRealPath,
-      node: contextRoot,
-      parentNode: contextRootParent,
-    } = contextRootResult;
+    const { ancestorOfRootIdx, canonicalPath: rootRealPath, node: contextRoot } = contextRootResult;
     if (!isDirectory(contextRoot)) {
+      if (observations) {
+        observations.existence.add(rootRealPath);
+      }
       return;
     }
     const contextRootAbsolutePath =
@@ -515,88 +739,54 @@ export default class TreeFS implements MutableFileSystem {
         ? contextRootAbsolutePath.replaceAll(path.sep, '/')
         : contextRootAbsolutePath;
 
-    const matches: Path[] = [];
-    this.#forEachPath(
-      contextRoot,
-      contextRootParent,
-      ancestorOfRootIdx,
-      {
-        alwaysYieldPosix: filterComparePosix,
-        canonicalPathOfRoot: rootRealPath,
-        follow,
-        recursive,
-        subtreeOnly: rootDir != null,
-      },
-      '',
-      new Set(),
-      (relativePathForComparison) => {
-        if (
-          filter == null ||
-          filter.test(
-            // NOTE(EvanBacon): Ensure files start with `./` for matching purposes
-            // this ensures packages work across Metro and Webpack (ex: Storybook for React DOM / React Native).
-            // `a/b.js` -> `./a/b.js`
-            filterCompareAbsolute === true
-              ? path.join(contextRootAbsolutePathForComparison, relativePathForComparison)
-              : prefix + relativePathForComparison
-          )
-        ) {
-          const relativePath =
-            filterComparePosix === true && path.sep !== '/'
-              ? relativePathForComparison.replaceAll('/', path.sep)
-              : relativePathForComparison;
-          matches.push(path.join(contextRootAbsolutePath, relativePath));
-        }
+    for (const relativePathForComparison of this.#pathIterator(contextRoot, ancestorOfRootIdx, {
+      alwaysYieldPosix: filterComparePosix,
+      canonicalPathOfRoot: rootRealPath,
+      follow,
+      observations,
+      recursive,
+      subtreeOnly: rootDir != null,
+    })) {
+      if (
+        filter == null ||
+        filter.test(
+          // NOTE(EvanBacon): Ensure files start with `./` for matching purposes
+          // this ensures packages work across Metro and Webpack (ex: Storybook for React DOM / React Native).
+          // `a/b.js` -> `./a/b.js`
+          filterCompareAbsolute === true
+            ? path.join(contextRootAbsolutePathForComparison, relativePathForComparison)
+            : prefix + relativePathForComparison
+        )
+      ) {
+        const relativePath =
+          filterComparePosix === true && path.sep !== '/'
+            ? relativePathForComparison.replaceAll('/', path.sep)
+            : relativePathForComparison;
+
+        yield path.join(contextRootAbsolutePath, relativePath);
       }
-    );
-    yield* matches;
+    }
   }
 
   addOrModify(mixedPath: Path, metadata: FileMetadata, changeListener?: FileSystemListener): void {
     const normalPath = this.#normalizePath(mixedPath);
-    const dirname = path.dirname(normalPath);
-    const basename = path.basename(normalPath);
+    // path.dirname gives '.' for a file in the root, whose normal path is ''.
+    const normalDirname = path.dirname(normalPath);
     // Walk the tree to find the *real* path of the parent node, creating
     // directories as we need.
-    const onSegment: MakeDirsSegmentCallback | undefined = changeListener
-      ? (_node, segmentNormalPath, _segmentName, _idx, isNewlyCreated) => {
-          if (isNewlyCreated) {
-            changeListener.directoryAdded(segmentNormalPath);
-          }
-        }
-      : undefined;
-    const parentDirNode = this.#walkAndMakeDirectories(
-      this.#rootNode,
-      0,
-      0,
-      dirname,
-      true,
-      onSegment
-    );
+    const parentDirNode = this.#lookupByNormalPath(normalDirname === '.' ? '' : normalDirname, {
+      ...LOOKUP_OPTIONS,
+      changeListener,
+      makeDirectories: true,
+    });
     if (!parentDirNode.exists) {
       throw new Error(`TreeFS: Failed to make parent directory entry for ${mixedPath}`);
     }
-    if (!isDirectory(parentDirNode.node)) {
-      throw new Error(
-        `TreeFS: Could not add directory ${dirname}, adding ${mixedPath}. ` +
-          `${dirname} already exists in the file map as a file.`
-      );
-    }
-    const canonicalPath = this.#normalizePath(parentDirNode.canonicalPath + path.sep + basename);
-    if (changeListener != null) {
-      const existingNode = parentDirNode.node.get(basename);
-      if (existingNode != null) {
-        invariant(
-          !isDirectory(existingNode),
-          'Detected addition or modification of file %s, but it is tracked as a non-empty directory',
-          canonicalPath
-        );
-        changeListener.fileModified(canonicalPath, existingNode, metadata);
-      } else {
-        changeListener.fileAdded(canonicalPath, metadata);
-      }
-    }
-    parentDirNode.node.set(basename, metadata);
+    const { normalPath: canonicalPath } = this.#pathUtils.joinNormalToRelative(
+      parentDirNode.canonicalPath,
+      path.basename(normalPath)
+    );
+    this.bulkAddOrModify(new Map([[canonicalPath, metadata]]), changeListener);
   }
 
   bulkAddOrModify(addedOrModifiedFiles: FileData, changeListener?: FileSystemListener): void {
@@ -604,16 +794,14 @@ export default class TreeFS implements MutableFileSystem {
     // optimise for that case by remembering the last directory we looked up.
     // Experiments with large result sets show this to be significantly (~30%)
     // faster than caching all lookups in a Map, and 70% faster than no cache.
-    let lastDir: string | undefined;
+    let lastDir: string | null | undefined;
     let directoryNode: DirectoryNode | undefined;
 
-    const onSegment: MakeDirsSegmentCallback | undefined = changeListener
-      ? (_node, segmentNormalPath, _segmentName, _idx, isNewlyCreated) => {
-          if (isNewlyCreated) {
-            changeListener.directoryAdded(segmentNormalPath);
-          }
-        }
-      : undefined;
+    const directoryOptions: LookupOptions = {
+      ...LOOKUP_OPTIONS_NO_FOLLOW_LEAF,
+      changeListener,
+      makeDirectories: true,
+    };
 
     for (const [normalPath, metadata] of addedOrModifiedFiles) {
       const lastSepIdx = normalPath.lastIndexOf(path.sep);
@@ -621,14 +809,7 @@ export default class TreeFS implements MutableFileSystem {
       const basename = lastSepIdx === -1 ? normalPath : normalPath.slice(lastSepIdx + 1);
 
       if (directoryNode == null || dirname !== lastDir) {
-        const lookup = this.#walkAndMakeDirectories(
-          this.#rootNode,
-          0,
-          0,
-          dirname,
-          false,
-          onSegment
-        );
+        const lookup = this.#lookupByNormalPath(dirname, directoryOptions);
         if (!lookup.exists) {
           // This should only be possible if the input is non-real and
           // lookup hits a broken symlink.
@@ -671,7 +852,7 @@ export default class TreeFS implements MutableFileSystem {
   }
 
   #removeNormalPath(normalPath: string, changeListener?: FileSystemListener): void {
-    const result = this.#lookupNoFollow(normalPath);
+    const result = this.#lookupByNormalPath(normalPath, LOOKUP_OPTIONS_NO_FOLLOW_LEAF);
     if (!result.exists) {
       return;
     }
@@ -697,7 +878,8 @@ export default class TreeFS implements MutableFileSystem {
         // NB: This isn't the most efficient algorithm - in the case of
         // removing the last file in a deep hierarchy it's O(depth^2), but
         // that's not expected to be a case common enough to justify
-        // implementation complexity, or slowing down more common lookups.
+        // implementation complexity, or slowing down more common uses of
+        // _lookupByNormalPath.
         this.#removeNormalPath(path.dirname(canonicalPath), changeListener);
       }
     }
@@ -717,201 +899,54 @@ export default class TreeFS implements MutableFileSystem {
    *
    * Note that this code is extremely hot during resolution, being the most
    * expensive part of a file existence check. Benchmark any modifications!
-   *
-   * Each flag combination is implemented as its own specialised walker
-   * (`#walkLookup`, `#walkLookupNoFollow`, `#walkAndMakeDirectories`) so
-   * the hot inner loop has no per-iteration
-   * `opts.X` branches. Thin convenience wrappers below (`#lookup`,
-   * `#lookupNoFollow`, `#lookupFromNode`, `#walkAndStream`) cover the
-   * common call shapes.
-   *
-   * Symlink-follow logic is shared via `#followSymlink`.
    */
-
-  /**
-   * For `..`-prefixed symlink targets: match remainder's leading segments
-   * against root parts (`/A/B/C/D` + remainder `B/C/foo.js` collapses two
-   * `..`s away). TreeFS has no downward back-links, so we climb up once
-   * from `#rootNode` to build a stack, then index into it.
-   */
-  #collapseAgainstRootParts(
-    ancestorOfRootIdx: number,
-    parentNode: DirectoryNode,
-    remainder: string,
-    onSegment: SegmentCallback | undefined
-  ): { ancestorOfRootIdx: number; parentNode: DirectoryNode; cursorIdx: number } {
-    const ancestors: DirectoryNode[] = [this.#rootNode];
-    {
-      let n: MixedNode = this.#rootNode;
-      for (let k = 1; k <= ancestorOfRootIdx; k++) {
-        n = (n as DirectoryNode).get('..') ?? new Map();
-        if (!isDirectory(n)) break;
-        ancestors.push(n);
-      }
-    }
-    const rootParts = this.#pathUtils.getParts();
-    let cursorIdx = 0;
-    // Trimmed by `'/..'` per step; `'..'.slice(0, -3) === ''` covers K=1→0.
-    let collapsedPath: string | undefined;
-    while (
-      ancestorOfRootIdx > 0 &&
-      cursorIdx < remainder.length &&
-      ancestors.length > ancestorOfRootIdx - 1
-    ) {
-      const nextSep = remainder.indexOf(path.sep, cursorIdx);
-      const segEnd = nextSep === -1 ? remainder.length : nextSep;
-      const segName = remainder.slice(cursorIdx, segEnd);
-      const expectedPart = rootParts[rootParts.length - ancestorOfRootIdx];
-      if (segName !== expectedPart) {
-        break;
-      }
-      ancestorOfRootIdx--;
-      parentNode = ancestors[ancestorOfRootIdx]!;
-      cursorIdx = nextSep === -1 ? remainder.length : nextSep + 1;
-      if (onSegment != null) {
-        if (collapsedPath === undefined) {
-          collapsedPath = '';
-          for (let k = 0; k < ancestorOfRootIdx; k++) {
-            collapsedPath = k === 0 ? '..' : collapsedPath + path.sep + '..';
-          }
-        } else {
-          collapsedPath = collapsedPath.slice(0, -3);
-        }
-        onSegment(parentNode, collapsedPath, segName, ancestorOfRootIdx);
-      }
-    }
-    return { ancestorOfRootIdx, parentNode, cursorIdx };
-  }
-
-  /**
-   * Resolve an interior symlink. Returns a `WalkResult` to return
-   * immediately, or `undefined` after writing continue-state to
-   * `#followScratch` for the caller to read.
-   */
-  #followSymlink(
-    symlinkNode: FileMetadata,
-    currentPath: string,
-    segmentName: string,
-    remainingTargetPath: string,
-    followedSymlinks: number,
-    onSegment: SegmentCallback | undefined,
-    collectLinkPaths: Set<string> | undefined
-  ): WalkResult | undefined {
-    const normalSymlinkTarget = this.#resolveSymlinkTargetToNormalPath(symlinkNode, currentPath);
-    if (normalSymlinkTarget == null) {
-      return {
-        canonicalMissingPath: currentPath,
-        exists: false,
-        missingSegmentName: segmentName,
-      };
-    } else if (++followedSymlinks >= SYMLOOP_MAX) {
-      return {
-        canonicalMissingPath: normalSymlinkTarget,
-        exists: false,
-        missingSegmentName: segmentName,
-      };
-    } else if (collectLinkPaths != null) {
-      collectLinkPaths.add(this.#pathUtils.normalToAbsolute(currentPath));
-    }
-
-    // `onSegment: undefined` so target's interior dirs aren't emitted;
-    // only the destination is emitted (manually, below).
-    const subResult = this.#walkLookup(
-      this.#rootNode,
-      0,
-      0,
-      normalSymlinkTarget,
-      undefined,
-      collectLinkPaths,
-      followedSymlinks
-    );
-
-    if (!subResult.exists || remainingTargetPath === '') {
-      return subResult;
-    } else if (!isDirectory(subResult.node)) {
-      return {
-        exists: false,
-        canonicalMissingPath: subResult.canonicalPath,
-        missingSegmentName: segmentName,
-      };
-    }
-
-    let parentNode: DirectoryNode = subResult.node;
-    let ancestorOfRootIdx = subResult.ancestorOfRootIdx;
-
-    if (onSegment != null) {
-      const subBaseStart = subResult.canonicalPath.lastIndexOf(path.sep) + 1;
-      const subBaseName = subResult.canonicalPath.slice(subBaseStart);
-      onSegment(parentNode, subResult.canonicalPath, subBaseName, ancestorOfRootIdx);
-    }
-
-    let cursorIdx = 0;
-    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0) {
-      const collapsed = this.#collapseAgainstRootParts(
-        ancestorOfRootIdx,
-        parentNode,
-        remainingTargetPath,
-        onSegment
-      );
-      ancestorOfRootIdx = collapsed.ancestorOfRootIdx;
-      parentNode = collapsed.parentNode;
-      cursorIdx = collapsed.cursorIdx;
-    }
-
-    // Canonical-to-parentNode: `..`-string above root, empty at root, or
-    // sub-walk's canonical path inside the tree.
-    const realRemainder = remainingTargetPath.slice(cursorIdx);
-    let canonicalToParent: string;
-    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0) {
-      canonicalToParent = '..';
-      for (let k = 1; k < ancestorOfRootIdx; k++) {
-        canonicalToParent += path.sep + '..';
-      }
-    } else if (ancestorOfRootIdx === 0) {
-      canonicalToParent = '';
-    } else {
-      canonicalToParent = subResult.canonicalPath;
-    }
-
-    const scratch = this.#followScratch;
-    scratch.parentNode = parentNode;
-    scratch.ancestorOfRootIdx = ancestorOfRootIdx;
-    scratch.followedSymlinks = followedSymlinks;
-    if (canonicalToParent === '') {
-      scratch.targetNormalPath = realRemainder;
-      scratch.fromIdx = 0;
-      scratch.unseenPathFromIdx = 0;
-    } else if (realRemainder === '') {
-      scratch.targetNormalPath = canonicalToParent;
-      scratch.fromIdx = canonicalToParent.length;
-      scratch.unseenPathFromIdx = canonicalToParent.length;
-    } else {
-      scratch.targetNormalPath = canonicalToParent + path.sep + realRemainder;
-      scratch.fromIdx = canonicalToParent.length + 1;
-      scratch.unseenPathFromIdx = canonicalToParent.length + 1;
-    }
-    return undefined;
-  }
-
-  #walkLookup(
-    startNode: DirectoryNode,
-    startPathIdx: number,
-    startAncestorOfRootIdx: number | undefined,
+  #lookupByNormalPath(
     requestedNormalPath: string,
-    onSegment: SegmentCallback | undefined,
-    collectLinkPaths: Set<string> | undefined,
-    initialFollows: number
-  ): WalkResult {
-    // Cycle counter as a local — faster than an instance-field read in
-    // the per-segment loop. Recursive sub-walk inherits via `initialFollows`.
+    opts: LookupOptions
+  ):
+    | {
+        ancestorOfRootIdx: number | null | undefined;
+        canonicalPath: string;
+        exists: true;
+        node: MixedNode;
+        parentNode: DirectoryNode;
+      }
+    | {
+        ancestorOfRootIdx: number | null | undefined;
+        canonicalPath: string;
+        exists: true;
+        node: DirectoryNode;
+        parentNode: null;
+      }
+    | {
+        canonicalMissingPath: string;
+        missingSegmentName: string;
+        // The normal path following the missing segment, or '' if none.
+        remainingPath: string;
+        // Where, in canonicalMissingPath followed by remainingPath, ancestors
+        // start to be collected (see unseenPathFromIdx below).
+        unseenPathFromIdx: number;
+        exists: false;
+      } {
+    // We'll update the target if we hit a symlink.
     let targetNormalPath = requestedNormalPath;
-    let followedSymlinks = initialFollows;
-    let fromIdx = startPathIdx;
-    let parentNode = startNode;
-    let ancestorOfRootIdx: number | undefined = startAncestorOfRootIdx;
+    let followedSymlinks = 0;
+    // Pointer to the first character of the current path segment in
+    // targetNormalPath.
+    let fromIdx = opts.start?.pathIdx ?? 0;
+    // The parent of the current segment.
+    let parentNode = opts.start?.node ?? this.#rootNode;
+    // If a returned node is (an ancestor of) the root, this is the number of
+    // levels below the root, i.e. '' is 0, '..' is 1, '../..' is 2, otherwise
+    // null.
+    let ancestorOfRootIdx: number | null | undefined = opts.start?.ancestorOfRootIdx ?? 0;
 
-    // Used only when streaming ancestors, to avoid double-yielding nodes and
+    const { collectAncestors, changeListener } = opts;
+
+    // Used only when collecting ancestors, to avoid double-counting nodes and
     // paths when traversing a symlink takes us back to rootNode and out again.
+    // This tracks the first character of the first segment not already
+    // collected.
     let unseenPathFromIdx = 0;
 
     while (targetNormalPath.length > fromIdx) {
@@ -929,14 +964,16 @@ export default class TreeFS implements MutableFileSystem {
 
       let segmentNode: MixedNode | null | undefined = parentNode.get(segmentName);
 
+      // In normal paths all indirections are at the prefix, so we are at the
+      // nth ancestor of the root iff the path so far is n '..' segments.
       if (segmentName === '..' && ancestorOfRootIdx != null) {
         ancestorOfRootIdx++;
       } else if (segmentNode != null) {
-        ancestorOfRootIdx = undefined;
+        ancestorOfRootIdx = null;
       }
 
       if (segmentNode == null) {
-        if (segmentName !== '..') {
+        if (opts.makeDirectories !== true && segmentName !== '..') {
           if (this.#fallbackFilesystem != null) {
             const parentEnd = isLastSegment
               ? fromIdx - segmentName.length - 1
@@ -949,7 +986,7 @@ export default class TreeFS implements MutableFileSystem {
               followedSymlinks > 0
             );
             if (segmentNode != null) {
-              ancestorOfRootIdx = undefined;
+              ancestorOfRootIdx = null;
             }
           }
 
@@ -960,12 +997,22 @@ export default class TreeFS implements MutableFileSystem {
                 : targetNormalPath.slice(0, fromIdx - 1),
               exists: false,
               missingSegmentName: segmentName,
+              remainingPath: targetNormalPath.slice(fromIdx),
+              unseenPathFromIdx,
             };
           }
         }
         if (segmentNode == null) {
           segmentNode = new Map();
-          if (this.#fallbackFilesystem != null) {
+          if (opts.makeDirectories === true) {
+            if (changeListener != null) {
+              const canonicalPath = isLastSegment
+                ? targetNormalPath
+                : targetNormalPath.slice(0, fromIdx - 1);
+              changeListener.directoryAdded(canonicalPath);
+            }
+            parentNode.set(segmentName, segmentNode);
+          } else if (this.#fallbackFilesystem != null) {
             parentNode.set(segmentName, segmentNode);
           }
         }
@@ -975,13 +1022,14 @@ export default class TreeFS implements MutableFileSystem {
       if (
         // ...at a directory node and the only subsequent character is `/`, or
         (nextSepIdx === targetNormalPath.length - 1 && isDirectory(segmentNode)) ||
-        // ...there are no subsequent `/`, and this node is a directory or a
-        // regular file. (A leaf symlink falls through and is followed.)
-        (isLastSegment && (isDirectory(segmentNode) || isRegularFile(segmentNode)))
+        // there are no subsequent `/`, and this node is anything but a symlink
+        // we're required to resolve due to followLeaf.
+        (isLastSegment &&
+          (isDirectory(segmentNode) || isRegularFile(segmentNode) || opts.followLeaf === false))
       ) {
         return {
           ancestorOfRootIdx,
-          canonicalPath: isLastSegment ? targetNormalPath : targetNormalPath.slice(0, -1),
+          canonicalPath: isLastSegment ? targetNormalPath : targetNormalPath.slice(0, -1), // remove trailing `/`
           exists: true,
           node: segmentNode,
           parentNode,
@@ -991,11 +1039,16 @@ export default class TreeFS implements MutableFileSystem {
       // If the next node is a directory, go into it
       if (isDirectory(segmentNode)) {
         parentNode = segmentNode;
-        if (onSegment != null && isUnseen) {
+        if (collectAncestors && isUnseen) {
           const currentPath = isLastSegment
             ? targetNormalPath
             : targetNormalPath.slice(0, fromIdx - 1);
-          onSegment(segmentNode, currentPath, segmentName, ancestorOfRootIdx);
+          collectAncestors.push({
+            ancestorOfRootIdx,
+            node: segmentNode,
+            normalPath: currentPath,
+            segmentName,
+          });
         }
       } else {
         const currentPath = isLastSegment
@@ -1008,171 +1061,127 @@ export default class TreeFS implements MutableFileSystem {
             canonicalMissingPath: currentPath,
             exists: false,
             missingSegmentName: segmentName,
+            remainingPath: targetNormalPath.slice(fromIdx),
+            unseenPathFromIdx,
           };
         }
 
-        const followResult = this.#followSymlink(
-          segmentNode as FileMetadata,
-          currentPath,
-          segmentName,
-          isLastSegment ? '' : targetNormalPath.slice(fromIdx),
-          followedSymlinks,
-          onSegment,
-          collectLinkPaths
-        );
-        if (followResult !== undefined) {
-          return followResult;
+        // Symlink in a directory path. Targets are stored already lexically
+        // resolved to a normal path, with POSIX separators so that the
+        // snapshot is portable between operating systems.
+        const normalSymlinkTarget = this.#resolveSymlinkTargetToNormalPath(segmentNode);
+        if (normalSymlinkTarget == null) {
+          return {
+            canonicalMissingPath: currentPath,
+            exists: false,
+            missingSegmentName: segmentName,
+            remainingPath: targetNormalPath.slice(fromIdx),
+            unseenPathFromIdx,
+          };
         }
-        const scratch = this.#followScratch;
-        parentNode = scratch.parentNode;
-        ancestorOfRootIdx = scratch.ancestorOfRootIdx;
-        targetNormalPath = scratch.targetNormalPath;
-        fromIdx = scratch.fromIdx;
-        unseenPathFromIdx = scratch.unseenPathFromIdx;
-        followedSymlinks = scratch.followedSymlinks;
-      }
-    }
-    invariant(parentNode === this.#rootNode, 'Unexpectedly escaped traversal');
-    return {
-      ancestorOfRootIdx: 0,
-      canonicalPath: targetNormalPath,
-      exists: true,
-      node: this.#rootNode,
-      parentNode: undefined,
-    };
-  }
+        if (opts.observations) {
+          opts.observations.content.add(currentPath);
+        }
 
-  /**
-   * Specialised body for lstat-style lookups: followLeaf=false,
-   * makeDirectories=false. A symlink at the leaf is returned as-is.
-   * `skipFallback=true` disables the fallback-FS consultation (used by
-   * `getMtimeByNormalPath`, which must not trigger fallback population as
-   * a side effect of validation).
-   */
-  #walkLookupNoFollow(
-    startNode: DirectoryNode,
-    startPathIdx: number,
-    startAncestorOfRootIdx: number | undefined,
-    requestedNormalPath: string,
-    onSegment: SegmentCallback | undefined,
-    skipFallback: boolean
-  ): WalkResult {
-    let targetNormalPath = requestedNormalPath;
-    let followedSymlinks = 0;
-    let fromIdx = startPathIdx;
-    let parentNode = startNode;
-    let ancestorOfRootIdx: number | undefined = startAncestorOfRootIdx;
-    let unseenPathFromIdx = 0;
+        const remainingTargetPath = isLastSegment ? '' : targetNormalPath.slice(fromIdx);
+        const uncollectedTailLength = targetNormalPath.length - unseenPathFromIdx;
 
-    while (targetNormalPath.length > fromIdx) {
-      const nextSepIdx = targetNormalPath.indexOf(path.sep, fromIdx);
-      const isLastSegment = nextSepIdx === -1;
-      const segmentName = isLastSegment
-        ? targetNormalPath.slice(fromIdx)
-        : targetNormalPath.slice(fromIdx, nextSepIdx);
-      const isUnseen = fromIdx >= unseenPathFromIdx;
-      fromIdx = !isLastSegment ? nextSepIdx + 1 : targetNormalPath.length;
+        // Append any subsequent path segments to the symlink target, and reset
+        // with our new target.
+        const joinedResult = this.#pathUtils.joinNormalToRelative(
+          normalSymlinkTarget,
+          remainingTargetPath
+        );
 
-      if (segmentName === '.') {
-        continue;
-      }
+        targetNormalPath = joinedResult.normalPath;
 
-      let segmentNode: MixedNode | null | undefined = parentNode.get(segmentName);
-
-      if (segmentName === '..' && ancestorOfRootIdx != null) {
-        ancestorOfRootIdx++;
-      } else if (segmentNode != null) {
-        ancestorOfRootIdx = undefined;
-      }
-
-      if (segmentNode == null) {
-        if (segmentName !== '..') {
-          if (!skipFallback && this.#fallbackFilesystem != null) {
-            const parentEnd = isLastSegment
-              ? fromIdx - segmentName.length - 1
-              : fromIdx - segmentName.length - 2;
-            const parentCanonicalPath = parentEnd > 0 ? targetNormalPath.slice(0, parentEnd) : '';
-            segmentNode = this.#populateFromFilesystem(
-              parentNode,
-              segmentName,
-              parentCanonicalPath,
-              followedSymlinks > 0
-            );
-            if (segmentNode != null) {
-              ancestorOfRootIdx = undefined;
+        // A symlink passed through on the way to an earlier symlink's target
+        // is no segment of the input path, and nor are the segments after it
+        // up to the uncollected tail, so the special cases below skip them.
+        let skippedSegments = 0;
+        if (!isUnseen) {
+          skippedSegments = 1;
+          if (joinedResult.collapsedSegments > 0) {
+            const headLength = remainingTargetPath.length - uncollectedTailLength;
+            for (
+              let sepIdx = remainingTargetPath.indexOf(path.sep);
+              sepIdx !== -1 && sepIdx < headLength;
+              sepIdx = remainingTargetPath.indexOf(path.sep, sepIdx + 1)
+            ) {
+              skippedSegments++;
             }
           }
+        }
 
-          if (segmentNode == null) {
-            return {
-              canonicalMissingPath: isLastSegment
-                ? targetNormalPath
-                : targetNormalPath.slice(0, fromIdx - 1),
-              exists: false,
-              missingSegmentName: segmentName,
-            };
+        // Two special cases (covered by unit tests):
+        //
+        // If the symlink target is the root, the root should be a counted as
+        // an ancestor. We'd otherwise miss counting it because we normally
+        // push new ancestors only when entering a directory.
+        //
+        // If the symlink target is an ancestor of the root *and* joining it
+        // with the remaining path results in collapsing segments, e.g:
+        // '../..' + 'parentofroot/root/foo.js' = 'foo.js', then we must add
+        // the target and each ancestor collapsed into, i.e. grandparentofroot,
+        // parentofroot and root, as ancestors.
+        if (
+          collectAncestors &&
+          !isLastSegment &&
+          // No-op optimisation to bail out the common case of nothing to do.
+          (normalSymlinkTarget === '' || joinedResult.collapsedSegments > 0)
+        ) {
+          // The target is '..' repeated this many times.
+          const targetDepth = normalSymlinkTarget === '' ? 0 : (normalSymlinkTarget.length + 1) / 3;
+          let node: MixedNode = this.#rootNode;
+          let collapsedPath = '';
+          const reverseAncestors = [];
+          for (
+            let i = 0;
+            i <= targetDepth - skippedSegments && /* for Flow, always true: */ isDirectory(node);
+            i++
+          ) {
+            if (i >= targetDepth - joinedResult.collapsedSegments) {
+              reverseAncestors.push({
+                ancestorOfRootIdx: i,
+                node,
+                normalPath: collapsedPath,
+                segmentName: this.#pathUtils.getBasenameOfNthAncestor(i),
+              });
+            }
+            node = node.get('..') ?? new Map();
+            collapsedPath = collapsedPath === '' ? '..' : collapsedPath + path.sep + '..';
           }
+          /* $FlowFixMe[incompatible-type] Natural Inference rollout. See
+           * https://fburl.com/gdoc/y8dn025u */
+          collectAncestors.push(...reverseAncestors.reverse());
         }
-        if (segmentNode == null) {
-          segmentNode = new Map();
-          if (!skipFallback && this.#fallbackFilesystem != null) {
-            parentNode.set(segmentName, segmentNode);
-          }
-        }
-      }
 
-      // Done: at the last segment we return whatever we found (no leaf
-      // follow). Also done if the only remaining character is the trailing
-      // path separator and the node is a directory.
-      if (
-        isLastSegment ||
-        (nextSepIdx === targetNormalPath.length - 1 && isDirectory(segmentNode))
-      ) {
-        return {
-          ancestorOfRootIdx,
-          canonicalPath: isLastSegment ? targetNormalPath : targetNormalPath.slice(0, -1),
-          exists: true,
-          node: segmentNode,
-          parentNode,
-        };
-      }
+        // For the purpose of collecting ancestors: Ignore the traversal to
+        // the symlink target, and start collecting ancestors only from the
+        // target itself (i.e. the basename of the normal target path) onwards,
+        // or, if segments collapsed, from the first that didn't. Each
+        // collapsed segment beyond the first removed a '../' before that.
+        // If this symlink was passed through and no segment of the
+        // uncollected tail collapsed, continue from where the tail now starts.
+        unseenPathFromIdx =
+          joinedResult.collapsedSegments < skippedSegments
+            ? targetNormalPath.length - uncollectedTailLength
+            : normalSymlinkTarget.lastIndexOf(path.sep) +
+              1 -
+              3 * Math.max(0, joinedResult.collapsedSegments - 1);
 
-      if (isDirectory(segmentNode)) {
-        parentNode = segmentNode;
-        if (onSegment != null && isUnseen) {
-          const currentPath = targetNormalPath.slice(0, fromIdx - 1);
-          onSegment(segmentNode, currentPath, segmentName, ancestorOfRootIdx);
-        }
-      } else {
-        const currentPath = targetNormalPath.slice(0, fromIdx - 1);
-
-        if (isRegularFile(segmentNode)) {
+        if (++followedSymlinks > MAX_SYMLINK_FOLLOWS) {
           return {
-            canonicalMissingPath: currentPath,
+            canonicalMissingPath: targetNormalPath,
             exists: false,
             missingSegmentName: segmentName,
+            remainingPath: '',
+            unseenPathFromIdx,
           };
         }
-
-        const followResult = this.#followSymlink(
-          segmentNode as FileMetadata,
-          currentPath,
-          segmentName,
-          targetNormalPath.slice(fromIdx),
-          followedSymlinks,
-          onSegment,
-          undefined
-        );
-        if (followResult !== undefined) {
-          return followResult;
-        }
-        const scratch = this.#followScratch;
-        parentNode = scratch.parentNode;
-        ancestorOfRootIdx = scratch.ancestorOfRootIdx;
-        targetNormalPath = scratch.targetNormalPath;
-        fromIdx = scratch.fromIdx;
-        unseenPathFromIdx = scratch.unseenPathFromIdx;
-        followedSymlinks = scratch.followedSymlinks;
+        fromIdx = 0;
+        parentNode = this.#rootNode;
+        ancestorOfRootIdx = 0;
       }
     }
     invariant(parentNode === this.#rootNode, 'Unexpectedly escaped traversal');
@@ -1181,167 +1190,8 @@ export default class TreeFS implements MutableFileSystem {
       canonicalPath: targetNormalPath,
       exists: true,
       node: this.#rootNode,
-      parentNode: undefined,
+      parentNode: null,
     };
-  }
-
-  /**
-   * Specialised body that creates missing directory nodes as it walks.
-   * `followLeaf` is parameterised so callers that look up `dirname(...)`
-   * can choose lstat-style or stat-style at the leaf. `onSegment` fires
-   * for every directory encountered, with `isNewlyCreated` distinguishing
-   * dirs the walker just created from dirs that already existed.
-   */
-  #walkAndMakeDirectories(
-    startNode: DirectoryNode,
-    startPathIdx: number,
-    startAncestorOfRootIdx: number | undefined,
-    requestedNormalPath: string,
-    followLeaf: boolean,
-    onSegment: MakeDirsSegmentCallback | undefined
-  ): WalkResult {
-    let targetNormalPath = requestedNormalPath;
-    let followedSymlinks = 0;
-    let fromIdx = startPathIdx;
-    let parentNode = startNode;
-    let ancestorOfRootIdx: number | undefined = startAncestorOfRootIdx;
-    let unseenPathFromIdx = 0;
-
-    while (targetNormalPath.length > fromIdx) {
-      const nextSepIdx = targetNormalPath.indexOf(path.sep, fromIdx);
-      const isLastSegment = nextSepIdx === -1;
-      const segmentName = isLastSegment
-        ? targetNormalPath.slice(fromIdx)
-        : targetNormalPath.slice(fromIdx, nextSepIdx);
-      const isUnseen = fromIdx >= unseenPathFromIdx;
-      fromIdx = !isLastSegment ? nextSepIdx + 1 : targetNormalPath.length;
-
-      if (segmentName === '.') {
-        continue;
-      }
-
-      let segmentNode: MixedNode | null | undefined = parentNode.get(segmentName);
-      let wasJustCreated = false;
-
-      if (segmentName === '..' && ancestorOfRootIdx != null) {
-        ancestorOfRootIdx++;
-      } else if (segmentNode != null) {
-        ancestorOfRootIdx = undefined;
-      }
-
-      if (segmentNode == null) {
-        segmentNode = new Map();
-        parentNode.set(segmentName, segmentNode);
-        wasJustCreated = true;
-      }
-
-      if (
-        (nextSepIdx === targetNormalPath.length - 1 && isDirectory(segmentNode)) ||
-        (isLastSegment && (isDirectory(segmentNode) || isRegularFile(segmentNode) || !followLeaf))
-      ) {
-        if (wasJustCreated && onSegment != null) {
-          const currentPath = isLastSegment
-            ? targetNormalPath
-            : targetNormalPath.slice(0, fromIdx - 1);
-          onSegment(
-            segmentNode as DirectoryNode,
-            currentPath,
-            segmentName,
-            ancestorOfRootIdx,
-            true
-          );
-        }
-        return {
-          ancestorOfRootIdx,
-          canonicalPath: isLastSegment ? targetNormalPath : targetNormalPath.slice(0, -1),
-          exists: true,
-          node: segmentNode,
-          parentNode,
-        };
-      }
-
-      if (isDirectory(segmentNode)) {
-        parentNode = segmentNode;
-        if (onSegment != null && isUnseen) {
-          const currentPath = isLastSegment
-            ? targetNormalPath
-            : targetNormalPath.slice(0, fromIdx - 1);
-          onSegment(segmentNode, currentPath, segmentName, ancestorOfRootIdx, wasJustCreated);
-        }
-      } else {
-        const currentPath = isLastSegment
-          ? targetNormalPath
-          : targetNormalPath.slice(0, fromIdx - 1);
-
-        if (isRegularFile(segmentNode)) {
-          return {
-            canonicalMissingPath: currentPath,
-            exists: false,
-            missingSegmentName: segmentName,
-          };
-        }
-
-        const followResult = this.#followSymlink(
-          segmentNode as FileMetadata,
-          currentPath,
-          segmentName,
-          isLastSegment ? '' : targetNormalPath.slice(fromIdx),
-          followedSymlinks,
-          undefined,
-          undefined
-        );
-        if (followResult !== undefined) {
-          return followResult;
-        }
-        const scratch = this.#followScratch;
-        parentNode = scratch.parentNode;
-        ancestorOfRootIdx = scratch.ancestorOfRootIdx;
-        targetNormalPath = scratch.targetNormalPath;
-        fromIdx = scratch.fromIdx;
-        unseenPathFromIdx = scratch.unseenPathFromIdx;
-        followedSymlinks = scratch.followedSymlinks;
-      }
-    }
-    invariant(parentNode === this.#rootNode, 'Unexpectedly escaped traversal');
-    return {
-      ancestorOfRootIdx: 0,
-      canonicalPath: targetNormalPath,
-      exists: true,
-      node: this.#rootNode,
-      parentNode: undefined,
-    };
-  }
-
-  // Convenience wrappers. Top-level entries pass `0` for `initialFollows`.
-  #lookup(normalPath: string, collectLinkPaths?: Set<string> | undefined): WalkResult {
-    return this.#walkLookup(this.#rootNode, 0, 0, normalPath, undefined, collectLinkPaths, 0);
-  }
-  #lookupNoFollow(normalPath: string): WalkResult {
-    return this.#walkLookupNoFollow(this.#rootNode, 0, 0, normalPath, undefined, false);
-  }
-  #lookupFromNode(
-    startNode: DirectoryNode,
-    startPathIdx: number,
-    startAncestorOfRootIdx: number | undefined,
-    target: string,
-    collectLinkPaths?: Set<string> | undefined
-  ): WalkResult {
-    return this.#walkLookup(
-      startNode,
-      startPathIdx,
-      startAncestorOfRootIdx,
-      target,
-      undefined,
-      collectLinkPaths,
-      0
-    );
-  }
-  #walkAndStream(
-    normalPath: string,
-    onSegment: SegmentCallback,
-    collectLinkPaths?: Set<string> | undefined
-  ): WalkResult {
-    return this.#walkLookup(this.#rootNode, 0, 0, normalPath, onSegment, collectLinkPaths, 0);
   }
 
   /**
@@ -1350,18 +1200,25 @@ export default class TreeFS implements MutableFileSystem {
    *
    * X = mixedStartPath
    * do
-   *   if basename(X) === opts.breakOnSegment
-   *     return null
    *   if X + subpath exists and has type opts.subpathType
    *     return {
    *       absolutePath: realpath(X + subpath)
    *       containerRelativePath: relative(mixedStartPath, X)
    *     }
    *   X = dirname(X)
+   *   if basename(X) === opts.breakOnSegment
+   *     return null
    * while X !== dirname(X)
    *
-   * If opts.invalidatedBy is given, collects all absolute, real paths that if
-   * added or removed may invalidate this result.
+   * As in Node.js's LOOKUP_PACKAGE_SCOPE, a parent named `breakOnSegment` stops
+   * the walk whether or not it exists.
+   *
+   * Each candidate is checked from its own node: a subpath that is a single
+   * path segment, such as `package.json`, with one map lookup, and a deeper
+   * subpath by traversing only the subpath.
+   *
+   * If `observations` is given, records the canonical paths this result
+   * depends upon.
    *
    * Useful for finding the closest package scope (subpath: package.json,
    * type f, breakOnSegment: node_modules) or closest potential package root
@@ -1372,9 +1229,9 @@ export default class TreeFS implements MutableFileSystem {
     subpath: string,
     opts: {
       breakOnSegment: string | null | undefined;
-      invalidatedBy: Set<string> | null | undefined;
       subpathType: 'f' | 'd';
-    }
+    },
+    observations?: Observations | null | undefined
   ):
     | {
         absolutePath: string;
@@ -1382,24 +1239,34 @@ export default class TreeFS implements MutableFileSystem {
       }
     | null
     | undefined {
-    const ancestorsOfInput = this.#hierAncestorsBuf;
-    ancestorsOfInput.length = 0;
+    // Only a single path segment (e.g. `package.json`, but not
+    // `node_modules/pkg`) can be looked up on a candidate's own node.
+    const isBasename =
+      subpath !== '' && subpath !== '.' && subpath !== '..' && !subpath.includes(path.sep);
+    const ancestorsOfInput: {
+      ancestorOfRootIdx: number | null | undefined;
+      node: DirectoryNode;
+      normalPath: string;
+      segmentName: string;
+    }[] = [];
     const normalPath = this.#normalizePath(mixedStartPath);
-    const invalidatedBy: Set<string> | undefined = opts.invalidatedBy ?? undefined;
-    const closestLookup = this.#walkAndStream(normalPath, this.#pushHierAncestor, invalidatedBy);
+    const closestLookup = this.#lookupByNormalPath(normalPath, {
+      ...LOOKUP_OPTIONS,
+      collectAncestors: ancestorsOfInput,
+      observations,
+    });
 
     if (closestLookup.exists && isDirectory(closestLookup.node)) {
       const maybeAbsolutePathMatch = this.#checkCandidateHasSubpath(
         closestLookup.canonicalPath,
         subpath,
         opts.subpathType,
-        invalidatedBy,
+        observations,
         {
           ancestorOfRootIdx: closestLookup.ancestorOfRootIdx,
           node: closestLookup.node,
-          pathIdx:
-            closestLookup.canonicalPath.length > 0 ? closestLookup.canonicalPath.length + 1 : 0,
-        }
+        },
+        isBasename
       );
       if (maybeAbsolutePathMatch != null) {
         return {
@@ -1407,19 +1274,25 @@ export default class TreeFS implements MutableFileSystem {
           containerRelativePath: '',
         };
       }
+    } else if (closestLookup.exists) {
+      observations?.existence.add(closestLookup.canonicalPath);
     } else {
-      if (invalidatedBy && (!closestLookup.exists || !isDirectory(closestLookup.node))) {
-        invalidatedBy.add(
-          this.#pathUtils.normalToAbsolute(
-            closestLookup.exists ? closestLookup.canonicalPath : closestLookup.canonicalMissingPath
-          )
+      const breakEnd =
+        opts.breakOnSegment == null
+          ? -1
+          : missingParentSegmentEnd(closestLookup, opts.breakOnSegment);
+      if (observations) {
+        this.#observeMissing(
+          observations,
+          closestLookup.canonicalMissingPath,
+          closestLookup.remainingPath,
+          {
+            fromIdx: Math.max(closestLookup.unseenPathFromIdx, breakEnd),
+            subpath,
+          }
         );
       }
-      if (
-        opts.breakOnSegment != null &&
-        !closestLookup.exists &&
-        closestLookup.missingSegmentName === opts.breakOnSegment
-      ) {
+      if (breakEnd !== -1) {
         return null;
       }
     }
@@ -1431,13 +1304,19 @@ export default class TreeFS implements MutableFileSystem {
     // 2. The common root, and its ancestors.
     let commonRoot = this.#rootNode;
     let commonRootDepth = 0;
+    // Collected ancestors start with any ancestors of the root, one for each
+    // leading segment of the input path that resolves to one.
+    let firstDescendantIdx = 0;
 
     // Collected ancestors do not include the lookup result itself, so go one
     // further if the input path is itself a root ancestor.
+    let startIsCommonRoot = false;
     if (closestLookup.exists && closestLookup.ancestorOfRootIdx != null) {
+      startIsCommonRoot = true;
       commonRootDepth = closestLookup.ancestorOfRootIdx;
       invariant(isDirectory(closestLookup.node), 'ancestors of the root must be directories');
       commonRoot = closestLookup.node;
+      firstDescendantIdx = commonRootDepth;
     } else {
       // Establish the common root by counting the '..' segments at the start
       // of the collected ancestors.
@@ -1447,40 +1326,49 @@ export default class TreeFS implements MutableFileSystem {
         }
         commonRootDepth = ancestor.ancestorOfRootIdx;
         commonRoot = ancestor.node;
+        firstDescendantIdx++;
       }
     }
 
-    // Phase 1: Consider descendants of the common root, from deepest to
+    // Ancestors of the root up to the filesystem root exist on disk. On
+    // Windows, the '..' of a drive's root holds the other drives, which is not
+    // a directory on disk.
+    const filesystemRootDepth = this.#pathUtils.getDepth();
+
+    // Phase 1: Consider descendenants of the common root, from deepest to
     // shallowest.
     for (
       let candidateIdx = ancestorsOfInput.length - 1;
-      candidateIdx >= commonRootDepth;
+      candidateIdx >= firstDescendantIdx;
       --candidateIdx
     ) {
       const candidate = ancestorsOfInput[candidateIdx]!;
       if (candidate.segmentName === opts.breakOnSegment) {
         return null;
       }
+      if ((candidate.ancestorOfRootIdx ?? 0) > filesystemRootDepth) {
+        continue;
+      }
       const maybeAbsolutePathMatch = this.#checkCandidateHasSubpath(
         candidate.normalPath,
         subpath,
         opts.subpathType,
-        invalidatedBy,
-        {
-          ancestorOfRootIdx: candidate.ancestorOfRootIdx,
-          node: candidate.node,
-          pathIdx: candidate.normalPath.length > 0 ? candidate.normalPath.length + 1 : 0,
-        }
+        observations,
+        candidate,
+        isBasename
       );
       if (maybeAbsolutePathMatch != null) {
-        // Determine the input path relative to the current candidate. The
-        // candidate path is always canonical (real); the input may contain
-        // symlinks, so the candidate is not necessarily a prefix of the input.
-        // Use the fact that each remaining candidate corresponds to a leading
-        // segment of the input normal path, and discard the first
-        // candidateIdx + 1 segments of the input path.
-        let prefixLength = commonRootDepth * 3; // Leading '../'
-        for (let i = commonRootDepth; i <= candidateIdx; i++) {
+        // Determine the input path relative to the current candidate. Note
+        // that the candidate path will always be canonical (real), whereas the
+        // input may contain symlinks, so the candidate is not necessarily a
+        // prefix of the input. Use the fact that each remaining candidate
+        // corresponds to a leading segment of the input normal path, and
+        // discard the first candidateIdx + 1 segments of the input path.
+        //
+        // The next 5 lines are equivalent to (but faster than)
+        // normalPath.split('/').slice(candidateIdx + 1).join('/').
+        let prefixLength = -1;
+        for (let i = 0; i <= candidateIdx; i++) {
           prefixLength = normalPath.indexOf(path.sep, prefixLength + 1);
         }
         const containerRelativePath = normalPath.slice(prefixLength + 1);
@@ -1491,25 +1379,38 @@ export default class TreeFS implements MutableFileSystem {
       }
     }
 
-    // Phase 2: Consider the common root and its ancestors.
-    let candidateNormalPath =
-      commonRootDepth > 0 ? normalPath.slice(0, 3 * commonRootDepth - 1) : '';
-    const remainingNormalPath = normalPath.slice(commonRootDepth * 3);
+    // Phase 2: Consider the common root and its ancestors
 
+    // This will be '', '..', '../..', etc.
+    let candidateNormalPath =
+      commonRootDepth > 0 ? '..' + (path.sep + '..').repeat(commonRootDepth - 1) : '';
+    // The input path below the common root, i.e. after the leading segments
+    // that resolve to it and its ancestors, or '' if it is the common root.
+    let remainingNormalPath = startIsCommonRoot ? '' : normalPath;
+    if (!startIsCommonRoot && firstDescendantIdx > 0) {
+      let prefixLength = -1;
+      for (let i = 0; i < firstDescendantIdx; i++) {
+        prefixLength = normalPath.indexOf(path.sep, prefixLength + 1);
+      }
+      remainingNormalPath = normalPath.slice(prefixLength + 1);
+    }
+
+    // An ancestor of the root with no node (no file beneath it is in the tree)
+    // is checked as an empty directory, as in lookup.
     let nextNode: MixedNode | null | undefined = commonRoot;
     let depthBelowCommonRoot = 0;
 
-    while (isDirectory(nextNode)) {
+    while (isDirectory(nextNode) && commonRootDepth + depthBelowCommonRoot <= filesystemRootDepth) {
       const maybeAbsolutePathMatch = this.#checkCandidateHasSubpath(
         candidateNormalPath,
         subpath,
         opts.subpathType,
-        invalidatedBy,
+        observations,
         {
           ancestorOfRootIdx: commonRootDepth + depthBelowCommonRoot,
           node: nextNode,
-          pathIdx: candidateNormalPath.length > 0 ? candidateNormalPath.length + 1 : 0,
-        }
+        },
+        isBasename
       );
       if (maybeAbsolutePathMatch != null) {
         const rootDirParts = this.#pathUtils.getParts();
@@ -1521,7 +1422,7 @@ export default class TreeFS implements MutableFileSystem {
               )
             : [];
         if (remainingNormalPath !== '') {
-          (relativeParts as string[]).push(remainingNormalPath);
+          relativeParts.push(remainingNormalPath);
         }
         return {
           absolutePath: maybeAbsolutePathMatch,
@@ -1531,92 +1432,119 @@ export default class TreeFS implements MutableFileSystem {
       depthBelowCommonRoot++;
       candidateNormalPath =
         candidateNormalPath === '' ? '..' : candidateNormalPath + path.sep + '..';
-      nextNode = nextNode.get('..');
+      let parentNode = nextNode.get('..');
+      // NOTE(@robhogan): The on-demand filesystem holds only what has been
+      // looked up, so a missing ancestor is added to the tree for the fallback
+      // to fill and keep, as in lookups.
+      if (
+        parentNode == null &&
+        this.#fallbackFilesystem != null &&
+        commonRootDepth + depthBelowCommonRoot <= filesystemRootDepth
+      ) {
+        parentNode = new Map();
+        nextNode.set('..', parentNode);
+      }
+      // Without a node, a subpath can match only by leading back down into the
+      // tree, through a segment named as the root or one of its ancestors.
+      // Otherwise, stop unless there are observations to record.
+      if (
+        parentNode == null &&
+        observations == null &&
+        !subpath.split(path.sep).some((segment) => this.#pathUtils.getParts().includes(segment))
+      ) {
+        return null;
+      }
+      nextNode = parentNode ?? new Map();
     }
     return null;
   }
 
+  /**
+   * Whether the real directory at `normalCandidatePath` has `subpath` of the
+   * given type, returning the absolute real path of the match.
+   *
+   * `candidate` is the directory node at `normalCandidatePath`. When
+   * `isBasename` and the candidate is the root or a descendant of it, the
+   * child is checked with one map lookup. An ancestor of the root is
+   * traversed instead, because its node does not hold the segment leading
+   * back towards the root. Otherwise, traversal starts from the candidate.
+   */
   #checkCandidateHasSubpath(
     normalCandidatePath: string,
     subpath: string,
     subpathType: 'f' | 'd',
-    invalidatedBy: Set<string> | undefined,
-    start:
-      | {
-          ancestorOfRootIdx: number | undefined;
-          node: DirectoryNode;
-          pathIdx: number;
-        }
-      | undefined
-  ): string | null {
-    // NOTE(@kitten): The most common call for package.json only needs a simple map
-    // lookup, and can skip traversal entirely
-    if (
-      start != null &&
-      subpath.length > 0 &&
-      subpath !== '.' &&
-      subpath !== '..' &&
-      subpath.indexOf(path.sep) === -1
-    ) {
-      const child = start.node.get(subpath);
-      if (child == null) {
-        if (this.#fallbackFilesystem != null) {
-          // noop: fall through to slow-path
-        } else {
-          if (invalidatedBy) {
-            invalidatedBy.add(
-              this.#pathUtils.normalToAbsolute(
-                normalCandidatePath === '' ? subpath : normalCandidatePath + path.sep + subpath
-              )
-            );
-          }
+    observations: Observations | null | undefined,
+    candidate: {
+      readonly ancestorOfRootIdx: number | null | undefined;
+      readonly node: DirectoryNode;
+    },
+    isBasename: boolean
+  ): string | null | undefined {
+    if (isBasename && (candidate.ancestorOfRootIdx == null || candidate.ancestorOfRootIdx === 0)) {
+      const childNode = candidate.node.get(subpath);
+      // A symlink must be traversed to learn its type and real path, so only
+      // a missing child, a directory or a regular file is answered here. An
+      // unknown child may still be found by the fallback filesystem, but a
+      // `null` one is known to be missing.
+      if (
+        childNode === null ||
+        (childNode === undefined && this.#fallbackFilesystem == null) ||
+        isDirectory(childNode) ||
+        (childNode !== undefined && isRegularFile(childNode))
+      ) {
+        const isMatch = childNode != null && isDirectory(childNode) === (subpathType === 'd');
+        if (!isMatch && observations == null) {
           return null;
         }
-      } else {
-        const childIsDirectory = isDirectory(child);
-        if (!childIsDirectory && !isRegularFile(child)) {
-          // noop: Handle symlinks in the slow path, since it needs state tracking
-        } else {
-          const absolutePath = this.#pathUtils.normalToAbsolute(
-            normalCandidatePath === '' ? subpath : normalCandidatePath + path.sep + subpath
-          );
-          if (childIsDirectory === (subpathType === 'd')) {
-            return absolutePath;
+        const childNormalPath = joinNormalPath(normalCandidatePath, subpath);
+        if (observations) {
+          if (childNode != null) {
+            observations.existence.add(childNormalPath);
           } else {
-            if (invalidatedBy) invalidatedBy.add(absolutePath);
-            return null;
+            this.#observeMissing(observations, childNormalPath, '');
           }
         }
+        return isMatch ? this.#pathUtils.normalToAbsolute(childNormalPath) : null;
       }
     }
-
-    // NOTE(@kitten): We can forward `start` if there's no indirection in the candidate path
-    const canForwardStart =
-      start != null &&
-      normalCandidatePath !== '..' &&
-      !normalCandidatePath.endsWith(path.sep + '..');
-    const target = this.#pathUtils.joinNormalToRelative(normalCandidatePath, subpath).normalPath;
-    const lookupResult = canForwardStart
-      ? this.#lookupFromNode(
-          start!.node,
-          start!.pathIdx,
-          start!.ancestorOfRootIdx,
-          target,
-          invalidatedBy
-        )
-      : this.#lookup(target, invalidatedBy);
+    const { normalPath: normalSubpath, collapsedSegments } = this.#pathUtils.joinNormalToRelative(
+      normalCandidatePath,
+      subpath
+    );
+    const lookupResult = this.#lookupByNormalPath(normalSubpath, {
+      ...LOOKUP_OPTIONS,
+      observations,
+      // Traverse only the subpath, starting from the candidate node. If the
+      // join collapsed segments (e.g. '..' + 'root/package.json'), the
+      // candidate path is no longer a prefix, so start from the root.
+      start:
+        collapsedSegments === 0
+          ? {
+              ancestorOfRootIdx: candidate.ancestorOfRootIdx,
+              node: candidate.node,
+              pathIdx: normalCandidatePath === '' ? 0 : normalCandidatePath.length + 1,
+            }
+          : null,
+    });
     if (
       lookupResult.exists &&
       // Should be a Map iff subpathType is directory
       isDirectory(lookupResult.node) === (subpathType === 'd')
     ) {
+      if (observations) {
+        observations.existence.add(lookupResult.canonicalPath);
+      }
       return this.#pathUtils.normalToAbsolute(lookupResult.canonicalPath);
-    } else if (invalidatedBy) {
-      invalidatedBy.add(
-        this.#pathUtils.normalToAbsolute(
-          lookupResult.exists ? lookupResult.canonicalPath : lookupResult.canonicalMissingPath
-        )
-      );
+    } else if (observations) {
+      if (lookupResult.exists) {
+        observations.existence.add(lookupResult.canonicalPath);
+      } else {
+        this.#observeMissing(
+          observations,
+          lookupResult.canonicalMissingPath,
+          lookupResult.remainingPath
+        );
+      }
     }
     return null;
   }
@@ -1626,30 +1554,42 @@ export default class TreeFS implements MutableFileSystem {
     canonicalPath: string;
     metadata: FileMetadata;
   }> {
-    const buffer: { baseName: string; canonicalPath: string; metadata: FileMetadata }[] = [];
-    this.#forEachMetadata(this.#rootNode, opts, '', (baseName, canonicalPath, metadata) => {
-      buffer.push({ baseName, canonicalPath, metadata });
-    });
-    yield* buffer;
+    yield* this.#metadataIterator(this.#rootNode, opts);
   }
 
-  #forEachMetadata(
+  // One generator with an explicit stack, because a generator per directory
+  // level makes visiting every file several times slower.
+  *#metadataIterator(
     rootNode: DirectoryNode,
     opts: Readonly<{ includeSymlinks: boolean; includeNodeModules: boolean }>,
-    prefix: string,
-    callback: (baseName: string, canonicalPath: string, metadata: FileMetadata) => void
-  ): void {
-    for (const [name, node] of rootNode) {
+    prefix: string = ''
+  ): Iterable<{
+    baseName: string;
+    canonicalPath: string;
+    metadata: FileMetadata;
+  }> {
+    const entriesStack = [rootNode.entries()];
+    const prefixStack = [prefix];
+    while (entriesStack.length > 0) {
+      const next = entriesStack[entriesStack.length - 1]!.next();
+      if (next.done === true) {
+        entriesStack.pop();
+        prefixStack.pop();
+        continue;
+      }
+      const [name, node] = next.value;
       if (node == null) {
         continue;
       } else if (!opts.includeNodeModules && isDirectory(node) && name === 'node_modules') {
         continue;
       }
-      const prefixedName = prefix === '' ? name : prefix + path.sep + name;
+      const currentPrefix = prefixStack[prefixStack.length - 1];
+      const prefixedName = currentPrefix === '' ? name : currentPrefix + path.sep + name;
       if (isDirectory(node)) {
-        this.#forEachMetadata(node, opts, prefixedName, callback);
+        entriesStack.push(node.entries());
+        prefixStack.push(prefixedName);
       } else if (isRegularFile(node) || opts.includeSymlinks) {
-        callback(name, prefixedName, node);
+        yield { baseName: name, canonicalPath: prefixedName, metadata: node };
       }
     }
   }
@@ -1660,177 +1600,238 @@ export default class TreeFS implements MutableFileSystem {
       : this.#pathUtils.relativeToNormal(relativeOrAbsolutePath);
   }
 
+  // The nth ancestor of the root ('' is 0, '..' is 1, ...), reached through
+  // the '..' entries that link each ancestor to the next. An ancestor with
+  // nothing in the map has no entry, and is an empty directory, as in lookups.
+  #getNthAncestorOfRoot(n: number): DirectoryNode {
+    let node: MixedNode | null | undefined = this.#rootNode;
+    for (let i = 0; i < n && isDirectory(node); i++) {
+      node = node.get('..');
+    }
+    return isDirectory(node) ? node : new Map();
+  }
+
+  // An ancestor of the root does not hold the next ancestor down (or the root
+  // itself) as an entry, so for the nth ancestor, the (n-1)th is yielded first,
+  // under its basename.
+  *#directoryNodeIterator(
+    node: DirectoryNode,
+    ancestorOfRootIdx: number | null | undefined,
+    nextAncestorNode: DirectoryNode | null | undefined
+  ): Generator<[string, MixedNode | null]> {
+    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0 && nextAncestorNode != null) {
+      yield [this.#pathUtils.getBasenameOfNthAncestor(ancestorOfRootIdx - 1), nextAncestorNode] as [
+        string,
+        MixedNode,
+      ];
+    }
+    yield* node.entries();
+  }
+
   /**
    * Enumerate paths under a given node, including symlinks and through
-   * symlinks (if `follow` is enabled). Invokes `callback` for each matching
-   * path. Inlines what was previously `#directoryNodeIterator` (yielding the
-   * parent entry first when `ancestorOfRootIdx > 0`).
+   * symlinks (if `follow` is enabled).
    */
-  #forEachPath(
+  *#pathIterator(
     iterationRootNode: DirectoryNode,
-    iterationRootParentNode: DirectoryNode | undefined,
-    ancestorOfRootIdx: number | undefined,
+    ancestorOfRootIdx: number | null | undefined,
     opts: Readonly<{
       alwaysYieldPosix: boolean;
       canonicalPathOfRoot: string;
       follow: boolean;
+      // Records each directory enumerated as `content`, by canonical path,
+      // and what each symlink resolved to.
+      observations: Observations | null | undefined;
       recursive: boolean;
       subtreeOnly: boolean;
     }>,
-    pathPrefix: string,
-    followedLinks: ReadonlySet<FileMetadata>,
-    callback: (path: Path) => void
-  ): void {
+    pathPrefix: string = '',
+    followedLinks: ReadonlySet<FileMetadata> = new Set()
+  ): Iterable<Path> {
     const pathSep = opts.alwaysYieldPosix ? '/' : path.sep;
-    const prefixWithSep = pathPrefix === '' ? pathPrefix : pathPrefix + pathSep;
-
-    // Optimization: We can attempt to eagerly populate directories we're visiting
-    // if they're missing and not accessing a parent ('..')
-    if (
-      this.#fallbackFilesystem != null &&
-      iterationRootNode.size === 0 &&
-      pathPrefix !== '..' &&
-      !pathPrefix.endsWith(pathSep + '..')
-    ) {
-      const canonicalRoot = opts.canonicalPathOfRoot;
-      const rootCanonical =
-        pathPrefix === '' ? canonicalRoot : canonicalRoot + path.sep + pathPrefix;
-      this.#populateDirFromFilesystem(iterationRootNode, rootCanonical, false, false);
-    }
-
-    const visitEntry = (name: string, node: MixedNode | null): void => {
+    const { observations } = opts;
+    const symlinkLookupOptions =
+      observations == null ? LOOKUP_OPTIONS : { ...LOOKUP_OPTIONS, observations };
+    // Symlinks are resolved from the canonical path of their directory. The
+    // path where they were found differs when it passes through followed
+    // symlinks, or re-enters the root from an ancestor ('..' + 'project/link').
+    const makeFrame = (
+      node: DirectoryNode,
+      canonicalPath: string,
+      nodeAncestorOfRootIdx: number | null | undefined,
+      prefixWithSep: string,
+      frameFollowedLinks: ReadonlySet<FileMetadata>
+    ) => {
+      // Optimization: We can attempt to eagerly populate directories we're visiting
+      // if they're missing and not accessing a parent ('..'). A directory is read
+      // from its canonical path, not the path where it was found, which may pass
+      // through symlinks.
+      if (
+        this.#fallbackFilesystem != null &&
+        node.size === 0 &&
+        prefixWithSep !== '..' + pathSep &&
+        !prefixWithSep.endsWith(pathSep + '..' + pathSep)
+      ) {
+        this.#populateDirFromFilesystem(node, canonicalPath, false, false);
+      }
+      if (observations) {
+        observations.content.add(canonicalPath);
+      }
+      // Only the next ancestor down is itself an ancestor of the root. Every
+      // other entry of an ancestor is not.
+      const nextAncestorOfRootIdx =
+        nodeAncestorOfRootIdx != null && nodeAncestorOfRootIdx > 0
+          ? nodeAncestorOfRootIdx - 1
+          : null;
+      const nextAncestorNode =
+        nextAncestorOfRootIdx != null ? this.#getNthAncestorOfRoot(nextAncestorOfRootIdx) : null;
+      return {
+        canonicalPath,
+        entries: this.#directoryNodeIterator(node, nodeAncestorOfRootIdx, nextAncestorNode),
+        nextAncestorNode,
+        nextAncestorOfRootIdx,
+        prefixWithSep,
+        followedLinks: frameFollowedLinks,
+      };
+    };
+    const stack = [
+      makeFrame(
+        iterationRootNode,
+        opts.canonicalPathOfRoot,
+        ancestorOfRootIdx,
+        pathPrefix === '' ? '' : pathPrefix + pathSep,
+        followedLinks
+      ),
+    ];
+    while (stack.length > 0) {
+      const frame = stack[stack.length - 1]!;
+      const next = frame.entries.next();
+      if (next.done === true) {
+        stack.pop();
+        continue;
+      }
+      const [name, node] = next.value;
       if (node == null) {
-        return;
-      } else if (opts.subtreeOnly && name === '..') {
-        return;
+        continue;
+      }
+      // With no rootDir, '..' entries list files outside the project root.
+      // Inside a followed symlink they are skipped: those files are listed
+      // anyway, and a path through one (e.g. 'link-to-root/..') can't be
+      // joined lexically.
+      if (name === '..' && (opts.subtreeOnly || frame.followedLinks.size > 0)) {
+        continue;
       }
 
-      const nodePath = prefixWithSep + name;
+      const nodePath = frame.prefixWithSep + name;
       if (!isDirectory(node)) {
         if (isRegularFile(node)) {
           // regular file
-          callback(nodePath);
+          yield nodePath;
         } else {
-          // symlink
-          const nodePathWithSystemSeparators =
-            pathSep === path.sep ? nodePath : nodePath.replaceAll(pathSep, path.sep);
-
-          // Although both paths are normal, the node path may begin '..' so we
-          // can't simply concatenate.
-          const normalPathOfSymlink = path.join(
-            opts.canonicalPathOfRoot,
-            nodePathWithSystemSeparators
+          // symlink - look it up by its canonical path to resolve its target,
+          // which may itself be a symlink.
+          const resolved = this.#lookupByNormalPath(
+            this.#pathUtils.joinNormalToRelative(frame.canonicalPath, name).normalPath,
+            symlinkLookupOptions
           );
-
-          // We can't resolve the symlink directly here because we only have
-          // its normal path, and we need a canonical path for resolution
-          // (imagine our normal path contains a symlink 'bar' -> '.', and we
-          // are at /foo/bar/baz where baz -> '..' - that should resolve to
-          // /foo, not /foo/bar). We *can* use #walkLookup to walk to the
-          // canonical symlink, and then to its target.
-          const resolved = this.#lookup(normalPathOfSymlink);
           if (!resolved.exists) {
             // Symlink goes nowhere, nothing to report.
-            return;
+            if (observations) {
+              observations.existence.add(resolved.canonicalMissingPath);
+            }
+            continue;
+          }
+          if (observations) {
+            observations.existence.add(resolved.canonicalPath);
           }
           const target = resolved.node;
           if (!isDirectory(target)) {
             // Symlink points to a file, just yield the path of the symlink.
-            callback(nodePath);
-          } else if (opts.recursive && opts.follow && !followedLinks.has(node)) {
+            yield nodePath;
+          } else if (opts.recursive && opts.follow && !frame.followedLinks.has(node)) {
             // Symlink points to a directory - iterate over its contents using
             // the path where we found the symlink as a prefix.
-            this.#forEachPath(
-              target,
-              resolved.parentNode,
-              resolved.ancestorOfRootIdx,
-              opts,
-              nodePath,
-              new Set([...followedLinks, node]),
-              callback
+            stack.push(
+              makeFrame(
+                target,
+                resolved.canonicalPath,
+                resolved.ancestorOfRootIdx,
+                nodePath + pathSep,
+                new Set([...frame.followedLinks, node])
+              )
             );
           }
         }
       } else if (opts.recursive) {
-        // Optimization: We can attempt to eagerly popuplate directories we're visiting
-        // if they're missing and not accessing a parent ('..')
-        if (this.#fallbackFilesystem != null && node.size === 0 && name !== '..') {
-          const nodePathWithSystemSeparators =
-            pathSep === path.sep ? nodePath : nodePath.replaceAll(pathSep, path.sep);
-          const canonicalPath =
-            opts.canonicalPathOfRoot === ''
-              ? nodePathWithSystemSeparators
-              : opts.canonicalPathOfRoot + path.sep + nodePathWithSystemSeparators;
-          this.#populateDirFromFilesystem(node, canonicalPath, false, false);
-        }
-        this.#forEachPath(
-          node,
-          iterationRootParentNode,
-          ancestorOfRootIdx != null && ancestorOfRootIdx > 0 ? ancestorOfRootIdx - 1 : undefined,
-          opts,
-          nodePath,
-          followedLinks,
-          callback
+        // A '..' entry is always one level up, including past the top of a
+        // Windows drive, where it holds the other drives and a join would stop.
+        const canonicalPath =
+          name !== '..'
+            ? this.#pathUtils.joinNormalToRelative(frame.canonicalPath, name).normalPath
+            : frame.canonicalPath === ''
+              ? '..'
+              : frame.canonicalPath + path.sep + '..';
+        stack.push(
+          makeFrame(
+            node,
+            canonicalPath,
+            node === frame.nextAncestorNode ? frame.nextAncestorOfRootIdx : null,
+            nodePath + pathSep,
+            frame.followedLinks
+          )
         );
       }
-    };
-
-    // Inlined #directoryNodeIterator: yield the parent entry first when we're
-    // at a directory above the root, then iterate `node.entries()`.
-    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0 && iterationRootParentNode) {
-      visitEntry(
-        this.#pathUtils.getBasenameOfNthAncestor(ancestorOfRootIdx - 1),
-        iterationRootParentNode
-      );
-    }
-    for (const [name, node] of iterationRootNode) {
-      visitEntry(name, node);
     }
   }
 
-  #resolveSymlinkTargetToNormalPath(
-    symlinkNode: FileMetadata,
-    canonicalPathOfSymlink: Path
-  ): Path | undefined {
+  #resolveSymlinkTargetToNormalPath(symlinkNode: FileMetadata): Path | null | undefined {
     const symlinkTarget = symlinkNode[H.SYMLINK];
-    if (symlinkTarget === 1) {
-      // Symlink target not yet resolved — read it lazily on first traversal
-      const absoluteSymlink = this.#pathUtils.normalToAbsolute(canonicalPathOfSymlink);
-      try {
-        const literalSymlinkTarget = fs.readlinkSync(absoluteSymlink);
-        const normalTarget = this.#pathUtils.resolveSymlinkToNormal(
-          canonicalPathOfSymlink,
-          literalSymlinkTarget
-        );
-        symlinkNode[H.SYMLINK] = normalizePathSeparatorsToPosix(normalTarget);
-        symlinkNode[H.VISITED] = 1;
-        return normalTarget;
-      } catch {
-        return undefined;
-      }
-    } else if (symlinkTarget === 0 || symlinkTarget == null) {
+    if (symlinkTarget === 0 || symlinkTarget == null) {
       // WARN: We shouldn't call this method on non-symlinks. Outside of tests
       // this condition shouldn't trigger. It's fine not to resolve a symlink if
       // it does trigger however
-      return undefined;
+      return null;
     } else {
       invariant(typeof symlinkTarget === 'string', 'Expected symlink target to be populated.');
       return normalizePathSeparatorsToSystem(symlinkTarget);
     }
   }
 
+  #getFileData(
+    filePath: Path,
+    opts: LookupOptions = LOOKUP_OPTIONS
+  ): FileMetadata | null | undefined {
+    const normalPath = this.#normalizePath(filePath);
+    const result = this.#lookupByNormalPath(normalPath, opts);
+    if (!result.exists || isDirectory(result.node)) {
+      return null;
+    }
+    return result.node;
+  }
+
+  #cloneTree(root: DirectoryNode): DirectoryNode {
+    const clone: DirectoryNode = new Map();
+    for (const [name, node] of root) {
+      if (isDirectory(node)) {
+        clone.set(name, this.#cloneTree(node));
+      } else {
+        clone.set(name, node == null ? null : [...node]);
+      }
+    }
+    return clone;
+  }
+
   /**
    * Return a filtered view of the tree containing only content under watched
-   * roots. Walk each root path from #rootNode, creating intermediate directory
-   * nodes as needed, and reference the subtree at each root endpoint directly.
-   * Since roots are non-overlapping, each contributes independently.
+   * roots, sharing its nodes rather than copying them. The rest of the tree
+   * was filled in by the fallback filesystem, including entries for paths it
+   * found missing, and nothing watches it to keep it current between runs.
+   *
+   * Walk each root path from #rootNode, creating intermediate directory nodes
+   * as needed, and reference the subtree at each root endpoint directly. Since
+   * roots are non-overlapping, each contributes independently.
    */
-  #cloneTree(rootNode: DirectoryNode): DirectoryNode {
-    // NOTE(@kitten): The upstream version deeply clones this structure, but this
-    // isn't necessary since it's serialized right away by the DiskCacheManager.
-    // Even if it isn't, the intention is to store it faithfully, so we're okay
-    // with more modifications
-
+  #treeUnderRoots(rootNode: DirectoryNode): DirectoryNode {
     function copyRootInto(normalRoot: string, source: DirectoryNode, clone: DirectoryNode): void {
       let currentSource = source;
       let currentClone = clone;
@@ -1935,7 +1936,7 @@ export default class TreeFS implements MutableFileSystem {
 
   /**
    * Populate an existing (potentially empty sentinel) directory node from
-   * the filesystem. Used by #forEachPath to fill lazy directories before
+   * the filesystem. Used by #pathIterator to fill lazy directories before
    * iteration, and by #populateFromFilesystem for optimistic parent
    * population.
    */

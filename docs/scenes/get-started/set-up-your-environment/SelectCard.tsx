@@ -24,7 +24,7 @@ export function SelectCard({
   const imageClasses = isSelected ? 'grayscale-0' : 'opacity-80 grayscale';
 
   return (
-    <ButtonBase onClick={onClick}>
+    <ButtonBase aria-pressed={isSelected} onClick={onClick}>
       <div
         className={mergeClasses(
           'flex w-62.5 flex-col overflow-hidden rounded-3xl border border-default shadow-xs transition-all',

@@ -1,10 +1,15 @@
 import type { NativeModule } from 'expo';
+import type { ObserveIntegrationsConfig as ObserveLibraryIntegrationsConfig } from 'expo-observe-interface';
+
 import type {
   LogAttributeValue,
   LogEventOptions,
   MetricAttributes,
   NetworkRequestFilter,
-} from 'expo-app-metrics';
+  RecordSpanOptions,
+  Span,
+  StartSpanOptions,
+} from './app-metrics';
 
 /**
  * Value types accepted as attribute values in `setGlobalAttributes` and the
@@ -21,7 +26,7 @@ export type ObserveAttributes = Record<string, ObserveAttribute>;
 
 // Keep in sync with `metricNameMap` in `ios/OpenTelemetry.swift` and `android/.../OpenTelemetry.kt` (except legacy entries).
 /**
- * Name of a metric that EAS Observe sends.
+ * Name of a metric that Expo Observe sends
  */
 export type ObserveMetricName =
   | 'expo.app_startup.tti'
@@ -32,17 +37,71 @@ export type ObserveMetricName =
   | 'expo.updates.download_time'
   | 'expo.navigation.cold_ttr'
   | 'expo.navigation.warm_ttr'
-  | 'expo.navigation.tti';
+  | 'expo.navigation.tti'
+  | 'expo.navigation.tbt';
 
 /**
- * Name of an event that EAS Observe sends. Custom names passed to `logEvent` are allowed.
+ * Name of an event that Expo Observe sends. You can also pass a custom name to `logEvent`.
  */
 export type ObserveEventName =
   | 'js.exception'
+  | 'js.long_task'
   | 'native.exception'
+  | 'native.low_memory_kill'
+  | 'expo.feedback'
   | 'reanimated.warning'
-  | 'expo-image.oversized'
+  | 'updates.warning'
   | (string & {});
+
+/**
+ * Options for `reportError`.
+ */
+export type ObserveReportErrorOptions = {
+  /**
+   * Attributes for this error. A per-error value takes precedence over a global value for the same key.
+   * The `logEvent` key rules also apply here. The `exception.type`, `exception.message`,
+   * and `exception.stacktrace` keys are reserved.
+   */
+  attributes?: ObserveAttributes;
+};
+
+/**
+ * User feedback sent by `reportFeedback`. Set `message`, `rating`, or both.
+ */
+export type ObserveFeedback = {
+  /**
+   * Where the feedback is collected, for example, `'checkout'`. Many reports can use the same id.
+   * Sent as the `expo.feedback.id` attribute.
+   */
+  id: string;
+  /**
+   * Text that the user wrote. Sent as the event body. Text longer than 4096 characters is cut.
+   */
+  message?: string;
+  /**
+   * A whole number from `scale.min` to `scale.max`. Sent as the `expo.feedback.rating` attribute.
+   */
+  rating?: number;
+  /**
+   * The lowest and the highest `rating` your UI allows, as whole numbers from 0 to 10. `min` must
+   * be less than `max`. Set it only with a `rating`. Sent as the `expo.feedback.scale.min` and
+   * `expo.feedback.scale.max` attributes. The dashboard uses the scale to compare ratings.
+   *
+   * @default { min: 0, max: 10 }
+   */
+  scale?: { min: number; max: number };
+  /**
+   * Attributes attached to the event. They follow the same rules as `logEvent` attributes. If the
+   * event has more than 128 attributes in total, the `expo.*` attributes are kept first.
+   */
+  attributes?: ObserveAttributes;
+};
+
+/**
+ * Whether the user consents to Observe collecting data. The `consent` option of the `expo-observe`
+ * config plugin sets the value for the first launch, and `setConsent` changes it at runtime.
+ */
+export type ObserveConsent = 'not-granted' | 'granted';
 
 export type ObserveConfig = {
   /**
@@ -86,7 +145,8 @@ export type ObserveConfig = {
    * - If `dispatchingEnabled` is `true` (or unset), metrics are dispatched only when this device
    *   is in-sample.
    *
-   * Errors follow `errorSampleRate` when it is set and higher.
+   * Errors follow `errorSampleRate` when it is set and higher. Every installation sends feedback
+   * from `reportFeedback`.
    *
    * > Note: Devices that end up out-of-sample drop pending metrics rather than accumulating them.
    *
@@ -99,7 +159,8 @@ export type ObserveConfig = {
    * `errorSampleRate: 1`.
    *
    * Errors include unhandled JavaScript errors, errors from `reportError` and
-   * `ObserveErrorBoundary`, and native crash reports. All other events follow `sampleRate`.
+   * `ObserveErrorBoundary`, and native crash reports. Every installation sends feedback from
+   * `reportFeedback`. All other events follow `sampleRate`.
    *
    * `errorSampleRate` is a minimum. Installations in-sample for `sampleRate` always send errors. A
    * lower value has no effect, and `configure()` prints a warning. An unset `sampleRate` counts as
@@ -137,6 +198,20 @@ export type ObserveConfig = {
    * @default true
    */
   errorHandlingEnabled?: boolean;
+  /**
+   * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
+   * as `js.long_task` warnings. Long tasks are not reported when this option is not set. The value
+   * must be above 50.
+   *
+   * @example
+   * ```ts
+   * Observe.configure({ longTaskThreshold: 500 });
+   * ```
+   *
+   * @platform android
+   * @platform ios
+   */
+  longTaskThreshold?: number;
   /**
    * Opt in to per-integration behavior. See the [Expo Router](/eas/observe/integrations/expo-router/)
    * and [React Navigation](/eas/observe/integrations/react-navigation/) integrations, or
@@ -182,10 +257,15 @@ export type ObserveNavigationIntegrationConfig = {
   filteredParams?: string[];
 };
 
-export interface ObserveIntegrationsConfig {
+/**
+ * The `integrations` option of `configure`. A library that registers its integration with
+ * `expo-observe-interface` adds its key to `ObserveIntegrationsConfig` of `expo-observe-interface`,
+ * and the key is also available here.
+ */
+export interface ObserveIntegrationsConfig extends ObserveLibraryIntegrationsConfig {
   /**
    * Enables the `expo-router` integration, which records navigation metrics
-   * (`cold_ttr`, `warm_ttr`, `tti`) from router state changes.
+   * (`cold_ttr`, `warm_ttr`, `tti`, `tbt`) from router state changes.
    *
    * Requires `expo-router` to be installed.
    *
@@ -196,7 +276,7 @@ export interface ObserveIntegrationsConfig {
   'expo-router'?: boolean | ObserveNavigationIntegrationConfig;
   /**
    * Enables the `@react-navigation/native` integration, which records
-   * navigation metrics (`cold_ttr`, `warm_ttr`, `tti`).
+   * navigation metrics (`cold_ttr`, `warm_ttr`, `tti`, `tbt`).
    *
    * Requires `@react-navigation/native` to be installed and the app tree
    * to be wrapped in `<ObserveNavigationContainer>` instead of the stock
@@ -224,6 +304,24 @@ export interface ObserveIntegrationsConfig {
    * @default false
    */
   'react-native-reanimated'?: boolean | ObserveReanimatedIntegrationConfig;
+  /**
+   * Enables the `expo-updates` integration, which reports the errors that `expo-updates` logs to Observe as errors
+   * named `updates.error`. The message starts with the code of the log entry, for example
+   * `UpdateFailedToLoad: Failed to launch update: ...`. To also report warnings as events named `updates.warning`,
+   * set `reportWarnings`.
+   *
+   * A JS error that `expo-updates` error recovery handles is reported as `updates.error_recovery` on the next launch,
+   * because error recovery can end the app right after the error.
+   *
+   * When the app launches, the integration starts with the config of the last `configure` call, before your code
+   * runs. So it also reports what `expo-updates` logs before `configure` runs, except at the first launch after you
+   * enable it.
+   *
+   * @default false
+   * @platform android
+   * @platform ios
+   */
+  'expo-updates'?: boolean | ObserveExpoUpdatesIntegrationConfig;
 }
 
 export type ObserveReanimatedIntegrationConfig = {
@@ -250,6 +348,47 @@ export type ObserveReanimatedIntegrationConfig = {
   reportWarnings?: boolean;
 };
 
+export type ObserveExpoUpdatesIntegrationConfig = {
+  /**
+   * Whether the integration also reports `expo-updates` warnings to Observe, as events named `updates.warning`. The
+   * event has the code of the log entry in the `code` attribute, and the key of its message in the `key` attribute.
+   *
+   * @default false
+   */
+  reportWarnings?: boolean;
+  /**
+   * Codes of the log entries that the integration does not report. For example, `expo-updates` logs a network error
+   * with the `UpdateServerUnreachable` code.
+   *
+   * @default []
+   */
+  ignoredCodes?: ObserveExpoUpdatesLogEntryCode[];
+  /**
+   * Keys of the log messages that the integration does not report, for example `'remote.assetDownloadFailed'`. A key
+   * names one message of `expo-updates`, so it is more specific than a code. An `updates.warning` event has the key
+   * of its message in the `key` attribute.
+   *
+   * @default []
+   */
+  ignoredKeys?: string[];
+};
+
+/**
+ * The code of an `expo-updates` log entry.
+ */
+export type ObserveExpoUpdatesLogEntryCode =
+  | 'None'
+  | 'NoUpdatesAvailable'
+  | 'UpdateAssetsNotAvailable'
+  | 'UpdateServerUnreachable'
+  | 'UpdateHasInvalidSignature'
+  | 'UpdateCodeSigningError'
+  | 'UpdateFailedToLoad'
+  | 'AssetsFailedToLoad'
+  | 'JSRuntimeError'
+  | 'InitializationError'
+  | 'Unknown';
+
 /**
  * Events emitted by the native `ExpoObserve` module.
  */
@@ -272,6 +411,8 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * can carry the previous id over. It identifies an installation, not a user or a device.
    *
    * `null` on web, where there is no Expo Services client id.
+   * Reading the id creates it on the device when it does not exist, also while consent is not
+   * granted. A revoke keeps the id.
    *
    * @example
    * ```ts
@@ -288,6 +429,34 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * @platform ios
    */
   readonly clientId: string | null;
+  /**
+   * Changes whether the user consents to Observe collecting data. The device saves the value, and
+   * it overrides the `consent` option of the `expo-observe` config plugin on later launches.
+   *
+   * A grant starts collection and saves the startup metrics of the current launch. A revoke stops
+   * collection and deletes the Observe data stored on the device, but keeps `clientId`. A call
+   * with the current value leaves collection unchanged.
+   *
+   * Observe starts collection at most one time in each app launch. After a revoke, a grant only
+   * saves the value, and collection starts at the next launch.
+   *
+   * @param consent The new consent value.
+   * @returns A promise that resolves when the change is applied. Calls are applied one at a time,
+   * in call order. On Android, the promise rejects if the device cannot save the value, even for
+   * the current value. In that case, a revoke still stops collection and deletes stored data,
+   * and a grant leaves collection unchanged.
+   *
+   * @example
+   * ```ts
+   * import { Observe } from 'expo-observe';
+   *
+   * await Observe.setConsent(userAccepted ? 'granted' : 'not-granted');
+   * ```
+   *
+   * @platform android
+   * @platform ios
+   */
+  setConsent(consent: ObserveConsent): Promise<void>;
   /**
    * Dispatches pending events to the server immediately.
    *
@@ -309,20 +478,92 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    */
   dispatchEvents(): Promise<void>;
   /**
-   * Starts a trace span measuring an operation that is underway. See `startSpan` in
-   * `expo-app-metrics` for the full contract.
+   * Starts a trace span for an operation that is underway, and returns the span. The span gets
+   * its trace ID and span ID immediately, so you can pass it as `parent` to other spans before it
+   * ends.
+   *
+   * Observe saves the span when you call `end()`, and sends it with the next dispatch as part of
+   * the current session. If you never call `end()`, Observe never sends the span.
+   *
+   * This method never throws. When it cannot record the span, it logs a warning. The span that it
+   * returns still accepts every call.
+   *
+   * @param name A short, stable name for the operation, for example, `'checkout'`. Observe does
+   * not record the span when the name is empty, starts with the reserved `expo.` prefix, or is
+   * longer than 256 characters.
+   * @param options Initial attributes, a parent span, and an optional start time
+   * @returns The span. Call `end()` on it when the operation finishes.
+   *
+   * @example
+   * ```ts
+   * import { Observe } from 'expo-observe';
+   *
+   * const span = Observe.startSpan('checkout', { attributes: { 'cart.items': 3 } });
+   * span.addEvent('cart-validated');
+   * span.end();
+   * ```
    */
-  startSpan: typeof import('expo-app-metrics').startSpan;
+  startSpan(name: string, options?: StartSpanOptions): Span;
   /**
-   * Runs a callback inside a span that ends automatically. See `withSpan` in
-   * `expo-app-metrics` for the full contract.
+   * Runs `callback` inside a span. The span starts first and ends when the callback returns or its
+   * promise settles.
+   *
+   * When the callback throws or its promise rejects, the span ends with the `'error'` status and
+   * the error message. The returned promise then rejects with the same error, so your own error
+   * handling still works. An error inside Observe never changes the result: the returned promise
+   * settles the same way as the callback.
+   *
+   * The callback receives the span. Use the span to add attributes and events, and pass it as
+   * `parent` to nested spans. Observe does not nest spans automatically. A span that you start
+   * inside the callback without `parent` begins its own trace.
+   *
+   * @param name A short, stable name for the operation. Observe does not record the span when the
+   * name is empty, starts with the reserved `expo.` prefix, or is longer than 256 characters. The
+   * callback still runs.
+   * @param callback The operation to measure. It can be synchronous or asynchronous.
+   * @param options Initial attributes, a parent span, and an optional start time
+   * @returns A promise fulfilled with the result of the callback
+   *
+   * @example
+   * ```ts
+   * import { Observe } from 'expo-observe';
+   *
+   * const receipt = await Observe.withSpan('checkout', async (span) => {
+   *   await Observe.withSpan('validate-cart', () => validateCart(), { parent: span });
+   *   span.addEvent('cart-validated');
+   *   return submitOrder();
+   * });
+   * ```
    */
-  withSpan: typeof import('expo-app-metrics').withSpan;
+  withSpan<T>(
+    name: string,
+    callback: (span: Span) => T | Promise<T>,
+    options?: StartSpanOptions
+  ): Promise<T>;
   /**
-   * Records a span for an already-measured operation. See `recordSpan` in `expo-app-metrics`
-   * for the full contract.
+   * Records a span for an operation that you already measured. The result is the same as
+   * `startSpan` followed immediately by `end()`, with the times that you supply.
+   *
+   * Observe does not record the span when `startTime` or `endTime` is missing or is not in Unix
+   * epoch milliseconds. The same applies when `endTime` is before `startTime`. In each case,
+   * Observe logs a warning. A value from `performance.now()` is not a Unix epoch time, so use
+   * `Date.now()`. This method never throws.
+   *
+   * @param name A short, stable name for the operation. Observe does not record the span when the
+   * name is empty, starts with the reserved `expo.` prefix, or is longer than 256 characters.
+   * @param options The start and end times in Unix epoch milliseconds (both required), optional
+   * attributes, and an optional parent span
+   *
+   * @example
+   * ```ts
+   * import { Observe } from 'expo-observe';
+   *
+   * const startTime = Date.now();
+   * decodeImage();
+   * Observe.recordSpan('image-decode', { startTime, endTime: Date.now() });
+   * ```
    */
-  recordSpan: typeof import('expo-app-metrics').recordSpan;
+  recordSpan(name: string, options: RecordSpanOptions): void;
   /**
    * Configures how observability events are collected and dispatched at runtime, such as
    * the environment label, dispatching behavior, sampling, and integrations.
@@ -381,18 +622,40 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * other value (a string, a plain object) is stringified as the message.
    *
    * @param error The caught value. An `Error` is preferred, but any thrown value is accepted.
+   * @param options Attributes for this error only.
    *
    * @example
    * ```ts
    * try {
    *   await syncCart();
    * } catch (error) {
-   *   Observe.reportError(error);
+   *   Observe.reportError(error, { attributes: { 'api.operation': 'syncCart' } });
    * }
    * ```
    */
   // eslint-disable-next-line handle-callback-err -- `error` is the caught value to report, not a Node callback error.
-  reportError(error: unknown): void;
+  reportError(error: unknown, options?: ObserveReportErrorOptions): void;
+  /**
+   * Reports feedback from a user as an `expo.feedback` event. Every installation sends feedback:
+   * `sampleRate` and `errorSampleRate` do not apply to it. `dispatchingEnabled`,
+   * `dispatchInDebug`, and `ignoredEvents` apply to it the same way as to other events.
+   *
+   * `reportFeedback` drops the report and prints a warning in development when `id` is empty, when
+   * the report has neither `message` nor `rating` (an empty `message` counts as none), when
+   * `rating` is not a whole number within `scale`, when `scale` is not valid or has no `rating`,
+   * or when an argument has the wrong type.
+   *
+   * @param feedback The feedback to report.
+   *
+   * @example
+   * ```ts
+   * Observe.reportFeedback({ id: 'checkout', message: 'The pay button is hard to find.', rating: 6 });
+   * ```
+   *
+   * @platform android
+   * @platform ios
+   */
+  reportFeedback(feedback: ObserveFeedback): void;
   /**
    * Marks the first render of the app. Used to compute the `cold_ttr` and
    * `warm_ttr` metrics.
@@ -429,4 +692,20 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * @internal
    */
   setBundleDefaults(defaults: { environment: string; isJsDev: boolean }): void;
+  /**
+   * Returns whether the app privacy manifest declares user content.
+   *
+   * @private
+   * @platform ios
+   */
+  hasUserContentPrivacyEntry?(): boolean;
+  /**
+   * Records that a library registered the named integration with `registerIntegration`, so the
+   * warning about an integration that nothing registered skips it.
+   *
+   * @private
+   * @platform android
+   * @platform ios
+   */
+  markIntegrationRegistered?(name: string): void;
 }

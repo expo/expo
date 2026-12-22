@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ToolbarProps extends CommonViewModifierProps {
   /**
@@ -67,10 +65,7 @@ export interface ToolbarItemProps {
   children: React.ReactNode;
 }
 
-const ToolbarNativeView: React.ComponentType<ToolbarProps> = requireNativeView(
-  'ExpoUI',
-  'ToolbarView'
-);
+const ToolbarNativeView = requireExpoUIView<ToolbarProps>('ToolbarView');
 
 /**
  * The items placed in the toolbar of the view `Toolbar` wraps.
@@ -129,15 +124,7 @@ export function ToolbarItem({
  * @platform tvos
  */
 function ToolbarComponent(props: ToolbarProps) {
-  const { modifiers, children, ...restProps } = props;
-  return (
-    <ToolbarNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {children}
-    </ToolbarNativeView>
-  );
+  return <ToolbarNativeView {...withModifiers(props)} />;
 }
 
 const Toolbar = Object.assign(ToolbarComponent, { Content: ToolbarContent });

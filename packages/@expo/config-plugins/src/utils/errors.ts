@@ -6,6 +6,13 @@ export class UnexpectedError extends Error {
   }
 }
 
+/**
+ * Thrown when an Xcode project uses the `project.xcproj` format, which config plugins can't read.
+ */
+export class UnsupportedXcodeProjectFormatError extends Error {
+  readonly name = 'UnsupportedXcodeProjectFormatError';
+}
+
 export type PluginErrorCode =
   | 'INVALID_PLUGIN_TYPE'
   | 'INVALID_PLUGIN_IMPORT'

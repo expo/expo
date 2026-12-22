@@ -7,6 +7,9 @@ import SystemConfiguration
 import CommonCrypto
 import Reachability
 import ExpoModulesCore
+#if canImport(ExpoUpdatesSettings)
+import ExpoUpdatesSettings
+#endif
 
 internal extension Array where Element: Equatable {
   mutating func remove(_ element: Element) {
@@ -100,7 +103,7 @@ public final class UpdatesUtils: NSObject {
       resourceValues.isExcludedFromBackup = excluded
       try url.setResourceValues(resourceValues)
     } catch {
-      logger.warn(message: "Failed to set isExcludedFromBackup=\(excluded) on updates directory: \(error.localizedDescription)")
+      logger.warn(.systemExcludeFromBackupFailed, cause: error, values: ["value": "\(excluded)"])
     }
   }
 
@@ -110,11 +113,12 @@ public final class UpdatesUtils: NSObject {
     return UpdatesStateContext().json
   }
 
-  internal static func shouldCheckForUpdate(withConfig config: UpdatesConfig) -> Bool {
+  internal static func shouldCheckForUpdate(withConfig config: UpdatesConfig, logger: UpdatesLogger) -> Bool {
     func isConnectedToWifi() -> Bool {
       do {
         return try Reachability().connection == .wifi
       } catch {
+        logger.error(.systemMeteredNetworkCheckFailed, cause: error)
         return false
       }
     }
@@ -177,13 +181,15 @@ public final class UpdatesUtils: NSObject {
   internal static func purgeUpdatesLogsOlderThanOneDay(logger: UpdatesLogger) {
     UpdatesLogReader().purgeLogEntries { error in
       if let error = error {
-        logger.warn(message: "UpdatesUtils: error in purgeOldUpdatesLogs: \(error.localizedDescription)")
+        logger.warn(.systemLogPurgeFailed, cause: error)
       }
     }
   }
 
   public static func isNativeDebuggingEnabled() -> Bool {
-#if EX_UPDATES_NATIVE_DEBUG
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.nativeDebug
+#elseif EX_UPDATES_NATIVE_DEBUG
     return true
 #else
     return false
@@ -191,7 +197,9 @@ public final class UpdatesUtils: NSObject {
   }
 
   internal static func isUsingCustomInitialization() -> Bool {
-#if EX_UPDATES_CUSTOM_INIT
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.customInit
+#elseif EX_UPDATES_CUSTOM_INIT
     return true
 #else
     return false
@@ -199,7 +207,29 @@ public final class UpdatesUtils: NSObject {
   }
 
   internal static func shouldCopyEmbeddedAssets() -> Bool {
-#if EX_UPDATES_COPY_EMBEDDED_ASSETS
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.copyEmbeddedAssets
+#elseif EX_UPDATES_COPY_EMBEDDED_ASSETS
+    return true
+#else
+    return false
+#endif
+  }
+
+  internal static func shouldAssertInvalidState() -> Bool {
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.assertInvalidState
+#elseif EX_UPDATES_ASSERT_INVALID_STATE
+    return true
+#else
+    return false
+#endif
+  }
+
+  internal static func isUsingDevClient() -> Bool {
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.usesDevClient
+#elseif USE_DEV_CLIENT
     return true
 #else
     return false

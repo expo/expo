@@ -1,5 +1,5 @@
 'use client';
-import { Image, type ImageProps, Platform, StyleSheet } from 'react-native';
+import { Image, type ImageProps, StyleSheet } from 'react-native';
 
 import { useLocale, useTheme } from '../../native';
 
@@ -19,8 +19,8 @@ export function HeaderIcon({ source, style, ...rest }: ImageProps) {
   );
 }
 
-export const ICON_SIZE = Platform.OS === 'ios' ? 21 : 24;
-export const ICON_MARGIN = Platform.OS === 'ios' ? 8 : 3;
+export const ICON_SIZE = process.env.EXPO_OS === 'ios' ? 21 : 24;
+export const ICON_MARGIN = process.env.EXPO_OS === 'ios' ? 8 : 3;
 
 const styles = StyleSheet.create({
   icon: {

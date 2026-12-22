@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface LinkProps extends CommonViewModifierProps {
   /**
@@ -40,13 +40,5 @@ const LinkNativeView: React.ComponentType<LinkProps> = requireNativeView('ExpoUI
  * ```
  */
 export function Link(props: LinkProps) {
-  const { children, modifiers, ...restProps } = props;
-
-  const baseProps = {
-    ...restProps,
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-  };
-
-  return <LinkNativeView {...baseProps}>{children}</LinkNativeView>;
+  return <LinkNativeView {...withModifiers(props)} />;
 }

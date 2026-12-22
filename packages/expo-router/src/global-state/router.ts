@@ -1,6 +1,5 @@
 import * as Linking from 'expo-linking';
 import { IS_DOM } from 'expo/dom';
-import { Platform } from 'react-native';
 
 import {
   emitDomDismiss,
@@ -11,8 +10,9 @@ import {
 } from '../domComponents/emitDomEvent';
 import { resolveHref } from '../link/href';
 import { getCanDismiss } from '../react-navigation/core/CanDismissContext';
+import { withWarnOnceIfCalledDuringRender } from '../react-navigation/core/isRenderingComponent';
 import type { Href, RoutePath, RouteInputParams } from '../types';
-import { shouldLinkExternally } from '../utils/url';
+import { assertSafeExternalHref, shouldLinkExternally } from '../utils/url';
 import { navigationRef } from './navigationRef';
 import type { RoutingIntent } from './routingQueue';
 import type {
@@ -21,6 +21,12 @@ import type {
   NavigationTransitionMode,
   TransitionOptions,
 } from './types';
+
+export const throwMissingRoutingQueue = () => {
+  throw new Error(
+    'Attempted to navigate from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`. If this happened inside `ExpoRoot`, please report a bug at https://github.com/expo/expo/issues.'
+  );
+};
 
 function assertIsMounted() {
   if (navigationRef.current == null) {
@@ -164,9 +170,24 @@ function linkToImpl(
     return;
   }
 
-  if (shouldLinkExternally(href)) {
-    if (href.startsWith('//') && Platform.OS !== 'web') {
+  const replaceExternal =
+    options.event === 'REPLACE' &&
+    process.env.EXPO_OS === 'web' &&
+    enqueue !== throwMissingRoutingQueue;
+  if (!replaceExternal && shouldLinkExternally(href)) {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
+    if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
       href = `https:${href}`;
+    }
+
+    try {
+      assertSafeExternalHref(href);
+    } catch (error) {
+      console.warn(error instanceof Error ? error.message : error);
+      return;
     }
 
     Linking.openURL(href);
@@ -174,6 +195,10 @@ function linkToImpl(
   }
 
   if (href === '..' || href === '../') {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
     return goBackImpl(enqueue, { inTransition });
   }
 
@@ -216,11 +241,16 @@ export type ImperativeRouter = {
    */
   canGoBack: () => boolean;
   /**
-   * Navigates to the provided [`href`](#hreft) using a push operation if possible.
+   * Pushes a new screen onto the stack, even when the provided [`href`](#hreft) matches the
+   * current screen.
    */
   push: (href: Href, options?: NavigationOptions) => void;
   /**
    * Navigates to the provided [`href`](#hreft).
+   *
+   * In a stack, it pushes a new screen. If the `href` matches the current screen, it updates the
+   * current screen instead.
+   * It does not go back to an earlier screen. To go back, use `dismissTo`.
    */
   navigate: (href: Href, options?: NavigationOptions) => void;
   /**
@@ -292,11 +322,17 @@ export function createImperativeRouter(
     dismiss: (count, options) => dismissImpl(enqueue, count, options),
     dismissAll: (options) => dismissAllImpl(enqueue, options),
     dismissTo: (href, options) => dismissToImpl(enqueue, href, options),
-    canDismiss,
+    canDismiss: withWarnOnceIfCalledDuringRender(
+      canDismiss,
+      'router.canDismiss() was called during render, which can return a stale value. Use the useCanDismiss() hook to read it during render, or call router.canDismiss() in an effect or event handler.'
+    ),
     replace: (href, options) => replaceImpl(enqueue, href, options),
     back: (options) => goBackImpl(enqueue, options),
     goBack: (options) => goBackImpl(enqueue, options),
-    canGoBack,
+    canGoBack: withWarnOnceIfCalledDuringRender(
+      canGoBack,
+      'router.canGoBack() was called during render, which can return a stale value. Use the useCanGoBack() hook to read it during render, or call router.canGoBack() in an effect or event handler.'
+    ),
     reload,
     prefetch: (href, options) => prefetchImpl(enqueue, href, options),
     setTransitionMode: (mode) => {

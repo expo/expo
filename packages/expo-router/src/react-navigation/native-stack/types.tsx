@@ -15,6 +15,7 @@ import type {
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { StandardNavigatorEmit } from '../../standard-navigation';
+import type { ToolbarAxisBehavior } from '../../toolbar/axisBehavior';
 import type {
   DefaultNavigatorOptions,
   Descriptor,
@@ -212,6 +213,7 @@ export type NativeStackNavigationOptions = {
    * Style object for header back title. Supported properties:
    * - fontFamily
    * - fontSize
+   * - letterSpacing
    *
    * Only supported on iOS and Web.
    *
@@ -220,6 +222,7 @@ export type NativeStackNavigationOptions = {
   headerBackTitleStyle?: StyleProp<{
     fontFamily?: string;
     fontSize?: number;
+    letterSpacing?: number;
   }>;
   /**
    * Icon to display in the header as the icon in the back button.
@@ -292,18 +295,18 @@ export type NativeStackNavigationOptions = {
    * - fontFamily
    * - fontSize
    * - fontWeight
+   * - letterSpacing
    * - color
    *
    * Only supported on iOS.
    *
    * @platform ios
    */
-  headerLargeTitleStyle?: StyleProp<{
-    fontFamily?: string;
-    fontSize?: number;
-    fontWeight?: string;
-    color?: ColorValue;
-  }>;
+  headerLargeTitleStyle?: StyleProp<
+    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight' | 'letterSpacing'> & {
+      color?: ColorValue;
+    }
+  >;
   /**
    * Whether to show the header. The header is shown by default.
    * Setting this to `false` hides the header.
@@ -420,10 +423,11 @@ export type NativeStackNavigationOptions = {
    * - fontFamily
    * - fontSize
    * - fontWeight
+   * - letterSpacing
    * - color
    */
   headerTitleStyle?: StyleProp<
-    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight'> & {
+    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight' | 'letterSpacing'> & {
       color?: ColorValue;
     }
   >;
@@ -920,6 +924,7 @@ type SharedHeaderItem = {
     fontFamily?: string;
     fontSize?: number;
     fontWeight?: string;
+    letterSpacing?: number;
     color?: ColorValue;
   };
   /**
@@ -963,6 +968,21 @@ type SharedHeaderItem = {
    * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/sharesbackground
    */
   sharesBackground?: boolean;
+  /**
+   * Controls whether this item can move into the vertical bar that iOS 27.1 shows on iPhone Duo.
+   * `automatic` lets the system decide from the item's content. `horizontalOnly` keeps the item in
+   * the horizontal bar and hides it when no horizontal bar is present. `verticalPreferred` prefers
+   * the vertical bar when both bars are present.
+   * Only available from iOS 27.1 and later.
+   *
+   * Header items need a `react-native-screens` release that reads `axisBehavior`. Until then, they
+   * stay on `automatic`.
+   *
+   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/axisbehavior-swift.property
+   *
+   * @default 'automatic'
+   */
+  axisBehavior?: ToolbarAxisBehavior;
   /**
    * An identifier used to match items across transitions.
    * Only available from iOS 26.0 and later.

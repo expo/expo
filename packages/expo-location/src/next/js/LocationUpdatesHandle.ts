@@ -1,3 +1,5 @@
+import { Platform, UnavailabilityError } from 'expo';
+
 import { NativeLocationUpdatesHandle } from '../native';
 import type { NativeLocationUpdatesHandleClass } from '../native';
 import type {
@@ -6,6 +8,7 @@ import type {
   LocationTaskOptions,
   Position,
 } from '../types';
+import { requireTaskManager } from './requireTaskManager';
 
 const DEFAULT_LOCATION_TASK_NAME = 'expo-location-background-location';
 
@@ -81,6 +84,9 @@ export class LocationUpdatesHandle {
    * @platform android
    */
   status(): BackgroundTaskStatus {
+    if (Platform.OS !== 'android') {
+      throw new UnavailabilityError('expo-location', 'LocationUpdatesHandle.status');
+    }
     return this.nativeHandle.status();
   }
 }
@@ -97,21 +103,14 @@ export function defineLocationTask({
   onPosition,
   onError,
 }: LocationTaskOptions): void {
-  requireTaskManager().defineTask<Position>(taskName, async ({ data, error }) => {
-    if (error) {
-      onError?.(error);
-      return;
+  requireTaskManager('defineLocationTask').defineTask<Position>(
+    taskName,
+    async ({ data, error }) => {
+      if (error) {
+        onError?.(error);
+        return;
+      }
+      onPosition(data);
     }
-    onPosition(data);
-  });
-}
-
-function requireTaskManager(): typeof import('expo-task-manager') {
-  try {
-    return require('expo-task-manager');
-  } catch {
-    throw new Error(
-      "defineLocationTask couldn't define the background location task because the 'expo-task-manager' package isn't installed. Background location updates are delivered through it. Install it with `npx expo install expo-task-manager` and rebuild the app."
-    );
-  }
+  );
 }
