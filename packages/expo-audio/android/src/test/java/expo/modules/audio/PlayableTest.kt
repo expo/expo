@@ -1,0 +1,26 @@
+package expo.modules.audio
+
+import androidx.media3.common.Player
+import expo.modules.kotlin.AppContext
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import io.mockk.verifyOrder
+import org.junit.Test
+
+class PlayableTest {
+  private class TestPlayable(override val player: Player) : Playable {
+    override val id = "test"
+    override var isPaused = false
+    override var isMuted = false
+    override var previousVolume = 1f
+    override var onPlaybackStateChange: ((Boolean) -> Unit)? = null
+    override var onRelease: (() -> Unit)? = null
+    override var onPlayRequest: (() -> Unit)? = null
+    override val appContext: AppContext? = null
+
+    override fun setPlaybackRate(rate: Float) = Unit
+
+    override fun currentStatus(): Map<String, Any?> = emptyMap()
+  }
+}
