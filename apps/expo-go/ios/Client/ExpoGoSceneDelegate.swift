@@ -19,6 +19,7 @@ class ExpoGoSceneDelegate: UIResponder, UIWindowSceneDelegate {
     ExpoKit.sharedInstance().registerRootViewControllerClass(EXRootViewController.self)
     ExpoKit.sharedInstance().prepare()
 
+    _ = ThemeWindowObserver.shared
     let window = UIWindow(windowScene: windowScene)
     window.backgroundColor = .white
     let rootViewController = ExpoKit.sharedInstance().rootViewController() as! EXRootViewController
