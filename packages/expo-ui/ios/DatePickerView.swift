@@ -27,7 +27,7 @@ public struct DatePickerView: View {
 #else
     datePicker
       .onChange(of: date) { newDate in
-        if props.selection == newDate { return }
+        if !selectionApplied || props.selection == newDate { return }
         props.onDateChange(DatePickerChangeEvent(date: newDate.timeIntervalSince1970 * 1000))
       }
       .onChange(of: props.selection) { newValue in
