@@ -72,7 +72,7 @@ function StyleExample() {
       </BodyText>
 
       <View style={styles.buttonsRow}>
-        <Text>Toggle:</Text>
+        <BodyText>Toggle:</BodyText>
 
         {STYLES.map((nextStyle) => (
           <Button
@@ -104,7 +104,7 @@ function HiddenExample() {
       </BodyText>
 
       <View style={styles.buttonsRow}>
-        <Text>Toggle:</Text>
+        <BodyText>Toggle:</BodyText>
 
         {[true, false].map((nextHidden) => (
           <Button
