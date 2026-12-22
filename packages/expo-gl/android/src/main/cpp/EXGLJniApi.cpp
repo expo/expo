@@ -8,14 +8,19 @@
 namespace {
 
 // Deletes the global reference with its last copy. `threadLocalEnv` can be unset on the thread
-// that destroys the context, so the deleter gets the env from the VM.
+// that destroys the context, so the deleter gets the env from the VM and attaches the thread
+// if needed.
 std::shared_ptr<_jobject> makeSharedGlobalRef(JNIEnv *env, jobject object) {
   JavaVM *vm = nullptr;
   env->GetJavaVM(&vm);
   return std::shared_ptr<_jobject>(env->NewGlobalRef(object), [vm](jobject ref) {
     JNIEnv *currentEnv = nullptr;
-    if (vm->GetEnv(reinterpret_cast<void **>(&currentEnv), JNI_VERSION_1_6) == JNI_OK) {
+    const jint status = vm->GetEnv(reinterpret_cast<void **>(&currentEnv), JNI_VERSION_1_6);
+    if (status == JNI_OK) {
       currentEnv->DeleteGlobalRef(ref);
+    } else if (status == JNI_EDETACHED && vm->AttachCurrentThread(&currentEnv, nullptr) == JNI_OK) {
+      currentEnv->DeleteGlobalRef(ref);
+      vm->DetachCurrentThread();
     }
   });
 }
