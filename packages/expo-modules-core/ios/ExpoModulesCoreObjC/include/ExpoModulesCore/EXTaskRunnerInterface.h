@@ -5,6 +5,12 @@
 NS_ASSUME_NONNULL_BEGIN
 
 /**
+ *  The `userInfo` key for the raw message the JavaScript task threw. Defined in the header so that adding it
+ *  does not change the binary interface of a prebuilt ExpoModulesCore.
+ */
+static NSErrorUserInfoKey const EXTaskRunnerJavaScriptMessageKey = @"EXTaskRunnerJavaScriptMessage";
+
+/**
  *  Runs a JS task defined with `TaskManager.defineTask` right away, in the execution time of the caller,
  *  instead of when the system schedules it.
  */

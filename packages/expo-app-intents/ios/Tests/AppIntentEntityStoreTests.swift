@@ -228,6 +228,41 @@ struct AppIntentEntityStoreTests {
     let stored = try await store.entities(ofKind: "trail")
     #expect(stored.isEmpty, "a rejected catalog must not be stored")
   }
+
+  @Test(arguments: [
+    AppIntentValue.string("t2"),
+    .object(["id": "t2", "title": "Lake Loop", "length": 5]),
+  ])
+  func `finds the entity a task result names`(result: AppIntentValue) async throws {
+    try await store.setCatalog(
+      kind: "trail",
+      entities: [
+        AppIntentEntityRecord(id: "t1", title: "Eagle Peak"),
+        AppIntentEntityRecord(id: "t2", title: "Lake Loop"),
+      ]
+    )
+
+    let entity = try await store.entity(ofKind: "trail", from: result)
+    #expect(entity.id == "t2")
+  }
+
+  @Test(arguments: [
+    AppIntentValue.string("t9"),
+    .null,
+    .object(["title": "Lake Loop"]),
+    .object(["id": 2]),
+  ])
+  func `explains a task result that names no entity in the catalog`(result: AppIntentValue) async throws {
+    try await store.setCatalog(kind: "trail", entities: [AppIntentEntityRecord(id: "t1", title: "Eagle Peak")])
+
+    let error = try #require(
+      await #expect(throws: AppIntentEntityResolutionException.self) {
+        try await store.entity(ofKind: "trail", from: result)
+      }
+    )
+    #expect(String(localized: error.localizedStringResource) == "That item is not available.")
+    #expect(error.localizedDescription.contains("setEntityCatalogAsync('trail'"), "\(error.localizedDescription)")
+  }
 }
 
 /// Decodes from JavaScript, so it runs on the JavaScript actor, apart from the serialized store suite.
