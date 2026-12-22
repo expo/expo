@@ -19,6 +19,9 @@ export default function Index() {
       <Link href="/link-preview/menu" asChild>
         <Button testID="e2e-open-menu" title="Menu" />
       </Link>
+      <Link href="/link-preview/zoom-dimming" asChild>
+        <Button testID="e2e-open-zoom-dimming" title="Zoom dimming" />
+      </Link>
     </ScrollView>
   );
 }

@@ -26,8 +26,13 @@ jest.mock('expo', () => {
           children,
           identifier,
           alignment,
+          dimmingVisualEffect,
+          dimmingColor,
         }: ComponentProps<typeof LinkZoomTransitionSource>) => (
-          <View testID="zoom-source" nativeID={identifier} {...{ alignment }}>
+          <View
+            testID="zoom-source"
+            nativeID={identifier}
+            {...{ alignment, dimmingVisualEffect, dimmingColor }}>
             {children}
           </View>
         );
@@ -771,4 +776,27 @@ it('warns and drops zoom parameters when a zoom link selects a native tab', asyn
     nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
   });
   expect(screen.getByText('Open with zoom')).toBeVisible();
+});
+
+it('forwards dimmingVisualEffect and dimmingColor to the zoom source', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.AppleZoom dimmingVisualEffect="systemThinMaterial" dimmingColor="rgba(0, 0, 0, 0.25)">
+          <Pressable testID="zoom-child">
+            <Text>Open detail</Text>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    detail: () => <Text>Detail</Text>,
+  });
+
+  const source = screen.getByTestId('zoom-source');
+  expect(source).toHaveProp('dimmingVisualEffect', 'systemThinMaterial');
+  expect(source).toHaveProp('dimmingColor', 'rgba(0, 0, 0, 0.25)');
+  const child = screen.getByTestId('zoom-child');
+  expect(child.props.dimmingVisualEffect).toBeUndefined();
+  expect(child.props.dimmingColor).toBeUndefined();
 });

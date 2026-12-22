@@ -146,6 +146,12 @@ public class LinkPreviewNativeModule: Module {
       Prop("animateAspectRatioChange") { (view: LinkZoomTransitionSource, value: Bool?) in
         view.animateAspectRatioChange = value ?? false
       }
+      Prop("dimmingVisualEffect") { (view: LinkZoomTransitionSource, effect: ZoomDimmingVisualEffect?) in
+        view.dimmingVisualEffect = effect?.toUIBlurEffectStyle()
+      }
+      Prop("dimmingColor") { (view: LinkZoomTransitionSource, color: UIColor?) in
+        view.dimmingColor = color
+      }
     }
 
     View(LinkZoomTransitionEnabler.self) {
@@ -219,4 +225,72 @@ struct DismissalBoundsRect: Record {
   @Field var maxX: Double?
   @Field var minY: Double?
   @Field var maxY: Double?
+}
+
+enum ZoomDimmingVisualEffect: String, Enumerable {
+  case systemUltraThinMaterial
+  case systemThinMaterial
+  case systemMaterial
+  case systemThickMaterial
+  case systemChromeMaterial
+  case systemUltraThinMaterialLight
+  case systemThinMaterialLight
+  case systemMaterialLight
+  case systemThickMaterialLight
+  case systemChromeMaterialLight
+  case systemUltraThinMaterialDark
+  case systemThinMaterialDark
+  case systemMaterialDark
+  case systemThickMaterialDark
+  case systemChromeMaterialDark
+  case extraLight
+  case light
+  case dark
+  case regular
+  case prominent
+
+  func toUIBlurEffectStyle() -> UIBlurEffect.Style {
+    switch self {
+    case .systemUltraThinMaterial:
+      return .systemUltraThinMaterial
+    case .systemThinMaterial:
+      return .systemThinMaterial
+    case .systemMaterial:
+      return .systemMaterial
+    case .systemThickMaterial:
+      return .systemThickMaterial
+    case .systemChromeMaterial:
+      return .systemChromeMaterial
+    case .systemUltraThinMaterialLight:
+      return .systemUltraThinMaterialLight
+    case .systemThinMaterialLight:
+      return .systemThinMaterialLight
+    case .systemMaterialLight:
+      return .systemMaterialLight
+    case .systemThickMaterialLight:
+      return .systemThickMaterialLight
+    case .systemChromeMaterialLight:
+      return .systemChromeMaterialLight
+    case .systemUltraThinMaterialDark:
+      return .systemUltraThinMaterialDark
+    case .systemThinMaterialDark:
+      return .systemThinMaterialDark
+    case .systemMaterialDark:
+      return .systemMaterialDark
+    case .systemThickMaterialDark:
+      return .systemThickMaterialDark
+    case .systemChromeMaterialDark:
+      return .systemChromeMaterialDark
+    case .extraLight:
+      return .extraLight
+    case .light:
+      return .light
+    case .dark:
+      return .dark
+    case .regular:
+      return .regular
+    case .prominent:
+      return .prominent
+    }
+  }
 }
