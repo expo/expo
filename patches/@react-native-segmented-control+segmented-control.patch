@@ -1,0 +1,61 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..c9edae6
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,34 @@
++// swift-tools-version: 6.0
++
++import PackageDescription
++
++// React Native's autolinker evaluates this package through its libs/react-native-segmented-control
++// symlink; these dependencies are relative to that generated location.
++let package = Package(
++    name: "react-native-segmented-control",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "react-native-segmented-control", targets: ["react-native-segmented-control"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++    ],
++    targets: [
++        .target(
++            name: "react-native-segmented-control",
++            dependencies: [
++                .product(name: "ReactHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++                .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++            ],
++            path: "ios",
++            publicHeadersPath: ".",
++            cSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++            ]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/package.json b/package.json
+index 1bf973b..87c1495 100644
+--- a/package.json
++++ b/package.json
+@@ -5,6 +5,7 @@
+   "main": "js/index.js",
+   "types": "index.d.ts",
+   "files": [
++    "Package.swift",
+     "index.d.ts",
+     "ios",
+     "js",
+@@ -89,5 +90,8 @@
+   "homepage": "https://github.com/react-native-segmented-control/segmented-control#readme",
+   "publishConfig": {
+     "access": "public"
++  },
++  "swiftpmConfig": {
++    "name": "react-native-segmented-control"
+   }
+ }

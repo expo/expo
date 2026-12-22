@@ -1,3 +1,72 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..f785338
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,63 @@
++// swift-tools-version: 6.0
++
++import PackageDescription
++
++// React Native's autolinker evaluates this package through its libs/ReactNativeMaps
++// symlink; these dependencies are relative to that generated location.
++let package = Package(
++    name: "ReactNativeMaps",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "ReactNativeMaps", targets: ["ReactNativeMaps"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++    ],
++    targets: [
++        .target(
++            name: "ReactNativeMaps",
++            dependencies: [
++                .product(name: "ReactHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++                .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++            ],
++            path: "ios",
++            exclude: [
++                "AirGoogleMaps",
++                "generated/RCTAppDependencyProvider.mm",
++                "generated/RCTModuleProviders.mm",
++                "generated/RCTModulesConformingToProtocolsProvider.mm",
++                "generated/RCTThirdPartyComponentsProvider.mm",
++                "generated/RCTUnstableModulesRequiringMainQueueSetupProvider.mm",
++            ],
++            sources: ["AirMaps", "generated"],
++            resources: [.copy("PrivacyInfo.xcprivacy")],
++            publicHeadersPath: "AirMaps",
++            cSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++                .headerSearchPath("AirMaps"),
++                .headerSearchPath("AirMaps/Callout"),
++                .headerSearchPath("generated"),
++                .headerSearchPath("generated/RNMapsSpecs"),
++            ],
++            cxxSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++                .define("DEBUG", .when(configuration: .debug)),
++                .define("NDEBUG", .when(configuration: .release)),
++                .headerSearchPath("AirMaps"),
++                .headerSearchPath("AirMaps/Callout"),
++                .headerSearchPath("generated"),
++                .headerSearchPath("generated/RNMapsSpecs"),
++            ],
++            linkerSettings: [
++                .linkedFramework("CoreLocation"),
++                .linkedFramework("MapKit"),
++                .linkedFramework("QuartzCore"),
++                .linkedFramework("UIKit"),
++            ]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
 diff --git a/android/src/main/jni/CMakeLists.txt b/android/src/main/jni/CMakeLists.txt
 index ddb85f5..4da1edd 100644
 --- a/android/src/main/jni/CMakeLists.txt
@@ -96,3 +165,109 @@ index 554d370..f108597 100644
  }
  
  NativeAirMapsModuleSpecJSI::NativeAirMapsModuleSpecJSI(const JavaTurboModule::InitParams &params)
+diff --git a/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMapView.mm b/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMapView.mm
+index 481cbfa..76d21d4 100644
+--- a/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMapView.mm
++++ b/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMapView.mm
+@@ -22,7 +22,7 @@
+ #import "../../generated/RNMapsSpecs/RCTComponentViewHelpers.h"
+ #import "../../generated/RNMapsHostViewDelegate.h"
+ #endif
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "PlaceHolderGoogleMapView.h"
+ 
+diff --git a/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMarkerView.mm b/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMarkerView.mm
+index 04e122d..edf28db 100644
+--- a/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMarkerView.mm
++++ b/ios/AirMaps/FabricPlaceholders/PlaceHolderGoogleMarkerView.mm
+@@ -23,7 +23,7 @@
+ #import "../../generated/RNMapsSpecs/RCTComponentViewHelpers.h"
+ #endif
+ 
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "PlaceHolderGoogleMarkerView.h"
+ 
+diff --git a/ios/AirMaps/FabricPlaceholders/PlaceHolderPolygonView.mm b/ios/AirMaps/FabricPlaceholders/PlaceHolderPolygonView.mm
+index d7a9a33..86083c0 100644
+--- a/ios/AirMaps/FabricPlaceholders/PlaceHolderPolygonView.mm
++++ b/ios/AirMaps/FabricPlaceholders/PlaceHolderPolygonView.mm
+@@ -23,7 +23,7 @@
+ #endif
+ 
+ 
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "PlaceHolderPolygonView.h"
+ 
+diff --git a/ios/AirMaps/RNMapsDefines.h b/ios/AirMaps/RNMapsDefines.h
+index e4fc048..91b6de5 100644
+--- a/ios/AirMaps/RNMapsDefines.h
++++ b/ios/AirMaps/RNMapsDefines.h
+@@ -1 +1 @@
+-#define HAVE_GOOGLE_MAPS 1
++#define HAVE_GOOGLE_MAPS 0
+diff --git a/ios/AirMaps/RNMapsMapView.mm b/ios/AirMaps/RNMapsMapView.mm
+index fcee5e2..d121643 100644
+--- a/ios/AirMaps/RNMapsMapView.mm
++++ b/ios/AirMaps/RNMapsMapView.mm
+@@ -29,7 +29,7 @@
+ #import "../generated/RNMapsSpecs/Props.h"
+ #import "../generated/RNMapsSpecs/RCTComponentViewHelpers.h"
+ #endif
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "UIView+AirMap.h"
+ 
+diff --git a/ios/AirMaps/RNMapsMarkerView.mm b/ios/AirMaps/RNMapsMarkerView.mm
+index be7e91d..68ed12e 100644
+--- a/ios/AirMaps/RNMapsMarkerView.mm
++++ b/ios/AirMaps/RNMapsMarkerView.mm
+@@ -23,7 +23,7 @@
+ #import "../generated/RNMapsSpecs/Props.h"
+ #import "../generated/RNMapsSpecs/RCTComponentViewHelpers.h"
+ #endif
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "UIView+AirMap.h"
+ 
+diff --git a/ios/AirMaps/RNMapsPolygonView.mm b/ios/AirMaps/RNMapsPolygonView.mm
+index 7f37a95..0a51044 100644
+--- a/ios/AirMaps/RNMapsPolygonView.mm
++++ b/ios/AirMaps/RNMapsPolygonView.mm
+@@ -23,7 +23,7 @@
+ #import "../generated/RNMapsSpecs/Props.h"
+ #import "../generated/RNMapsSpecs/RCTComponentViewHelpers.h"
+ #endif
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import <React/RCTConversions.h>
+ #import "UIView+AirMap.h"
+ 
+diff --git a/package.json b/package.json
+index d00dcec..5be7d94 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,7 @@
+     "bootstrap": "yarn --cwd example && yarn && yarn bundle-install && yarn pod-install"
+   },
+   "files": [
++    "Package.swift",
+     "src",
+     "dist",
+     "android",
+@@ -126,5 +127,8 @@
+   },
+   "engines": {
+     "node": ">= 20.19.4"
++  },
++  "swiftpmConfig": {
++    "name": "ReactNativeMaps"
+   }
+ }
