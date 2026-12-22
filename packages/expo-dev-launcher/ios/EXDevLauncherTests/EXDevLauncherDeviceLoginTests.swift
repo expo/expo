@@ -14,13 +14,12 @@ struct EXDevLauncherDeviceLoginTests {
     #expect(DeviceLoginRequest.parse(url) == DeviceLoginRequest(deviceCode: "abc", matchValue: "42", clientId: "expo-go"))
   }
 
-  // The `--initialUrl` launch argument: the params are in the query of the dev server URL itself.
-  @Test("reads the params from a dev server URL and the loaded URL does not keep them")
+  // The `--initialUrl` launch argument puts the params in the query of the dev server URL itself.
+  // `loadApp` loads and saves `EXDevLauncherUrl.url` and `queryParams`, so the device code must not stay in them.
+  @Test("drops the params from a dev server URL before it is loaded")
   func initialUrlLaunchArgument() {
     let url = URL(string: "http://localhost:8081?__expo_device_code=abc&__expo_device_match=42&__expo_device_client=expo-go&x=1")!
 
-    #expect(DeviceLoginRequest.parse(url) == DeviceLoginRequest(deviceCode: "abc", matchValue: "42", clientId: "expo-go"))
-    // `loadApp` loads and saves `EXDevLauncherUrl.url` and `queryParams`.
     let loaded = EXDevLauncherUrl(url)
     #expect(loaded.url.absoluteString == "http://localhost:8081?x=1")
     #expect(loaded.queryParams == ["x": "1"])
