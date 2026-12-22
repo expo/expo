@@ -13,8 +13,7 @@ import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
 import type { NavigationTreeReport } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
-// React can replay the same operation with a new report event ID.
-const warnedNavigationOperations = new WeakSet<object>();
+const reportedNavigationOperations = new WeakSet<object>();
 const openedExternalUrlOperations = new WeakSet<object>();
 
 function warnUnhandledAction(action: NavigationAction) {
@@ -100,9 +99,12 @@ export function useNavigationTreeReportEvents(
             }
             break;
           case 'action-dispatched':
-            if (event.warning && !warnedNavigationOperations.has(event.warning.identity)) {
-              warnedNavigationOperations.add(event.warning.identity);
-              console.warn(event.warning.message);
+            // Only the first committed result can warn, even if a replay changes tabs.
+            if (!reportedNavigationOperations.has(event.identity)) {
+              reportedNavigationOperations.add(event.identity);
+              if (event.warning) {
+                console.warn(event.warning);
+              }
             }
             // `mark` does not throw, so it runs first and a throwing listener cannot skip it.
             mark('expo-router:action-dispatched', {

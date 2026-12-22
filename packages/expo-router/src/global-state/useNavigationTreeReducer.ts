@@ -125,7 +125,8 @@ type NavigationTreeReportEventData =
       action: NavigationAction;
       state: NavigationState;
       actionId: number;
-      warning?: { message: string; identity: object };
+      identity: object;
+      warning?: string;
     }
   | {
       type: 'route-preloaded';
@@ -496,12 +497,8 @@ function reduceTree(
                 action: operation.payload.action,
                 state: committedState,
                 actionId: operation.actionId,
-                ...(reduction.warning && {
-                  warning: {
-                    message: reduction.warning,
-                    identity: operation.identity ?? operation,
-                  },
-                }),
+                identity: operation.identity ?? operation,
+                warning: reduction.warning,
               },
             ];
       return appendReportEvents(

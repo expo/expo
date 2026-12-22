@@ -1,4 +1,4 @@
-import { StrictMode, Suspense, use, useState, type ComponentProps } from 'react';
+import { StrictMode, Suspense, use, useLayoutEffect, useState, type ComponentProps } from 'react';
 import { Button, Pressable, Text, View } from 'react-native';
 
 import { Link, Stack, router, useLocalSearchParams, usePathname, useRouter } from '../../../index';
@@ -1069,6 +1069,55 @@ it('warns once when a zoom link switches native tabs with dismissTo', async () =
   ]);
 });
 
+it('does not warn when React replays a same-tab zoom link after a suspended transition', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  let resolveSlow!: (value: string) => void;
+  const slow = new Promise<string>((resolve) => {
+    resolveSlow = resolve;
+  });
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow', { inTransition: true }));
+  expect(screen).toHavePathname('/');
+  await fireEvent.press(screen.getByText('Open notes'));
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+  await act(async () => resolveSlow('Slow content'));
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+});
+
 it('warns once per zoom link press when React replays navigation after a suspended transition', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   let resolveSlow!: (value: string) => void;
@@ -1082,31 +1131,34 @@ it('warns once per zoom link press when React replays navigation after a suspend
     return usePathname() === '/slow' && <SlowContent />;
   }
 
-  await renderRouter({
-    _layout: () => (
-      <Suspense fallback={<Text>Fallback</Text>}>
-        <NativeTabs>
-          <NativeTabs.Trigger name="index" />
-          <NativeTabs.Trigger name="slow" />
-          <NativeTabs.Trigger name="other" />
-        </NativeTabs>
-        <Pending />
-      </Suspense>
-    ),
-    index: () => (
-      <Link href="/other" asChild>
-        <Link.AppleZoom>
-          <Text>Open other</Text>
-        </Link.AppleZoom>
-      </Link>
-    ),
-    slow: () => <Text>Slow screen</Text>,
-    other: () => (
-      <Link.AppleZoomTarget>
-        <Text>Other screen</Text>
-      </Link.AppleZoomTarget>
-    ),
-  });
+  await renderRouter(
+    {
+      _layout: () => (
+        <Suspense fallback={<Text>Fallback</Text>}>
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="slow" />
+            <NativeTabs.Trigger name="other" />
+          </NativeTabs>
+          <Pending />
+        </Suspense>
+      ),
+      index: () => (
+        <Link href="/other" asChild>
+          <Link.AppleZoom>
+            <Text>Open other</Text>
+          </Link.AppleZoom>
+        </Link>
+      ),
+      slow: () => <Text>Slow screen</Text>,
+      other: () => (
+        <Link.AppleZoomTarget>
+          <Text>Other screen</Text>
+        </Link.AppleZoomTarget>
+      ),
+    },
+    { wrapper: StrictMode }
+  );
 
   await act(() => router.push('/slow', { inTransition: true }));
   expect(screen).toHavePathname('/');
