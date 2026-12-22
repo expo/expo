@@ -52,4 +52,14 @@ class PlayableTest {
     verify(exactly = 0) { player.prepare() }
     verify { player.play() }
   }
+
+  @Test
+  fun doesNotPrepareIdlePlayerWithoutMedia() {
+    val player = makePlayer(Player.STATE_IDLE, mediaItemCount = 0)
+
+    TestPlayable(player).play()
+
+    verify(exactly = 0) { player.prepare() }
+    verify { player.play() }
+  }
 }
