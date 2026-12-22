@@ -72,6 +72,66 @@ To open a project from a development server, sign in to the same Expo account in
 
 A folder that you open in Expo Go needs no sign-in. Expo Go started its development server, so no Expo account connects the two. Other development servers on the Mac still need the sign-in, also when they run on `localhost`.
 
+## Agent control
+
+An agent on the Mac can drive Expo Go through an HTTP endpoint inside the app. The commands act on the views directly, so they do not use the mouse or the keyboard focus. The endpoint is an experiment, and only Debug builds for Mac Catalyst include it.
+
+1. Open the app with `--agent-control`.
+
+   ```sh
+   open -n -a "apps/expo-go/ios/build/catalyst/Build/Products/Debug-maccatalyst/Expo Go.app" --args --agent-control
+   ```
+
+2. Read the port and the token from **~/Library/Application Support/Expo Go/agent-control.json**. Each launch writes a new token. Only you can read the file (mode 0600, in a folder with mode 0700). Expo Go removes it when it quits. After a crash or `kill -9`, the file stays with the old process ID, and the next launch replaces it.
+
+   ```sh
+   file="$HOME/Library/Application Support/Expo Go/agent-control.json"
+   PORT=$(plutil -extract port raw "$file")
+   TOKEN=$(plutil -extract token raw "$file")
+   ```
+
+3. Send each command as `POST /command` to `127.0.0.1` on that port, with the token in the `Authorization` header. Do not put the token in a command argument, because other processes can read the arguments. In the example, curl reads the header from standard input (`-H @-`). `printf` is a shell builtin, so it does not start a process with the token as an argument.
+
+   ```sh
+   printf 'Authorization: Bearer %s\n' "$TOKEN" | curl --noproxy "*" -H @- -d '{"command": "tap", "id": "submit-button"}' "http://127.0.0.1:$PORT/command"
+   ```
+
+| Command | Fields | What it does |
+| --- | --- | --- |
+| `status` | | Gives the state of the app, its scenes, and its windows. |
+| `snapshot` | | Lists the views that have a `testID`, are accessibility elements, are controls, take text, or scroll. A text view is listed because it takes text, not because it scrolls. |
+| `tap` | `id` | Taps the view with that `testID`: a native control through its actions, a React Native view through touch events. A tap on an editable text input gets HTTP 422, because a tap does not change text. Use `fill`, or `focus` and then `type`. |
+| `tapPoint` | `x`, `y` | Taps the view at that point, the same way as `tap`. The point is in window points, as in a `snapshot` frame. The result names the view at the point in `target`. |
+| `fill` | `id`, `text` | Replaces the text of the text input with that `testID`. `onChangeText` fires. The result gives the new text in `text`, and leaves `text` out for a secure text entry, such as a password. `accepted` tells if the input holds the requested text. |
+| `fillPoint` | `x`, `y`, `text` | Replaces the text of the text input at that point, the same way as `fill`. The point is in window points, as in a `snapshot` frame. The result names the view at the point in `target`. |
+| `screenshot` | `method` (`draw` or `layer`), `afterScreenUpdates` | Gives a PNG of the window as base64. |
+| `openProject` | `path` | Opens the folder at that absolute path, the same way as **Open Folder…**, but without the folder panel. The result gives the path after Expo Go resolves symlinks. Send `status` until `project.state` is `loaded` or `error`. A folder that is loaded already loads again. Until the new load runs, `project.state` is not `loaded`. While `project.state` is `starting` or `loading`, another `openProject` gets HTTP 409 `open_in_progress` for up to 130 seconds after the last `openProject`. After that time, a new `openProject` runs, so an open that is stuck does not block the next one. 130 seconds is longer than the 120 seconds that Expo Go gives Metro to start. A bad path gets HTTP 422: `path_has_control_character`, `path_not_absolute`, `folder_not_found`, `folder_unreadable`, or `not_a_folder`. |
+| `scroll` | `x`, `y`, `direction` (`up`, `down`, `left`, or `right`), `amount` | Moves the content of the scroll view at that point by `amount` points. `down` shows the content further down. The scroll view stops at the ends of its content. `onScroll` fires. |
+| `longPress` | `x`, `y`, `durationMs` (1 to 10000, default 800) | Holds a React Native touch at that point for `durationMs` milliseconds. `onLongPress` fires. The response comes after the touch ends. Until then, `tap`, `tapPoint`, and `longPress` get HTTP 409 `touch_in_progress`. |
+| `focus` | `x`, `y` | Gives the keyboard focus in the window to the text input at that point, and puts the cursor at the end of its text. It does not activate the app or the window. |
+| `type` | `text` | Types the text at the cursor of the text input that has the focus. `onChangeText` fires. Send `focus` first. The result gives `accepted` and `text` the same way as `fill`. |
+| `back` | | Goes back one screen in the frontmost navigation stack, such as a native stack of React Navigation. When there is no stack to go back in, it sends the accessibility escape. |
+
+The points of `tapPoint`, `fillPoint`, `scroll`, `longPress`, and `focus` are in window points, as in a `snapshot` frame.
+
+`status` gives the open folder in `project`:
+
+| `project.state` | Meaning |
+| --- | --- |
+| `none` | No folder is open, or its development server is stopped. |
+| `starting` | Expo Go checks the folder, installs its dependencies, or starts its development server. |
+| `loading` | The development server runs. The project is not running yet, or Expo Go still changes screens to it. |
+| `loaded` | The project of the folder runs. |
+| `error` | A step failed, or the project did not load. `project.error` tells what failed and what to do next. |
+
+`project.path` is the path of the folder, or `null`. `project.error` is `null` unless the state is `error`.
+
+A project keeps running behind Home. So while Home is in front, `project.state` stays `loaded`. An `openProject` of that folder shows the project again, and does not load it again.
+
+The endpoint listens on `127.0.0.1` only. It refuses a request without the token, a request with an `Origin` header, and a request whose `Host` is not `127.0.0.1` or `localhost` with the port. **AgentControl/AgentControlProtocol.swift** holds these rules, and `Tests/AgentControlProtocolTests.swift` tests them.
+
+Known limits: Expo Go counts a connection toward the limit of 8 when it handles the connection, not when the system accepts it. A response that a client stops reading closes without a 408. Up to 16 KiB of body can arrive before the token check. Two fills of the same input at the same time can mix. A fill of exactly a line break into a multiline input that submits on return can submit it. `tapPoint`, `fillPoint`, `scroll`, `longPress`, `focus`, `type`, and `back` act on the target window only. A `longPress` holds the only touch that agent control sends, so a `tap`, `tapPoint`, or `longPress` during the hold gets HTTP 409. Send it again after the `longPress` response. `back` does not close a screen that a navigation stack presents as a modal. `project.state` comes from the native load steps. A JavaScript error after the bundle loads, such as one on the red error screen, can leave it at `loaded`. The snapshot gives the frame of a view in another window, such as the developer menu button, in the points of that window. `back` popped a react-native-screens native stack in live runs. A pop on the navigation of Expo Go itself is not checked. In live runs, the accessibility escape from a focused input did not reach an `onAccessibilityEscape` handler above that input. A direct pop goes around `beforeRemove` listeners and `gestureEnabled: false`. When Expo Go stops before it makes an app record, for example to ask for a sign-in, `status.project` stays `loading`, and the plugin waits until its timeout of 125 seconds. A `scroll` sends `onScroll` only. It does not send the events for the end of a drag or of momentum, such as `onScrollEndDrag` or `onMomentumScrollEnd`. A holder of the token can open any local folder with `openProject`, and Expo Go then runs the Expo CLI and the code of that project as the same macOS user. Only that user can read the token file, and that user can already run code, so the endpoint gives no new power. A production version should open only folders that the user trusts. When a step of a folder fails, `project.error` in `status` holds the last lines of the development server log. When the app does not load, `project.error` holds the error text of the load as it is. Both can hold secrets that the project prints. Expo Go drops a move to another app while its 0.3 s transition to the previous app runs (`_transitionToViewController:` and `_animateTransitionFromViewController:` in **EXRootViewController.m**). A record can run before that transition ends. So during the transition, `project.state` is `loading`, not `loaded`, and `openProject` gets HTTP 409 `open_in_progress`. An open from the menu in that time is still lost. The HTTP 409 `touch_in_progress` reaches only clients that call the endpoint directly, because agent-device sends one command at a time for each session.
+
 ## Patches outside this repository
 
 Two files outside this repository need a change for Mac Catalyst. The **patches** directory holds them, made with `git diff`. Each must land upstream before Mac Catalyst support can merge.
@@ -107,6 +167,7 @@ Two files outside this repository need a change for Mac Catalyst. The **patches*
 | **LocalProjectController.swift** | Opens a folder: checks it, installs its dependencies, starts Expo CLI, waits for Metro, and opens the project. Keeps the recent folders. |
 | **DevServerLogView.swift** | The drawer: the state of the development server, its buttons, and its log. |
 | **FolderSection.swift** | The Folder section of Home: the state of the development server, its buttons, and the last lines of its log. |
+| **AgentControl/** | The agent control endpoint, in Debug builds only: the HTTP server, the request rules and the endpoint file, the commands, and the React Native touches. See [Agent control](#agent-control). `AgentControlProtocol.swift` has no Mac-only API, so `Tests/AgentControlProtocolTests.swift` can run it. |
 
 The directory is a synchronized folder of the Expo Go target in **Exponent.xcodeproj**. A new Swift file here is part of the app. The project file excludes this README and the patches from the app bundle.
 
@@ -336,6 +397,8 @@ Small changes in shared files compile for Mac Catalyst only, behind `targetEnvir
 - **Client/SwiftUI/ExpoGoHomeBridge.swift** shows the project behind Home again when its URL opens, in place of a new load.
 - **Exponent/Versioned/Core/EXVersionManagerObjC.mm** builds `RCTDeviceInfo` with a dimensions provider that returns `projectSize` of `MacWindowController`. Without it, React Native measures the key window, which is another window while an alert shows. `MacWindowController` posts a notification when that size changes, and the module then calls `interfaceFrameDidChange`, which sends `didUpdateDimensions`. That method is private in React Native. See [Known limits and risks](#known-limits-and-risks).
 - **Exponent/DevMenu/DevMenuManager.swift** opens the inspector at the Developer tab in place of the developer menu window, and never shows the floating button. Closing the menu does nothing, because the inspector covers nothing. Only <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>, the wrench button of the control bar, the icon of the tab in the toolbar, and **Hide Inspector** close the inspector. The developer menu onboarding does not show. **Go Home** keeps the source session of a project that keeps running.
+- **Client/AppDelegate.swift** starts agent control when Expo Go starts with `--agent-control`. **Exponent-Bridging-Header.h** imports **EXAgentControlReactTouch.h**, which is empty outside Debug builds for Mac Catalyst.
+- **Client/EXRootViewController.h** declares `isAnimatingAppTransition` as a readonly property, so that agent control can see the transition between apps. The class already had the property. This line compiles on all platforms, not only for Mac Catalyst.
 - **Exponent/Kernel/DevSupport/EXKernelDevKeyCommands.m** does not register <kbd>Cmd ⌘</kbd> + <kbd>D</kbd>.
 - **Exponent/Kernel/Views/Loading/EXAppLoadingProgressWindowController.m** places the loading bar at the bottom of the device area, at the scale of the project's window. It reads the bottom inset from the root view controller, where the device size puts it. `MacWindowController` clips the bar to the corners of the display.
 - **Client/SwiftUI** views change the wording, show the Folder section in Home, and skip the phone onboarding. `HomeRootView` shows `MacHomeSections` in place of the tab view, and `HomeViewController` gives its view model to `MacWindowController`. `TabContentLayout` in **DesignSystem.swift** centres the content of a section and gives it the margin of the Mac window.

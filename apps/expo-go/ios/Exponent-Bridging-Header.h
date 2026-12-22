@@ -33,3 +33,4 @@
 #import "EXProgressHUD.h"
 #import "EXConstantsBinding.h"
 #import "EXOnDeviceTransformer.h"
+#import "EXAgentControlReactTouch.h"

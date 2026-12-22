@@ -22,6 +22,10 @@ class AppDelegate: ExpoAppDelegate {
 
     FirebaseApp.configure()
 
+#if DEBUG && targetEnvironment(macCatalyst)
+    AgentControlServer.startIfRequested()
+#endif
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
