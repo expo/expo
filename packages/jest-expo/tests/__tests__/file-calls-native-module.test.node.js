@@ -52,9 +52,19 @@ it('matches the optional and generic call forms', () => {
   const genericFile = writeTempFile(
     "const mod = requireNativeModule<ExpoFooModule>('ExpoFoo');\n"
   );
+  const otherGenericFile = writeTempFile(
+    "const mod = requireNativeModule<SomeOtherType>('ExpoFoo');\n"
+  );
+  const spacedFile = writeTempFile("const mod = requireNativeModule ( 'ExpoFoo' );\n");
+  const optionalGenericFile = writeTempFile(
+    "const mod = requireOptionalNativeModule<ExpoFooModule> ( 'ExpoFoo' );\n"
+  );
 
   expect(fileCallsNativeModule(optionalFile, 'ExpoFoo')).toBe(true);
   expect(fileCallsNativeModule(genericFile, 'ExpoFoo')).toBe(true);
+  expect(fileCallsNativeModule(otherGenericFile, 'ExpoFoo')).toBe(true);
+  expect(fileCallsNativeModule(spacedFile, 'ExpoFoo')).toBe(true);
+  expect(fileCallsNativeModule(optionalGenericFile, 'ExpoFoo')).toBe(true);
 });
 
 it('returns false for a file that never calls requireNativeModule', () => {

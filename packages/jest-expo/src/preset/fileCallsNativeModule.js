@@ -24,7 +24,7 @@ function readFileCallsNativeModule(fileName, moduleName) {
   const fileContents = fs.readFileSync(fileName, { encoding: 'utf8' });
   // Matches requireNativeModule<OptionalGeneric>("ModuleName")
   const regexPattern = new RegExp(
-    `require(?:Optional)?NativeModule\\s*(?:<${moduleName}Module>)?\\s*\\(['"]${moduleName}['"]\\)`
+    `require(?:Optional)?NativeModule\\s*(?:<[^>]*>)?\\s*\\(\\s*['"]${moduleName}['"]\\s*\\)`
   );
   return regexPattern.test(fileContents);
 }
