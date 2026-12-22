@@ -262,4 +262,199 @@ describe('CompositionActivityScope', () => {
 
     expect(registry).toEqual({});
   });
+
+  it('registers options of a route that mounts hidden', async () => {
+    const routes = [{ key: 'test-route' }];
+    const options = { title: 'Toolbar' };
+    let registry: CompositionRegistry = {};
+    function Toolbar() {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({ mode }: { mode: 'visible' | 'hidden' }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>
+              <Toolbar />
+            </CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="hidden" />);
+
+    expect(registry).toEqual({ 'test-route': [options] });
+
+    await act(() => rerender(<Navigator mode="visible" />));
+
+    expect(registry).toEqual({ 'test-route': [options] });
+  });
+
+  it('replaces options that change in a route that mounted hidden', async () => {
+    const routes = [{ key: 'test-route' }];
+    const first = { title: 'First' };
+    const second = { title: 'Second' };
+    let registry: CompositionRegistry = {};
+    function Toolbar({ options }: { options: { title: string } }) {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({
+      mode,
+      options,
+    }: {
+      mode: 'visible' | 'hidden';
+      options: { title: string };
+    }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>
+              <Toolbar options={options} />
+            </CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="hidden" options={first} />);
+    await act(() => rerender(<Navigator mode="hidden" options={second} />));
+
+    expect(registry).toEqual({ 'test-route': [second] });
+  });
+
+  it('removes options of a component unmounted in a route that mounted hidden', async () => {
+    const routes = [{ key: 'test-route' }];
+    const options = { title: 'Toolbar' };
+    let registry: CompositionRegistry = {};
+    function Toolbar() {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({ mode, toolbar }: { mode: 'visible' | 'hidden'; toolbar: boolean }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>{toolbar && <Toolbar />}</CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="hidden" toolbar />);
+
+    expect(registry).toEqual({ 'test-route': [options] });
+
+    await act(() => rerender(<Navigator mode="hidden" toolbar={false} />));
+
+    expect(registry).toEqual({});
+  });
+
+  it('applies options that change while the route is hidden', async () => {
+    const routes = [{ key: 'test-route' }];
+    const first = { title: 'First' };
+    const second = { title: 'Second' };
+    let registry: CompositionRegistry = {};
+    function Toolbar({ options }: { options: { title: string } }) {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({
+      mode,
+      options,
+    }: {
+      mode: 'visible' | 'hidden';
+      options: { title: string };
+    }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>
+              <Toolbar options={options} />
+            </CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="visible" options={first} />);
+    await act(() => rerender(<Navigator mode="hidden" options={first} />));
+    await act(() => rerender(<Navigator mode="hidden" options={second} />));
+
+    expect(registry['test-route']?.at(-1)).toBe(second);
+
+    await act(() => rerender(<Navigator mode="visible" options={second} />));
+
+    expect(registry).toEqual({ 'test-route': [second] });
+  });
+
+  it('keeps options registered while hidden when the route shows and hides again', async () => {
+    const routes = [{ key: 'test-route' }];
+    const options = { title: 'Toolbar' };
+    let registry: CompositionRegistry = {};
+    function Toolbar() {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({ mode, toolbar }: { mode: 'visible' | 'hidden'; toolbar: boolean }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>{toolbar && <Toolbar />}</CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="visible" toolbar={false} />);
+    await act(() => rerender(<Navigator mode="hidden" toolbar={false} />));
+    await act(() => rerender(<Navigator mode="hidden" toolbar />));
+    await act(() => rerender(<Navigator mode="visible" toolbar />));
+    await act(() => rerender(<Navigator mode="hidden" toolbar />));
+
+    expect(registry).toEqual({ 'test-route': [options] });
+  });
+
+  it('registers options of a route that mounts hidden in StrictMode', async () => {
+    const routes = [{ key: 'test-route' }];
+    const options = { title: 'Toolbar' };
+    let registry: CompositionRegistry = {};
+    function Toolbar() {
+      useCompositionOption(options);
+      return null;
+    }
+    function Navigator({ mode }: { mode: 'visible' | 'hidden' }) {
+      const composition = useCompositionRegistry(routes);
+      registry = composition.registry;
+      return (
+        <CompositionContext value={composition.contextValue}>
+          <Activity mode={mode}>
+            <CompositionActivityScope>
+              <Toolbar />
+            </CompositionActivityScope>
+          </Activity>
+        </CompositionContext>
+      );
+    }
+
+    const { rerender } = await render(<Navigator mode="hidden" />, { wrapper: StrictMode });
+
+    expect(registry).toEqual({ 'test-route': [options] });
+
+    await act(() => rerender(<Navigator mode="visible" />));
+
+    expect(registry).toEqual({ 'test-route': [options] });
+  });
 });
