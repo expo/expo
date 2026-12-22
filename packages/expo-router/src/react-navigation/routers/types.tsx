@@ -150,6 +150,8 @@ export type RouterConfigOptions = {
     string,
     ((options: { params?: Record<string, any> }) => string | undefined) | undefined
   >;
+  /** @internal The focused route in the last committed render, or null if none. */
+  committedFocusedRouteName?: string | null;
 };
 
 /** The route that takes the place of a removed focused route. */

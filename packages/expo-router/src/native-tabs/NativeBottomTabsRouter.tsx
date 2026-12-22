@@ -81,7 +81,7 @@ function appendNoAnimationParamToFocusedRoutes<
 
 export const NativeBottomTabsRouter = extendRouterActions(
   TabRouter,
-  (state, action, { baseRouter }) => {
+  (state, action, { baseRouter, committedFocusedRouteName }) => {
     switch (action.type) {
       case 'PUSH':
       case 'REPLACE':
@@ -94,11 +94,13 @@ export const NativeBottomTabsRouter = extendRouterActions(
         const newStateFromNavigation = actionResult.state;
         const focusedRoute = state.routes[state.index];
         const nextFocusedRoute = newStateFromNavigation.routes[newStateFromNavigation.index];
+        const previousFocusedRouteName =
+          committedFocusedRouteName === undefined ? focusedRoute?.name : committedFocusedRouteName;
         const warning =
           process.env.NODE_ENV !== 'production' &&
-          focusedRoute &&
+          previousFocusedRouteName != null &&
           nextFocusedRoute &&
-          focusedRoute.name !== nextFocusedRoute.name &&
+          previousFocusedRouteName !== nextFocusedRoute.name &&
           getZoomTransitionSourceId(action)
             ? 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
             : undefined;

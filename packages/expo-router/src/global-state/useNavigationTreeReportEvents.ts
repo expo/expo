@@ -13,7 +13,8 @@ import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
 import type { NavigationTreeReport } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
-const reportedNavigationOperations = new WeakSet<object>();
+const reportedNavigationOperations =
+  process.env.NODE_ENV !== 'production' ? new WeakSet<object>() : undefined;
 const openedExternalUrlOperations = new WeakSet<object>();
 
 function warnUnhandledAction(action: NavigationAction) {
@@ -100,7 +101,7 @@ export function useNavigationTreeReportEvents(
             break;
           case 'action-dispatched':
             // Only the first committed result can warn, even if a replay changes tabs.
-            if (!reportedNavigationOperations.has(event.identity)) {
+            if (reportedNavigationOperations && !reportedNavigationOperations.has(event.identity)) {
               reportedNavigationOperations.add(event.identity);
               if (event.warning) {
                 console.warn(event.warning);

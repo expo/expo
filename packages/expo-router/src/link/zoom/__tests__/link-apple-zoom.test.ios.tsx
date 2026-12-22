@@ -111,6 +111,7 @@ jest.mock('react-native-screens', () => {
 const nativePreview = jest.mocked(NativeLinkPreview);
 
 afterEach(() => {
+  router.setTransitionMode('preload-only');
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -1072,10 +1073,7 @@ it('warns once when a zoom link switches native tabs with dismissTo', async () =
 it('does not warn when React replays a same-tab zoom link after a suspended transition', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const committedPathnames: string[] = [];
-  let resolveSlow!: (value: string) => void;
-  const slow = new Promise<string>((resolve) => {
-    resolveSlow = resolve;
-  });
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
   function SlowContent() {
     return <Text>{use(slow)}</Text>;
   }
@@ -1120,10 +1118,7 @@ it('does not warn when React replays a same-tab zoom link after a suspended tran
 
 it('warns once per zoom link press when React replays navigation after a suspended transition', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  let resolveSlow!: (value: string) => void;
-  const slow = new Promise<string>((resolve) => {
-    resolveSlow = resolve;
-  });
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
   function SlowContent() {
     return <Text>{use(slow)}</Text>;
   }
@@ -1182,6 +1177,101 @@ it('warns once per zoom link press when React replays navigation after a suspend
   expect(screen).toHavePathname('/other');
   expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
     [crossTabZoomWarning],
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('does not warn for a zoom link to the committed tab in always mode', async () => {
+  router.setTransitionMode('always');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open Home notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow'));
+  expect(committedPathnames).toEqual(['/']);
+  await fireEvent.press(screen.getByText('Open Home notes'));
+  await act(async () => resolveSlow('Slow content'));
+
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+});
+
+it('warns for a zoom link to the suspended tab when it commits in always mode', async () => {
+  router.setTransitionMode('always');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/slow?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open Slow notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow'));
+  await fireEvent.press(screen.getByText('Open Slow notes'));
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+  await act(async () => resolveSlow('Slow content'));
+
+  expect(screen).toHavePathnameWithParams('/slow?panel=notes');
+  expect(committedPathnames).toEqual(['/', '/slow']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
     [crossTabZoomWarning],
   ]);
 });

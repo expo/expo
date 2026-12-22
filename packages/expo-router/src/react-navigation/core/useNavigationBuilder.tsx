@@ -401,7 +401,12 @@ export function useNavigationBuilder<
     (action: NavigationAction) => !isRejected(action) && router.shouldActionChangeFocus(action)
   );
   const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) => {
-    const config = { routeNames, routeGetIdList };
+    const config = {
+      routeNames,
+      routeGetIdList,
+      // The registry callback sees the last committed render even when `registryState` is speculative.
+      committedFocusedRouteName: state.routes[state.index]?.name ?? null,
+    };
     // The registry stores states from different router types; this entry only receives its own state key.
     let current = registryState as State;
     // The stored state can lag behind the declared routes, for example when a guard change and a
