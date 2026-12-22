@@ -21,6 +21,7 @@ import { PackageManagerVersionCheck } from '../checks/PackageManagerVersionCheck
 import { PeerDependencyChecks } from '../checks/PeerDependencyChecks';
 import { ProjectSetupCheck } from '../checks/ProjectSetupCheck';
 import { ReactNativeDirectoryCheck } from '../checks/ReactNativeDirectoryCheck';
+import { SkiaPackageCheck } from '../checks/SkiaPackageCheck';
 import { StoreCompatibilityCheck } from '../checks/StoreCompatibilityCheck';
 import { SupportPackageVersionCheck } from '../checks/SupportPackageVersionCheck';
 import { VectorIconsCheck } from '../checks/VectorIconsCheck';
@@ -59,6 +60,7 @@ export function resolveChecksInScope(exp: ExpoConfig, pkg: PackageJSONConfig): D
     new ExpoRouterReactNavigationCheck(),
     new AutolinkingDependencyDuplicatesCheck(),
     new VectorIconsCheck(),
+    new SkiaPackageCheck(),
 
     // Version Checks
     new SupportPackageVersionCheck(),
