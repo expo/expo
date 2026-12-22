@@ -1,5 +1,19 @@
 # Changelog
 
+## 58.1.5
+
+### Patch Changes
+
+- Updated dependencies. ([#53871](https://github.com/expo/expo/pull/53871), [#55262](https://github.com/expo/expo/pull/55262), [#55558](https://github.com/expo/expo/pull/55558), [#54261](https://github.com/expo/expo/pull/54261), [#55441](https://github.com/expo/expo/pull/55441), [#55806](https://github.com/expo/expo/pull/55806), [#55672](https://github.com/expo/expo/pull/55672), [#55275](https://github.com/expo/expo/pull/55275))
+  - expo-modules-core@58.2.4
+  - babel-preset-expo@58.0.32
+  - @expo/cli@58.1.27
+  - expo-modules-autolinking@58.1.1
+  - @expo/metro-config@58.0.29
+  - @expo/config-plugins@58.0.15
+  - @expo/config@58.0.14
+  - @expo/local-build-cache-provider@58.0.14
+
 ## 58.1.4
 
 ### Patch Changes

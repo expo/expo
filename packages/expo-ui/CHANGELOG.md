@@ -1,5 +1,14 @@
 # Changelog
 
+## 58.2.1
+
+### Patch Changes
+
+- [Android] Create the image loader on first use and share React Native's OkHttp client, instead of building a new client when the module starts. ([#55753](https://github.com/expo/expo/pull/55753) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix a list below an `RNHostView` not scrolling in a Material bottom sheet, such as a `react-native-screens` form sheet. ([#55719](https://github.com/expo/expo/pull/55719) by [@nishan-agent](https://github.com/nishan-agent))
+- [iOS] Stop `DatePicker` from calling `onDateChange` with the current time when it appears and `UIDatePicker` has a `minuteInterval`. ([#55916](https://github.com/expo/expo/pull/55916) by [@expo-bot](https://github.com/expo-bot))
+- [Web] Wrap a long `Checkbox` or `Switch` label to fit its container. Before, the label stayed on one line and ran past the edge. ([#55837](https://github.com/expo/expo/pull/55837) by [@miniware9](https://github.com/miniware9))
+
 ## 58.2.0
 
 ### Minor Changes

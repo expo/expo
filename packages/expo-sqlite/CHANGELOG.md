@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.20
+
+### Patch Changes
+
+- Ship the sqlite-vec framework on iOS, so the `withSQLiteVecExtension` option bundles the extension when `expo-sqlite` builds from source and `bundledExtensions['sqlite-vec']` has a library path. Precompiled `expo-sqlite` builds do not include sqlite-vec yet. ([#54604](https://github.com/expo/expo/pull/54604) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.19
 
 ### Patch Changes

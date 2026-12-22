@@ -1,5 +1,15 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Fix `<Stack.Title>`, `<Stack.Toolbar>` and other header components not applying in routes hidden by `activityEnabled`. ([#55920](https://github.com/expo/expo/pull/55920) by [@huntie](https://github.com/huntie))
+- Fix options set with `<Stack.Screen options>` inside a route not applying while `activityEnabled` hides the route, which showed the route name as the header title of a tab that was never opened or that a deep link opened under a modal. ([#55881](https://github.com/expo/expo/pull/55881) by [@huntie](https://github.com/huntie))
+- Fix navigation in production builds to a route whose name starts with the `baseUrl` text. ([#55747](https://github.com/expo/expo/pull/55747) by [@hassankhan](https://github.com/hassankhan))
+- Fix a sitemap crash in native release builds without a configured origin. ([#52665](https://github.com/expo/expo/pull/52665) by [@developerdanx](https://github.com/developerdanx))
+- Fix `renderRouter({ appDir, overrides })` rejecting a `+native-intent` override or a `+native-intent.tsx` file in `appDir`. ([#55864](https://github.com/expo/expo/pull/55864) by [@jakub-agent](https://github.com/jakub-agent))
+
 ## 58.1.1
 
 ### Patch Changes

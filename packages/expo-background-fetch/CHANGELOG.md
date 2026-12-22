@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.0.16
+
+### Patch Changes
+
+- Updated dependencies. ([#54451](https://github.com/expo/expo/pull/54451))
+  - expo-task-manager@58.0.17
+
 ## 58.0.15
 
 ### Patch Changes
