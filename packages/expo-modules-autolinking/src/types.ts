@@ -345,6 +345,27 @@ export interface RawExpoModuleConfig {
      * Defaults to `src/native.types.ts`.
      */
     output?: string;
+    /**
+     * Custom TypeScript type mappings for native types that `typegen` doesn't scan in this package,
+     * keyed by their Swift spelling (for example `CGPoint`, `ImageRef`, or `SharedRef<UIImage>`).
+     * Each entry is either an inline TypeScript type string or an import descriptor.
+     */
+    types?: Record<
+      string,
+      | string
+      | {
+          /**
+           * Module specifier to import the type from, such as `expo-image` or `./types`.
+           * Emitted unchanged in the generated file, so relative paths resolve from the generated
+           * output file rather than `expo-module.config.json`.
+           */
+          from: string;
+          /** Exported TypeScript name to import. Defaults to the unqualified native type name. */
+          name?: string;
+          /** Local TypeScript alias to import under when the exported name conflicts with another type. */
+          as?: string;
+        }
+    >;
   };
 
   /**

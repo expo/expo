@@ -18,6 +18,7 @@ import { isIdentifier, memberName, parameterName, stripBackticks } from './ident
 import {
   renderReturnType,
   renderType,
+  wrapForUnion,
   type RenderContext,
   type RenderWarningKind,
 } from './renderType';
@@ -40,6 +41,22 @@ export type PackageManifest = {
    * is missing.
    */
   name: string | null;
+};
+
+export type TypegenTypeImport = {
+  /** Module specifier to import the type from, such as `'expo-image'` or `'./types'`. */
+  from: string;
+  /** Exported TypeScript type name to import. Defaults to the unqualified Swift type name. */
+  name?: string;
+  /** Local TypeScript alias to import under when the exported name conflicts with another type. */
+  as?: string;
+};
+
+export type TypegenTypeMapping = string | TypegenTypeImport;
+
+export type RenderSurfaceOptions = {
+  /** Custom TypeScript type mappings for native types, keyed by their Swift spelling. */
+  types?: Record<string, TypegenTypeMapping>;
 };
 
 export type RenderedSurface = {
@@ -192,6 +209,26 @@ const REQUIRE_OPTIONAL_NATIVE = { name: 'requireOptionalNative', from: EXPO_PACK
 /** The types that the declarations of views import, so a scanned declaration can't take their names. */
 const VIEW_IMPORTS = [VIEW_PROPS_BASE, HOST_INSTANCE, NATIVE_SYNTHETIC_EVENT];
 
+const ITERATOR_TYPE = 'Iterator';
+const ASYNC_ITERATOR_TYPE = 'AsyncIterator';
+const SYMBOL_GLOBAL = 'Symbol';
+
+/**
+ * Global TypeScript type names emitted by the renderer itself, so a custom import cannot bind them
+ * without an `"as"` alias and silently shadow generated references elsewhere in the file.
+ */
+const GENERATED_GLOBAL_TYPES = new Set([
+  'Promise',
+  'Record',
+  'React',
+  ITERATOR_TYPE,
+  ASYNC_ITERATOR_TYPE,
+  SYMBOL_GLOBAL,
+  ...Object.values(CORE_TYPES)
+    .filter((entry) => !entry.from)
+    .map((entry) => entry.name),
+]);
+
 /**
  * Renders a scanned surface as one TypeScript file: enums first, then records, unions, shared
  * objects, `@JSClass` classes, modules, and views, so every declaration precedes the ones that
@@ -201,7 +238,8 @@ const VIEW_IMPORTS = [VIEW_PROPS_BASE, HOST_INSTANCE, NATIVE_SYNTHETIC_EVENT];
  */
 export function renderSurface(
   scanned: ExportedSurface,
-  manifest: PackageManifest
+  manifest: PackageManifest,
+  options: RenderSurfaceOptions = {}
 ): RenderedSurface {
   const surface = withoutBackticks(scanned);
   const warnings: RenderWarning[] = [];
@@ -291,25 +329,83 @@ export function renderSurface(
     refs.set(module.name, module.jsName);
   }
 
-  // Module specifier -> type names to import from it.
+  // Module specifier -> rendered type import specifiers (`Foo` or `Foo as Bar`).
   const imports = new Map<string, Set<string>>();
-  const addImport = ({ name, from }: { name: string; from: string }) => {
+  // Local identifier -> the type import binding that owns it.
+  const importedBindings = new Map<string, { from: string; exported: string }>();
+  const addImport = ({ name, from, as }: { name: string; from: string; as?: string }) => {
+    const local = as ?? name;
+    importedBindings.set(local, { from, exported: name });
+    const specifier = local === name ? name : `${name} as ${local}`;
     const names = imports.get(from) ?? new Set<string>();
-    names.add(name);
+    names.add(specifier);
     imports.set(from, names);
   };
   // Module specifier -> value names to import from it.
   const valueImports = new Map<string, Set<string>>();
-  const resolveRef = (name: string): string | undefined => {
-    const local = refs.get(name);
-    if (local) {
-      return local;
+  const customTypes = options.types ?? {};
+  const resolveCustomType = (
+    swiftName: string,
+    mapping: TypegenTypeMapping,
+    warn: RenderContext['warn']
+  ): string => {
+    if (typeof mapping === 'string') {
+      return mapping;
     }
-    const coreType = CORE_TYPES[name];
-    if (coreType?.from) {
-      addImport({ name: coreType.name, from: coreType.from });
+    const exported = mapping.name ?? typeName(swiftName);
+    const local = mapping.as ?? exported;
+    if (local === REQUIRE_OPTIONAL_NATIVE.name) {
+      warn(
+        'unknown',
+        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which conflicts ` +
+          `with '${REQUIRE_OPTIONAL_NATIVE.name}' imported from '${REQUIRE_OPTIONAL_NATIVE.from}'; ` +
+          'set "as" in typegen.types to alias it, rendered as unknown'
+      );
+      return 'unknown';
     }
-    return coreType?.name;
+    const existingImport = importedBindings.get(local);
+    if (existingImport) {
+      if (existingImport.from === mapping.from && existingImport.exported === exported) {
+        return local;
+      }
+      warn(
+        'unknown',
+        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which conflicts ` +
+          `with '${existingImport.exported}' imported from '${existingImport.from}'; set "as" in ` +
+          'typegen.types to alias it, rendered as unknown'
+      );
+      return 'unknown';
+    }
+    const reservedViewImport = viewImportNames.get(local);
+    if (reservedViewImport && (reservedViewImport !== mapping.from || exported !== local)) {
+      warn(
+        'unknown',
+        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which conflicts ` +
+          `with '${local}' imported from '${reservedViewImport}'; set "as" in typegen.types to ` +
+          'alias it, rendered as unknown'
+      );
+      return 'unknown';
+    }
+    if (declaredNames.has(local)) {
+      warn(
+        'unknown',
+        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which conflicts ` +
+          'with a declaration in this file; set "as" in typegen.types to alias it, rendered as unknown'
+      );
+      return 'unknown';
+    }
+    if (GENERATED_GLOBAL_TYPES.has(local)) {
+      warn(
+        'unknown',
+        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which shadows the ` +
+          `global '${local}' type used in generated code; set "as" in typegen.types to alias it, ` +
+          'rendered as unknown'
+      );
+      return 'unknown';
+    }
+    addImport({ name: exported, from: mapping.from, as: local });
+    declaredNames.add(local);
+    return local;
   };
   if (modules.length > 0) {
     addImport(NATIVE_MODULE_BASE);
@@ -317,13 +413,55 @@ export function renderSurface(
   if (sharedObjects.length > 0) {
     addImport(SHARED_OBJECT_BASE);
   }
+  const packageType = renderPackage(modules, sharedObjects, views);
+  const hasPackageType = packageType !== null && !declaredNames.has(PACKAGE_TYPE_NAME);
+  if (hasPackageType) {
+    declaredNames.add(PACKAGE_TYPE_NAME);
+  }
 
-  const makeContext: ContextFactory = (file, location) => ({
-    resolveRef,
-    warn: (kind, message) => {
+  const makeContext: ContextFactory = (file, location) => {
+    const warn: RenderContext['warn'] = (kind, message) => {
       warnings.push({ kind, file, location, message });
-    },
-  });
+    };
+    return {
+      warn,
+      resolveRef: (name: string): string | undefined => {
+        const local = refs.get(name);
+        if (local) {
+          return local;
+        }
+        if (Object.hasOwn(customTypes, name)) {
+          return resolveCustomType(name, customTypes[name]!, warn);
+        }
+        const coreType = Object.hasOwn(CORE_TYPES, name) ? CORE_TYPES[name] : undefined;
+        if (coreType?.from) {
+          const existingImport = importedBindings.get(coreType.name);
+          if (
+            existingImport &&
+            (existingImport.from !== coreType.from || existingImport.exported !== coreType.name)
+          ) {
+            warn(
+              'unknown',
+              `core type '${name}' imports '${coreType.name}' from '${coreType.from}', which ` +
+                `conflicts with '${existingImport.exported}' imported from '${existingImport.from}'; ` +
+                'set "as" on the conflicting entry in typegen.types to alias it, rendered as unknown'
+            );
+            return 'unknown';
+          }
+          if (!existingImport && declaredNames.has(coreType.name)) {
+            warn(
+              'unknown',
+              `core type '${name}' imports '${coreType.name}' from '${coreType.from}', which ` +
+                'conflicts with a declaration in this file, rendered as unknown'
+            );
+            return 'unknown';
+          }
+          addImport({ name: coreType.name, from: coreType.from });
+        }
+        return coreType?.name;
+      },
+    };
+  };
 
   // The events type of a class takes a name derived from the class; when a scanned declaration
   // already owns that name, the map is inlined into the `extends` clause instead.
@@ -399,8 +537,7 @@ export function renderSurface(
       file: v.file,
     })),
   ];
-  const packageType = renderPackage(modules, sharedObjects, views);
-  if (packageType && claimTypeName(PACKAGE_TYPE_NAME)) {
+  if (hasPackageType && packageType) {
     declarations.push(packageType);
     if (manifest.name) {
       valueImports.set(REQUIRE_OPTIONAL_NATIVE.from, new Set([REQUIRE_OPTIONAL_NATIVE.name]));
@@ -430,15 +567,15 @@ export function renderSurface(
     return { source: null, warnings, counts, declarations: rendered };
   }
   const importBlock = [...new Set([...imports.keys(), ...valueImports.keys()])]
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((from) => {
       const values = [...(valueImports.get(from) ?? [])].sort();
       const types = [...(imports.get(from) ?? [])].sort();
       if (values.length === 0) {
-        return `import type { ${types.join(', ')} } from '${from}';\n`;
+        return `import type { ${types.join(', ')} } from ${stringLiteral(from)};\n`;
       }
       const names = [...values, ...types.map((name) => `type ${name}`)];
-      return `import { ${names.join(', ')} } from '${from}';\n`;
+      return `import { ${names.join(', ')} } from ${stringLiteral(from)};\n`;
     })
     .join('');
   const sections = importBlock ? [HEADER, importBlock, ...declarations] : [HEADER, ...declarations];
@@ -563,7 +700,8 @@ function renderUnion(union: ExportedUnion, makeContext: ContextFactory): string 
   const members = union.members.map((member) =>
     renderType(member.type, makeContext(union.file, `${union.name}.${member.name}`))
   );
-  return `export type ${name} = ${members.join(' | ')};\n`;
+  const rendered = members.length > 1 ? members.map(wrapForUnion) : members;
+  return `export type ${name} = ${rendered.join(' | ')};\n`;
 }
 
 function renderRecord(record: ExportedRecord, makeContext: ContextFactory): string {
@@ -916,9 +1054,9 @@ function iteratorReturnType(fn: ExportedFunction): string | null {
   }
   switch (fn.symbol.name) {
     case 'iterator':
-      return 'Iterator<unknown>';
+      return `${ITERATOR_TYPE}<unknown>`;
     case 'asyncIterator':
-      return 'AsyncIterator<unknown>';
+      return `${ASYNC_ITERATOR_TYPE}<unknown>`;
     default:
       return null;
   }
@@ -949,7 +1087,7 @@ function memberKeyName(
     return { declared: memberName(jsName), key: `name ${jsName}`, label: `JS name '${jsName}'` };
   }
   if (symbol?.kind === 'wellKnown') {
-    const expression = `Symbol.${symbol.name}`;
+    const expression = `${SYMBOL_GLOBAL}.${symbol.name}`;
     return {
       declared: `[${expression}]`,
       key: `symbol ${expression}`,
@@ -981,7 +1119,9 @@ function renderParameters(
       }
       // TypeScript only allows optional parameters at the end of the list. Swift allows a defaulted
       // parameter before a required one, so such a parameter accepts `undefined` explicitly instead.
-      return index < lastRequiredIndex ? `${name}: ${type} | undefined` : `${name}?: ${type}`;
+      return index < lastRequiredIndex
+        ? `${name}: ${wrapForUnion(type)} | undefined`
+        : `${name}?: ${type}`;
     })
     .join(', ');
 }
@@ -990,7 +1130,7 @@ function renderParameters(
  * The TypeScript name of an enum, record, or union: its Swift name without the types it is nested
  * in (`Encoding` for `Options.Encoding`), the way JS sees a nested shared object by default.
  */
-function typeName(qualifiedName: string): string {
+export function typeName(qualifiedName: string): string {
   return qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1);
 }
 

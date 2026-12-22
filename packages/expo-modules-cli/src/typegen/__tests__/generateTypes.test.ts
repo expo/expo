@@ -700,4 +700,311 @@ describe(generateTypes, () => {
       expect((error.cause as NodeJS.ErrnoException).code).toBe('EISDIR');
     });
   });
+
+  describe('custom type mappings in expo-module.config.json', () => {
+    it('reads typegen.types from expo-module.config.json even when outputPath is explicit', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const outputPath = path.join(packageDir, 'src', 'custom.ts');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(
+        path.join(packageDir, 'expo-module.config.json'),
+        JSON.stringify({
+          typegen: {
+            types: {
+              PlaybackStatus: { from: './types', name: 'Status' },
+            },
+          },
+        })
+      );
+
+      const result = await generateTypes({ packageDir, outputPath, scannerPath });
+
+      expect(result.warnings).toEqual([]);
+      const source = fs.readFileSync(outputPath, 'utf8');
+      expect(source).toContain("import type { Status } from './types';");
+      expect(source).toContain('readonly status: Status;');
+    });
+
+    it.each([
+      ['a string', '"CGPoint"'],
+      ['null', 'null'],
+      ['an array', '[]'],
+    ])('explains a typegen.types field that is %s before scanning', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": ${value}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types" config in ${configPath}:`
+      );
+      expect(fs.existsSync(path.join(tmpDir, 'args.json'))).toBe(false);
+    });
+
+    it('explains an empty key in typegen.types', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, JSON.stringify({ typegen: { types: { '  ': 'string' } } }));
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types" key in ${configPath}:`
+      );
+    });
+
+    it.each([
+      ['an empty string', '""'],
+      ['only spaces', '"   "'],
+      ['a number', '42'],
+      ['null', 'null'],
+      ['an array', '[]'],
+    ])('explains a typegen.types entry that is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": {"CGPoint": ${value}}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.CGPoint" in ${configPath}:`
+      );
+    });
+
+    it.each([
+      ['missing', '{}'],
+      ['empty', '{"from": ""}'],
+      ['only spaces', '{"from": "   "}'],
+      ['a number', '{"from": 123}'],
+    ])('explains a typegen.types object entry whose from is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": {"ImageRef": ${value}}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.ImageRef.from" in ${configPath}:`
+      );
+    });
+
+    it.each([
+      ['not a valid identifier', '{"from": "expo-image", "name": "Image<T>"}'],
+      ['empty', '{"from": "expo-image", "name": ""}'],
+      ['a number', '{"from": "expo-image", "name": 123}'],
+    ])('explains a typegen.types object entry whose name is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": {"ImageRef": ${value}}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.ImageRef.name" in ${configPath}:`
+      );
+    });
+
+    it('requires name when an imported type key is not a valid TypeScript identifier', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ typegen: { types: { 'SharedRef<UIImage>': { from: 'expo-image' } } } })
+      );
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.SharedRef<UIImage>" in ${configPath}: "name" is required`
+      );
+    });
+
+    it('fails on invalid expo-module.config.json even when outputPath is explicit', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const outputPath = path.join(packageDir, 'src', 'custom.ts');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, '{ "typegen": ');
+
+      await expect(generateTypes({ packageDir, outputPath, scannerPath })).rejects.toThrow(
+        `Could not read the typegen config from ${configPath}:`
+      );
+      expect(fs.existsSync(path.join(tmpDir, 'args.json'))).toBe(false);
+    });
+
+    it.each([
+      ['not a valid identifier', '{"from": "expo-image", "name": "Image", "as": "Bad-Name"}'],
+      ['a reserved word', '{"from": "expo-image", "name": "Image", "as": "class"}'],
+      [
+        'a strict-mode restricted binding (eval)',
+        '{"from": "expo-image", "name": "Image", "as": "eval"}',
+      ],
+      [
+        'a strict-mode restricted binding (arguments)',
+        '{"from": "expo-image", "name": "Image", "as": "arguments"}',
+      ],
+      [
+        'a TypeScript type-grammar keyword (keyof)',
+        '{"from": "expo-image", "name": "Image", "as": "keyof"}',
+      ],
+      [
+        'a TypeScript predefined type keyword (string)',
+        '{"from": "expo-image", "name": "Image", "as": "string"}',
+      ],
+      ['a number', '{"from": "expo-image", "name": "Image", "as": 42}'],
+    ])('explains a typegen.types object entry whose as is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": {"UIImage": ${value}}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.UIImage.as" in ${configPath}:`
+      );
+    });
+
+    it('requires as when the imported name is a reserved word, strict-mode binding, or TS type keyword, and allows aliasing default', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          typegen: { types: { PlaybackStatus: { from: './types', name: 'default' } } },
+        })
+      );
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.PlaybackStatus" in ${configPath}: "as" is required because 'default' is a reserved word`
+      );
+
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          typegen: { types: { PlaybackStatus: { from: './types', name: 'eval' } } },
+        })
+      );
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.PlaybackStatus" in ${configPath}: "as" is required because 'eval'`
+      );
+
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          typegen: { types: { PlaybackStatus: { from: './types', name: 'readonly' } } },
+        })
+      );
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.PlaybackStatus" in ${configPath}: "as" is required because 'readonly'`
+      );
+
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({
+          typegen: {
+            types: {
+              PlaybackStatus: { from: './types', name: 'default', as: 'Status' },
+            },
+          },
+        })
+      );
+      const result = await generateTypes({ packageDir, scannerPath });
+      expect(result.warnings).toEqual([]);
+      expect(fs.readFileSync(path.join(packageDir, 'src', 'native.types.ts'), 'utf8')).toContain(
+        "import type { default as Status } from './types';"
+      );
+    });
+
+    it.each([
+      ['malformed syntax', '"{ x: number; y: number"'],
+      ['multiple statements', '"number; export type Extra = string"'],
+      ['a line comment', '"string // oops"'],
+      ['a block comment', '"/* doc */ string"'],
+      ['leading/trailing whitespace', '" string "'],
+    ])('explains an inline typegen.types string with %s before scanning', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"types": {"CGPoint": ${value}}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.CGPoint" in ${configPath}:`
+      );
+      expect(fs.existsSync(path.join(tmpDir, 'args.json'))).toBe(false);
+    });
+
+    it('rejects padded whitespace on keys and from specifiers, and handles __proto__ keys safely', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ typegen: { types: { ' CGPoint': 'number' } } })
+      );
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types" key in ${configPath}:`
+      );
+
+      fs.writeFileSync(
+        configPath,
+        JSON.stringify({ typegen: { types: { ImageRef: { from: ' expo-image ' } } } })
+      );
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.types.ImageRef.from" in ${configPath}:`
+      );
+
+      const protoScan = {
+        ...sampleScan,
+        exports: {
+          ...sampleScan.exports,
+          modules: [
+            {
+              ...sampleScan.exports.modules[0],
+              properties: [
+                {
+                  name: 'proto',
+                  jsName: 'proto',
+                  type: { kind: 'ref', name: '__proto__', typeof: 'object' },
+                  readonly: true,
+                  static: false,
+                },
+                {
+                  name: 'str',
+                  jsName: 'str',
+                  type: { kind: 'ref', name: 'toString', typeof: 'object' },
+                  readonly: true,
+                  static: false,
+                },
+              ],
+            },
+          ],
+        },
+      };
+      const protoScannerPath = writeFakeScanner({ stdout: JSON.stringify(protoScan) });
+      fs.writeFileSync(configPath, '{"typegen": {"types": {"__proto__": "string"}}}');
+      const result = await generateTypes({ packageDir, scannerPath: protoScannerPath });
+      expect(result.outcome.kind).toBe('written');
+      const output = fs.readFileSync(path.join(packageDir, 'src', 'native.types.ts'), 'utf8');
+      expect(output).toContain('readonly proto: string;');
+      expect(output).toContain('readonly str: unknown;');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: '/pkg/ios/Demo.swift',
+          location: 'MyModule.str',
+          message: "unresolved type 'toString' rendered as unknown",
+        },
+      ]);
+    });
+  });
 });
