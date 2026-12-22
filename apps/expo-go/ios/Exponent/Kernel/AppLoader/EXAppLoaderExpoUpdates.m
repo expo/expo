@@ -750,7 +750,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
       return nil;
     }
 
-    NSMutableDictionary *mutableManifest = [manifest.rawManifestJSON mutableCopy];
+    NSMutableDictionary *mutableManifest = [[EXApiUtil manifestJSONByResolvingIconUrl:manifest.rawManifestJSON relativeTo:_httpManifestUrl] mutableCopy];
 
     // set verified to false by default
     if (!mutableManifest[@"isVerified"]) {
