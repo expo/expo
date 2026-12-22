@@ -3877,9 +3877,9 @@ DEPENDENCIES:
   - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context`)"
-  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control`)"
+  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_patch_hash=32a4198ddefcd010d1d1_513244bb3dd28c57898f9d4db79a9621/node_modules/@react-native-segmented-control/segmented-control`)"
   - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia`)"
-  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider`)"
+  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2_patch_hash=3b4699b0c2b43b68051fb1ba613bea6ba49e1846f2886778ee67092108c72961/node_modules/@react-native-community/slider`)"
   - "react-native-view-shot (from `../../../node_modules/.pnpm/react-native-view-shot@6.4.0_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro_6eb4fe68a98e867cedbbfaebb7820805/node_modules/react-native-view-shot`)"
   - "react-native-webview (from `../../../node_modules/.pnpm/react-native-webview@17.1.0_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-_74442f543867adc58801fbc5b3382938/node_modules/react-native-webview`)"
   - "React-NativeModulesApple (from `../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)"
@@ -3920,7 +3920,7 @@ DEPENDENCIES:
   - "ReactCommon/turbomodule/core (from `../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/ReactCommon`)"
   - "ReactNativeDependencies (from `../../../node_modules/.pnpm/react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._06e523943c8e03249a34f5cd27f46b19/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
   - "RNCAsyncStorage (from `../../../node_modules/.pnpm/@react-native-async-storage+async-storage@2.2.1_react-native@0.89.1_@babel+core@7.29.7__69e104dcfe791359190a01c562ecdc71/node_modules/@react-native-async-storage/async-storage`)"
-  - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view`)"
+  - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_patch_hash=88c65d37baa4f3a25263dfdfad8a4a97_5c11b61cbaed5b28d8bfde58fbdc5baa/node_modules/@react-native-masked-view/masked-view`)"
   - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.1_@babel+core@7.29.7_@react-native_30dfbe2dc2f9e8ebc55017164bf43b85/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.1_expo@packages+expo_react-native@0.89.1_@ba_c7363f4318a23d4dd09eb56ebec45418/node_modules/@react-native-community/datetimepicker`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.1_react-native@0.89.1_@babel+core@7.29.7_@react-native_208b45f4fe6e519a47e99f757e879add/node_modules/react-native-gesture-handler`)"
@@ -4330,11 +4330,11 @@ EXTERNAL SOURCES:
   react-native-safe-area-context:
     :path: "../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context"
   react-native-segmented-control:
-    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control"
+    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_patch_hash=32a4198ddefcd010d1d1_513244bb3dd28c57898f9d4db79a9621/node_modules/@react-native-segmented-control/segmented-control"
   react-native-skia:
     :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia"
   react-native-slider:
-    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider"
+    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2_patch_hash=3b4699b0c2b43b68051fb1ba613bea6ba49e1846f2886778ee67092108c72961/node_modules/@react-native-community/slider"
   react-native-view-shot:
     :path: "../../../node_modules/.pnpm/react-native-view-shot@6.4.0_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro_6eb4fe68a98e867cedbbfaebb7820805/node_modules/react-native-view-shot"
   react-native-webview:
@@ -4416,7 +4416,7 @@ EXTERNAL SOURCES:
   RNCAsyncStorage:
     :path: "../../../node_modules/.pnpm/@react-native-async-storage+async-storage@2.2.1_react-native@0.89.1_@babel+core@7.29.7__69e104dcfe791359190a01c562ecdc71/node_modules/@react-native-async-storage/async-storage"
   RNCMaskedView:
-    :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view"
+    :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_patch_hash=88c65d37baa4f3a25263dfdfad8a4a97_5c11b61cbaed5b28d8bfde58fbdc5baa/node_modules/@react-native-masked-view/masked-view"
   RNCPicker:
     :path: "../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.1_@babel+core@7.29.7_@react-native_30dfbe2dc2f9e8ebc55017164bf43b85/node_modules/@react-native-picker/picker"
   RNDateTimePicker:

@@ -4701,13 +4701,13 @@ DEPENDENCIES:
   - React-microtasksnativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver`)
   - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.1_react-native-work_460619441123e10df81bc4a2b03944a2/node_modules/react-native-keyboard-controller`)"
-  - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps`)"
+  - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=743acaf07d7709b4a218394edd2187498f0ad438b3d8957e16_7a90af1f8bcb40418ab7173696c99667/node_modules/react-native-maps`)"
   - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context`)"
-  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control`)"
+  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_patch_hash=32a4198ddefcd010d1d1_513244bb3dd28c57898f9d4db79a9621/node_modules/@react-native-segmented-control/segmented-control`)"
   - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia`)"
-  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider`)"
+  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2_patch_hash=3b4699b0c2b43b68051fb1ba613bea6ba49e1846f2886778ee67092108c72961/node_modules/@react-native-community/slider`)"
   - react-native-view-shot (from `../modules/react-native-view-shot`)
   - react-native-webview (from `../modules/react-native-webview`)
   - React-NativeModulesApple (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
@@ -4747,7 +4747,7 @@ DEPENDENCIES:
   - ReactCodegen (from `build/generated/ios/ReactCodegen`)
   - ReactCommon/turbomodule/core (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon`)
   - "RNCAsyncStorage (from `../modules/@react-native-async-storage/async-storage`)"
-  - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view`)"
+  - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_patch_hash=88c65d37baa4f3a25263dfdfad8a4a97_5c11b61cbaed5b28d8bfde58fbdc5baa/node_modules/@react-native-masked-view/masked-view`)"
   - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.1_@babel+core@7.29.7_@react-native_30dfbe2dc2f9e8ebc55017164bf43b85/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.1_expo@packages+expo_react-native@0.89.1_@ba_c7363f4318a23d4dd09eb56ebec45418/node_modules/@react-native-community/datetimepicker`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.1_react-native@0.89.1_@babel+core@7.29.7_@react-native_208b45f4fe6e519a47e99f757e879add/node_modules/react-native-gesture-handler`)"
@@ -4756,7 +4756,7 @@ DEPENDENCIES:
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.2_react-native@0.89.1_@babel+core@7.29.7_@react-native+metro-con_9dca00c2a751974b48e60a5741cb8ee2/node_modules/react-native-svg`)"
   - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets`)"
   - SocketRocket (~> 0.7.1)
-  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native`)"
+  - "stripe-react-native (from `../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_patch_hash=e1c8c55553a7a0c6ecc2383978188b1a06028079f_f5d760fb5e4423c5eedfb4917e0647b0/node_modules/@stripe/stripe-react-native`)"
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
   - Yoga (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/yoga`)
 
@@ -5045,7 +5045,7 @@ EXTERNAL SOURCES:
   react-native-keyboard-controller:
     :path: "../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.1_react-native-work_460619441123e10df81bc4a2b03944a2/node_modules/react-native-keyboard-controller"
   react-native-maps:
-    :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_78737bdcfb0f9dfa7c6202fe2de84cc8/node_modules/react-native-maps"
+    :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=743acaf07d7709b4a218394edd2187498f0ad438b3d8957e16_7a90af1f8bcb40418ab7173696c99667/node_modules/react-native-maps"
   react-native-netinfo:
     :path: "../../../node_modules/.pnpm/@react-native-community+netinfo@12.1.2_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_d4da8e64c27174075de59653dfc734fa/node_modules/@react-native-community/netinfo"
   react-native-pager-view:
@@ -5053,11 +5053,11 @@ EXTERNAL SOURCES:
   react-native-safe-area-context:
     :path: "../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context"
   react-native-segmented-control:
-    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control"
+    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_patch_hash=32a4198ddefcd010d1d1_513244bb3dd28c57898f9d4db79a9621/node_modules/@react-native-segmented-control/segmented-control"
   react-native-skia:
     :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia"
   react-native-slider:
-    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider"
+    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2_patch_hash=3b4699b0c2b43b68051fb1ba613bea6ba49e1846f2886778ee67092108c72961/node_modules/@react-native-community/slider"
   react-native-view-shot:
     :path: "../modules/react-native-view-shot"
   react-native-webview:
@@ -5137,7 +5137,7 @@ EXTERNAL SOURCES:
   RNCAsyncStorage:
     :path: "../modules/@react-native-async-storage/async-storage"
   RNCMaskedView:
-    :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.1_@babel+core@7.29.7_@rea_dac9e2c237d4a0ac17c34a4f97ab67ee/node_modules/@react-native-masked-view/masked-view"
+    :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_patch_hash=88c65d37baa4f3a25263dfdfad8a4a97_5c11b61cbaed5b28d8bfde58fbdc5baa/node_modules/@react-native-masked-view/masked-view"
   RNCPicker:
     :path: "../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.1_@babel+core@7.29.7_@react-native_30dfbe2dc2f9e8ebc55017164bf43b85/node_modules/@react-native-picker/picker"
   RNDateTimePicker:
@@ -5153,7 +5153,7 @@ EXTERNAL SOURCES:
   RNWorklets:
     :path: "../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_90e583dee97b6e1246131892c2debe0f/node_modules/react-native-worklets"
   stripe-react-native:
-    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_expo@packages+expo_react-native-webview@17.1.0_react_7a35de2a5a26b1cf278724f3dad31a2d/node_modules/@stripe/stripe-react-native"
+    :path: "../../../node_modules/.pnpm/@stripe+stripe-react-native@0.87.0_patch_hash=e1c8c55553a7a0c6ecc2383978188b1a06028079f_f5d760fb5e4423c5eedfb4917e0647b0/node_modules/@stripe/stripe-react-native"
   UMAppLoader:
     :path: "../../../packages/unimodules-app-loader/ios"
   Yoga:
