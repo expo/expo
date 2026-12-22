@@ -46,7 +46,7 @@ test('emits and consumes only new report events', async () => {
   const report: NavigationTreeReport = { events: [firstEvent] };
   const result = await renderHook(
     ({ report }: { report: NavigationTreeReport }) =>
-      useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+      useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
     { wrapper, initialProps: { report } }
   );
 
@@ -85,7 +85,7 @@ test('emits removePrevented and removed to the registered route emitters', async
 
   const result = await renderHook(
     ({ report }: { report: NavigationTreeReport | undefined }) =>
-      useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+      useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
     {
       initialProps: { report: undefined },
       wrapper: ({ children }: PropsWithChildren) => (
@@ -126,7 +126,7 @@ describe('unhandled action warnings', () => {
     };
 
     await renderHook(
-      () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+      () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
       {
         wrapper,
       }
@@ -162,7 +162,7 @@ test('does not emit twice in StrictMode', async () => {
   };
 
   await renderHook(
-    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
     {
       wrapper: ({ children }: PropsWithChildren) => (
         <React.StrictMode>
@@ -209,7 +209,7 @@ test('keeps emitting the remaining events when a listener throws', async () => {
   };
 
   await renderHook(
-    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
     {
       wrapper,
     }
@@ -232,7 +232,7 @@ test('runs browser history events through the adapter', async () => {
   };
 
   await renderHook(
-    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory),
+    () => useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state),
     {
       wrapper,
     }

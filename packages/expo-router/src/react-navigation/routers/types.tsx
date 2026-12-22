@@ -150,8 +150,6 @@ export type RouterConfigOptions = {
     string,
     ((options: { params?: Record<string, any> }) => string | undefined) | undefined
   >;
-  /** @internal The focused route in the last committed render, or null if none. */
-  committedFocusedRouteName?: string | null;
 };
 
 /** The route that takes the place of a removed focused route. */
@@ -315,6 +313,4 @@ export type RouterActionResult<State extends NavigationState> = {
    * Applied only if navigation succeeds. Restoring a browser entry does not add another entry.
    */
   browserHistory?: RouterBrowserHistoryAction;
-  /** @internal A development warning to emit if this navigation commits. */
-  warning?: string;
 };

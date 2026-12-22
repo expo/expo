@@ -1,7 +1,6 @@
 import {
   appendInternalExpoRouterParams,
   getInternalExpoRouterParams,
-  getZoomTransitionSourceId,
   INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
@@ -81,35 +80,18 @@ function appendNoAnimationParamToFocusedRoutes<
 
 export const NativeBottomTabsRouter = extendRouterActions(
   TabRouter,
-  (state, action, { baseRouter, committedFocusedRouteName }) => {
+  (state, action, { baseRouter }) => {
     switch (action.type) {
       case 'PUSH':
-      case 'REPLACE':
-      case 'POP_TO':
       case 'NAVIGATE': {
         const actionResult = baseRouter.getStateForAction(state, action);
         if (!isActionHandled(actionResult)) {
           return actionResult;
         }
         const newStateFromNavigation = actionResult.state;
-        const focusedRoute = state.routes[state.index];
-        const nextFocusedRoute = newStateFromNavigation.routes[newStateFromNavigation.index];
-        const previousFocusedRouteName =
-          committedFocusedRouteName === undefined ? focusedRoute?.name : committedFocusedRouteName;
-        const warning =
-          process.env.NODE_ENV !== 'production' &&
-          previousFocusedRouteName != null &&
-          nextFocusedRoute &&
-          previousFocusedRouteName !== nextFocusedRoute.name &&
-          getZoomTransitionSourceId(action)
-            ? 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-            : undefined;
-        if (action.type === 'REPLACE' || action.type === 'POP_TO') {
-          return warning ? { ...actionResult, warning } : actionResult;
-        }
-
-        const focusedRouteKey = focusedRoute?.key;
-        const nextFocusedRouteKey = nextFocusedRoute?.key;
+        const focusedRouteKey = state.routes[state.index]?.key;
+        const nextFocusedRouteKey =
+          newStateFromNavigation.routes[newStateFromNavigation.index]?.key;
         const didTabChange =
           focusedRouteKey !== undefined &&
           nextFocusedRouteKey !== undefined &&
@@ -154,7 +136,7 @@ export const NativeBottomTabsRouter = extendRouterActions(
             };
           }),
         };
-        return { ...actionResult, state: newState, ...(warning && { warning }) };
+        return { ...actionResult, state: newState };
       }
     }
     return RouterActionHandling.Delegate;
