@@ -25,7 +25,6 @@ const config: VendoringTargetConfig = {
         'jest.config.cjs',
         'react-native.config.cjs',
         'tsconfig.json',
-        'Package.swift',
       ],
       async postCopyFilesHookAsync(sourceDirectory, targetDirectory) {
         // patch for scoped view-shot
