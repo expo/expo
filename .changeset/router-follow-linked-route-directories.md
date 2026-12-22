@@ -2,4 +2,4 @@
 "expo-router": patch
 ---
 
-Include routes under symlinked directories when generating typed routes.
+Include routes under symlinked directories and symlinked route files in the require context ponyfill.
