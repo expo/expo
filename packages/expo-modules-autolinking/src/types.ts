@@ -342,7 +342,7 @@ export interface RawExpoModuleConfig {
   typegen?: {
     /**
      * Path to the generated TypeScript file, relative to the package directory.
-     * Defaults to `src/native.types.ts`.
+     * Defaults to `src/package.generated.ts`.
      */
     output?: string;
     /**

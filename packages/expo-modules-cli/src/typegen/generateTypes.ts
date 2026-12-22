@@ -10,7 +10,6 @@ import {
   renderSurface,
   typeName,
   type DeclarationCounts,
-  type PackageManifest,
   type RenderedDeclaration,
   type RenderWarning,
   type TypegenTypeMapping,
@@ -18,7 +17,7 @@ import {
 import { parseTypeAnnotation } from './renderType';
 
 /** Default path of the generated TypeScript file, relative to the package directory. */
-export const DEFAULT_OUTPUT_PATH = path.join('src', 'native.types.ts');
+export const DEFAULT_OUTPUT_PATH = path.join('src', 'package.generated.ts');
 
 const MODULE_CONFIG_FILENAME = 'expo-module.config.json';
 
@@ -34,7 +33,7 @@ export type GenerateTypesOptions = {
   packageDir: string;
   /**
    * The TypeScript file to write. Absolute. When omitted, uses `typegen.output` from
-   * `expo-module.config.json`, or `src/native.types.ts`.
+   * `expo-module.config.json`, or `src/package.generated.ts`.
    */
   outputPath?: string;
   /** A scanner executable to use instead of the one shipped with the macros plugin. */
@@ -87,7 +86,9 @@ export async function generateTypes({
   const resolvedOutputPath =
     outputPath ?? path.resolve(packageDir, config.output ?? DEFAULT_OUTPUT_PATH);
   const { exports: surface, stats } = await scanPackage(packageDir, { binaryPath: scannerPath });
-  const rendered = renderSurface(surface, await readManifest(packageDir), { types: config.types });
+  const rendered = renderSurface(surface, {
+    types: config.types,
+  });
   const existing = await readExisting(resolvedOutputPath);
   const { source, warnings } =
     existing.kind === 'owned'
@@ -136,24 +137,6 @@ async function settle(
   await fs.promises.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.promises.writeFile(outputPath, source);
   return { kind: 'written', outputPath };
-}
-
-/** Reads the name of the package from its `package.json`. Throws when the file is not valid JSON. */
-async function readManifest(packageDir: string): Promise<PackageManifest> {
-  const manifestPath = path.join(packageDir, 'package.json');
-  try {
-    const name: unknown = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8'))?.name;
-    return { path: manifestPath, name: typeof name === 'string' && name.trim() ? name : null };
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { path: manifestPath, name: null };
-    }
-    throw new Error(
-      `Could not read the name of the package from ${manifestPath}: ${(error as Error).message}. ` +
-        'Fix the file, so the generated file can export the native package under that name.',
-      { cause: error }
-    );
-  }
 }
 
 type ExistingFile =
@@ -224,7 +207,7 @@ async function readTypegenConfig(packageDir: string): Promise<TypegenConfig> {
   if (!isPlainObject(typegen)) {
     throw new Error(
       `Invalid "typegen" config in ${configPath}: expected an object such as ` +
-        '{ "output": "src/native.types.ts" }. Fix the file.'
+        '{ "output": "src/package.generated.ts" }. Fix the file.'
     );
   }
   const output = typegen.output;

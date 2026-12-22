@@ -13,5 +13,5 @@ Expo modules are configured in **expo-module.config.json**. This file currently 
 - `android` — Config with options specific to Android platform
   - `modules` — Full names (package + class name) of Kotlin native modules classes to put to the generated package provider file.
 - `typegen`: Config with options for `expo-modules typegen`.
-  - `output`: Path to the generated TypeScript file, relative to the package directory. Defaults to **src/native.types.ts**.
+  - `output`: Path to the generated TypeScript file, relative to the package directory. Defaults to **src/package.generated.ts**.
   - `types`: Map of native type names to inline TypeScript types or `{ from, name?, as? }` type import descriptors.
