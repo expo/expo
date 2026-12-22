@@ -8,8 +8,6 @@ import * as Directories from './Directories';
 import * as Npm from './Npm';
 import { SPMConfig } from './prebuilds/SPMConfig.types';
 
-const ANDROID_DIR = Directories.getExpoGoAndroidDir();
-const IOS_DIR = Directories.getExpoGoIosDir();
 const PACKAGES_DIR = Directories.getPackagesDir();
 const TEMPLATES_DIR = Directories.getTemplatesDir();
 
@@ -306,37 +304,6 @@ export class Package {
       );
     }
     return false;
-  }
-
-  isIncludedInExpoClientOnPlatform(platform: 'ios' | 'android'): boolean {
-    if (platform === 'ios') {
-      // On iOS we can easily check whether the package is included in Expo client by checking if it is installed by Cocoapods.
-      const { podspecName } = this;
-      return (
-        podspecName != null &&
-        fs.pathExistsSync(path.join(IOS_DIR, 'Pods', 'Headers', 'Public', podspecName))
-      );
-    } else if (platform === 'android') {
-      // On Android we need to read settings.gradle file
-      const settingsGradle = fs.readFileSync(path.join(ANDROID_DIR, 'settings.gradle'), 'utf8');
-      const match = settingsGradle.search(
-        new RegExp(
-          `useExpoModules\\([^\\)]+exclude\\s*:\\s*\\[[^\\]]*'${this.packageName}'[^\\]]*\\][^\\)]+\\)`
-        )
-      );
-      // this is somewhat brittle so we do a quick-and-dirty sanity check:
-      // 'expo-in-app-purchases' should never be included so if we don't find a match
-      // for that package, something is wrong.
-      if (this.packageName === 'expo-in-app-purchases' && match === -1) {
-        throw new Error(
-          "'isIncludedInExpoClientOnPlatform' is not behaving correctly, please check android/settings.gradle format"
-        );
-      }
-      return match === -1;
-    }
-    throw new Error(
-      `'isIncludedInExpoClientOnPlatform' is not supported on '${platform}' platform yet.`
-    );
   }
 
   async getPackageViewAsync(): Promise<Npm.PackageViewType | null> {

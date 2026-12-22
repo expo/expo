@@ -5,7 +5,7 @@ if [[ "$OSTYPE" != "darwin"* ]]; then
   exit 0
 fi
 
-pathsToCheck=("ios" "apps/bare-expo/ios")
+pathsToCheck=("apps/bare-expo/ios")
 
 # Hooks pass a commit range; skip when no Podfile.lock changed within it.
 if [[ -n "$1" && -n "$2" ]]; then

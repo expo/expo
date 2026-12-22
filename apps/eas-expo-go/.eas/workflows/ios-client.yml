@@ -28,7 +28,7 @@ concurrency:
   group: ${{ workflow.filename }}-${{ github.ref }}
   cancel_in_progress: true
 
-# note that there are also hooks in the `scripts` directory that run at different moments of the build process such as checking out the react-native submodule
+# note that there are also hooks in the `scripts` directory that run at different moments of the build process such as generating the Swift packages
 jobs:
   build_ios:
     if: ${{ !(github.event_name == 'pull_request' && github.triggering_actor == 'dependabot[bot]') }}

@@ -29,16 +29,17 @@ If you need to make native code changes to your Expo project, such as adding cus
 
 > Note: We support building Expo Go only on macOS.
 
-- Install [direnv](http://direnv.net/) and [Homebrew](https://brew.sh/).
+- Install [direnv](http://direnv.net/).
 - Clone this repo; we recommend cloning it to a directory whose full path does not include any spaces (you should clone all the submodules with `git clone --recurse-submodules`).
-- Run `brew bundle` in the root directory.
 - Run `pnpm install` in the root directory.
 - Run `pnpm setup:native` in the root directory.
 - Run `pnpm build` in the `packages/expo` directory.
 
 ## Building Expo Go
 
-1. Set up React Native
+1. Set up React Native (Android only)
+
+Expo Go for iOS builds the `react-native` npm package with the patch in `patches/react-native.patch`, so it does not need this step.
 
 Run `pnpm install:react-native-lab` in the monorepo root (or: Go to the `react-native-lab/react-native` directory and run `yarn install`)
 
@@ -50,8 +51,14 @@ For Android, run `./gradlew app:assembleDebug` in the `apps/expo-go/android` dir
 
 For iOS:
 
-- run `pod install` in the `apps/expo-go/ios` directory
-- open and run `ios/Exponent.xcworkspace` in Xcode.
+- Run `./scripts/setup-ios.sh` in the `apps/expo-go` directory. It generates the Swift packages that the Xcode project links. Run it again after you pull changes to dependencies or to `expo-modules-jsi`.
+- Open and run `ios/Exponent.xcworkspace` in Xcode. If Xcode asks about macros or package plugins, select **Trust & Enable**.
+
+To build from the command line, run this command in the `apps/expo-go/ios` directory:
+
+```sh
+xcodebuild build -workspace Exponent.xcworkspace -scheme "Expo Go" -configuration Debug -destination "generic/platform=iOS Simulator" -skipMacroValidation -skipPackagePluginValidation
+```
 
 3. Run Metro for Native Component List
 

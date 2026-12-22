@@ -21,6 +21,7 @@ fi
 if [ "$EAS_BUILD_PLATFORM" = "ios" ]; then
   df -h /
   "$ROOT_DIR/apps/expo-go/ios/Build-Phases/generate-dynamic-macros.sh"
+  "$ROOT_DIR/apps/expo-go/scripts/setup-ios.sh"
 fi
 
 

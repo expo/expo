@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-// Exact copy of expo-dev-menu/ios/EXDevMenu/Launch/ExpoLauncherURL.swift because Expo Go's Podfile excludes expo-dev-menu.
+// Exact copy of expo-dev-menu/ios/EXDevMenu/Launch/ExpoLauncherURL.swift because Expo Go excludes expo-dev-menu from autolinking.
 
 import Foundation
 

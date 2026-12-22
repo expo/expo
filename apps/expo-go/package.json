@@ -116,6 +116,10 @@
         "@react-native/popup-menu-android"
       ],
       "ios": {
+        "searchPaths": [
+          "./node_modules",
+          "../../node_modules"
+        ],
         "exclude": [
           "@expo/home",
           "@react-native/community-cli-plugin",

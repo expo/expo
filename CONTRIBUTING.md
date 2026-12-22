@@ -217,7 +217,7 @@ When adding a bridged native function, update its Jest mock. If the package prov
 
 For SDK modules, put local Kotlin tests in the package's [`android/src/test/`](./packages/expo-crypto/android/src/test/) directory and Swift tests in [`ios/Tests/`](./packages/expo-crypto/ios/Tests/).
 
-Before running iOS tests, run `pod install` in `apps/bare-expo/ios`. Repeat it after adding or changing a podspec's `test_spec` so CocoaPods regenerates the test schemes. For builds of another app, install pods in that app's `ios` or `macos` directory.
+Before running iOS tests, run `pod install` in `apps/bare-expo/ios`. Repeat it after adding or changing a podspec's `test_spec` so CocoaPods regenerates the test schemes. For builds of another app that uses CocoaPods, install pods in that app's `ios` or `macos` directory.
 
 From the repository root, select `android`, `ios`, or `both` with `-p`. Limit the run with `--packages` and a comma-separated list of package names.
 
