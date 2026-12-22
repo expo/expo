@@ -468,6 +468,9 @@ public final class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreen
         if status == .readyToPlay {
           self.updateStatus { $0.isLoaded = true }
         }
+        if status == .failed, let error = self.ref.currentItem?.error as NSError? {
+          self.updateStatus { $0.error = AudioPlaylistError(message: error.localizedDescription, code: error.code) }
+        }
       }
       .store(in: &cancellables)
 
