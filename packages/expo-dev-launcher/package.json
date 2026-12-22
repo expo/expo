@@ -12,6 +12,7 @@
     "build": "pnpm build:plugin",
     "build:plugin": "expo-build --base plugin cjs:src",
     "precompile-ios": "et prebuild-package-for-publish",
+    "test": "jest",
     "expo-module": "expo-module",
     "prepack": "expo-module prepack",
     "depscheck": "expo-module depscheck",
