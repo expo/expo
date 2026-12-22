@@ -1,0 +1,81 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..6324d29
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,42 @@
++// swift-tools-version: 6.0
++
++import PackageDescription
++
++// React Native's autolinker evaluates this package through its libs/react-native-slider
++// symlink; these dependencies are relative to that generated location.
++let package = Package(
++    name: "react-native-slider",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "react-native-slider", targets: ["react-native-slider"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++    ],
++    targets: [
++        .target(
++            name: "react-native-slider",
++            dependencies: [
++                .product(name: "ReactHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++                .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++            ],
++            path: ".",
++            sources: ["ios", "common/cpp"],
++            publicHeadersPath: "ios",
++            cSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++                .headerSearchPath("common/cpp"),
++            ],
++            cxxSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++                .define("DEBUG", .when(configuration: .debug)),
++                .define("NDEBUG", .when(configuration: .release)),
++                .headerSearchPath("common/cpp"),
++            ]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/ios/RNCSliderComponentView.mm b/ios/RNCSliderComponentView.mm
+index cf14ae6..72c1a76 100644
+--- a/ios/RNCSliderComponentView.mm
++++ b/ios/RNCSliderComponentView.mm
+@@ -8,10 +8,14 @@
+ #import <react/renderer/components/RNCSlider/RCTComponentViewHelpers.h>
+ #import <React/RCTBridge+Private.h>
+ #import <React/RCTI18nUtil.h>
++#if __has_include(<react/renderer/imagemanager/RCTImagePrimitivesConversions.h>)
++#import <react/renderer/imagemanager/RCTImagePrimitivesConversions.h>
++#else
+ #import "RCTImagePrimitivesConversions.h"
++#endif
+ #import <React/RCTImageLoaderProtocol.h>
+ #import <React/RCTUtils.h>
+-#import "RCTFabricComponentsPlugins.h"
++#import <React/RCTFabricComponentsPlugins.h>
+ #import "RNCSlider.h"
+ 
+ using namespace facebook::react;
+diff --git a/package.json b/package.json
+index df8933e..10d7f13 100644
+--- a/package.json
++++ b/package.json
+@@ -89,5 +89,8 @@
+         "RNCSlider": "RNCSliderComponentView"
+       }
+     }
++  },
++  "swiftpmConfig": {
++    "name": "react-native-slider"
+   }
+ }
