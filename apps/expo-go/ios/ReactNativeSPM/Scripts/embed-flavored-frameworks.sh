@@ -35,27 +35,17 @@ copy_and_sign() {
   fi
 }
 
-validate_framework "${RN_SPM_REACT_FRAMEWORK:-}" "React.framework"
 validate_framework "${RN_SPM_REACT_NATIVE_DEPENDENCIES_FRAMEWORK:-}" "ReactNativeDependencies.framework"
 validate_framework "${RN_SPM_HERMES_FRAMEWORK:-}" "hermesvm.framework"
-validate_framework "${RN_SPM_EXPO_EASCLIENT_FRAMEWORK:-}" "EASClient.framework"
-validate_framework "${RN_SPM_EXPO_EXMANIFESTS_FRAMEWORK:-}" "EXManifests.framework"
-validate_framework "${RN_SPM_EXPO_EXUPDATES_INTERFACE_FRAMEWORK:-}" "EXUpdatesInterface.framework"
-validate_framework "${RN_SPM_EXPO_MEDIA_LIBRARY_FRAMEWORK:-}" "ExpoMediaLibrary.framework"
-validate_framework "${RN_SPM_EXPO_MEDIA_SESSION_FRAMEWORK:-}" "ExpoMediaSession.framework"
-validate_framework "${RN_SPM_EXPO_MODULES_CORE_FRAMEWORK:-}" "ExpoModulesCore.framework"
-validate_framework "${RN_SPM_EXPO_MODULES_WORKLETS_FRAMEWORK:-}" "ExpoModulesWorklets.framework"
-validate_framework "${RN_SPM_EXPO_OBSERVE_INTERFACE_FRAMEWORK:-}" "ExpoObserveInterface.framework"
-validate_framework "${RN_SPM_EXPO_STRUCTURED_HEADERS_FRAMEWORK:-}" "ExpoStructuredHeaders.framework"
-copy_and_sign "${RN_SPM_REACT_FRAMEWORK:-}" "React.framework"
 copy_and_sign "${RN_SPM_REACT_NATIVE_DEPENDENCIES_FRAMEWORK:-}" "ReactNativeDependencies.framework"
 copy_and_sign "${RN_SPM_HERMES_FRAMEWORK:-}" "hermesvm.framework"
-copy_and_sign "${RN_SPM_EXPO_EASCLIENT_FRAMEWORK:-}" "EASClient.framework"
-copy_and_sign "${RN_SPM_EXPO_EXMANIFESTS_FRAMEWORK:-}" "EXManifests.framework"
-copy_and_sign "${RN_SPM_EXPO_EXUPDATES_INTERFACE_FRAMEWORK:-}" "EXUpdatesInterface.framework"
-copy_and_sign "${RN_SPM_EXPO_MEDIA_LIBRARY_FRAMEWORK:-}" "ExpoMediaLibrary.framework"
-copy_and_sign "${RN_SPM_EXPO_MEDIA_SESSION_FRAMEWORK:-}" "ExpoMediaSession.framework"
-copy_and_sign "${RN_SPM_EXPO_MODULES_CORE_FRAMEWORK:-}" "ExpoModulesCore.framework"
-copy_and_sign "${RN_SPM_EXPO_MODULES_WORKLETS_FRAMEWORK:-}" "ExpoModulesWorklets.framework"
-copy_and_sign "${RN_SPM_EXPO_OBSERVE_INTERFACE_FRAMEWORK:-}" "ExpoObserveInterface.framework"
-copy_and_sign "${RN_SPM_EXPO_STRUCTURED_HEADERS_FRAMEWORK:-}" "ExpoStructuredHeaders.framework"
+
+# React is built from source and linked statically: remove what an earlier
+# build with the prebuilt React embedded.
+rm -rf "$destination/React.framework"
+mkdir -p "$(dirname "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/RCTI18nStrings.bundle")"
+rm -rf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/RCTI18nStrings.bundle"
+cp -R "$SRCROOT/build/ReactNativeSource/resources/RCTI18nStrings.bundle" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/RCTI18nStrings.bundle"
+mkdir -p "$(dirname "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ReactPrivacy.bundle/PrivacyInfo.xcprivacy")"
+rm -rf "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ReactPrivacy.bundle/PrivacyInfo.xcprivacy"
+cp -R "$SRCROOT/build/ReactNativeSource/resources/PrivacyInfo.xcprivacy" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ReactPrivacy.bundle/PrivacyInfo.xcprivacy"

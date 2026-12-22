@@ -4,3 +4,6 @@ Package.resolved
 build/generated/
 build/xcframeworks/
 .build/
+
+# SPM – auto-generated at build time (do not commit)
+build/ReactNativeSource/

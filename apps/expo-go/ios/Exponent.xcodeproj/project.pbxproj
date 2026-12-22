@@ -26,6 +26,7 @@
 		906477A141C1A6CD14081F52 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 393B804FCFC0EF7C4737A8C1 /* FirebaseAnalytics */; };
 		415B811C5B2D9E7137D5470F /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 288B1CBE5E003A088F407BB4 /* FirebaseCore */; };
 		97C14F9A70E083F7B513818B /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 60F3A00BA6ED773855FA994C /* FirebaseCrashlytics */; };
+		5A72DB44929A30B7ABCC98BF /* ReactNativeSource in Frameworks */ = {isa = PBXBuildFile; productRef = 173D9C9A7E8245DDCA59A448 /* ReactNativeSource */;};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -149,6 +150,7 @@
 				76A4B6054976909EE3998E11 /* Autolinked in Frameworks */,
 				B48AE4BEF5B3E2CB1AAFD157 /* ReactCodegen in Frameworks */,
 				7602CD639309844967F40D4D /* ReactAppDependencyProvider in Frameworks */,
+				5A72DB44929A30B7ABCC98BF /* ReactNativeSource in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -251,6 +253,7 @@
 				46053EBD66735B2B86EF7B3C /* Autolinked */,
 				1FF03F4376D3C525E9F80A01 /* ReactCodegen */,
 				8F87DCA6139D3CFCDCA6E2F3 /* ReactAppDependencyProvider */,
+				173D9C9A7E8245DDCA59A448 /* ReactNativeSource */,
 			);
 			isa = PBXNativeTarget;
 			buildConfigurationList = 78CEE2E31ACD07D70095B124 /* Build configuration list for PBXNativeTarget "Expo Go" */;
@@ -330,6 +333,7 @@
 				B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */,
 				7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */,
 				8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */,
+				C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */,
 			);
 			isa = PBXProject;
 			attributes = {
@@ -510,35 +514,19 @@
 			inputPaths = (
 				"$(SRCROOT)/build/xcframeworks/.artifact-stamp",
 				"$(SRCROOT)/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh",
-				"$(RN_SPM_REACT_FRAMEWORK)",
 				"$(RN_SPM_REACT_NATIVE_DEPENDENCIES_FRAMEWORK)",
 				"$(RN_SPM_HERMES_FRAMEWORK)",
-				"$(RN_SPM_EXPO_EASCLIENT_FRAMEWORK)",
-				"$(RN_SPM_EXPO_EXMANIFESTS_FRAMEWORK)",
-				"$(RN_SPM_EXPO_EXUPDATES_INTERFACE_FRAMEWORK)",
-				"$(RN_SPM_EXPO_MEDIA_LIBRARY_FRAMEWORK)",
-				"$(RN_SPM_EXPO_MEDIA_SESSION_FRAMEWORK)",
-				"$(RN_SPM_EXPO_MODULES_CORE_FRAMEWORK)",
-				"$(RN_SPM_EXPO_MODULES_WORKLETS_FRAMEWORK)",
-				"$(RN_SPM_EXPO_OBSERVE_INTERFACE_FRAMEWORK)",
-				"$(RN_SPM_EXPO_STRUCTURED_HEADERS_FRAMEWORK)",
+				"$(SRCROOT)/build/ReactNativeSource/resources/RCTI18nStrings.bundle",
+				"$(SRCROOT)/build/ReactNativeSource/resources/PrivacyInfo.xcprivacy",
 			);
 			name = "Embed React Native Flavored Frameworks";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/React.framework",
 				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ReactNativeDependencies.framework",
 				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/hermesvm.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/EASClient.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/EXManifests.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/EXUpdatesInterface.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoMediaLibrary.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoMediaSession.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoModulesCore.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoModulesWorklets.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoObserveInterface.framework",
-				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ExpoStructuredHeaders.framework",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RCTI18nStrings.bundle",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ReactPrivacy.bundle/PrivacyInfo.xcprivacy",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
@@ -1085,6 +1073,7 @@
 		B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/xcframeworks;};
 		7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/generated/autolinking;};
 		8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/generated/ios;};
+		C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/ReactNativeSource;};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -1146,6 +1135,7 @@
 		46053EBD66735B2B86EF7B3C /* Autolinked */ = {isa = XCSwiftPackageProductDependency; package = 7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */; productName = Autolinked;};
 		1FF03F4376D3C525E9F80A01 /* ReactCodegen */ = {isa = XCSwiftPackageProductDependency; package = 8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */; productName = ReactCodegen;};
 		8F87DCA6139D3CFCDCA6E2F3 /* ReactAppDependencyProvider */ = {isa = XCSwiftPackageProductDependency; package = 8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */; productName = ReactAppDependencyProvider;};
+		173D9C9A7E8245DDCA59A448 /* ReactNativeSource */ = {isa = XCSwiftPackageProductDependency; package = C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */; productName = ReactNativeSource;};
 /* End XCSwiftPackageProductDependency section */
 
 	};

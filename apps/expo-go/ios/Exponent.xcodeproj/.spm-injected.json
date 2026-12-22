@@ -4,6 +4,7 @@
   "targetUuid": "78CEE2BF1ACD07D70095B124",
   "injectedUuids": [
     "067AE8429F06DC6A2C7B3140",
+    "173D9C9A7E8245DDCA59A448",
     "1FF03F4376D3C525E9F80A01",
     "2775F3DF125C82F7F3FC632A",
     "2EC0C1C70BDF8FD7037B5E51",
@@ -11,6 +12,7 @@
     "46053EBD66735B2B86EF7B3C",
     "4CDCED29E1322015427A0BDA",
     "532202D6F33DB1D2426E49ED",
+    "5A72DB44929A30B7ABCC98BF",
     "5BBE0AAF9DF692ACC5DCAC9B",
     "7458C7E090568B5CCAB357E8",
     "7602CD639309844967F40D4D",
@@ -23,6 +25,7 @@
     "B144FA6DABC8AACF8D932D9A",
     "B48AE4BEF5B3E2CB1AAFD157",
     "B9D10C3775E20C68E012433A",
+    "C0E43DE09DDB8FA3458D6DC2",
     "D9A0F42FE6065F85B07384B5",
     "DB4C2D34949E7517ABDCDD06",
     "DF5733615C707D52346DB337"
@@ -58,52 +61,12 @@
   },
   "linkedFrameworks": [
     {
-      "id": "react",
-      "frameworkName": "React"
-    },
-    {
       "id": "react-native-dependencies",
       "frameworkName": "ReactNativeDependencies"
     },
     {
       "id": "hermes",
       "frameworkName": "hermesvm"
-    },
-    {
-      "id": "expo-easclient",
-      "frameworkName": "EASClient"
-    },
-    {
-      "id": "expo-exmanifests",
-      "frameworkName": "EXManifests"
-    },
-    {
-      "id": "expo-exupdates-interface",
-      "frameworkName": "EXUpdatesInterface"
-    },
-    {
-      "id": "expo-media-library",
-      "frameworkName": "ExpoMediaLibrary"
-    },
-    {
-      "id": "expo-media-session",
-      "frameworkName": "ExpoMediaSession"
-    },
-    {
-      "id": "expo-modules-core",
-      "frameworkName": "ExpoModulesCore"
-    },
-    {
-      "id": "expo-modules-worklets",
-      "frameworkName": "ExpoModulesWorklets"
-    },
-    {
-      "id": "expo-observe-interface",
-      "frameworkName": "ExpoObserveInterface"
-    },
-    {
-      "id": "expo-structured-headers",
-      "frameworkName": "ExpoStructuredHeaders"
     }
   ],
   "artifactsVersionOverride": null,
@@ -119,6 +82,7 @@
     "ios"
   ],
   "cxxApiDefines": [],
+  "core": "source",
   "scheme": {
     "file": "Expo Go.xcscheme",
     "created": false
@@ -130,7 +94,9 @@
       "Package.resolved",
       "build/generated/",
       "build/xcframeworks/",
-      ".build/"
+      ".build/",
+      "# SPM – auto-generated at build time (do not commit)",
+      "build/ReactNativeSource/"
     ]
   }
 }
