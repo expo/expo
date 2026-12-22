@@ -1,8 +1,14 @@
 'use client';
 
+import { IS_DOM } from 'expo/dom';
+import { useCallback, useRef } from 'react';
+
+import { openExternalHref } from '../global-state/router';
 import { useRouter } from '../hooks/useRouter';
 import type { Href } from '../types';
 import { useFocusEffect } from '../useFocusEffect';
+import { shouldLinkExternally } from '../utils/url';
+import { resolveHref } from './href';
 import { useIsPreview } from './preview/PreviewRouteContext';
 
 export type RedirectProps = {
@@ -66,10 +72,41 @@ export type RedirectProps = {
 export function Redirect({ href, relativeToDirectory, withAnchor }: RedirectProps) {
   const router = useRouter();
   const isPreview = useIsPreview();
+  const externalAttempt = useRef<{ href: string } | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        externalAttempt.current = null;
+      };
+    }, [])
+  );
+
   useFocusEffect(() => {
     if (!isPreview) {
       try {
-        router.replace(href, { relativeToDirectory, withAnchor });
+        const path = resolveHref(href);
+        if (externalAttempt.current?.href === path) {
+          return;
+        }
+        externalAttempt.current = null;
+
+        if (!IS_DOM && process.env.EXPO_OS !== 'web' && shouldLinkExternally(path)) {
+          const opening = openExternalHref(path);
+          if (opening) {
+            const attempt = { href: path };
+            externalAttempt.current = attempt;
+            void opening.catch((error) => {
+              // An earlier URL may reject after a new attempt has started.
+              if (externalAttempt.current === attempt) {
+                externalAttempt.current = null;
+              }
+              throw error;
+            });
+          }
+        } else {
+          router.replace(path, { relativeToDirectory, withAnchor });
+        }
       } catch (error) {
         console.error(error);
       }
