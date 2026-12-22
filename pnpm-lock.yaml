@@ -3957,7 +3957,7 @@ importers:
         version: 29.7.0
       react-native-webview:
         specifier: '*'
-        version: 14.0.1(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-refresh:
         specifier: ^0.14.2
         version: 0.14.2
@@ -4041,7 +4041,7 @@ importers:
   packages/expo-app-intents:
     dependencies:
       '@expo/ui':
-        specifier: workspace:^59.0.4
+        specifier: workspace:^59.0.5
         version: link:../expo-ui
       commander:
         specifier: ^12.1.0
@@ -15295,12 +15295,6 @@ packages:
       react-native:
         optional: true
 
-  react-native-webview@14.0.1:
-    resolution: {integrity: sha512-lBUuvFk459Mo+5vUNqwzGvn+I8rDJE6zvOulG2hWWudeEOJfWTsQwOfuYnRu+27djUIXrESFfC+EQE3PGu+FWA==}
-    peerDependencies:
-      react: '*'
-      react-native: 0.89.1
-
   react-native-webview@17.1.0:
     resolution: {integrity: sha512-prh47/2paYI2re/FDk8OVAD0gmut7N2/rkHDBc7trUTlJ46asxUkSL5vELBrFWN/mjw7uWRDSUULcIaJ8r3UJg==}
     peerDependencies:
@@ -25598,13 +25592,6 @@ snapshots:
       styleq: 0.2.1
     optionalDependencies:
       '@types/react': 19.3.0
-      react-native: 0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-
-  react-native-webview@14.0.1(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
-    dependencies:
-      escape-string-regexp: 4.0.0
-      invariant: 2.2.4
-      react: 19.3.0
       react-native: 0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
   react-native-webview@17.1.0(react-native@0.89.1(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):

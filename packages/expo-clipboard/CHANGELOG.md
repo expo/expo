@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- On iOS, the native module now uses Expo Modules API 2.0. The JavaScript API doesn't change. Errors for invalid arguments are different. For example, a call with the wrong number of arguments rejects with `ERR_ARGUMENTS_RANGE_MISMATCH` instead of `ERR_INVALID_ARGS_NUMBER`. An argument of the wrong type can reject with an error that has no `code`, instead of `ERR_ARGUMENT_CAST`. ([#55758](https://github.com/expo/expo/pull/55758) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] `ClipboardPasteButton` now takes the size of its content when its style has no width and height. The view uses the Expo Modules API 2.0. ([#55752](https://github.com/expo/expo/pull/55752) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.0
 
 ### Major Changes

@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Fix an Android error when calling `setActiveForLockScreen` without specifying both seek buttons. ([#55728](https://github.com/expo/expo/pull/55728) by [@behenate](https://github.com/behenate))
+- [Android] Fixed `AudioPlayer.setPlaybackRate` throwing `expects 1 argument(s), but received 2` when `pitchCorrectionQuality` is passed. ([#55580](https://github.com/expo/expo/pull/55580) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.3
 
 ### Patch Changes

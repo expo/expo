@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- Fix a sitemap crash in native release builds without a configured origin. ([#52665](https://github.com/expo/expo/pull/52665) by [@developerdanx](https://github.com/developerdanx))
+- Fix `renderRouter({ appDir, overrides })` rejecting a `+native-intent` override or a `+native-intent.tsx` file in `appDir`. ([#55864](https://github.com/expo/expo/pull/55864) by [@jakub-agent](https://github.com/jakub-agent))
+
 ## 59.0.5
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "expo-observe-interface",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "Interface for libraries that report to Expo Observe without a dependency on expo-observe.",
   "keywords": [
     "EAS",

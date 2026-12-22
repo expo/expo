@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55744](https://github.com/expo/expo/pull/55744))
+  - expo-web-browser@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

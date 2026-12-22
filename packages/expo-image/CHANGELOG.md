@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- Register the Expo Observe integration with `expo-observe-interface`. `expo-observe` starts it when `Observe.configure` enables `integrations['expo-image']`. The config keys and the `expo-image.oversized` event do not change. The integration needs an `expo-observe` version that supports integrations from other packages; with an earlier version, a development build prints a warning when `Observe.configure` enables it. ([#55307](https://github.com/expo/expo/pull/55307) by [@douglowder](https://github.com/douglowder))
+- With the new `reportErrors` option, the Expo Observe integration reports image load failures as `image.error` errors with a code in `expo.error.code` and a sanitized URL. Cancelled loads are not reported. Add codes to `ignoredCodes` in the `expo-image` integration config to skip them. On Android, the oversized-image check uses the size of the source image instead of the downscaled size. ([#55346](https://github.com/expo/expo/pull/55346) by [@douglowder](https://github.com/douglowder))
+- Updated dependencies. ([#54108](https://github.com/expo/expo/pull/54108))
+  - expo-observe-interface@59.0.1
+
 ## 59.0.4
 
 ### Patch Changes

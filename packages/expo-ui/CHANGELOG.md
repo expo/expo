@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [Web] Wrap a long `Checkbox` or `Switch` label to fit its container. Before, the label stayed on one line and ran past the edge. ([#55837](https://github.com/expo/expo/pull/55837) by [@miniware9](https://github.com/miniware9))
+
 ## 59.0.4
 
 ### Patch Changes

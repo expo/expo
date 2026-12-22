@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Fix a crash in `openBrowserAsync` when the preferred browser cannot open the URL, for example the app's own scheme. These URLs open in the app that handles them again, as before 58.1.0. ([#55744](https://github.com/expo/expo/pull/55744) by [@behenate](https://github.com/behenate))
+
 ## 59.0.0
 
 ### Major Changes

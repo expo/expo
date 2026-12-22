@@ -1,5 +1,12 @@
 # expo-template-blank-typescript
 
+## 59.0.6
+
+### Patch Changes
+
+- Updated dependencies. ([#54109](https://github.com/expo/expo/pull/54109))
+  - expo@59.0.6
+
 ## 59.0.5
 
 ### Patch Changes
