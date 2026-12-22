@@ -42,4 +42,14 @@ class PlayableTest {
       player.play()
     }
   }
+
+  @Test
+  fun doesNotPrepareReadyPlayer() {
+    val player = makePlayer(Player.STATE_READY, mediaItemCount = 1)
+
+    TestPlayable(player).play()
+
+    verify(exactly = 0) { player.prepare() }
+    verify { player.play() }
+  }
 }
