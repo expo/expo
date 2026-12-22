@@ -22,6 +22,11 @@ final class AppIntentsSetup: Module {
       if #available(iOS 18.0, macOS 15.0, *) {
         AppEntityIdentifierRegistry.shared.registerIndexed("mailDraft", as: MailDraftEntity.self)
       }
+      #if canImport(AppIntents, _version: 301.2) && !os(tvOS) // iOS 27.3 SDK
+      if #available(iOS 27.3, macOS 27.3, *) {
+        AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)
+      }
+      #endif
 
       Task {
         await AppIntentDispatcher.shared.setShortcutsRefreshHandler {
