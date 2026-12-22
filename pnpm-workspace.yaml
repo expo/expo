@@ -58,6 +58,7 @@ patchedDependencies:
   '@react-native-community/netinfo': patches/@react-native-community+netinfo.patch
   '@react-native-community/slider': patches/@react-native-community+slider.patch
   '@react-native-masked-view/masked-view': patches/@react-native-masked-view+masked-view.patch
+  '@react-native-segmented-control/segmented-control': patches/@react-native-segmented-control+segmented-control.patch
   react-native-maps: patches/react-native-maps.patch
   react-server-dom-webpack: patches/react-server-dom-webpack.patch
 
