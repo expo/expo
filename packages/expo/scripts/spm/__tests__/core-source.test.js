@@ -179,6 +179,7 @@ describe('with React Native built from source', () => {
       'ExpoMirrored',
       'ExpoModulesCore',
       'ExpoSwift',
+      'ExpoSwiftHeaders',
       'ExpoUI',
     ]);
   });
@@ -229,6 +230,57 @@ describe('with React Native built from source', () => {
     const define = '-DEXPO_MODULES_CORE_FROM_SOURCE=1';
     expect(manifest).toContain(`cxxSettings: [.unsafeFlags(["${define}"])`);
     expect(manifest).toContain(`swiftSettings: [.unsafeFlags(["-Xcc", "${define}"])`);
+  });
+
+  it('gives the app target a module map for each Swift module', () => {
+    const { packageDependencies, productDependencies } = sync();
+    const name = 'ExpoSwiftHeaders';
+    const pkg = `expo-source/${name}`;
+    expect(packageDependencies).toContainEqual({
+      name,
+      path: path.join(app.tmp, 'out/expo', pkg),
+    });
+    expect(productDependencies).toContainEqual({ name, package: name });
+    const include = path.join(app.tmp, 'out/expo', pkg, name, 'include');
+    expect(fs.readdirSync(include).sort()).toEqual([
+      'ExpoDirect',
+      'ExpoMirrored',
+      'ExpoModulesCore',
+      'ExpoSwift',
+      'ExpoUI',
+      'module.modulemap',
+    ]);
+    expect(app.read(`${pkg}/${name}/include/ExpoUI/module.modulemap`)).toContain(
+      'module ExpoUI {\n  header "ExpoUI-Swift.h"'
+    );
+    expect(app.read(`${pkg}/${name}/include/ExpoUI/ExpoUI-Swift.h`)).toContain(
+      '#import <ExpoUI-Swift.h>'
+    );
+  });
+
+  it('removes the module map of a module that is no longer linked', () => {
+    const moduleMap = path.join(
+      app.tmp,
+      'out/expo/expo-source/ExpoSwiftHeaders/ExpoSwiftHeaders/include/ExpoSwift/module.modulemap'
+    );
+    sync();
+    expect(fs.existsSync(moduleMap)).toBe(true);
+    app.setModules(app.modules.filter(({ packageName }) => packageName !== 'expo-swift'));
+    sync();
+    expect(fs.existsSync(moduleMap)).toBe(false);
+  });
+
+  it.each([
+    ['expo-source/expo-modules-core', 'ExpoModulesCore'],
+    ['direct/ExpoUIHeaders', 'ExpoUI'],
+  ])('gives the packages that depend on %s the framework path of its Swift header', (pkg, name) => {
+    sync();
+    expect(app.read(`${pkg}/Package.swift`)).toMatch(
+      new RegExp(`\\.library\\(name: "\\w+", targets: \\[.*"${name}SwiftHeader"\\]\\)`)
+    );
+    expect(app.read(`${pkg}/${name}SwiftHeader/include/${name}/${name}-Swift.h`)).toContain(
+      `@import ${name};`
+    );
   });
 
   it('accepts a buildFromSource entry that names ExpoModulesCore', () => {

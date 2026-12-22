@@ -159,8 +159,15 @@ nothing in this section applies.
 - A headers product such as `ExpoModulesCoreHeaders` depends on the package that
   builds the real product, so module manifests stay the same.
 - Mirrored and pure-Swift packages depend on ExpoModulesCore directly. They are
-  compiled with `EXPO_MODULES_CORE_FROM_SOURCE=1`, because Objective-C++ cannot
-  import `ExpoModulesCore-Swift.h` from a source target.
+  compiled with `EXPO_MODULES_CORE_FROM_SOURCE=1`.
+- `#import <ExpoModulesCore/ExpoModulesCore-Swift.h>`, and the same path for every
+  other Expo module, works in the app target and in the Objective-C of a package.
+  A Swift target has no such header, so the plugin generates forwarding ones. The
+  app target also gets a module map for each Swift module, from the generated
+  package `<outDir>/expo-source/ExpoSwiftHeaders`, because Xcode passes those maps
+  only to packages. The app target needs `$(GENERATED_MODULEMAP_DIR)` in its
+  `HEADER_SEARCH_PATHS`. Objective-C++ in a package cannot import the header: Xcode
+  compiles it without modules, and SwiftPM allows no search path to that directory.
 - ExpoModulesJSI is still built by its app build phase, against the headers of
   the React Native source build. ExpoModulesCore uses `@_spi` declarations of
   ExpoModulesJSI, so the generated `ExpoModulesJSIHeaders` package holds a copy of

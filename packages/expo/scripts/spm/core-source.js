@@ -9,6 +9,7 @@
  *   expo-source/expo-modules-core/root            → symlink to expo-modules-core
  *   expo-source/expo-modules-core/<Swift target>  → `src`, a symlink to the target's sources, and
  *                                                   the `<product>+Exports.swift` they rely on
+ *   expo-source/expo-modules-core/<…>SwiftHeader  → the framework path of its generated header
  */
 
 'use strict';
@@ -23,6 +24,7 @@ const {
   assertInterfacePackages,
   compilerDefines,
   relativeSymlink,
+  writeFiles,
   writeIfChanged,
 } = require('./direct');
 const {
@@ -32,6 +34,7 @@ const {
   raiseFloor,
   sourceDependencies,
 } = require('./manifests');
+const { swiftHeaderTarget } = require('./swift-headers');
 
 const MACROS_PRODUCT = 'ExpoModulesMacrosPlugin';
 
@@ -167,7 +170,9 @@ function emitCoreSourcePackage({ moduleRoot, manifest, spmConfig, variables, emi
   const pkgDir = path.join(outDir, 'expo-source', name);
   fs.mkdirSync(pkgDir, { recursive: true });
   relativeSymlink(moduleRoot, path.join(pkgDir, 'root'));
-  for (const target of targets.filter(({ config }) => config.type === 'swift')) {
+  const swiftTargets = targets.filter(({ config }) => config.type === 'swift');
+  const swiftModules = swiftTargets.map(({ config }) => config.name);
+  for (const target of swiftTargets) {
     const { config, manifestTarget } = target;
     const targetDir = path.join(pkgDir, config.name);
     writeIfChanged(
@@ -176,15 +181,23 @@ function emitCoreSourcePackage({ moduleRoot, manifest, spmConfig, variables, emi
     );
     relativeSymlink(path.join(moduleRoot, manifestTarget.path), path.join(targetDir, 'src'));
   }
-  const productLines = products.map(
-    (product) =>
-      `.library(name: "${product.name}", targets: [${product.targets
-        .map(({ config }) => `"${config.name}"`)
-        .join(', ')}])`
+  const swiftHeaders = new Map(
+    swiftModules.map((moduleName) => [moduleName, swiftHeaderTarget(moduleName, `"${moduleName}"`)])
   );
-  const targetLines = targets.map((target) =>
-    renderTarget(target, siblingsOf(target), injectedDependencies, variables)
-  );
+  for (const { files } of swiftHeaders.values()) writeFiles(pkgDir, files);
+  const productLines = products.map((product) => {
+    const names = product.targets.map(({ config }) => config.name);
+    const headers = names.flatMap((target) => swiftHeaders.get(target)?.name ?? []);
+    return `.library(name: "${product.name}", targets: [${[...names, ...headers]
+      .map((target) => `"${target}"`)
+      .join(', ')}])`;
+  });
+  const targetLines = [
+    ...targets.map((target) =>
+      renderTarget(target, siblingsOf(target), injectedDependencies, variables)
+    ),
+    ...[...swiftHeaders.values()].map(({ manifest: line }) => line),
+  ];
   writeIfChanged(
     path.join(pkgDir, 'Package.swift'),
     `// swift-tools-version: 6.0
@@ -217,6 +230,7 @@ ${list('        ', targetLines)}    ],
       { name: MACROS_PACKAGE, path: macrosPackageRoot },
     ],
     iosDeploymentTarget,
+    swiftModules,
   };
 }
 

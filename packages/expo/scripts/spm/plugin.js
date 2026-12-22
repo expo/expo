@@ -121,6 +121,7 @@ const {
   productDependenciesOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
+  writeFiles,
   writeIfChanged,
   settingsPackagesOf,
 } = require('./direct');
@@ -131,8 +132,10 @@ const {
   emitSourceManifestPackage,
   JSI_HEADERS,
   raiseFloor,
+  resolveTargetPaths,
   spmPackageIdentity,
 } = require('./manifests');
+const { APP_HEADERS, appSwiftHeadersFiles } = require('./swift-headers');
 const { readPrebuiltMetadata } = require('./metadata');
 const { linkPatchedPackages } = require('./patched-packages');
 const { readPodspecFacts } = require('./podspec');
@@ -905,6 +908,55 @@ function resolveStandInSource(standIn, { identities, corePackage, outDir, dumpMa
       : path.join(outDir, 'expo-source', manifest.name),
     product: productName,
     iosDeploymentTarget: dumpedIosFloor(manifest),
+    // The expo-modules-core package has this target itself, for the packages without a stand-in.
+    swiftHeader: true,
+  };
+}
+
+function holdsSwift(dir) {
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .some((entry) =>
+      entry.isDirectory()
+        ? holdsSwift(path.join(dir, entry.name))
+        : path.extname(entry.name) === '.swift'
+    );
+}
+
+/** The Swift modules in the products of the packages in `emitted`, sorted. */
+function swiftModulesOf(emitted, dumpManifest) {
+  const modules = emitted.flatMap(({ identity, linkedAs, emission }) => {
+    if (linkedAs === 'core-source') return emission.swiftModules;
+    if (linkedAs === 'pure-swift') return emission.productDeps.map((dep) => dep.name);
+    if (linkedAs !== 'manifest') return [];
+    const { moduleRoot, packageName } = identity;
+    const { products, targets } = dumpManifest(moduleRoot, packageName).manifest;
+    const inProducts = new Set(products.flatMap((product) => product.targets));
+    return resolveTargetPaths(targets, moduleRoot)
+      .targets.filter(
+        (target) => inProducts.has(target.name) && holdsSwift(path.join(moduleRoot, target.path))
+      )
+      .map((target) => target.name);
+  });
+  return [...new Set(modules)].sort(byteOrder);
+}
+
+/** Writes the package `appSwiftHeadersFiles` describes, and returns what React Native links. */
+function emitAppSwiftHeaders(emitted, dumpManifest, outDir) {
+  const pkgDir = path.join(outDir, 'expo-source', APP_HEADERS);
+  const moduleNames = swiftModulesOf(emitted, dumpManifest);
+  const include = path.join(pkgDir, APP_HEADERS, 'include');
+  for (const entry of fs.existsSync(include)
+    ? fs.readdirSync(include, { withFileTypes: true })
+    : []) {
+    if (entry.isDirectory() && !moduleNames.includes(entry.name)) {
+      fs.rmSync(path.join(include, entry.name), { recursive: true });
+    }
+  }
+  writeFiles(pkgDir, appSwiftHeadersFiles(moduleNames));
+  return {
+    packageDependencies: [{ name: APP_HEADERS, path: pkgDir }],
+    productDependencies: [{ name: APP_HEADERS, package: APP_HEADERS }],
   };
 }
 
@@ -2294,12 +2346,13 @@ function syncExpoModules(context, diagnostics) {
     metadata,
     new Set([...identities.values()].map((identity) => identity.podName))
   );
+  const dumpManifest = manifestDumper();
   const passOptions = {
     modules,
     identities,
     cacheDir: artifactCacheDir,
     matchBuildFromSource,
-    dumpManifest: manifestDumper(),
+    dumpManifest,
     sourceContext: {
       react,
       outDir,
@@ -2506,6 +2559,9 @@ function syncExpoModules(context, diagnostics) {
   if (unsupported != null) {
     throw unsupported;
   }
+  const swiftHeaders = reactFromSource
+    ? emitAppSwiftHeaders(sourceModules.emitted, dumpManifest, outDir)
+    : { packageDependencies: [], productDependencies: [] };
   const patched = linkPatchedPackages(
     sourceModules.emitted.map(({ identity }) => ({
       packageName: identity.packageName,
@@ -2606,11 +2662,13 @@ function syncExpoModules(context, diagnostics) {
       ...summary.packageDependencies,
       ...patched.packageDependencies,
       ...appDependencies.packageDependencies,
+      ...swiftHeaders.packageDependencies,
     ],
     productDependencies: [
       ...summary.productDependencies,
       ...patched.productDependencies,
       ...appDependencies.productDependencies,
+      ...swiftHeaders.productDependencies,
     ],
     generatedSources,
     flavoredFrameworks,
