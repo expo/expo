@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import * as TaskManager from 'expo-task-manager';
 import { EventEmitter, EventSubscription } from 'fbemitter';
 import * as React from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
@@ -129,11 +129,13 @@ function BackgroundMotionActivityView() {
         onPress={toggleKeepAlive}
       />
       <ScrollView style={styles.log}>
-        {log.length === 0 && <Text style={styles.text}>No motion activity received yet.</Text>}
+        {log.length === 0 && (
+          <BodyText style={styles.text}>No motion activity received yet.</BodyText>
+        )}
         {log.map((entry, index) => (
-          <Text key={index} style={styles.text}>
+          <BodyText key={index} style={styles.text}>
             {entry.receivedAt} — {describeActivities(entry.activities)}
-          </Text>
+          </BodyText>
         ))}
       </ScrollView>
     </View>

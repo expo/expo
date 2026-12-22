@@ -90,10 +90,10 @@ export default function BackgroundLocationMapScreen(props: Props) {
 
   if (!permission) {
     return (
-      <Text style={styles.errorText}>
+      <BodyText style={styles.errorText}>
         Location permissions are required in order to use this feature. You can manually enable them
         at any time in the "Location Services" section of the Settings app.
-      </Text>
+      </BodyText>
     );
   }
 
@@ -483,7 +483,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 15,
-    color: 'rgba(0,0,0,0.7)',
     margin: 20,
   },
   modalHeader: { padding: 12, fontSize: 20, fontWeight: '800' },

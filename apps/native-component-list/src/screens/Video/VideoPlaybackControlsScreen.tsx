@@ -2,7 +2,7 @@ import Slider from '@react-native-community/slider';
 import SegmentedControl from '@react-native-segmented-control/segmented-control';
 import { useVideoPlayer, VideoAirPlayButton, VideoView } from 'expo-video';
 import React, { useCallback } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
 import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
@@ -159,9 +159,9 @@ export default function VideoPlaybackControlsScreen() {
         </View>
         {Platform.OS === 'android' && (
           <>
-            <Text style={{ marginTop: 16, marginBottom: 8, fontWeight: 'bold' }}>
+            <BodyText style={{ marginTop: 16, marginBottom: 8, fontWeight: 'bold' }}>
               Button Options (Android only):
-            </Text>
+            </BodyText>
             <View style={styles.row}>
               <TitledSwitch
                 title="Use Default Controls"
@@ -251,7 +251,7 @@ export default function VideoPlaybackControlsScreen() {
         )}
         {Platform.OS === 'ios' && (
           <View style={[styles.row, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={styles.mediumText}>Share video screen:</Text>
+            <BodyText style={styles.mediumText}>Share video screen:</BodyText>
             <VideoAirPlayButton style={{ width: 50, height: 50 }} tint="green" activeTint="red" />
           </View>
         )}
