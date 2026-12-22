@@ -420,7 +420,8 @@ public final class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreen
       muted: ref.isMuted,
       volume: ref.volume,
       loop: loopMode,
-      didJustFinish: false
+      didJustFinish: false,
+      error: nil
     )
   }
 

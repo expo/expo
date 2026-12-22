@@ -220,6 +220,7 @@ struct AudioPlaylistStatus {
   var volume: Float
   var loop: LoopMode
   var didJustFinish: Bool
+  var error: AudioPlaylistError?
 }
 
 @Record
