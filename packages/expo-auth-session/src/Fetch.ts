@@ -1,3 +1,5 @@
+import { CodedError } from 'expo-modules-core';
+
 export type Headers = Record<string, string> & {
   'Content-Type': string;
   Authorization?: string;
@@ -10,6 +12,29 @@ export type FetchRequest = {
   dataType?: string;
   method?: string;
 };
+
+/**
+ * Thrown by `requestAsync` when the server responds with a non-2xx status and the
+ * response body is empty or not valid JSON. JSON error bodies are returned to the
+ * caller instead of throwing, so OAuth protocol error handling keeps working.
+ */
+export class RequestError extends CodedError {
+  /**
+   * HTTP status code of the failed response.
+   */
+  status: number;
+
+  /**
+   * Raw response body, empty when the body could not be read.
+   */
+  body: string;
+
+  constructor(message: string, status: number, body: string) {
+    super('ERR_UNEXPECTED_RESPONSE', message);
+    this.status = status;
+    this.body = body;
+  }
+}
 
 export async function requestAsync<T>(requestUrl: string, fetchRequest: FetchRequest): Promise<T> {
   const url = new URL(requestUrl);
@@ -55,6 +80,31 @@ export async function requestAsync<T>(requestUrl: string, fetchRequest: FetchReq
   const correctedUrl = url.toString().replace(/\/$/, '');
 
   const response = await fetch(correctedUrl, request);
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    let parsed: unknown;
+
+    try {
+      parsed = body ? JSON.parse(body) : undefined;
+    } catch {
+      // Not JSON, fall through to the error below.
+    }
+
+    if (parsed !== undefined) {
+      // Return JSON error bodies so callers can detect OAuth protocol errors.
+      return parsed as T;
+    }
+
+    const statusText = response.statusText ? ` (${response.statusText})` : '';
+    const bodyPreview = body ? `: ${body.length > 200 ? `${body.slice(0, 200)}…` : body}` : '';
+
+    throw new RequestError(
+      `Request failed with status ${response.status}${statusText} for ${correctedUrl}${bodyPreview}`,
+      response.status,
+      body
+    );
+  }
 
   const contentType = response.headers.get('content-type');
   if (isJsonDataType || contentType?.includes('application/json')) {
