@@ -592,6 +592,18 @@ describe('the ExpoModulesJSI build phase', () => {
         expect(result.stderr).toContain(`node ${tmp}/scripts/setup-apple-spm.js update`);
       });
 
+      it("reads React Native's headers from its source build when there is no xcframework", () => {
+        const reactHeaders = path.join(tmp, 'build/xcframeworks/ReactNativeHeadersTarget/include');
+        fs.mkdirSync(path.join(reactHeaders, 'hermes'), { recursive: true });
+        fs.writeFileSync(path.join(reactHeaders, 'hermes', 'hermes.h'), '');
+        const result = runPackageScript({
+          PLATFORM_NAME: 'iphonesimulator',
+          SRCROOT: tmp,
+          OBJROOT: path.join(tmp, 'obj'),
+        });
+        expect(result.stderr).toContain('/Headers/folly is missing');
+      });
+
       // plutil, which reads React Native's version, exists only on macOS.
       (process.platform === 'darwin' ? describe : describe.skip)(
         'with a stub build-xcframework.sh',

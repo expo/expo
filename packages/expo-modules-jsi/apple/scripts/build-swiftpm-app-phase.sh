@@ -33,6 +33,11 @@ STAGE="$JSI_ROOT/pods-stage"
 PUBLIC="$STAGE/Headers/Public"
 XCFRAMEWORKS="$SRCROOT/build/xcframeworks"
 REACT_HEADERS="$XCFRAMEWORKS/ReactNativeHeaders.xcframework/$SLICE/Headers"
+# When React Native is built from source, its headers are a source target instead.
+REACT_SOURCE_HEADERS="$XCFRAMEWORKS/ReactNativeHeadersTarget/include"
+if [ ! -d "$REACT_HEADERS" ] && [ -d "$REACT_SOURCE_HEADERS" ]; then
+  REACT_HEADERS="$REACT_SOURCE_HEADERS"
+fi
 DEPENDENCIES_HEADERS="$XCFRAMEWORKS/ReactNativeDependenciesHeaders.xcframework/$SLICE/Headers"
 for required in "$REACT_HEADERS/hermes/hermes.h" "$DEPENDENCIES_HEADERS/folly"; do
   if [ ! -e "$required" ]; then

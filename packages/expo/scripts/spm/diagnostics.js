@@ -69,6 +69,7 @@ const USE_PRECOMPILED_MODULES_PROPERTY = 'EXPO_USE_PRECOMPILED_MODULES';
 const PRECOMPILED_MODULES_OFF = {
   'podfile-property': `${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json`,
   environment: `the ${USE_PRECOMPILED_MODULES_PROPERTY} environment variable is not "1"`,
+  'react-native-source': 'React Native is built from source',
 };
 
 /** The Podfile property that expo-build-properties writes `ios.swiftPackages` to, as a JSON string. */
@@ -436,12 +437,25 @@ function renderBuildFromSourceUnsupported({
   packageName,
   moduleRoot,
   buildFromSourceEntry,
+  buildFromSourceSetting,
   buildFromSourceAddedBecause,
   cause,
 }) {
   const blocker =
     SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
     `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`;
+  if (buildFromSourceSetting != null) {
+    return renderBlock(
+      `error: Because ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, Expo module "${packageName}" (pod ${podName}) must be too, but Swift Package Manager cannot build it from source.`,
+      [
+        blocker,
+        `Its precompiled XCFramework is no alternative: it links React.framework, which an app that builds React Native from source does not have.`,
+        `Use the prebuilt React Native with \`${spmUpdateCommand()} --core prebuilt\`, or upgrade ${packageName} to a version that ships a Package.swift.`,
+        remedy.exclude(packageName),
+      ],
+      moduleRoot
+    );
+  }
   if (buildFromSourceAddedBecause != null) {
     return renderBlock(
       `error: Expo module "${packageName}" (pod ${podName}) must be built from source because ${buildFromSourceAddedBecause}, but Swift Package Manager cannot build it from source.`,

@@ -135,11 +135,41 @@ An entry that is a
 module's pod name or npm package name, character for character, names it
 exactly; any other entry is a pattern. An exact entry for ExpoModulesCore fails
 the sync, because every module built from source compiles against the
-precompiled ExpoModulesCore. A module named exactly that has an artifact but no
+precompiled ExpoModulesCore, unless React Native is built from source (see
+below). A module named exactly that has an artifact but no
 way to be built from source is reported with the reason, and the report asks to
 remove the entry so the artifact is used. A module that only a pattern matches,
 ExpoModulesCore included, is linked precompiled in that case, and one warning
 names each such module and its entry.
+
+## React Native built from source
+
+`setup-apple-spm.js add --core source` builds React Native into the app target
+instead of linking `React.framework`, and passes the plugin `context.core` as
+`'source'`. Every precompiled Expo framework links `React.framework`, or an Expo
+framework that does, so in this mode the plugin links none of them, and
+`buildFromSource` has no effect. When `context.core` is absent or `'prebuilt'`,
+nothing in this section applies.
+
+- ExpoModulesCore and ExpoModulesWorklets are built by a package the plugin
+  generates at `<outDir>/expo-source/expo-modules-core`. As `et prebuild` does, it
+  takes the target layout from the checked-in `Package.swift` of
+  expo-modules-core, and the compiler flags and system frameworks from its
+  `spm.config.json`. The Swift macro plugin is a dependency of that package.
+- A headers product such as `ExpoModulesCoreHeaders` depends on the package that
+  builds the real product, so module manifests stay the same.
+- Mirrored and pure-Swift packages depend on ExpoModulesCore directly. They are
+  compiled with `EXPO_MODULES_CORE_FROM_SOURCE=1`, because Objective-C++ cannot
+  import `ExpoModulesCore-Swift.h` from a source target.
+- ExpoModulesJSI is still built by its app build phase, against the headers of
+  the React Native source build. ExpoModulesCore uses `@_spi` declarations of
+  ExpoModulesJSI, so the generated `ExpoModulesJSIHeaders` package holds a copy of
+  the headers in which each `*.spi.swiftinterface` replaces the public interface.
+
+The sync fails for a module that Swift Package Manager cannot build from source,
+for a debug-only module such as expo-dev-menu, which is linked only as a prebuilt
+pair, and for an app whose widget extension links expo-widgets, because React
+Native links its source build into the app target only.
 
 ## Patched third-party packages
 

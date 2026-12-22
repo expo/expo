@@ -2336,6 +2336,29 @@ describe('emitExpoModulesJSIHeadersPackage', () => {
     ).toBe('');
   });
 
+  it('swaps in the interface with the @_spi declarations, leaving the source alone', () => {
+    const headers = xcframeworkAt('npm');
+    const module = 'ios-arm64/ExpoModulesJSI.swiftmodule';
+    fs.mkdirSync(path.join(headers, module), { recursive: true });
+    const publicFile = path.join(headers, module, 'arm64-apple-ios.swiftinterface');
+    fs.writeFileSync(publicFile, 'public');
+    fs.writeFileSync(path.join(headers, module, 'arm64-apple-ios.spi.swiftinterface'), 'spi');
+
+    const pkgDir = emitExpoModulesJSIHeadersPackage(headers, outDir, { withSpi: true });
+
+    const emitted = path.join(pkgDir, 'ExpoModulesJSIHeaders.xcframework', module);
+    expect(fs.readFileSync(path.join(emitted, 'arm64-apple-ios.swiftinterface'), 'utf8')).toBe(
+      'spi'
+    );
+    expect(fs.readFileSync(publicFile, 'utf8')).toBe('public');
+  });
+
+  it('fails when the headers have no interface with the @_spi declarations', () => {
+    expect(() =>
+      emitExpoModulesJSIHeadersPackage(xcframeworkAt('npm'), outDir, { withSpi: true })
+    ).toThrow('has no *.spi.swiftinterface file');
+  });
+
   it('replaces the previous emission on a re-run, leaving no stale files', () => {
     emitExpoModulesJSIHeadersPackage(xcframeworkAt('first'), outDir);
     const pkgDir = path.join(outDir, 'ExpoModulesJSIHeaders');
