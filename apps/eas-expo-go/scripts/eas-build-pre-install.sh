@@ -23,14 +23,15 @@ elif [ "$EAS_BUILD_PLATFORM" = "ios" ]; then
   xcrun simctl shutdown all || true
   xcrun simctl delete all || true
   df -h /
-  HOMEBREW_NO_AUTO_UPDATE=1 brew install cmake
 fi
 
 if [ "$EAS_BUILD_PROFILE" = "release-client" ] || [ "$EAS_BUILD_PROFILE" = "publish-client" ]; then
   cp "$DECRYPTED_KEYS" "$ROOT_DIR/secrets/keys.json"
 fi
 
-cat << EOF > $ROOT_DIR/.gitmodules
+# Only Expo Go for Android builds from the react-native submodule.
+if [ "$EAS_BUILD_PLATFORM" = "android" ]; then
+  cat << EOF > $ROOT_DIR/.gitmodules
 [submodule "react-native-lab/react-native"]
   path = react-native-lab/react-native
   url = https://github.com/expo/react-native.git
@@ -38,15 +39,16 @@ cat << EOF > $ROOT_DIR/.gitmodules
   update = checkout
 EOF
 
-git submodule update --init
+  git submodule update --init
 
-# The react-native submodule uses yarn internally.
-yarn --cwd $ROOT_DIR/react-native-lab/react-native install --frozen-lockfile
+  # The react-native submodule uses yarn internally.
+  yarn --cwd $ROOT_DIR/react-native-lab/react-native install --frozen-lockfile
 
-# Build the codegen CLI. Its output is no longer committed to the submodule, and yarn does not run
-# the package's own prepare script for a workspace package, so nothing else creates it. Every
-# module's generateCodegenSchemaFromJavaScript task reads react-native-codegen/lib directly.
-yarn --cwd $ROOT_DIR/react-native-lab/react-native/packages/react-native-codegen build
+  # Build the codegen CLI. Its output is no longer committed to the submodule, and yarn does not run
+  # the package's own prepare script for a workspace package, so nothing else creates it. Every
+  # module's generateCodegenSchemaFromJavaScript task reads react-native-codegen/lib directly.
+  yarn --cwd $ROOT_DIR/react-native-lab/react-native/packages/react-native-codegen build
+fi
 
 if [ -n "${EAS_BUILD_NPM_CACHE_URL-}" ]; then
   sed -i -e "s#https://registry.yarnpkg.com#$EAS_BUILD_NPM_CACHE_URL#g" $ROOT_DIR/yarn.lock || true
