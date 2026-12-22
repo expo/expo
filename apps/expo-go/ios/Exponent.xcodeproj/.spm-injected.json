@@ -83,6 +83,15 @@
   ],
   "cxxApiDefines": [],
   "core": "source",
+  "coreDefines": [
+    "RCT_DEV=1",
+    "RCT_ENABLE_INSPECTOR=0",
+    "RCT_REMOTE_PROFILE=0",
+    "RCT_DEV_SETTINGS_ENABLE_PACKAGER_CONNECTION=0",
+    "HERMES_ENABLE_DEBUGGER=1",
+    "REACT_NATIVE_DEBUGGER_ENABLED=1"
+  ],
+  "hermesFlavor": "debug",
   "scheme": {
     "file": "Expo Go.xcscheme",
     "created": false
