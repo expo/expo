@@ -1,7 +1,7 @@
-import { useState, type ComponentProps } from 'react';
+import { StrictMode, Suspense, use, useState, type ComponentProps } from 'react';
 import { Button, Pressable, Text, View } from 'react-native';
 
-import { Link, Stack, router, useLocalSearchParams, useRouter } from '../../../index';
+import { Link, Stack, router, useLocalSearchParams, usePathname, useRouter } from '../../../index';
 import Tabs from '../../../layouts/Tabs';
 import { NativeTabs } from '../../../native-tabs';
 import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../../../navigationParams';
@@ -880,6 +880,9 @@ it('pairs a modal opened from a preview with its zoom source', async () => {
   expect(screen.getByText('Open detail')).toBeVisible();
 });
 
+const crossTabZoomWarning =
+  'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.';
+
 it('does not warn when a zoom link navigates within the focused native tab', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
@@ -899,6 +902,16 @@ it('does not warn when a zoom link navigates within the focused native tab', asy
               <Text>Open notes</Text>
             </Link.AppleZoom>
           </Link>
+          <Link href="/?panel=replace" replace asChild>
+            <Link.AppleZoom>
+              <Text>Replace notes</Text>
+            </Link.AppleZoom>
+          </Link>
+          <Link href="/?panel=dismiss" dismissTo asChild>
+            <Link.AppleZoom>
+              <Text>Dismiss to notes</Text>
+            </Link.AppleZoom>
+          </Link>
         </>
       );
     },
@@ -908,9 +921,11 @@ it('does not warn when a zoom link navigates within the focused native tab', asy
   await fireEvent.press(screen.getByText('Open notes'));
 
   expect(screen.getByText('notes')).toBeVisible();
-  expect(warn).not.toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-  );
+  await fireEvent.press(screen.getByText('Replace notes'));
+  expect(screen.getByText('replace')).toBeVisible();
+  await fireEvent.press(screen.getByText('Dismiss to notes'));
+  expect(screen.getByText('dismiss')).toBeVisible();
+  expect(warn).not.toHaveBeenCalledWith(crossTabZoomWarning);
 });
 
 it('warns and drops zoom parameters when a zoom link selects a native tab', async () => {
@@ -956,9 +971,7 @@ it('warns and drops zoom parameters when a zoom link selects a native tab', asyn
   expect(screen.queryByText('Open with zoom')).toBeNull();
   expect(screen.queryByTestId('zoom-target')).toBeNull();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
-  expect(warn).toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-  );
+  expect(warn).toHaveBeenCalledWith(crossTabZoomWarning);
 
   await fireEvent(screen.getByTestId('native-tabs'), 'tabSelected', {
     nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
@@ -968,6 +981,38 @@ it('warns and drops zoom parameters when a zoom link selects a native tab', asyn
 
 it('warns once when a zoom link switches to a nested native tab', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="other" />
+        </NativeTabs>
+      ),
+      index: () => (
+        <Link href="/other/detail" asChild>
+          <Link.AppleZoom>
+            <Text>Open detail</Text>
+          </Link.AppleZoom>
+        </Link>
+      ),
+      'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      'other/detail': () => <Text>Nested detail</Text>,
+    },
+    { wrapper: StrictMode }
+  );
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns once when a zoom link switches native tabs with replace', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
     _layout: () => (
       <NativeTabs>
@@ -976,7 +1021,7 @@ it('warns once when a zoom link switches to a nested native tab', async () => {
       </NativeTabs>
     ),
     index: () => (
-      <Link href="/other/detail" asChild>
+      <Link href="/other/detail" replace asChild>
         <Link.AppleZoom>
           <Text>Open detail</Text>
         </Link.AppleZoom>
@@ -986,11 +1031,105 @@ it('warns once when a zoom link switches to a nested native tab', async () => {
     'other/detail': () => <Text>Nested detail</Text>,
   });
 
-  const message =
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.';
   await fireEvent.press(screen.getByText('Open detail'));
 
   expect(screen.getByText('Nested detail')).toBeVisible();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
-  expect(warn.mock.calls.filter(([value]) => value === message)).toEqual([[message]]);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns once when a zoom link switches native tabs with dismissTo', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="other" />
+      </NativeTabs>
+    ),
+    index: () => (
+      <Link href="/other/detail" dismissTo asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+    'other/detail': () => <Text>Nested detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns once per zoom link press when React replays navigation after a suspended transition', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  let resolveSlow!: (value: string) => void;
+  const slow = new Promise<string>((resolve) => {
+    resolveSlow = resolve;
+  });
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    return usePathname() === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+          <NativeTabs.Trigger name="other" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/other" asChild>
+        <Link.AppleZoom>
+          <Text>Open other</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+    other: () => (
+      <Link.AppleZoomTarget>
+        <Text>Other screen</Text>
+      </Link.AppleZoomTarget>
+    ),
+  });
+
+  await act(() => router.push('/slow', { inTransition: true }));
+  expect(screen).toHavePathname('/');
+  await fireEvent.press(screen.getByText('Open other'));
+  expect(screen).toHavePathname('/other');
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
+  await act(async () => resolveSlow('Slow content'));
+  expect(screen).toHavePathname('/other');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
+  await fireEvent(screen.getByTestId('native-tabs'), 'tabSelected', {
+    nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
+  });
+  await fireEvent.press(screen.getByText('Open other'));
+  expect(screen).toHavePathname('/other');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+    [crossTabZoomWarning],
+  ]);
 });

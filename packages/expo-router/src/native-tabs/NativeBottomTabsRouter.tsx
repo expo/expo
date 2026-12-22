@@ -84,6 +84,8 @@ export const NativeBottomTabsRouter = extendRouterActions(
   (state, action, { baseRouter }) => {
     switch (action.type) {
       case 'PUSH':
+      case 'REPLACE':
+      case 'POP_TO':
       case 'NAVIGATE': {
         const actionResult = baseRouter.getStateForAction(state, action);
         if (!isActionHandled(actionResult)) {
@@ -92,6 +94,18 @@ export const NativeBottomTabsRouter = extendRouterActions(
         const newStateFromNavigation = actionResult.state;
         const focusedRoute = state.routes[state.index];
         const nextFocusedRoute = newStateFromNavigation.routes[newStateFromNavigation.index];
+        const warning =
+          process.env.NODE_ENV !== 'production' &&
+          focusedRoute &&
+          nextFocusedRoute &&
+          focusedRoute.name !== nextFocusedRoute.name &&
+          getZoomTransitionSourceId(action)
+            ? 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+            : undefined;
+        if (action.type === 'REPLACE' || action.type === 'POP_TO') {
+          return warning ? { ...actionResult, warning } : actionResult;
+        }
+
         const focusedRouteKey = focusedRoute?.key;
         const nextFocusedRouteKey = nextFocusedRoute?.key;
         const didTabChange =
@@ -138,14 +152,6 @@ export const NativeBottomTabsRouter = extendRouterActions(
             };
           }),
         };
-        const warning =
-          process.env.NODE_ENV !== 'production' &&
-          focusedRoute &&
-          nextFocusedRoute &&
-          focusedRoute.name !== nextFocusedRoute.name &&
-          getZoomTransitionSourceId(action)
-            ? 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-            : undefined;
         return { ...actionResult, state: newState, ...(warning && { warning }) };
       }
     }

@@ -68,6 +68,11 @@ type QueuedOperation = (
   deferrable?: { inTransition: boolean };
 };
 
+type ActionOperation = Extract<QueuedOperation, { type: 'ACTION' }> & {
+  // Resolving an href or computed action creates a new action each time React replays it.
+  identity?: object;
+};
+
 type TreeOperation =
   | QueuedOperation
   // `failed` layouts could not load, so the replay skips their anchors.
@@ -120,7 +125,7 @@ type NavigationTreeReportEventData =
       action: NavigationAction;
       state: NavigationState;
       actionId: number;
-      warning?: string;
+      warning?: { message: string; identity: object };
     }
   | {
       type: 'route-preloaded';
@@ -318,7 +323,9 @@ function reduceOperation(
 // helper with a generated navigation intent. Excluding them prevents a recursive restore.
 function reduceTree(
   result: NavigationTreeResult,
-  operation: Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' | 'RESUME' }>,
+  operation:
+    | Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' | 'RESUME' | 'ACTION' }>
+    | ActionOperation,
   config: ReducerConfig,
   fromBrowserHistory = false
 ): NavigationTreeResult {
@@ -387,6 +394,7 @@ function reduceTree(
           type: 'ACTION',
           payload: { action: resolution.action },
           actionId: operation.actionId,
+          identity: operation,
         },
         config
       );
@@ -413,6 +421,7 @@ function reduceTree(
           type: 'ACTION',
           payload: { action, originKey: operation.payload.originKey },
           actionId: operation.actionId,
+          identity: operation,
         },
         config
       );
@@ -487,7 +496,12 @@ function reduceTree(
                 action: operation.payload.action,
                 state: committedState,
                 actionId: operation.actionId,
-                ...(reduction.warning && { warning: reduction.warning }),
+                ...(reduction.warning && {
+                  warning: {
+                    message: reduction.warning,
+                    identity: operation.identity ?? operation,
+                  },
+                }),
               },
             ];
       return appendReportEvents(
