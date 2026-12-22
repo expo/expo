@@ -222,6 +222,7 @@ exceptions:
   - '.*Sentry.*'
   - '.*Server-side.*'
   - '.*Sierra.*'
+  - '.*Siri.*'
   - '.*SLAs.*'
   - '.*Smart Banner.*'
   - '.*Smart App Banners.*'

@@ -1,6 +1,6 @@
 ---
 name: expo-app-intents
-description: Add or maintain Apple App Intents in existing Expo apps using expo-app-intents. Use for Siri and Shortcuts actions, Swift intent declarations, JavaScript invocation handling, dynamic entity catalogs, intent donations, Spotlight indexing, and on-screen entity associations.
+description: Add or maintain Apple App Intents in existing Expo apps using expo-app-intents. Use for Siri and Shortcuts actions, Siri AI tools and skills (iOS 27.3), Swift intent declarations, JavaScript invocation handling, dynamic entity catalogs, intent donations, Spotlight indexing, and on-screen entity associations.
 license: MIT
 ---
 
@@ -19,6 +19,7 @@ Choose the smallest native surface needed:
 - A plain `AppIntent` for an action; add an `AppShortcutsProvider` when launch phrases are wanted.
 - An `AppEntity` plus query for parameters selected from existing app records. Read [entities.md](references/entities.md) when implementing record-valued parameters or catalog synchronization.
 - A schema intent when the feature matches a schema listed in Apple's [App schema domains](https://developer.apple.com/documentation/appintents/app-schema-domains). Consult the domain's action and entity pages for supported names, required properties, and availability before writing declarations. Follow [advanced-features.md](references/advanced-features.md) to integrate that contract with the app; do not infer schema names or rely on a fixed domain list in this skill.
+- A `ToolIntent` when Siri should choose the action, fill in its parameters, and use its result (iOS 27.3+). Read [siri-tools.md](references/siri-tools.md) before writing tools, generable entities, or Siri skills.
 - Donations, Spotlight, and on-screen associations only when requested or needed for the feature. Read the relevant sections of [advanced-features.md](references/advanced-features.md) for these features or schema intents.
 
 ## Understand the native/JavaScript boundary
@@ -198,6 +199,8 @@ Common diagnoses:
 | Parameter cannot be found | Published catalog, matching kind/ID, all query methods, refresh wiring. Old pre-filled Shortcuts tiles may need recreation after metadata changes. |
 | Action waits until the app is opened | One-way dispatch, `openAppWhenRun`, mounted and ready consumer. |
 | Background task times out or reports "not defined" | `expo-task-manager` installed, `TaskManager.defineTask` at module scope in a module imported at startup, matching task name, project opened once in the development build. |
+| Siri does not call a tool | Request names the app or the app is on screen, app opened once after install, clear titles and descriptions (`npx expo-app-intents analyze`), entity indexed and published. |
+| Siri skill missing or build error | Skill in `<directory>-skills/<name>/SKILL.md`, `name` equal to the folder name, prebuild run after the change, Xcode 27.3+. |
 | Action repeats | Dequeue failures, multiple consumers, missing durable idempotency. |
 
 On unsupported platforms, `isAvailable()` is false; the hook calls once with `[]` and `null`, queue/catalog reads return `[]`, and their writes are no-ops. `refreshShortcutsAsync()` rejects, donations return `null`, and donation deletion returns `[]`. Guard feature-specific UI appropriately; JavaScript import success does not prove the native integration is installed.

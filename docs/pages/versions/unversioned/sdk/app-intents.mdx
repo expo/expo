@@ -24,6 +24,8 @@ You cannot create App Intent types dynamically from JavaScript at runtime. Decla
 
 With `expo-app-intents`, you can implement Apple Intelligence features, including [on-screen intelligence](https://developer.apple.com/documentation/appintents/providing-contextual-cues-to-apple-intelligence-and-siri). On iOS 18.4 and later, you can mark the entity represented by a view so Siri can act on the visible content. Apply the [`appEntityIdentifier()`](#appintentsappentityidentifierentity-id) modifier to [`@expo/ui`](/versions/latest/sdk/ui/) views, or wrap React Native views in [`AppEntityView`](#appentityview). Both require the project to be compiled with Xcode 27 or later. In a project built with an earlier Xcode, the views still render normally, but the system cannot associate them with the entity.
 
+On iOS 27.3 and later, Siri can also call your intents as tools and follow skills that you ship with the app. See [Siri tools and skills](#siri-tools-and-skills).
+
 ## Installation
 
 <APIInstallSection />
@@ -200,6 +202,8 @@ struct LogWaterIntent: AppIntent {
 
 `runBackgroundTask(name:)` throws when `expo-task-manager` is not installed, or when the task throws or is not defined. It also throws when the name belongs to another kind of task, or when the task does not finish within the timeout. The default timeout is 30 seconds. Pass `timeout:` to change it. A task that times out in Swift can still finish in JavaScript.
 
+Except for cancellation, each of these errors is an `AppIntentTaskError`. When `perform()` rethrows it, Siri and Shortcuts show the message that the JavaScript task threw, so write that message for the person using the app. For the other failures, they show the error description. Read `underlyingError` to get the original error.
+
 `runBackgroundTask(name:)` does not add the invocation to the pending queue, because the task is its handler. Every call creates an invocation with a new `id` and delivers it at most once. When a retried intent must not apply its action twice, pass an idempotency key of your own in `params`.
 
 The first run registers the task with the task type `onDemandTask`, so [`TaskManager.getRegisteredTasksAsync()`](./task-manager.mdx#taskmanagergetregisteredtasksasync) lists it. The system never runs it on a schedule. Use a name that no other task uses, because a task registered for another purpose, such as with `BackgroundTask.registerTaskAsync()`, cannot also run on demand.
@@ -279,7 +283,7 @@ The command also asks which examples to include and preselects only `minimal`. T
 
 <Terminal cmd={['$ npx expo-app-intents init --examples counter restaurant mail']} />
 
-`--examples` accepts `minimal`, `counter`, `restaurant`, `mail`, `memories`, or `all`. The `all` option selects every example except `minimal`. The `memories` example adds tools that Siri can call. Its Swift files compile only with the iOS 27.3 SDK, and its JavaScript tasks need `expo-task-manager`. The command runs non-interactively when `CI` is set to `1` or `true`, `EXPO_NONINTERACTIVE` has a value, or standard input is not attached to an interactive terminal. In these cases, the command scaffolds `minimal` without prompting.
+`--examples` accepts `minimal`, `counter`, `restaurant`, `mail`, `memories`, or `all`. The `all` option selects every example except `minimal`. The `memories` example adds [tools that Siri can call](#siri-tools-and-skills). Its Swift files compile only with the iOS 27.3 SDK, and its JavaScript tasks need `expo-task-manager`. The command runs non-interactively when `CI` is set to `1` or `true`, `EXPO_NONINTERACTIVE` has a value, or standard input is not attached to an interactive terminal. In these cases, the command scaffolds `minimal` without prompting.
 
 `init` keeps any Swift files that are already in the selected directory. If you run it again to add another example, review the command's warnings before rebuilding. Some existing files may need a small manual update.
 
@@ -599,6 +603,124 @@ Classic App Shortcut phrases can interpolate at most one non-array parameter. Th
 
 The first two phrases do not interpolate a parameter, so Siri asks which dish you want. The last two interpolate the `dish` parameter. This parameter lets Siri run a one-shot command such as "Order Tiramisu in MyApp". Parameterized phrases can create pre-filled tiles in Shortcuts. If an older build created a tile that uses stale parameter values, delete it so iOS can recreate it from the current app metadata.
 
+## Siri tools and skills
+
+On iOS 27.3 and later, Siri can choose an intent, fill in its parameters from what the person says, and use the result in its answer. An intent that Siri can call this way is a _tool_. A _skill_ is a **SKILL.md** file that tells Siri how to use your tools together for a kind of task.
+
+To build tools and skills, you need Xcode 27.3 or later. Tools do not need an entitlement or a Siri usage description in **Info.plist**. They are not available on tvOS.
+
+### Generate the memories example
+
+The `memories` example contains two tools, an entity that Siri can find, and a skill:
+
+<Terminal
+  cmd={['$ npx expo install expo-task-manager', '$ npx expo-app-intents init --examples memories']}
+/>
+
+The tools run JavaScript [background tasks](#run-a-background-task-and-wait-for-its-result). The initializer prints the task definitions. Add them to a module that your app imports at startup, and connect them to your app's storage.
+
+### Declare a tool
+
+Conform an intent to [`ToolIntent`](https://developer.apple.com/documentation/appintents/toolintent). To make an existing intent a tool, add the conformance in an extension. The intent then still works in Shortcuts on earlier iOS versions:
+
+```swift
+#if canImport(AppIntents, _version: 301.2) && !os(tvOS) // iOS 27.3 SDK
+@available(iOS 27.3, macOS 27.3, *)
+extension LogWaterIntent: ToolIntent {}
+#endif
+```
+
+The `#if` check leaves the code out when you build with an SDK older than iOS 27.3, or for tvOS. The `@available` attribute lets your app keep a lower deployment target.
+
+Siri reads what a tool returns and what it throws:
+
+- **Return a value.** Siri can use it in the answer or pass it to another tool. When the task returns the `id` of a catalog entity, `AppIntentEntityStore.shared.entity(ofKind:from:)` gives you its record. Publish the catalog before the task returns.
+- **Return a dialog only when it is the full answer.** Siri can speak the dialog in place of its own answer.
+- **Throw a message that says what went wrong and how to fix it.** Siri can read the message that your JavaScript task throws.
+
+### Write metadata for Siri
+
+Siri decides which tool to call, and how to fill it in, from the titles and descriptions of your intents, parameters, and entity properties. Say what the tool does and changes, what each value means, and how similar tools differ. Shortcuts shows the same text to people.
+
+### Choose which intents become tools
+
+Choose actions that a person would ask Siri to do. Siri can call a tool in any app state, so a tool cannot depend on an open screen. For an action that deletes data or costs money, ask for confirmation in `perform()`.
+
+An app can have at most 40 tools. With more, the build fails. Combine closely related actions, or leave out the ones that people are least likely to ask for.
+
+An intent that uses a schema from a [primary domain](https://developer.apple.com/documentation/appintents/app-schema-domains), such as `mail` or `notes`, cannot be a tool. Siri already handles these schemas, and the build fails if you add `ToolIntent`. An intent that uses a schema from a Shortcuts-specific domain, such as `journal`, can be a tool.
+
+### Give Siri entities
+
+A tool can take two kinds of entity:
+
+- **An entity that your app stores.** Siri has to find it. Conform the entity to `IndexedEntity`, register it with [`registerIndexed()`](#usage), and publish the catalog with `setEntityCatalogAsync()`. Siri then finds entities in Spotlight, so you do not need a search tool.
+- **A value that Siri writes.** Conform the type to [`GenerableEntity`](https://developer.apple.com/documentation/appintents/generableentity). Siri fills in its properties from what the person says, and no query runs. `NewMemory` in the `memories` example is this kind of entity. Validate the value before you save it.
+
+### Add a skill
+
+Every tool must make sense without a skill. Add a skill when a task needs several tools in a certain order, or when Siri should ask the person instead of guessing.
+
+Put each skill in its own folder in **app-intents-skills**, next to the **app-intents** directory. If you set the `directory` option of the config plugin, the skills folder has the same name with `-skills` at the end. For example, the skills for **siri** are in **siri-skills**.
+
+```md app-intents-skills/memories/SKILL.md
+---
+name: memories
+description: Look up and save facts about the person's own life. Use it before you answer a personal question, and when the person says "remember ...".
+---
+
+# Memories
+
+When the person corrects a fact, find the memory first. Then use the Update Memory tool with the complete new text. Keep every detail of the old text that is still true.
+```
+
+- `name` must match the folder name. Use 1-64 lowercase letters, digits, and single hyphens.
+- `description` is what Siri reads to decide if the skill applies to a request. Use the words that a person would say. Put the text in quotes if it contains a colon followed by a space.
+- In the body, refer to a tool by its title, such as "the Update Memory tool", and not by its Swift type name.
+- Put everything in **SKILL.md**. Xcode ignores other files in the folder.
+
+Run `npx expo prebuild -p ios` and rebuild the app after you add or change a skill. If a skill is not valid, the Xcode build stops with an error. The error shows the path of the copy in the **ios** directory, but fix the file in **app-intents-skills**.
+
+> **warning** The config plugin owns **ios/&lt;App&gt;/Skills.skillsbundle** and replaces it each time you run prebuild. Edit the skills in **app-intents-skills**, not in the **ios** directory.
+
+[Fingerprint](/versions/latest/sdk/fingerprint/) does not detect changes in the **app-intents** and **app-intents-skills** directories. If you use it to reuse builds, add both directories to **fingerprint.config.js**. Otherwise, you can get an old build that does not contain your changes.
+
+```js fingerprint.config.js
+/** @type {import('expo/fingerprint').Config} */
+const config = {
+  extraSources: [
+    { type: 'dir', filePath: 'app-intents', reasons: ['App Intents'] },
+    { type: 'dir', filePath: 'app-intents-skills', reasons: ['Siri skills'] },
+  ],
+};
+module.exports = config;
+```
+
+### Keep private data out of Siri
+
+Siri can use the entities that you publish in its answers. Before you publish a catalog, decide what Siri can read:
+
+- Leave out records that Siri must not use. [`hideInSpotlight`](#usage) removes a record from Spotlight, but Siri can still resolve it.
+- Do not set an `indexingKey` on a property that holds private text. The `memories` example indexes the full text of each memory.
+- Set `visibility: .internal` on a property that your Swift code needs but Siri must not read. Do not combine it with an `indexingKey`.
+- Do not assume that Siri asks the person to unlock the device before it uses the data. Test this on a locked device.
+
+### Check the metadata
+
+After you build the app with Xcode 27.3 or later, run Apple's Siri metadata analyzer on it. It reports problems such as missing descriptions and tools that are hard to tell apart:
+
+<Terminal cmd={['$ npx expo-app-intents analyze']} />
+
+The command analyzes the newest iOS build that it finds in **ios/build** or in Xcode's DerivedData folder. Use `--app <path>` to analyze another build, `--language <code>` to analyze one language, and `--format json` to get output for a script. The command exits with code 0 when the analysis completes, even with findings.
+
+### Test with Siri
+
+Test on a device with iOS 27.3 or later. Open the app once after you install it, so that the system can register the tools and index the entities.
+
+> **important** Tell people to name your app in the request, for example "Remember in MyApp that I parked on level 3". When your app is not on screen and the request does not name it, Siri can save the information in another app and not call your tool.
+
+Siri does not call a tool for every request, even when the request names the app. Try several ways to ask for the same thing. To automate these tests, use Apple's [SiriEvaluations](https://developer.apple.com/documentation/sirievaluations) framework in a UI test target on a device. Use a device that has no personal data, because test transcripts can contain it.
+
 ## Platform constraints
 
 - The native runtime supports iOS 16.4 and later, tvOS 16.4 and later, and macOS 13.4 and later. `expo-app-intents` is not available in Expo Go.
@@ -608,6 +730,7 @@ The first two phrases do not interpolate a parameter, so Siri asks which dish yo
 - A single App Shortcut phrase can interpolate at most one non-array parameter.
 - Apps can define at most 10 App Shortcuts.
 - Schema examples require iOS 18 or later and must match one of Apple's [supported App Intent domains](https://developer.apple.com/documentation/appintents/app-schema-domains). Only primary domains are discoverable by Apple Intelligence and Siri.
+- Siri tools and skills require iOS 27.3 or later and a build with Xcode 27.3 or later. An app can have at most 40 tools.
 - Some schemas require a newer iOS version than their domain. For example, `.mail.openDraft` and `.system.open` require iOS 27 or later.
 
 ## Additional resources
