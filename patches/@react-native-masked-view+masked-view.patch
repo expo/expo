@@ -1,0 +1,64 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..6589dd0
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,36 @@
++// swift-tools-version: 6.0
++
++import PackageDescription
++
++// React Native's autolinker evaluates this package through its libs/RNCMaskedView
++// symlink; these dependencies are relative to that generated location.
++let package = Package(
++    name: "RNCMaskedView",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "RNCMaskedView", targets: ["RNCMaskedViewObjC"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++    ],
++    targets: [
++        // A target named after ios/RNCMaskedView.h makes SwiftPM treat that header as
++        // the umbrella header, but it does not include RNCMaskedViewManager.h.
++        .target(
++            name: "RNCMaskedViewObjC",
++            dependencies: [
++                .product(name: "ReactHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeHeaders", package: "ReactNative"),
++                .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++                .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++            ],
++            path: "ios",
++            publicHeadersPath: ".",
++            cSettings: [
++                .define("RCT_NEW_ARCH_ENABLED", to: "1"),
++            ]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/package.json b/package.json
+index 3695fa6..9293358 100644
+--- a/package.json
++++ b/package.json
+@@ -25,6 +25,7 @@
+     "react-native": ">=0.57"
+   },
+   "files": [
++    "Package.swift",
+     "index.js",
+     "android",
+     "ios",
+@@ -53,5 +54,8 @@
+   "publishConfig": {
+     "access": "public"
+   },
+-  "packageManager": "yarn@1.22.22+sha256.c17d3797fb9a9115bf375e31bfd30058cac6bc9c3b8807a3d8cb2094794b51ca"
++  "packageManager": "yarn@1.22.22+sha256.c17d3797fb9a9115bf375e31bfd30058cac6bc9c3b8807a3d8cb2094794b51ca",
++  "swiftpmConfig": {
++    "name": "RNCMaskedView"
++  }
+ }
