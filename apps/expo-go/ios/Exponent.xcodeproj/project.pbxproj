@@ -8,16 +8,25 @@
 
 /* Begin PBXBuildFile section */
 		0349B76C6320565D0B2E851A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 41AAB6FC8982ACA48EAD8CCE /* PrivacyInfo.xcprivacy */; };
-		0F3CF9A591E0184910FCE8D4 /* Pods_Tests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3D2D5D3327280CD37C512F1B /* Pods_Tests.framework */; };
 		4A62800A2E69DBF000D916B0 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4A6280092E69DBF000D916B0 /* AppIcon.icon */; };
-		8174B03ABC2E74B05ADE1A05 /* Pods_Expo_Go.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D22E43F3695EFC54CA028A67 /* Pods_Expo_Go.framework */; };
-		ABE005EBFA92123617D22216 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70D1A518C4DFB7D94147AC4B /* ExpoModulesProvider.swift */; };
 		B287BB2427DD909C008DA282 /* expo-root.pem in Resources */ = {isa = PBXBuildFile; fileRef = B287BB2327DD909B008DA282 /* expo-root.pem */; };
 		F12A1AB922ABD4BA008542C6 /* generate-dynamic-macros.sh in Resources */ = {isa = PBXBuildFile; fileRef = F12A1AB822ABD4BA008542C6 /* generate-dynamic-macros.sh */; };
 		F77DDB931E04AC1100624CA2 /* SafariServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F77DDB921E04AC1100624CA2 /* SafariServices.framework */; };
 		FCF6D37025B34BC200808BF5 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCF6D36F25B34BC200808BF5 /* NotificationService.swift */; };
 		FCF6D37425B34BC200808BF5 /* ExpoNotificationServiceExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = FCF6D36D25B34BC200808BF5 /* ExpoNotificationServiceExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		FF1B221110BC9E2991CC0B68 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8DD2335BDCB5E9B350E14D3 /* ExpoModulesProvider.swift */; };
+		2775F3DF125C82F7F3FC632A /* ReactHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = 859E92FADAA4E9E7BD69B255 /* ReactHeaders */;};
+		434D1CF3256774A22ECF80EB /* ReactNativeHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = 7458C7E090568B5CCAB357E8 /* ReactNativeHeaders */;};
+		5BBE0AAF9DF692ACC5DCAC9B /* ReactNativeDependenciesHeaders in Frameworks */ = {isa = PBXBuildFile; productRef = B9D10C3775E20C68E012433A /* ReactNativeDependenciesHeaders */;};
+		76A4B6054976909EE3998E11 /* Autolinked in Frameworks */ = {isa = PBXBuildFile; productRef = 46053EBD66735B2B86EF7B3C /* Autolinked */;};
+		B48AE4BEF5B3E2CB1AAFD157 /* ReactCodegen in Frameworks */ = {isa = PBXBuildFile; productRef = 1FF03F4376D3C525E9F80A01 /* ReactCodegen */;};
+		7602CD639309844967F40D4D /* ReactAppDependencyProvider in Frameworks */ = {isa = PBXBuildFile; productRef = 8F87DCA6139D3CFCDCA6E2F3 /* ReactAppDependencyProvider */;};
+		4CDCED29E1322015427A0BDA /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 532202D6F33DB1D2426E49ED /* ExpoModulesProvider.swift */;};
+		E97B30C59086E693AE91F9E5 /* CocoaLumberjack in Frameworks */ = {isa = PBXBuildFile; productRef = E65453EC360CE2FE762BE31D /* CocoaLumberjack */; };
+		B1D970BD8BEA8B53E995F380 /* MBProgressHUD in Frameworks */ = {isa = PBXBuildFile; productRef = 9C10B7C882347CBDB33FA310 /* MBProgressHUD */; };
+		906477A141C1A6CD14081F52 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 393B804FCFC0EF7C4737A8C1 /* FirebaseAnalytics */; };
+		415B811C5B2D9E7137D5470F /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 288B1CBE5E003A088F407BB4 /* FirebaseCore */; };
+		97C14F9A70E083F7B513818B /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 60F3A00BA6ED773855FA994C /* FirebaseCrashlytics */; };
+		5A72DB44929A30B7ABCC98BF /* ReactNativeSource in Frameworks */ = {isa = PBXBuildFile; productRef = 173D9C9A7E8245DDCA59A448 /* ReactNativeSource */;};
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,35 +61,33 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		1A7952F30F72271C821848D7 /* Pods-ExponentIntegrationTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExponentIntegrationTests.debug.xcconfig"; path = "Target Support Files/Pods-ExponentIntegrationTests/Pods-ExponentIntegrationTests.debug.xcconfig"; sourceTree = "<group>"; };
-		265F3243A214713066396657 /* Pods-Expo Go (main)-Tests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go (main)-Tests.release.xcconfig"; path = "Target Support Files/Pods-Expo Go (main)-Tests/Pods-Expo Go (main)-Tests.release.xcconfig"; sourceTree = "<group>"; };
 		3451876A2368FE9E008C4171 /* cp-bundle-resources-conditionally.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "cp-bundle-resources-conditionally.sh"; sourceTree = "<group>"; };
-		39E8C61B17879D7B4A44D983 /* Pods-ExponentIntegrationTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExponentIntegrationTests.release.xcconfig"; path = "Target Support Files/Pods-ExponentIntegrationTests/Pods-ExponentIntegrationTests.release.xcconfig"; sourceTree = "<group>"; };
-		3D2D5D3327280CD37C512F1B /* Pods_Tests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Tests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		41AAB6FC8982ACA48EAD8CCE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		45675DFC5DFCA8A77C135D1D /* Pods-Expo Go (main)-Expo Go.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go (main)-Expo Go.release.xcconfig"; path = "Target Support Files/Pods-Expo Go (main)-Expo Go/Pods-Expo Go (main)-Expo Go.release.xcconfig"; sourceTree = "<group>"; };
 		4A6280092E69DBF000D916B0 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
-		70D1A518C4DFB7D94147AC4B /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Expo Go/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		71773906C5EB4CA89B3A271F /* Pods-Expo Go (main)-Tests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go (main)-Tests.debug.xcconfig"; path = "Target Support Files/Pods-Expo Go (main)-Tests/Pods-Expo Go (main)-Tests.debug.xcconfig"; sourceTree = "<group>"; };
 		78CEE2C01ACD07D70095B124 /* Expo Go.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Expo Go.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		83BF8C0E87795C6808128A31 /* Pods-Expo Go.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go.release.xcconfig"; path = "Target Support Files/Pods-Expo Go/Pods-Expo Go.release.xcconfig"; sourceTree = "<group>"; };
-		8864891EAF91AC3206574B6F /* Pods-Tests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Tests.release.xcconfig"; path = "Target Support Files/Pods-Tests/Pods-Tests.release.xcconfig"; sourceTree = "<group>"; };
-		88A25B1DAF71DFE5C4134A46 /* libPods-Expo Go-Expo Go (versioned).a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-Expo Go-Expo Go (versioned).a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		B287BB2327DD909B008DA282 /* expo-root.pem */ = {isa = PBXFileReference; lastKnownFileType = text; name = "expo-root.pem"; path = "Exponent/Supporting/expo-root.pem"; sourceTree = "<group>"; };
 		B505BA0E20CAF77A0046ACFB /* Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		C279B31A23EF096F3969DAD5 /* Pods-Expo Go.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go.debug.xcconfig"; path = "Target Support Files/Pods-Expo Go/Pods-Expo Go.debug.xcconfig"; sourceTree = "<group>"; };
-		C8DD2335BDCB5E9B350E14D3 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-Tests/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		D22E43F3695EFC54CA028A67 /* Pods_Expo_Go.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Expo_Go.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		D607CBE135ED3708B0B19DD3 /* libPods-ExponentIntegrationTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ExponentIntegrationTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F12A1AB822ABD4BA008542C6 /* generate-dynamic-macros.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "generate-dynamic-macros.sh"; sourceTree = "<group>"; };
 		F1F7433C24ABECD400EA5023 /* Exponent-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Exponent-Bridging-Header.h"; sourceTree = "<group>"; };
 		F77DDB921E04AC1100624CA2 /* SafariServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SafariServices.framework; path = System/Library/Frameworks/SafariServices.framework; sourceTree = SDKROOT; };
-		FACEDA38C6E33F74459F0298 /* Pods-Expo Go (main)-Expo Go.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Expo Go (main)-Expo Go.debug.xcconfig"; path = "Target Support Files/Pods-Expo Go (main)-Expo Go/Pods-Expo Go (main)-Expo Go.debug.xcconfig"; sourceTree = "<group>"; };
 		FCB407C525C61D4700326AC8 /* ExpoNotificationServiceExtension-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "ExpoNotificationServiceExtension-Bridging-Header.h"; sourceTree = "<group>"; };
 		FCF6D36D25B34BC200808BF5 /* ExpoNotificationServiceExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ExpoNotificationServiceExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		FCF6D36F25B34BC200808BF5 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		FCF6D37125B34BC200808BF5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		FE93D49ACCBE04E6FB996B9E /* Pods-Tests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Tests.debug.xcconfig"; path = "Target Support Files/Pods-Tests/Pods-Tests.debug.xcconfig"; sourceTree = "<group>"; };
+		DB4C2D34949E7517ABDCDD06 /* ReactNativeSPM.xcconfig */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = text.xcconfig;
+			name = ReactNativeSPM.xcconfig;
+			path = ReactNativeSPM/ReactNativeSPM.xcconfig;
+			sourceTree = SOURCE_ROOT;
+		};
+		532202D6F33DB1D2426E49ED /* ExpoModulesProvider.swift */ = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			name = ExpoModulesProvider.swift;
+			path = build/generated/autolinking/expo/ExpoModulesProvider.swift;
+			sourceTree = SOURCE_ROOT;
+		};
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -132,7 +139,18 @@
 			buildActionMask = 2147483647;
 			files = (
 				F77DDB931E04AC1100624CA2 /* SafariServices.framework in Frameworks */,
-				8174B03ABC2E74B05ADE1A05 /* Pods_Expo_Go.framework in Frameworks */,
+				E97B30C59086E693AE91F9E5 /* CocoaLumberjack in Frameworks */,
+				B1D970BD8BEA8B53E995F380 /* MBProgressHUD in Frameworks */,
+				906477A141C1A6CD14081F52 /* FirebaseAnalytics in Frameworks */,
+				415B811C5B2D9E7137D5470F /* FirebaseCore in Frameworks */,
+				97C14F9A70E083F7B513818B /* FirebaseCrashlytics in Frameworks */,
+				2775F3DF125C82F7F3FC632A /* ReactHeaders in Frameworks */,
+				434D1CF3256774A22ECF80EB /* ReactNativeHeaders in Frameworks */,
+				5BBE0AAF9DF692ACC5DCAC9B /* ReactNativeDependenciesHeaders in Frameworks */,
+				76A4B6054976909EE3998E11 /* Autolinked in Frameworks */,
+				B48AE4BEF5B3E2CB1AAFD157 /* ReactCodegen in Frameworks */,
+				7602CD639309844967F40D4D /* ReactAppDependencyProvider in Frameworks */,
+				5A72DB44929A30B7ABCC98BF /* ReactNativeSource in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -140,7 +158,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0F3CF9A591E0184910FCE8D4 /* Pods_Tests.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -154,22 +171,10 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		2676C57A9176C75127D22133 /* Tests */ = {
-			isa = PBXGroup;
-			children = (
-				C8DD2335BDCB5E9B350E14D3 /* ExpoModulesProvider.swift */,
-			);
-			name = Tests;
-			sourceTree = "<group>";
-		};
 		3050F5A98E56E9379C36ABD2 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				F77DDB921E04AC1100624CA2 /* SafariServices.framework */,
-				88A25B1DAF71DFE5C4134A46 /* libPods-Expo Go-Expo Go (versioned).a */,
-				D607CBE135ED3708B0B19DD3 /* libPods-ExponentIntegrationTests.a */,
-				D22E43F3695EFC54CA028A67 /* Pods_Expo_Go.framework */,
-				3D2D5D3327280CD37C512F1B /* Pods_Tests.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -186,10 +191,10 @@
 				40EB3C6D301CBB4E006F3D9D /* Tests */,
 				FCF6D36E25B34BC200808BF5 /* ExpoNotificationServiceExtension */,
 				3050F5A98E56E9379C36ABD2 /* Frameworks */,
-				AE58247EE2419C33B3A8CBAE /* Pods */,
 				78CEE2C11ACD07D70095B124 /* Products */,
-				994130004C859A4758AD583C /* ExpoModulesProviders */,
 				41AAB6FC8982ACA48EAD8CCE /* PrivacyInfo.xcprivacy */,
+				DB4C2D34949E7517ABDCDD06 /* ReactNativeSPM.xcconfig */,
+				D9A0F42FE6065F85B07384B5 /* SPM Generated Sources */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -203,40 +208,6 @@
 				FCF6D36D25B34BC200808BF5 /* ExpoNotificationServiceExtension.appex */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		994130004C859A4758AD583C /* ExpoModulesProviders */ = {
-			isa = PBXGroup;
-			children = (
-				CB1F0CEE33FA52600597D003 /* Expo Go */,
-				2676C57A9176C75127D22133 /* Tests */,
-			);
-			name = ExpoModulesProviders;
-			sourceTree = "<group>";
-		};
-		AE58247EE2419C33B3A8CBAE /* Pods */ = {
-			isa = PBXGroup;
-			children = (
-				1A7952F30F72271C821848D7 /* Pods-ExponentIntegrationTests.debug.xcconfig */,
-				39E8C61B17879D7B4A44D983 /* Pods-ExponentIntegrationTests.release.xcconfig */,
-				C279B31A23EF096F3969DAD5 /* Pods-Expo Go.debug.xcconfig */,
-				83BF8C0E87795C6808128A31 /* Pods-Expo Go.release.xcconfig */,
-				FACEDA38C6E33F74459F0298 /* Pods-Expo Go (main)-Expo Go.debug.xcconfig */,
-				45675DFC5DFCA8A77C135D1D /* Pods-Expo Go (main)-Expo Go.release.xcconfig */,
-				71773906C5EB4CA89B3A271F /* Pods-Expo Go (main)-Tests.debug.xcconfig */,
-				265F3243A214713066396657 /* Pods-Expo Go (main)-Tests.release.xcconfig */,
-				FE93D49ACCBE04E6FB996B9E /* Pods-Tests.debug.xcconfig */,
-				8864891EAF91AC3206574B6F /* Pods-Tests.release.xcconfig */,
-			);
-			path = Pods;
-			sourceTree = "<group>";
-		};
-		CB1F0CEE33FA52600597D003 /* Expo Go */ = {
-			isa = PBXGroup;
-			children = (
-				70D1A518C4DFB7D94147AC4B /* ExpoModulesProvider.swift */,
-			);
-			name = "Expo Go";
 			sourceTree = "<group>";
 		};
 		F12A1AB722ABD461008542C6 /* Build-Phases */ = {
@@ -258,25 +229,46 @@
 			path = ExpoNotificationServiceExtension;
 			sourceTree = "<group>";
 		};
+		D9A0F42FE6065F85B07384B5 /* SPM Generated Sources */ = {
+			isa = PBXGroup;
+			children = (
+				532202D6F33DB1D2426E49ED /* ExpoModulesProvider.swift */,
+			);
+			name = "SPM Generated Sources";
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
 		78CEE2BF1ACD07D70095B124 /* Expo Go */ = {
+			packageProductDependencies = (
+				E65453EC360CE2FE762BE31D /* CocoaLumberjack */,
+				9C10B7C882347CBDB33FA310 /* MBProgressHUD */,
+				393B804FCFC0EF7C4737A8C1 /* FirebaseAnalytics */,
+				288B1CBE5E003A088F407BB4 /* FirebaseCore */,
+				60F3A00BA6ED773855FA994C /* FirebaseCrashlytics */,
+				859E92FADAA4E9E7BD69B255 /* ReactHeaders */,
+				7458C7E090568B5CCAB357E8 /* ReactNativeHeaders */,
+				B9D10C3775E20C68E012433A /* ReactNativeDependenciesHeaders */,
+				46053EBD66735B2B86EF7B3C /* Autolinked */,
+				1FF03F4376D3C525E9F80A01 /* ReactCodegen */,
+				8F87DCA6139D3CFCDCA6E2F3 /* ReactAppDependencyProvider */,
+				173D9C9A7E8245DDCA59A448 /* ReactNativeSource */,
+			);
 			isa = PBXNativeTarget;
 			buildConfigurationList = 78CEE2E31ACD07D70095B124 /* Build configuration list for PBXNativeTarget "Expo Go" */;
 			buildPhases = (
-				F9FE21357CDA656D80CBF8B4 /* [CP] Check Pods Manifest.lock */,
+				DF5733615C707D52346DB337 /* Sync SPM Autolinking */,
+				2EC0C1C70BDF8FD7037B5E51 /* Build ExpoModulesJSI */,
 				78CEE2F21ACDF25E0095B124 /* Generate Dynamic Macros */,
-				C34A59B047C2543CA455E850 /* [Expo] Configure project */,
 				78CEE2BC1ACD07D70095B124 /* Sources */,
 				78CEE2BD1ACD07D70095B124 /* Frameworks */,
+				067AE8429F06DC6A2C7B3140 /* Embed React Native Flavored Frameworks */,
 				78CEE2BE1ACD07D70095B124 /* Resources */,
 				347794D3234BFFC20087B402 /* Copy Bundle Resources Conditionally */,
 				FCF6D37525B34BC200808BF5 /* Embed App Extensions */,
-				80394A2D4F514E79D0D17ADA /* [CP] Copy Pods Resources */,
-				7410D1B14A32E70AF6D8E0F2 /* [CP] Embed Pods Frameworks */,
 				40D8A2502D08853A0045DEAE /* Upload Debub Symbols Crashlytics */,
-				9DB4BC6F423FE3C104A1E5B5 /* [stripe-react-native] Embed SPM Frameworks */,
+				7F4715BCFF26BB536335AD29 /* Generate Expo app.config */,
 			);
 			buildRules = (
 			);
@@ -296,8 +288,6 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = B505BA1720CAF77A0046ACFB /* Build configuration list for PBXNativeTarget "Tests" */;
 			buildPhases = (
-				B9B26483058A19438FCA6016 /* [CP] Check Pods Manifest.lock */,
-				B915B6736A073215103D76E4 /* [Expo] Configure project */,
 				B505BA0A20CAF77A0046ACFB /* Sources */,
 				B505BA0B20CAF77A0046ACFB /* Frameworks */,
 				B505BA0C20CAF77A0046ACFB /* Resources */,
@@ -336,6 +326,15 @@
 
 /* Begin PBXProject section */
 		78CEE2B81ACD07D70095B124 /* Project object */ = {
+			packageReferences = (
+				F5356409CB0BE2072CB8A9EA /* XCRemoteSwiftPackageReference "CocoaLumberjack" */,
+				CADECDCA518DDE8587040F03 /* XCRemoteSwiftPackageReference "MBProgressHUD" */,
+				901CC0CD32ED44308B895D35 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */,
+				7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */,
+				8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */,
+				C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */,
+			);
 			isa = PBXProject;
 			attributes = {
 				CLASSPREFIX = EX;
@@ -470,24 +469,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/FirebaseCrashlytics/run\"\n";
-		};
-		7410D1B14A32E70AF6D8E0F2 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-frameworks-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
+			shellScript = "\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
 		};
 		78CEE2F21ACDF25E0095B124 /* Generate Dynamic Macros */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -504,24 +486,53 @@
 			shellPath = /bin/bash;
 			shellScript = "$SRCROOT/Build-Phases/generate-dynamic-macros.sh\n";
 		};
-		80394A2D4F514E79D0D17ADA /* [CP] Copy Pods Resources */ = {
+		DF5733615C707D52346DB337 /* Sync SPM Autolinking */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-resources-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			name = "[CP] Copy Pods Resources";
+			inputPaths = (
+			);
+			name = "Sync SPM Autolinking";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-Expo Go/Pods-Expo Go-resources.sh\"\n";
-			showEnvVarsInLog = 0;
+			shellPath = /bin/bash;
+			shellScript = "SCRIPT=\"$SRCROOT/ReactNativeSPM/Scripts/sync-autolinking.sh\"\nif [ ! -f \"$SCRIPT\" ]; then\n  echo \"error: $SCRIPT is missing. Run 'npx react-native spm update' to generate it.\"\n  exit 1\nfi\nexec /bin/bash \"$SCRIPT\"";
 		};
-		9DB4BC6F423FE3C104A1E5B5 /* [stripe-react-native] Embed SPM Frameworks */ = {
+		067AE8429F06DC6A2C7B3140 /* Embed React Native Flavored Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/build/xcframeworks/.artifact-stamp",
+				"$(SRCROOT)/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh",
+				"$(RN_SPM_REACT_NATIVE_DEPENDENCIES_FRAMEWORK)",
+				"$(RN_SPM_HERMES_FRAMEWORK)",
+				"$(SRCROOT)/build/ReactNativeSource/resources/RCTI18nStrings.bundle",
+				"$(SRCROOT)/build/ReactNativeSource/resources/PrivacyInfo.xcprivacy",
+			);
+			name = "Embed React Native Flavored Frameworks";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ReactNativeDependencies.framework",
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/hermesvm.framework",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/RCTI18nStrings.bundle",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ReactPrivacy.bundle/PrivacyInfo.xcprivacy",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "SCRIPT=\"$SRCROOT/ReactNativeSPM/Scripts/embed-flavored-frameworks.sh\"\nif [ ! -f \"$SCRIPT\" ]; then\n  echo \"error: $SCRIPT is missing. Run 'npx react-native spm update' to generate it.\"\n  exit 1\nfi\nexec /bin/bash \"$SCRIPT\"";
+		};
+		2EC0C1C70BDF8FD7037B5E51 /* Build ExpoModulesJSI */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -531,16 +542,16 @@
 			);
 			inputPaths = (
 			);
-			name = "[stripe-react-native] Embed SPM Frameworks";
+			name = "Build ExpoModulesJSI";
 			outputFileListPaths = (
 			);
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "set -e\nif [ -z \"${TARGET_BUILD_DIR:-}\" ]; then\n  exit 0\nfi\nif [ -z \"${FRAMEWORKS_FOLDER_PATH:-}\" ]; then\n  exit 0\nfi\nDEST=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nfor SEARCH_DIR in \"${BUILT_PRODUCTS_DIR}/PackageFrameworks\" \"${OBJROOT}/UninstalledProducts/${PLATFORM_NAME}\"; do\n  [ -d \"$SEARCH_DIR\" ] || continue\n  for FRAMEWORK in \"$SEARCH_DIR\"/Stripe*.framework; do\n    [ -d \"$FRAMEWORK\" ] || continue\n    NAME=\"$(basename \"$FRAMEWORK\" .framework)\"\n    BINARY=\"$FRAMEWORK/$NAME\"\n    [ -f \"$BINARY\" ] || continue\n    file -b \"$BINARY\" | grep -q \"dynamically linked\" || continue\n    # No trailing slash on the source: --delete stays inside this framework.\n    rsync -a --delete --exclude Headers --exclude PrivateHeaders --exclude Modules \"$FRAMEWORK\" \"$DEST/\"\n    if [ -n \"${EXPANDED_CODE_SIGN_IDENTITY:-}\" ] && [ \"${CODE_SIGNING_ALLOWED:-NO}\" = \"YES\" ]; then\n      codesign --force --sign \"$EXPANDED_CODE_SIGN_IDENTITY\" --preserve-metadata=identifier,entitlements \"$DEST/$NAME.framework\"\n    fi\n  done\ndone\n";
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\n\nif [ -z \"${NODE_BINARY:-}\" ]; then\n  set +eu\n  if [ -f \"$SRCROOT/.xcode.env\" ]; then . \"$SRCROOT/.xcode.env\"; fi\n  if [ -f \"$SRCROOT/.xcode.env.local\" ]; then . \"$SRCROOT/.xcode.env.local\"; fi\n  set -eu\nfi\nNODE_BINARY=\"${NODE_BINARY:-$(command -v node || true)}\"\nif [ -z \"$NODE_BINARY\" ]; then\n  echo \"error: ExpoModulesJSI could not be built because node was not found. The build uses node to find react-native and expo-modules-jsi. Set NODE_BINARY in $SRCROOT/.xcode.env, for example: echo \\\"export NODE_BINARY=\\$(command -v node)\\\" >> \\\"$SRCROOT/.xcode.env\\\"\" >&2\n  exit 1\nfi\n\nPROJECT_ROOT=\"${PROJECT_ROOT:-$(cd \"$SRCROOT/..\" && pwd)}\"\n\n# expo-modules-jsi is a dependency of expo-modules-core, not of the app, so it is resolved through\n# that chain: under pnpm it is not reachable from the app root.\nRESOLVED=\"$(\"$NODE_BINARY\" -e '\n  const path = require(\"path\");\n  const dir = (name, from) => path.dirname(require.resolve(`${name}/package.json`, { paths: [from] }));\n  const root = process.argv[1];\n  const core = dir(\"expo-modules-core\", dir(\"expo\", root));\n  console.log(`${dir(\"react-native\", root)}\\n${dir(\"expo-modules-jsi\", core)}`);\n' \"$PROJECT_ROOT\" || true)\"\nRN_DIR=\"$(printf '%s\\n' \"$RESOLVED\" | sed -n 1p)\"\nJSI_DIR=\"$(printf '%s\\n' \"$RESOLVED\" | sed -n 2p)\"\nif [ -z \"$RN_DIR\" ] || [ -z \"$JSI_DIR\" ]; then\n  echo \"error: ExpoModulesJSI could not be built because react-native, or expo-modules-jsi through expo and expo-modules-core, could not be resolved from $PROJECT_ROOT. The dependencies are not installed, or PROJECT_ROOT does not point at the app. Install the app's dependencies, then build again.\" >&2\n  exit 1\nfi\nif [ ! -f \"$JSI_DIR/apple/scripts/build-swiftpm-app-phase.sh\" ]; then\n  echo \"error: ExpoModulesJSI could not be built because $JSI_DIR has no apple/scripts/build-swiftpm-app-phase.sh. The installed expo-modules-jsi is older than this version of expo. Update expo-modules-jsi by reinstalling the app's dependencies so they match this version of expo, then build again.\" >&2\n  exit 1\nfi\n\nexport RN_DIR\nexec /bin/bash \"$JSI_DIR/apple/scripts/build-swiftpm-app-phase.sh\"\n";
 		};
-		B915B6736A073215103D76E4 /* [Expo] Configure project */ = {
+		7F4715BCFF26BB536335AD29 /* Generate Expo app.config */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -549,87 +560,16 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-Tests/expo-configure-project.sh",
 			);
-			name = "[Expo] Configure project";
+			name = "Generate Expo app.config";
 			outputFileListPaths = (
 			);
 			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-Tests/ExpoModulesProvider.swift",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/EXConstants.bundle/app.config",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-Tests/expo-configure-project.sh\"\n";
-		};
-		B9B26483058A19438FCA6016 /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Tests-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
-		};
-		C34A59B047C2543CA455E850 /* [Expo] Configure project */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/Exponent/Supporting/Exponent.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-Expo Go/expo-configure-project.sh",
-			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-Expo Go/ExpoModulesProvider.swift",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-Expo\\ Go/expo-configure-project.sh\"\n";
-		};
-		F9FE21357CDA656D80CBF8B4 /* [CP] Check Pods Manifest.lock */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
-				"${PODS_ROOT}/Manifest.lock",
-			);
-			name = "[CP] Check Pods Manifest.lock";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(DERIVED_FILE_DIR)/Pods-Expo Go-checkManifestLockResult.txt",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
-			showEnvVarsInLog = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -eo pipefail\n\n# Resolve node the way RN's own phases do: app-local env files first, PATH last.\n# `.xcode.env` may reference unset vars, so relax errexit while sourcing it.\nif [ -z \"${NODE_BINARY:-}\" ]; then\n  set +e\n  if [ -f \"$SRCROOT/.xcode.env\" ]; then . \"$SRCROOT/.xcode.env\"; fi\n  if [ -f \"$SRCROOT/.xcode.env.local\" ]; then . \"$SRCROOT/.xcode.env.local\"; fi\n  set -e\nfi\nif [ -z \"${NODE_BINARY:-}\" ]; then\n  NODE_BINARY=\"$(command -v node || true)\"\nfi\nif [ -z \"$NODE_BINARY\" ]; then\n  echo \"error: expo-constants could not find node while generating the embedded app config. Set NODE_BINARY in $SRCROOT/.xcode.env — run: echo \\\"export NODE_BINARY=\\$(command -v node)\\\" >> \\\"$SRCROOT/.xcode.env\\\"\" >&2\n  exit 1\nfi\nexport NODE_BINARY\n\nexport PROJECT_ROOT=\"${PROJECT_ROOT:-$SRCROOT/..}\"\n\n# Resolve the package from the app at BUILD time; a path baked in at generation\n# time dangles as soon as the store layout changes.\nEXPO_CONSTANTS_DIR=\"$(\"$NODE_BINARY\" -e \"\n  const path = require('path');\n  const root = process.argv[1];\n  const paths = [root];\n  try { paths.push(path.dirname(require.resolve('expo/package.json', { paths: [root] }))); } catch {}\n  console.log(path.dirname(require.resolve('expo-constants/package.json', { paths })));\n\" \"$PROJECT_ROOT\" 2>/dev/null || true)\"\nif [ -z \"$EXPO_CONSTANTS_DIR\" ] || [ ! -f \"$EXPO_CONSTANTS_DIR/scripts/get-app-config-ios.sh\" ]; then\n  echo \"error: expo-constants could not be resolved from $PROJECT_ROOT or through expo, so the embedded app config was not generated. Reinstall your dependencies, or remove expo-constants if it is no longer used.\" >&2\n  exit 1\nfi\n\n# Where the shared script assembles EXConstants.bundle. Under CocoaPods this is\n# the pod target's CONFIGURATION_BUILD_DIR; here the phase is on the app target,\n# so point it at the app's own resources directory.\nexport EXPO_CONSTANTS_APP_CONFIG_DEST=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n\n# The shared script no-ops unless it is running inside the Pods project, to keep\n# the classic and pod integrations from both writing app.config. SwiftPM injects\n# exactly one phase, so opt out of that de-duplication.\nexport EXPO_CONSTANTS_ALLOW_NON_PODS=1\n\nexec \"$EXPO_CONSTANTS_DIR/scripts/get-app-config-ios.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -638,7 +578,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ABE005EBFA92123617D22216 /* ExpoModulesProvider.swift in Sources */,
+				4CDCED29E1322015427A0BDA /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -646,7 +586,6 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				FF1B221110BC9E2991CC0B68 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -730,36 +669,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers/react/nativemodule/core",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/view/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/scrollview/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/scrollview/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-callinvoker/React_callinvoker.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React_cxxreact.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-debug/React_debug.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-rendererdebug/React_rendererdebug.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React_timing.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-utils/React_utils.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/textlayoutmanager/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/text/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/textinput/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/switch/iosswitch",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-NativeModulesApple/React_NativeModulesApple.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-bridging/React_bridging.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers/react/renderer/graphics/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-featureflags/React_featureflags.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-renderercss/React_renderercss.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxstableapi/React_cxxstableapi.framework/Headers",
-				);
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD = "";
 				LDPLUSPLUS = "";
@@ -777,13 +686,10 @@
 					"$(inherited)",
 					" ",
 				);
-				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../../react-native-lab/react-native/packages/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
 				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
 				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
-				USE_HERMES = true;
 			};
 			name = Debug;
 		};
@@ -838,36 +744,6 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				HEADER_SEARCH_PATHS = (
-					"$(inherited)",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers/react/nativemodule/core",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/view/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/scrollview/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/scrollview/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-callinvoker/React_callinvoker.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React_cxxreact.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-debug/React_debug.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-rendererdebug/React_rendererdebug.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React_timing.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-utils/React_utils.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/textlayoutmanager/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/text/platform/cxx",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/textinput/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-FabricComponents/React_FabricComponents.framework/Headers/react/renderer/components/switch/iosswitch",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-NativeModulesApple/React_NativeModulesApple.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-bridging/React_bridging.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers/react/renderer/graphics/platform/ios",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-featureflags/React_featureflags.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-renderercss/React_renderercss.framework/Headers",
-					"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxstableapi/React_cxxstableapi.framework/Headers",
-				);
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD = "";
 				LDPLUSPLUS = "";
@@ -884,19 +760,16 @@
 					"$(inherited)",
 					" ",
 				);
-				PODFILE_DIR = "$(SRCROOT)";
-				REACT_NATIVE_PATH = "${PODS_ROOT}/../../../../react-native-lab/react-native/packages/react-native";
 				SDKROOT = iphoneos;
 				SWIFT_ENABLE_EXPLICIT_MODULES = NO;
 				SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT = YES;
-				USE_HERMES = true;
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
 		78CEE2E41ACD07D70095B124 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = C279B31A23EF096F3969DAD5 /* Pods-Expo Go.debug.xcconfig */;
+			baseConfigurationReference = DB4C2D34949E7517ABDCDD06 /* ReactNativeSPM.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
 				APP_OWNER = Expo;
@@ -912,22 +785,9 @@
 				EX_BUNDLE_NAME = Expo;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Exponent/Supporting/Exponent-Prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
+				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"COCOAPODS=1",
-					"$(inherited)",
-					"FBSDKCOCOAPODS=1",
-					"$(inherited)",
-					"GPB_USE_PROTOBUF_FRAMEWORK_IMPORTS=1",
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_ONED,
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_PDF417,
-					"$(inherited)",
-					"PB_FIELD_32BIT=1",
-					"PB_NO_PACKED_STRUCTS=1",
-					"PB_ENABLE_MALLOC=1",
+					"$(GENERATED_MODULEMAP_DIR)",
 				);
 				INFOPLIST_FILE = Exponent/Supporting/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -949,7 +809,7 @@
 					"-Xlinker",
 					"-no_objc_category_merging",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -D COCOAPODS -D DEBUG -D EXPO_CONFIGURATION_DEBUG";
+				OTHER_SWIFT_FLAGS = "$(inherited) -D DEBUG -D EXPO_CONFIGURATION_DEBUG";
 				PRODUCT_BUNDLE_IDENTIFIER = host.exp.Exponent;
 				PRODUCT_NAME = "Expo Go";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -957,10 +817,6 @@
 				SWIFT_OBJC_BRIDGING_HEADER = "Exponent-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
-				SYSTEM_HEADER_SEARCH_PATHS = (
-					"\"$(PODS_ROOT)/boost\"",
-					"\"$(PODS_ROOT)/RCT-Folly\"",
-				);
 				TARGETED_DEVICE_FAMILY = "1,2";
 				WARNING_CFLAGS = "-Werror=protocol";
 			};
@@ -968,7 +824,7 @@
 		};
 		78CEE2E51ACD07D70095B124 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 83BF8C0E87795C6808128A31 /* Pods-Expo Go.release.xcconfig */;
+			baseConfigurationReference = DB4C2D34949E7517ABDCDD06 /* ReactNativeSPM.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
 				APP_OWNER = Expo;
@@ -983,22 +839,9 @@
 				EX_BUNDLE_NAME = Expo;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Exponent/Supporting/Exponent-Prefix.pch";
-				GCC_PREPROCESSOR_DEFINITIONS = (
+				HEADER_SEARCH_PATHS = (
 					"$(inherited)",
-					"COCOAPODS=1",
-					"$(inherited)",
-					"FBSDKCOCOAPODS=1",
-					"$(inherited)",
-					"GPB_USE_PROTOBUF_FRAMEWORK_IMPORTS=1",
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_ONED,
-					ZXINGOBJC_USE_SUBSPECS,
-					ZXINGOBJC_PDF417,
-					"$(inherited)",
-					"PB_FIELD_32BIT=1",
-					"PB_NO_PACKED_STRUCTS=1",
-					"PB_ENABLE_MALLOC=1",
+					"$(GENERATED_MODULEMAP_DIR)",
 				);
 				INFOPLIST_FILE = Exponent/Supporting/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
@@ -1020,17 +863,13 @@
 					"-Xlinker",
 					"-no_objc_category_merging",
 				);
-				OTHER_SWIFT_FLAGS = "$(inherited) -D COCOAPODS -D RELEASE -D EXPO_CONFIGURATION_RELEASE";
+				OTHER_SWIFT_FLAGS = "$(inherited) -D RELEASE -D EXPO_CONFIGURATION_RELEASE";
 				PRODUCT_BUNDLE_IDENTIFIER = host.exp.Exponent;
 				PRODUCT_NAME = "Expo Go";
 				PROVISIONING_PROFILE_SPECIFIER = "match AppStore host.exp.Exponent";
 				STRIP_STYLE = "non-global";
 				SWIFT_OBJC_BRIDGING_HEADER = "Exponent-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				SYSTEM_HEADER_SEARCH_PATHS = (
-					"\"$(PODS_ROOT)/boost\"",
-					"\"$(PODS_ROOT)/RCT-Folly\"",
-				);
 				TARGETED_DEVICE_FAMILY = "1,2";
 				WARNING_CFLAGS = "-Werror=protocol";
 			};
@@ -1038,7 +877,6 @@
 		};
 		B505BA1520CAF77A0046ACFB /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = FE93D49ACCBE04E6FB996B9E /* Pods-Tests.debug.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -1052,6 +890,11 @@
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = C8D8QTF339;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(GENERATED_MODULEMAP_DIR)",
+					"$(SRCROOT)/build/generated/autolinking/headers",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1071,7 +914,6 @@
 		};
 		B505BA1620CAF77A0046ACFB /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 8864891EAF91AC3206574B6F /* Pods-Tests.release.xcconfig */;
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = "$(inherited)";
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -1085,6 +927,11 @@
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = C8D8QTF339;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(GENERATED_MODULEMAP_DIR)",
+					"$(SRCROOT)/build/generated/autolinking/headers",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1222,6 +1069,75 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+/* Begin XCLocalSwiftPackageReference section */
+		B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/xcframeworks;};
+		7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/generated/autolinking;};
+		8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/generated/ios;};
+		C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */ = {isa = XCLocalSwiftPackageReference; relativePath = build/ReactNativeSource;};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F5356409CB0BE2072CB8A9EA /* XCRemoteSwiftPackageReference "CocoaLumberjack" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/CocoaLumberjack/CocoaLumberjack.git";
+			requirement = {
+				kind = exactVersion;
+				version = 3.6.0;
+			};
+		};
+		CADECDCA518DDE8587040F03 /* XCRemoteSwiftPackageReference "MBProgressHUD" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jdg/MBProgressHUD.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.2.0;
+			};
+		};
+		901CC0CD32ED44308B895D35 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 11.11.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		E65453EC360CE2FE762BE31D /* CocoaLumberjack */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F5356409CB0BE2072CB8A9EA /* XCRemoteSwiftPackageReference "CocoaLumberjack" */;
+			productName = CocoaLumberjack;
+		};
+		9C10B7C882347CBDB33FA310 /* MBProgressHUD */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = CADECDCA518DDE8587040F03 /* XCRemoteSwiftPackageReference "MBProgressHUD" */;
+			productName = MBProgressHUD;
+		};
+		393B804FCFC0EF7C4737A8C1 /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 901CC0CD32ED44308B895D35 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
+		};
+		288B1CBE5E003A088F407BB4 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 901CC0CD32ED44308B895D35 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		60F3A00BA6ED773855FA994C /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 901CC0CD32ED44308B895D35 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+		859E92FADAA4E9E7BD69B255 /* ReactHeaders */ = {isa = XCSwiftPackageProductDependency; package = B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */; productName = ReactHeaders;};
+		7458C7E090568B5CCAB357E8 /* ReactNativeHeaders */ = {isa = XCSwiftPackageProductDependency; package = B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */; productName = ReactNativeHeaders;};
+		B9D10C3775E20C68E012433A /* ReactNativeDependenciesHeaders */ = {isa = XCSwiftPackageProductDependency; package = B144FA6DABC8AACF8D932D9A /* XCLocalSwiftPackageReference "build/xcframeworks" */; productName = ReactNativeDependenciesHeaders;};
+		46053EBD66735B2B86EF7B3C /* Autolinked */ = {isa = XCSwiftPackageProductDependency; package = 7D1588A42B622DA8539F1F31 /* XCLocalSwiftPackageReference "build/generated/autolinking" */; productName = Autolinked;};
+		1FF03F4376D3C525E9F80A01 /* ReactCodegen */ = {isa = XCSwiftPackageProductDependency; package = 8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */; productName = ReactCodegen;};
+		8F87DCA6139D3CFCDCA6E2F3 /* ReactAppDependencyProvider */ = {isa = XCSwiftPackageProductDependency; package = 8472DA87C94E6F012CE54E8D /* XCLocalSwiftPackageReference "build/generated/ios" */; productName = ReactAppDependencyProvider;};
+		173D9C9A7E8245DDCA59A448 /* ReactNativeSource */ = {isa = XCSwiftPackageProductDependency; package = C0E43DE09DDB8FA3458D6DC2 /* XCLocalSwiftPackageReference "build/ReactNativeSource" */; productName = ReactNativeSource;};
+/* End XCSwiftPackageProductDependency section */
+
 	};
 	rootObject = 78CEE2B81ACD07D70095B124 /* Project object */;
 }
