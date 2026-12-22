@@ -47,11 +47,34 @@ struct AppIntentBackgroundTaskTests {
     #expect(error?.localizedDescription == "Disk is full.")
   }
 
+  @Test(arguments: [("Disk is full.", "Disk is full."), (" \n", "Developer text."), (nil, "Developer text.")])
+  func `gives Siri the message JavaScript threw, or else the description`(
+    javaScriptMessage: String?,
+    siriMessage: String
+  ) async throws {
+    var userInfo: [String: Any] = [NSLocalizedDescriptionKey: "Developer text."]
+    userInfo[EXTaskRunnerJavaScriptMessageKey] = javaScriptMessage
+    let runnerError = NSError(domain: "test", code: 1, userInfo: userInfo)
+    let dispatcher = AppIntentDispatcher(
+      store: AppIntentInvocationStore(),
+      taskRunner: FakeTaskRunner(behavior: .reject(runnerError))
+    )
+
+    let error = try #require(
+      await #expect(throws: AppIntentTaskError.self) {
+        try await dispatcher.runBackgroundTask(name: "log-water")
+      }
+    )
+    #expect(String(localized: error.localizedStringResource) == siriMessage)
+    #expect(error.localizedDescription == "Developer text.")
+    #expect(error.underlyingError as NSError === runnerError)
+  }
+
   @Test
   func `throws a clear error when expo-task-manager is not installed`() async throws {
     let dispatcher = AppIntentDispatcher(store: AppIntentInvocationStore(), taskRunner: nil)
 
-    let error = await #expect(throws: BackgroundTaskUnavailableException.self) {
+    let error = await #expect(throws: AppIntentTaskError.self) {
       try await dispatcher.runBackgroundTask(name: "log-water")
     }
     let message = try #require(error?.localizedDescription)

@@ -68,6 +68,8 @@ let result = try await AppIntentDispatcher.shared.runBackgroundTask(
 
 `runBackgroundTask(name:)` returns the value the task returned as an `AppIntentValue`. It throws when `expo-task-manager` is not installed, when the task throws or is not defined, and when the task does not finish within the timeout (30 seconds by default).
 
+Each of these errors is an `AppIntentTaskError`. When `perform()` rethrows it, Siri and Shortcuts show the message that the JavaScript task threw, so write that message for the person using the app.
+
 ## Donating intents
 
 Donate an intent when the user performs its action inside your app, so the system can suggest it later on the Lock Screen, in Siri Suggestions, and in Spotlight. Make the intent donatable in Swift and register it in the `OnCreate` of your `AppIntentsSetup` module. JavaScript donates by the registered name. Nothing requires it to match the name the intent dispatches, but reusing that name gives each intent one name in JavaScript. The params that JavaScript passes are converted to the intent's `DonationParams` record, so a missing required field or a field of the wrong type rejects the donation. An intent without params only needs to conform to `DonatableAppIntent`. Declare the record with `@Field` properties, because the `@Record` macro is not available in the app target:

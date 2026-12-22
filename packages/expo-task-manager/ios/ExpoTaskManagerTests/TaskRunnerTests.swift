@@ -60,6 +60,8 @@ final class TaskRunnerTests: XCTestCase {
     wait(for: [threw.expectation, notDefined.expectation], timeout: 2)
     let threwMessage = try XCTUnwrap(threw.error?.localizedDescription)
     XCTAssertTrue(threwMessage.contains("Disk is full."), threwMessage)
+    let javaScriptMessage = (threw.error as? NSError)?.userInfo[EXTaskRunnerJavaScriptMessageKey] as? String
+    XCTAssertEqual(javaScriptMessage, "Disk is full.")
     let notDefinedMessage = try XCTUnwrap(notDefined.error?.localizedDescription)
     XCTAssertTrue(notDefinedMessage.contains("TaskManager.defineTask('log-water'"), notDefinedMessage)
   }

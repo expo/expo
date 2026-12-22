@@ -3,15 +3,24 @@ import ExpoModulesCore
 
 /**
  Errors of on-demand runs. `TaskRunner` hands them to native callers as an `NSError`,
- so they also carry their message as the localized description.
+ so they also carry their message as the localized description, and the message the
+ JavaScript task threw under `EXTaskRunnerJavaScriptMessageKey`.
  */
-internal final class OnDemandTaskException: GenericException<String>, LocalizedError, @unchecked Sendable {
+internal final class OnDemandTaskException: GenericException<String>, LocalizedError, CustomNSError,
+  @unchecked Sendable
+{
+  private var javaScriptMessage: String?
+
   override var reason: String {
     param
   }
 
   var errorDescription: String? {
     param
+  }
+
+  var errorUserInfo: [String: Any] {
+    javaScriptMessage.map { [EXTaskRunnerJavaScriptMessageKey: $0] } ?? [:]
   }
 
   static func invalidName() -> OnDemandTaskException {
@@ -47,9 +56,11 @@ internal final class OnDemandTaskException: GenericException<String>, LocalizedE
           + "scope of a module imported at startup."
       )
     }
-    return OnDemandTaskException(
+    let exception = OnDemandTaskException(
       "The task '\(taskName)' threw an error in JavaScript: \(message ?? "no message")"
     )
+    exception.javaScriptMessage = message
+    return exception
   }
 
   static func unregistered(_ taskName: String) -> OnDemandTaskException {

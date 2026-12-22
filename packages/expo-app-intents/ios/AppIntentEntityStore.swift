@@ -151,6 +151,27 @@ public actor AppIntentEntityStore {
     return try entities(ofKind: kind).filter { identifierSet.contains($0.id) }
   }
 
+  /// Returns the entity of the given kind that a background task result names: the entity's id as a
+  /// string, or an object with a string `id` field.
+  public func entity(ofKind kind: String, from value: AppIntentValue) throws -> AppIntentEntityRecord {
+    var idValue: AppIntentValue? = value
+    if case .object(let fields) = value {
+      idValue = fields["id"]
+    }
+    guard case .string(let id)? = idValue,
+      let entity = try entities(ofKind: kind).first(where: { $0.id == id })
+    else {
+      throw AppIntentEntityResolutionException(
+        """
+        expo-app-intents could not find the '\(kind)' entity that the background task returned. Return the \
+        entity's id as a string, or an object with a string 'id' field, and add the entity with \
+        setEntityCatalogAsync('\(kind)', ...) before the task returns.
+        """
+      )
+    }
+    return entity
+  }
+
   /// Replaces the catalog for the given kind and reports whether anything changed, so callers can
   /// skip work that only makes sense for a new catalog. Throws rather than leaving the previous
   /// catalog in place without saying so.
@@ -254,5 +275,26 @@ internal final class AppIntentEntityDuplicateIdException: GenericException<Strin
 internal final class AppIntentEntityCatalogEncodingException: GenericException<String>, @unchecked Sendable {
   override var reason: String {
     return param
+  }
+}
+
+/// A missing entity is an app bug the person cannot fix, so Siri says a short line and
+/// `localizedDescription` keeps the developer text.
+internal final class AppIntentEntityResolutionException: GenericException<String>, LocalizedError,
+  CustomLocalizedStringResourceConvertible, @unchecked Sendable
+{
+  override var reason: String {
+    return param
+  }
+
+  var errorDescription: String? {
+    return param
+  }
+
+  var localizedStringResource: LocalizedStringResource {
+    return LocalizedStringResource(
+      "expo-app-intents.entity-not-available",
+      defaultValue: "That item is not available."
+    )
   }
 }
