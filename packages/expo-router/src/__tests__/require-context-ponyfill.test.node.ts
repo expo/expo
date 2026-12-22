@@ -19,7 +19,7 @@ it('can scan a sub-directory', () => {
   );
 });
 
-describe('symlinked directories', () => {
+describe('symlinks', () => {
   let appDir: string;
 
   beforeEach(() => {
@@ -50,11 +50,49 @@ describe('symlinked directories', () => {
 
     expect(requireContext(appDir).keys()).toEqual(['./real/details.tsx']);
   });
+
+  it('includes a symlinked file', () => {
+    const real = path.join(appDir, 'real');
+    fs.mkdirSync(real);
+    fs.writeFileSync(path.join(real, 'details.tsx'), '');
+    fs.symlinkSync(path.join(real, 'details.tsx'), path.join(appDir, 'linked.tsx'), 'file');
+
+    expect(requireContext(appDir).keys().sort()).toEqual([
+      './linked.tsx',
+      './real/details.tsx',
+    ]);
+  });
+
+  it('skips a dangling symlink', () => {
+    fs.writeFileSync(path.join(appDir, 'index.tsx'), '');
+    fs.symlinkSync(path.join(appDir, 'missing.tsx'), path.join(appDir, 'broken.tsx'), 'file');
+
+    expect(requireContext(appDir).keys()).toEqual(['./index.tsx']);
+  });
+
+  it('does not scan a symlinked node_modules directory', () => {
+    const packages = path.join(appDir, 'packages');
+    fs.mkdirSync(path.join(packages, 'pkg'), { recursive: true });
+    fs.writeFileSync(path.join(packages, 'pkg', 'index.tsx'), '');
+    fs.symlinkSync(packages, path.join(appDir, 'node_modules'), 'junction');
+
+    expect(requireContext(appDir).keys()).toEqual(['./packages/pkg/index.tsx']);
+  });
+
+  it('does not scan linked directories when scanSubDirectories is false', () => {
+    const real = path.join(appDir, 'real');
+    fs.mkdirSync(real);
+    fs.writeFileSync(path.join(real, 'details.tsx'), '');
+    fs.writeFileSync(path.join(appDir, 'index.tsx'), '');
+    fs.symlinkSync(real, path.join(appDir, 'linked'), 'junction');
+    fs.symlinkSync(path.join(real, 'details.tsx'), path.join(appDir, 'linked.tsx'), 'file');
+
+    expect(requireContext(appDir, false).keys().sort()).toEqual(['./index.tsx', './linked.tsx']);
+  });
 });
 
 it('will match a directory', () => {
   const context = requireContext(__dirname, true, /\.ios\.ts$/);
-
   // Make sure there are files
   expect(context.keys().length).toBeGreaterThan(0);
   // But not this file
