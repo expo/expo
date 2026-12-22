@@ -8,9 +8,6 @@ inputs:
   docs-api-data:
     description: 'Restore generated Docs API data (TypeDoc JSON)'
     required: false
-  ios-pods:
-    description: 'Restore /ios pods cache'
-    required: false
   bare-expo-pods:
     description: 'Restore /apps/bare-expo/ios pods cache'
     required: false
@@ -82,9 +79,6 @@ outputs:
   docs-api-data-hit:
     description: 'Returns true, if Docs API data cache is up-to-date'
     value: ${{ steps.docs-api-data-cache.outputs.cache-hit }}
-  ios-pods-hit:
-    description: 'Returns true, if /ios pods cache is up-to-date'
-    value: ${{ steps.ios-pods-cache.outputs.cache-hit || steps.ios-pods-cache-read-only.outputs.cache-hit }}
   bare-expo-pods-hit:
     description: 'Returns true, if /apps/bare-expo/ios pods cache is up-to-date'
     value: ${{ steps.bare-expo-pods-cache.outputs.cache-hit || steps.bare-expo-pods-cache-read-only.outputs.cache-hit }}
@@ -160,21 +154,6 @@ runs:
       with:
         path: docs/public/static/data/unversioned
         key: docs-api-data-${{ hashFiles('packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx', 'packages/@expo/*/src/**/*.ts', 'packages/*/tsconfig.json', 'packages/@expo/*/tsconfig.json', 'tools/src/commands/GenerateDocsAPIData.ts', 'tools/pnpm-lock.yaml') }}
-
-    - name: ♻️ Restore ios/Pods from cache
-      if: inputs.ios-pods == 'true' && steps.cache-policy.outputs.read-only != 'true'
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      id: ios-pods-cache
-      with:
-        path: ios/Pods
-        key: ${{ runner.os }}-ios-pods-${{ hashFiles('ios/Podfile.lock') }}
-    - name: ♻️ Restore ios/Pods from cache (read-only)
-      if: inputs.ios-pods == 'true' && steps.cache-policy.outputs.read-only == 'true'
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      id: ios-pods-cache-read-only
-      with:
-        path: ios/Pods
-        key: ${{ runner.os }}-ios-pods-${{ hashFiles('ios/Podfile.lock') }}
 
     - name: ♻️ Restore apps/bare-expo/ios/Pods from cache
       if: inputs.bare-expo-pods == 'true' && steps.cache-policy.outputs.read-only != 'true'
