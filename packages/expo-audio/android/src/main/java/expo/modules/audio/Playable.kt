@@ -37,6 +37,9 @@ interface Playable {
   val volume: Float get() = player.volume
 
   fun play() {
+    if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) {
+      player.prepare()
+    }
     player.play()
   }
 
