@@ -30,6 +30,12 @@ const TEMPLATES = {
   'examples/donations/OrderFoodIntent+Donation.swift': 'restaurant donation',
   'examples/donations/CreateDraftIntent+Donation.swift': 'mail donation',
   'examples/donations/OpenMailDraftIntent+Donation.swift': 'vi donation',
+  'examples/memories/AddMemoryIntent.swift': 'memories add intent',
+  'examples/memories/UpdateMemoryIntent.swift': 'memories update intent',
+  'examples/memories/Entities/MemoryEntity.swift': 'memory entity',
+  'examples/memories/Entities/NewMemory.swift': 'new memory entity',
+  'examples/memories/Queries/MemoryEntityQuery.swift': 'memory query',
+  'examples/memories/skills/memories/SKILL.md': 'memories skill',
 };
 
 describe(resolveExamples, () => {
@@ -51,7 +57,7 @@ describe(resolveExamples, () => {
   });
 
   it('expands all to every non-minimal example', () => {
-    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail']);
+    expect(resolveExamples(['all'])).toEqual(['counter', 'restaurant', 'mail', 'memories']);
   });
 
   it('throws for an unknown example listed next to all', () => {
@@ -960,6 +966,31 @@ describe(runInit, () => {
     await runInit(options);
 
     expect(messages(warn)).toBe('');
+  });
+
+  it('scaffolds the memories tools with their skill and registers the memory entity', async () => {
+    writeProject(staticConfig());
+
+    await runInit({ projectRoot, directory: 'app-intents', examples: ['memories'], templatesDir });
+
+    expect(read('app-intents/AddMemoryIntent.swift')).toBe('memories add intent');
+    // Xcode copies every file in the intents directory into the app, so the skill is outside it.
+    expect(read('app-intents-skills/memories/SKILL.md')).toBe('memories skill');
+    expect(read('app-intents/AppIntentsSetup.swift')).toContain(
+      'AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)'
+    );
+    expect(messages(log)).toContain("TaskManager.defineTask<AppIntentInvocation>('addMemory'");
+  });
+
+  it('warns when memories is added to a setup module that does not register the entity', async () => {
+    writeProject(staticConfig());
+    const options = { projectRoot, directory: 'app-intents', templatesDir };
+
+    await runInit({ ...options, examples: ['mail'] });
+    warn.mockClear();
+    await runInit({ ...options, examples: ['memories'] });
+
+    expect(messages(warn)).toContain('registerIndexed("memory", as: MemoryEntity.self)');
   });
 
   it('leaves the app config untouched when a template cannot be copied', async () => {

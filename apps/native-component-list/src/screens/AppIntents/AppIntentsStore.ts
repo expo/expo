@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { AppIntentEntity } from 'expo-app-intents';
+import { setEntityCatalogAsync, type AppIntentEntity } from 'expo-app-intents';
 
 const counterStateKey = 'native-component-list:app-intents:counter';
 const latestOrderKey = 'native-component-list:app-intents:latest-order';
 const mailDraftsKey = 'native-component-list:app-intents:mail-drafts';
+const memoriesKey = 'native-component-list:app-intents:memories';
 
 export type AppIntentInvocationLike = {
   id: string;
@@ -45,6 +46,13 @@ export type AppIntentMailDraft = {
    * expo-app-intents does not know about it — the app-target query is what honours it.
    */
   hideInSuggestions?: boolean;
+};
+
+/** A fact the person asked the app to remember. Siri saves and changes it with the memory tools. */
+export type AppIntentMemory = {
+  id: string;
+  title: string;
+  text: string;
 };
 
 export type AppIntentRoute = 'counter' | 'order' | 'mail';
@@ -481,6 +489,23 @@ async function removeMailDrafts(invocations: AppIntentInvocationLike[]): Promise
   if (remainingDrafts.length !== existingDrafts.length) {
     await writeJson<AppIntentMailDraft[]>(mailDraftsKey, remainingDrafts);
   }
+}
+
+export async function getMemories(): Promise<AppIntentMemory[]> {
+  return readJson<AppIntentMemory[]>(memoriesKey, []);
+}
+
+/** Adds or replaces a memory, and publishes the catalog in which Swift and Siri find it. */
+export async function saveMemory(memory: AppIntentMemory): Promise<void> {
+  await withSerializedStateUpdate(async () => {
+    const others = (await getMemories()).filter(({ id }) => id !== memory.id);
+    const memories = [memory, ...others];
+    await writeJson<AppIntentMemory[]>(memoriesKey, memories);
+    await setEntityCatalogAsync(
+      'memory',
+      memories.map(({ id, title, text }) => ({ id, title, subtitle: text }))
+    );
+  });
 }
 
 type AppIntentHandlerDescriptor = {

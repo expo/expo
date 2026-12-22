@@ -6,7 +6,7 @@ import path from 'path';
 import prompts from 'prompts';
 import type { PromptObject } from 'prompts';
 
-export const ALL_INIT_EXAMPLES = ['minimal', 'counter', 'restaurant', 'mail'] as const;
+export const ALL_INIT_EXAMPLES = ['minimal', 'counter', 'restaurant', 'mail', 'memories'] as const;
 
 export type InitExample = (typeof ALL_INIT_EXAMPLES)[number];
 
@@ -36,6 +36,9 @@ const EXAMPLE_DESCRIPTIONS: Record<InitExample, string> = {
   counter: 'Adds a Siri shortcut that opens the app and dispatches an increaseCounter invocation.',
   restaurant: 'Adds a dish-ordering shortcut backed by a dynamic Dish entity catalog.',
   mail: 'Adds a mail draft example that uses Apple App Intent schema domains, with no shortcut phrases.',
+  memories:
+    'Adds Siri tools that save and update facts the person asks the app to remember, and a skill ' +
+    'that tells Siri when to use them. Needs the iOS 27.3 SDK and expo-task-manager.',
 };
 
 const EXAMPLE_TEMPLATE_FILES: Record<InitExample, string[]> = {
@@ -53,6 +56,14 @@ const EXAMPLE_TEMPLATE_FILES: Record<InitExample, string[]> = {
     'examples/mail/Entities/MailAccountEntity.swift',
     'examples/mail/Queries/MailDraftEntityQuery.swift',
     'examples/mail/Queries/MailAccountEntityQuery.swift',
+  ],
+  memories: [
+    'examples/memories/AddMemoryIntent.swift',
+    'examples/memories/UpdateMemoryIntent.swift',
+    'examples/memories/Entities/MemoryEntity.swift',
+    'examples/memories/Entities/NewMemory.swift',
+    'examples/memories/Queries/MemoryEntityQuery.swift',
+    'examples/memories/skills/memories/SKILL.md',
   ],
 };
 
@@ -87,6 +98,43 @@ const VISUAL_INTELLIGENCE_REGISTRATION = `      if #available(iOS 18.0, macOS 15
 
 /** Finds the registration in an `AppIntentsSetup.swift` on disk, however it is formatted around. */
 const VISUAL_INTELLIGENCE_REGISTRATION_PATTERN = /registerIndexed\s*\(\s*["']mailDraft["']/;
+
+/** Indexes the published memories in Spotlight, which is the only way Siri finds one. */
+const MEMORIES_REGISTRATION = `      #if canImport(AppIntents, _version: 301.2) && !os(tvOS) // iOS 27.3 SDK
+      if #available(iOS 27.3, macOS 27.3, *) {
+        AppEntityIdentifierRegistry.shared.registerIndexed("memory", as: MemoryEntity.self)
+      }
+      #endif`;
+
+/** Printed, not written: the tasks belong in a module the app imports at startup. */
+const MEMORIES_TASKS_SNIPPET = `import { setEntityCatalogAsync, type AppIntentInvocation } from 'expo-app-intents';
+import * as TaskManager from 'expo-task-manager';
+
+// getMemoriesAsync, addMemoryAsync and setMemoryTextAsync stand for your app's memory storage.
+async function publishMemoriesAsync() {
+  const memories = await getMemoriesAsync();
+  const catalog = memories.map(({ id, title, text }) => ({ id, title, subtitle: text }));
+  await setEntityCatalogAsync('memory', catalog);
+}
+
+TaskManager.defineTask<AppIntentInvocation>('addMemory', async ({ data: { params } }) => {
+  const title = String(params.title ?? '').trim();
+  if (!title) {
+    throw new Error('A memory needs a title.');
+  }
+  const memory = await addMemoryAsync(title, String(params.text ?? ''));
+  await publishMemoriesAsync();
+  return memory.id;
+});
+
+TaskManager.defineTask<AppIntentInvocation>('updateMemory', async ({ data: { params } }) => {
+  const memory = await setMemoryTextAsync(String(params.id), String(params.text));
+  if (!memory) {
+    throw new Error('That memory no longer exists.');
+  }
+  await publishMemoriesAsync();
+  return memory.id;
+});`;
 
 const DONATIONS_DESCRIPTION =
   'Adds extensions to the example intents that let JavaScript donate them, so Siri and Spotlight ' +
@@ -165,6 +213,7 @@ function hasDonationRegistration(contents: string, entry: DonationEntry): boolea
 function renderAppIntentsSetup(options: {
   hasShortcuts: boolean;
   visualIntelligence: boolean;
+  memories: boolean;
   donationEntries: readonly DonationEntry[];
 }): string {
   const onCreate: string[] = [];
@@ -173,6 +222,9 @@ function renderAppIntentsSetup(options: {
   }
   if (options.visualIntelligence) {
     onCreate.push(VISUAL_INTELLIGENCE_REGISTRATION);
+  }
+  if (options.memories) {
+    onCreate.push(MEMORIES_REGISTRATION);
   }
   if (options.hasShortcuts) {
     onCreate.push(`      Task {
@@ -609,6 +661,23 @@ async function warnAboutMissingEntityRegistrationAsync(
   );
 }
 
+/** Warns when the `AppIntentsSetup.swift` this run kept does not register the memory entity. */
+async function warnAboutMissingMemoryRegistrationAsync(
+  filePath: string,
+  directory: string
+): Promise<void> {
+  const contents = await fs.readFile(filePath, 'utf8');
+  if (contents.includes('MemoryEntity')) {
+    return;
+  }
+
+  const { snippet, location } = getOnCreateSnippet(contents, directory, MEMORIES_REGISTRATION);
+  console.warn(
+    `${directory}/AppIntentsSetup.swift already exists and init never overwrites it, so MemoryEntity ` +
+      `is not registered and Siri cannot find a memory to update. Add this to ${location}:\n\n${snippet}\n`
+  );
+}
+
 /**
  * Warns when donation code was requested but the `AppIntentsSetup.swift` this run kept does not
  * register every donatable intent.
@@ -1031,6 +1100,7 @@ export async function runInit(options: InitOptions): Promise<void> {
   const { projectRoot, directory, examples, templatesDir } = options;
   const visualIntelligence = options.visualIntelligence ?? false;
   const donations = options.donations ?? false;
+  const memories = examples.includes('memories');
   assertVisualIntelligenceSelection(examples, visualIntelligence);
   assertDonationsSelection(examples, donations);
   const donationEntries = donations ? getDonationEntries(examples, visualIntelligence) : [];
@@ -1071,6 +1141,7 @@ export async function runInit(options: InitOptions): Promise<void> {
     renderAppIntentsSetup({
       hasShortcuts,
       visualIntelligence,
+      memories,
       donationEntries,
     }),
     written,
@@ -1079,7 +1150,11 @@ export async function runInit(options: InitOptions): Promise<void> {
   );
 
   for (const templateFile of getTemplateFiles(examples, visualIntelligence, donationEntries)) {
-    const destinationPath = getDestinationPath(templateFile);
+    // The config plugin reads skills from a sibling of the intents directory.
+    const destinationPath = getDestinationPath(templateFile).replace(
+      /^skills\//,
+      `../${path.basename(intentsDir)}-skills/`
+    );
     const destination = path.join(intentsDir, destinationPath);
     if (existsSync(destination)) {
       skipped.push(destinationPath);
@@ -1141,11 +1216,22 @@ export async function runInit(options: InitOptions): Promise<void> {
   if (visualIntelligence && keptExistingAppIntentsSetup) {
     await warnAboutMissingEntityRegistrationAsync(appIntentsSetupPath, directory);
   }
+  if (memories && keptExistingAppIntentsSetup) {
+    await warnAboutMissingMemoryRegistrationAsync(appIntentsSetupPath, directory);
+  }
   if (donationEntries.length > 0 && keptExistingAppIntentsSetup) {
     await warnAboutMissingDonationRegistrationsAsync(
       appIntentsSetupPath,
       directory,
       donationEntries
+    );
+  }
+  if (memories) {
+    console.log(
+      `\nThe memory tools run JavaScript tasks, which need expo-task-manager ` +
+        `(npx expo install expo-task-manager). Define the tasks at the top level of a module that ` +
+        `your app imports at startup, because Siri can start the app in the background:\n\n` +
+        `${MEMORIES_TASKS_SNIPPET}\n`
     );
   }
   console.log(

@@ -1,7 +1,7 @@
 import type { AppIntentInvocation } from 'expo-app-intents';
 import * as TaskManager from 'expo-task-manager';
 
-import { recordBackgroundCounterInvocation } from './AppIntentsStore';
+import { getMemories, recordBackgroundCounterInvocation, saveMemory } from './AppIntentsStore';
 
 /** Run by `IncreaseCounterInBackgroundIntent` in Swift, which waits for the message it returns. */
 export const increaseCounterInBackgroundTaskName = 'app-intents-increase-counter-in-background';
@@ -54,3 +54,23 @@ TaskManager.defineTask<AppIntentInvocation>(
     }
   }
 );
+
+/** Run by `AddMemoryIntent` in Swift. Siri tells the person the message of an error it throws. */
+TaskManager.defineTask<AppIntentInvocation>('addMemory', async ({ data: { id, params } }) => {
+  const title = String(params.title ?? '').trim();
+  if (!title) {
+    throw new Error('A memory needs a title.');
+  }
+  await saveMemory({ id, title, text: String(params.text ?? '') });
+  return id;
+});
+
+/** Run by `UpdateMemoryIntent` in Swift. */
+TaskManager.defineTask<AppIntentInvocation>('updateMemory', async ({ data: { params } }) => {
+  const memory = (await getMemories()).find(({ id }) => id === params.id);
+  if (!memory) {
+    throw new Error('That memory no longer exists.');
+  }
+  await saveMemory({ ...memory, text: String(params.text) });
+  return memory.id;
+});
