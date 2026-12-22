@@ -1,8 +1,26 @@
 #include <jni.h>
+#include <memory>
 #include <thread>
 
 #include "EXGLNativeApi.h"
 #include "EXPlatformUtils.h"
+
+namespace {
+
+// Deletes the global reference with its last copy. `threadLocalEnv` can be unset on the thread
+// that destroys the context, so the deleter gets the env from the VM.
+std::shared_ptr<_jobject> makeSharedGlobalRef(JNIEnv *env, jobject object) {
+  JavaVM *vm = nullptr;
+  env->GetJavaVM(&vm);
+  return std::shared_ptr<_jobject>(env->NewGlobalRef(object), [vm](jobject ref) {
+    JNIEnv *currentEnv = nullptr;
+    if (vm->GetEnv(reinterpret_cast<void **>(&currentEnv), JNI_VERSION_1_6) == JNI_OK) {
+      currentEnv->DeleteGlobalRef(ref);
+    }
+  });
+}
+
+} // namespace
 
 extern "C" {
 
@@ -27,11 +45,11 @@ Java_expo_modules_gl_cpp_EXGL_EXGLContextPrepare
 (JNIEnv *env, jclass clazz, jlong jsiPtr, jint exglCtxId, jobject glContext) {
   threadLocalEnv = env;
   jclass GLContextClass = env->GetObjectClass(glContext);
-  jobject glContextRef = env->NewGlobalRef(glContext);
+  std::shared_ptr<_jobject> glContextRef = makeSharedGlobalRef(env, glContext);
   jmethodID flushMethodRef = env->GetMethodID(GLContextClass, "flush", "()V");
 
   std::function<void(void)> flushMethod = [glContextRef, flushMethodRef] {
-    threadLocalEnv->CallVoidMethod(glContextRef, flushMethodRef);
+    threadLocalEnv->CallVoidMethod(glContextRef.get(), flushMethodRef);
   };
   EXGLContextPrepare((void *) jsiPtr, exglCtxId, flushMethod);
 }
