@@ -31,8 +31,11 @@ afterEach(() => {
   fs.rmSync(projectRoot, { recursive: true, force: true });
 });
 
-function writeSkill(name: string, frontMatter = `name: ${name}\ndescription: Does a thing.`) {
-  writeFile(`app-intents-skills/${name}/SKILL.md`, `---\n${frontMatter}\n---\n\n# ${name}\n`);
+function writeSkill(name: string) {
+  writeFile(
+    `app-intents-skills/${name}/SKILL.md`,
+    `---\nname: ${name}\ndescription: Does a thing.\n---\n`
+  );
 }
 
 function appConfig(name = 'HelloWorld') {
@@ -166,33 +169,5 @@ describe('Siri skills bundle', () => {
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
     const copiedSkill = path.join(projectRoot, BUNDLE_PATH, 'Skills/find-notes');
     expect(fs.lstatSync(copiedSkill).isDirectory()).toBe(true);
-  });
-
-  it.each([
-    ['values on the next line', 'name:\n  find-notes\ndescription:\n  Finds notes.'],
-    ['a block scalar', 'name: find-notes\ndescription: >-\n  Finds notes.'],
-    ['quotes and Windows line endings', 'name: "find-notes"\r\ndescription: \'Finds notes.\'\r'],
-  ])('accepts front matter with %s', async (_, frontMatter) => {
-    writeSkill('find-notes', frontMatter);
-
-    await prebuild();
-
-    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
-  });
-
-  it.each([
-    ['has another name than its folder', 'find-notes', 'name: search\ndescription: Finds notes.'],
-    ['has no description', 'find-notes', 'name: find-notes\ndescription:\nother: value'],
-    ['has a name that Xcode does not allow', 'Find_Notes', undefined],
-  ])('fails when a skill %s', async (_, folder, frontMatter) => {
-    writeSkill(folder, frontMatter);
-
-    await expect(prebuild()).rejects.toThrow(`'app-intents-skills/${folder}/SKILL.md'`);
-  });
-
-  it('fails when a skill folder has no SKILL.md', async () => {
-    writeFile('app-intents-skills/find-notes/notes.md', '# Notes\n');
-
-    await expect(prebuild()).rejects.toThrow("'app-intents-skills/find-notes/SKILL.md'");
   });
 });

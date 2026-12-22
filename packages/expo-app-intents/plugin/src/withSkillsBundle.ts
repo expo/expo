@@ -10,9 +10,6 @@ const SKILLS_BUNDLE = 'Skills.skillsbundle';
  */
 const SKILLS_BUNDLE_FILE_TYPE = 'wrapper.skillsbundle';
 
-/** The rule that the skills compiler has for a skill name. */
-const SKILL_NAME_PATTERN = /^(?=.{1,64}$)[a-z0-9]+(-[a-z0-9]+)*$/;
-
 function findSkillFolders(skillsDirectory: string): string[] {
   // `statSync` follows symlinks, so a linked skill folder counts.
   return fs
@@ -23,27 +20,6 @@ function findSkillFolders(skillsDirectory: string): string[] {
         fs.statSync(path.join(skillsDirectory, name), { throwIfNoEntry: false })?.isDirectory()
     )
     .sort();
-}
-
-/** Xcode rejects the same skills, but its error does not say what to fix. */
-function validateSkill(projectRoot: string, skillDirectory: string): void {
-  const folder = path.basename(skillDirectory);
-  const skillFile = path.join(skillDirectory, 'SKILL.md');
-  const contents = fs.existsSync(skillFile) ? fs.readFileSync(skillFile, 'utf8') : '';
-  const frontMatter = contents.match(/^\uFEFF?---\s*\n(.*?)\n---/s)?.[1] ?? '';
-  const name = frontMatter.match(/^name:\s*(["']?)(.+?)\1\s*$/m)?.[2];
-  // The text can start on the next line, indented.
-  const hasDescription = /^description:[ \t]*(\r?\n[ \t]+)?\S/m.test(frontMatter);
-
-  if (name !== folder || !hasDescription || !SKILL_NAME_PATTERN.test(folder)) {
-    throw new Error(
-      `expo-app-intents cannot add the Siri skill '${path.relative(projectRoot, skillFile)}', ` +
-        `because the file is missing or its front matter is not valid. Start the file with:\n\n` +
-        `---\nname: ${folder}\ndescription: <what the skill does, and when Siri should use it>\n---\n\n` +
-        `The name must match the folder name, and can have 1-64 lowercase letters, digits and ` +
-        `single hyphens.`
-    );
-  }
 }
 
 function addSkillsBundleReference(project: XcodeProject, projectName: string): XcodeProject {
@@ -89,7 +65,7 @@ function removeSkillsBundleReference(project: XcodeProject, projectName: string)
 
 /**
  * Copies the Siri skills in `skillsDirectory` (`<name>/SKILL.md` each) into the app's skills bundle
- * at prebuild. A project without a skills directory is left unchanged.
+ * at prebuild. Xcode validates them. A project without a skills directory is left unchanged.
  */
 export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
   config,
@@ -105,9 +81,6 @@ export const withSkillsBundle: ConfigPlugin<{ skillsDirectory: string }> = (
       '.xcodeproj'
     );
     const skillFolders = findSkillFolders(skillsDirectory);
-    for (const folder of skillFolders) {
-      validateSkill(projectRoot, path.join(skillsDirectory, folder));
-    }
 
     const bundlePath = path.join(platformProjectRoot, projectName, SKILLS_BUNDLE);
     fs.rmSync(bundlePath, { recursive: true, force: true });
