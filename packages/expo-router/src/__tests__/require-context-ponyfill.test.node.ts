@@ -19,7 +19,7 @@ it('can scan a sub-directory', () => {
   );
 });
 
-describe('symlinks', () => {
+(canCreateSymlinks() ? describe : describe.skip)('symlinks', () => {
   let appDir: string;
 
   beforeEach(() => {
@@ -98,3 +98,16 @@ it('will match a directory', () => {
   // But not this file
   expect(context.keys()).not.toContain('./require-context-ponyfill.test.node.ts');
 });
+
+function canCreateSymlinks() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-router-symlink-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'target.tsx'), '');
+    fs.symlinkSync(path.join(dir, 'target.tsx'), path.join(dir, 'linked.tsx'), 'file');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
