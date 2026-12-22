@@ -18,6 +18,10 @@ object ExponentUrls {
     "staging-u.expo.dev"
   )
 
+  // Characters to leave as they are: the reserved ones java.net.URI accepts in a path, and "%" so an
+  // encoded path isn't encoded twice.
+  private const val URL_CHARACTERS = "/:?#@!$&'()*+,;=%"
+
   private fun isHttpsHost(host: String?): Boolean {
     return HTTPS_HOSTS.contains(host)
   }
@@ -76,8 +80,30 @@ object ExponentUrls {
     val baseUrl = ExponentManifest.httpManifestUrl(manifestUrl).toString()
     return try {
       URI(baseUrl).withRootPath().resolve(rawUrl).toString()
+    } catch (e: IllegalArgumentException) {
+      // Asset paths come from the app config unencoded, so they can hold a space.
+      runCatching { URI(baseUrl).withRootPath().resolve(Uri.encode(rawUrl, URL_CHARACTERS)).toString() }.getOrDefault(rawUrl)
     } catch (e: Exception) {
       rawUrl
+    }
+  }
+
+  /**
+   * The manifest JSON with `extra.expoClient.iconUrl` resolved against the URL the manifest was served
+   * from. Development servers send it relative to that URL, like the bundle URL. Returns a copy when it
+   * changes, so [manifestJson] isn't modified.
+   */
+  @JvmStatic fun resolveManifestIconUrl(manifestJson: JSONObject, manifestUrl: String): JSONObject {
+    val iconUrl = manifestJson.optJSONObject("extra")?.optJSONObject("expoClient")?.opt("iconUrl") as? String
+    if (iconUrl.isNullOrEmpty()) {
+      return manifestJson
+    }
+    val resolvedUrl = resolveManifestUrl(iconUrl, manifestUrl)
+    if (resolvedUrl == iconUrl) {
+      return manifestJson
+    }
+    return JSONObject(manifestJson.toString()).apply {
+      getJSONObject("extra").getJSONObject("expoClient").put("iconUrl", resolvedUrl)
     }
   }
 
