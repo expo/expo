@@ -838,4 +838,6 @@ export type AudioPlaylistStatus = {
   loop: AudioPlaylistLoopMode;
   /** Whether the current track just finished playing. */
   didJustFinish: boolean;
+  /** Error of a track that failed to load, sent with the update for that failure. */
+  error?: AudioPlaylistError | null;
 };
