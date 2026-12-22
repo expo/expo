@@ -154,7 +154,26 @@ export function convertRedirect(path: string, config: RedirectConfig) {
     }
   }
 
-  return `/${mergeVariablesWithPath(config.destination, params)}${suffix}`;
+  const destination = `/${mergeVariablesWithPath(config.destination, params)}`;
+  const sourceOnlyParams = Object.entries(params);
+  if (!sourceOnlyParams.length) {
+    return `${destination}${suffix}`;
+  }
+
+  // Like `expo-server`, source-only params go first, and an original param with the same name is dropped.
+  const hashIndex = suffix.indexOf('#');
+  const hash = hashIndex === -1 ? '' : suffix.slice(hashIndex);
+  const query = new URLSearchParams(
+    sourceOnlyParams.map(([name, value]) => [name, Array.isArray(value) ? value.join('/') : value])
+  );
+  for (const [name, value] of new URLSearchParams(
+    hashIndex === -1 ? suffix : suffix.slice(0, hashIndex)
+  )) {
+    if (!query.has(name)) {
+      query.append(name, value);
+    }
+  }
+  return `${destination}?${query}${hash}`;
 }
 
 export function mergeVariablesWithPath(path: string, params: Record<string, string | string[]>) {
