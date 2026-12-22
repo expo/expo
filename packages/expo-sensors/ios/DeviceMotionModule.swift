@@ -111,7 +111,7 @@ public final class DeviceMotionModule: Module {
           "timestamp": data.timestamp
         ],
         "orientation": getDeviceOrientationRotation(),
-        "interval": Double(self.motionManager.deviceMotionUpdateInterval)
+        "interval": Double(self.motionManager.deviceMotionUpdateInterval) * 1000.0
       ])
     }
   }
