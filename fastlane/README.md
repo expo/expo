@@ -23,22 +23,6 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 
 
-### ios prepare_schemes
-
-```sh
-[bundle exec] fastlane ios prepare_schemes
-```
-
-
-
-### ios test_module
-
-```sh
-[bundle exec] fastlane ios test_module
-```
-
-
-
 ### ios unit_tests
 
 ```sh
