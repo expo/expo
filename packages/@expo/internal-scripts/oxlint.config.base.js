@@ -24,6 +24,7 @@ export default defineConfig({
     '**/dist/**',
     '**/vendor/**',
     '**/__generated__/**',
+    '**/*.generated.*',
     '**/.expo/**',
     '**/.next/**',
   ],

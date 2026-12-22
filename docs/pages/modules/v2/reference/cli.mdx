@@ -57,14 +57,25 @@ The file also declares `NativePackage`, the type of the object that `requireNati
 
 A native type that has no TypeScript equivalent becomes `unknown`, and the command shows a warning. The command doesn't read the **node_modules**, **Pods**, **Tests**, **example**, and **examples** directories, and a few other directories for builds and tests.
 
-| Option               | Description                                                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `[packageDir]`       | The directory of the module. Defaults to the current directory.                                                            |
-| `-o`, `--out <path>` | The file to write, relative to the directory of the module. Defaults to **src/native.types.ts**.                           |
-| `--check`            | Doesn't write the file. Exits with code 1 when the file is missing, out of date, or no longer necessary. Use it in CI.     |
-| `--scanner <path>`   | The scanner executable to use. Defaults to the scanner of the `expo-modules-macros` version that `expo-modules-core` uses. |
+| Option               | Description                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[packageDir]`       | The directory of the module. Defaults to the current directory.                                                                                             |
+| `-o`, `--out <path>` | The file to write, relative to the directory of the module. Overrides `typegen.output` in **expo-module.config.json**. Defaults to **src/native.types.ts**. |
+| `--check`            | Doesn't write the file. Exits with code 1 when the file is missing, out of date, or no longer necessary. Use it in CI.                                      |
+| `--scanner <path>`   | The scanner executable to use. Defaults to the scanner of the `expo-modules-macros` version that `expo-modules-core` uses.                                  |
 
 The command replaces only a file that it generated. When the module exports nothing, it deletes the file.
+
+To set the output file path for a module without passing `--out` on every run, add `typegen.output` to **expo-module.config.json**:
+
+```json expo-module.config.json
+{
+  "platforms": ["apple", "android"],
+  "typegen": {
+    "output": "src/custom/native.types.ts"
+  }
+}
+```
 
 ### Check the types in CI
 

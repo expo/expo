@@ -1,4 +1,20 @@
-import { describeCounts, describeEmptyScan, describeWarnings } from '../typegenCommand';
+import { SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION } from 'expo-modules-macros';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+import {
+  describeCounts,
+  describeEmptyScan,
+  describeWarnings,
+  typegenCommand,
+} from '../typegenCommand';
+
+// The scanned paths are not real packages, so scan with the macros this CLI is developed against.
+jest.mock('../../scanner/resolveMacros', () => ({
+  ...jest.requireActual('../../scanner/resolveMacros'),
+  resolveMacros: () => jest.requireActual('expo-modules-macros'),
+}));
 
 const FILE = '/pkg/ios/Demo.swift';
 
@@ -131,5 +147,140 @@ describe(describeCounts, () => {
         views: 2,
       })
     ).toBe('2 modules, 1 shared object, 2 classes, 3 unions, 2 views');
+  });
+});
+
+describe(typegenCommand, () => {
+  const sampleScan = {
+    schemaVersion: SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION,
+    exports: {
+      records: [],
+      sharedObjects: [],
+      classes: [],
+      modules: [
+        {
+          name: 'MyModule',
+          jsName: 'MyModule',
+          file: '/pkg/ios/Demo.swift',
+          accessLevel: 'public',
+          events: [],
+          functions: [],
+          properties: [],
+        },
+      ],
+      enums: [],
+      unions: [],
+      views: [],
+    },
+    stats: { durationMs: 1, filesParsed: 1, filesScanned: 1 },
+  };
+
+  let tmpDir: string;
+  let logSpy: jest.SpyInstance;
+  let errorSpy: jest.SpyInstance;
+  let warnSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-modules-cli-'));
+    process.exitCode = undefined;
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
+    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    process.exitCode = undefined;
+    logSpy.mockRestore();
+    errorSpy.mockRestore();
+    warnSpy.mockRestore();
+  });
+
+  function writeFakeScanner(): string {
+    const scannerPath = path.join(tmpDir, 'fake-scanner');
+    fs.writeFileSync(
+      scannerPath,
+      `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(JSON.stringify(sampleScan))});\n`,
+      { mode: 0o755 }
+    );
+    return scannerPath;
+  }
+
+  it('writes to src/native.types.ts by default', async () => {
+    const scanner = writeFakeScanner();
+    const packageDir = path.join(tmpDir, 'pkg');
+    fs.mkdirSync(packageDir);
+
+    await typegenCommand(['--scanner', scanner, packageDir]);
+
+    expect(fs.existsSync(path.join(packageDir, 'src', 'native.types.ts'))).toBe(true);
+  });
+
+  it('reads typegen.output from expo-module.config.json', async () => {
+    const scanner = writeFakeScanner();
+    const packageDir = path.join(tmpDir, 'pkg');
+    fs.mkdirSync(packageDir);
+    fs.writeFileSync(
+      path.join(packageDir, 'expo-module.config.json'),
+      JSON.stringify({ typegen: { output: 'src/app-metrics/native.types.ts' } })
+    );
+
+    await typegenCommand(['--scanner', scanner, packageDir]);
+
+    expect(fs.existsSync(path.join(packageDir, 'src', 'app-metrics', 'native.types.ts'))).toBe(
+      true
+    );
+    expect(fs.existsSync(path.join(packageDir, 'src', 'native.types.ts'))).toBe(false);
+  });
+
+  it('overrides typegen.output in expo-module.config.json with --out', async () => {
+    const scanner = writeFakeScanner();
+    const packageDir = path.join(tmpDir, 'pkg');
+    fs.mkdirSync(packageDir);
+    fs.writeFileSync(
+      path.join(packageDir, 'expo-module.config.json'),
+      JSON.stringify({ typegen: { output: 'src/from-config.ts' } })
+    );
+
+    await typegenCommand(['--scanner', scanner, '--out', 'src/from-cli.ts', packageDir]);
+
+    expect(fs.existsSync(path.join(packageDir, 'src', 'from-cli.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(packageDir, 'src', 'from-config.ts'))).toBe(false);
+  });
+
+  it('uses typegen.output in expo-module.config.json with --check', async () => {
+    const scanner = writeFakeScanner();
+    const packageDir = path.join(tmpDir, 'pkg');
+    fs.mkdirSync(packageDir);
+    fs.writeFileSync(
+      path.join(packageDir, 'expo-module.config.json'),
+      JSON.stringify({ typegen: { output: 'src/custom.ts' } })
+    );
+
+    await typegenCommand(['--scanner', scanner, '--check', packageDir]);
+
+    expect(process.exitCode).toBe(1);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('custom.ts'));
+
+    process.exitCode = undefined;
+    await typegenCommand(['--scanner', scanner, packageDir]);
+    await typegenCommand(['--scanner', scanner, '--check', packageDir]);
+
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([
+    ['empty', ''],
+    ['only spaces', '   '],
+    ['padded with whitespace', ' src/out.ts'],
+    ['the package directory', '.'],
+  ])('rejects an --out value that is %s', async (_, value) => {
+    const scanner = writeFakeScanner();
+    const packageDir = path.join(tmpDir, 'pkg');
+    fs.mkdirSync(packageDir);
+
+    await expect(
+      typegenCommand(['--scanner', scanner, '--out', value, packageDir])
+    ).rejects.toThrow(/Invalid `--out` value/);
   });
 });
