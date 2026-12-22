@@ -490,14 +490,17 @@ describe('Stack.Toolbar integration tests', () => {
         },
         { initialUrl: '/other' }
       );
+      await act(() => jest.runAllTicks());
 
       expect(screen.getByTestId('index', { includeHiddenElements: true })).not.toBeVisible();
-      // A hidden subtree runs no layout effects, so header items register only once shown.
+      // A hidden subtree runs no layout effects, so header items register from a microtask.
       expect(
         MockedScreenStackItem.mock.calls.findLast(([props]) =>
           props.screenId.startsWith('index:')
         )?.[0].headerConfig?.headerRightBarButtonItems
-      ).toBeUndefined();
+      ).toEqual([
+        expect.objectContaining({ type: 'button', icon: { type: 'sfSymbol', name: 'star' } }),
+      ]);
       expect(
         screen.getAllByTestId('RouterToolbarItem', { includeHiddenElements: true })
       ).toHaveLength(1);
@@ -517,6 +520,42 @@ describe('Stack.Toolbar integration tests', () => {
         expect.objectContaining({ systemImageName: 'heart' }),
         undefined
       );
+    });
+
+    it('removes toolbar items that mount and unmount while Activity hides the route', async () => {
+      let setEditing: Dispatch<SetStateAction<boolean>> = () => {};
+      const getIndexItems = () =>
+        MockedScreenStackItem.mock.calls.findLast(([props]) =>
+          props.screenId.startsWith('index:')
+        )?.[0].headerConfig?.headerRightBarButtonItems;
+
+      await renderRouter({
+        _layout: () => <Stack activityEnabled={1} />,
+        index: function Index() {
+          const [editing, updateEditing] = useState(false);
+          setEditing = updateEditing;
+          return editing ? (
+            <Stack.Toolbar placement="right">
+              <Stack.Toolbar.Button icon="star" />
+            </Stack.Toolbar>
+          ) : null;
+        },
+        other: () => <View testID="other" />,
+      });
+
+      await act(() => router.push('/other'));
+      await act(() => setEditing(true));
+      await act(() => jest.runAllTicks());
+
+      expect(getIndexItems()).toEqual([
+        expect.objectContaining({ type: 'button', icon: { type: 'sfSymbol', name: 'star' } }),
+      ]);
+
+      await act(() => setEditing(false));
+      await act(() => jest.runAllTicks());
+
+      expect(screen.getByTestId('other')).toBeVisible();
+      expect(getIndexItems()).toBeUndefined();
     });
   });
 });

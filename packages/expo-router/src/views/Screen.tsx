@@ -1,9 +1,9 @@
 'use client';
 import type { ReactElement, ReactNode } from 'react';
-import { isValidElement, useCallback, useInsertionEffect, useRef } from 'react';
+import { isValidElement, useCallback } from 'react';
 
 import { useNavigation } from '../useNavigation';
-import { useSafeLayoutEffect } from './useSafeLayoutEffect';
+import { useActivityLayoutEffect } from './useActivityLayoutEffect';
 
 export type ScreenProps<TOptions extends Record<string, any> = Record<string, any>> = {
   /**
@@ -25,31 +25,15 @@ export function Screen<TOptions extends object = object>({ name, options }: Scre
     );
   }
   const navigation = useNavigation();
-  const pendingSetOptions = useRef<(() => void) | undefined>(undefined);
 
   const setOptions = useCallback(() => {
-    pendingSetOptions.current = undefined;
     if (options && Object.keys(options).length) {
       // React Navigation will infinitely loop in some cases if an empty object is passed to setOptions.
       // https://github.com/expo/router/issues/452
       navigation.setOptions(options);
     }
   }, [navigation, options]);
-
-  // React runs insertion effects, and no layout effects, in a route that an `Activity` hides.
-  useInsertionEffect(() => {
-    pendingSetOptions.current = setOptions;
-    Promise.resolve().then(() => {
-      if (pendingSetOptions.current === setOptions) {
-        setOptions();
-      }
-    });
-    return () => {
-      pendingSetOptions.current = undefined;
-    };
-  }, [setOptions]);
-
-  useSafeLayoutEffect(setOptions, [setOptions]);
+  useActivityLayoutEffect(setOptions);
 
   return null;
 }

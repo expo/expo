@@ -167,6 +167,7 @@ describe('Screen', () => {
       },
       { initialUrl: '/feedback' }
     );
+    await act(() => jest.runAllTicks());
 
     expect(screen.getByTestId('feedback')).toBeVisible();
     expect(screen.getByTestId('recents-title', { includeHiddenElements: true })).toHaveTextContent(
@@ -192,11 +193,50 @@ describe('Screen', () => {
       ),
       'settings/index': () => <Stack.Screen options={{ title: 'Settings' }} />,
     });
+    await act(() => jest.runAllTicks());
 
     expect(screen.getByTestId('index')).toBeVisible();
     expect(screen.getByTestId('settings-title', { includeHiddenElements: true })).toHaveTextContent(
       'Settings'
     );
+  });
+
+  it('should apply Stack.Title and Stack.Toolbar of a tab that has not been opened', async () => {
+    await renderRouter({
+      _layout: () => (
+        <NativeTabs activityEnabled>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="settings" />
+        </NativeTabs>
+      ),
+      index: () => <View testID="index" />,
+      'settings/_layout': () => (
+        <Stack
+          screenOptions={{
+            header: ({ options }) => (
+              <View testID="settings-header">
+                <Text>{options.title}</Text>
+                {options.headerRight?.({})}
+              </View>
+            ),
+          }}
+        />
+      ),
+      'settings/index': () => (
+        <>
+          <Stack.Title>Settings</Stack.Title>
+          <Stack.Toolbar placement="right" asChild>
+            <Text>Edit</Text>
+          </Stack.Toolbar>
+        </>
+      ),
+    });
+    await act(() => jest.runAllTicks());
+
+    expect(screen.getByTestId('index')).toBeVisible();
+    expect(
+      screen.getByTestId('settings-header', { includeHiddenElements: true })
+    ).toHaveTextContent('SettingsEdit');
   });
 
   it('should set options of focused and hidden routes in StrictMode', async () => {
@@ -227,6 +267,7 @@ describe('Screen', () => {
       },
       { wrapper: StrictMode }
     );
+    await act(() => jest.runAllTicks());
 
     expect(screen.getByTestId('home-title')).toHaveTextContent('Home');
     expect(screen.getByTestId('settings-title', { includeHiddenElements: true })).toHaveTextContent(
@@ -258,6 +299,7 @@ describe('Screen', () => {
 
     await act(() => router.push('/details'));
     await act(() => setTitle('Inbox (1)'));
+    await act(() => jest.runAllTicks());
 
     expect(screen.getByTestId('details')).toBeVisible();
     expect(screen.getByTestId('index-title', { includeHiddenElements: true })).toHaveTextContent(
