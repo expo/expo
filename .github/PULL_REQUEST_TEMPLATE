@@ -16,7 +16,7 @@ Then identify the code path that causes it. Use one or two sentences for each.
 Describe each solution you considered and its performance impact in one or two sentences.
 Explain why you chose this approach over the others and what the diff changes.
 For device-specific issues, limit the fix to affected devices or explain why it must apply to all.
-For stacked PRs, list them in order and identify this one.
+For stacked PRs that are not in a GitHub stack, list them in order and identify this one.
 If you used an AI tool, name it and describe its contribution in one line.
 -->
 
