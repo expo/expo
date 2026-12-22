@@ -106,6 +106,12 @@ async function addPinnedPackagesAsync(packages: Record<string, string>) {
     ['config', 'set', '--location=project', '--json', 'overrides', JSON.stringify(overrides)],
     { cwd: EXPO_DIR }
   );
+  // `patches/react-native.patch` applies to one react-native version, and pnpm fails on unused patches.
+  await spawnAsync(
+    'pnpm',
+    ['config', 'set', '--location=project', '--json', 'allowUnusedPatches', 'true'],
+    { cwd: EXPO_DIR }
+  );
 }
 
 async function updateExpoModulesAsync() {
