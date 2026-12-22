@@ -14,7 +14,7 @@ type ActionOptions = {
   all: boolean;
 };
 
-const importantProjects = ['apps/bare-expo/ios', 'apps/expo-go/ios'];
+const importantProjects = ['apps/bare-expo/ios'];
 const otherProjects = ['apps/minimal-tester/ios', 'apps/native-tests/ios'];
 
 export async function action(options: ActionOptions): Promise<boolean> {
@@ -45,7 +45,7 @@ export async function action(options: ActionOptions): Promise<boolean> {
       }
     }
   }
-  logger.success('🥳 All iOS projects have up-to-date local pods');
+  logger.success('🥳 All CocoaPods projects have up-to-date local pods');
   return true;
 }
 

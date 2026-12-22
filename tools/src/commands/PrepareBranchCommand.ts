@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import fs from 'fs-extra';
 import path from 'path';
 
-import { EXPO_DIR } from '../Constants';
+import { EXPO_DIR, EXPO_GO_DIR } from '../Constants';
 import * as Directories from '../Directories';
 import Git, { GitDirectory } from '../Git';
 import logger from '../Logger';
@@ -49,12 +49,7 @@ type Step = {
   runAsync: () => Promise<void>;
 };
 
-const PODS_PATHS = [
-  'apps/bare-expo/ios/Pods',
-  'apps/bare-expo/ios/build',
-  'apps/expo-go/ios/Pods',
-  'apps/expo-go/ios/build',
-];
+const PODS_PATHS = ['apps/bare-expo/ios/Pods', 'apps/bare-expo/ios/build'];
 
 function createSteps(): Step[] {
   const reactNativeDir = Directories.getReactNativeSubmoduleDir();
@@ -117,6 +112,19 @@ function createSteps(): Step[] {
         }
       },
     },
+    {
+      title: 'Regenerating the Swift packages of Expo Go',
+      async runAsync() {
+        if (process.platform !== 'darwin') {
+          logger.warn('Skipping the Swift packages (macOS only).');
+          return;
+        }
+        await fs.remove(path.join(EXPO_GO_DIR, 'ios', 'build'));
+        await spawnAsync(path.join(EXPO_GO_DIR, 'scripts', 'setup-ios.sh'), [], {
+          stdio: 'inherit',
+        });
+      },
+    },
   ];
 }
 
@@ -160,7 +168,7 @@ export default (program: Command) => {
     .command('prepare-branch')
     .alias('pb')
     .description(
-      'Cleans and reinstalls dependencies, pods and build caches before publishing from an SDK branch'
+      'Cleans and reinstalls dependencies, pods, Swift packages and build caches before publishing from an SDK branch'
     )
     .option(
       '-f, --force',

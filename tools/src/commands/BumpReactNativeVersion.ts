@@ -8,7 +8,7 @@ import ora from 'ora';
 import path from 'path';
 import { glob } from 'tinyglobby';
 
-import { EXPO_DIR } from '../Constants';
+import { EXPO_DIR, EXPO_GO_DIR } from '../Constants';
 import Git from '../Git';
 import logger from '../Logger';
 import { spawnErrorOutput } from '../Utils';
@@ -23,6 +23,8 @@ const MODULE_TEMPLATE_PACKAGE_JSON_PATH = path.join(
   'expo-module-template/$package.json'
 );
 
+const PNPM_WORKSPACE_PATH = path.join(EXPO_DIR, 'pnpm-workspace.yaml');
+
 const REACT_NATIVE_PACKAGE = 'react-native';
 const REACT_NATIVE_SCOPE = '@react-native/';
 
@@ -31,7 +33,7 @@ export default (program: Command) => {
     .command('bump-react-native-version')
     .alias('bump-rn')
     .option('-v, --version <version>', 'The react-native version to bump to')
-    .option('--no-pods', 'Skip installing pods in the apps that commit a Podfile.lock')
+    .option('--no-pods', 'Skip installing pods and updating the Swift packages of Expo Go')
     .description(
       'Bumps the react-native and @react-native/* package versions across all packages, apps, and templates in the repo'
     )
@@ -60,6 +62,8 @@ async function main(options: { version?: string; pods: boolean }) {
     totalUpdated++;
   }
 
+  await updateReactNativePatchKey(newVersion);
+
   if (await updateModuleTemplate(newVersion)) {
     totalUpdated++;
   }
@@ -73,6 +77,9 @@ async function main(options: { version?: string; pods: boolean }) {
 
   if (options.pods && (await shouldInstallPodsAsync())) {
     await installPodsInApps();
+
+    logger.info('\nUpdating the Swift packages of Expo Go...\n');
+    await spawnAsync(path.join(EXPO_GO_DIR, 'scripts', 'setup-ios.sh'), [], { stdio: 'inherit' });
   }
 
   logger.success('Done!');
@@ -89,7 +96,7 @@ async function shouldInstallPodsAsync(): Promise<boolean> {
     {
       type: 'confirm',
       name: 'shouldInstallPods',
-      message: 'Do you want to install pods in all apps?',
+      message: 'Do you want to install pods in all apps and update the Swift packages of Expo Go?',
       default: true,
     },
   ]);
@@ -200,6 +207,23 @@ async function updateRootOverride(newVersion: string): Promise<boolean> {
 }
 
 /**
+ * Moves the `react-native@<version>` key of `patchedDependencies` to the new version in the contents
+ * of pnpm-workspace.yaml. pnpm fails to install when a patch matches no installed version.
+ */
+export function updateReactNativePatchVersion(contents: string, newVersion: string): string {
+  return contents.replace(/^(\s+react-native@)[^:\s]+(?=: patches\/)/m, `$1${newVersion}`);
+}
+
+async function updateReactNativePatchKey(newVersion: string): Promise<void> {
+  const contents = await fs.readFile(PNPM_WORKSPACE_PATH, 'utf8');
+  const updated = updateReactNativePatchVersion(contents, newVersion);
+  if (updated !== contents) {
+    await fs.writeFile(PNPM_WORKSPACE_PATH, updated);
+    logger.log(`  Updated ${chalk.cyan('pnpm-workspace.yaml')} (patchedDependencies)`);
+  }
+}
+
+/**
  * Updates react-native and @react-native/* versions in the contents of the module template's
  * `$package.json`. It's an EJS template rather than JSON, so the versions are replaced as text.
  * Only version ranges are replaced, so that peer dependencies such as `"react-native": "*"` stay intact.
@@ -244,11 +268,10 @@ async function updateBundledNativeModules(newVersion: string): Promise<void> {
 /**
  * Runs `pod install` in the given directory. If it fails with a message suggesting
  * `pod update <dep>`, it automatically runs `pod update <deps> --no-repo-update`,
- * accumulating dependencies across retries. `initialDepsToUpdate` starts with that
- * `pod update` right away (a full install with only those pods unlocked).
+ * accumulating dependencies across retries.
  */
-async function podInstallAsync(cwd: string, initialDepsToUpdate: string[] = []): Promise<void> {
-  const depsToUpdate = new Set<string>(initialDepsToUpdate);
+async function podInstallAsync(cwd: string): Promise<void> {
+  const depsToUpdate = new Set<string>();
 
   while (true) {
     try {
@@ -278,22 +301,15 @@ async function podInstallAsync(cwd: string, initialDepsToUpdate: string[] = []):
 
 /**
  * Maps tracked `ios/Podfile.lock` paths (relative to the repo root) to their unique app directories.
- * Expo Go goes last: it builds React Native from `react-native-lab` and is the slowest.
  */
 export function getPodInstallAppDirs(trackedPodfileLocks: string[]): string[] {
-  const appDirs = [...new Set(trackedPodfileLocks.map((lock) => path.dirname(path.dirname(lock))))];
-  return [...appDirs.filter((dir) => !isExpoGo(dir)), ...appDirs.filter(isExpoGo)];
-}
-
-function isExpoGo(appDir: string): boolean {
-  return path.basename(appDir) === 'expo-go';
+  return [...new Set(trackedPodfileLocks.map((lock) => path.dirname(path.dirname(lock))))];
 }
 
 /**
  * Runs `pod install` sequentially in every app whose `ios/Podfile.lock` is tracked by git.
- * Only those locks belong in the upgrade PR, and `git ls-files` skips the `apps/eas-expo-go/ios`
- * symlink to `apps/expo-go/ios` and the apps that gitignore their lock. One install at a time
- * avoids concurrent CocoaPods writes to the same Pods directory.
+ * Only those locks belong in the upgrade PR, and `git ls-files` skips the apps that gitignore their
+ * lock. One install at a time avoids concurrent CocoaPods writes to the same Pods directory.
  */
 async function installPodsInApps(): Promise<void> {
   const { stdout } = await Git.runAsync(['ls-files', '--', 'apps/*/ios/Podfile.lock']);
@@ -305,17 +321,7 @@ async function installPodsInApps(): Promise<void> {
   for (const appDir of appDirs) {
     const spinner = ora({ text: `Installing pods in ${chalk.cyan(appDir)}`, indent: 2 }).start();
     try {
-      if (isExpoGo(appDir)) {
-        // Expo Go builds React Native from react-native-lab, whose codegen output is gitignored
-        // and must be rebuilt after the submodule moves, or `pod install` fails in codegen.
-        await spawnAsync('pnpm', ['run', 'install:react-native-lab'], { cwd: EXPO_DIR });
-      }
-      // In Expo Go, hermes-engine is an external podspec at a fixed react-native-lab path, so a
-      // plain `pod install` reuses the cached podspec and keeps the old Hermes version in the lock.
-      await podInstallAsync(
-        path.join(EXPO_DIR, appDir, 'ios'),
-        isExpoGo(appDir) ? ['hermes-engine'] : []
-      );
+      await podInstallAsync(path.join(EXPO_DIR, appDir, 'ios'));
       spinner.succeed(`Installed pods in ${chalk.cyan(appDir)}`);
     } catch (error: any) {
       spinner.fail(`Failed to install pods in ${appDir}`);
@@ -327,8 +333,7 @@ async function installPodsInApps(): Promise<void> {
   if (failedAppDirs.length > 0) {
     throw new Error(
       `Pod install failed in ${failedAppDirs.join(', ')}. Fix the errors above, then run ` +
-        '`pod install` in the ios directory of each listed app ' +
-        '(for expo-go: `pod update hermes-engine --no-repo-update`).'
+        '`pod install` in the ios directory of each listed app.'
     );
   }
 }
