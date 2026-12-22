@@ -23,11 +23,7 @@ let package = Package(
       ],
       path: "ios",
       exclude: ["ExpoMediaLibrary.podspec", "Tests", "ImageLoader"],
-      resources: [.copy("PrivacyInfo.xcprivacy")],
-      linkerSettings: [
-        .linkedFramework("Photos"),
-        .linkedFramework("PhotosUI"),
-      ]
+      resources: [.copy("PrivacyInfo.xcprivacy")]
     )
   ],
   swiftLanguageModes: [.v5]
