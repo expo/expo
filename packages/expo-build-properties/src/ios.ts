@@ -95,8 +95,28 @@ export const withIosInfoPlist: ConfigPlugin<PluginConfigType> = (config, props) 
   if (reactNativeReleaseLevel) {
     config = withIosReactNativeReleaseLevel(config, { reactNativeReleaseLevel });
   }
+  const networkInspector = props.ios?.networkInspector;
+  if (networkInspector != null) {
+    config = withIosNetworkInspector(config, { networkInspector });
+  }
 
   return config;
+};
+
+// expo-dev-launcher reads this key at runtime in every iOS Debug build. The
+// `EX_DEV_CLIENT_NETWORK_INSPECTOR` Podfile property is kept for older versions of expo-dev-launcher.
+const withIosNetworkInspector: ConfigPlugin<{ networkInspector: boolean }> = (
+  config,
+  { networkInspector }
+) => {
+  return withInfoPlist(config, (config) => {
+    if (networkInspector) {
+      delete config.modResults.EXDevClientNetworkInspector;
+    } else {
+      config.modResults.EXDevClientNetworkInspector = false;
+    }
+    return config;
+  });
 };
 
 const withIosReactNativeReleaseLevel: ConfigPlugin<{

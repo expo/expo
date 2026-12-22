@@ -8,6 +8,7 @@ export declare class NativeHeadingWatchHandleClass extends SharedObject<{
   pause(): void;
   resume(): boolean;
   withFilter(degrees: number): NativeHeadingWatchHandleClass;
+  withTrueHeading(enabled: boolean): NativeHeadingWatchHandleClass;
   restart(): boolean;
   status(): HeadingWatchStatus;
 }

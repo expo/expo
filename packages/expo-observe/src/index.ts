@@ -45,6 +45,8 @@ export type {
   ObserveConfig,
   ObserveConsent,
   ObserveEventName,
+  ObserveExpoUpdatesIntegrationConfig,
+  ObserveExpoUpdatesLogEntryCode,
   ObserveFeedback,
   ObserveIntegrationsConfig,
   ObserveModule,
@@ -53,5 +55,6 @@ export type {
   ObserveNavigationIntegrationConfig,
   ObserveNetworkTracesConfig,
   ObserveReanimatedIntegrationConfig,
+  ObserveReportErrorOptions,
 } from './types';
 export { useObserve } from './useObserve';

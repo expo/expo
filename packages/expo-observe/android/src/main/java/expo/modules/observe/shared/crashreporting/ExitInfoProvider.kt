@@ -31,18 +31,16 @@ internal data class ExitRecord(
     get() = "$timestampMillis:$pid:$reason"
 
   /**
-   * Crashes: managed (`REASON_CRASH`), native (`REASON_CRASH_NATIVE`), and signal
-   * kills (`REASON_SIGNALED`, e.g. a SIGSEGV the OS records as a bare signal
-   * rather than a native crash). Also ANRs and low-memory kills. Every other
-   * reason, such as a user-requested stop, is ignored.
+   * Includes managed crashes, native crashes, signal deaths, ANRs, and low-memory kills.
+   * A bare SIGKILL only counts if the app was in the foreground or visible.
    */
   val isCrashOrSystemKill: Boolean
     get() = reason == ApplicationExitInfo.REASON_CRASH ||
       reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-      reason == ApplicationExitInfo.REASON_SIGNALED ||
+      (reason == ApplicationExitInfo.REASON_SIGNALED && (status != SIGKILL || isForeground)) ||
       exitKind != null
 
-  // Without low-memory kill reports, the system records a low-memory kill as a plain SIGKILL.
+  // On devices without low-memory kill reporting, a bare SIGKILL can represent a low-memory kill.
   val mayBeUnreportedLowMemoryKill: Boolean
     get() = !isLowMemoryKillReportSupported && reason == ApplicationExitInfo.REASON_SIGNALED && status == SIGKILL
 

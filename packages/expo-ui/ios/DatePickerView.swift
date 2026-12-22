@@ -33,7 +33,10 @@ public struct DatePickerView: View {
         date = newValue ?? Date()
       }
       .onAppear {
-        date = props.selection ?? Date()
+        // Set the selection after the first layout, so SwiftUI measures the compact picker with the real date.
+        DispatchQueue.main.async {
+          date = props.selection ?? Date()
+        }
       }
 #endif
   }

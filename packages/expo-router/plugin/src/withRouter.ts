@@ -1,5 +1,5 @@
 import { validate } from '@expo/schema-utils';
-import { type ConfigPlugin, withInfoPlist, withPodfile } from 'expo/config-plugins';
+import { type ConfigPlugin, IOSConfig, withInfoPlist, withPodfile } from 'expo/config-plugins';
 import { styleText } from 'node:util';
 
 const schema = require('../options.json');
@@ -25,6 +25,9 @@ const withExpoHeadIos: ConfigPlugin = (config) => {
 };
 
 const withGammaScreens: ConfigPlugin = (config) => {
+  if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
+    return config;
+  }
   return withPodfile(config, (config) => {
     if (!config.modResults.contents.includes('RNS_GAMMA_ENABLED')) {
       config.modResults.contents = `# Set by expo-router. This enables Fabric-only features from react-native-screens\nENV['RNS_GAMMA_ENABLED'] ||= '1'\n${config.modResults.contents}`;
@@ -108,7 +111,7 @@ export type Props = {
    * polyfilled to support relative requests from this origin in production. The development
    * origin is inferred using the Expo CLI development server.
    */
-  origin?: string | boolean;
+  origin?: string | false;
   /**
    * A more specific origin URL used in the `expo-router/head` module for iOS handoff.
    * @default origin
@@ -143,7 +146,7 @@ export type Props = {
       };
   /**
    * Enable or disable partial route type generation.
-   * @default true
+   * @default false
    */
   partialRouteTypes?: boolean;
   /**

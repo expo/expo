@@ -1,4 +1,4 @@
-import { shouldMinify } from '../resolveOptions';
+import { resolveMinifierConfig, shouldMinify } from '../resolveOptions';
 
 describe(shouldMinify, () => {
   it(`returns false when hermes + bytecode`, () => {
@@ -76,5 +76,52 @@ describe(shouldMinify, () => {
         },
       })
     ).toBe(false);
+  });
+});
+
+describe(resolveMinifierConfig, () => {
+  it(`defaults compress.arrows to false for hermes profiles`, () => {
+    expect(
+      resolveMinifierConfig(
+        { compress: { reduce_funcs: false }, output: { comments: false } },
+        { unstable_transformProfile: 'hermes-stable' }
+      )
+    ).toEqual({
+      compress: { reduce_funcs: false, arrows: false },
+      output: { comments: false },
+    });
+
+    expect(
+      resolveMinifierConfig(
+        { output: { comments: false } },
+        { unstable_transformProfile: 'hermes-canary' }
+      )
+    ).toEqual({
+      compress: { arrows: false },
+      output: { comments: false },
+    });
+
+    expect(
+      resolveMinifierConfig({ compress: true }, { unstable_transformProfile: 'hermes-stable' })
+    ).toEqual({
+      compress: { arrows: false },
+    });
+  });
+
+  it(`preserves explicit compress.arrows and compress: false for hermes profiles`, () => {
+    const explicitArrows = { compress: { arrows: true, reduce_funcs: false } };
+    expect(
+      resolveMinifierConfig(explicitArrows, { unstable_transformProfile: 'hermes-stable' })
+    ).toBe(explicitArrows);
+
+    const disabledCompress = { compress: false };
+    expect(
+      resolveMinifierConfig(disabledCompress, { unstable_transformProfile: 'hermes-stable' })
+    ).toBe(disabledCompress);
+  });
+
+  it(`leaves minifierConfig unchanged for non-hermes profiles`, () => {
+    const config = { compress: { reduce_funcs: false } };
+    expect(resolveMinifierConfig(config, { unstable_transformProfile: 'default' })).toBe(config);
   });
 });

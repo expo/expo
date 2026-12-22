@@ -402,10 +402,11 @@ public class MediaLibraryModule: Module, PhotoLibraryObserverHandler {
 
   private func writePairedVideoAsset(videoResource: PHAssetResource, asset: PHAsset, result: [String: Any?], promise: Promise) {
     let fileName = videoResource.originalFilename
-    let tempDir = FileManager.default.temporaryDirectory
+    let tempDir = appContext?.config.temporaryDirectory ?? FileManager.default.temporaryDirectory
     let fileExt = getFileExtension(from: fileName).replacingOccurrences(of: ".", with: "")
     let tempId = UUID().uuidString
     let fileUrl = tempDir.appendingPathComponent(tempId).appendingPathExtension(fileExt)
+    try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     var width = CGFloat(asset.pixelWidth)
     var height = CGFloat(asset.pixelHeight)
     PHAssetResourceManager.default().writeData(for: videoResource, toFile: fileUrl, options: nil) { error in

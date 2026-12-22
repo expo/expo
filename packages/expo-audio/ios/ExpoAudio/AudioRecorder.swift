@@ -1,6 +1,16 @@
+#if os(iOS)
+import ExpoMediaSession
 import ExpoModulesCore
 
-private let recordingStatus = "recordingStatusUpdate"
+@Record
+struct RecordingStatusEvent {
+  var id: String
+  var isFinished: Bool
+  var hasError: Bool
+  var error: String?
+  var url: String?
+  var mediaServicesDidReset: Bool?
+}
 
 enum RecordingState {
   case idle
@@ -11,39 +21,178 @@ enum RecordingState {
   case error
 }
 
-class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
-  let id = UUID().uuidString
+@SharedObject
+public final class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler, SessionCommandTarget {
+  @JS
+  let id: String = UUID().uuidString
   private var recordingDelegate: RecordingDelegate?
   private var startTimestamp = 0
   private var totalRecordedDuration = 0
-  private var currentState: RecordingState = .idle
-  private var recordingSession = AVAudioSession.sharedInstance()
+  internal var currentState: RecordingState = .idle
+  private var reportedEncodeError = false
   var allowsRecording = false
   private var isPausedBySystem = false
   weak var owningRegistry: AudioComponentRegistry?
   private var mediaServicesDidReset = false
   private var currentOptions: RecordingOptions?
-  private var currentSessionOptions: AVAudioSession.CategoryOptions = []
   private var durationLimitSeconds: TimeInterval?
+  var continuesInBackground = false
+  let sessionUse: SessionUseSlot
 
   private var isPrepared: Bool {
     currentState == .prepared || currentState == .recording || currentState == .paused
   }
 
-  init(_ ref: AVAudioRecorder, options: RecordingOptions) {
+  init(
+    _ ref: AVAudioRecorder,
+    options: RecordingOptions,
+    session: any MediaSessionManaging = MediaSessionManager.shared
+  ) {
     currentOptions = options
+    sessionUse = SessionUseSlot(session: session, label: "recorder")
     super.init(ref)
+    sessionUse.client = "expo-audio:recorder:\(id)"
+    sessionUse.target = self
     recordingDelegate = RecordingDelegate(resultHandler: self)
     ref.delegate = recordingDelegate
   }
 
-  var isRecording: Bool {
+  @Event("recordingStatusUpdate")
+  var onRecordingStatusUpdate: (RecordingStatusEvent) -> Void
+
+  @JS
+  nonisolated var isRecording: Bool {
     ref.isRecording
   }
 
-  var currentTime: Double {
-    let time = ref.currentTime * 1000
-    return time.isNaN ? 0 : time
+  @JS
+  nonisolated var currentTime: Double {
+    ref.currentTime
+  }
+
+  @JS
+  func record(_ options: RecordOptions?) throws -> [String: Any] {
+    try AudioRecordingRequester.requirePermission()
+    try requireSessionUse()
+
+    switch (options?.atTime, options?.forDuration) {
+    case let (atTime?, forDuration?):
+      let absoluteTime = ref.deviceCurrentTime + TimeInterval(atTime)
+      try recordForDuration(TimeInterval(forDuration), atTime: absoluteTime)
+      return getRecordingStatus()
+    case let (atTime?, nil):
+      let absoluteTime = ref.deviceCurrentTime + TimeInterval(atTime)
+      try record(atTime: absoluteTime)
+      return getRecordingStatus()
+    case let (nil, forDuration?):
+      try recordForDuration(TimeInterval(forDuration))
+      return getRecordingStatus()
+    case (nil, nil):
+      return try startRecording()
+    }
+  }
+
+  @JS
+  func pause() throws {
+    try AudioRecordingRequester.requirePermission()
+    pauseRecording()
+  }
+
+  @JS
+  func prepareToRecordAsync(_ options: RecordingOptions?) async throws {
+    try AudioRecordingRequester.requireUsageDescription()
+    let use = sessionUse.sync {
+      sessionUse.begin(sessionRequirements)
+    }
+    do {
+      try await use.activated()
+    } catch {
+      sessionUse.sync {
+        sessionUse.end(ifCurrent: use)
+      }
+      currentState = .error
+      throw AudioRecordingException("Failed to configure audio session: \(error.localizedDescription)")
+    }
+    do {
+      try await sessionUse.queue.perform {
+        guard self.sessionUse.isCurrent(use) else {
+          throw AudioRecordingException(
+            "The recorder was stopped while it was preparing. Call prepareToRecordAsync() again to record"
+          )
+        }
+        try self.prepare(options: options)
+      }
+    } catch {
+      sessionUse.sync {
+        sessionUse.end(ifCurrent: use)
+      }
+      throw error
+    }
+  }
+
+  @JS
+  func stop() async throws {
+    try AudioRecordingRequester.requirePermission()
+    try await sessionUse.queue.perform {
+      self.stopRecording()
+      self.sessionUse.end()
+    }
+  }
+
+  func setContinuesInBackground(_ continuesInBackground: Bool) {
+    sessionUse.sync {
+      self.continuesInBackground = continuesInBackground
+      sessionUse.update(sessionRequirements)
+    }
+  }
+
+  private func requireSessionUse() throws {
+    let lostSession = sessionUse.sync {
+      isPrepared && !sessionUse.hasUse
+    }
+    if lostSession {
+      throw AudioRecordingException(
+        "The recorder lost its audio session, for example after an interruption that did not resume. Call prepareToRecordAsync() again before record()"
+      )
+    }
+  }
+
+  private var sessionRequirements: SessionRequirements {
+    SessionRequirements(capabilities: .record, continuesInBackground: continuesInBackground)
+  }
+
+  @JS
+  func getStatus() -> [String: Any] {
+    getRecordingStatus()
+  }
+
+  @JS
+  func startRecordingAtTime(_ seconds: Double) throws {
+    try AudioRecordingRequester.requirePermission()
+    try requireSessionUse()
+    try record(atTime: TimeInterval(seconds))
+  }
+
+  @JS("recordForDuration")
+  func recordForDurationFromJS(_ seconds: Double) throws {
+    try AudioRecordingRequester.requirePermission()
+    try requireSessionUse()
+    try recordForDuration(TimeInterval(seconds))
+  }
+
+  @JS
+  func getAvailableInputs() -> [[String: Any]] {
+    RecordingUtils.getAvailableInputs()
+  }
+
+  @JS
+  func getCurrentInput() throws -> [String: Any] {
+    try RecordingUtils.getCurrentInput()
+  }
+
+  @JS
+  func setInput(_ input: String) throws {
+    try RecordingUtils.setInput(input)
   }
 
   var deviceCurrentTime: Int {
@@ -51,6 +200,7 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
     return time.isNaN ? 0 : Int(time)
   }
 
+  @JS
   var uri: String {
     ref.url.absoluteString
   }
@@ -78,26 +228,14 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
     }
   }
 
-  func prepare(
-    options: RecordingOptions?,
-    sessionOptions: AVAudioSession.CategoryOptions = [],
-    deactivateSessionOnFailure: Bool = true
-  ) throws {
+  func prepare(options: RecordingOptions?) throws {
     if currentState == .recording {
+      currentState = .stopped
       ref.stop()
     }
     resetDurationTracking()
     durationLimitSeconds = nil
     mediaServicesDidReset = false
-
-    let session = AVAudioSession.sharedInstance()
-    do {
-      try session.setCategory(.playAndRecord, mode: .default, options: sessionOptions)
-      try session.setActive(true)
-    } catch {
-      currentState = .error
-      throw AudioRecordingException("Failed to configure audio session: \(error.localizedDescription)")
-    }
 
     if let options = options ?? currentOptions {
       let newRecorder: AVAudioRecorder
@@ -105,16 +243,13 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
         newRecorder = try AudioUtils.createRecorder(directory: recordingDirectory(for: options), with: options)
       } catch {
         currentState = .error
-        if deactivateSessionOnFailure {
-          try? session.setActive(false)
-        }
         throw error
       }
 
       currentOptions = options
-      currentSessionOptions = sessionOptions
       ref.delegate = nil
       ref = newRecorder
+      reportedEncodeError = false
       ref.delegate = recordingDelegate
     }
 
@@ -213,8 +348,8 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
       return
     }
 
-    ref.stop()
     currentState = .stopped
+    ref.stop()
     resetDurationTracking()
     durationLimitSeconds = nil
   }
@@ -249,7 +384,7 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
       "canRecord": isPrepared,
       "isRecording": currentState == .recording,
       "durationMillis": totalDuration,
-      "fileSize": fileSize,
+      "fileSize": Int(fileSize),
       "mediaServicesDidReset": mediaServicesDidReset,
       "url": ref.url.absoluteString
     ]
@@ -269,58 +404,71 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
 
     if let options = currentOptions {
       do {
-        try prepare(options: options, sessionOptions: currentSessionOptions)
-        emit(event: recordingStatus, payload: [
-          "id": id,
-          "isFinished": true,
-          "hasError": false,
-          "error": nil,
-          "url": nil,
-          "mediaServicesDidReset": true
-        ])
+        try prepare(options: options)
+        onRecordingStatusUpdate(RecordingStatusEvent(
+          id: id,
+          isFinished: true,
+          hasError: false,
+          error: nil,
+          url: nil,
+          mediaServicesDidReset: true
+        ))
         return
       } catch {}
     }
 
     currentState = .error
-    emit(event: recordingStatus, payload: [
-      "id": id,
-      "isFinished": true,
-      "hasError": true,
-      "error": "Media services were reset by the system",
-      "url": nil,
-      "mediaServicesDidReset": true
-    ])
+    onRecordingStatusUpdate(RecordingStatusEvent(
+      id: id,
+      isFinished: true,
+      hasError: true,
+      error: "Media services were reset by the system",
+      url: nil,
+      mediaServicesDidReset: true
+    ))
   }
 
   func didFinish(_ recorder: AVAudioRecorder, successfully flag: Bool) {
-    // Update internal state when recording finishes automatically (e.g., from recordForDuration)
-    currentState = .stopped
-    resetDurationTracking()
-    durationLimitSeconds = nil
+    // The encoder already reported this recorder's failure with its own description.
+    if !flag && recorder === ref && reportedEncodeError {
+      return
+    }
 
-    emit(event: recordingStatus, payload: [
-      "id": id,
-      "isFinished": true,
-      "hasError": false,
-      "error": nil,
-      "url": recorder.url.absoluteString
-    ])
+    // A stop() or a new prepare already reset the state, and a later use may be live.
+    if recorder === ref && (currentState == .recording || currentState == .paused) {
+      currentState = flag ? .stopped : .error
+      resetDurationTracking()
+      durationLimitSeconds = nil
+      endSessionUseLater()
+    }
+
+    onRecordingStatusUpdate(RecordingStatusEvent(
+      id: id,
+      isFinished: true,
+      hasError: !flag,
+      error: flag ? nil : "The recording did not finish successfully. Prepare the recorder and record again.",
+      url: flag ? recorder.url.absoluteString : nil,
+      mediaServicesDidReset: false
+    ))
   }
 
   func encodeErrorDidOccur(_ recorder: AVAudioRecorder, error: Error?) {
-    // Update internal state on error
-    currentState = .error
-    resetDurationTracking()
-    durationLimitSeconds = nil
+    if recorder === ref {
+      reportedEncodeError = true
+      currentState = .error
+      resetDurationTracking()
+      durationLimitSeconds = nil
+      endSessionUseLater()
+    }
 
-    emit(event: recordingStatus, payload: [
-      "id": id,
-      "isFinished": true,
-      "hasError": true,
-      "error": error?.localizedDescription,
-      "url": nil
-    ])
+    onRecordingStatusUpdate(RecordingStatusEvent(
+      id: id,
+      isFinished: true,
+      hasError: true,
+      error: error?.localizedDescription,
+      url: nil,
+      mediaServicesDidReset: false
+    ))
   }
 
   private func recordingDirectory(for options: RecordingOptions) throws -> URL {
@@ -331,8 +479,22 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
     return URL(fileURLWithPath: path)
   }
 
-  override func sharedObjectWillRelease() {
+  func endSessionUse() {
+    sessionUse.sync {
+      sessionUse.end()
+    }
+  }
+
+  // The recorder can call its delegate from inside stop(), which runs on the session use queue.
+  private func endSessionUseLater() {
+    sessionUse.queue.async { [sessionUse] in
+      sessionUse.end()
+    }
+  }
+
+  public override func sharedObjectWillRelease() {
     owningRegistry?.remove(self)
+    endSessionUseLater()
 
     if currentState == .recording {
       ref.stop()
@@ -341,4 +503,31 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
     ref.delegate = nil
     recordingDelegate = nil
   }
+
+  func sessionPause(reason: SessionPauseReason) {
+    pauseForSystem()
+  }
+
+  func sessionResume() {
+    try? resumeAfterSystemPause()
+  }
+
+  func sessionDuck(_ isDucked: Bool) {}
+
+  func sessionDidFail(_ error: Error) {
+    guard currentState == .recording || currentState == .paused else {
+      return
+    }
+    pauseForSystem()
+    appContext?.jsLogger.warn(
+      "[expo-audio] Recording was stopped because the audio session failed: \(error.localizedDescription). Another app may hold a higher-priority session, for example a phone call. Call `prepareToRecordAsync()` and then `record()` to start a new recording."
+    )
+  }
+
+  func sessionDidEnd() {
+    if currentState == .recording || currentState == .paused {
+      ref.stop()
+    }
+  }
 }
+#endif

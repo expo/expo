@@ -6,6 +6,7 @@ import type {
   Coordinates,
   GeocodeOptions,
   GetPositionOptions,
+  HeadingWatchOptions,
   LocationPermissionResponse,
   LocationProfile,
   LocationProviderRefType,
@@ -39,7 +40,7 @@ export declare class NativeLocationModuleNextClass extends NativeModule {
   watchPosition(profile?: LocationProfile): NativePositionWatchHandleClass;
   geocode(address: string, options?: GeocodeOptions): Promise<Address[]>;
   reverseGeocode(coordinates: Coordinates, options?: ReverseGeocodeOptions): Promise<Address[]>;
-  watchHeading(filter?: number): NativeHeadingWatchHandleClass;
+  watchHeading(options?: HeadingWatchOptions): NativeHeadingWatchHandleClass;
   LocationProvider: typeof NativeLocationProviderClass;
   PositionWatchHandle: typeof NativePositionWatchHandleClass;
   HeadingWatchHandle: typeof NativeHeadingWatchHandleClass;

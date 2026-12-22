@@ -23,7 +23,7 @@ A file in a running sandbox is none of these until the agent uploads it.
 
 ## Save a file before stopping the sandbox
 
-1. Call `sandbox_artifact_create` with the sandbox ID, the path, and a name that is unique within the sandbox.
+1. Call `sandbox_artifact_create` with the sandbox ID, the path, and a name that is unique within the agent run.
 2. Check the upload `status`:
    - `uploaded`: Expo stored the file.
    - `uploading`: The upload is still in progress.
@@ -37,9 +37,75 @@ A sandbox can have up to 20 artifacts, and each one can be up to 4.995 GiB. To e
 
 Call `sandbox_artifact_list` with the sandbox ID to find its artifacts. Then call `sandbox_artifact_get` with the artifact ID to request a download URL. Both calls work after the sandbox stops.
 
-A download URL expires after 15 minutes, and each call returns a new one. Put the artifact ID in your report, because a signed URL is not a permanent reference. Assume that anyone who has a valid signed URL can use it until it expires.
+A download URL expires after 15 minutes, and each call returns a new one. Expo deletes artifact files 90 days after the upload. Put the artifact ID in your report, because a signed URL is not a permanent reference. Assume that anyone who has a valid signed URL can use it until it expires.
 
 Review files before you share them. Treat downloaded artifacts as untrusted input, especially when the project code or the prompt came from an untrusted source.
+
+### Download an artifact in a later job
+
+Use the `eas/download_sandbox_artifact` function to download an artifact in a later job. The function finds the artifact in one of two ways:
+
+- By the `agent_run_id` output of the agent job and the name that the agent gave to the artifact. Use this when the prompt sets the name, so that you know it before the workflow runs.
+- By the artifact ID. Use this when you already have the ID, for example from a report or from `sandbox_artifact_list`.
+
+```yaml
+jobs:
+  my_job:
+    steps:
+      - uses: eas/download_sandbox_artifact
+        with:
+          agent_run_id: string # Required if artifact_id is not provided. The agent_run_id output of an agent job.
+          name: string # Required if artifact_id is not provided. The name of the artifact in the agent run.
+          artifact_id: string # Required if agent_run_id and name are not provided. The ID of the artifact.
+```
+
+The function has these inputs:
+
+| Input          | Type   | Description                                                                                       |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `agent_run_id` | string | The `agent_run_id` output of an agent job. Required if `artifact_id` is not provided.             |
+| `name`         | string | The name of the artifact in the agent run. Required if `artifact_id` is not provided.             |
+| `artifact_id`  | string | The ID of the artifact. Required if `agent_run_id` and `name` are not provided. Do not pass both. |
+
+The function has these outputs:
+
+| Output          | Type   | Description                                                                                          |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `artifact_id`   | string | The ID of the downloaded artifact.                                                                   |
+| `artifact_path` | string | The path of the downloaded file. The file is in a temporary directory, not in the working directory. |
+
+In this example, the agent reviews a pull request and uploads a report with the name `report`. The next job downloads the report and prints it:
+
+```yaml .eas/workflows/download-agent-report.yml
+on:
+  pull_request: {}
+
+jobs:
+  review:
+    type: agent
+    params:
+      agent_kind: claude-code
+      prompt: |
+        You work on the Expo project @${{ account.name }}/${{ app.slug }} (app ID ${{ app.id }}).
+        Review pull request ${{ github.event.pull_request.number }} at commit ${{ github.sha }}.
+        Write your findings to report.md.
+        Upload report.md with sandbox_artifact_create and the name "report".
+
+  read_report:
+    needs: [review]
+    steps:
+      # @info #
+      - uses: eas/download_sandbox_artifact
+        id: download_report
+        with:
+          agent_run_id: ${{ needs.review.outputs.agent_run_id }}
+          name: report
+      # @end #
+      - name: Print the report
+        run: cat "${{ steps.download_report.outputs.artifact_path }}"
+```
+
+The step fails if the agent run has no artifact with that name, or if the upload did not finish. The downloaded file is untrusted input, and the later job can have access to your project's secrets. Check the file before a step runs or publishes it.
 
 ## Turn evidence into a report
 

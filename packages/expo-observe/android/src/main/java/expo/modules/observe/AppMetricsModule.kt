@@ -30,6 +30,7 @@ import expo.modules.observe.shared.crashreporting.attributeAndStoreCrashReport
 import expo.modules.observe.shared.deleteStoredData
 import expo.modules.observe.shared.jserrors.ErrorReport
 import expo.modules.observe.shared.jserrors.ErrorSource
+import expo.modules.observe.shared.jserrors.IntegrationReports
 import expo.modules.observe.shared.jserrors.PendingErrorStore
 import expo.modules.observe.shared.jserrors.toLogRecord
 import expo.modules.observe.shared.logevents.FeedbackReport
@@ -154,6 +155,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           validateDisplayName(options?.displayName)
         )
         val severity = options?.severity?.toSeverity() ?: Severity.INFO
+        val record = LogRecord(
+          sessionId = mainSession.sessionId,
+          timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
+          name = validatedName,
+          body = validatedBody,
+          severity = severity.rawValue,
+          attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
+          droppedAttributesCount = sanitized.droppedCount
+        )
 
         scope.launch {
           // Attach any pending startup metrics first so the session has them
@@ -164,19 +174,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           // Globals merge happens inside `sessionManager.addLogs` so every
           // persistence path picks them up. The session waits for its row
           // before inserting.
-          mainSession.addLogs(
-            listOf(
-              LogRecord(
-                sessionId = mainSession.sessionId,
-                timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
-                name = validatedName,
-                body = validatedBody,
-                severity = severity.rawValue,
-                attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
-                droppedAttributesCount = sanitized.droppedCount
-              )
-            )
-          )
+          mainSession.addLogs(listOf(record))
         }
       }
 
@@ -296,6 +294,14 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
 
         JvmCrashHandler.currentSessionId = mainSession.sessionId
 
+        // Integrations that started before this session report to it from now on, and the records
+        // they made before are written now.
+        IntegrationReports.attach(mainSession.sessionId) { records ->
+          scope.launch {
+            mainSession.addLogs(records)
+          }
+        }
+
         spanWriter = SpanWriter(
           database = MetricsDatabase.getDatabase(context),
           scope = scope
@@ -374,8 +380,10 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           subscription = controller.subscribeToUpdatesStateChanges(this@AppMetricsModule)
         }
 
-        // Ingest fatal JS errors that a previous launch wrote to disk before terminating. Each is
+        // Ingest the errors that a previous launch wrote to disk before terminating. Each is
         // attributed to the session it was captured in (recorded in the file), not the new session.
+        // An integration error written before its session started has no session in the file, so
+        // the session of its process is found or created, as for a crash.
         // A session that never reached disk (crash before its row was inserted) makes the insert fail;
         // we swallow it and move on.
         // TODO(@ubax): move this drain and other resource-intensive startup work off the launch path
@@ -384,9 +392,26 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           if (!ObserveConsent.isGranted) {
             return@launch
           }
+          val processStartTimestamp = TimeUtils.getProcessStartWallClockTimestamp()
           PendingErrorStore.drain(context).forEach { pendingError ->
             runCatching {
-              sessionManager.addLogs(listOf(pendingError.toLogRecord()), sessionId = pendingError.sessionId)
+              val sessionId = pendingError.sessionId
+              val processId = pendingError.processId
+              if (sessionId != null) {
+                sessionManager.addLogs(listOf(pendingError.toLogRecord(sessionId)), sessionId = sessionId)
+              } else if (pendingError.isFromCurrentProcess(processStartTimestamp)) {
+                // This process wrote the error before this session attached, and it is still
+                // alive, so the error belongs to the live session.
+                mainSession.addLogs(listOf(pendingError.toLogRecord(mainSession.sessionId)))
+              } else if (processId != null) {
+                sessionManager.addLogForProcess(
+                  processId = processId,
+                  timestamp = pendingError.timestamp,
+                  currentSessionId = mainSession.sessionId,
+                  metadata = metadata,
+                  log = pendingError::toLogRecord
+                )
+              }
             }
           }
         }
@@ -414,6 +439,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         // is persisted before teardown. `stop` awaits the session-start job
         // first, so the INSERT lands before the UPDATE and the stamp doesn't
         // silently no-op on a missing row.
+        IntegrationReports.detach(mainSession.sessionId)
         runBlocking {
           mainSession.stop()
         }
@@ -466,8 +492,9 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         if (report.isFatal) {
           PendingErrorStore.write(context, report.toPendingError(mainSession.sessionId))
         } else {
+          val logRecord = report.toLogRecord(mainSession.sessionId)
           scope.launch {
-            mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
+            mainSession.addLogs(listOf(logRecord))
           }
         }
       }
@@ -650,7 +677,8 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false
+  @Field val isFatal: Boolean = false,
+  @Field val attributes: Map<String, Any?>? = null
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -658,7 +686,8 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal
+    isFatal = isFatal,
+    attributes = attributes
   )
 }
 

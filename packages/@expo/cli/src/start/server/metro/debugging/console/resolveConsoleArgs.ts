@@ -26,14 +26,15 @@ const INSTALL_SERIALIZER_EXPRESSION = `void Object.defineProperty(globalThis, '$
  */
 export async function resolveConsoleArgsAsync(
   session: ConsoleSession,
-  args: RemoteObject[]
+  args: RemoteObject[],
+  breakLength?: number
 ): Promise<string[]> {
   // Each value is boxed, so a revived promise is printed rather than awaited.
   const boxes = await Promise.all(args.map((arg) => resolveArgAsync(session, arg)));
   const values = boxes.map((box) => box.value);
   const errorStacks = args.filter(isError).map((arg) => arg.description);
   const text = formatWithOptions(
-    { colors: chalk.level > 0, breakLength: process.stdout.columns ?? 80 },
+    { colors: chalk.level > 0, ...(breakLength != null && { breakLength }) },
     ...values
   );
   return [text, ...errorStacks];

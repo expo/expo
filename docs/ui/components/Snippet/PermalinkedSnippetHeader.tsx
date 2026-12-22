@@ -1,4 +1,4 @@
-import { LinkBase } from '@expo/styleguide';
+import { Link } from '@expo/styleguide';
 import React from 'react';
 
 import { HeadingType } from '~/common/headingManager';
@@ -27,9 +27,13 @@ export const PermalinkedSnippetHeader = withHeadingManager(
         <SnippetHeader
           {...snippetHeaderProps}
           title={
-            <LinkBase href={'#' + heading.slug} as="a" className="text-inherit hocus:underline">
+            <Link
+              unstyled
+              href={'#' + heading.slug}
+              as="a"
+              className="text-inherit hocus:underline">
               {title}
-            </LinkBase>
+            </Link>
           }
         />
       </div>

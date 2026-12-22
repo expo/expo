@@ -109,6 +109,7 @@ When neither `branches` nor `tags` are provided, `branches` defaults to `['*']` 
 
 With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -149,6 +150,7 @@ With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run 
 
 Pair this trigger with the [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) job to remove Expo Update branches when GitHub branches are deleted. See the [Clean up update branches example](/eas/workflows/examples/branch-cleanup) for a complete workflow.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -193,6 +195,7 @@ With the `paths` list, you can trigger the workflow only when changes are made t
 
 You can add an [`if:`](#ontriggerif) condition to decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -273,6 +276,43 @@ on:
       - created
       - edited
       # other event types
+```
+
+### `on.issue_comment`
+
+Runs your workflow when someone creates, edits, or deletes a comment on an issue. The run uses the workflow files and the latest commit on the repository's default branch. In the [`github`](#github) context, `ref_name` is the name of the default branch and `sha` is its latest commit.
+
+> **info** Comments on closed issues do not trigger workflow runs. Comments on pull requests trigger only [`pull_request_comment`](#onpull_request_comment) workflow runs.
+
+With the `types` list, you can specify which events trigger the workflow. Defaults to `['created']` when not provided. Supported event types:
+
+- `created`
+- `edited`
+- `deleted`
+
+This trigger has no `branches` or `paths` filter.
+
+With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
+
+```yaml
+on:
+  # @info #
+  issue_comment:
+    # @end #
+    types:
+      - created
+      - edited
+      # other event types
+```
+
+> **warning** Any person who can comment on an issue in the repository can start a run. To limit runs to people with access to the repository, check `github.event.comment.author_association` in an [`if:`](#ontriggerif) condition.
+
+```yaml
+on:
+  issue_comment:
+    # @info #
+    if: ${{ startsWith(github.event.comment.body, '/build') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) }}
+    # @end #
 ```
 
 ### `on.app_store_connect`
@@ -561,7 +601,7 @@ EAS converts numbers and booleans to strings. A missing value, for example the o
 
 The `if` condition on a trigger decides whether a workflow run starts.
 
-You can add `if:` under `push`, `ref_delete`, `pull_request`, `pull_request_labeled`, `pull_request_comment`, `sentry.issue`, `observe.new_error`, and each `app_store_connect` event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`).
+You can add `if:` under `push`, `ref_delete`, `pull_request`, `pull_request_labeled`, `pull_request_comment`, `issue_comment`, `sentry.issue`, `observe.new_error`, and each `app_store_connect` event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`).
 
 The value is a boolean or an expression string. You can write it with or without the `${{ }}` wrapper.
 
@@ -634,6 +674,8 @@ Sets the [Expo Services environment variable](/eas/environment-variables/) envir
 - `development`
 
 The `environment` key is available on all jobs. When you omit it, the default depends on the job type: `build` jobs infer it from the build profile's `environment` in **eas.json**, `submit` jobs inherit it from the submitted build, `maestro` and `maestro-cloud` jobs default to `preview`, and all other jobs default to `production`. See [The job environment](/eas/workflows/environment/#the-job-environment) for details.
+
+A `build` job with `builder: gradle` or `builder: xcode` uses `production` for `store` builds and `preview` for other builds.
 
 ```yaml
 jobs:
@@ -1171,7 +1213,7 @@ To ease the migration from GitHub Actions to Expo Workflows we expose some conte
 ```ts
 type GitHubContext = {
   triggering_actor?: string;
-  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch';
+  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch' | 'issue_comment';
   sha: string;
   ref: string; // e.g. refs/heads/main
   ref_name: string; // e.g. main
@@ -1199,6 +1241,13 @@ type GitHubContext = {
       merged: boolean | null;
       // ... Other fields from the GitHub Pull Request webhook payload
     };
+    issue?: {
+      number: number;
+      title: string;
+      body: string | null;
+      state: 'open' | 'closed';
+      // ... Other fields from the GitHub issue_comment webhook payload
+    };
     comment?: {
       body: string;
       // ... Other fields from the GitHub issue_comment webhook payload
@@ -1217,7 +1266,7 @@ type GitHubContext = {
 };
 ```
 
-> **info** The `event` object contains the full [GitHub webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads). For `pull_request` events, `event.pull_request` includes fields from GitHub's Pull Request webhook payload, such as `github.event.pull_request.title` and `github.event.pull_request.body`. For edited pull request events, `github.event.changes` contains the fields that changed, such as `github.event.changes.base.ref.from` when the base branch changed. For `pull_request_comment` events, `event.comment.body` contains the comment text, and `event.pull_request.number` and `event.number` contain the pull request number. The type above lists a few useful fields, but additional fields such as `user`, `labels`, `milestone`, and others are also available.
+> **info** The `event` object contains the full [GitHub webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads). For `pull_request` events, `event.pull_request` includes fields from GitHub's Pull Request webhook payload, such as `github.event.pull_request.title` and `github.event.pull_request.body`. For edited pull request events, `github.event.changes` contains the fields that changed, such as `github.event.changes.base.ref.from` when the base branch changed. For `pull_request_comment` events, `event.comment.body` contains the comment text, and `event.pull_request.number` and `event.number` contain the pull request number. For `issue_comment` events, `event.comment.body` contains the comment text, and `event.issue.number` contains the issue number. The type above lists a few useful fields, but additional fields such as `user`, `labels`, `milestone`, and others are also available.
 
 If a workflow run is started from `eas workflow:run`, its `event_name` will be `workflow_dispatch` and all the rest of the properties will be empty.
 
@@ -1570,7 +1619,7 @@ jobs:
 
 #### `contains(value, substring)`
 
-Checks whether `value` contains `substring`.
+Checks whether `value` contains `substring`. If `value` is an array, checks whether one of its elements is equal to `substring`.
 
 Example:
 
@@ -1580,6 +1629,11 @@ jobs:
     if: ${{ contains(github.ref_name, 'feature') }}
     steps:
       - run: echo "Feature branch"
+
+  my_other_job:
+    if: ${{ contains(fromJSON('["main", "develop"]'), github.ref_name) }}
+    steps:
+      - run: echo "main or develop branch"
 ```
 
 #### `startsWith(value, prefix)`
@@ -1683,6 +1737,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional
       before_install_node_modules: step[] # optional
       after_install_node_modules: step[] # optional
 ```
@@ -1707,6 +1762,54 @@ This job outputs the following properties:
 }
 ```
 
+To build an Android app from a Gradle project, set `builder: gradle`. This form of the job takes its build settings from `params` instead of a build profile. See [Build a Gradle project](/eas/workflows/pre-packaged-jobs/#build-a-gradle-project) for detailed information and examples.
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: build
+    # @end #
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional, default: store
+      credentials: remote | none # optional, default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional, for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional
+```
+
+To build an iOS app from an Xcode project, set `builder: xcode`. This form of the job takes its build settings from `params` instead of a build profile. See [Build an Xcode project](/eas/workflows/pre-packaged-jobs/#build-an-xcode-project) for detailed information and examples.
+
+```yaml
+jobs:
+  my_job:
+    # @info #
+    type: build
+    # @end #
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional, default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional, for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional
+```
+
 #### `deploy`
 
 Deploys your application using [Expo Hosting](/eas/hosting/introduction/). See [Deploy job documentation](/eas/workflows/pre-packaged-jobs#deploy) for detailed information and examples.
@@ -1721,10 +1824,13 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional
       before_install_node_modules: step[] # optional
       after_install_node_modules: step[] # optional
+      before_deploy: step[] # optional
+      after_deploy: step[] # optional
 ```
 
 This job outputs the following properties:
@@ -2299,10 +2405,10 @@ jobs:
 
 | Worker                             | vCPU | Memory (GiB RAM) | SSD (GiB) | Notes                             |
 | ---------------------------------- | ---- | ---------------- | --------- | --------------------------------- |
-| linux-medium                       | 4    | 16               | 14        | Default worker.                   |
+| linux-medium                       | 4    | 16               | 28        | Default worker.                   |
 | linux-large                        | 8    | 32               | 28        |                                   |
-| linux-medium-nested-virtualization | 4    | 16               | 14        | Allows running Android Emulators. |
-| linux-large-nested-virtualization  | 4    | 32               | 28        | Allows running Android Emulators. |
+| linux-medium-nested-virtualization | 8    | 16               | 28        | Allows running Android Emulators. |
+| linux-large-nested-virtualization  | 22   | 44               | 28        | Allows running Android Emulators. |
 
 | Worker       | Efficiency cores | Unified memory (GiB RAM) | SSD (GiB) | Notes                                |
 | ------------ | ---------------- | ------------------------ | --------- | ------------------------------------ |

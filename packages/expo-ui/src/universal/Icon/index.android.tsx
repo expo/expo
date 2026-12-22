@@ -2,6 +2,7 @@ import { Box, Icon as ComposeIcon } from '@expo/ui/jetpack-compose';
 import { size as sizeModifier } from '@expo/ui/jetpack-compose/modifiers';
 import type { ImageSourcePropType } from 'react-native';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { IconName, IconProps, IconSelectSpec } from './types';
@@ -43,6 +44,7 @@ export function Icon({
   modifiers: extraModifiers,
 }: IconProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('style', style);
 
   if (hidden) return null;
 
@@ -50,7 +52,7 @@ export function Icon({
   if (source == null) return null;
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Icon' }
@@ -61,7 +63,7 @@ export function Icon({
     // while the native IconView swaps painters between source changes — that
     // would shift surrounding layout for a frame on every state-driven swap.
     const boxModifiers = size != null ? [sizeModifier(size, size), ...modifiers] : modifiers;
-    return (
+    return autoHost.render(
       <Box modifiers={boxModifiers}>
         <ComposeIcon
           source={source}
@@ -73,7 +75,7 @@ export function Icon({
     );
   }
 
-  return (
+  return autoHost.render(
     <ComposeIcon
       source={source}
       size={size}

@@ -538,7 +538,7 @@ describe.each([
     expect(result.result.code).toContain('WebView');
     expect(result.result.code).not.toContain('return null');
     expect(result.result.metadata.expoDomComponentReference).toBe(
-      'file:///repo/packages/expo-router/build/value.js'
+      './../../packages/expo-router/build/value.js'
     );
   });
 
@@ -858,6 +858,7 @@ it.each([false, true])("matches Babel's native DOM component proxy in dev=%s", a
     filename: candidate,
     babelrc: false,
     configFile: false,
+    compact: false,
     comments: false,
     presets: [[babelPresetExpo, { reanimated: false }]],
     caller: {
@@ -875,12 +876,17 @@ it.each([false, true])("matches Babel's native DOM component proxy in dev=%s", a
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
+  expect(native.result.metadata.expoDomComponentReference).toBe('./components/Card.tsx');
   expect(native.result.metadata.expoDomComponentReference).toBe(
     babelMetadata?.expoDomComponentReference
   );
   expect(native.dependencies.map(({ name }) => name)).toContain('expo/dom/internal');
   if (dev) expect(native.result.code).toContain('DOM(Card)');
-  expect(native.result.code).toContain(dev ? 'Card.tsx?file=' : '.html');
+  const expectedFilePath = dev
+    ? '"Card.tsx?file=" + "./components/Card.tsx"'
+    : JSON.stringify(createHash('md5').update('./components/Card.tsx').digest('hex') + '.html');
+  expect(native.result.code).toContain(expectedFilePath);
+  expect(babelResult?.code).toContain(expectedFilePath);
   expect(native.result.code).not.toContain('<main>');
 });
 
@@ -999,7 +1005,7 @@ describe('project-relative filenames', () => {
   });
 
   it.each([false, true])(
-    'resolves DOM component file URLs against the app root in dev=%s',
+    'keeps DOM component references relative to the app root in dev=%s',
     (dev) => {
       const filename = 'components/Card.tsx';
       const result = transform(
@@ -1008,11 +1014,14 @@ describe('project-relative filenames', () => {
         {},
         dev
       );
-      const fileUrl = pathToFileURL(path.resolve(projectRoot, filename)).href;
-      expect(result.metadata.expoDomComponentReference).toBe(fileUrl);
+      const outputKey = './components/Card.tsx';
+      expect(result.metadata.expoDomComponentReference).toBe(outputKey);
       expect(result.code).toContain(
-        dev ? fileUrl : createHash('md5').update(fileUrl).digest('hex') + '.html'
+        dev
+          ? '"Card.tsx?file=" + "./components/Card.tsx"'
+          : createHash('md5').update(outputKey).digest('hex') + '.html'
       );
+      expect(result.code).not.toContain(projectRoot);
     }
   );
 

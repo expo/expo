@@ -1,5 +1,7 @@
 import chalk from 'chalk';
 
+import type { NativePlatform } from './prompts';
+
 export const ALL_FEATURES = [
   'Constant',
   'Function',
@@ -33,6 +35,28 @@ const FULL_EXAMPLE_FEATURES: readonly Feature[] = [
   'ViewEvent',
   'SharedObject',
 ];
+
+/**
+ * Features that the Expo Modules API 2.0 doesn't support yet on each native platform. The native
+ * code of a platform with any of them uses the Module DSL.
+ */
+const MODULES_API_V2_UNSUPPORTED_FEATURES: Record<NativePlatform, readonly Feature[]> = {
+  // A third-party SwiftUI view of the Expo Modules API 2.0 can't apply the `@expo/ui` modifiers.
+  apple: ['SwiftUIView'],
+  android: ['ViewEvent', 'ComposeView', 'ComposeModifier'],
+};
+
+/**
+ * Gets the features that the Expo Modules API 2.0 doesn't support yet on the platform.
+ */
+export function getModulesApiV2UnsupportedFeatures(
+  features: readonly Feature[],
+  platform: NativePlatform
+): Feature[] {
+  return features.filter((feature) =>
+    MODULES_API_V2_UNSUPPORTED_FEATURES[platform].includes(feature)
+  );
+}
 
 export function isSwiftUIFeature(feature: Feature): boolean {
   return SWIFTUI_FEATURES.includes(feature);

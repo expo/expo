@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Web] Fix `SymbolView` staying blank for the life of the page when the Material Symbols font file takes longer than the `expo-font` load timeout to arrive. The glyph is now drawn once the `@font-face` rule is registered, and the browser paints it when the file loads. ([#51343](https://github.com/expo/expo/pull/51343) by [@expo-bot](https://github.com/expo-bot))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.4
 
 ### Patch Changes

@@ -7,13 +7,13 @@ import {
   type ModifierConfig,
 } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { extractPickerItems } from './PickerItem';
 import type { PickerItemValue, PickerProps } from './types';
 
 /**
  * iOS implementation of `Picker`.
  * Wraps SwiftUI's `Picker` and applies the matching `.pickerStyle` for the requested `appearance`.
- * Embed inside a parent `<Host>` (same as `Column` / `Row`).
  */
 export function Picker<T extends PickerItemValue>({
   selectedValue,
@@ -24,6 +24,7 @@ export function Picker<T extends PickerItemValue>({
   children,
   testID,
 }: PickerProps<T>) {
+  const autoHost = useAutoHost('content');
   const items = extractPickerItems<T>(children);
   const swiftUIStyle = appearance === 'wheel' ? 'wheel' : 'menu';
   const modifiers: ModifierConfig[] = [pickerStyle(swiftUIStyle)];
@@ -32,7 +33,7 @@ export function Picker<T extends PickerItemValue>({
   }
   if (!enabled) modifiers.push(disabledModifier(true));
 
-  return (
+  return autoHost.render(
     <SwiftUIPicker
       selection={selectedValue}
       onSelectionChange={(value) => onValueChange(value as T)}

@@ -1,4 +1,4 @@
-#include "ExpoViewState.h"
+#include <ExpoModulesCore/ExpoViewState.h>
 
 #ifdef __cplusplus
 

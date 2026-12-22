@@ -1,5 +1,5 @@
-import { act, render, renderHook } from '@testing-library/react-native';
-import { use, type ContextType, type PropsWithChildren } from 'react';
+import { act, render } from '@testing-library/react-native';
+import { use, type ContextType } from 'react';
 
 import { router } from '../router';
 import type { QueuedRoutingIntent, RoutingIntent } from '../routingQueue';
@@ -11,7 +11,6 @@ import {
   RoutingQueueProvider,
   useEnqueueRoutingIntent,
 } from '../routingQueueContext';
-import { useRouterActions } from '../useRouterActions';
 
 function actionIntent(type: string): RoutingIntent {
   return { type: 'ACTION', payload: { action: { type } } };
@@ -21,8 +20,6 @@ function actionIntent(type: string): RoutingIntent {
 function queued(intent: RoutingIntent) {
   return { ...intent, actionId: expect.any(Number) };
 }
-
-afterEach(() => router.setTransitionMode('preload-only'));
 
 function RouterBridge() {
   const api = use(RoutingQueueApiContext)!;
@@ -59,31 +56,6 @@ it('installs the module-level router after the bridge commits', async () => {
       payload: { href: '/test', options: { event: 'PUSH' } },
     }),
   ]);
-});
-
-it('updates the global transition mode from useRouterActions', async () => {
-  const wrapper = ({ children }: PropsWithChildren) => (
-    <RoutingQueueProvider>{children}</RoutingQueueProvider>
-  );
-  const { result } = await renderHook(
-    () => ({ api: use(RoutingQueueApiContext)!, router: useRouterActions() }),
-    { wrapper }
-  );
-  expect(result.current.api.transitionMode).toBe('preload-only');
-
-  await act(() => result.current.router.setTransitionMode('never'));
-
-  expect(result.current.api.transitionMode).toBe('never');
-});
-
-it('uses a transition mode set before the router binds', async () => {
-  router.setTransitionMode('never');
-
-  const { result } = await renderHook(() => use(RoutingQueueApiContext)!, {
-    wrapper: RoutingQueueProvider,
-  });
-
-  expect(result.current.transitionMode).toBe('never');
 });
 
 it('restores the throwing router after the provider unmounts', async () => {

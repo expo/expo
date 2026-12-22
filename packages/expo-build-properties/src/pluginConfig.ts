@@ -200,6 +200,19 @@ export interface PluginConfigTypeAndroid extends SharedBuildConfigFields {
    */
   useLegacyPackaging?: boolean;
   /**
+   * Use OkHttp 5 for networking. When `true`, **android/app/build.gradle** adds version 5 of
+   * `com.squareup.okhttp3:okhttp` and `com.squareup.okhttp3:okhttp-urlconnection` to the app. Gradle then uses
+   * that version in place of the OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default:
+   * it attempts multiple connections concurrently, for example over IPv6 and IPv4, and uses the first that connects.
+   *
+   * Set to `false` to stay on OkHttp 4, for example when a library in your app does not work with OkHttp 5.
+   *
+   * @default true
+   *
+   * @see [React Native documentation](https://reactnative.dev/docs/network#using-okhttp-5-on-android)
+   */
+  useOkHttp5?: boolean;
+  /**
    * Specifies the set of other apps that an app intends to interact with. These other apps are specified by package name,
    * by intent signature, or by provider authority.
    *
@@ -422,6 +435,9 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Enable the Network Inspector.
    *
+   * When `false`, this sets the `EXDevClientNetworkInspector` key in **Info.plist** to `false`,
+   * and `expo-dev-launcher` reads that key at runtime to turn the Network Inspector off.
+   *
    * @default true
    */
   networkInspector?: boolean;
@@ -453,8 +469,8 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Add Swift packages to the app target.
    *
-   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. To build
-   * with Swift Package Manager, set `experiments.swiftPackageManager` to `true` in the app config.
+   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. Apps
+   * build with Swift Package Manager when the app config sets `ios.useCocoaPods` to `false`.
    * The app depends on each package at its exact `version` and links each product in `products`.
    *
    * If you remove this option, `npx expo prebuild` without `--clean` keeps the packages that it
@@ -495,8 +511,10 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
 
   /**
    * Enable using precompiled Expo modules (XCFrameworks) instead of building from source.
-   * When enabled, sets the `EXPO_USE_PRECOMPILED_MODULES` environment variable to `1`
-   * during `pod install`, which causes matching modules to be linked as vendored frameworks.
+   * Writes this value to the `EXPO_USE_PRECOMPILED_MODULES` key in `ios/Podfile.properties.json`.
+   * When it is `true`, matching modules are linked as vendored frameworks.
+   * An exported `EXPO_USE_PRECOMPILED_MODULES` environment variable with a value other than `1`
+   * turns precompiled modules off. A value of `false` here wins over the variable.
    *
    * @default true
    */
@@ -827,6 +845,8 @@ const schema: JSONSchema<PluginConfigType> = {
         usesCleartextTraffic: { type: 'boolean', nullable: true },
 
         useLegacyPackaging: { type: 'boolean', nullable: true },
+
+        useOkHttp5: { type: 'boolean', nullable: true },
 
         useDayNightTheme: { type: 'boolean', nullable: true },
 

@@ -296,6 +296,16 @@ internal interface SessionDao {
   )
   suspend fun getSessionIdForProcess(processId: Int, aliveAt: String, currentSessionId: String?): String?
 
+  // A process can record an event before its session starts. The first session of the process that
+  // started at or after the event is its main session, or the crash session created for it.
+  @Query(
+    "SELECT id FROM sessions " +
+      "WHERE processId = :processId AND startTimestamp >= :startedAfter " +
+      "AND id IS NOT :currentSessionId " +
+      "ORDER BY startTimestamp ASC LIMIT 1"
+  )
+  suspend fun getFirstSessionIdForProcessAfter(processId: Int, startedAfter: String, currentSessionId: String?): String?
+
   @Query("UPDATE sessions SET isActive = 0, endTimestamp = :endTimestamp WHERE id = :id")
   suspend fun stopSessionAt(
     id: String,

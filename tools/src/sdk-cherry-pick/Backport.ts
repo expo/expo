@@ -40,6 +40,8 @@ export type BackportOptions = {
  */
 export type BackportRebuild = { sdk: number; branch: string; packages: string[]; dirs: string[] };
 
+export type BackportConflict = { sdk: number; base: string };
+
 const MIN_SDK_VERSION = 55;
 const MAX_PUSH_ATTEMPTS = 3;
 
@@ -79,7 +81,7 @@ function redactToken(text: string): string {
   return token ? text.replaceAll(token, '***').replaceAll(basicAuth(token), '***') : text;
 }
 
-function gitIn(dir: string) {
+export function gitIn(dir: string) {
   const repo = new GitDirectory(dir);
   return async (...args: string[]) => {
     try {
@@ -98,7 +100,7 @@ function gitIn(dir: string) {
  * The workspace packages, `packages/*` and `packages/@scope/*`, that HEAD changes, by name.
  * A moved file counts for both packages.
  */
-async function readChangedPackagesAsync(
+export async function readChangedPackagesAsync(
   worktree: string,
   base: string
 ): Promise<{ name: string; dir: string }[]> {
@@ -137,7 +139,9 @@ async function readChangedPackagesAsync(
  * `build/` folders, so without `buildPatch` this returns what the workflow must rebuild, and pushes
  * nothing. With `buildPatch`, a second commit adds the rebuilt folders.
  */
-export async function backportAsync(options: BackportOptions): Promise<BackportRebuild | void> {
+export async function backportAsync(
+  options: BackportOptions
+): Promise<BackportRebuild | BackportConflict | void> {
   const { prNumber, sdkVersion, mergeSha, dryRun, github, log = console.log } = options;
   const targetBranch = `sdk-${sdkVersion}`;
   if (sdkVersion < MIN_SDK_VERSION) {
@@ -266,35 +270,30 @@ git cherry-pick -x ${mergeSha}`;
           throw error;
         }
         // A backtick in a file name would end the code block of the comment.
-        const conflicts = (await git('diff', '--name-only', '--diff-filter=U')).replace(/`/g, '');
+        const conflicts = await git('diff', '--name-only', '--diff-filter=U');
         await git('cherry-pick', '--abort');
         await commentAsync(
           conflicts
-            ? `The cherry-pick of ${mergeSha} onto \`${targetBranch}\` has conflicts, so the bot did not backport it. These files conflict:\n\n\`\`\`\n${conflicts}\n\`\`\`\n\n${manualSteps}`
+            ? `The cherry-pick of ${mergeSha} onto \`${targetBranch}\` has conflicts, so the bot will try to prepare a draft PR. These files conflict:\n\n\`\`\`\n${conflicts.replace(/`/g, '')}\n\`\`\`\n\n${manualSteps}`
             : `This change is already on \`${targetBranch}\`: the cherry-pick of ${mergeSha} is empty. No backport was made.`
         );
-        return;
+        return conflicts ? { sdk: sdkVersion, base } : undefined;
       }
 
       if (!usesChangesets) {
-        const added = await git('diff', '-z', '--name-only', '--diff-filter=A', base, 'HEAD');
-        const addedChangesets = added.split('\0').filter(isChangesetPath);
-        if (addedChangesets.length > 0) {
-          // The conversion reads and writes these with the token in the environment.
-          const changelogs = (await git('ls-files', '-z', '--', '*CHANGELOG.md')).split('\0');
-          for (const file of [...addedChangesets, ...changelogs].filter(Boolean)) {
-            if (!(await fs.promises.lstat(path.join(worktree, file))).isFile()) {
-              const reason = `\`${file}\` is not a regular file on \`${targetBranch}\`, so the bot did not move the changesets into \`CHANGELOG.md\` entries and did not backport this pull request.`;
-              await commentAsync(`${reason}${runLog}\n\n${manualSteps}`);
-              throw new Error(reason);
-            }
+        try {
+          await convertBackportChangesetsAsync(
+            worktree,
+            base,
+            prNumber,
+            options.author,
+            targetBranch
+          );
+        } catch (error) {
+          if (error instanceof ChangesetFileError) {
+            await commentAsync(`${error.message}${runLog}\n\n${manualSteps}`);
           }
-          await convertChangesetsAsync(worktree, addedChangesets, {
-            number: prNumber,
-            author: options.author,
-          });
-          await git('add', '-A');
-          await git('commit', '--quiet', '--amend', '--no-edit');
+          throw error;
         }
 
         if (options.buildPatch === undefined) {
@@ -368,4 +367,30 @@ git cherry-pick -x ${mergeSha}`;
       await repo('worktree', 'prune').catch(() => {});
     }
   }
+}
+
+class ChangesetFileError extends Error {}
+
+export async function convertBackportChangesetsAsync(
+  worktree: string,
+  base: string,
+  prNumber: number,
+  author: string,
+  targetBranch: string
+): Promise<void> {
+  const git = gitIn(worktree);
+  const added = await git('diff', '-z', '--name-only', '--diff-filter=A', base, 'HEAD');
+  const addedChangesets = added.split('\0').filter(isChangesetPath);
+  if (!addedChangesets.length) return;
+  const changelogs = (await git('ls-files', '-z', '--', '*CHANGELOG.md')).split('\0');
+  for (const file of [...addedChangesets, ...changelogs].filter(Boolean)) {
+    if (!(await fs.promises.lstat(path.join(worktree, file))).isFile()) {
+      throw new ChangesetFileError(
+        `\`${file}\` is not a regular file on \`${targetBranch}\`, so the bot could not convert the changesets.`
+      );
+    }
+  }
+  await convertChangesetsAsync(worktree, addedChangesets, { number: prNumber, author });
+  await git('add', '-A');
+  await git('commit', '--quiet', '--amend', '--no-edit');
 }

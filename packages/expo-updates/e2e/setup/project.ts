@@ -570,7 +570,7 @@ function transformAppJsonForE2E(
       plugins,
       newArchEnabled: true,
       android: { ...appJson.expo.android, package: 'dev.expo.updatese2e' },
-      ios: { ...appJson.expo.ios, bundleIdentifier: 'dev.expo.updatese2e' },
+      ios: { ...appJson.expo.ios, bundleIdentifier: 'dev.expo.updatese2e', useCocoaPods: true },
       updates: {
         ...appJson.expo.updates,
         url: `http://${process.env.UPDATES_HOST}:${process.env.UPDATES_PORT}/update`,
@@ -719,7 +719,7 @@ export function transformAppJsonForUpdatesDisabledE2E(
       plugins,
       newArchEnabled: true,
       android: { ...appJson.expo.android, package: 'dev.expo.updatese2e' },
-      ios: { ...appJson.expo.ios, bundleIdentifier: 'dev.expo.updatese2e' },
+      ios: { ...appJson.expo.ios, bundleIdentifier: 'dev.expo.updatese2e', useCocoaPods: true },
       updates: {
         enabled: false,
         useNativeDebug: true,

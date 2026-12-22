@@ -474,7 +474,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
     // The factory gets the name as data, never as source. This check keeps the contract that a name
     // which is not a valid JS identifier throws `InvalidIdentifierError`.
-    if name.wholeMatch(of: /^[a-zA-Z_$][a-zA-Z0-9_$]*$/) == nil {
+    if !Self.isValidClassName(name) {
       throw InvalidIdentifierError(identifier: name)
     }
 
@@ -514,6 +514,27 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
     // Return the constructor function
     return klassValue.getFunction()
+  }
+
+  /// Returns whether the name matches `/^[a-zA-Z_$][a-zA-Z0-9_$]*$/`: ASCII letters, digits, `_` and `$`, and no digit
+  /// first. It scans the UTF-8 bytes, because a `Regex` match takes longer than the rest of `createClass`. Modules
+  /// create their classes when JS first uses them, often at app launch.
+  private static func isValidClassName(_ name: String) -> Bool {
+    var isFirst = true
+    for byte in name.utf8 {
+      switch byte {
+      case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "_"),
+        UInt8(ascii: "$"):
+        break
+      case UInt8(ascii: "0")...UInt8(ascii: "9") where !isFirst:
+        break
+      default:
+        return false
+      }
+      isFirst = false
+    }
+    // An empty name is not valid.
+    return !isFirst
   }
 
   /// Creates a synchronous host function that runs the given closure when it's called.
@@ -590,7 +611,9 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
             let result = try await body(runtime)
             settler.resolve(result)
           } catch {
-            settler.reject(error)
+            // Moved into the settle task, so this thread doesn't release the error after the JavaScript thread
+            // rejected the promise. The runtime can be gone by then, and the error can hold JSI values.
+            settler.reject(consume error)
           }
         }
       } catch {

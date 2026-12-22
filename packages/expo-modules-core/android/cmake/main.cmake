@@ -40,7 +40,7 @@ target_include_directories(
   "${REACT_NATIVE_DIR}/ReactCommon"
   "${ANDROID_SRC_DIR}/fabric"
   "${COMMON_DIR}"
-  "${COMMON_DIR}/fabric"
+  "${COMMON_DIR}/include"
 )
 
 target_link_libraries(

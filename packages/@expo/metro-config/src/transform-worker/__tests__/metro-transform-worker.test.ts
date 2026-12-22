@@ -208,6 +208,23 @@ export function Component(props: Props) {
   expect(original.line).toBe(2);
 });
 
+it('ignores graph optimization for noxcturnal scripts', async () => {
+  const transform = (optimize: boolean) =>
+    Transformer.transform(
+      baseConfig,
+      '/root',
+      'local/polyfill.js',
+      Buffer.from("var dep = require('./dep');\nglobalThis.polyfill = () => dep.value;"),
+      {
+        ...baseTransformOptions,
+        inlineRequires: true,
+        type: 'script',
+        customTransformOptions: { __proto__: null, optimize },
+      }
+    );
+  expect((await transform(true)).output).toEqual((await transform(false)).output);
+});
+
 it('maps errors inside JSX callbacks to the throwing expression', async () => {
   const contents = `export default function App() {
   return <BigButton
@@ -801,8 +818,9 @@ export default function Card({ title }: { title: string }) {
 
   expect(output.data.code).toContain('expo/dom/internal');
   expect(output.data.code).toContain('DOM(Card)');
+  expect(output.data.code).toContain('./app/Card.tsx');
   expect(output.data.code).not.toContain('<main');
-  expect(output.data.expoDomComponentReference).toBe('file:///root/app/Card.tsx');
+  expect(output.data.expoDomComponentReference).toBe('./app/Card.tsx');
   expect(result.dependencies.map((dependency) => dependency.name)).toEqual([
     'react',
     'expo/dom/internal',

@@ -3,7 +3,8 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "ThemeProvider": ["../common/ThemeProvider"]
+      "ThemeProvider": ["../common/ThemeProvider"],
+      "worklets-tester": ["../bare-expo/modules/worklets-tester"]
     }
   },
   "include": [

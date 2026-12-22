@@ -46,7 +46,7 @@ public class EXDevLauncherManifestHelper: NSObject {
       return nil
     }
 
-    if hexString.count != 7 || !hexString.starts(with: "#") {
+    if hexString.count != 7 || !hexString.hasPrefix("#") {
       return nil
     }
 

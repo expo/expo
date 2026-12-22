@@ -3,6 +3,7 @@ package expo.modules.observe.shared.dispatch
 import expo.modules.observe.BuildConfig
 import expo.modules.observe.shared.AppStartupMetric
 import expo.modules.observe.shared.MetricCategory
+import expo.modules.observe.shared.jserrors.EXCEPTION_ATTRIBUTE_KEYS
 import expo.modules.observe.shared.logevents.Severity
 import expo.modules.observe.shared.utils.TimeUtils.timestampToDateNS
 import kotlinx.serialization.Serializable
@@ -427,8 +428,9 @@ internal fun LogEvent.toOTLogRecord(): OTLogRecord {
   var encodeTimeDrops = 0
   this.attributes?.let { attrs ->
     val (typed, dropped) = otAttributesFromJsonObject(attrs)
-    // The ingest keeps only the first `MAX_LOG_ATTRIBUTE_COUNT` attributes, so SDK `expo.*` keys go first.
-    attributes.addAll(typed.sortedWith(compareBy({ !it.key.startsWith("expo.") }, { it.key })))
+    // The ingest keeps only the first `MAX_LOG_ATTRIBUTE_COUNT` attributes, so SDK keys go first.
+    val isSdkKey = { key: String -> key.startsWith("expo.") || key in EXCEPTION_ATTRIBUTE_KEYS }
+    attributes.addAll(typed.sortedWith(compareBy({ !isSdkKey(it.key) }, { it.key })))
     encodeTimeDrops = dropped
   }
   val limitDrops = maxOf(attributes.size - MAX_LOG_ATTRIBUTE_COUNT, 0)

@@ -5,8 +5,12 @@ import { createURL } from 'expo-linking';
 import React from 'react';
 import { StyleSheet, Text, View, Platform, Image } from 'react-native';
 
+import { SITEMAP_ROUTE_NAME } from '../constants';
+import { RouterConfigContext } from '../global-state/routerConfigContext';
+import { shouldAppendSitemap } from '../global-state/utils';
 import { usePathname, useRouter } from '../hooks';
 import { Link } from '../link/Link';
+import { findRouteNodeByName } from '../routeNode';
 import type { Href } from '../types';
 import { useNavigation } from '../useNavigation';
 import { Pressable } from '../views/Pressable';
@@ -35,6 +39,8 @@ function UnmatchedInner() {
   const navigation = useNavigation();
   const pathname = usePathname();
   const url = createURL(pathname);
+  const routeNode = React.use(RouterConfigContext)?.routeNode;
+  const showSitemap = shouldAppendSitemap() || !!findRouteNodeByName(routeNode, SITEMAP_ROUTE_NAME);
 
   React.useEffect(() => {
     setRender(true);
@@ -118,32 +124,36 @@ function UnmatchedInner() {
             </Text>
           )}
         </Pressable>
-        <Text style={[styles.linkSeparator, styles.secondaryText]}>•</Text>
-        <Link href="/_sitemap" replace {...Platform.select({ native: { asChild: true } })}>
-          <Pressable>
-            {({ hovered, pressed }) => (
-              <Text
-                style={[
-                  styles.link,
-                  Platform.select({
-                    web: {
-                      transitionDuration: '200ms',
-                      opacity: 1,
-                    },
-                  }),
-                  hovered && {
-                    opacity: 0.8,
-                    textDecorationLine: 'underline',
-                  },
-                  pressed && {
-                    opacity: 0.8,
-                  },
-                ]}>
-                Sitemap
-              </Text>
-            )}
-          </Pressable>
-        </Link>
+        {showSitemap && (
+          <>
+            <Text style={[styles.linkSeparator, styles.secondaryText]}>•</Text>
+            <Link href="/_sitemap" replace {...Platform.select({ native: { asChild: true } })}>
+              <Pressable>
+                {({ hovered, pressed }) => (
+                  <Text
+                    style={[
+                      styles.link,
+                      Platform.select({
+                        web: {
+                          transitionDuration: '200ms',
+                          opacity: 1,
+                        },
+                      }),
+                      hovered && {
+                        opacity: 0.8,
+                        textDecorationLine: 'underline',
+                      },
+                      pressed && {
+                        opacity: 0.8,
+                      },
+                    ]}>
+                    Sitemap
+                  </Text>
+                )}
+              </Pressable>
+            </Link>
+          </>
+        )}
       </View>
     </View>
   );

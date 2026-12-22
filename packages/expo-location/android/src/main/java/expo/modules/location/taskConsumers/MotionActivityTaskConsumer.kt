@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.PersistableBundle
 import android.util.Log
+import androidx.annotation.VisibleForTesting
 import com.google.android.gms.location.ActivityRecognition
 import com.google.android.gms.location.ActivityRecognitionResult
 import expo.modules.core.arguments.MapArguments
@@ -94,10 +95,15 @@ class MotionActivityTaskConsumer(context: Context, taskManagerUtils: TaskManager
 
   // `Bundle.putAll(PersistableBundle)` copies nested PersistableBundle values by reference,
   // which results in a malformed Bundle whose nested bundles cannot be read back.
-  private fun PersistableBundle.toBundle(): Bundle {
+  @VisibleForTesting
+  internal fun PersistableBundle.toBundle(): Bundle {
     val bundle = Bundle().apply { putAll(this@toBundle) }
     for (key in keySet()) {
-      getPersistableBundle(key)?.let { bundle.putBundle(key, it.toBundle()) }
+      @Suppress("DEPRECATION")
+      val value = get(key)
+      if (value is PersistableBundle) {
+        bundle.putBundle(key, value.toBundle())
+      }
     }
     return bundle
   }

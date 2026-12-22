@@ -1,4 +1,4 @@
-import { applyRedirects } from '../../getRoutesRedirects';
+import { resolveRedirects } from '../../getRoutesRedirects';
 import type { NavigationState } from '../../react-navigation/routers';
 import { getNavigateAction, type NavigateActionConfig } from '../getNavigationAction';
 import { resolveNavigationDestination } from '../resolveNavigationDestination';
@@ -12,14 +12,14 @@ jest.mock('../resolveNavigationDestination', () => ({
 }));
 
 jest.mock('../../getRoutesRedirects', () => ({
-  applyRedirects: jest.fn((href: string) => href),
+  resolveRedirects: jest.fn((href: string) => href),
 }));
 
 jest.mock('../../link/href', () => ({
   resolveHrefStringWithSegments: jest.fn((href: string) => href),
 }));
 
-const mockApplyRedirects = applyRedirects as jest.MockedFunction<typeof applyRedirects>;
+const mockResolveRedirects = jest.mocked(resolveRedirects);
 const mockResolveNavigationDestination = resolveNavigationDestination as jest.MockedFunction<
   typeof resolveNavigationDestination
 >;
@@ -55,7 +55,7 @@ const navigationState: NavigationState = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockApplyRedirects.mockImplementation((href) => href);
+  mockResolveRedirects.mockImplementation((href) => href);
   getStateFromPath.mockReturnValue({ routes: [{ name: 'home' }] });
 });
 
@@ -75,7 +75,7 @@ describe(getNavigateAction, () => {
     ).toThrow('Attempted to link to route when no routes are present');
   });
 
-  it('forwards configured redirects to applyRedirects', () => {
+  it('forwards configured redirects to resolveRedirects', () => {
     const redirects = [
       [
         /^\/from$/,
@@ -99,11 +99,11 @@ describe(getNavigateAction, () => {
       navigationState
     );
 
-    expect(mockApplyRedirects).toHaveBeenCalledWith('/from', redirects);
+    expect(mockResolveRedirects).toHaveBeenCalledWith('/from', redirects);
   });
 
-  it('parses the href returned by applyRedirects', () => {
-    mockApplyRedirects.mockReturnValueOnce('/redirected');
+  it('parses the app href returned by resolveRedirects', () => {
+    mockResolveRedirects.mockReturnValueOnce('/redirected');
 
     getNavigateAction(
       '/from',
@@ -117,6 +117,24 @@ describe(getNavigateAction, () => {
     );
 
     expect(getStateFromPath).toHaveBeenCalledWith('/redirected', { screens: {} }, []);
+  });
+
+  it('returns an external redirect without parsing it as an app path', () => {
+    mockResolveRedirects.mockReturnValueOnce({ externalHref: 'https://example.com/help' });
+
+    expect(
+      getNavigateAction(
+        '/from',
+        {},
+        config,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        navigationState
+      )
+    ).toEqual({ status: 'external', href: 'https://example.com/help' });
+    expect(getStateFromPath).not.toHaveBeenCalled();
   });
 
   it.each([undefined, { routes: [] }])('returns invalid for an unparseable path', (state) => {

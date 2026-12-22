@@ -1,4 +1,4 @@
-import { StyleguideLinkContext, ThemeProvider } from '@expo/styleguide';
+import { StyleguideLinkContext, ThemeProvider, TooltipProvider } from '@expo/styleguide';
 import { MDXProvider } from '@mdx-js/react';
 import * as Sentry from '@sentry/react';
 import { MotionConfig } from 'framer-motion';
@@ -23,7 +23,6 @@ import { HreflangAlternates } from '~/ui/components/HreflangAlternates';
 import { markdownComponents } from '~/ui/components/Markdown';
 import { CodeSelectionCopy } from '~/ui/components/Snippet/CodeSelectionCopy';
 import { StructuredData } from '~/ui/components/StructuredData';
-import * as Tooltip from '~/ui/components/Tooltip';
 import { WebMcpTools } from '~/ui/components/WebMcpTools/WebMcpTools';
 import '@expo/styleguide/dist/expo-theme.css';
 import '@expo/styleguide-search-ui/dist/expo-search-ui.css';
@@ -41,6 +40,8 @@ export const monospaceFont = JetBrains_Mono({
   subsets: ['latin'],
 });
 
+const sentrySensitiveKeyParts = { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] };
+
 Sentry.init({
   dsn: 'https://1a2f5c8cec574bcea3971b74f91504d6@o30871.ingest.sentry.io/1526800',
   beforeSend: preprocessSentryError,
@@ -51,10 +52,29 @@ Sentry.init({
     /https:\/\/docs\.expo\.dev\/index\.html/,
     /https:\/\/expo\.nodejs\.cn/,
   ],
-  integrations: [Sentry.browserTracingIntegration(), Sentry.extraErrorDataIntegration()],
+  integrations: [
+    Sentry.browserTracingIntegration({
+      webVitals: { softNavigations: false, bfcacheNavigations: false },
+    }),
+    Sentry.extraErrorDataIntegration(),
+    Sentry.browserSessionIntegration({ lifecycle: 'route' }),
+  ],
+  attachStacktrace: false,
+  traceLifecycle: 'static',
   tracesSampleRate: 0.00001,
   replaysSessionSampleRate: 0.000005,
   replaysOnErrorSampleRate: 0.002,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: sentrySensitiveKeyParts, response: sentrySensitiveKeyParts },
+    httpBodies: [],
+    urlQueryParams: sentrySensitiveKeyParts,
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+  },
 });
 
 await import('@sentry/react').then(lazyLoadedSentry => {
@@ -104,13 +124,13 @@ export default function App({ Component, pageProps }: AppProps) {
                 <TutorialChapterCompletionProvider>
                   <CodeBlockSettingsProvider>
                     <MDXProvider components={rootMarkdownComponents}>
-                      <Tooltip.Provider>
+                      <TooltipProvider>
                         <ApiDataProvider data={pageProps.apiSectionData}>
                           <Component {...pageProps} />
                         </ApiDataProvider>
                         <CodeSelectionCopy />
                         <WebMcpTools />
-                      </Tooltip.Provider>
+                      </TooltipProvider>
                     </MDXProvider>
                   </CodeBlockSettingsProvider>
                 </TutorialChapterCompletionProvider>

@@ -44,9 +44,12 @@ it('runs `npx expo compile:android --help`', async () => {
       Options
         --dev                    Build in development mode
         --prod                   Build in production mode (default)
-        --device <device>        Device name or ID to build the app for
+        --device <device>        Serial or name of a connected device. Builds only its ABI
+        --arch <archs>           Comma-separated ABIs to build for, like x86_64
         --output-dir <dir>       Directory to copy the built app to
         --output-type <apk|aab>  Type of app binary to build
+        --no-build-cache         Build without Gradle's build cache
+        --port <port>            Dev server port the app connects to. Default: 8081
         -h, --help               Usage info
 
       Build the app in development mode:

@@ -83,6 +83,7 @@ export interface ServerBoundaryShared {
 }
 
 export interface ExpoTransformPluginData {
+  ignoredRequires?: ReadonlySet<string>;
   input: NoxcturnalTransformInput;
   sourceFacts: NoxcturnalSourceFacts;
   dependencyDiagnostics: Map<string, SourceLocation[]>;
@@ -223,22 +224,27 @@ function needsServerExportsPhase(
   );
 }
 
+export interface MetroLiveInterop {
+  kind: 'default-interop' | 'namespace-interop';
+  local: string;
+  init: string;
+  lazy: boolean;
+  getter?: string;
+}
+
 export interface MetroLiveModule {
   source: string;
   requiredLocal: string;
   requireCall: string;
-  defaultLocal?: string;
-  namespaceLocal?: string;
-  afterImport: (
-    | { kind: 'statement'; code: string }
-    | { kind: 'default-interop'; code: string }
-    | { kind: 'namespace-interop'; code: string }
-  )[];
+  defaultInterop?: MetroLiveInterop;
+  namespaceInterop?: MetroLiveInterop;
+  afterImport: ({ kind: 'statement'; code: string } | MetroLiveInterop)[];
   exportAll: boolean;
-  referenced: boolean;
+  requiredLocalReferenced: boolean;
   defaultReferenced: boolean;
   namespaceReferenced: boolean;
-  sideEffect: boolean;
+  sideEffectImport: boolean;
+  explicitSideEffect?: boolean;
 }
 
 export interface MetroLiveBindingsState {
@@ -249,7 +255,7 @@ export interface MetroLiveBindingsState {
   legacyImports: string[];
   legacyDefaultExports: string[];
   legacyExportAll: boolean;
-  exportStatements: string[];
+  exportStatements: (string | { exported: string; interop: MetroLiveInterop })[];
   deferredExports: (
     | { kind: 'specifier'; local: string; exported: string }
     | { kind: 'declaration'; name: string; assign: boolean }
@@ -694,6 +700,8 @@ function createProfilePreflight(
         : undefined,
     jsxImportSource: hasExplicitJsxExtension || mayContainJsx ? 'react' : undefined,
     helpers: helperPolicy(input),
+    // Metro can resolve the same package to different exports for import and require.
+    // Keep authored ESM imports distinct from compiler-injected runtime helpers.
     injectedDependencies: 'require',
     // Metro's dependency pass still needs ordinary string literals. Compacting at
     // this boundary can turn them into template literals, so output compaction
@@ -1211,7 +1219,8 @@ export function transformFileFullyWithNoxcturnalSync(
   const pluginData = createMetroTransformPluginData(
     input,
     sourceFacts,
-    String(input.options.customTransformOptions?.optimize) === 'true'
+    input.options.type === 'module' &&
+      String(input.options.customTransformOptions?.optimize) === 'true'
   );
   const pipeline = createFullMetroPipeline(nox, input, pluginData);
   const transformOptions: NoxcturnalTransformOptions = {

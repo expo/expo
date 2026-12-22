@@ -1,6 +1,6 @@
 {
   "name": "expo-dev-menu",
-  "version": "58.0.11",
+  "version": "59.0.1",
   "description": "Expo/React Native module with the developer menu.",
   "keywords": [
     "dev",
@@ -27,9 +27,11 @@
     "build": "pnpm run build:lib && pnpm run build:plugin",
     "build:lib": "expo-build src",
     "build:plugin": "expo-build --base plugin cjs:src",
+    "precompile-ios": "et prebuild-package-for-publish",
     "clean": "expo-module clean",
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
+    "prepack": "expo-module prepack",
     "prepublishOnly": "expo-module prepublishOnly",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -b tsconfig.all.json"
@@ -45,7 +47,7 @@
     "@types/node": "^22.14.0",
     "babel-preset-expo": "workspace:*",
     "react": "19.3.0",
-    "react-native": "0.89.0-rc.5"
+    "react-native": "0.89.1"
   },
   "peerDependencies": {
     "expo": "*",

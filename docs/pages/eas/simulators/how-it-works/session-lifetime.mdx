@@ -23,7 +23,6 @@ Pass `--max-idle-time-minutes` to stop the session after that many minutes witho
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Activity that resets the timer         | Controller activity from agent-device, Argent, or Appium, and browser input in the preview. On iOS, some `simulator:control` actions, such as app launches and screenshots, also reset the timer. |
 | Activity that does not reset the timer | Watching the preview                                                                                                                                                                              |
-| `web-preview-only` sessions            | Supported on iOS. On Android, Expo Simulators rejects an idle timeout and does not create the session.                                                                                            |
 | Allowed values                         | A positive number up to the session's maximum duration: the value of `--max-duration-minutes`, or 115 minutes when you do not set one.                                                            |
 
 A person can watch a session without using it, for example while the app plays a video or an animation, or during a demo. The idle timeout can then stop the session while they watch. For such a session, set `--max-duration-minutes` instead of `--max-idle-time-minutes`.

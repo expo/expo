@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Fix `MagnetometerUncalibrated.setUpdateInterval()` using the interval in milliseconds as seconds. Before this fix, the listener received only the first reading. ([#48338](https://github.com/expo/expo/pull/48338) by [@Bram-dc](https://github.com/Bram-dc))
+- [Android] Added the `pedometerPlayServicesEnabled` config plugin option. The app includes the Google Play services libraries for `Pedometer` step history only when this option is `true`. ([#53623](https://github.com/expo/expo/pull/53623) by [@behenate](https://github.com/behenate))
+- [Android] Implemented `getStepCountAsync` for `Pedometer` with the Recording API. Added `isRecordingAvailableAsync`, `subscribeRecordingAsync`, and `unsubscribeRecordingAsync` to `Pedometer`. ([#35652](https://github.com/expo/expo/pull/35652) by [@Krisztiaan](https://github.com/Krisztiaan))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#52077](https://github.com/expo/expo/pull/52077) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Add `relativeAltitude` to the barometer measurement. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix the default `DeviceMotion` update interval. It is now 100 ms, as for the other sensors. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Migrate the sensor modules to the Expo Modules API 2.0. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Read the `motionPermission: false` opt-out at runtime, so it also applies to precompiled and SwiftPM builds. ([#52077](https://github.com/expo/expo/pull/52077) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.4
 
 ### Patch Changes

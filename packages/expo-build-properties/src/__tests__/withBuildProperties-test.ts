@@ -1,7 +1,13 @@
-import type { AndroidConfig, ExportedConfig } from 'expo/config-plugins';
+import type {
+  AndroidConfig,
+  ExportedConfig,
+  ExportedConfigWithProps,
+  InfoPlist,
+} from 'expo/config-plugins';
 import {
   WarningAggregator,
   withGradleProperties,
+  withInfoPlist,
   withPodfileProperties,
 } from 'expo/config-plugins';
 
@@ -14,6 +20,7 @@ jest.mock('expo/config-plugins', () => {
   return {
     ...plugins,
     withDangerousMod: jest.fn().mockImplementation((config) => config),
+    withInfoPlist: jest.fn().mockImplementation((config) => config),
     WarningAggregator: { addWarningIOS: jest.fn() },
   };
 });
@@ -514,6 +521,30 @@ describe(withBuildProperties, () => {
     });
   });
 
+  it('generates the expo.useOkHttp5 property', async () => {
+    const pluginProps: PluginConfigType = {
+      android: { useOkHttp5: false },
+    };
+
+    const { modResults: androidModResults } = await compileMockModWithResultsAsync<
+      AndroidConfig.Properties.PropertiesItem[],
+      PluginConfigType
+    >(
+      {},
+      {
+        plugin: withBuildProperties,
+        pluginProps,
+        mod: withGradleProperties,
+        modResults: [],
+      }
+    );
+    expect(androidModResults).toContainEqual({
+      type: 'property',
+      key: 'expo.useOkHttp5',
+      value: 'false',
+    });
+  });
+
   it('generates the expo.gif.enabled property', async () => {
     const pluginProps: PluginConfigType = {
       android: { gifEnabled: false },
@@ -662,5 +693,45 @@ describe('ios.enableSceneSupport', () => {
       'ios.enableSceneSupport',
       expect.stringContaining('no longer required')
     );
+  });
+});
+
+describe('ios.networkInspector', () => {
+  async function compileInfoPlistAsync(pluginProps: PluginConfigType, infoPlist: InfoPlist = {}) {
+    const { modResults } = await compileMockModWithResultsAsync<InfoPlist, PluginConfigType>(
+      {},
+      { plugin: withBuildProperties, pluginProps, mod: withInfoPlist, modResults: infoPlist }
+    );
+    return modResults;
+  }
+
+  it('sets EXDevClientNetworkInspector to false when disabled', async () => {
+    const infoPlist = await compileInfoPlistAsync({ ios: { networkInspector: false } });
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
+  });
+
+  it('removes an existing EXDevClientNetworkInspector when enabled', async () => {
+    const infoPlist = await compileInfoPlistAsync(
+      { ios: { networkInspector: true } },
+      { EXDevClientNetworkInspector: false }
+    );
+    expect(infoPlist).not.toHaveProperty('EXDevClientNetworkInspector');
+  });
+
+  it('keeps an EXDevClientNetworkInspector set through ios.infoPlist when unset', () => {
+    const infoPlist: InfoPlist = { EXDevClientNetworkInspector: false };
+    jest.mocked(withInfoPlist).mockImplementation(
+      (config, action) =>
+        action({
+          ...config,
+          modResults: infoPlist,
+        } as ExportedConfigWithProps<InfoPlist>) as ExportedConfig
+    );
+    try {
+      withBuildProperties({ name: 'app', slug: 'app' }, {});
+    } finally {
+      jest.mocked(withInfoPlist).mockImplementation((config) => config);
+    }
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
   });
 });

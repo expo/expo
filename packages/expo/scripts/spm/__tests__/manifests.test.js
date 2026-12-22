@@ -281,7 +281,9 @@ describe('macro plugin flags', () => {
 
     it('never hands the Swift-only frontend flags to clang', () => {
       expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
-      expect(out).toContain('cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
+      expect(out).toContain(
+        'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]'
+      );
     });
   });
 
@@ -302,7 +304,9 @@ describe('macro plugin flags', () => {
 
     it('never hands the Swift-only frontend flags to clang', () => {
       expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
-      expect(out).toContain('cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])]');
+      expect(out).toContain(
+        'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]'
+      );
     });
   });
 
@@ -840,7 +844,7 @@ describe('mirrored target build settings', () => {
       'cSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("RCT_NEW_ARCH_ENABLED", to: "1")],'
     );
     expect(out).toContain(
-      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("FOLLY_NO_CONFIG"), .headerSearchPath("common")],'
+      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release)), .define("FOLLY_NO_CONFIG"), .headerSearchPath("common")],'
     );
     expect(out).toContain(
       'swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DBG", .when(configuration: .debug))],'
@@ -848,6 +852,15 @@ describe('mirrored target build settings', () => {
     expect(out).toContain(
       'linkerSettings: [.linkedFramework("PhotosUI", .when(platforms: [.iOS])), .linkedLibrary("sqlite3"), .unsafeFlags(["-lc++"])],'
     );
+  });
+
+  it('defines DEBUG and NDEBUG by configuration for C++ only, as React Native does', () => {
+    const out = render([]);
+    expect(out).toContain(
+      'cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],'
+    );
+    expect(out).toContain('cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],');
+    expect(out).toContain('swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],');
   });
 
   it('renders a platform + configuration condition as one .when', () => {
@@ -1465,7 +1478,7 @@ describe('SwiftPM package coordinates', () => {
         '            dependencies: [],\n' +
         '            path: "root/ios",\n' +
         '            cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
-        '            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
+        '            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],\n' +
         '            swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],\n' +
         '        )\n' +
         '    ],\n' +
@@ -1845,7 +1858,7 @@ let package = Package(
             ],
             path: "root/ios/EXConstants",
             cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
-            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
+            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],
             swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
         ),
         .target(
@@ -1856,7 +1869,7 @@ let package = Package(
             path: "root/ios/EXConstantsObjC",
             publicHeadersPath: "include",
             cSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
-            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
+            cxxSettings: [.unsafeFlags(["-F", "/abs/interfaces"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))],
             swiftSettings: [.unsafeFlags(["-F", "/abs/interfaces"])],
         )
     ],

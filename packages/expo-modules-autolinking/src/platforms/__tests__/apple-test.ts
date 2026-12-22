@@ -520,6 +520,57 @@ describe(resolveModuleAsync, () => {
     ]);
   });
 
+  it('finds the pod of a scanned class when the scanner reports the path through a symlink', async () => {
+    // On macOS `/tmp` is a symlink into `/private`, and the scanner reports paths without the
+    // `/private` prefix. The grouped classes carry real paths, so the pod is still found.
+    const name = 'expo-calendar';
+    const pkgDir = `/private/tmp/app/node_modules/${name}`;
+
+    vol.fromJSON(
+      {
+        'ios/ExpoCalendar.podspec': '',
+        'next/ExpoCalendarNext.podspec': '',
+        'next/CalendarNextModule.swift': '',
+      },
+      pkgDir
+    );
+    vol.symlinkSync('/private/tmp', '/tmp');
+
+    const scannedModules = moduleScanner.groupScannedModules(
+      {
+        schemaVersion: 2,
+        modules: [
+          {
+            name: 'CalendarNextModule',
+            jsName: 'ExpoCalendarNext',
+            accessLevel: 'public',
+            file: `/tmp/app/node_modules/${name}/next/CalendarNextModule.swift`,
+            platforms: ['iOS', 'macOS', 'tvOS'],
+          },
+        ],
+        warnings: [],
+        stats: { filesScanned: 0, filesParsed: 0, durationMs: 0 },
+      },
+      { [name]: pkgDir },
+      'ios'
+    );
+
+    const result = await resolveModuleAsync(
+      name,
+      {
+        name: '',
+        path: pkgDir,
+        version: '0.0.1',
+        config: new ExpoModuleConfig({ platforms: ['apple'] }),
+      },
+      { scannedModules: { modules: scannedModules, sharedObjects: {}, views: {} } }
+    );
+
+    expect(result?.modules).toEqual([
+      { name: null, class: 'ExpoCalendarNext::CalendarNextModule' },
+    ]);
+  });
+
   it('qualifies the config classes of a package with one Swift module', async () => {
     const name = 'expo-screen-orientation';
     const pkgDir = path.join('node_modules', name);
@@ -862,6 +913,11 @@ const coreExpoPackagePath = path.join(corePath, 'ios/Core/ExpoPackage.swift');
 describe(coreSupportsPackagesAsync, () => {
   it('supports a core with ExpoPackage.swift', async () => {
     vol.fromJSON({ [coreExpoPackagePath]: '' });
+    expect(await coreSupportsPackagesAsync(corePath)).toBe(true);
+  });
+
+  it('supports a core with ExpoPackage.swift in the per-target folder layout', async () => {
+    vol.fromJSON({ [path.join(corePath, 'ios/ExpoModulesCore/Core/ExpoPackage.swift')]: '' });
     expect(await coreSupportsPackagesAsync(corePath)).toBe(true);
   });
 
@@ -1213,6 +1269,8 @@ describe(generateModulesProviderAsync, () => {
         { class: 'InlineExpoModule', name: null },
       ],
       expoModules: [{ class: 'InlineExpoModule', name: null }],
+      expoSharedObjects: ['InlineCounter'],
+      expoViews: ['InlineBadge'],
     });
     await generateModulesProviderAsync(
       [descriptor('my-local-module', 'MyLocalModule', '$local')],
@@ -1228,7 +1286,13 @@ describe(generateModulesProviderAsync, () => {
 
     const { packages, moduleClasses } = readProvider();
     expect(packageNames(packages!)).toEqual(['$local']);
-    expect(packages).toContain('modules: [MyLocalModule.self, InlineExpoModule.self]');
+    expect(packages).toContain(
+      [
+        'modules: [MyLocalModule.self, InlineExpoModule.self],',
+        '        sharedObjects: [InlineCounter.self],',
+        '        views: [InlineBadge.self]',
+      ].join('\n')
+    );
     expect(moduleClasses).toContain('(module: InlineDslModule.self, name: nil)');
     expect(moduleClasses).toContain('(module: InlineExpoModule.self, name: nil)');
   });

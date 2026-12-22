@@ -1,6 +1,7 @@
 import { useRouter } from 'next/compat/router';
-import { useEffect, useState, PropsWithChildren } from 'react';
+import { PropsWithChildren } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { InlineHelp } from '~/ui/components/InlineHelp';
 
 type Props = PropsWithChildren<{
@@ -9,16 +10,10 @@ type Props = PropsWithChildren<{
 
 export default function RedirectNotification({ showForQuery = 'redirected', children }: Props) {
   const router = useRouter();
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const referrer = document.referrer;
-    const isFromSdk = referrer?.endsWith('/sdk') || referrer?.endsWith('/sdk/');
-
-    if (router?.query) {
-      setVisible(!isFromSdk && router.query.hasOwnProperty(showForQuery));
-    }
-  }, [router?.query]);
+  const isHydrated = useIsHydrated();
+  const referrer = isHydrated ? document.referrer : '';
+  const isFromSdk = referrer.endsWith('/sdk') || referrer.endsWith('/sdk/');
+  const visible = isHydrated && !isFromSdk && Boolean(router?.query.hasOwnProperty(showForQuery));
 
   if (visible) {
     return <InlineHelp type="warning">{children}</InlineHelp>;

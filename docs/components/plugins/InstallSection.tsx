@@ -2,7 +2,7 @@ import { PropsWithChildren } from 'react';
 
 import { usePageApiVersion } from '~/providers/page-api-version';
 import { usePageMetadata } from '~/providers/page-metadata';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { Terminal, type PackageManagerCommandSet } from '~/ui/components/Snippet';
 import { Tab, Tabs } from '~/ui/components/Tabs';
 import { A, P, CODE } from '~/ui/components/Text';

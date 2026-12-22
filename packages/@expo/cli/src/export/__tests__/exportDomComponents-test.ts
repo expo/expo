@@ -58,8 +58,9 @@ it('keeps DOM bundle map references valid after choosing MD5 filenames', async (
       },
     ],
   };
+  const legacySinglePageExportBundleAsync = jest.fn(async () => bundle);
   await exportDomComponentAsync({
-    filePath: '/app/Dom.tsx',
+    filePath: './Dom.tsx',
     projectRoot: '/app',
     dev: false,
     isHermes: false,
@@ -67,8 +68,11 @@ it('keeps DOM bundle map references valid after choosing MD5 filenames', async (
     exp: {} as any,
     files: new Map(),
     useMd5Filename: true,
-    devServer: { legacySinglePageExportBundleAsync: async () => bundle } as any,
+    devServer: { legacySinglePageExportBundleAsync } as any,
   });
+  expect(legacySinglePageExportBundleAsync).toHaveBeenCalledWith(
+    expect.objectContaining({ domRoot: './Dom.tsx' })
+  );
   const js = bundle.artifacts.find((asset) => asset.type === 'js')!;
   const map = bundle.artifacts.find((asset) => asset.type === 'map')!;
   expect(js.filename).toBe('MOCK_CONTENTS_MD5_HASH.js');

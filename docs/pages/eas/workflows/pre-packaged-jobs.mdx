@@ -16,6 +16,8 @@ Build your project into an Android or iOS app.
 
 Build jobs can be customized so that you can execute custom commands during the build process. See [Custom builds](/custom-builds/get-started/) for more information.
 
+For an app that does not use Expo or React Native, skip to [Build a Gradle project](#build-a-gradle-project) or [Build an Xcode project](#build-an-xcode-project). These builds have their own prerequisites and syntax.
+
 <Prerequisites>
   <Requirement title="A project configured for Expo Build">
     Your project must be set up for Expo Build: **eas.json** must contain the build profile the job
@@ -39,6 +41,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional - steps to run after the build checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the build installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the build installs dependencies.
 ```
@@ -82,6 +85,7 @@ You can reference the following outputs in subsequent jobs:
 
 The following hooks are supported for the Build job:
 
+- `after_checkout`: steps to run after the build checks out your project.
 - `before_install_node_modules`: steps to run before the build installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the build installs your project's dependencies.
 
@@ -219,6 +223,441 @@ jobs:
 
 </Collapsible>
 
+### Build a Gradle project
+
+Set `builder: gradle` to build an Android app, such as an app written in Kotlin, from its Gradle project. The job runs Gradle with the wrapper in your repository and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+
+<Prerequisites>
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A Gradle wrapper in your repository">
+    The job builds with the Gradle wrapper of your project. Commit the **gradlew** script and the
+    **gradle/wrapper** directory.
+  </Requirement>
+  <Requirement title="A keystore for builds with stored credentials">
+    By default, the job signs the build with a keystore that Expo Services stores for your project.
+    See [Android signing credentials](#android-signing-credentials). With `credentials: none`, a
+    build needs no stored keystore.
+  </Requirement>
+</Prerequisites>
+
+#### Gradle build syntax
+
+```yaml
+jobs:
+  build_android:
+    type: build
+    runs_on: linux-medium | linux-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional - default: store
+      credentials: remote | none # optional - default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional - for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Gradle build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter                | Type    | Description                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                 | string  | **Required.** Set it to `android`.                                                                                                                                                                                                                                                                              |
+| builder                  | string  | **Required.** Set it to `gradle`.                                                                                                                                                                                                                                                                               |
+| distribution             | string  | Optional. How you distribute the app. Use `store` for the Google Play Store, which takes an Android App Bundle (AAB). The value `internal` is for an Android Package (APK) that you install on devices directly. Defaults to `store`.                                                                           |
+| credentials              | string  | Optional. Who signs the build. With `remote`, the job signs the build with the [keystore stored for `app_identifier`](#android-signing-credentials). The value `none` leaves signing to your project. Defaults to `remote`.                                                                                     |
+| app_identifier           | string  | **Required** for builds with `credentials: remote`, optional for builds with `credentials: none`. The application ID of the app. The job checks that the built app has this application ID.                                                                                                                     |
+| keystore_name            | string  | Optional, for builds with `credentials: remote`. The name of the build credentials whose keystore signs the build. The Credentials page shows this name. Defaults to the default build credentials of `app_identifier`.                                                                                         |
+| project_directory        | string  | Optional. The directory that holds the Gradle wrapper. A relative path such as `android` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| gradle_command           | string  | Optional. The tasks and flags that the job passes to the Gradle wrapper, such as `:app:bundleRelease`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                                                                                                                       |
+| application_archive_path | string  | Optional. The path or glob pattern of the **.apk** or **.aab** files that the build writes, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                             |
+| auto_increment           | boolean | Optional. Whether the job sets the [version code](#version-code) of the app. Defaults to `true` for `store` builds and to `false` for `internal` builds.                                                                                                                                                        |
+| message                  | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                                 |
+
+By default, the job runs on the `latest` [Android server image](/build-reference/infrastructure/#android-server-images). To build with another image, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Gradle command and artifacts
+
+The job runs the Gradle wrapper in `project_directory` with the Gradle command in `gradle_command`. If you do not set `gradle_command`, the Gradle command depends on the build:
+
+- A `store` build runs `bundleRelease`, which builds a release AAB.
+- An `internal` build with `credentials: remote` runs `assembleRelease`, which builds a release APK.
+- An `internal` build with `credentials: none` runs `assembleDebug`, which builds a debug APK.
+
+A build job builds one application, so every artifact must have the same application ID. The default tasks build every application module and every product flavor of your project. If modules or flavors have their own application IDs, set `gradle_command` to a task that names one module and one variant, such as `:app:bundlePaidRelease`. For another application, add another build job.
+
+After the Gradle build, the job takes every **.apk** and **.aab** file in any **build/outputs** directory under `project_directory`. These files are the artifacts of the build. To take other **.apk** or **.aab** files instead, set `application_archive_path`. For example, set it when your project changes the build directory of Gradle.
+
+If the job finds several artifacts, it uploads them as one **.tar.gz** archive. A later job that uses the build takes only one file from this archive. To get one artifact, set `gradle_command` or `application_archive_path`.
+
+The build logs show the Gradle command, the artifacts that the job found, and the application ID of each artifact. For a signed artifact, the logs also show the certificate fingerprint.
+
+#### Android signing credentials
+
+With `credentials: remote`, the job signs the build with a keystore that Expo Services stores for your project. This keystore signs the build in place of the signing configuration of your project.
+
+Before the build, add signing credentials for the application ID of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Application identifier**: Enter the application ID of your app.
+- **Android upload keystore**: Upload the **.jks** or **.p12** keystore file that signs your app. Then enter the keystore password and the key alias. For a **.jks** keystore, also enter the key password.
+
+You can skip the Google Service Account Key. The build job does not use it.
+
+Then set `app_identifier` in the job to the same application ID.
+
+With `credentials: none`, the job reads no stored keystore and leaves signing to your project. Gradle signs a debug APK with a debug key. To get a signed release build, add a release signing configuration that reads your keystore from environment variables:
+
+1. In the [environment that the job reads](#gradle-build-environment-variables), upload your keystore as a [file environment variable](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project) named `ANDROID_KEYSTORE`.
+2. In the same environment, [create](/eas/environment-variables/manage/#create-environment-variables) the `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` variables.
+3. Read the variables in your signing configuration with `System.getenv`, as in the following example.
+
+```kotlin app/build.gradle.kts
+android {
+  signingConfigs {
+    create("release") {
+      storeFile = System.getenv("ANDROID_KEYSTORE")?.let { file(it) }
+      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    }
+  }
+  buildTypes {
+    release {
+      signingConfig = signingConfigs.getByName("release")
+    }
+  }
+}
+```
+
+With this configuration, a release build fails without the four variables, for example in another environment of the job or on your computer.
+
+If your Gradle build files read a signing file that is not in your repository, such as **keystore.properties**, create it in an [`after_checkout` hook](#gradle-build-hooks). With `credentials: remote`, the file can hold placeholder values, including a keystore path that does not exist, because the stored keystore signs the build.
+
+#### Version code
+
+When `auto_increment` is `true`, the job sets the version code of the build. The job compares the version code in your project with the last number that Expo Services stored for the application ID. Then the job adds one to the larger of the two. If Expo Services has stored no number yet and your project has version code 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+The job does not read version codes from the Google Play Store. If the store already has your app, set the version code in your project above the highest one in the store. Otherwise, the store can reject the version code of the build.
+
+#### Gradle build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for `internal` builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment. Gradle and the steps of your hooks can read these variables.
+
+#### Gradle build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`.
+
+#### Gradle build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare the project. For example, a step can create a file that the Gradle build needs and that your repository does not contain. The steps run before the first Gradle command of the job.
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Gradle build examples
+
+Here are some practical examples of building a Gradle project:
+
+<Collapsible summary="Build a debug APK on pull requests">
+
+This workflow builds a debug APK of your app when you open or update a pull request that targets the main branch. The build needs no stored keystore.
+
+```yaml .eas/workflows/build-android-debug.yml
+name: Build Android debug app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_android_debug:
+    name: Build Android debug app
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      credentials: none
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Google Play Store">
+
+This workflow builds an AAB of your app for the Google Play Store, the default `distribution`, whenever you push to the main branch. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-store.yml
+name: Build Android app for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build a release APK for internal distribution">
+
+This workflow builds a release APK of your app whenever you push to the main branch. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-internal.yml
+name: Build Android app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_internal:
+    name: Build Android internal
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build one product flavor">
+
+This workflow builds the `paid` product flavor of your app for the Google Play Store whenever you push to the main branch. Replace `:app:bundlePaidRelease` with the task of your module and flavor, and `com.example.myapp.paid` with the application ID of the flavor.
+
+```yaml .eas/workflows/build-android-paid.yml
+name: Build Android paid flavor for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_paid:
+    name: Build Android paid flavor
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp.paid
+      gradle_command: ':app:bundlePaidRelease'
+```
+
+</Collapsible>
+
+### Build an Xcode project
+
+Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+
+<Prerequisites>
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A shared scheme for your app">
+    The job builds a shared scheme of your Xcode project. In the **Manage Schemes** dialog of Xcode,
+    select **Shared** for the scheme of your app. Then commit the **.xcscheme** file.
+  </Requirement>
+  <Requirement title="Signing credentials for device builds">
+    A `store` or `internal` build needs a distribution certificate and a provisioning profile stored
+    for your project. See [iOS signing credentials](#ios-signing-credentials). A simulator build
+    needs no credentials.
+  </Requirement>
+</Prerequisites>
+
+#### Xcode build syntax
+
+```yaml
+jobs:
+  build_ios:
+    type: build
+    runs_on: macos-medium | macos-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional - default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional - for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Xcode build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter               | Type    | Description                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                | string  | **Required.** Set it to `ios`.                                                                                                                                                                                                                                                                             |
+| builder                 | string  | **Required.** Set it to `xcode`.                                                                                                                                                                                                                                                                           |
+| distribution            | string  | Optional. How you distribute the app. Use `store` for the Apple App Store, `internal` for ad hoc or enterprise distribution, or `simulator` for a simulator build. Defaults to `store`.                                                                                                                    |
+| app_identifier          | string  | **Required** for `store` and `internal` builds, optional for simulator builds. The bundle identifier of the app. For `store` and `internal` builds, the job signs the app with the [credentials stored for this identifier](#ios-signing-credentials).                                                     |
+| project_directory       | string  | Optional. The directory that holds the Xcode project. A relative path such as `ios` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| xcode_project_file      | string  | Optional. The **.xcworkspace** or **.xcodeproj** to build, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                         |
+| xcode_scheme            | string  | Optional. The shared scheme to build. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                                   |
+| xcode_configuration     | string  | Optional. The build configuration to use. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                               |
+| enterprise_provisioning | string  | Optional, for `internal` builds. The credentials that sign the build: `adhoc` for ad hoc credentials, or `universal` for enterprise credentials. Set this parameter when you store both kinds of credentials for the same bundle identifier.                                                               |
+| auto_increment          | boolean | Optional. Whether the job sets the [build number](#build-number) of the app. Defaults to `true` for `store` builds and to `false` for other builds.                                                                                                                                                        |
+| message                 | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                            |
+
+By default, the job runs on the `latest` [iOS server image](/build-reference/infrastructure/#ios-server-images). To build with another Xcode version, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Project and scheme detection
+
+The job looks in `project_directory` and decides what to build:
+
+- **CocoaPods**: If the directory has a **Podfile**, the job runs `pod install` first.
+- **Project file**: The job builds the **.xcworkspace** in the directory, or the **.xcodeproj** if there is no workspace. If the job finds several workspaces, or several projects and no workspace, set `xcode_project_file`.
+- **Scheme**: The job builds the shared scheme whose **Archive** action builds an app. A simulator build looks at the **Run** action. If several schemes match, the job takes the first one by name. Set `xcode_scheme` to build another scheme.
+- **Build configuration**: The job uses the configuration of the scheme's **Archive** action. A simulator build uses the configuration of the **Run** action. Set `xcode_configuration` to use another configuration.
+
+The build logs show the project file, scheme, and build configuration that the job uses.
+
+#### iOS signing credentials
+
+Before a `store` or `internal` build, add signing credentials for the bundle identifier of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Distribution type**: Choose **App Store** for `store` builds, or **Ad-hoc** or **Enterprise** for `internal` builds.
+- **Distribution certificate**: Upload a **.p12** file and enter its password.
+- **Provisioning profile**: Upload the **.mobileprovision** file that matches the bundle identifier, the distribution type, and the certificate.
+
+You can skip the push key and the App Store Connect API key.
+
+Your app can have other targets that need a provisioning profile, such as a widget extension. Add credentials for the bundle identifier of each of these targets, with the same distribution type as the app.
+
+Then set `app_identifier` in the job to the bundle identifier of your app.
+
+#### Build number
+
+When `auto_increment` is `true`, the job sets the build number of the app before the build starts. The job compares the build number in your project with the last number that Expo Services stored for the app. Then the job adds one to the larger of the two. For a number with several components, such as `1.2.3`, the job adds one to the last component. If Expo Services has stored no number yet and your project has build number 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+#### Xcode build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for other builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment.
+
+#### Xcode build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`. For a simulator build, `distribution` is `internal` and the job also sets `simulator` to `true`.
+
+#### Xcode build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare or generate the Xcode project. The steps run before `pod install` and before [project detection](#project-and-scheme-detection).
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Xcode build examples
+
+Here are some practical examples of building an Xcode project:
+
+<Collapsible summary="Build for a simulator on pull requests">
+
+This workflow builds your app for the iOS Simulator when you open or update a pull request that targets the main branch.
+
+```yaml .eas/workflows/build-ios-simulator.yml
+name: Build iOS Simulator app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_ios_simulator:
+    name: Build iOS Simulator app
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Apple App Store">
+
+This workflow builds your app for the Apple App Store, the default `distribution`, whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-store.yml
+name: Build iOS app for the Apple App Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for internal distribution">
+
+This workflow builds your app for internal distribution whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-internal.yml
+name: Build iOS app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios_internal:
+    name: Build iOS internal
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
 ## Deploy
 
 Deploy your application using [Expo Hosting](/eas/hosting/introduction).
@@ -240,21 +679,29 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the job installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the job installs dependencies.
+      before_deploy: step[] # optional - steps to run before the job deploys your project.
+      after_deploy: step[] # optional - steps to run after the job deploys your project.
 ```
 
 #### Parameters
 
 You can pass the following parameters into the `params` list:
 
-| Parameter   | Type    | Description                                                                        |
-| ----------- | ------- | ---------------------------------------------------------------------------------- |
-| alias       | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to. |
-| prod        | boolean | Optional. Whether to deploy to production.                                         |
-| source_maps | boolean | Optional. Whether to upload source maps with the deployment.                       |
+| Parameter          | Type    | Description                                                                                                                                |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                                         |
+| prod               | boolean | Optional. Whether to deploy to production.                                                                                                 |
+| source_maps        | boolean | Optional. Whether to upload server source maps with the deployment. Defaults to `true`. This parameter does not affect client source maps. |
+| client_source_maps | boolean | Optional. Whether to export client source maps. Defaults to `false`.                                                                       |
+
+To upload client source maps to an error monitoring service, such as Sentry, set the `client_source_maps` parameter to `true`. The job then exports your project with client source maps, and a `before_deploy` hook can upload them.
+
+> **warning** Client source maps contain the source code of your app. The job deploys them with the rest of your exported project, which makes them public. To keep them private, remove them in a `before_deploy` hook after the upload.
 
 #### Outputs
 
@@ -276,6 +723,8 @@ The following hooks are supported for the Deploy job:
 - `after_checkout`: steps to run after the job checks out your project.
 - `before_install_node_modules`: steps to run before the job installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the job installs your project's dependencies.
+- `before_deploy`: steps to run before the job deploys your project. These steps can access the exported project in the **dist** directory. If one of them fails, the job does not deploy your project.
+- `after_deploy`: steps to run after the job deploys your project.
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
 
@@ -335,6 +784,36 @@ jobs:
     params:
       alias: my-custom-alias
       prod: true
+```
+
+</Collapsible>
+
+<Collapsible summary="Upload source maps before deploying">
+
+This workflow uploads your client source maps to Sentry, and then removes them from **dist** before the production deployment. The removal step keeps the server source maps in **dist/server**.
+
+To use this workflow, first [set up Sentry in your project](/guides/using-sentry/#install-and-configure-sentry). The upload command needs `SENTRY_AUTH_TOKEN`. Hook steps inherit the job's environment variables. Add the token to the `production` environment with [sensitive visibility](/eas/environment-variables/#visibility-settings-for-environment-variables). To upload to a different service, run its upload command instead.
+
+```yaml .eas/workflows/upload-source-maps-and-deploy.yml
+name: Upload source maps and deploy
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy:
+    name: Deploy to production
+    type: deploy
+    params:
+      prod: true
+      client_source_maps: true
+    hooks:
+      before_deploy:
+        - name: Upload source maps to Sentry
+          run: npx sentry-expo-upload-sourcemaps dist
+        - name: Remove client source maps
+          run: find dist -type f -name '*.map' -not -path 'dist/server/*' -delete
 ```
 
 </Collapsible>

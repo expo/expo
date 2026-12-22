@@ -10,7 +10,7 @@ import com.bumptech.glide.load.model.Headers
 import com.bumptech.glide.module.LibraryGlideModule
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.image.events.OkHttpProgressListener
-import expo.modules.kotlin.devtools.ExpoNetworkReporter
+import expo.modules.kotlin.devtools.addExpoNetworkReporter
 import java.io.InputStream
 
 /**
@@ -83,7 +83,7 @@ class ExpoImageOkHttpClientGlideModule : LibraryGlideModule() {
   override fun registerComponents(context: Context, glide: Glide, registry: Registry) {
     val client = OkHttpClientProvider.createClient()
       .newBuilder()
-      .addInterceptor(ExpoNetworkReporter())
+      .addExpoNetworkReporter(index = 0)
       .build()
     // We don't use the `GlideUrl` directly but we want to replace the default okhttp loader anyway
     // to make sure that the app will use only one client.

@@ -988,11 +988,14 @@ export async function test(t: JasmineInterface) {
         });
 
         t.it('throws an error when getting a non-existent event', async () => {
+          let error;
+
           try {
             await CalendarEvent.get('non-existent-event-id');
           } catch (e) {
-            t.expect(e).toBeDefined();
+            error = e;
           }
+          t.expect(error).toBeDefined();
         });
 
         t.it('returns a modified event', async () => {
@@ -1184,8 +1187,8 @@ export async function test(t: JasmineInterface) {
             alarms: [{ relativeOffset: -60, method: AlarmMethod.ALARM }],
             startDate: new Date(2023, 2, 3),
             endDate: new Date(2023, 2, 4),
-            timeZone: 'GMT+1',
-            endTimeZone: 'GMT+1',
+            timeZone: 'Europe/Warsaw',
+            endTimeZone: 'Europe/Warsaw',
             accessLevel: EventAccessLevel.PUBLIC,
             guestsCanModify: true,
             guestsCanInviteOthers: true,
@@ -1359,13 +1362,13 @@ export async function test(t: JasmineInterface) {
           const event = await createTestEvent(calendar);
           t.expect(event.timeZone).toBe(defaultEventData.timeZone);
           await event.update({
-            timeZone: 'GMT-5',
+            timeZone: 'America/New_York',
           });
-          t.expect(event.timeZone).toBe('GMT-5');
+          t.expect(event.timeZone).toBe('America/New_York');
           await event.update({
-            timeZone: 'GMT+1',
+            timeZone: 'Europe/Warsaw',
           });
-          t.expect(event.timeZone).toBe('GMT+1');
+          t.expect(event.timeZone).toBe('Europe/Warsaw');
         });
 
         t.it('clears multiple fields when set to null', async () => {
@@ -1500,15 +1503,14 @@ export async function test(t: JasmineInterface) {
         t.it('deletes an event', async () => {
           const event = await createTestEvent(calendar);
           await event.delete();
-          let error;
+          let error: any;
 
           try {
-            await Calendar.get(event.id);
+            await CalendarEvent.get(event.id);
           } catch (e) {
             error = e;
           }
-          t.expect(error).toBeDefined();
-          t.expect(error instanceof Error).toBe(true);
+          t.expect(error?.code).toBe('ERR_EVENT_NOT_FOUND');
         });
 
         t.it('deletes an event and verifies it is deleted', async () => {

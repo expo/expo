@@ -676,6 +676,80 @@ class SessionManagerTest {
 
   // endregion
 
+  // region addLogForProcess
+
+  @Test
+  fun `addLogForProcess adds the log to the session of the process that started after the log`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("earlier-process", "2025-01-01T00:00:00.000Z", processId = 100)
+      database.sessionDao().stopSessionAt("earlier-process", "2025-01-01T00:30:00.000Z")
+      sessionManager.startSessionWithIdAt("main", "2025-01-01T01:00:01.000Z", processId = 100)
+      sessionManager.startSessionWithIdAt("reloaded", "2025-01-01T01:30:00.000Z", processId = 100)
+      sessionManager.startSessionWithIdAt("current", "2025-01-01T02:00:00.000Z", processId = 100)
+
+      sessionManager.addLogForProcess(
+        processId = 100,
+        timestamp = "2025-01-01T01:00:00.000Z",
+        currentSessionId = "current",
+        metadata = null
+      ) { sessionId -> createLog("pending-error", sessionId) }
+
+      assertEquals(listOf("pending-error"), sessionManager.getLogsForSession("main").map { it.name })
+      assertEquals(listOf("main"), sessionManager.getLogs(afterId = -1, limit = 10).map { it.sessionId })
+    }
+
+  @Test
+  fun `addLogForProcess adds the log to the crash session of the process`() =
+    runTest {
+      sessionManager.storeCrashReportForProcess(
+        sessionId = null,
+        currentSessionId = "current",
+        processId = 100,
+        crashTimestamp = "2025-01-01T01:00:01.000Z",
+        metadata = null,
+        payload = "{}"
+      ) { sessionId -> createLog("crash", sessionId) }
+      val crashSessionId = sessionManager.getAllCrashReports().single().sessionId
+      assertNotNull(crashSessionId)
+
+      sessionManager.addLogForProcess(
+        processId = 100,
+        timestamp = "2025-01-01T01:00:00.000Z",
+        currentSessionId = "current",
+        metadata = null
+      ) { sessionId -> createLog("pending-error", sessionId) }
+
+      val logs = sessionManager.getLogs(afterId = -1, limit = 10)
+      assertEquals(listOf("crash", "pending-error"), logs.map { it.name })
+      assertTrue(logs.all { it.sessionId == crashSessionId })
+    }
+
+  @Test
+  fun `addLogForProcess creates an ended session when the process has none`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("other-process", "2025-01-01T01:30:00.000Z", processId = 200)
+      sessionManager.startSessionWithIdAt("current", "2025-01-01T02:00:00.000Z", processId = 100)
+      val timestamp = "2025-01-01T01:00:00.000Z"
+
+      sessionManager.addLogForProcess(
+        processId = 100,
+        timestamp = timestamp,
+        currentSessionId = "current",
+        metadata = null
+      ) { sessionId -> createLog("pending-error", sessionId) }
+
+      val log = sessionManager.getLogs(afterId = -1, limit = 10).single()
+      assertNotEquals("current", log.sessionId)
+      assertNotEquals("other-process", log.sessionId)
+      val session = sessionManager.getSessionRow(log.sessionId)!!
+      assertEquals(100, session.processId)
+      assertEquals(timestamp, session.startTimestamp)
+      assertEquals(timestamp, session.endTimestamp)
+      assertFalse(session.isActive)
+    }
+
+  // endregion
+
   private fun createTestMetadata(
     appName: String? = "TestApp",
     appIdentifier: String = "com.test.app",

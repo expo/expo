@@ -1,12 +1,12 @@
-import { requireNativeView } from 'expo';
+import { type SharedObject } from 'expo';
 import type { Ref } from 'react';
 
-import { getStateId, type ObservableState, useWorkletProp, worklets } from '../../State';
+import { type ObservableState, useWorkletProp, worklets } from '../../State';
 import { useHostedTextInput } from '../../keyboard';
 import type { ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
 import type { CommonViewModifierProps } from '../types';
-import { withModifiers } from '../utils';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Can be used for imperatively focusing and setting text/selection on the `TextField` component.
@@ -83,22 +83,17 @@ export interface TextFieldProps extends CommonViewModifierProps {
   children?: React.ReactNode;
 }
 
-export type NativeTextFieldProps = Omit<
+type NativeTextFieldProps = Omit<
   TextFieldProps,
-  'text' | 'selection' | 'onTextChange' | 'onFocusChange' | 'onSelectionChange'
+  'onTextChange' | 'onFocusChange' | 'onSelectionChange'
 > &
   ViewEvent<'onTextChange', { value: string }> &
   ViewEvent<'onFocusChange', { value: boolean }> &
   ViewEvent<'onSelectionChange', { start: number; end: number }> & {
-    text?: number | null;
-    selection?: number | null;
-    onTextChangeSync?: number | null;
+    onTextChangeSync?: SharedObject | null;
   };
 
-const TextFieldNativeView: React.ComponentType<NativeTextFieldProps> = requireNativeView(
-  'ExpoUI',
-  'TextFieldView'
-);
+const TextFieldNativeView = requireExpoUIView<NativeTextFieldProps>('TextFieldView');
 
 function Placeholder({ children }: { children: React.ReactNode }) {
   return <Slot name="placeholder">{children}</Slot>;
@@ -122,9 +117,9 @@ export function TextField(props: TextFieldProps) {
     <TextFieldNativeView
       {...withModifiers(restProps)}
       ref={hosted.ref}
-      text={getStateId(text)}
-      selection={getStateId(selection)}
-      onTextChangeSync={getStateId(workletCallback)}
+      text={text}
+      selection={selection}
+      onTextChangeSync={workletCallback}
       onTextChange={
         !isWorklet && onTextChange ? (event) => onTextChange(event.nativeEvent.value) : undefined
       }

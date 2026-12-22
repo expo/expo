@@ -928,20 +928,57 @@ export const defaultScrollAnchorForRole = (
   role: 'initialOffset' | 'sizeChanges' | 'alignment'
 ) => createModifier('defaultScrollAnchorForRole', { anchor, role });
 
-/**
- * Sets the scroll snapping behavior for scrollable views.
- * Use with `scrollTargetLayout` on the content container.
- * @param behavior - `'paging'` for container-aligned snapping, `'viewAligned'` for view-aligned snapping.
- * @platform ios 17.0+
- * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/scrolltargetbehavior(_:)).
- */
-export const scrollTargetBehavior = (behavior: 'paging' | 'viewAligned') =>
-  createModifier('scrollTargetBehavior', { behavior });
+export type ViewAlignedScrollOptions = {
+  /**
+   * Controls how far the scroll view can move after a swipe. Defaults to `'automatic'`.
+   *
+   * - `'automatic'`: applies a limit only when the size class is compact along the scroll axis.
+   * - `'always'`: applies a limit in every size class.
+   * - `'alwaysByFew'`: limits scrolling to a few items. SwiftUI chooses how many.
+   * - `'alwaysByOne'`: limits scrolling to one item.
+   * - `'never'`: sets no limit on the number of items.
+   *
+   * On iOS 17, tvOS 17, and macOS 14, `'alwaysByOne'` and `'alwaysByFew'` fall back to `'always'`.
+   */
+  limitBehavior?: 'automatic' | 'always' | 'alwaysByFew' | 'alwaysByOne' | 'never';
+};
 
 /**
- * Configures a layout container as a scroll target layout for view-aligned snapping.
- * Apply to `VStack` or `HStack` inside a `ScrollView`.
+ * Configures view-aligned snapping for a scroll view.
+ * @param behavior - `'viewAligned'` snaps to individual items in a container marked with `scrollTargetLayout()`.
+ * @param options - The `limitBehavior` option controls how far the scroll view advances after a swipe.
  * @platform ios 17.0+
+ * @platform tvos 17.0+
+ * @platform macos 14.0+
+ * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/scrolltargetbehavior(_:)).
+ */
+export function scrollTargetBehavior(
+  behavior: 'viewAligned',
+  options?: ViewAlignedScrollOptions
+): ModifierConfig;
+/**
+ * Sets how a scroll view snaps when scrolling ends.
+ * @param behavior - `'paging'` snaps at intervals that match the scroll view's size. `'viewAligned'` snaps to
+ * individual items in a container marked with `scrollTargetLayout()`.
+ * @platform ios 17.0+
+ * @platform tvos 17.0+
+ * @platform macos 14.0+
+ * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/scrolltargetbehavior(_:)).
+ */
+export function scrollTargetBehavior(behavior: 'paging' | 'viewAligned'): ModifierConfig;
+export function scrollTargetBehavior(
+  behavior: 'paging' | 'viewAligned',
+  options?: ViewAlignedScrollOptions
+): ModifierConfig {
+  return createModifier('scrollTargetBehavior', { behavior, ...options });
+}
+
+/**
+ * Marks the children of a layout container as scroll targets. For example, a `ScrollView` with
+ * `scrollTargetBehavior('viewAligned')` snaps to individual items in an `HStack`.
+ * @platform ios 17.0+
+ * @platform tvos 17.0+
+ * @platform macos 14.0+
  * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/scrolltargetlayout(isenabled:)).
  */
 export const scrollTargetLayout = () => createModifier('scrollTargetLayout', {});

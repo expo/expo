@@ -99,7 +99,9 @@ jobs:
       - name: ➕ Add `bin` to GITHUB_PATH
         run: echo "$(pwd)/bin" >> $GITHUB_PATH
       - name: 📦 Install node modules
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: 🏗️ Build expotools
+        run: pnpm turbo build --filter=expotools...
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
@@ -107,10 +109,17 @@ jobs:
         id: affected
         if: github.event_name == 'pull_request'
         run: pnpm expotools android-native-unit-tests --type instrumented --affected --since ${{ github.base_ref }} --dry-run --github-output
-      - name: 🏗️ Pre-build instrumented test APKs
-        if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
-        timeout-minutes: 45
-        run: pnpm expotools android-native-unit-tests --type instrumented --build-only ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
+      - parallel:
+          - name: 🏗️ Pre-build instrumented test APKs
+            if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+            timeout-minutes: 45
+            run: pnpm expotools android-native-unit-tests --type instrumented --build-only ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
+          - name: 📥 Pre-install emulator system image
+            if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+            run: |
+              SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+              { yes || true; } | "$SDKMANAGER" --licenses > /dev/null
+              "$SDKMANAGER" --install "emulator" "platforms;android-${{ matrix.api-level }}" "system-images;android-${{ matrix.api-level }};google_apis;x86_64" --channel=0 > /dev/null
       - name: 📱 Run instrumented unit tests
         if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
         timeout-minutes: 60
@@ -118,6 +127,7 @@ jobs:
         with:
           avd-api: ${{ matrix.api-level }}
           avd-name: avd-${{ matrix.api-level }}
+          dismiss-system-dialogs: 'false'
           script: pnpm expotools android-native-unit-tests --type instrumented ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
       - name: Show ccache stats
         if: ${{ !cancelled() }}

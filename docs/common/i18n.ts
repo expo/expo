@@ -1,5 +1,5 @@
-import enMessages from '~/messages/en.json';
-import jaMessages from '~/messages/ja.json';
+import enMessages from '~/messages/en.json' with { type: 'json' };
+import jaMessages from '~/messages/ja.json' with { type: 'json' };
 
 export type SupportedLocale = 'en' | 'ja';
 

@@ -14,7 +14,9 @@ let package = Package(
     .iOS("16.4")
   ],
   products: [
-    .library(name: "ExpoSQLite", targets: ["ExpoSQLite"])
+    .library(name: "ExpoSQLite", targets: ["ExpoSQLite"]),
+    // The plugin links this product only when `expo.sqlite.withSQLiteVecExtension` is "true".
+    .library(name: "ExpoSQLiteVec", targets: ["vec"]),
   ],
   dependencies: [
     .package(path: "../ExpoModulesCoreHeaders"),
@@ -40,6 +42,7 @@ let package = Package(
       cSettings: [.define("NDEBUG")],
       linkerSettings: [.linkedFramework("Security")]
     ),
+    .binaryTarget(name: "vec", path: "ios/vec.xcframework"),
   ],
   swiftLanguageModes: [.v5]
 )

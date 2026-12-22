@@ -29,6 +29,7 @@
 #import <React/RCTInspectorDevServerHelper.h>
 #import <React/CoreModulesPlugins.h>
 #import <React/RCTReloadCommand.h>
+#import <React/RCTSettingsManager.h>
 
 #import <ExpoModulesCore/EXModuleRegistryHolderReactModule.h>
 #import <ReactCommon/RCTTurboModuleManager.h>
@@ -47,10 +48,6 @@
 #import <RNCAsyncStorage/RNCAsyncStorage.h>
 #endif
 
-#if __has_include(<RNCWebViewManager.h>)
-#import <RNCWebViewManager.h>
-#endif
-
 #import "EXScopedModuleRegistry.h"
 #import "EXScopedModuleRegistryAdapter.h"
 #import "EXScopedModuleRegistryDelegate.h"
@@ -58,7 +55,6 @@
 #import "Expo_Go-Swift.h"
 
 RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(void);
-RCT_EXTERN void EXRegisterScopedModule(Class, ...);
 
 @interface EXVersionManagerObjC ()
 
@@ -100,15 +96,6 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
   return self;
 }
 
-+ (void)load
-{
-  // Register scoped 3rd party modules. Some of them are separate pods that
-  // don't have access to EXScopedModuleRegistry and so they can't register themselves.
-#if __has_include(<RNCWebViewManager.h>)
-  EXRegisterScopedModule([RNCWebViewManager class], EX_KERNEL_SERVICE_NONE, nil);
-#endif
-}
-
 - (void)hostDidStart:(NSURL *)bundleURL
 {
   if ([self _isDevModeEnabledForHost:bundleURL]) {
@@ -137,6 +124,9 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
 
 - (void)invalidate {
   self.networkInterceptor = nil;
+}
+
+- (void)observeWebViewMounting:(EXHostWrapper *)hostWrapper {
 }
 
 - (RCTDevSettings *) devSettings:(id)host {
@@ -206,7 +196,8 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
     // the return type
     RCTTriggerReloadCommandListeners(@"Dev menu - reload");
   } else if ([key isEqualToString:@"dev-remote-debug"]) {
-    [self _openJsInspector:bundleURL];
+    [RCTInspectorDevServerHelper openDebugger:bundleURL
+                             withErrorMessage:@"Failed to open debugger. Please check that the dev server is running and reload the app."];
   } else if ([key isEqualToString:@"dev-profiler"]) {
     devSettings.isProfilingEnabled = !devSettings.isProfilingEnabled;
   } else if ([key isEqualToString:@"dev-hmr"]) {
@@ -262,18 +253,6 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
 - (BOOL)_isDevModeEnabledForHost:(NSURL *)bundleURL
 {
   return ([RCTGetURLQueryParam(bundleURL, @"dev") boolValue] || _manifest.isDevelopmentMode);
-}
-
-- (void)_openJsInspector:(NSURL *)bundleURL
-{
-  // TODO(@kitten): This might be unreachable. If it isn't it shouldn't hardcode `http`, but it looks unused to me
-  NSInteger port = [[bundleURL port] integerValue] ?: RCT_METRO_PORT;
-  NSString *host = [bundleURL host] ?: @"localhost";
-  NSString *url =
-      [NSString stringWithFormat:@"http://%@:%lld/_expo/debugger?applicationId=%@", host, (long long)port, NSBundle.mainBundle.bundleIdentifier];
-  NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:url]];
-  request.HTTPMethod = @"PUT";
-  [[[NSURLSession sharedSession] dataTaskWithRequest:request] resume];
 }
 
 - (id<RCTTurboModule>)_moduleInstanceForHost:(id)host named:(NSString *)name
@@ -391,6 +370,10 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
         [RCTFileRequestHandler new],
       ];
     }];
+  }
+
+  if (moduleClass == RCTSettingsManager.class) {
+    return [[moduleClass alloc] initWithUserDefaults:_params[@"userDefaults"]];
   }
 
   // Expo-specific

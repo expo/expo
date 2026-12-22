@@ -7,15 +7,24 @@ let pushNotificationsEnabledKey: String = "ExpoWidgets_EnablePushNotifications"
 let onUserInteraction = "onExpoWidgetsUserInteraction"
 let onPushToStartTokenReceived = "onExpoWidgetsPushToStartTokenReceived"
 let onTokenReceived = "onExpoWidgetsTokenReceived"
+let onLiveActivityStateChanged = "onExpoWidgetsLiveActivityStateChanged"
+let onLiveActivityStarted = "onExpoWidgetsLiveActivityStarted"
 let onUserInteractionNotification = Notification.Name(onUserInteraction)
 
 public final class WidgetsModule: Module {
   var pushToStartTokenObserverTask: Task<Void, Never>?
+  var liveActivityStartObserverTask: Task<Void, Never>?
 
   public func definition() -> ModuleDefinition {
     Name("ExpoWidgets")
 
-    Events(onPushToStartTokenReceived, onTokenReceived, onUserInteraction)
+    Events(
+      onPushToStartTokenReceived,
+      onTokenReceived,
+      onLiveActivityStateChanged,
+      onLiveActivityStarted,
+      onUserInteraction
+    )
 
     OnStartObserving(onUserInteraction) {
       NotificationCenter.default.addObserver(
@@ -43,6 +52,20 @@ public final class WidgetsModule: Module {
     OnStopObserving(onPushToStartTokenReceived) {
       pushToStartTokenObserverTask?.cancel()
       pushToStartTokenObserverTask = nil
+    }
+
+    OnStartObserving(onLiveActivityStarted) {
+      observeLiveActivityStarts()
+    }
+
+    OnStopObserving(onLiveActivityStarted) {
+      liveActivityStartObserverTask?.cancel()
+      liveActivityStartObserverTask = nil
+    }
+
+    OnDestroy {
+      pushToStartTokenObserverTask?.cancel()
+      liveActivityStartObserverTask?.cancel()
     }
 
     Constant("widgetsDirectory") { () -> String? in
@@ -112,6 +135,10 @@ public final class WidgetsModule: Module {
         try instance.getState()
       }
 
+      Function("getProps") { (instance: LiveActivity) in
+        try instance.getProps()
+      }
+
       AsyncFunction("update") { (instance: LiveActivity, props: String?, options: LiveActivityUpdateOptions) in
         try await instance.update(props: props, options: options)
       }
@@ -155,6 +182,18 @@ public final class WidgetsModule: Module {
         if token != initialToken {
           sendPushToStartToken(activityPushToStartToken: token)
         }
+      }
+    }
+  }
+
+  private func observeLiveActivityStarts() {
+    liveActivityStartObserverTask?.cancel()
+    liveActivityStartObserverTask = Task {
+      for await activity in Activity<LiveActivityAttributes>.activityUpdates {
+        sendEvent(onLiveActivityStarted, [
+          "activityId": activity.id,
+          "name": activity.content.state.name
+        ])
       }
     }
   }

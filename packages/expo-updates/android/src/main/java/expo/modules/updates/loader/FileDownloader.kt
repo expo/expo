@@ -4,9 +4,9 @@ import androidx.annotation.VisibleForTesting
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.core.logging.localizedMessageWithCauseLocalizedMessage
 import expo.modules.jsonutils.require
-import expo.modules.structuredheaders.Dictionary
-import expo.modules.structuredheaders.OuterList
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.StructuredDictionary
+import expo.modules.structuredheaders.StructuredItem
+import expo.modules.structuredheaders.StructuredList
 import expo.modules.updates.BSPatch
 import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.UpdatesUtils
@@ -80,7 +80,13 @@ class FileDownloader(
   // If the configured launch wait milliseconds is greater than the okhttp default (10_000)
   // we should use that as the timeout. For example, let's say launchWaitMs is 20 seconds,
   // the HTTP timeout should be at least 20 seconds.
-  private var client: OkHttpClient = OkHttpClientProvider.getOkHttpClient().newBuilder()
+  private var client: OkHttpClient = (
+    if (configuration.useReactNativeHttpClient) {
+      OkHttpClientProvider.getOkHttpClient().newBuilder()
+    } else {
+      OkHttpClient.Builder()
+    }
+    )
     .cache(getCache())
     .connectTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
     .readTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
@@ -1062,7 +1068,7 @@ class FileDownloader(
         ManifestMetadata.getServerDefinedHeaders(database, configuration, logger) ?: JSONObject()
 
       ManifestMetadata.getExtraParams(database, configuration, logger)?.let {
-        extraHeaders.put("Expo-Extra-Params", Dictionary.valueOf(it.mapValues { elem -> StringItem.valueOf(elem.value) }).serialize())
+        extraHeaders.put("Expo-Extra-Params", StructuredDictionary(it.mapValues { (_, v) -> StructuredItem.string(v) }).serialize())
       }
 
       launchedUpdate?.let {
@@ -1076,7 +1082,7 @@ class FileDownloader(
         if (it.isNotEmpty()) {
           extraHeaders.put(
             "Expo-Recent-Failed-Update-IDs",
-            OuterList.valueOf(it.map { elem -> StringItem.valueOf(elem.toString()) }).serialize()
+            StructuredList(it.map { elem -> StructuredItem.string(elem.toString()) }).serialize()
           )
         }
       }

@@ -1,5 +1,25 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix a crash when the image picker opens a source that is not available, for example the camera on a simulator that has no camera. The promise now rejects with `ERR_SOURCE_TYPE_UNAVAILABLE`. ([#55473](https://github.com/expo/expo/pull/55473) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix manifest merger warning caused by an unused `tools:replace` attribute. ([#47558](https://github.com/expo/expo/pull/47558) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- Updated dependencies. ([#52062](https://github.com/expo/expo/pull/52062), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-image-loader@59.0.0
+
 ## 58.0.10
 
 ### Patch Changes

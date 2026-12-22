@@ -36,6 +36,17 @@
         "image": "macos-tahoe-26.5-xcode-26.6"
       }
     },
+    "e2e": {
+      "pnpm": "12.2.1",
+      "withoutCredentials": true,
+      "ios": {
+        "simulator": true,
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "ios-testflight": {
       "pnpm": "12.2.1",
       "distribution": "store",

@@ -152,6 +152,15 @@ export type RouterConfigOptions = {
   >;
 };
 
+/** The route that takes the place of a removed focused route. */
+export type RouteReplacement = {
+  name: string;
+  params?: object;
+  // A redirect goes on top of the remaining routes of a stack. Without it, a stack focuses the
+  // route below the removed route.
+  redirect?: boolean;
+};
+
 /**
  * Type of the router. Should match the `type` property in state.
  * If the type doesn't match, navigator-specific state will be discarded while preserving the
@@ -184,15 +193,25 @@ export type Router<
    * Take the current state and the route names the navigator declares, and return the state to
    * render until `ROUTE_NAMES_CHANGED` has been reconciled.
    *
-   * This is a render-phase fallback, not a state change. Return `state` when nothing was removed,
-   * and set `index` to `-1` when no declared route is left to focus.
+   * This is a render-phase fallback, not a state change. Remove the routes that are not declared,
+   * and set `index` to `-1` when the result has no route to focus. Return `state` itself when
+   * nothing changes.
    *
-   * This function will only be called in development, when route file is removed.
+   * The stack, tab, and drawer routers also update `routeNames` and add a fallback route when no
+   * route is left. They use the same function when `ROUTE_NAMES_CHANGED` changes the route names,
+   * for example when a route file is removed or a `Protected` guard removes its routes.
    *
    * @param state State object to filter.
    * @param routeNames Route names currently declared by the navigator.
+   * @param replacement The route that can replace the removed focused route.
+   * @param getReplacementRouteId The screen's getId function for the replacement route.
    */
-  getStateForDeclaredRoutes(state: State, routeNames: string[]): State;
+  getStateForDeclaredRoutes(
+    state: State,
+    routeNames: string[],
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
+  ): State;
 
   /**
    * Take the current state and key of a route, and return a new state with the route focused

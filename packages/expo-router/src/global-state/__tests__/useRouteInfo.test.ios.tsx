@@ -3,7 +3,7 @@ import type { PropsWithChildren } from 'react';
 
 import { PreviewRouteContext } from '../../link/preview/PreviewRouteContext';
 import { defaultRouteInfo, type UrlObject } from '../getRouteInfoFromState';
-import { RouteInfoContext } from '../routeInfoContext';
+import { RouteInfoProvider } from '../routeInfoContext';
 import { useRouteInfo } from '../useRouteInfo';
 
 it('returns default route info outside a navigation container', async () => {
@@ -21,7 +21,7 @@ it('returns route info from the navigation container', async () => {
     segments: ['second'],
   };
   const wrapper = ({ children }: PropsWithChildren) => (
-    <RouteInfoContext.Provider value={routeInfo}>{children}</RouteInfoContext.Provider>
+    <RouteInfoProvider value={routeInfo}>{children}</RouteInfoProvider>
   );
 
   const { result } = await renderHook(() => useRouteInfo(), { wrapper });

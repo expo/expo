@@ -13,7 +13,11 @@ declare module '2g' {
     'inspector:network_cdp_failed': { error: SerializedError };
     'inspector:console_session_opened': { title: string; device: string };
     'inspector:console_session_closed': { title: string; device: string };
+    'inspector:console_session_displaced': { title: string; device: string };
     'inspector:console_session_failed': { title: string; error: SerializedError };
+    'inspector:console_app_reloaded': { title: string; device: string };
+    'inspector:console_clock_offset': { device: string; offsetMs: number };
+    'inspector:console_clock_failed': { device: string; error: SerializedError };
     'inspector:console_device_reconnected': { device: string; sessions: number };
   }
 }

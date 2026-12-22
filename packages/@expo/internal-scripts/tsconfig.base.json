@@ -12,6 +12,8 @@
     "types": ["jest"],
 
     // Target and resolution options
+    "allowJs": true,
+    "checkJs": true,
     "jsx": "react-jsx",
     "target": "esnext",
     "moduleResolution": "bundler",
@@ -36,6 +38,8 @@
 
     // Strictness flags
     "strict": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
     "noFallthroughCasesInSwitch": true,
     "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,

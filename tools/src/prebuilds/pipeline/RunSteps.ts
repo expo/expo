@@ -10,6 +10,7 @@
 import chalk from 'chalk';
 import fs from 'fs';
 import fsExtra from 'fs-extra';
+import { isDeepStrictEqual } from 'node:util';
 import path from 'path';
 import { globSync } from 'tinyglobby';
 
@@ -30,7 +31,7 @@ import { getExternalPackageByProductName, isExternalPackage } from '../ExternalP
 import { Frameworks } from '../Frameworks';
 import { withPackageLocalBuildPath } from '../PackageLocalBuild';
 import type { BuildFlavor } from '../Prebuilder.types';
-import { buildSharedSPMDependencyAsync } from '../SPMBuild';
+import { buildSharedSPMDependencyAsync, getSharedSPMDepStorageName } from '../SPMBuild';
 import type { SPMPackageDependencyConfig, SPMProduct, SPMTarget } from '../SPMConfig.types';
 import { getTargetExcludePatterns } from '../SPMGenerator';
 import {
@@ -44,6 +45,17 @@ import {
 import { resolveInstalledPackage } from '../resolvePackage';
 import type { PrebuildContext } from './Context';
 import type { Step } from './Types';
+
+// The SwiftPM plugin applies the same rule at sync time; one implementation keeps them identical.
+const {
+  spmPackageConditionProblem,
+  spmPackageDuplicateProblem,
+  spmPackageSwitchProblem,
+}: {
+  spmPackageConditionProblem(spmPackage: SPMPackageDependencyConfig): string | null;
+  spmPackageDuplicateProblem(spmPackages: SPMPackageDependencyConfig[]): string | null;
+  spmPackageSwitchProblem(spmPackages: SPMPackageDependencyConfig[]): string | null;
+} = require(path.join(PACKAGES_DIR, 'expo/scripts/spm/autolink-gate'));
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -696,10 +708,16 @@ export interface SharedSPMDependency {
 /**
  * Collects all unique SPM package dependencies across all packages/products.
  * Dependencies are deduplicated by productName — the first encountered version wins.
- * Also tracks which packages use each dependency.
+ * Also tracks which packages use each dependency. Throws when a dependency that declares
+ * variants is used by more than one package: only the first declaration's variants are built.
+ * Throws too when the gate or a variant of a dependency cannot be read, when one product declares
+ * one dependency twice, when the package gates and variants of a product disagree, when two
+ * products of one package declare one dependency differently, and when two dependencies would
+ * build into one `.spm-deps` folder.
  */
 export function collectSharedSPMDependencies(packages: SPMPackageSource[]): SharedSPMDependency[] {
   const seen = new Map<string, SharedSPMDependency>();
+  const withVariants = new Set<string>();
 
   for (const pkg of packages) {
     let spmConfig;
@@ -709,9 +727,53 @@ export function collectSharedSPMDependencies(packages: SPMPackageSource[]): Shar
       continue;
     }
 
+    // et prebuild builds one copy of each SPM package, so the products of one module must agree on it.
+    const declarations = new Map<
+      string,
+      { productName: string; dep: SPMPackageDependencyConfig }
+    >();
     for (const product of spmConfig.products) {
       if (!product.spmPackages) continue;
+      const duplicateProblem = spmPackageDuplicateProblem(product.spmPackages);
+      if (duplicateProblem != null) {
+        throw new Error(
+          `Cannot prebuild the SPM packages of ${product.name} in ${pkg.packageName}: the product declares one SPM package twice in its spm.config.json. ` +
+            duplicateProblem
+        );
+      }
       for (const dep of product.spmPackages) {
+        const declared = declarations.get(dep.productName);
+        const differences = declared ? differingBuildFields(declared.dep, dep) : [];
+        if (declared && differences.length > 0) {
+          const fields = [differences.slice(0, -1).join(', '), differences.at(-1)]
+            .filter(Boolean)
+            .join(' and ');
+          throw new Error(
+            `Cannot prebuild the SPM packages of ${pkg.packageName}: its products ${declared.productName} and ${product.name} declare ${dep.productName} differently in spm.config.json, and the two declarations differ in their ${fields}. ` +
+              `et prebuild builds one ${dep.productName} for the module, so one of the two products would link a build it does not declare. ` +
+              `Declare ${dep.productName} the same way in both products.`
+          );
+        }
+        declarations.set(dep.productName, declared ?? { productName: product.name, dep });
+        const conditionProblem = spmPackageConditionProblem(dep);
+        if (conditionProblem != null) {
+          throw new Error(
+            `Cannot prebuild the SPM packages of ${product.name} in ${pkg.packageName}: the gate or the variants of ${dep.productName} in its spm.config.json cannot be read. ` +
+              `${conditionProblem} Fix them, as "Build switches" in packages/expo/scripts/spm/README.md describes.`
+          );
+        }
+      }
+      const switchProblem = spmPackageSwitchProblem(product.spmPackages);
+      if (switchProblem != null) {
+        throw new Error(
+          `Cannot prebuild the SPM packages of ${product.name} in ${pkg.packageName}: the package gates and variants in its spm.config.json disagree. ` +
+            `${switchProblem} Make them agree, as "Build switches" in packages/expo/scripts/spm/README.md describes.`
+        );
+      }
+      for (const dep of product.spmPackages) {
+        if (dep.variants?.length) {
+          withVariants.add(dep.productName);
+        }
         const existing = seen.get(dep.productName);
         if (existing) {
           if (!existing.usedBy.includes(pkg.packageName)) {
@@ -724,7 +786,68 @@ export function collectSharedSPMDependencies(packages: SPMPackageSource[]): Shar
     }
   }
 
-  return [...seen.values()];
+  const shared = [...seen.values()];
+  for (const { dep, usedBy } of shared) {
+    if (usedBy.length > 1 && withVariants.has(dep.productName)) {
+      throw new Error(
+        `Cannot build ${dep.productName} from ${dep.url}: more than one package declares it (${usedBy.join(', ')}), and it declares variants. ` +
+          'Sharing an SPM package with variants between modules is not supported yet: only the variants of the first declaration would be built. ' +
+          `Declare ${dep.productName} and its variants in one module only.`
+      );
+    }
+  }
+  assertDistinctSPMDepStorageNames(shared);
+  return shared;
+}
+
+/**
+ * The fields that decide what et prebuild builds for an SPM package, in which `a` and `b` differ.
+ * An empty list is the same as none. A gate decides only whether an app links the build.
+ */
+function differingBuildFields(
+  a: SPMPackageDependencyConfig,
+  b: SPMPackageDependencyConfig
+): string[] {
+  const buildInput = (dep: SPMPackageDependencyConfig, field: keyof SPMPackageDependencyConfig) => {
+    const value = dep[field];
+    return Array.isArray(value) && value.length === 0 ? undefined : value;
+  };
+  return (['url', 'packageName', 'version', 'manifestPatches', 'variants'] as const).filter(
+    (field) => !isDeepStrictEqual(buildInput(a, field), buildInput(b, field))
+  );
+}
+
+/**
+ * Throws when two of `shared`, or their variants, build into one `.spm-deps` folder: the second
+ * build would be skipped as "already exists", and only one of the two would be published.
+ */
+function assertDistinctSPMDepStorageNames(shared: SharedSPMDependency[]): void {
+  const builds = new Map<string, { label: string; isVariant: boolean }>();
+  for (const { dep, usedBy } of shared) {
+    for (const variant of [undefined, ...(dep.variants ?? [])]) {
+      const storageName = getSharedSPMDepStorageName(dep, variant);
+      const declaredBy = `which ${usedBy.join(', ')} ${usedBy.length === 1 ? 'declares' : 'declare'}`;
+      const label = variant
+        ? `the "${variant.name}" variant of ${dep.productName}, ${declaredBy}`
+        : `${dep.productName}, ${declaredBy}`;
+      // The default macOS file system ignores case, so "libavif-Core" and "libavif-core" are one folder.
+      const folderKey = storageName.toLowerCase();
+      const previous = builds.get(folderKey);
+      if (previous && !previous.isVariant && !variant) {
+        throw new Error(
+          `Cannot build ${previous.label}, and ${label}: their names differ only in case, so on a case-insensitive file system, such as the default one on macOS, both build into the .spm-deps folder "${storageName}" and one build would replace the other. ` +
+            'Rename one of the two package products, so that their names differ in more than case.'
+        );
+      }
+      if (previous) {
+        throw new Error(
+          `Cannot build ${previous.label}, and ${label}: both build into the .spm-deps folder "${storageName}", so one build would replace the other. ` +
+            'Rename the variant, so that its folder does not have the name of another SPM package.'
+        );
+      }
+      builds.set(folderKey, { label, isVariant: variant != null });
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -763,8 +886,9 @@ export const prepareSharedSPMDepsStep: Step<PrebuildContext> = {
     if (ctx.request.clean) {
       logger.info(`🧹 Cleaning shared SPM dependency caches...`);
       for (const { dep } of shared) {
-        const depDir = path.join(spmDepsRoot, dep.productName);
-        await fsExtra.remove(depDir);
+        for (const variant of [undefined, ...(dep.variants ?? [])]) {
+          await fsExtra.remove(path.join(spmDepsRoot, getSharedSPMDepStorageName(dep, variant)));
+        }
       }
       // Also clean the shared SourcePackages cache
       await fsExtra.remove(path.join(spmDepsRoot, '_SourcePackages'));
@@ -775,13 +899,16 @@ export const prepareSharedSPMDepsStep: Step<PrebuildContext> = {
 
     for (const flavor of ctx.request.buildFlavors) {
       for (const { dep } of shared) {
-        await buildSharedSPMDependencyAsync(
-          dep,
-          flavor,
-          allSharedDeps,
-          ['iOS', 'iOS Simulator'],
-          spmDepsRoot
-        );
+        for (const variant of [undefined, ...(dep.variants ?? [])]) {
+          await buildSharedSPMDependencyAsync(
+            dep,
+            flavor,
+            allSharedDeps,
+            ['iOS', 'iOS Simulator'],
+            spmDepsRoot,
+            variant
+          );
+        }
       }
     }
   },
