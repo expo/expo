@@ -11,7 +11,7 @@ const fs = require('fs');
 const path = require('path');
 const { appleSourceDir, scanAppleSources } = require('./classify');
 const { reactProductDependencies, reactPackageDeclarations } = require('./react-descriptor');
-const { pluginError } = require('./diagnostics');
+const { pluginError, rerunSpmUpdate } = require('./diagnostics');
 
 // ---------------------------------------------------------------------------
 // Pure: parse `swift package dump-package` JSON → { name, products, targets }
@@ -551,6 +551,7 @@ function renderSourceManifest({
   pkgDeps = [],
   injectedTargetDeps = [],
   frameworkSearchPath,
+  extraClangFlags = [],
   extraSwiftFlags = [],
 }) {
   const targetsSwift = manifest.targets
@@ -572,7 +573,7 @@ function renderSourceManifest({
       return `        .target(
             name: "${t.name}",
             dependencies: [${depsSwift}],
-            path: "root/${t.path}",${renderFileRules(t)}${headers}${renderTargetSettings(frameworkSearchPath, t.settings, t.name, extraSwiftFlags)}
+            path: "root/${t.path}",${renderFileRules(t)}${headers}${renderTargetSettings(frameworkSearchPath, t.settings, t.name, { extraClangFlags, extraSwiftFlags })}
         )`;
     })
     .join(',\n');
@@ -711,15 +712,26 @@ function escapeSwiftString(value) {
 }
 
 /**
- * A target's `*Settings:` arguments: Expo's binary-free interface tree, and for C++ also
+ * A target's `*Settings:` arguments: Expo's binary-free interface tree, if any, and for C++ also
  * `REACT_CXX_CONFIG_DEFINES`, first, then whatever the module itself declared, in its own order.
  */
-function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSwiftFlags = []) {
+function renderTargetSettings(
+  frameworkSearchPath,
+  settings,
+  targetName,
+  { extraClangFlags = [], extraSwiftFlags = [] } = {}
+) {
   const unsafeFlags = (flags) =>
     `.unsafeFlags([${flags.map((f) => `"${escapeSwiftString(f)}"`).join(', ')}])`;
-  const interfaceFlags = unsafeFlags(['-F', frameworkSearchPath]);
+  const interfaceFlags = frameworkSearchPath != null ? ['-F', frameworkSearchPath] : [];
+  const clangFlags = [...interfaceFlags, ...extraClangFlags];
   // `-Xfrontend` is a Swift driver flag; clang rejects it, so it stays out of c/cxxSettings.
-  const swiftInterfaceFlags = unsafeFlags(['-F', frameworkSearchPath, ...extraSwiftFlags]);
+  const swiftFlags = [
+    ...interfaceFlags,
+    ...extraClangFlags.flatMap((flag) => ['-Xcc', flag]),
+    ...extraSwiftFlags,
+  ];
+  const injectedFlags = (flags) => (flags.length > 0 ? [unsafeFlags(flags)] : []);
   for (const setting of settings ?? []) {
     if (!SETTING_TOOLS.has(setting.tool)) {
       throw pluginError({
@@ -733,9 +745,9 @@ function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSw
       .filter((s) => s.tool === tool)
       .map((s) => renderSetting(s, targetName));
     const injected = {
-      c: [interfaceFlags],
-      cxx: [interfaceFlags, ...REACT_CXX_CONFIG_DEFINES],
-      swift: [swiftInterfaceFlags],
+      c: injectedFlags(clangFlags),
+      cxx: [...injectedFlags(clangFlags), ...REACT_CXX_CONFIG_DEFINES],
+      swift: injectedFlags(swiftFlags),
       linker: [],
     }[tool];
     const values = [...injected, ...own];
@@ -901,6 +913,7 @@ function emitPackage(
     outDir,
     codegenPkgPath = null,
     jsiHeadersPkgPath = null,
+    corePackage = null,
     minimumIosDeploymentTarget = null,
     macroFlags = [],
     satisfiedDependencies = new Set(),
@@ -909,10 +922,11 @@ function emitPackage(
   const { targetDeps, pkgDeps, localPackages } = sourceDependencies(
     react,
     codegenPkgPath,
-    jsiHeadersPkgPath
+    jsiHeadersPkgPath,
+    corePackage
   );
   const { manifest: linked, partlyProvidedPackages } = withoutSatisfiedProducts(
-    manifest,
+    corePackage != null ? withoutPackageProduct(manifest, corePackage) : manifest,
     satisfiedDependencies
   );
   const iosDeploymentTarget = raiseFloor(manifest.iosDeploymentTarget, minimumIosDeploymentTarget);
@@ -921,6 +935,7 @@ function emitPackage(
     pkgDeps,
     injectedTargetDeps: targetDeps,
     frameworkSearchPath,
+    extraClangFlags: corePackage != null ? [CORE_FROM_SOURCE_FLAG] : [],
     extraSwiftFlags: macroFlags,
   });
   const pkgDir = path.join(outDir, 'expo-source', manifest.name);
@@ -944,6 +959,26 @@ function emitPackage(
   };
 }
 
+/** `manifest` without what `sourceDependencies` declares for `corePackage`: SwiftPM rejects both. */
+function withoutPackageProduct(manifest, { name, path: packagePath, product }) {
+  return {
+    ...manifest,
+    packageDeps: manifest.packageDeps.filter((pkg) => pkg.path !== packagePath),
+    targets: manifest.targets.map((target) => ({
+      ...target,
+      dependencies: target.dependencies.filter(
+        (dep) => dep.product !== product || dep.package !== name
+      ),
+    })),
+  };
+}
+
+/**
+ * Tells a module's headers that ExpoModulesCore is a source target: its generated
+ * `ExpoModulesCore-Swift.h` is then on no search path, unlike in the precompiled framework.
+ */
+const CORE_FROM_SOURCE_FLAG = '-DEXPO_MODULES_CORE_FROM_SOURCE=1';
+
 const JSI_HEADERS = 'ExpoModulesJSIHeaders';
 const JSI_LINK = 'ExpoModulesJSILink';
 
@@ -954,8 +989,11 @@ const JSI_LINK = 'ExpoModulesJSILink';
  *
  * ExpoModulesCore's interface has `@_exported import ExpoModulesJSI`, so every source
  * target also needs the ExpoModulesJSI headers package when there is one.
+ *
+ * @param corePackage `{ name, path, product }` of the package that builds ExpoModulesCore from
+ *   source, or null when targets compile against the interface tree of the precompiled one.
  */
-function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
+function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath, corePackage = null) {
   const targetDeps = react != null ? reactProductDependencies(react) : [];
   const pkgDeps = react != null ? reactPackageDeclarations(react, codegenPkgPath) : [];
   const localPackages = [];
@@ -966,7 +1004,38 @@ function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
     );
     localPackages.push({ name: JSI_HEADERS, path: jsiHeadersPkgPath });
   }
+  if (corePackage != null) {
+    targetDeps.push(`.product(name: "${corePackage.product}", package: "${corePackage.name}")`);
+    pkgDeps.push(
+      `.package(name: "${corePackage.name}", path: "${escapeSwiftString(corePackage.path)}")`
+    );
+  }
   return { targetDeps, pkgDeps, localPackages };
+}
+
+const SPI_INTERFACE_SUFFIX = '.spi.swiftinterface';
+
+/**
+ * Copies a headers xcframework, with the interface that has the `@_spi` declarations in place of
+ * each public one. Timestamps are kept, so a sync that changes nothing rebuilds nothing.
+ */
+function copyWithSpiInterfaces(headersXCFramework, destination) {
+  const copy = (from, to) => fs.cpSync(from, to, { recursive: true, preserveTimestamps: true });
+  copy(fs.realpathSync(headersXCFramework), destination);
+  const interfaces = fs
+    .readdirSync(destination, { recursive: true })
+    .filter((file) => file.endsWith(SPI_INTERFACE_SUFFIX))
+    .map((file) => path.join(destination, file));
+  if (interfaces.length === 0) {
+    throw pluginError({
+      what: `${headersXCFramework} has no *${SPI_INTERFACE_SUFFIX} file.`,
+      why: 'React Native is built from source, so ExpoModulesCore is too, and its sources use declarations of ExpoModulesJSI that only that file lists. An older expo-modules-jsi does not ship it.',
+      how: `Run \`npx expo install --fix\` to align the Expo package versions. In the Expo repository, rebuild the headers with \`et prebuild expo-modules-jsi\`. ${rerunSpmUpdate()}`,
+    });
+  }
+  for (const file of interfaces) {
+    copy(file, `${file.slice(0, -SPI_INTERFACE_SUFFIX.length)}.swiftinterface`);
+  }
 }
 
 /**
@@ -974,12 +1043,17 @@ function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
  * ExpoModulesJSI interface from `headersXCFramework`, while the app's "Build
  * ExpoModulesJSI" phase supplies the real framework. Replaces any previous emission.
  * Returns the package directory.
+ *
+ * @param withSpi whether the interface includes the `@_spi` declarations, which only
+ *   ExpoModulesCore's own sources use.
  */
-function emitExpoModulesJSIHeadersPackage(headersXCFramework, outDir) {
+function emitExpoModulesJSIHeadersPackage(headersXCFramework, outDir, { withSpi = false } = {}) {
   const pkgDir = path.join(outDir, JSI_HEADERS);
   fs.rmSync(pkgDir, { recursive: true, force: true });
   fs.mkdirSync(path.join(pkgDir, JSI_LINK), { recursive: true });
-  fs.symlinkSync(headersXCFramework, path.join(pkgDir, `${JSI_HEADERS}.xcframework`));
+  const xcframework = path.join(pkgDir, `${JSI_HEADERS}.xcframework`);
+  if (withSpi) copyWithSpiInterfaces(headersXCFramework, xcframework);
+  else fs.symlinkSync(headersXCFramework, xcframework);
   fs.writeFileSync(path.join(pkgDir, JSI_LINK, `${JSI_LINK}.swift`), '');
   fs.writeFileSync(
     path.join(pkgDir, 'Package.swift'),
@@ -1089,6 +1163,7 @@ module.exports = {
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
   JSI_HEADERS,
+  sourceDependencies,
   REACT_CXX_CONFIG_DEFINES,
   escapeSwiftString,
 };

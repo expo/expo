@@ -325,12 +325,19 @@ build_slice() {
   cp -a "$swiftmodule_src/" "${modules_dir}/${PACKAGE_NAME}.swiftmodule"
   rm -rf "${modules_dir}/${PACKAGE_NAME}.swiftmodule/Project"
 
-  # Remove private/package interfaces which reference package-internal and C++ types
+  # The private interface adds the @_spi declarations, which ExpoModulesCore uses. Swift would load
+  # it instead of the public one for every consumer, so it ships under a name Swift ignores. The
+  # SwiftPM plugin of expo reads it to compile ExpoModulesCore from source.
+  while IFS= read -r private_interface; do
+    mv "$private_interface" "${private_interface%.private.swiftinterface}.spi.swiftinterface"
+  done < <(find "${modules_dir}/${PACKAGE_NAME}.swiftmodule" -type f -name '*.private.swiftinterface')
+
+  # Remove package interfaces which reference package-internal and C++ types
   # that external consumers can't resolve.
   find "${modules_dir}/${PACKAGE_NAME}.swiftmodule" -type f \
-    \( -name '*.private.swiftinterface' -o -name '*.package.swiftinterface' \) -delete
+    -name '*.package.swiftinterface' -delete
 
-  # Strip declarations from public .swiftinterface that external consumers can't resolve:
+  # Strip declarations from the .swiftinterface files that external consumers can't resolve:
   # - C++ type extensions (__ObjC) — entire blocks including their closing braces
   #   e.g. "extension __ObjC.expo.CppError : Swift.Error { ... }", or with the module
   #   selectors Swift 6.4 prints: "extension __ObjC::expo.__ObjC::CppError : Swift::Error { ... }"

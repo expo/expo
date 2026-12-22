@@ -1,23 +1,27 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 #import <Expo/ExpoReactNativeFactory.h>
+#import <ExpoModulesCore/EXAppContextProtocol.h>
 #import <ExpoModulesCore/EXHostWrapper.h>
 
 // When using xcframeworks, the generated Swift
 // header is inside ExpoModulesCore module. Otherwise, it's available only
 // locally with double-quoted imports.
-#if __has_include(<ExpoModulesCore/ExpoModulesCore-Swift.h>)
-#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
-#elif __has_include("ExpoModulesCore-Swift.h")
-#import "ExpoModulesCore-Swift.h"
-#endif
-
-
-#if __has_include(<ExpoModulesCore/ExpoModulesCore-Swift.h>)
+#if EXPO_MODULES_CORE_FROM_SOURCE
+// SwiftPM builds ExpoModulesCore from source without exposing its generated header
+// to Objective-C++. Keep in sync with `AppContext.swift`.
+@interface EXAppContext : NSObject <EXAppContextProtocol>
+- (void)setRuntime:(nonnull void *)runtimePointer
+         scheduler:(nullable void *)scheduler
+      dispatchTask:(nullable const void *)dispatchTask;
+- (void)setHostWrapper:(nonnull EXHostWrapper *)wrapper;
+@end
+#elif __has_include(<ExpoModulesCore/ExpoModulesCore-Swift.h>)
 #import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 #else
 #import "ExpoModulesCore-Swift.h"
 #endif
+
 #import <React/RCTDevLoadingView.h>
 #import <ReactCommon/RCTHost.h>
 #import <ReactCommon/RCTTurboModuleManager.h>
