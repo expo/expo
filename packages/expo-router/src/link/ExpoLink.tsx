@@ -23,9 +23,7 @@ function ExpoLinkImpl(props: LinkProps) {
   const shouldUseLinkWithPreview =
     process.env.EXPO_OS === 'ios' && isLinkWithPreview(props) && !isPreview;
   if (shouldUseLinkWithPreview) {
-    // The zoom source id now rides as a private navigation option read from context, so both the
-    // trigger and the preview navigate to the plain href.
-    return <LinkWithPreview {...props} hrefForPreviewNavigation={props.href} />;
+    return <LinkWithPreview {...props} />;
   }
   let children = props.children;
   if (React.Children.count(props.children) > 1) {

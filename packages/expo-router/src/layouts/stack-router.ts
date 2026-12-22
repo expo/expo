@@ -381,7 +381,6 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           const affectedIndex = actionResult.state.routes.findIndex(
             (route) => route.key === affectedRouteKey
           );
-          const preloadZoomTransitionId = getZoomTransitionIdFromAction(action);
           let routes = actionResult.state.routes;
 
           if (affectedIndex > state.index + 1) {
@@ -390,14 +389,6 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
               .toSpliced(affectedIndex, 1)
               .toSpliced(state.index + 1, 0, affectedRoute);
           }
-          if (preloadZoomTransitionId && affectedRouteKey !== undefined) {
-            routes = routes.map((route) =>
-              route.key === affectedRouteKey
-                ? withZoomTransitionParams(route, preloadZoomTransitionId)
-                : route
-            );
-          }
-
           return {
             ...actionResult,
             state:

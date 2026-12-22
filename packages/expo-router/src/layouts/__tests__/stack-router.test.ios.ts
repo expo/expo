@@ -429,39 +429,3 @@ test('popTo stamps the zoom source and screen ID on the target route', () => {
     },
   ]);
 });
-
-test('preload stamps the zoom source and screen ID on the prepared route', () => {
-  const router = StackRouter({});
-  const state: StackNavigationState<{ index: undefined; detail: undefined }> = {
-    stale: false,
-    routeKeySeq: 1,
-    type: 'stack',
-    key: 'navigator:root',
-    index: 0,
-    routeNames: ['index', 'detail'],
-    routes: [{ key: 'index:0', name: 'index' }],
-  };
-  const action = CommonActions.preload('detail');
-
-  const result = expectHandled(
-    router.getStateForAction(
-      state,
-      // The zoom source id is an internal payload field the stack router reads via a cast.
-      {
-        ...action,
-        payload: {
-          ...action.payload,
-          __internal__zoomTransitionSourceId: 'source',
-        } as typeof action.payload,
-      },
-      { routeNames: state.routeNames, routeGetIdList: {} }
-    )
-  );
-
-  const preloaded = result.state.routes.at(-1)!;
-  expect(preloaded.name).toBe('detail');
-  expect(preloaded.params).toEqual({
-    [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-    [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: preloaded.key,
-  });
-});

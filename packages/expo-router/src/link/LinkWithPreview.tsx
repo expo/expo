@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { useRouterActions } from '../global-state/useRouterActions';
-import type { Href } from '../types';
 import { getFirstChildOfType } from '../utils/children';
 import { shouldLinkExternally } from '../utils/url';
 import { BaseExpoRouterLink } from './BaseExpoRouterLink';
@@ -20,11 +19,7 @@ import { useZoomTransitionSourceId } from './zoom/useZoomTransitionSourceId';
 
 const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.isPad;
 
-interface LinkWithPreviewProps extends LinkProps {
-  hrefForPreviewNavigation: Href;
-}
-
-export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
+export function LinkWithPreview({ children, ...rest }: LinkProps) {
   const { linkTo } = useRouterActions();
   const zoomTransitionSourceId = useZoomTransitionSourceId();
   // The old transport baked the zoom id into `rest.href`. Now the trigger and the preview share the
@@ -38,7 +33,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
   const { setOpenPreviewKey } = useLinkPreviewContext();
   const [isCurrentPreviewOpen, setIsCurrenPreviewOpen] = useState(false);
 
-  const hrefPath = resolveHref(rest.hrefForPreviewNavigation).split(/[?#]/, 1)[0];
+  const hrefPath = resolveHref(rest.href).split(/[?#]/, 1)[0];
   const prevHrefPath = useRef(hrefPath);
 
   useEffect(() => {
@@ -157,7 +152,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         <InternalLinkPreviewContext
           value={{
             isVisible: isCurrentPreviewOpen,
-            href: rest.hrefForPreviewNavigation,
+            href: rest.href,
           }}>
           <BaseExpoRouterLink {...rest} children={trigger} ref={rest.ref} />
           {preview}
