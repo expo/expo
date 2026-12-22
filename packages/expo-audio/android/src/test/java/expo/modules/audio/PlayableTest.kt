@@ -30,4 +30,16 @@ class PlayableTest {
     every { player.mediaItemCount } returns mediaItemCount
     return player
   }
+
+  @Test
+  fun preparesIdlePlayerWithMediaBeforePlaying() {
+    val player = makePlayer(Player.STATE_IDLE, mediaItemCount = 1)
+
+    TestPlayable(player).play()
+
+    verifyOrder {
+      player.prepare()
+      player.play()
+    }
+  }
 }
