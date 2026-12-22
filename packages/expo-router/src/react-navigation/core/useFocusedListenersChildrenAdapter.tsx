@@ -9,6 +9,7 @@ import {
   NavigationBuilderContext,
 } from './NavigationBuilderContext';
 import type { NavigationHelpers } from './types';
+import { useClientLayoutEffect } from './useClientLayoutEffect';
 
 type Options = {
   navigation: NavigationHelpers<ParamListBase>;
@@ -40,5 +41,7 @@ export function useFocusedListenersChildrenAdapter({ navigation, focusedListener
     [focusedListeners, navigation]
   );
 
+  // Register before screen effects and stay registered through layout cleanup.
+  useClientLayoutEffect(() => addListener?.('focus', listener), [addListener, listener]);
   React.useEffect(() => addListener?.('focus', listener), [addListener, listener]);
 }
