@@ -745,3 +745,53 @@ it('does not warn when a prefetch of a blocked route is rejected', async () => {
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['index']);
 });
+
+it('stores the accessible group of a nested navigator when a parent guard opens', async () => {
+  let setLoggedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter({
+    _layout: function Layout() {
+      const [loggedIn, setState] = useState(false);
+      setLoggedIn = setState;
+      return (
+        <Stack>
+          <Stack.Protected guard={loggedIn}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+          <Stack.Protected guard={!loggedIn}>
+            <Stack.Screen name="logged-out" />
+          </Stack.Protected>
+        </Stack>
+      );
+    },
+    'logged-out': () => <Text testID="logged-out">logged out</Text>,
+    '(auth)/_layout': () => (
+      <Stack>
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="(new)" />
+        </Stack.Protected>
+        <Stack.Protected guard>
+          <Stack.Screen name="(active)" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    '(auth)/(new)/_layout': () => <Stack />,
+    '(auth)/(new)/index': () => <Text testID="new-index">new index</Text>,
+    '(auth)/(new)/details': () => <Text testID="new-details">new details</Text>,
+    '(auth)/(active)/_layout': () => <Stack />,
+    '(auth)/(active)/index': () => <Text testID="active-index">active index</Text>,
+    '(auth)/(active)/details': () => <Text testID="active-details">active details</Text>,
+  });
+  expect(screen.getByTestId('logged-out')).toBeVisible();
+
+  await act(() => setLoggedIn(true));
+  expect(screen.getByTestId('active-index')).toBeVisible();
+  expect(screen).toHaveSegments(['(auth)', '(active)']);
+
+  await act(() => router.navigate('/details'));
+  expect(screen.getByTestId('active-details')).toBeVisible();
+  expect(screen).toHaveSegments(['(auth)', '(active)', 'details']);
+
+  await act(() => router.back());
+  expect(screen.getByTestId('active-index')).toBeVisible();
+});
