@@ -126,12 +126,14 @@ it('can still use <Screen /> while prefetching in tabs', async () => {
   ]);
 });
 
-it('stamps the zoom transition screen ID on the preloaded and active route', async () => {
+it('does not stamp a zoom transition screen ID from a zoom source param in the href', async () => {
   const result = await renderRouter({
     _layout: () => <Stack />,
     index: () => null,
     target: () => <Text testID="target">Target</Text>,
   });
+  // The zoom source id now travels as a private navigation option, so a zoom source id in the href
+  // is an ordinary param. Prefetch and a later plain push never stamp a zoom screen id from it.
   const href = {
     pathname: '/target',
     params: {
@@ -145,9 +147,8 @@ it('stamps the zoom transition screen ID on the preloaded and active route', asy
   expect(preloadedStack?.index).toBe(0);
   const preloadedRoute = preloadedStack?.routes[1];
   expect(preloadedRoute?.name).toBe('target');
-  expect(preloadedRoute?.params).toHaveProperty(
-    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
-    preloadedRoute?.key
+  expect(preloadedRoute?.params).not.toHaveProperty(
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
   );
 
   await act(() => router.push(href));
@@ -156,9 +157,8 @@ it('stamps the zoom transition screen ID on the preloaded and active route', asy
   expect(activeStack?.index).toBe(1);
   const activeRoute = activeStack?.routes[1];
   expect(activeRoute?.name).toBe('target');
-  expect(activeRoute?.params).toHaveProperty(
-    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
-    activeRoute?.key
+  expect(activeRoute?.params).not.toHaveProperty(
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
   );
 });
 

@@ -4,11 +4,7 @@ import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
 import {
   appendInternalExpoRouterParams,
-  getInternalExpoRouterParams,
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
-  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
-  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
-  removeParams,
   type InternalExpoRouterParams,
 } from '../navigationParams';
 import { createInitialState } from '../react-navigation/core/createInitialState';
@@ -30,6 +26,7 @@ import type { RouterRegistry, RouterRegistryEntry } from './routerRegistry';
 type DestinationAction = NavigationAction & {
   payload: {
     __internal__PreviewKey?: string;
+    __internal__zoomTransitionSourceId?: string;
     name?: string;
     params?: object;
     path?: string;
@@ -46,6 +43,7 @@ type Options = {
   action: DestinationAction;
   withAnchor?: boolean;
   internalParams?: InternalExpoRouterParams;
+  zoomTransitionSourceId?: string;
 };
 
 const supportedActionTypes = new Set([
@@ -65,6 +63,7 @@ export function resolveNavigationDestination({
   action,
   withAnchor = false,
   internalParams = {},
+  zoomTransitionSourceId,
 }: Options): DestinationAction | undefined {
   if (!supportedActionTypes.has(action.type)) {
     throw new Error(`Unsupported destination action type: ${action.type}`);
@@ -141,7 +140,7 @@ export function resolveNavigationDestination({
     delete resolvedAction.source;
   }
 
-  return createResolvedAction({
+  const action_ = createResolvedAction({
     targetState: target,
     navigationState: current,
     routeNode: node,
@@ -151,6 +150,15 @@ export function resolveNavigationDestination({
     withAnchor,
     internalParams,
   });
+  if (!action_ || zoomTransitionSourceId === undefined) {
+    return action_;
+  }
+  // Attach the zoom source id to the final targeted action, as a sibling of name/params. Only the
+  // navigator that presents the destination reads it, so nested navigators never claim the zoom.
+  return {
+    ...action_,
+    payload: { ...action_.payload, __internal__zoomTransitionSourceId: zoomTransitionSourceId },
+  };
 }
 
 function getActiveStackPreloadRoute(
@@ -217,12 +225,6 @@ function createResolvedAction({
     return baseAction;
   }
 
-  // The route this navigator presents owns the zoom, so nested navigators must not claim it too.
-  const ownsZoomTransition =
-    selectedRoute !== undefined &&
-    getInternalExpoRouterParams(selectedRoute.params)[
-      INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
-    ] === selectedRoute.key;
   // Resolution and dispatch reduce the same state, so speculative minting produces the same key.
   const parentChain = getChainFromRouteKey(
     selectedRoute?.key ?? createRouteKeyMinter(navigationState).mint(targetRoute.name)
@@ -234,9 +236,7 @@ function createResolvedAction({
     rootRouteNode,
     registry,
     withAnchor,
-    internalParams: ownsZoomTransition
-      ? removeParams(internalParams, [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME])!
-      : internalParams,
+    internalParams,
     parentChain,
     previewKey: action.payload.__internal__PreviewKey,
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.

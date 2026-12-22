@@ -68,6 +68,9 @@ test('post-processes a first navigation to an unvisited tab', () => {
             [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source-id',
           },
           state: destinationState,
+          // The zoom source id rides on the action payload. It is an internal field the router reads
+          // via a cast, so the test spreads it in as the router sees it, alongside name/params/state.
+          ...({ __internal__zoomTransitionSourceId: 'source-id' } as object),
         },
       },
       options

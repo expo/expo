@@ -279,6 +279,47 @@ it('preserves the prefetched nested layout state when a plain link opens it with
   expect(screen.getByText('Prepared detail draft')).toBeVisible();
 });
 
+it('preserves the prefetched flat route state when a plain link opens it with zoom', async () => {
+  let draftSeed = 'Prepared detail draft';
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <>
+        <Text>Home</Text>
+        <Link href="/detail" asChild>
+          <Link.Trigger withAppleZoom>
+            <Pressable testID="detail-trigger">
+              <Text>Open detail</Text>
+            </Pressable>
+          </Link.Trigger>
+        </Link>
+      </>
+    ),
+    detail: function Detail() {
+      const [draft] = useState(draftSeed);
+      const { hasEnabler } = use(ZoomTransitionTargetContext);
+      return (
+        <>
+          <Text>{draft}</Text>
+          <Text>Detail zoom enabled: {String(hasEnabler)}</Text>
+        </>
+      );
+    },
+  });
+
+  await act(() => router.prefetch('/detail'));
+  expect(
+    screen.getByText('Prepared detail draft', { includeHiddenElements: true })
+  ).not.toBeVisible();
+
+  draftSeed = 'Fresh detail draft';
+  await fireEvent.press(screen.getByTestId('detail-trigger'));
+  // The href stays plain, so the plain press reuses the prefetched route instead of replacing it.
+  expect(screen.getByTestId('link-zoom-transition-enabler')).toBeVisible();
+  expect(screen.getByText('Detail zoom enabled: true')).toBeVisible();
+  expect(screen.getByText('Prepared detail draft')).toBeVisible();
+});
+
 it('opens the destination without zoom when withAppleZoom is false', async () => {
   await renderRouter({
     _layout: () => <Stack />,

@@ -9,6 +9,7 @@ import {
 } from '../navigationParams';
 import {
   extendRouterActions,
+  type NavigationAction,
   type NavigationState,
   type PartialState,
   RouterActionHandling,
@@ -20,6 +21,14 @@ const zoomParamNames = [
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
 ] as const;
+
+// The zoom source id rides on the action payload, alongside name/params, not inside the params.
+function getZoomTransitionSourceId(action: NavigationAction): string | undefined {
+  const payload = action.payload as { __internal__zoomTransitionSourceId?: unknown } | undefined;
+  return typeof payload?.__internal__zoomTransitionSourceId === 'string'
+    ? payload.__internal__zoomTransitionSourceId
+    : undefined;
+}
 
 // TODO(@ubax): Simplify this logic, so it is clearer and easier to understand
 // At the moment this is needed to remove zoom params from current level and all nested levels
@@ -114,11 +123,7 @@ export const NativeBottomTabsRouter = extendRouterActions(
               action.payload.params
             );
 
-            if (
-              process.env.NODE_ENV !== 'production' &&
-              didTabChange &&
-              expoParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]
-            ) {
+            if (process.env.NODE_ENV !== 'production' && getZoomTransitionSourceId(action)) {
               console.warn(
                 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
               );

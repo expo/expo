@@ -8,7 +8,6 @@ import { LinkWithPreview } from './LinkWithPreview';
 import { LinkMenu, LinkPreview } from './elements';
 import { useIsPreview } from './preview/PreviewRouteContext';
 import type { LinkProps } from './useLinkHooks';
-import { useZoomHref } from './zoom/useZoomHref';
 import { ZoomTransitionSourceContextProvider } from './zoom/zoom-transition-context-providers';
 
 export function ExpoLink(props: LinkProps) {
@@ -21,11 +20,12 @@ export function ExpoLink(props: LinkProps) {
 
 function ExpoLinkImpl(props: LinkProps) {
   const isPreview = useIsPreview();
-  const href = useZoomHref(props);
   const shouldUseLinkWithPreview =
     process.env.EXPO_OS === 'ios' && isLinkWithPreview(props) && !isPreview;
   if (shouldUseLinkWithPreview) {
-    return <LinkWithPreview {...props} href={href} hrefForPreviewNavigation={props.href} />;
+    // The zoom source id now rides as a private navigation option read from context, so both the
+    // trigger and the preview navigate to the plain href.
+    return <LinkWithPreview {...props} hrefForPreviewNavigation={props.href} />;
   }
   let children = props.children;
   if (React.Children.count(props.children) > 1) {
@@ -35,7 +35,7 @@ function ExpoLinkImpl(props: LinkProps) {
     children = arrayChildren.length === 1 ? arrayChildren[0] : props.children;
   }
 
-  return <BaseExpoRouterLink {...props} href={href} children={children} />;
+  return <BaseExpoRouterLink {...props} children={children} />;
 }
 
 function isLinkWithPreview(props: LinkProps): boolean {

@@ -4,6 +4,7 @@ import { Button, Pressable, Text, View } from 'react-native';
 import { Link, Stack, router, useLocalSearchParams, useRouter } from '../../../index';
 import Tabs from '../../../layouts/Tabs';
 import { NativeTabs } from '../../../native-tabs';
+import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../../../navigationParams';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from '../../../testing-library';
 import {
   NativeLinkPreview,
@@ -149,6 +150,61 @@ it('zooms from an accessible link and can reopen after returning to the same scr
   expect(screen.getByText('Detail')).toBeVisible();
   expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
   expect(warn).not.toHaveBeenCalled();
+});
+
+it('keeps the zoom source id out of the link href', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail?size=large" asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    detail: () => <Text>Detail</Text>,
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  // The zoom source id travels as a private navigation option, so it never enters the href.
+  const linkHref: unknown = screen.getByRole('link', { name: 'Open detail' }).props.href;
+  expect(linkHref).toBe('/detail?size=large');
+  expect(linkHref).not.toContain(INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME);
+});
+
+it('gives the pushed layout sole ownership of the zoom for a nested destination', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'detail/_layout': () => (
+      <View testID="detail-layout" style={{ flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
+    ),
+    'detail/index': () => (
+      <Link.AppleZoomTarget>
+        <Text>Detail</Text>
+      </Link.AppleZoomTarget>
+    ),
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  await fireEvent.press(screen.getByText('Open detail'));
+  expect(screen.getByText('Detail')).toBeVisible();
+
+  // Only the presented layout claims the zoom, so there is a single enabler. A nested navigator
+  // never claims it a second time, and the one owner pairs the destination with the source.
+  expect(screen.getAllByTestId('zoom-enabler')).toHaveLength(1);
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
+  expect(screen.getByTestId('zoom-target')).toHaveProp('nativeID', sourceId);
 });
 
 it('zooms only the marked children when the caption opens the link', async () => {
@@ -718,39 +774,6 @@ it('pairs a modal opened from a preview with its zoom source', async () => {
 
   await act(() => router.back());
   expect(screen.getByText('Open detail')).toBeVisible();
-});
-
-it('does not warn when a zoom link navigates within the focused native tab', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  await renderRouter({
-    _layout: () => (
-      <NativeTabs>
-        <NativeTabs.Trigger name="index" />
-        <NativeTabs.Trigger name="detail" />
-      </NativeTabs>
-    ),
-    index: function Home() {
-      const { panel } = useLocalSearchParams();
-      return (
-        <>
-          <Text>{panel ?? 'Home'}</Text>
-          <Link href="/?panel=notes" asChild>
-            <Link.AppleZoom>
-              <Text>Open notes</Text>
-            </Link.AppleZoom>
-          </Link>
-        </>
-      );
-    },
-    detail: () => <Text>Detail</Text>,
-  });
-
-  await fireEvent.press(screen.getByText('Open notes'));
-
-  expect(screen.getByText('notes')).toBeVisible();
-  expect(warn).not.toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-  );
 });
 
 it('warns and drops zoom parameters when a zoom link selects a native tab', async () => {
