@@ -46,6 +46,10 @@
 // Import 3rd party modules that need to be scoped.
 #if __has_include(<RNCAsyncStorage/RNCAsyncStorage.h>)
 #import <RNCAsyncStorage/RNCAsyncStorage.h>
+#elif __has_include(<RNCAsyncStorage.h>)
+#import <RNCAsyncStorage.h>
+#else
+#error "RNCAsyncStorage.h is required for Expo Go AsyncStorage scoping"
 #endif
 
 #import "EXScopedModuleRegistry.h"
@@ -387,9 +391,7 @@ RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(vo
     } else {
       RCTLogWarn(@"No exceptions manager provided when building extra modules.");
     }
-  }
-#if __has_include(<RNCAsyncStorage/RNCAsyncStorage.h>)
-  else if (moduleClass == RNCAsyncStorage.class) {
+  } else if (moduleClass == RNCAsyncStorage.class) {
     NSString *documentDirectory;
     if (_params[@"fileSystemDirectories"]) {
       documentDirectory = _params[@"fileSystemDirectories"][@"documentDirectory"];
@@ -400,7 +402,6 @@ RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(vo
     NSString *localStorageDirectory = [documentDirectory stringByAppendingPathComponent:@"RCTAsyncLocalStorage"];
     return [[moduleClass alloc] initWithStorageDirectory:localStorageDirectory];
   }
-#endif
 
   return [moduleClass new];
 }

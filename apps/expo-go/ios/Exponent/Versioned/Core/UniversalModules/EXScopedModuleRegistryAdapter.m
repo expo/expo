@@ -16,7 +16,7 @@
 #import <EXTaskManager/EXTaskManager.h>
 #endif
 
-#import <ExpoModulesCore-Swift.h>
+#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 
 @implementation EXScopedModuleRegistryAdapter
 
