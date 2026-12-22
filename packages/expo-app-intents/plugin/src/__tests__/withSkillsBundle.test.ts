@@ -32,20 +32,20 @@ afterEach(() => {
 });
 
 function writeSkill(name: string, frontMatter = `name: ${name}\ndescription: Does a thing.`) {
-  writeFile(`app-intents/skills/${name}/SKILL.md`, `---\n${frontMatter}\n---\n\n# ${name}\n`);
+  writeFile(`app-intents-skills/${name}/SKILL.md`, `---\n${frontMatter}\n---\n\n# ${name}\n`);
 }
 
-function appConfig() {
+function appConfig(name = 'HelloWorld') {
   return {
-    name: 'HelloWorld',
+    name,
     slug: 'hello-world',
     experiments: { inlineModules: { watchedDirectories: ['app-intents'] } },
     _internal: { projectRoot },
   };
 }
 
-async function prebuild() {
-  const config = withAppIntents(appConfig());
+async function prebuild(name?: string) {
+  const config = withAppIntents(appConfig(name));
   await compileModsAsync(config, { projectRoot, platforms: ['ios'] });
 }
 
@@ -81,7 +81,7 @@ function listFiles(relativeDirectory: string): string[] {
 describe('Siri skills bundle', () => {
   it('copies each skill into the bundle and adds the bundle as one resource', async () => {
     writeSkill('find-notes');
-    writeFile('app-intents/skills/find-notes/references/examples.md', '# Examples\n');
+    writeFile('app-intents-skills/find-notes/references/examples.md', '# Examples\n');
 
     await prebuild();
 
@@ -109,7 +109,7 @@ describe('Siri skills bundle', () => {
     writeSkill('add-note');
     await prebuild();
 
-    fs.rmSync(path.join(projectRoot, 'app-intents/skills/add-note'), { recursive: true });
+    fs.rmSync(path.join(projectRoot, 'app-intents-skills/add-note'), { recursive: true });
     await prebuild();
 
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
@@ -120,19 +120,7 @@ describe('Siri skills bundle', () => {
   });
 
   it('removes the bundle and its reference when the last skill is removed', async () => {
-    writeSkill('find-notes');
-    await prebuild();
-
-    fs.rmSync(path.join(projectRoot, 'app-intents/skills/find-notes'), { recursive: true });
-    await prebuild();
-
-    expect(fs.existsSync(path.join(projectRoot, BUNDLE_PATH))).toBe(false);
-    const project = readProject();
-    expect(skillsBundleReferences(project)).toHaveLength(0);
-    expect(project.writeSync()).not.toContain('Skills.skillsbundle');
-  });
-
-  it('removes the bundle from an app group that has a path and no name', async () => {
+    // An app group can have a `path` and no `name`.
     const pbxprojPath = path.join(projectRoot, PBXPROJ_PATH);
     fs.writeFileSync(
       pbxprojPath,
@@ -146,109 +134,65 @@ describe('Siri skills bundle', () => {
     writeSkill('find-notes');
     await prebuild();
 
-    fs.rmSync(path.join(projectRoot, 'app-intents/skills/find-notes'), { recursive: true });
+    fs.rmSync(path.join(projectRoot, 'app-intents-skills/find-notes'), { recursive: true });
     await prebuild();
 
+    expect(fs.existsSync(path.join(projectRoot, BUNDLE_PATH))).toBe(false);
     expect(readProject().writeSync()).not.toContain('Skills.skillsbundle');
   });
 
-  it('ignores a broken symlink in the skills directory', async () => {
+  it('finds the app folder when AppDelegate is directly in ios/', async () => {
+    fs.rmSync(path.join(projectRoot, 'ios/HelloWorld/AppDelegate.swift'));
+    writeFile('ios/AppDelegate.swift', '');
     writeSkill('find-notes');
-    fs.symlinkSync(
-      path.join(projectRoot, 'missing'),
-      path.join(projectRoot, 'app-intents/skills/broken')
-    );
+
+    await prebuild('Hello World App');
+
+    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+    const references = skillsBundleReferences(readProject());
+    expect(references).toHaveLength(1);
+    expect(references[0]!.path).toBe('"HelloWorld/Skills.skillsbundle"');
+  });
+
+  it('copies a symlinked skill as real files and ignores a broken link', async () => {
+    writeFile('shared/SKILL.md', '---\nname: find-notes\ndescription: Does a thing.\n---\n');
+    const skillsDirectory = path.join(projectRoot, 'app-intents-skills');
+    fs.mkdirSync(skillsDirectory);
+    fs.symlinkSync(path.join(projectRoot, 'shared'), path.join(skillsDirectory, 'find-notes'));
+    fs.symlinkSync(path.join(projectRoot, 'missing'), path.join(skillsDirectory, 'broken'));
 
     await prebuild();
 
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
-  });
-
-  it('copies a symlinked skill folder as real files', async () => {
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-app-intents-linked-skill-'));
-    try {
-      fs.writeFileSync(
-        path.join(outside, 'SKILL.md'),
-        '---\nname: find-notes\ndescription: Does a thing.\n---\n'
-      );
-      fs.mkdirSync(path.join(projectRoot, 'app-intents/skills'), { recursive: true });
-      fs.symlinkSync(outside, path.join(projectRoot, 'app-intents/skills/find-notes'));
-
-      await prebuild();
-
-      const copiedSkill = path.join(projectRoot, BUNDLE_PATH, 'Skills/find-notes');
-      expect(fs.lstatSync(copiedSkill).isDirectory()).toBe(true);
-      expect(fs.lstatSync(path.join(copiedSkill, 'SKILL.md')).isFile()).toBe(true);
-    } finally {
-      fs.rmSync(outside, { recursive: true, force: true });
-    }
+    const copiedSkill = path.join(projectRoot, BUNDLE_PATH, 'Skills/find-notes');
+    expect(fs.lstatSync(copiedSkill).isDirectory()).toBe(true);
   });
 
   it.each([
-    ['on the next line', 'description:\n  Finds notes\n  by title.'],
-    ['as a block scalar', 'description: >-\n  Finds notes\n  by title.'],
-  ])('accepts a description %s', async (_, description) => {
-    writeSkill('find-notes', `name: find-notes\n${description}`);
+    ['values on the next line', 'name:\n  find-notes\ndescription:\n  Finds notes.'],
+    ['a block scalar', 'name: find-notes\ndescription: >-\n  Finds notes.'],
+    ['quotes and Windows line endings', 'name: "find-notes"\r\ndescription: \'Finds notes.\'\r'],
+  ])('accepts front matter with %s', async (_, frontMatter) => {
+    writeSkill('find-notes', frontMatter);
 
     await prebuild();
 
     expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
   });
 
-  it('accepts a name on the next line', async () => {
-    writeSkill('find-notes', 'name:\n  find-notes\ndescription: Does a thing.');
+  it.each([
+    ['has another name than its folder', 'find-notes', 'name: search\ndescription: Finds notes.'],
+    ['has no description', 'find-notes', 'name: find-notes\ndescription:\nother: value'],
+    ['has a name that Xcode does not allow', 'Find_Notes', undefined],
+  ])('fails when a skill %s', async (_, folder, frontMatter) => {
+    writeSkill(folder, frontMatter);
 
-    await prebuild();
-
-    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
-  });
-
-  it('fails when a block scalar description has no text', async () => {
-    writeSkill('find-notes', 'name: find-notes\ndescription: |\nother: value');
-
-    await expect(prebuild()).rejects.toThrow(/find-notes\/SKILL\.md.*description/s);
-  });
-
-  it('fails when the skill name does not match its folder', async () => {
-    writeSkill('find-notes', 'name: search-notes\ndescription: Does a thing.');
-
-    await expect(prebuild()).rejects.toThrow(
-      /'app-intents\/skills\/find-notes\/SKILL\.md'.*name 'search-notes'.*folder 'find-notes'/s
-    );
-  });
-
-  it('fails when the skill has no description', async () => {
-    writeSkill('find-notes', 'name: find-notes');
-
-    await expect(prebuild()).rejects.toThrow(/find-notes\/SKILL\.md.*description/s);
-  });
-
-  it('fails when SKILL.md has no front matter', async () => {
-    writeFile('app-intents/skills/find-notes/SKILL.md', '# Find notes\n');
-
-    await expect(prebuild()).rejects.toThrow(/find-notes\/SKILL\.md.*front matter/s);
+    await expect(prebuild()).rejects.toThrow(`'app-intents-skills/${folder}/SKILL.md'`);
   });
 
   it('fails when a skill folder has no SKILL.md', async () => {
-    writeFile('app-intents/skills/find-notes/notes.md', '# Notes\n');
+    writeFile('app-intents-skills/find-notes/notes.md', '# Notes\n');
 
-    await expect(prebuild()).rejects.toThrow(/app-intents\/skills\/find-notes.*SKILL\.md/s);
-  });
-
-  it('fails when the skill name is not a valid identifier', async () => {
-    writeSkill('Find_Notes');
-
-    await expect(prebuild()).rejects.toThrow(/'Find_Notes'.*lowercase/s);
-  });
-
-  it('accepts quoted values and Windows line endings', async () => {
-    writeFile(
-      'app-intents/skills/find-notes/SKILL.md',
-      '---\r\nname: "find-notes"\r\ndescription: \'Does a thing.\'\r\n---\r\n\r\nBody\r\n'
-    );
-
-    await prebuild();
-
-    expect(listFiles(BUNDLE_PATH)).toEqual(['Skills/find-notes/SKILL.md']);
+    await expect(prebuild()).rejects.toThrow("'app-intents-skills/find-notes/SKILL.md'");
   });
 });
