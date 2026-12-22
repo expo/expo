@@ -90,9 +90,10 @@ export const NativeBottomTabsRouter = extendRouterActions(
           return actionResult;
         }
         const newStateFromNavigation = actionResult.state;
-        const focusedRouteKey = state.routes[state.index]?.key;
-        const nextFocusedRouteKey =
-          newStateFromNavigation.routes[newStateFromNavigation.index]?.key;
+        const focusedRoute = state.routes[state.index];
+        const nextFocusedRoute = newStateFromNavigation.routes[newStateFromNavigation.index];
+        const focusedRouteKey = focusedRoute?.key;
+        const nextFocusedRouteKey = nextFocusedRoute?.key;
         const didTabChange =
           focusedRouteKey !== undefined &&
           nextFocusedRouteKey !== undefined &&
@@ -114,12 +115,6 @@ export const NativeBottomTabsRouter = extendRouterActions(
             const expoParams: InternalExpoRouterParams = getInternalExpoRouterParams(
               action.payload.params
             );
-
-            if (process.env.NODE_ENV !== 'production' && getZoomTransitionSourceId(action)) {
-              console.warn(
-                'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-              );
-            }
 
             // Zoom transition needs to be disabled for navigation inside tabs
             // Otherwise user can end up in a situation where a view is missing on one tab
@@ -143,7 +138,15 @@ export const NativeBottomTabsRouter = extendRouterActions(
             };
           }),
         };
-        return { ...actionResult, state: newState };
+        const warning =
+          process.env.NODE_ENV !== 'production' &&
+          focusedRoute &&
+          nextFocusedRoute &&
+          focusedRoute.name !== nextFocusedRoute.name &&
+          getZoomTransitionSourceId(action)
+            ? 'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+            : undefined;
+        return { ...actionResult, state: newState, ...(warning && { warning }) };
       }
     }
     return RouterActionHandling.Delegate;

@@ -313,4 +313,6 @@ export type RouterActionResult<State extends NavigationState> = {
    * Applied only if navigation succeeds. Restoring a browser entry does not add another entry.
    */
   browserHistory?: RouterBrowserHistoryAction;
+  /** @internal A development warning to emit if this navigation commits. */
+  warning?: string;
 };

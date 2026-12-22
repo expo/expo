@@ -23,6 +23,7 @@ type Handler = {
   nextSlice: NavigationState;
   shouldFocus: boolean;
   browserHistory?: RouterBrowserHistoryAction;
+  warning?: string;
   affectedRouteKey: string | undefined;
 };
 
@@ -32,6 +33,7 @@ export type NavigationTreeReduction =
       handled: true;
       nextState: NavigationState;
       browserHistory?: RouterBrowserHistoryAction;
+      warning?: string;
       affectedRouteKey: string | undefined;
     };
 
@@ -115,6 +117,7 @@ function findActionHandler(
       node,
       nextSlice,
       browserHistory: result?.browserHistory,
+      warning: result?.warning,
       shouldFocus: entry.shouldActionChangeFocus?.(action) ?? false,
       affectedRouteKey: result?.affectedRouteKey,
     };
@@ -186,6 +189,7 @@ export function reduceNavigationTree(
     handled: true,
     ...rebuildTreeWithSlice(handler, registry),
     affectedRouteKey: handler.affectedRouteKey,
+    ...(handler.warning && { warning: handler.warning }),
   };
 }
 

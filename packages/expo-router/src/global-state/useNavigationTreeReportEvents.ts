@@ -99,6 +99,9 @@ export function useNavigationTreeReportEvents(
             }
             break;
           case 'action-dispatched':
+            if (event.warning) {
+              console.warn(event.warning);
+            }
             // `mark` does not throw, so it runs first and a throwing listener cannot skip it.
             mark('expo-router:action-dispatched', {
               actionType: event.action.type,

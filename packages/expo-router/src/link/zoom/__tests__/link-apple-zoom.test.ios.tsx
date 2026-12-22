@@ -880,6 +880,39 @@ it('pairs a modal opened from a preview with its zoom source', async () => {
   expect(screen.getByText('Open detail')).toBeVisible();
 });
 
+it('does not warn when a zoom link navigates within the focused native tab', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="detail" />
+      </NativeTabs>
+    ),
+    index: function Home() {
+      const { panel } = useLocalSearchParams();
+      return (
+        <>
+          <Text>{panel ?? 'Home'}</Text>
+          <Link href="/?panel=notes" asChild>
+            <Link.AppleZoom>
+              <Text>Open notes</Text>
+            </Link.AppleZoom>
+          </Link>
+        </>
+      );
+    },
+    detail: () => <Text>Detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open notes'));
+
+  expect(screen.getByText('notes')).toBeVisible();
+  expect(warn).not.toHaveBeenCalledWith(
+    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+  );
+});
+
 it('warns and drops zoom parameters when a zoom link selects a native tab', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
@@ -931,4 +964,33 @@ it('warns and drops zoom parameters when a zoom link selects a native tab', asyn
     nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
   });
   expect(screen.getByText('Open with zoom')).toBeVisible();
+});
+
+it('warns once when a zoom link switches to a nested native tab', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="other" />
+      </NativeTabs>
+    ),
+    index: () => (
+      <Link href="/other/detail" asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+    'other/detail': () => <Text>Nested detail</Text>,
+  });
+
+  const message =
+    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.';
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === message)).toEqual([[message]]);
 });
