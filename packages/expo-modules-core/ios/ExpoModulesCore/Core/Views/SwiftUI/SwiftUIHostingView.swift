@@ -236,6 +236,8 @@ extension ExpoSwiftUI {
       guard superview != nil, window == nil, (props as? ContentSizeMatching)?.matchesContentSize == true else {
         return
       }
+      let size = hostingController.view.intrinsicContentSize
+      shadowNodeProxy.setStyleSize?(NSNumber(value: Float(size.width)), NSNumber(value: Float(size.height)))
     }
     #endif
 
