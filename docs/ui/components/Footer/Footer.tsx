@@ -5,6 +5,7 @@ import { ArrowRightIcon } from '@expo/styleguide-icons/outline/ArrowRightIcon';
 import { useRouter } from 'next/compat/router';
 import { useIntl } from 'react-intl';
 
+import { usePageMetadata } from '~/providers/page-metadata';
 import { NavigationRouteWithSection } from '~/types/common';
 import { NewsletterSignUp } from '~/ui/components/Footer/NewsletterSignUp';
 import { P, FOOTNOTE, UL, LI } from '~/ui/components/Text';
@@ -33,6 +34,7 @@ export const Footer = ({
 }: Props) => {
   const router = useRouter();
   const intl = useIntl();
+  const { filePath } = usePageMetadata();
   const isAPIPage = router?.pathname.includes('/sdk/') ?? false;
   const isTutorial = router?.pathname.includes('/tutorial/') ?? false;
   const isExpoPackage = packageName ? packageName.startsWith('expo-') : isAPIPage;
@@ -105,7 +107,7 @@ export const Footer = ({
             {title && isAPIPage && (
               <IssuesLink title={title} repositoryUrl={isExpoPackage ? undefined : sourceCodeUrl} />
             )}
-            {title && router?.pathname && <EditPageLink pathname={router.pathname} />}
+            {title && filePath && <EditPageLink filePath={filePath} />}
             <LlmsTxtLink />
             {!isDev && shouldShowModifiedDate && modificationDate && (
               <LI className="mt-4! text-xs! text-tertiary!">

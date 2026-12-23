@@ -19,6 +19,7 @@ import remarkApiSectionData from './mdx-plugins/remark-api-section-data.js';
 import remarkCodeTitle from './mdx-plugins/remark-code-title.js';
 import remarkCreateStaticProps from './mdx-plugins/remark-create-static-props.js';
 import remarkDiffBlockRaw from './mdx-plugins/remark-diff-block-raw.js';
+import remarkExportFilePath from './mdx-plugins/remark-export-file-path.js';
 import remarkExportHeadings from './mdx-plugins/remark-export-headings.js';
 import remarkImageSize from './mdx-plugins/remark-image-size.js';
 import remarkLinkRewrite from './mdx-plugins/remark-link-rewrite.js';
@@ -123,6 +124,7 @@ const nextConfig: NextConfig = {
               [remarkMdxDisableExplicitJsx, { whiteList: ['kbd'] }],
               remarkFrontmatter,
               [remarkMDXFrontmatter, { name: 'meta' }],
+              remarkExportFilePath,
               remarkCodeTitle,
               remarkExportHeadings,
               remarkLinkRewrite,
@@ -130,7 +132,10 @@ const nextConfig: NextConfig = {
               remarkDiffBlockRaw,
               remarkSDKCompatibility,
               remarkApiSectionData,
-              [remarkCreateStaticProps, `{ meta: meta || {}, headings: headings || [] }`],
+              [
+                remarkCreateStaticProps,
+                `{ meta: { ...meta, filePath }, headings: headings || [] }`,
+              ],
             ],
             rehypePlugins: [rehypeSlug],
           },

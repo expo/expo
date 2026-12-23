@@ -1,9 +1,9 @@
 import { screen } from '@testing-library/react';
 
 import { axe, renderWithTestRouter } from '~/common/test-utilities';
+import { PageMetadataContext } from '~/providers/page-metadata';
 
 import { Footer } from './Footer';
-import { githubUrl } from './utils';
 
 describe('Footer', () => {
   test('displays default links', () => {
@@ -11,7 +11,20 @@ describe('Footer', () => {
     renderWithTestRouter(<Footer title="test-title" />, router);
 
     screen.getByText('Ask a question on the forums');
-    screen.getByText('Edit this page');
+  });
+
+  test('links to the source file of a directory index page', () => {
+    renderWithTestRouter(
+      <PageMetadataContext.Provider value={{ filePath: 'eas/metadata/index.mdx' }}>
+        <Footer title="test-title" />
+      </PageMetadataContext.Provider>,
+      { pathname: '/eas/metadata' }
+    );
+
+    expect(screen.getByRole('link', { name: 'Edit this page' })).toHaveAttribute(
+      'href',
+      'https://github.com/expo/expo/edit/main/docs/pages/eas/metadata/index.mdx'
+    );
   });
 
   test('displays forums link with tag', () => {
@@ -51,49 +64,5 @@ describe('Footer', () => {
     const router = { pathname: '/sdk/' };
     const { container } = renderWithTestRouter(<Footer title="test-title" />, router);
     expect(await axe(container)).toHaveNoViolations();
-  });
-});
-
-describe('githubUrl', () => {
-  const EDIT_URL_PREFIX = 'https://github.com/expo/expo/edit/main/docs/pages';
-
-  test('non-versioned page', () => {
-    expect(githubUrl('/guides')).toBe(EDIT_URL_PREFIX + '/guides.mdx');
-  });
-
-  test('nested non-versioned page', () => {
-    expect(githubUrl('/build/introduction')).toBe(EDIT_URL_PREFIX + '/build/introduction.mdx');
-  });
-
-  test('versioned index page', () => {
-    expect(githubUrl('/versions/v42.0.0')).toBe(EDIT_URL_PREFIX + '/versions/v42.0.0/index.mdx');
-  });
-
-  test('nested versioned page', () => {
-    expect(githubUrl('/versions/v42.0.0/sdk/av')).toBe(
-      EDIT_URL_PREFIX + '/versions/v42.0.0/sdk/av.mdx'
-    );
-  });
-
-  test('latest index page', () => {
-    expect(githubUrl('/versions/latest')).toBe(EDIT_URL_PREFIX + '/versions/unversioned/index.mdx');
-  });
-
-  test('nested latest page', () => {
-    expect(githubUrl('/versions/latest/sdk/av')).toBe(
-      EDIT_URL_PREFIX + '/versions/unversioned/sdk/av.mdx'
-    );
-  });
-
-  test('unversioned index page', () => {
-    expect(githubUrl('/versions/unversioned')).toBe(
-      EDIT_URL_PREFIX + '/versions/unversioned/index.mdx'
-    );
-  });
-
-  test('nested unversioned page', () => {
-    expect(githubUrl('/versions/unversioned/sdk/av')).toBe(
-      EDIT_URL_PREFIX + '/versions/unversioned/sdk/av.mdx'
-    );
   });
 });
