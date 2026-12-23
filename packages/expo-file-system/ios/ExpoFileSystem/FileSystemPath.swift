@@ -109,6 +109,10 @@ internal class FileSystemPath: SharedObject {
       // rename(2) replaces the destination file in one step, so it is never missing.
       // It fails for a directory destination or across volumes. Those cases delete and then move.
       if self is FileSystemFile && Darwin.rename(url.path, destinationUrl.path) == 0 {
+        // rename(2) does nothing when both paths are hard links to the same file, so remove the source link.
+        if isSeparateHardLink(url, of: destinationUrl) {
+          try FileManager.default.removeItem(at: url)
+        }
         url = destinationUrl
         return
       }
@@ -117,6 +121,24 @@ internal class FileSystemPath: SharedObject {
 
     try FileManager.default.moveItem(at: url, to: destinationUrl)
     url = destinationUrl
+  }
+
+  // True when both paths are the same file but different directory entries.
+  // A name that differs only in case, on a case-insensitive volume, is one entry.
+  private func isSeparateHardLink(_ source: URL, of destination: URL) -> Bool {
+    func fileId(_ url: URL, followingSymlinks: Bool = false) -> [UInt64]? {
+      var info = stat()
+      let result = followingSymlinks ? stat(url.path, &info) : lstat(url.path, &info)
+      return result == 0 ? [UInt64(info.st_dev), UInt64(info.st_ino)] : nil
+    }
+    guard let sourceFile = fileId(source), sourceFile == fileId(destination),
+      let sourceFolder = fileId(source.deletingLastPathComponent(), followingSymlinks: true),
+      let destinationFolder = fileId(destination.deletingLastPathComponent(), followingSymlinks: true)
+    else {
+      return false
+    }
+    let sameName = source.lastPathComponent.caseInsensitiveCompare(destination.lastPathComponent) == .orderedSame
+    return sourceFolder != destinationFolder || !sameName
   }
 
   func getRenamedUrl(newName: String) -> URL {
