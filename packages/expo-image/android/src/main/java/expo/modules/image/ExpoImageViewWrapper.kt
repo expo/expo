@@ -19,6 +19,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
+import com.bumptech.glide.load.resource.bitmap.Downsampler
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.Target
 import com.github.penfeizhou.animation.gif.GifDrawable
@@ -177,6 +178,14 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
     }
 
   internal var decodeFormat: DecodeFormat = DecodeFormat.ARGB_8888
+    set(value) {
+      if (field != value) {
+        shouldRerender = true
+      }
+      field = value
+    }
+
+  internal var allowHardwareBitmaps: Boolean = false
     set(value) {
       if (field != value) {
         shouldRerender = true
@@ -502,6 +511,10 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
       }
       .customize(`when` = cachePolicy == CachePolicy.NONE || cachePolicy == CachePolicy.MEMORY) {
         diskCacheStrategy(DiskCacheStrategy.NONE)
+      }
+      // Glide decodes into a software bitmap unless the request allows the hardware config.
+      .customize(`when` = allowHardwareBitmaps) {
+        set(Downsampler.ALLOW_HARDWARE_CONFIG, true)
       }
       .customize(blurRadius) {
         transform(SoftwareBlurTransformation(min(it, 25), 4))
