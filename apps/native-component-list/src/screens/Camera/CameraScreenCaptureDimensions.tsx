@@ -1,9 +1,9 @@
 import { CameraView, type CameraCapturedPicture } from 'expo-camera';
 import { Image as ExpoImage } from 'expo-image';
 import React, { useRef, useState } from 'react';
-import { View, StyleSheet, Button, Text, Image, ScrollView } from 'react-native';
+import { View, StyleSheet, Button, Text, Image, Platform, ScrollView } from 'react-native';
 
-type Check = { label: string; ok: boolean; detail: string };
+type Check = { label: string; ok: boolean | null; detail: string };
 
 function getDecodedSize(uri: string) {
   return new Promise<{ width: number; height: number }>((resolve, reject) => {
@@ -32,26 +32,35 @@ export default function CameraScreenCaptureDimensions() {
 
       const decoded = await getDecodedSize(result.uri);
       const exif = result.exif ?? {};
-      const pixelX = exif.PixelXDimension;
-      const pixelY = exif.PixelYDimension;
       const orientation = exif.Orientation;
-
-      const sameSet = (a: [number, number], b: [number, number]) =>
-        (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
       const quarterTurn = typeof orientation === 'number' && orientation >= 5 && orientation <= 8;
+
+      // The returned size is the display size. The EXIF dimensions describe the unrotated pixels.
+      const encodedWidth = quarterTurn ? result.height : result.width;
+      const encodedHeight = quarterTurn ? result.width : result.height;
+
+      // Some Android cameras omit both pixel dimensions or report 0×0.
+      const useImageTags =
+        Platform.OS === 'android' &&
+        (exif.PixelXDimension ?? 0) === 0 &&
+        (exif.PixelYDimension ?? 0) === 0;
+      const pixelX = useImageTags ? exif.ImageWidth : exif.PixelXDimension;
+      const pixelY = useImageTags ? exif.ImageLength : exif.PixelYDimension;
+      const dimensionTags = useImageTags ? 'ImageWidth/Length' : 'PixelX/YDimension';
+      const unavailable = useImageTags && (pixelX ?? 0) === 0 && (pixelY ?? 0) === 0;
 
       setChecks([
         {
-          label: 'Returned size matches the encoded file',
-          ok: sameSet([result.width, result.height], [decoded.width, decoded.height]),
+          label: 'Returned size matches the decoded image',
+          ok: decoded.width === result.width && decoded.height === result.height,
           detail: `returned ${result.width}×${result.height}, file ${decoded.width}×${decoded.height}`,
         },
         {
-          label: 'EXIF pixel dimensions are consistent with the orientation tag',
-          ok: quarterTurn
-            ? pixelX === result.height && pixelY === result.width
-            : pixelX === result.width && pixelY === result.height,
-          detail: `orientation ${orientation}, exif ${pixelX}×${pixelY}, returned ${result.width}×${result.height}`,
+          label: 'EXIF dimensions match the encoded size',
+          ok: unavailable ? null : pixelX === encodedWidth && pixelY === encodedHeight,
+          detail: unavailable
+            ? 'Skipped because the camera supplied no EXIF dimensions'
+            : `${dimensionTags} ${pixelX}×${pixelY}, expected ${encodedWidth}×${encodedHeight}`,
         },
         {
           label: 'EXIF orientation tag is present and valid',
@@ -76,7 +85,9 @@ export default function CameraScreenCaptureDimensions() {
         <View style={styles.infoBox}>
           {checks.map((check) => (
             <View key={check.label} style={styles.checkRow}>
-              <Text style={styles.checkMark}>{check.ok ? '✅' : '❌'}</Text>
+              <Text style={styles.checkMark}>
+                {check.ok === null ? '➖' : check.ok ? '✅' : '❌'}
+              </Text>
               <View style={styles.checkText}>
                 <Text style={styles.checkLabel}>{check.label}</Text>
                 <Text style={styles.checkDetail}>{check.detail}</Text>
