@@ -117,6 +117,13 @@ function getExportsThatAreNotUsedInModule(ast: types.File) {
     ReferencedIdentifier(path) {
       usedIdentifiers.add(path.node.name);
     },
+    // A binding the module assigns but never reads is not unused: dropping its
+    // declaration crashes release builds (`export let x; ... x = 'v'`) (#55944).
+    Program(path) {
+      for (const [name, binding] of Object.entries(path.scope.bindings)) {
+        if (binding.constantViolations.length > 0) usedIdentifiers.add(name);
+      }
+    },
   });
 
   // Determine which exports are unused
