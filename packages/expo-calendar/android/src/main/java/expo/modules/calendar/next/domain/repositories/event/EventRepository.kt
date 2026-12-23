@@ -46,10 +46,21 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   suspend fun update(id: EventId, eventUpdate: EventUpdate): Boolean = withContext(Dispatchers.IO) {
+    val timedEvent = findTimedEventBecomingAllDay(id, eventUpdate)
     contentResolver.safeUpdate(
       uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id.value),
-      values = eventUpdate.toContentValues()
+      values = eventUpdate.toContentValues(timedEvent)
     ) > 0
+  }
+
+  private suspend fun findTimedEventBecomingAllDay(id: EventId, eventUpdate: EventUpdate): EventEntity? {
+    if (eventUpdate.allDay.optional != true) {
+      return null
+    }
+    if (!eventUpdate.dtStart.isUndefined && !eventUpdate.dtEnd.isUndefined) {
+      return null
+    }
+    return findById(id)?.takeIf { it.allDay != true }
   }
 
   suspend fun remove(id: EventId): Boolean = withContext(Dispatchers.IO) {
@@ -142,7 +153,7 @@ class EventRepository(private val contentResolver: ContentResolver) {
     }
   }
 
-  private fun EventUpdate.toContentValues() = ContentValues().apply {
+  private fun EventUpdate.toContentValues(timedEvent: EventEntity?) = ContentValues().apply {
     val isAllDay = allDay.optional == true
     val start = dtStart.optional?.let {
       if (isAllDay) {
@@ -163,6 +174,19 @@ class EventRepository(private val contentResolver: ContentResolver) {
     }
     if (!dtEnd.isUndefined) {
       put(CalendarContract.Events.DTEND, end)
+    }
+    if (timedEvent != null) {
+      val timezone = eventTimezone.optional ?: timedEvent.eventTimezone
+      if (dtStart.isUndefined) {
+        timedEvent.dtStart?.let {
+          put(CalendarContract.Events.DTSTART, it.toUtcMidnight(timezone))
+        }
+      }
+      if (dtEnd.isUndefined) {
+        timedEvent.dtEnd?.let {
+          put(CalendarContract.Events.DTEND, it.toUtcMidnight(timezone))
+        }
+      }
     }
 
     if (!rrule.isUndefined) {
