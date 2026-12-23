@@ -39,7 +39,7 @@ class PersistentFileLog(
     if (0L == getFileSize()) {
       return listOf()
     }
-    return readFileLinesSync()
+    return readFileLinesOrClearSync()
   }
 
   /**
@@ -49,10 +49,12 @@ class PersistentFileLog(
   fun appendEntry(entry: String, completionHandler: ((_: Error?) -> Unit) = { }) {
     queue.add {
       try {
+        // Cap a single entry, so one huge message can't become a line that no reader can hold.
+        val capped = entry.take(MAX_ENTRY_CHARS)
         val text = when (this.getFileSize()) {
-          0L -> entry
+          0L -> capped
           else -> {
-            "\n" + entry
+            "\n" + capped
           }
         }
         this.appendTextToFile(text)
@@ -71,7 +73,7 @@ class PersistentFileLog(
   fun purgeEntriesNotMatchingFilter(filter: (_: String) -> Boolean, completionHandler: (_: Exception?) -> Unit) {
     queue.add {
       try {
-        val contents = this.readFileLinesSync()
+        val contents = this.readFileLinesOrClearSync()
         val reducedContents = contents.filter(filter)
         this.writeFileLinesSync(reducedContents)
         completionHandler.invoke(null)
@@ -125,6 +127,19 @@ class PersistentFileLog(
     File(filePath).appendText(text, Charset.defaultCharset())
   }
 
+  /**
+   * Reads the file, or clears it and returns nothing when it is larger than [MAX_FILE_BYTES].
+   * Reading a huge file whole can run out of memory, and a purge that can't read the file
+   * can never shrink it.
+   */
+  private fun readFileLinesOrClearSync(): List<String> {
+    if (getFileSize() > MAX_FILE_BYTES) {
+      File(filePath).writeText("", Charset.defaultCharset())
+      return listOf()
+    }
+    return readFileLinesSync()
+  }
+
   private fun readFileLinesSync(): List<String> {
     return File(filePath).readLines(Charset.defaultCharset()).filter { line -> line.isNotEmpty() }
   }
@@ -136,5 +151,7 @@ class PersistentFileLog(
   companion object {
     private val queue = PersistentFileLogSerialDispatchQueue()
     private const val FILE_NAME_PREFIX = "dev.expo.modules.core.logging"
+    private const val MAX_ENTRY_CHARS = 16 * 1024
+    private const val MAX_FILE_BYTES = 4L * 1024 * 1024
   }
 }
