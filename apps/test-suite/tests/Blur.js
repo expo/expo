@@ -21,9 +21,7 @@ export async function test(
     describe('create', () => {
       for (const color of ['light', 'dark', 'default']) {
         it(`uses ${color} color`, async () => {
-          // The previous spec's BlurView can still be mounted when this spec starts. A new key
-          // forces a new view, so `onLayout` fires again.
-          await mountAndWaitFor(<BlurView key={color} style={style} tint={color} intensity={50} />);
+          await mountAndWaitFor(<BlurView style={style} tint={color} intensity={50} />);
         });
       }
     });
