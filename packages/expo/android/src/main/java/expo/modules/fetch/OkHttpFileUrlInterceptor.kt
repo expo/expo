@@ -44,7 +44,7 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
     }
 
     if (url.startsWith(assetUrl)) {
-      val fileName = url.removePrefix(assetUrl)
+      val fileName = Uri.decode(url.removePrefix(assetUrl))
       val context = context.get() ?: throw FetchAndroidContextLostException()
       try {
         val responseBody = createAssetResponseBody(context, fileName)
