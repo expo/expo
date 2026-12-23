@@ -12,7 +12,7 @@ import { FOOTNOTE } from '~/ui/components/Text';
 import { SdkPackageButton } from './SdkPackageButton';
 
 const EXPO_PACKAGE_ROOT_URL =
-  /^https:\/\/github\.com\/expo\/expo\/tree\/[^/]+\/packages\/(?:@[^/]+\/)?[^/]+/;
+  /^https:\/\/github\.com\/expo\/expo\/(?:tree|blob)\/[^/?#]+\/packages\/(?:@[^/?#]+\/[^/?#]+|[^@/?#][^/?#]*)(?=$|[/?#])/i;
 
 type Props = {
   packageName?: string;
@@ -43,9 +43,7 @@ export function PageTitleButtons({ packageName, sourceCodeUrl }: Props) {
           </div>
         </Button>
       )}
-      {(sourceCodeUrl ||
-        sourceCodeUrl?.startsWith('https://github.com/expo/expo') ||
-        packageName) && (
+      {(sourceCodeUrl || packageName) && (
         <span className="flex items-center gap-1">
           {sourceCodeUrl && (
             <>

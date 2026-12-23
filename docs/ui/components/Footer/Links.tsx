@@ -14,6 +14,8 @@ import { githubUrl } from './utils';
 const LINK_CLASSES = 'inline-flex items-center mb-1 focus-visible:outline-offset-4';
 const ICON_CLASSES = 'flex items-center mr-2.5 text-icon-secondary shrink-0';
 const EXPO_REPOSITORY_URL = 'https://github.com/expo/expo';
+const GITHUB_REPOSITORY_URL = /^https:\/\/github\.com\/[^/?#]+\/[^/?#]+/i;
+const EXTRA_ISSUE_LABELS = new Map<string, string[]>([['expo-ai', ['📦 expo-ai (preview)']]]);
 
 type IssuesLinkProps = {
   title: string;
@@ -21,17 +23,34 @@ type IssuesLinkProps = {
   sourceCodeUrl?: string;
 };
 
+function getRepositoryUrl(sourceCodeUrl?: string) {
+  if (!sourceCodeUrl) {
+    return undefined;
+  }
+
+  const githubRepoUrl = sourceCodeUrl.match(GITHUB_REPOSITORY_URL)?.[0];
+  if (githubRepoUrl) {
+    return githubRepoUrl;
+  }
+
+  return sourceCodeUrl.split(/[?#]/)[0].replace(/\/+$/, '');
+}
+
 function getIssuesUrl({ packageName, sourceCodeUrl }: Omit<IssuesLinkProps, 'title'>) {
-  if (sourceCodeUrl && !sourceCodeUrl.startsWith(`${EXPO_REPOSITORY_URL}/`)) {
-    return `${sourceCodeUrl}/issues`;
+  const repositoryUrl = getRepositoryUrl(sourceCodeUrl);
+  if (repositoryUrl && repositoryUrl.toLowerCase() !== EXPO_REPOSITORY_URL) {
+    return `${repositoryUrl}/issues`;
   }
 
   if (!packageName || packageName === 'expo') {
     return `${EXPO_REPOSITORY_URL}/issues`;
   }
 
-  const issueTitleTerm = packageName.replace('@expo/', '');
-  const query = `is:issue is:open (label:"📦 ${packageName}" OR "${issueTitleTerm}" in:title)`;
+  const issueTitleTerm = packageName.replace(/^@expo\//, '');
+  const labelFilters = [`📦 ${packageName}`, ...(EXTRA_ISSUE_LABELS.get(packageName) ?? [])].map(
+    label => `label:"${label}"`
+  );
+  const query = `is:issue is:open (${labelFilters.join(' OR ')} OR "${issueTitleTerm}" in:title)`;
   return `${EXPO_REPOSITORY_URL}/issues?q=${encodeURIComponent(query)}`;
 }
 

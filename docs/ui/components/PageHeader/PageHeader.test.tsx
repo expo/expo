@@ -92,6 +92,53 @@ describe(PageHeader, () => {
     );
   });
 
+  test.each([
+    [
+      'https://github.com/expo/expo/blob/sdk-58/packages/expo-ui/src/State/useNativeState.ts',
+      'https://github.com/expo/expo/blob/sdk-58/packages/expo-ui/CHANGELOG.md',
+    ],
+    [
+      'https://github.com/expo/expo/tree/sdk-58/packages/expo-calendar#readme',
+      'https://github.com/expo/expo/tree/sdk-58/packages/expo-calendar/CHANGELOG.md',
+    ],
+    [
+      'https://github.com/expo/expo/tree/sdk-58/packages/expo-calendar?tab=readme-ov-file',
+      'https://github.com/expo/expo/tree/sdk-58/packages/expo-calendar/CHANGELOG.md',
+    ],
+  ])('extracts package root changelog link from %s', (sourceCodeUrl, expectedChangelogHref) => {
+    renderWithHeadings(
+      <PageHeader
+        title="test-title"
+        packageName="expo-calendar"
+        sourceCodeUrl={sourceCodeUrl}
+        testRequire={require}
+      />
+    );
+
+    expect(screen.getAllByRole('link', { name: 'Changelog' })[0]).toHaveAttribute(
+      'href',
+      expectedChangelogHref
+    );
+  });
+
+  test.each([
+    'https://github.com/expo/expo',
+    'https://github.com/expo/expo/tree/main/tools',
+    'https://github.com/expo/expo/tree/main/packages/@expo',
+    'https://github.com/expo/expo/tree/main/packages/@expo/',
+  ])('does not display GitHub changelog link for non-package expo URL %s', sourceCodeUrl => {
+    renderWithHeadings(
+      <PageHeader
+        title="test-title"
+        packageName="@expo/fingerprint"
+        sourceCodeUrl={sourceCodeUrl}
+        testRequire={require}
+      />
+    );
+
+    expect(screen.queryAllByRole('link', { hidden: false, name: 'Changelog' })).toHaveLength(0);
+  });
+
   test('do not display GitHub changelog link for vendored packages', async () => {
     renderWithHeadings(
       <PageHeader

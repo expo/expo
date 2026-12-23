@@ -25,7 +25,9 @@ describe('Footer', () => {
     const router = { pathname: '/sdk/' };
     renderWithTestRouter(<Footer title="test-title" />, router);
 
-    screen.getByText('View open bug reports for test-title');
+    expect(
+      screen.getByRole('link', { name: 'View open bug reports for test-title' })
+    ).toHaveAttribute('href', 'https://github.com/expo/expo/issues');
   });
 
   test('displays correct issues link for 3rd-party package', () => {
@@ -68,6 +70,70 @@ describe('Footer', () => {
     expect(origin + pathname).toBe('https://github.com/expo/expo/issues');
     expect(searchParams.get('q')).toBe(
       `is:issue is:open (label:"📦 ${packageName}" OR "${titleTerm}" in:title)`
+    );
+  });
+
+  test('includes preview label when searching expo/expo issues for expo-ai', () => {
+    renderWithTestRouter(
+      <Footer
+        title="AI"
+        sourceCodeUrl="https://github.com/expo/expo/tree/main/packages/expo-ai"
+        packageName="expo-ai"
+      />,
+      { pathname: '/sdk/' }
+    );
+
+    const link = screen.getByRole<HTMLAnchorElement>('link', {
+      name: 'View open bug reports for AI',
+    });
+    const { origin, pathname, searchParams } = new URL(link.href);
+    expect(origin + pathname).toBe('https://github.com/expo/expo/issues');
+    expect(searchParams.get('q')).toBe(
+      'is:issue is:open (label:"📦 expo-ai" OR label:"📦 expo-ai (preview)" OR "expo-ai" in:title)'
+    );
+  });
+
+  test.each([
+    [
+      'https://github.com/software-mansion/react-native-reanimated/tree/main/packages/react-native-reanimated',
+      'https://github.com/software-mansion/react-native-reanimated/issues',
+    ],
+    [
+      'https://github.com/software-mansion/react-native-gesture-handler/',
+      'https://github.com/software-mansion/react-native-gesture-handler/issues',
+    ],
+    [
+      'https://github.com/software-mansion/react-native-gesture-handler#readme',
+      'https://github.com/software-mansion/react-native-gesture-handler/issues',
+    ],
+    ['https://github.com/expo/expo-cli', 'https://github.com/expo/expo-cli/issues'],
+  ])('links to repository root issues for %s', (sourceCodeUrl, expectedHref) => {
+    renderWithTestRouter(
+      <Footer title="test-title" sourceCodeUrl={sourceCodeUrl} packageName="test-package" />,
+      { pathname: '/sdk/' }
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'View open bug reports for test-title' })
+    ).toHaveAttribute('href', expectedHref);
+  });
+
+  test.each([
+    'https://github.com/expo/expo',
+    'https://github.com/Expo/expo/tree/sdk-58/packages/expo-camera',
+  ])('searches expo/expo issues when sourceCodeUrl is %s', sourceCodeUrl => {
+    renderWithTestRouter(
+      <Footer title="Camera" sourceCodeUrl={sourceCodeUrl} packageName="expo-camera" />,
+      { pathname: '/sdk/' }
+    );
+
+    const link = screen.getByRole<HTMLAnchorElement>('link', {
+      name: 'View open bug reports for Camera',
+    });
+    const { origin, pathname, searchParams } = new URL(link.href);
+    expect(origin + pathname).toBe('https://github.com/expo/expo/issues');
+    expect(searchParams.get('q')).toBe(
+      'is:issue is:open (label:"📦 expo-camera" OR "expo-camera" in:title)'
     );
   });
 
