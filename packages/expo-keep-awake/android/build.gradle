@@ -17,3 +17,11 @@ android {
     versionName "59.0.0"
   }
 }
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+
+  if (project.findProject(':expo-modules-test-core')) {
+    testImplementation project(':expo-modules-test-core')
+  }
+}
