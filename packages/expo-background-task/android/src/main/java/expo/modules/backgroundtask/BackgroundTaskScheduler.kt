@@ -23,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.concurrent.TimeUnit
@@ -51,12 +53,17 @@ object BackgroundTaskScheduler {
   // Register/unregister must not block the caller. On a cold headless start the caller is the
   // main thread (TaskJobService.onStartJob -> TaskService.<init> -> restoreTasks -> didRegister),
   // and waiting there on the WorkManager database caused background ANRs on slow devices.
-  // Scheduling runs on one serial background lane, so register and unregister keep their order.
+  // Scheduling runs in the background instead, started in call order by `limitedParallelism(1)`.
   private val schedulingScope = CoroutineScope(
     SupervisorJob() +
       Dispatchers.IO.limitedParallelism(1) +
       CoroutineExceptionHandler { _, e -> Log.e(TAG, "Scheduling the worker failed: ${e.message}") }
   )
+
+  // Scheduling and stopping suspend while they wait on WorkManager, which lets the next operation start
+  // on `schedulingScope`. Each one holds this lock until it's done, so that registering a task right after
+  // unregistering one can't find the old worker still enqueued, skip scheduling, and then lose that worker.
+  private val schedulingMutex = Mutex()
 
   /**
    * Call when a task is registered
@@ -68,7 +75,9 @@ object BackgroundTaskScheduler {
     if (numberOfRegisteredTasksOfThisType == 1) {
       val appContext = context.applicationContext ?: context
       schedulingScope.launch {
-        scheduleWorker(appContext, appContext.packageName)
+        schedulingMutex.withLock {
+          scheduleWorker(appContext, appContext.packageName)
+        }
       }
     }
   }
@@ -82,7 +91,9 @@ object BackgroundTaskScheduler {
     if (numberOfRegisteredTasksOfThisType == 0) {
       val appContext = context.applicationContext ?: context
       schedulingScope.launch {
-        stopWorker(appContext)
+        schedulingMutex.withLock {
+          stopWorker(appContext)
+        }
       }
     }
   }
