@@ -13,15 +13,34 @@ import { githubUrl } from './utils';
 
 const LINK_CLASSES = 'inline-flex items-center mb-1 focus-visible:outline-offset-4';
 const ICON_CLASSES = 'flex items-center mr-2.5 text-icon-secondary shrink-0';
+const EXPO_REPOSITORY_URL = 'https://github.com/expo/expo';
 
-export const IssuesLink = ({ title, repositoryUrl }: { title: string; repositoryUrl?: string }) => (
+type IssuesLinkProps = {
+  title: string;
+  packageName?: string;
+  sourceCodeUrl?: string;
+};
+
+function getIssuesUrl({ packageName, sourceCodeUrl }: Omit<IssuesLinkProps, 'title'>) {
+  if (sourceCodeUrl && !sourceCodeUrl.startsWith(`${EXPO_REPOSITORY_URL}/`)) {
+    return `${sourceCodeUrl}/issues`;
+  }
+
+  if (!packageName || packageName === 'expo') {
+    return `${EXPO_REPOSITORY_URL}/issues`;
+  }
+
+  const issueTitleTerm = packageName.replace('@expo/', '');
+  const query = `is:issue is:open (label:"📦 ${packageName}" OR "${issueTitleTerm}" in:title)`;
+  return `${EXPO_REPOSITORY_URL}/issues?q=${encodeURIComponent(query)}`;
+}
+
+export const IssuesLink = ({ title, packageName, sourceCodeUrl }: IssuesLinkProps) => (
   <LI>
     <A
       isStyled
       openInNewTab
-      href={
-        repositoryUrl ? `${repositoryUrl}/issues` : `https://github.com/expo/expo/labels/${title}`
-      }
+      href={getIssuesUrl({ packageName, sourceCodeUrl })}
       className={LINK_CLASSES}>
       <GithubIcon aria-hidden="true" className={ICON_CLASSES} />
       <CALLOUT theme="secondary">View open bug reports for {title}</CALLOUT>

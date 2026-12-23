@@ -47,6 +47,46 @@ describe('Footer', () => {
     );
   });
 
+  test.each([
+    ['expo-camera', 'expo-camera', 'expo-camera'],
+    ['@expo/ui', 'expo-ui/src/State/useNativeState.ts', 'ui'],
+    ['@expo/fingerprint', '@expo/fingerprint', 'fingerprint'],
+  ])('searches expo/expo issues for %s', (packageName, folder, titleTerm) => {
+    renderWithTestRouter(
+      <Footer
+        title="test-title"
+        sourceCodeUrl={`https://github.com/expo/expo/tree/sdk-58/packages/${folder}`}
+        packageName={packageName}
+      />,
+      { pathname: '/sdk/' }
+    );
+
+    const link = screen.getByRole<HTMLAnchorElement>('link', {
+      name: 'View open bug reports for test-title',
+    });
+    const { origin, pathname, searchParams } = new URL(link.href);
+    expect(origin + pathname).toBe('https://github.com/expo/expo/issues');
+    expect(searchParams.get('q')).toBe(
+      `is:issue is:open (label:"📦 ${packageName}" OR "${titleTerm}" in:title)`
+    );
+  });
+
+  test('links to all expo/expo issues for the expo package', () => {
+    renderWithTestRouter(
+      <Footer
+        title="Expo"
+        sourceCodeUrl="https://github.com/expo/expo/tree/sdk-58/packages/expo"
+        packageName="expo"
+      />,
+      { pathname: '/sdk/' }
+    );
+
+    expect(screen.getByRole('link', { name: 'View open bug reports for Expo' })).toHaveAttribute(
+      'href',
+      'https://github.com/expo/expo/issues'
+    );
+  });
+
   test('has no axe violations', async () => {
     const router = { pathname: '/sdk/' };
     const { container } = renderWithTestRouter(<Footer title="test-title" />, router);
