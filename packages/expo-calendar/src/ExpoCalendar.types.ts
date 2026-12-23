@@ -342,9 +342,7 @@ export declare class ExpoCalendarEvent {
    */
   isDetached?: boolean;
   /**
-   * Whether the event is displayed as an all-day event on the calendar.
-   * On Android, the start and end dates of an all-day event are taken as calendar dates in `timeZone`
-   * (the device time zone when omitted) and stored at midnight UTC, as the calendar provider requires.
+   * Whether the event is displayed as an all-day event on the calendar
    */
   allDay: boolean;
   /**
