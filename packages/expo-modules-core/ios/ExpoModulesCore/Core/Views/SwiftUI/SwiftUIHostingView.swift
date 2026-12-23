@@ -228,6 +228,17 @@ extension ExpoSwiftUI {
 
     // MARK: - UIView lifecycle
 
+    #if os(iOS) || os(tvOS)
+    public override func didMoveToSuperview() {
+      super.didMoveToSuperview()
+      // SwiftUI reports the content size only once it renders in a window. A host mounted off screen, such as in a
+      // `Form` row that isn't shown yet, would be laid out empty first and resized in whatever animation shows it.
+      guard superview != nil, window == nil, (props as? ContentSizeMatching)?.matchesContentSize == true else {
+        return
+      }
+    }
+    #endif
+
     public override func didMoveToWindow() {
       super.didMoveToWindow()
 
