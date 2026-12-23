@@ -2,7 +2,10 @@ import { getTelemetry } from '..';
 
 jest.mock('../../../api/user/user');
 
-beforeEach(() => setEnv('EXPO_NO_TELEMETRY', undefined));
+beforeEach(() => {
+  setEnv('EXPO_NO_TELEMETRY', undefined);
+  setEnv('DO_NOT_TRACK', undefined);
+});
 afterEach(() => resetEnv());
 
 it('returns telemetry with detached strategy by default', () => {
@@ -27,6 +30,17 @@ it('returns singleton client', () => {
 it('returns `null` when `env.EXPO_NO_TELEMETRY` is true', () => {
   setEnv('EXPO_NO_TELEMETRY', 'true');
   expect(getTelemetry()).toBeNull();
+});
+
+it('returns `null` only when `DO_NOT_TRACK` is `1`', () => {
+  setEnv('DO_NOT_TRACK', '1');
+  expect(getTelemetry()).toBeNull();
+
+  setEnv('DO_NOT_TRACK', '0');
+  expect(getTelemetry()).not.toBeNull();
+
+  setEnv('DO_NOT_TRACK', 'yes');
+  expect(getTelemetry()).not.toBeNull();
 });
 
 it('returns `null` when `env.EXPO_OFFLINE` is true', () => {
