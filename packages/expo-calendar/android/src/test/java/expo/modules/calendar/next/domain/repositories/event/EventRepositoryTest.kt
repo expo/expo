@@ -880,6 +880,7 @@ class EventRepositoryTest {
     // Given
     val valuesSlot = slot<ContentValues>()
     every { contentResolver.update(any(), capture(valuesSlot), any(), any()) } returns 1
+    every { contentResolver.query(any(), any(), any(), any(), any()) } returns emptyCursor()
     val defaultTimeZone = TimeZone.getDefault()
     TimeZone.setDefault(TimeZone.getTimeZone("Europe/Warsaw"))
 
