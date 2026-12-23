@@ -230,7 +230,7 @@ class LocationModuleNext : Module() {
       if (trueHeading) {
         refreshHeadingReferencePosition()
       }
-      return@Function HeadingWatchHandle(registerWatch(parameters, source))
+      return@Function HeadingWatchHandle(registerWatch(parameters, source), ::refreshHeadingReferencePosition)
     }
 
     Function("hasLocationServicesEnabled") { ->
@@ -370,32 +370,27 @@ class LocationModuleNext : Module() {
       Events(POSITION_CHANGED)
 
       Function("pause") { handle: PositionWatchHandle ->
-        handle.session.pause()
+        handle.pause()
       }
 
       Function("resume") { handle: PositionWatchHandle ->
-        return@Function handle.session.resume()
+        return@Function handle.resume()
       }
 
       Function("withProfile") { handle: PositionWatchHandle, profile: LocationProfile ->
-        handle.session.stage { profile.watchParameters() }
-        handle
+        handle.withProfile(profile)
       }
 
       Function("withInterval") { handle: PositionWatchHandle, interval: Duration ->
-        if (interval < Duration.ZERO || interval == Duration.INFINITE) {
-          throw InvalidWatchIntervalException(interval)
-        }
-        handle.session.stage { it.copy(interval = interval) }
-        handle
+        handle.withInterval(interval)
       }
 
       Function("restart") { handle: PositionWatchHandle ->
-        return@Function handle.session.restart()
+        return@Function handle.restart()
       }
 
       Function("status") { handle: PositionWatchHandle ->
-        handle.session.status(isForegrounded)
+        handle.status(isForegrounded)
       }
     }
 
@@ -407,33 +402,27 @@ class LocationModuleNext : Module() {
       Events(HEADING_CHANGED)
 
       Function("pause") { handle: HeadingWatchHandle ->
-        handle.session.pause()
+        handle.pause()
       }
 
       Function("resume") { handle: HeadingWatchHandle ->
-        handle.session.resume()
+        handle.resume()
       }
 
       Function("withFilter") { handle: HeadingWatchHandle, degrees: Double ->
-        val filter = validatedHeadingFilter(degrees)
-        handle.session.stage { it.copy(filter = filter) }
-        handle
+        handle.withFilter(degrees)
       }
 
       Function("withTrueHeading") { handle: HeadingWatchHandle, enabled: Boolean ->
-        handle.session.stage { it.copy(trueHeading = enabled) }
-        handle
+        handle.withTrueHeading(enabled)
       }
 
       Function("restart") { handle: HeadingWatchHandle ->
-        if (handle.session.stagedParameters.trueHeading) {
-          refreshHeadingReferencePosition()
-        }
-        return@Function handle.session.restart()
+        return@Function handle.restart()
       }
 
       Function("status") { handle: HeadingWatchHandle ->
-        handle.session.status(isForegrounded)
+        handle.status(isForegrounded)
       }
     }
 
