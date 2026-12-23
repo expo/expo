@@ -1,33 +1,18 @@
 import { isRunningInExpoGo, Platform, UnavailabilityError } from 'expo';
 
+import PushTokenManager from './PushTokenManager';
 import ServerRegistrationModule from './ServerRegistrationModule';
 import { addPushTokenListener } from './TokenEmitter';
-import type { DevicePushToken } from './Tokens.types';
 import { getDevicePushTokenAsync } from './getDevicePushTokenAsync';
+import { addNativePushTokenListener } from './utils/devicePushToken';
 import {
-  updateDevicePushTokenAsync as updateDevicePushTokenAsyncWithSignal,
-  hasDeviceTokenChangedAsync,
+  enqueueRegistrationWrite,
+  startAutoUpdate,
+  updateDevicePushTokenAsync,
+  type DevicePushTokenRegistration,
 } from './utils/updateDevicePushTokenAsync';
 
-let lastAbortController: AbortController | null = null;
-async function updatePushTokenAsync(token: DevicePushToken) {
-  const changed = await hasDeviceTokenChangedAsync(token);
-  if (!changed) {
-    return;
-  }
-
-  // Abort current update process
-  lastAbortController?.abort();
-  lastAbortController = new AbortController();
-  return await updateDevicePushTokenAsyncWithSignal(lastAbortController.signal, token);
-}
-
-/**
- * Encapsulates device server registration data
- */
-export type DevicePushTokenRegistration = {
-  isEnabled: boolean;
-};
+export type { DevicePushTokenRegistration } from './utils/updateDevicePushTokenAsync';
 
 /**
  * @hidden - the comment is misleading and the purpose of the function needs to be reevaluated
@@ -37,34 +22,35 @@ export type DevicePushTokenRegistration = {
  * @param enabled
  */
 export async function setAutoServerRegistrationEnabledAsync(enabled: boolean) {
-  // We are overwriting registration, so we shouldn't let
-  // any pending request complete.
-  lastAbortController?.abort();
-
-  if (!ServerRegistrationModule.setRegistrationInfoAsync) {
-    throw new UnavailabilityError('ServerRegistrationModule', 'setRegistrationInfoAsync');
-  }
-
-  if (!enabled) {
-    await ServerRegistrationModule.setRegistrationInfoAsync(null);
-  } else {
-    let existing: Record<string, unknown> = {};
-    try {
-      const info = await ServerRegistrationModule.getRegistrationInfoAsync?.();
-      if (info) {
-        existing = JSON.parse(info);
+  return enqueueRegistrationWrite(
+    enabled,
+    async (enabled) => {
+      if (!ServerRegistrationModule.setRegistrationInfoAsync) {
+        throw new UnavailabilityError('ServerRegistrationModule', 'setRegistrationInfoAsync');
       }
-    } catch {}
-    existing.isEnabled = true;
-    await ServerRegistrationModule.setRegistrationInfoAsync(JSON.stringify(existing));
-  }
+      if (!enabled) {
+        await ServerRegistrationModule.setRegistrationInfoAsync(null);
+        return;
+      }
+      let existing;
+      try {
+        const info = await ServerRegistrationModule.getRegistrationInfoAsync?.();
+        existing = info ? JSON.parse(info) : null;
+      } catch {}
+      await ServerRegistrationModule.setRegistrationInfoAsync(
+        JSON.stringify({ ...existing, isEnabled: true })
+      );
+    },
+    !enabled
+  );
 }
 
 // note(Chmiela): This function is exported only for testing purposes.
 export async function __handlePersistedRegistrationInfoAsync(
-  registrationInfo: string | null | undefined
+  registrationInfo: string | null | undefined,
+  signal = startAutoUpdate()
 ) {
-  if (!registrationInfo) {
+  if (!registrationInfo || signal.aborted) {
     // No registration info, nothing to do
     return;
   }
@@ -88,7 +74,7 @@ export async function __handlePersistedRegistrationInfoAsync(
     // Since the registration is enabled, fetching a "new" device token
     // shouldn't be a problem.
     const latestDevicePushToken = await getDevicePushTokenAsync();
-    await updatePushTokenAsync(latestDevicePushToken);
+    await updateDevicePushTokenAsync(signal, latestDevicePushToken);
   } catch (e) {
     console.warn(
       '[expo-notifications] Error encountered while updating server registration with latest device push token.',
@@ -105,24 +91,12 @@ if (isRunningInExpoGo() && Platform.OS === 'android') {
 } else if (ServerRegistrationModule.getRegistrationInfoAsync) {
   // A global scope (to get all the updates) device push token
   // subscription, never cleared.
-  addPushTokenListener(async (token) => {
+  const listen = PushTokenManager.isFcmInstallationIdEnabled
+    ? addNativePushTokenListener
+    : addPushTokenListener;
+  listen(async (token) => {
     try {
-      // Before updating the push token on server we always check if we should
-      // Since modules can't change their method availability while running, we
-      // can assert it's defined.
-      const registrationInfo = await ServerRegistrationModule.getRegistrationInfoAsync!();
-
-      if (!registrationInfo) {
-        // Registration is not enabled
-        return;
-      }
-
-      const registration: DevicePushTokenRegistration | null = JSON.parse(registrationInfo);
-      if (registration?.isEnabled) {
-        // Dispatch an abortable task to update
-        // registration with new token.
-        await updatePushTokenAsync(token);
-      }
+      await updateDevicePushTokenAsync(startAutoUpdate(), token);
     } catch (e) {
       console.warn(
         '[expo-notifications] Error encountered while updating server registration with latest device push token.',
@@ -134,8 +108,9 @@ if (isRunningInExpoGo() && Platform.OS === 'android') {
   // Verify if persisted registration
   // has successfully uploaded last known
   // device push token. If not, retry.
+  const startup = startAutoUpdate();
   ServerRegistrationModule.getRegistrationInfoAsync().then(
-    __handlePersistedRegistrationInfoAsync,
+    (info) => __handlePersistedRegistrationInfoAsync(info, startup),
     (e) => {
       console.error('[expo-notifications] Error reading persisted server registration info: ', e);
     }

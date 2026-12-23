@@ -14,6 +14,10 @@ interface FirebaseMessagingDelegate {
    */
   fun onNewToken(token: String)
 
+  fun onRegistered(installationId: String) {}
+
+  fun onUnregistered(installationId: String) {}
+
   fun onMessageReceived(remoteMessage: RemoteMessage)
 
   fun onDeletedMessages()
