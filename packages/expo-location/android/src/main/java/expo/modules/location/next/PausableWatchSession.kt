@@ -154,6 +154,22 @@ class PausableWatchSession<Parameters, Data : Record>(
 abstract class WatchHandle(private val eventName: String) : SharedObject() {
   abstract val session: PausableWatchSession<*, *>
 
+  fun pause() {
+    session.pause()
+  }
+
+  fun resume(): Boolean {
+    return session.resume()
+  }
+
+  open fun restart(): Boolean {
+    return session.restart()
+  }
+
+  fun status(isInForeground: Boolean): WatchStatus {
+    return session.status(isInForeground)
+  }
+
   override fun onStartListeningToEvent(eventName: String) {
     if (eventName == this.eventName) {
       session.start { event -> emit(this.eventName, event) }
