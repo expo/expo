@@ -34,6 +34,7 @@ class EventInput(
     description = description,
     dtEnd = dtEnd,
     dtStart = dtStart,
+    duration = null,
     eventEndTimezone = eventEndTimezone,
     eventLocation = eventLocation,
     guestsCanInviteOthers = guestsCanInviteOthers,

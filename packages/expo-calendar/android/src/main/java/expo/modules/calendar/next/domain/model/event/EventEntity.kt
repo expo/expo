@@ -25,6 +25,7 @@ data class EventEntity(
   val description: String?,
   val dtEnd: Long?,
   val dtStart: Long?,
+  val duration: String?,
   val eventEndTimezone: String?,
   val eventLocation: String?,
   val eventTimezone: String?,
