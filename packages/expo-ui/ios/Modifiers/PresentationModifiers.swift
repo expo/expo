@@ -100,12 +100,14 @@ private func buildDetentSerializationMap(
 @available(iOS 16.0, tvOS 16.0, *)
 private struct PresentationDetentsSelectionView<WrappedContent: View>: View {
   let detents: Set<PresentationDetent>
+  let orderedDetents: [PresentationDetent]
   let detentSerializationMap: [PresentationDetent: Any]
   let initialSelection: PresentationDetent?
   let eventDispatcher: EventDispatcher?
   let wrappedContent: WrappedContent
 
   @State private var selectedDetent: PresentationDetent
+  @State private var outgoingDetents: Set<PresentationDetent> = []
 
   init(
     detents: Set<PresentationDetent>,
@@ -114,20 +116,42 @@ private struct PresentationDetentsSelectionView<WrappedContent: View>: View {
     eventDispatcher: EventDispatcher?,
     @ViewBuilder content: () -> WrappedContent
   ) {
+    let orderedDetents = rawDetents.compactMap { parsePresentationDetent($0) }
     self.detents = detents
+    self.orderedDetents = orderedDetents
     self.detentSerializationMap = buildDetentSerializationMap(from: rawDetents)
     self.initialSelection = initialSelection
     self.eventDispatcher = eventDispatcher
     self.wrappedContent = content()
     // Default to the first detent in the ordered array, not `detents.first` (the Set's order is
     // randomized per process), so the sheet always opens at the same detent.
-    let firstOrderedDetent = rawDetents.compactMap { parsePresentationDetent($0) }.first
-    self._selectedDetent = State(initialValue: initialSelection ?? firstOrderedDetent ?? .large)
+    self._selectedDetent = State(initialValue: initialSelection ?? orderedDetents.first ?? .large)
+  }
+
+  // UIKit does not animate a selection change when the same update removes the selected detent
+  // from the set, for example `.height(420)` to `.height(540)`. Keep the selected detent and the
+  // ones before it in the set until UIKit has applied the new selection, so the change animates.
+  private var presentedDetents: Set<PresentationDetent> {
+    detents.union(outgoingDetents).union([selectedDetent])
+  }
+
+  private func select(_ detent: PresentationDetent) {
+    guard detent != selectedDetent else {
+      return
+    }
+    let outgoing = selectedDetent
+    outgoingDetents.insert(outgoing)
+    selectedDetent = detent
+    // SwiftUI applies the detents to the UIKit sheet one or two frames after this update. Removing
+    // the outgoing detent before that sends the new set and the new selection together.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+      outgoingDetents.remove(outgoing)
+    }
   }
 
   var body: some View {
     wrappedContent
-      .presentationDetents(detents, selection: $selectedDetent)
+      .presentationDetents(presentedDetents, selection: $selectedDetent)
       .onChange(of: selectedDetent) { newDetent in
         if let serialized = detentSerializationMap[newDetent] {
           eventDispatcher?(["presentationDetents": ["detent": serialized]])
@@ -135,7 +159,13 @@ private struct PresentationDetentsSelectionView<WrappedContent: View>: View {
       }
       .onChange(of: initialSelection) { newSelection in
         if let newSelection {
-          selectedDetent = newSelection
+          select(newSelection)
+        }
+      }
+      // An `onChange` action sees the props of the previous update, so use the new detents from the argument.
+      .onChange(of: orderedDetents) { newDetents in
+        if !newDetents.contains(selectedDetent) {
+          select(newDetents.first ?? .large)
         }
       }
   }
