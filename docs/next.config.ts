@@ -132,10 +132,7 @@ const nextConfig: NextConfig = {
               remarkDiffBlockRaw,
               remarkSDKCompatibility,
               remarkApiSectionData,
-              [
-                remarkCreateStaticProps,
-                `{ meta: { ...meta, filePath }, headings: headings || [] }`,
-              ],
+              [remarkCreateStaticProps, `{ meta: meta || {}, headings: headings || [] }`],
             ],
             rehypePlugins: [rehypeSlug],
           },

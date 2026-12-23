@@ -11,6 +11,7 @@ describe('Footer', () => {
     renderWithTestRouter(<Footer title="test-title" />, router);
 
     screen.getByText('Ask a question on the forums');
+    expect(screen.queryByRole('link', { name: 'Edit this page' })).not.toBeInTheDocument();
   });
 
   test('links to the source file of a directory index page', () => {
@@ -62,7 +63,12 @@ describe('Footer', () => {
 
   test('has no axe violations', async () => {
     const router = { pathname: '/sdk/' };
-    const { container } = renderWithTestRouter(<Footer title="test-title" />, router);
+    const { container } = renderWithTestRouter(
+      <PageMetadataContext.Provider value={{ filePath: 'versions/unversioned/sdk/camera.mdx' }}>
+        <Footer title="test-title" />
+      </PageMetadataContext.Provider>,
+      router
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 });

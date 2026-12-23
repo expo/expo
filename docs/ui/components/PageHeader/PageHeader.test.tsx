@@ -149,6 +149,14 @@ describe(PageHeader, () => {
     expect(linkElement.getAttribute('aria-label')).toEqual('Edit content of this page on GitHub');
   });
 
+  test('hides edit page link when filePath metadata is missing', () => {
+    renderWithTestRouter(<PageHeader title="test-title" />, { pathname: '/' });
+
+    expect(
+      screen.queryByRole('link', { name: 'Edit content of this page on GitHub' })
+    ).not.toBeInTheDocument();
+  });
+
   test('hides markdown actions on the hydration render even when the URL has a version pair', () => {
     renderWithTestRouter(<PageHeader title="Upgrade native project" />, {
       pathname: '/bare/upgrade',

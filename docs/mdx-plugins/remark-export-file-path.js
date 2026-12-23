@@ -1,34 +1,44 @@
-import { parse } from 'acorn';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const { LATEST_VERSION } = JSON.parse(
-  readFileSync(path.join(process.cwd(), 'public/static/constants/versions.json'), 'utf8')
+const { version } = JSON.parse(
+  readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json'), 'utf8')
 );
 
+const LATEST_VERSION = `v${version}`;
 const LATEST_DIRECTORY = 'versions/latest/';
 
 export default function remarkExportFilePath() {
-  return (tree, file) => {
-    const pagesDirectory = path.join(file.cwd, 'pages');
-    const pagePath = path.relative(pagesDirectory, file.path).replaceAll('\\', '/');
-    const filePath = resolveSourcePath(pagePath, pagesDirectory);
+  return (_tree, file) => {
+    if (!file?.cwd || !file?.path) {
+      return;
+    }
 
-    tree.children.push({
-      type: 'mdxjsEsm',
-      data: {
-        estree: parse(`export const filePath = ${JSON.stringify(filePath)};`, {
-          sourceType: 'module',
-          ecmaVersion: 2022,
-        }),
-      },
-    });
+    const pagesDirectory = path.join(file.cwd, 'pages');
+    const relativePath = path.relative(pagesDirectory, file.path);
+    if (!relativePath || path.isAbsolute(relativePath)) {
+      return;
+    }
+
+    const pagePath = relativePath.replaceAll('\\', '/');
+    if (pagePath === '..' || pagePath.startsWith('../')) {
+      return;
+    }
+
+    file.data ??= {};
+    file.data.filePath = resolveSourcePath(pagePath, pagesDirectory);
   };
 }
 
 function resolveSourcePath(pagePath, pagesDirectory) {
-  const unversionedPath = pagePath.replace(LATEST_DIRECTORY, 'versions/unversioned/');
+  if (!pagePath.startsWith(LATEST_DIRECTORY)) {
+    return pagePath;
+  }
+
+  const suffix = pagePath.slice(LATEST_DIRECTORY.length);
+  const unversionedPath = `versions/unversioned/${suffix}`;
   return existsSync(path.join(pagesDirectory, unversionedPath))
     ? unversionedPath
-    : pagePath.replace(LATEST_DIRECTORY, `versions/${LATEST_VERSION}/`);
+    : `versions/${LATEST_VERSION}/${suffix}`;
 }
