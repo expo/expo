@@ -9,11 +9,20 @@ private let fetchRequestQueue = DispatchQueue(label: "expo.modules.fetch.Request
 nonisolated(unsafe) internal var urlSessionConfigurationProvider: URLSessionConfigurationProvider?
 
 public final class ExpoFetchModule: Module {
-  private lazy var urlSession = createURLSession()
+  private let urlSession: IdleRenewingURLSession
   private let urlSessionDelegate: URLSessionSessionDelegateProxy
 
   public required init(appContext: AppContext) {
-    urlSessionDelegate = URLSessionSessionDelegateProxy(dispatchQueue: fetchRequestQueue)
+    let urlSessionDelegate = URLSessionSessionDelegateProxy(dispatchQueue: fetchRequestQueue)
+    var config: URLSessionConfiguration?
+    self.urlSessionDelegate = urlSessionDelegate
+    self.urlSession = IdleRenewingURLSession {
+      // Ask the configuration provider once, at the first request, so every session shares its
+      // cookie storage and cache.
+      let sessionConfig = config ?? Self.createURLSessionConfiguration()
+      config = sessionConfig
+      return URLSession(configuration: sessionConfig, delegate: urlSessionDelegate, delegateQueue: nil)
+    }
     super.init(appContext: appContext)
   }
 
@@ -21,7 +30,9 @@ public final class ExpoFetchModule: Module {
     Name("ExpoFetchModule")
 
     OnDestroy {
-      urlSession.invalidateAndCancel()
+      fetchRequestQueue.async { [urlSession] in
+        urlSession.invalidateAndCancel()
+      }
     }
 
     // TODO(kudo,20260706): remove this when we install expo-blob as globalThis.Blob
@@ -102,7 +113,7 @@ public final class ExpoFetchModule: Module {
 
       AsyncFunction("start") { (request: NativeRequest, url: URL, requestInit: NativeRequestInit, requestBody: Data?, promise: Promise) in
         request.start(
-          urlSession: urlSession,
+          urlSession: urlSession.sessionForNextRequest(),
           urlSessionDelegate: urlSessionDelegate,
           url: url,
           requestInit: requestInit,
@@ -115,6 +126,9 @@ public final class ExpoFetchModule: Module {
             promise.reject(request.response.error ?? FetchUnknownException())
           }
         }
+        request.response.waitFor(states: [.bodyCompleted, .errorReceived]) { [urlSession] _ in
+          urlSession.requestDidFinish()
+        }
       }.runOnQueue(fetchRequestQueue)
 
       AsyncFunction("cancel") { (request: NativeRequest) in
@@ -123,7 +137,7 @@ public final class ExpoFetchModule: Module {
     }
   }
 
-  private func createURLSession() -> URLSession {
+  private static func createURLSessionConfiguration() -> URLSessionConfiguration {
     let config: URLSessionConfiguration
     if let urlSessionConfigurationProvider, let concreteConfig = urlSessionConfigurationProvider() {
       config = concreteConfig
@@ -138,6 +152,6 @@ public final class ExpoFetchModule: Module {
         config.allowsCellularAccess = !useWifiOnly
       }
     }
-    return URLSession(configuration: config, delegate: urlSessionDelegate, delegateQueue: nil)
+    return config
   }
 }
