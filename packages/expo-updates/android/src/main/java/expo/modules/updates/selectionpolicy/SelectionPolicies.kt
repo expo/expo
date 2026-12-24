@@ -5,6 +5,7 @@ import expo.modules.manifests.core.Manifest
 import expo.modules.updates.db.entity.UpdateEntity
 import org.json.JSONObject
 import java.lang.Exception
+import java.math.BigDecimal
 
 /**
  * Utility methods used by multiple [SelectionPolicy] subclasses.
@@ -22,7 +23,6 @@ object SelectionPolicies {
     val metadata = manifest.getMetadata() ?: return true // empty matches all
 
     try {
-      // create lowercase copy for case-insensitive search
       val metadataLCKeys = JSONObject()
       val metadataKeySet = metadata.keys()
       while (metadataKeySet.hasNext()) {
@@ -32,8 +32,9 @@ object SelectionPolicies {
       val filterKeySet = manifestFilters.keys()
       while (filterKeySet.hasNext()) {
         val key = filterKeySet.next()
+        val lowerKey = key.lowercase()
         // once an update fails one filter, break early; we don't need to check the rest
-        if (metadataLCKeys.has(key) && manifestFilters[key] != metadataLCKeys[key]) {
+        if (metadataLCKeys.has(lowerKey) && !filterValuesEqual(manifestFilters[key], metadataLCKeys[lowerKey])) {
           return false
         }
       }
@@ -43,5 +44,25 @@ object SelectionPolicies {
     }
     // as long as the update doesn't violate a filter, it passes
     return true
+  }
+
+  private fun filterValuesEqual(filterValue: Any?, metadataValue: Any?): Boolean {
+    if (filterValue == metadataValue) {
+      return true
+    }
+    if (filterValue is Number && metadataValue is Number) {
+      val left = filterValue.toBigDecimalOrNull() ?: return false
+      val right = metadataValue.toBigDecimalOrNull() ?: return false
+      return left.compareTo(right) == 0
+    }
+    return false
+  }
+
+  private fun Number.toBigDecimalOrNull(): BigDecimal? = when (this) {
+    is BigDecimal -> this
+    is Byte, is Short, is Int, is Long -> BigDecimal.valueOf(this.toLong())
+    is Float -> this.toDouble().takeIf { it.isFinite() }?.let { BigDecimal.valueOf(it) }
+    is Double -> this.takeIf { it.isFinite() }?.let { BigDecimal.valueOf(it) }
+    else -> toString().toBigDecimalOrNull()
   }
 }

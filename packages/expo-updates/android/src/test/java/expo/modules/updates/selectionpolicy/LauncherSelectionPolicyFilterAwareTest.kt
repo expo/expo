@@ -8,6 +8,7 @@ import expo.modules.manifests.core.ExpoUpdatesManifest
 import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.UpdatesConfigurationOverride
 import expo.modules.updates.manifest.ExpoUpdatesUpdate
+import expo.modules.updates.manifest.ResponseHeaderData
 import org.json.JSONObject
 import org.junit.Before
 import org.junit.Test
@@ -244,5 +245,42 @@ class LauncherSelectionPolicyFilterAwareTest {
     val updates = listOf(updateWithDifferentHeaders).map { it.updateEntity }
     val result = launcherPolicy.selectUpdateToLaunch(updates, manifestFilters)
     Truth.assertThat(result).isNull()
+  }
+
+  @Test
+  fun `matches numeric manifest filters parsed from structured headers`() {
+    val numericUpdate = ExpoUpdatesUpdate.fromExpoUpdatesManifest(
+      ExpoUpdatesManifest(
+        JSONObject(
+          """
+        {
+          "id": "079cde35-8433-4c17-81c8-7117c1513e80",
+          "createdAt": "2021-01-19T19:39:22.480Z",
+          "runtimeVersion": "$runtimeVersion",
+          "launchAsset": $launchAsset,
+          "assets": [$imageAsset],
+          "metadata": {"branchVersion": 47, "ratio": 47.5}
+        }
+          """.trimIndent()
+        )
+      ),
+      null,
+      config
+    )
+
+    val matchingFilters = ResponseHeaderData(
+      protocolVersionRaw = "1",
+      serverDefinedHeadersRaw = null,
+      manifestFiltersRaw = "branchversion=47, ratio=47.5"
+    ).manifestFilters
+
+    val mismatchingFilters = ResponseHeaderData(
+      protocolVersionRaw = "1",
+      serverDefinedHeadersRaw = null,
+      manifestFiltersRaw = "branchversion=48, ratio=47.5"
+    ).manifestFilters
+
+    Truth.assertThat(SelectionPolicies.matchesFilters(numericUpdate.updateEntity, matchingFilters)).isTrue()
+    Truth.assertThat(SelectionPolicies.matchesFilters(numericUpdate.updateEntity, mismatchingFilters)).isFalse()
   }
 }
