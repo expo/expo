@@ -916,12 +916,7 @@ export async function test(t: JasmineInterface) {
                   },
                 },
               ],
-              options:
-                Platform.OS === 'ios'
-                  ? testCategory2.options
-                  : {
-                      // options are iOS-only
-                    },
+              ...(Platform.OS === 'ios' && { options: testCategory2.options }),
             } as Notifications.NotificationCategory);
 
             const responseEvents: Notifications.NotificationResponse[] = [];
