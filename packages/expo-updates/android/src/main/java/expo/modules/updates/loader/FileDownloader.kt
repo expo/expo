@@ -132,7 +132,7 @@ class FileDownloader(
         if (!resp.isSuccessful) {
           throw IOException(
             "Asset download request not successful",
-            AssetHttpResponseException(resp.code, truncateForErrorMessage(resp.body?.string() ?: "Unknown error"))
+            AssetHttpResponseException(resp.code, readUnsuccessfulAssetResponseBody(resp.body))
           )
         }
 
@@ -243,7 +243,7 @@ class FileDownloader(
         if (!fallbackResp.isSuccessful) {
           throw IOException(
             "Fallback asset download request not successful",
-            AssetHttpResponseException(fallbackResp.code, truncateForErrorMessage(body.string()))
+            AssetHttpResponseException(fallbackResp.code, readUnsuccessfulAssetResponseBody(body))
           )
         }
 
@@ -707,6 +707,20 @@ class FileDownloader(
     }
     val summary = body?.takeIf { it.isNotBlank() }?.let { truncateForErrorMessage(it) } ?: "Unknown error"
     return "HTTP ${response.code}: $summary"
+  }
+
+  /**
+   * Reads the body of an unsuccessful asset response for use in an error message. The connection
+   * can fail while the body is read, and that failure must not replace the HTTP status.
+   */
+  private fun readUnsuccessfulAssetResponseBody(body: ResponseBody?): String {
+    val text = try {
+      body?.string()
+    } catch (e: IOException) {
+      logger.info("Could not read body of unsuccessful asset response: ${e.localizedMessageWithCauseLocalizedMessage()}", UpdatesErrorCode.AssetsFailedToLoad)
+      null
+    }
+    return truncateForErrorMessage(text ?: "Unknown error")
   }
 
   private fun truncateForErrorMessage(body: String): String {
