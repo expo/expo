@@ -15,6 +15,7 @@ import expo.modules.video.cache.CachePolicy
 import expo.modules.video.cache.CacheVariantIndex
 import expo.modules.video.cache.ExpoVideoCacheKeyFactory
 import expo.modules.video.records.VideoSource
+import expo.modules.video.transport.VideoDataSourceRegistry
 import expo.modules.video.managers.VideoManager
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -191,6 +192,15 @@ fun buildExpoVideoMediaSource(
   context: Context,
   videoSource: VideoSource
 ): MediaSource {
+  // A source a registered provider handles loads through its plan, without the built-in cache.
+  VideoDataSourceRegistry.resolveLoadPlan(context, videoSource)?.let { plan ->
+    val mediaItem = videoSource.toMediaItem(context).let { item ->
+      plan.reportedContentTypeHint?.let { contentType ->
+        item.buildUpon().setMimeType(contentType.toMimeTypeString()).build()
+      } ?: item
+    }
+    return buildMediaSourceFactory(context, plan.dataSourceFactory).createMediaSource(mediaItem)
+  }
   val dataSourceFactory = if (videoSource.useCaching) {
     buildCacheDataSourceFactory(context, videoSource)
   } else {
