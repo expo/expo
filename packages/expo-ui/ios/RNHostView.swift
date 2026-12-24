@@ -316,14 +316,13 @@ private struct AnimatedSizeReporter: ViewModifier, Animatable {
 
   var animatableData: CGSize.AnimatableData {
     get { size.animatableData }
-    set {
-      size.animatableData = newValue
-      report(size)
-    }
+    set { size.animatableData = newValue }
   }
 
-  // SwiftUI sets `animatableData` only while it animates a change. The first layout and a change
-  // that is not animated reach Yoga from here instead.
+  // Do not report from the `animatableData` setter. SwiftUI calls it while its graph updates, and
+  // `setViewSize` can mount React Native views at once. A mounted view that resizes a nested `Host`
+  // then sets a value inside that update, and AttributeGraph aborts the app. Each interpolated size
+  // evaluates this body again, so `onChange` reports it after the update.
   func body(content: Content) -> some View {
     content
       .onAppear { report(size) }
