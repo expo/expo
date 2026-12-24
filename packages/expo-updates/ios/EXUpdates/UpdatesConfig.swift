@@ -25,9 +25,10 @@ public enum CheckAutomaticallyConfig: Int {
   }
 }
 
-public enum UpdatesConfigError: Error, Sendable, LocalizedError {
+public enum UpdatesConfigError: Error, Sendable, LocalizedError, Equatable {
   case ExpoUpdatesConfigPlistError
   case ExpoUpdatesConfigMissingURLError
+  case ExpoUpdatesConfigInvalidURLError(String)
   case ExpoUpdatesMissingRuntimeVersionError
   case ExpoUpdatesInvalidMaxUpdatesToKeepError
 
@@ -37,6 +38,8 @@ public enum UpdatesConfigError: Error, Sendable, LocalizedError {
       return "Expo.plist not found in bundle or invalid"
     case .ExpoUpdatesConfigMissingURLError:
       return "Config for expo-updates missing URL"
+    case let .ExpoUpdatesConfigInvalidURLError(url):
+      return "Config for expo-updates invalid URL: \(url)"
     case .ExpoUpdatesMissingRuntimeVersionError:
       return "Config for expo-updates missing runtime version"
     case .ExpoUpdatesInvalidMaxUpdatesToKeepError:
@@ -271,9 +274,15 @@ public final class UpdatesConfig: NSObject {
     configOverride: UpdatesConfigOverride?
   ) throws -> UpdatesConfig {
     guard let updateUrl = getUpdateUrl(fromDictionary: config, configOverride: configOverride) else {
+      if let rawUrl: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey), !rawUrl.isEmpty {
+        throw UpdatesConfigError.ExpoUpdatesConfigInvalidURLError(rawUrl)
+      }
       throw UpdatesConfigError.ExpoUpdatesConfigMissingURLError
     }
     guard let originalEmbeddedUpdateUrl = getOriginalEmbeddedUpdateUrl(fromDictionary: config) else {
+      if let rawUrl: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey), !rawUrl.isEmpty {
+        throw UpdatesConfigError.ExpoUpdatesConfigInvalidURLError(rawUrl)
+      }
       throw UpdatesConfigError.ExpoUpdatesConfigMissingURLError
     }
     let scopeKey = config.optionalValue(forKey: EXUpdatesConfigScopeKeyKey) ?? UpdatesConfig.normalizedURLOrigin(url: updateUrl)
@@ -455,21 +464,35 @@ public final class UpdatesConfig: NSObject {
     return config.optionalValue(forKey: EXUpdatesConfigHasEmbeddedUpdateKey) ?? true
   }
 
+  internal static func isValidUpdateUrl(_ url: URL) -> Bool {
+    guard let scheme = url.scheme, !scheme.isEmpty,
+      let host = url.host, !host.isEmpty else {
+      return false
+    }
+    return true
+  }
+
   private static func getUpdateUrl(
     fromDictionary config: [String: Any],
     configOverride: UpdatesConfigOverride?
   ) -> URL? {
     if getDisableAntiBrickingMeasures(fromDictionary: config),
       let updateUrl = configOverride?.updateUrl {
-      return updateUrl
+      if isValidUpdateUrl(updateUrl) {
+        return updateUrl
+      }
+      print("Invalid update URL override, falling back to embedded updateUrl - override updateUrl: \(updateUrl.absoluteString)")
     }
     return getOriginalEmbeddedUpdateUrl(fromDictionary: config)
   }
 
   private static func getOriginalEmbeddedUpdateUrl(fromDictionary config: [String: Any]) -> URL? {
-    return config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey).let { it in
-      URL(string: it)
+    guard let urlString: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey),
+      let url = URL(string: urlString),
+      isValidUpdateUrl(url) else {
+      return nil
     }
+    return url
   }
 
   private static func getRequestHeaders(
