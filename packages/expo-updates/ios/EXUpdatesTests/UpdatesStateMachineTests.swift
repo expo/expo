@@ -294,6 +294,10 @@ struct UpdatesStateMachineTests {
     let machine = UpdatesStateMachine(logger: UpdatesLogger(), eventManager: testStateChangeEventManager, validUpdatesStateValues: Set(UpdatesStateValue.allCases))
 
     machine.processEventForTesting(.download)
+    machine.processEventForTesting(.downloadCompleteWithUpdate(manifest: ["updateId": "0000-xxxx"]))
+    #expect(machine.context.downloadedManifest != nil)
+
+    machine.processEventForTesting(.download)
     #expect(machine.getStateForTesting() == .downloading)
 
     machine.processEventForTesting(.downloadCompleteWithRollback)
@@ -301,6 +305,7 @@ struct UpdatesStateMachineTests {
     #expect(machine.context.isDownloading == false)
     #expect(machine.context.downloadError == nil)
     #expect(machine.context.isUpdatePending == true)
+    #expect(machine.context.downloadedManifest == nil)
   }
 
   @Test

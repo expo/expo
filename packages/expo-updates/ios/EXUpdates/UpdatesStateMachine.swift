@@ -540,6 +540,7 @@ internal class UpdatesStateMachine {
       return context.copyAndIncrementSequenceNumber {
         $0.isDownloading = false
         $0.downloadError = nil
+        $0.downloadedManifest = nil
         $0.isUpdatePending = true
         $0.downloadProgress = 1.0
         $0.downloadStartTime = nil
