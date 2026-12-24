@@ -48,7 +48,6 @@ import expo.modules.video.records.VideoSource
 import expo.modules.video.records.VideoSize
 import expo.modules.video.records.VideoTrack
 import expo.modules.video.utils.MutableWeakReference
-import expo.modules.video.utils.buildBasicMediaSession
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -94,7 +93,7 @@ class VideoPlayer(val context: Context, appContext: AppContext, source: VideoSou
 
   internal val firstFrameEventGenerator: FirstFrameEventGenerator
   val serviceConnection = PlaybackServiceConnection(WeakReference(this), appContext)
-  var mediaSession: MediaSession = buildBasicMediaSession(context, player)
+  var mediaSession: MediaSession? = null
   val intervalUpdateClock = IntervalUpdateClock(this)
 
   var playing by IgnoreSameSet(false) { new, old ->
@@ -406,7 +405,8 @@ class VideoPlayer(val context: Context, appContext: AppContext, source: VideoSou
       appContext?.reactContext?.unbindService(serviceConnection)
     }
     serviceConnection.playbackServiceBinder?.service?.unregisterPlayer(player)
-    mediaSession.release()
+    mediaSession?.release()
+    mediaSession = null
 
     VideoManager.unregisterVideoPlayer(this@VideoPlayer)
 
