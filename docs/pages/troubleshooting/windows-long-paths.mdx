@@ -86,13 +86,13 @@ Execution failed for task ':react-native-worklets:configureCMakeDebug[arm64-v8a]
   Caused by: java.io.IOException: Cannot run program "...\prefab_command.bat": CreateProcess error=2, The system cannot find the file specified
 ```
 
-For libraries with native code, such as React Native Worklets and React Native Screens, the Android Gradle Plugin writes a **prefab_command.bat** file in the library's **android/build** directory and runs it. Windows can't run a batch file when its full path is 260 characters or longer. Enabling long paths in Windows and using a newer CMake version don't change this limit.
+For libraries that build C++ code with CMake, such as React Native Worklets and React Native Screens, the Android Gradle Plugin writes a **prefab_command.bat** file in the library's **android/build** directory and runs it. Windows can't run a batch file when its full path is 260 characters or longer. Enabling long paths in Windows and using a newer CMake version don't change this limit.
 
 The path is longest with [isolated dependencies](/guides/monorepos/#package-managers-with-isolated-dependencies), which pnpm uses by default. pnpm puts each library in its own directory in **node_modules/.pnpm**, which adds about 80 characters to the path. In a new SDK 58 project that uses pnpm, the build fails when the path of the project directory is longer than about 50 characters.
 
 To fix this error, use one of the following options:
 
 - [Move the project to a shorter path](#move-the-project-to-a-shorter-path).
-- If you use pnpm, switch to the hoisted installation strategy. Set `nodeLinker: hoisted` in the **pnpm-workspace.yaml** file, delete the **node_modules** directory, and run `pnpm install`. Then build again.
+- If you use pnpm, switch to the hoisted installation strategy. Set `nodeLinker: hoisted` in the **pnpm-workspace.yaml** file at the root of your project or monorepo. Create the file if it doesn't exist. Then delete the **node_modules** and **android/build** directories, run `pnpm install`, and build again.
 
-A shorter path doesn't remove the Ninja limit. If the build then fails with the "Filename longer than 260 characters" error, also [use a newer CMake version](#use-a-newer-cmake-version).
+Neither option removes the Ninja limit. If the build then fails with a `ninja: error` message, such as "Filename longer than 260 characters", also [enable long paths in Windows](#enable-long-paths-in-windows) and [use a newer CMake version](#use-a-newer-cmake-version).
