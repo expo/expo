@@ -4,7 +4,7 @@ import { Button, Text, TextInput } from 'react-native';
 import { useLocalSearchParams } from '../../hooks';
 import { router } from '../../imperative-api';
 import { Link } from '../../link/Link';
-import { fireEvent, renderRouter, screen, within } from '../../testing-library';
+import { act, fireEvent, renderRouter, screen, within } from '../../testing-library';
 import { useNavigation } from '../../useNavigation';
 import { Stack } from '../Stack';
 import { Tabs } from '../Tabs';
@@ -570,6 +570,35 @@ it('opens a nested stack’s index with the tab’s configured dynamic href', as
   await fireEvent.press(screen.getByTestId('details-tab'));
   expect(screen.getByText('Details ID 1234')).toBeVisible();
   expect(screen).toHavePathname('/1234');
+});
+
+it('preserves the parent route parameter when opening a sibling tab', async () => {
+  await renderRouter(
+    {
+      '[id]/_layout': () => (
+        <Tabs>
+          <Tabs.Screen name="index" options={{ tabBarButtonTestID: 'index-tab' }} />
+          <Tabs.Screen name="other" options={{ tabBarButtonTestID: 'other-tab' }} />
+        </Tabs>
+      ),
+      '[id]/index': function Index() {
+        const { id } = useLocalSearchParams();
+        return <Text testID="index-id">{id}</Text>;
+      },
+      '[id]/other': function Other() {
+        const { id } = useLocalSearchParams();
+        return <Text testID="other-id">{id}</Text>;
+      },
+    },
+    { initialUrl: '/1' }
+  );
+
+  expect(screen.getByTestId('index-id')).toHaveTextContent('1');
+  await act(() => router.navigate('/2'));
+  expect(screen.getByTestId('index-id')).toHaveTextContent('2');
+  await fireEvent.press(screen.getByTestId('other-tab'));
+  expect(screen).toHavePathname('/2/other');
+  expect(screen.getByTestId('other-id')).toHaveTextContent('2');
 });
 
 it('applies shared screen options and honors a screen’s header override', async () => {
