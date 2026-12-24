@@ -68,6 +68,7 @@ class VideoPlayerItem: AVPlayerItem {
 
   deinit {
     tracksLoadingTask?.cancel()
+    urlAsset.stopResourceLoading()
   }
 
   func createTracksLoadingTask() {
