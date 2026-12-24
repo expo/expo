@@ -797,41 +797,45 @@ export async function test(t: JasmineInterface) {
     });
 
     t.it('.getAllDetails({sortOrder: FamilyName}) should sort ascending', async () => {
-      contacts.push(await Contact.create({ givenName: 'A', familyName: 'A_Fam' }));
-      contacts.push(await Contact.create({ givenName: 'B', familyName: 'Z_Fam' }));
+      const tag = Date.now();
+      // givenName and the creation order are reversed, so only a sort by familyName passes.
+      const contactZ = await Contact.create({ givenName: 'A', familyName: `Z_Fam_${tag}` });
+      contacts.push(contactZ);
+      const contactA = await Contact.create({ givenName: 'Z', familyName: `A_Fam_${tag}` });
+      contacts.push(contactA);
 
+      // No limit: the device can have other contacts that sort before these two.
       const result = await Contact.getAllDetails([ContactField.FAMILY_NAME], {
-        limit: 2,
         sortOrder: ContactsSortOrder.FamilyName,
       });
 
-      for (let i = 0; i < result.length - 1; i++) {
-        const current = result[i].familyName;
-        const next = result[i + 1].familyName;
-        if (!current || !next) {
-          continue;
-        }
-        t.expect(current.toLowerCase().localeCompare(next.toLowerCase())).toBeLessThanOrEqual(0);
-      }
+      const indexA = result.findIndex((c) => c.id === contactA.id);
+      const indexZ = result.findIndex((c) => c.id === contactZ.id);
+      t.expect(indexA).toBeGreaterThanOrEqual(0);
+      t.expect(indexZ).toBeGreaterThan(indexA);
+      t.expect(result[indexA]?.familyName).toBe(`A_Fam_${tag}`);
+      t.expect(result[indexZ]?.familyName).toBe(`Z_Fam_${tag}`);
     });
 
     t.it('.getAllDetails({sortOrder: GivenName}) should sort ascending', async () => {
-      contacts.push(await Contact.create({ givenName: 'A_Giv', familyName: 'T' }));
-      contacts.push(await Contact.create({ givenName: 'Z_Giv', familyName: 'T' }));
+      const tag = Date.now();
+      // familyName and the creation order are reversed, so only a sort by givenName passes.
+      const contactZ = await Contact.create({ givenName: `Z_Giv_${tag}`, familyName: 'A' });
+      contacts.push(contactZ);
+      const contactA = await Contact.create({ givenName: `A_Giv_${tag}`, familyName: 'Z' });
+      contacts.push(contactA);
 
+      // No limit: the device can have other contacts that sort before these two.
       const result = await Contact.getAllDetails([ContactField.GIVEN_NAME], {
-        limit: 2,
         sortOrder: ContactsSortOrder.GivenName,
       });
 
-      for (let i = 0; i < result.length - 1; i++) {
-        const current = result[i].givenName;
-        const next = result[i + 1].givenName;
-        if (!current || !next) {
-          continue;
-        }
-        t.expect(current.toLowerCase().localeCompare(next.toLowerCase())).toBeLessThanOrEqual(0);
-      }
+      const indexA = result.findIndex((c) => c.id === contactA.id);
+      const indexZ = result.findIndex((c) => c.id === contactZ.id);
+      t.expect(indexA).toBeGreaterThanOrEqual(0);
+      t.expect(indexZ).toBeGreaterThan(indexA);
+      t.expect(result[indexA]?.givenName).toBe(`A_Giv_${tag}`);
+      t.expect(result[indexZ]?.givenName).toBe(`Z_Giv_${tag}`);
     });
   });
 
@@ -1561,7 +1565,8 @@ export async function test(t: JasmineInterface) {
 
     t.it('.patch({ emails: [] })', async () => {
       const contact = await Contact.create({
-        givenName: 'Email Clear',
+        // Unique per run, so Android does not merge it with a contact left by an earlier run.
+        givenName: `EmailClear_${Date.now()}`,
         familyName: 'User',
         emails: [{ label: 'work', address: 'work@example.com' }],
       });
@@ -1602,7 +1607,8 @@ export async function test(t: JasmineInterface) {
 
     t.it('.patch({ phones: [] })', async () => {
       const contact = await Contact.create({
-        givenName: 'Phone Clear',
+        // Unique per run, so Android does not merge it with a contact left by an earlier run.
+        givenName: `PhoneClear_${Date.now()}`,
         familyName: 'User',
         phones: [{ label: 'work', number: '123456789' }],
       });
