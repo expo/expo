@@ -123,6 +123,6 @@
   "@shopify/react-native-skia": "2.14.0",
   "react-native-skia": "2.15.7",
   "@shopify/flash-list": "~2.3.2",
-  "@sentry/react-native": "~8.28.1",
+  "@sentry/react-native": "~8.39.0",
   "react-native-bootsplash": "^6.3.10"
 }
