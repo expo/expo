@@ -1,0 +1,107 @@
+diff --git a/templates/expo-template-bare-minimum/android/app/build.gradle b/templates/expo-template-bare-minimum/android/app/build.gradle
+index 66d64fd22ed..a4a850a8be8 100644
+--- a/templates/expo-template-bare-minimum/android/app/build.gradle
++++ b/templates/expo-template-bare-minimum/android/app/build.gradle
+@@ -174,6 +174,12 @@ dependencies {
+         }
+     }
+ 
++    if ((findProperty('expo.useOkHttp5') ?: "") == "true") {
++        implementation("com.squareup.okhttp3:okhttp:5.5.1")
++        // `okhttp-urlconnection` must have the same version as `okhttp`
++        implementation("com.squareup.okhttp3:okhttp-urlconnection:5.5.1")
++    }
++
+     if (hermesEnabled.toBoolean()) {
+         implementation("com.facebook.react:hermes-android")
+     } else {
+diff --git a/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt b/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
+index c4467326aa2..2be451c651a 100644
+--- a/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
++++ b/templates/expo-template-bare-minimum/android/app/src/main/java/com/helloworld/MainActivity.kt
+@@ -5,7 +5,6 @@ import android.os.Bundle
+ 
+ import com.facebook.react.ReactActivity
+ import com.facebook.react.ReactActivityDelegate
+-import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
+ import com.facebook.react.defaults.DefaultReactActivityDelegate
+ 
+ import expo.modules.ReactActivityDelegateWrapper
+@@ -26,8 +25,7 @@ class MainActivity : ReactActivity() {
+   override fun getMainComponentName(): String = "main"
+ 
+   /**
+-   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate]
+-   * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
++   * Returns the instance of the [ReactActivityDelegate]. We use [DefaultReactActivityDelegate].
+    */
+   override fun createReactActivityDelegate(): ReactActivityDelegate {
+     return ReactActivityDelegateWrapper(
+@@ -35,8 +33,7 @@ class MainActivity : ReactActivity() {
+           BuildConfig.IS_NEW_ARCHITECTURE_ENABLED,
+           object : DefaultReactActivityDelegate(
+               this,
+-              mainComponentName,
+-              fabricEnabled
++              mainComponentName
+           ){})
+   }
+ 
+diff --git a/templates/expo-template-bare-minimum/android/gradle.properties b/templates/expo-template-bare-minimum/android/gradle.properties
+index 6826811f37f..f96481462d0 100644
+--- a/templates/expo-template-bare-minimum/android/gradle.properties
++++ b/templates/expo-template-bare-minimum/android/gradle.properties
+@@ -70,6 +70,10 @@ EX_DEV_CLIENT_NETWORK_INSPECTOR=true
+ # Use legacy packaging to compress native libraries in the resulting APK.
+ expo.useLegacyPackaging=false
+ 
++# Use OkHttp 5 in place of the OkHttp 4 version that React Native depends on.
++# Set to false if a library in your app does not work with OkHttp 5.
++expo.useOkHttp5=true
++
+ # Opt out of built-in kotlin and new DSL behavior that ships with AGP 9.
+ # Starting from AGP 10.x these opt outs will be removed.
+ android.builtInKotlin=false
+diff --git a/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift b/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
+index 34fd928b70c..3d445938fe8 100644
+--- a/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
++++ b/templates/expo-template-bare-minimum/ios/HelloWorld/AppDelegate.swift
+@@ -29,11 +29,6 @@ class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
+   // Extension point for config-plugins
+ 
+-  override func sourceURL(for bridge: RCTBridge) -> URL? {
+-    // needed to return the correct URL for expo-dev-client.
+-    bridge.bundleURL ?? bundleURL()
+-  }
+-
+   override func bundleURL() -> URL? {
+ #if DEBUG
+     return RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: ".expo/.virtual-metro-entry")
+diff --git a/templates/expo-template-bare-minimum/package.json b/templates/expo-template-bare-minimum/package.json
+index f9275b9db02..b6e70528406 100644
+--- a/templates/expo-template-bare-minimum/package.json
++++ b/templates/expo-template-bare-minimum/package.json
+@@ -2,7 +2,7 @@
+   "name": "expo-template-bare-minimum",
+   "description": "This bare project template includes a minimal setup for using unimodules with React Native.",
+   "license": "0BSD",
+-  "version": "58.0.39",
++  "version": "59.0.2",
+   "repository": {
+     "type": "git",
+     "url": "https://github.com/expo/expo.git",
+@@ -16,10 +16,10 @@
+     "web": "expo start --web"
+   },
+   "dependencies": {
+-    "expo": "~58.1.3",
+-    "expo-status-bar": "~58.0.6",
++    "expo": "~59.0.2",
++    "expo-status-bar": "~59.0.0",
+     "react": "19.3.0",
+-    "react-native": "0.88.2"
++    "react-native": "0.89.1"
+   },
+   "publishConfig": {
+     "executableFiles": [
