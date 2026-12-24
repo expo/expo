@@ -26,8 +26,9 @@ internal fun resolveReactHostForRestart(context: Context): ReactHost? =
  * @param reason The restart reason. Only used on bridgeless mode.
  */
 internal fun ReactHost.restart(activity: Activity?, reason: String) {
-  if (lifecycleState != LifecycleState.RESUMED && activity != null) {
-    onHostResume(activity)
+  val activeActivity = activity?.takeUnless { it.isDestroyed || it.isFinishing }
+  if (lifecycleState != LifecycleState.RESUMED && activeActivity != null) {
+    onHostResume(activeActivity)
   }
   reload(reason)
 }

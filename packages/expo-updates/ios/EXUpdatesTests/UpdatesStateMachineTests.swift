@@ -78,6 +78,72 @@ struct UpdatesStateMachineTests {
   }
 
   @Test
+  func `failed relaunch leaves state machine idle with pending update intact`() async throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("RelaunchProcedureTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    let logger = UpdatesLogger()
+    let database = UpdatesDatabase()
+    try database.databaseQueue.sync {
+      try database.openDatabase(inDirectory: tempDir, logger: logger)
+    }
+    defer {
+      database.databaseQueue.sync {
+        database.closeDatabase()
+      }
+      try? FileManager.default.removeItem(at: tempDir)
+    }
+
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigHasEmbeddedUpdateKey: false
+    ])
+    let eventManager = TestStateChangeEventManager()
+    let machine = UpdatesStateMachine(
+      logger: logger,
+      eventManager: eventManager,
+      validUpdatesStateValues: Set(UpdatesStateValue.allCases)
+    )
+    machine.processEventForTesting(.download)
+    machine.processEventForTesting(.downloadCompleteWithUpdate(manifest: ["id": "00000000-0000-0000-0000-000000000000"]))
+    #expect(machine.context.isUpdatePending == true)
+
+    let failed: Bool = await withCheckedContinuation { continuation in
+      let procedure = RelaunchProcedure(
+        database: database,
+        config: config,
+        selectionPolicy: SelectionPolicyFactory.filterAwarePolicy(withRuntimeVersion: "1.0", config: config),
+        controllerQueue: DispatchQueue(label: "expo.updates.relaunch.test"),
+        updatesDirectory: tempDir,
+        logger: logger,
+        shouldRunReaper: false,
+        triggerReloadCommandListenersReason: "test",
+        reloadScreenManager: nil,
+        getLaunchedUpdate: { nil },
+        setLauncher: { _ in },
+        requestStartErrorMonitoring: {},
+        successBlock: {
+          continuation.resume(returning: false)
+        },
+        errorBlock: { _ in
+          continuation.resume(returning: true)
+        }
+      )
+      machine.queueExecution(stateMachineProcedure: procedure)
+    }
+
+    #expect(failed == true)
+    #expect(machine.getStateForTesting() == .idle)
+    #expect(machine.context.isRestarting == false)
+    #expect(machine.context.restartCount == 0)
+    #expect(machine.context.isUpdatePending == true)
+
+    machine.processEventForTesting(.check)
+    #expect(machine.getStateForTesting() == .checking)
+  }
+
+  @Test
   func `should handle startStartup and endStartup`() {
     let testStateChangeEventManager = TestStateChangeEventManager()
     let machine = UpdatesStateMachine(logger: UpdatesLogger(), eventManager: testStateChangeEventManager, validUpdatesStateValues: Set(UpdatesStateValue.allCases))
