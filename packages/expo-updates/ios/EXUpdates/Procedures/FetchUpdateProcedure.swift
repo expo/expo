@@ -15,7 +15,7 @@ final class FetchUpdateProcedure: StateMachineProcedure {
   private let successBlock: (_ fetchUpdateResult: FetchUpdateResult) -> Void
   private let errorBlock: (_ error: Exception) -> Void
 
-  private let remoteAppLoader: RemoteAppLoader
+  internal private(set) var remoteAppLoader: RemoteAppLoader?
 
   init(
     database: UpdatesDatabase,
@@ -37,15 +37,6 @@ final class FetchUpdateProcedure: StateMachineProcedure {
     self.getLaunchedUpdate = getLaunchedUpdate
     self.successBlock = successBlock
     self.errorBlock = errorBlock
-
-    self.remoteAppLoader = RemoteAppLoader(
-      config: self.config,
-      logger: self.logger,
-      database: self.database,
-      directory: self.updatesDirectory,
-      launchedUpdate: self.getLaunchedUpdate(),
-      completionQueue: controllerQueue
-    )
   }
 
   func getLoggerTimerLabel() -> String {
@@ -54,6 +45,15 @@ final class FetchUpdateProcedure: StateMachineProcedure {
 
   func run(procedureContext: ProcedureContext) {
     procedureContext.processStateEvent(.download)
+    let remoteAppLoader = RemoteAppLoader(
+      config: self.config,
+      logger: self.logger,
+      database: self.database,
+      directory: self.updatesDirectory,
+      launchedUpdate: self.getLaunchedUpdate(),
+      completionQueue: controllerQueue
+    )
+    self.remoteAppLoader = remoteAppLoader
     remoteAppLoader.assetLoadProgressBlock = { progress in
       procedureContext.processStateEvent(.downloadProgress(progress: progress))
     }

@@ -144,6 +144,80 @@ struct UpdatesStateMachineTests {
   }
 
   @Test
+  func `fetch update procedure reads launchedUpdate when run instead of at init`() async throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("FetchUpdateProcedureTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    let logger = UpdatesLogger()
+    let database = UpdatesDatabase()
+    try database.databaseQueue.sync {
+      try database.openDatabase(inDirectory: tempDir, logger: logger)
+    }
+    defer {
+      database.databaseQueue.sync {
+        database.closeDatabase()
+      }
+      try? FileManager.default.removeItem(at: tempDir)
+    }
+
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "http://127.0.0.1:1",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigHasEmbeddedUpdateKey: false
+    ])
+    let laterUpdate = Update(
+      manifest: ManifestFactory.manifest(forManifestJSON: [:]),
+      config: config,
+      database: database,
+      updateId: UUID(),
+      scopeKey: config.scopeKey,
+      commitTime: Date(),
+      runtimeVersion: "1.0",
+      keep: true,
+      status: .StatusReady,
+      isDevelopmentMode: false,
+      assetsFromManifest: [],
+      url: config.updateUrl,
+      requestHeaders: [:]
+    )
+    var currentLaunchedUpdate: Update?
+    var callCount = 0
+    let machine = UpdatesStateMachine(
+      logger: logger,
+      eventManager: TestStateChangeEventManager(),
+      validUpdatesStateValues: Set(UpdatesStateValue.allCases)
+    )
+    var capturedProcedure: FetchUpdateProcedure?
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let procedure = FetchUpdateProcedure(
+        database: database,
+        config: config,
+        selectionPolicy: SelectionPolicyFactory.filterAwarePolicy(withRuntimeVersion: "1.0", config: config),
+        controllerQueue: DispatchQueue(label: "expo.updates.fetch.test"),
+        updatesDirectory: tempDir,
+        logger: logger,
+        getLaunchedUpdate: {
+          callCount += 1
+          return currentLaunchedUpdate
+        },
+        successBlock: { _ in
+          continuation.resume()
+        },
+        errorBlock: { _ in
+          continuation.resume()
+        }
+      )
+      capturedProcedure = procedure
+      #expect(callCount == 0)
+      currentLaunchedUpdate = laterUpdate
+      machine.queueExecution(stateMachineProcedure: procedure)
+    }
+
+    #expect(callCount >= 1)
+    #expect(capturedProcedure?.remoteAppLoader?.launchedUpdate?.updateId == laterUpdate.updateId)
+  }
+
+  @Test
   func `should handle startStartup and endStartup`() {
     let testStateChangeEventManager = TestStateChangeEventManager()
     let machine = UpdatesStateMachine(logger: UpdatesLogger(), eventManager: testStateChangeEventManager, validUpdatesStateValues: Set(UpdatesStateValue.allCases))
