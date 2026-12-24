@@ -303,3 +303,47 @@ it('uses system insets while the Android tab bar is hidden and restores all inse
     props: { edges: { bottom: true }, insetType: 'all' },
   });
 });
+
+it('keeps tab state mounted when disableAutomaticContentInsets changes', async () => {
+  function Counter() {
+    const [count, setCount] = React.useState(0);
+    React.useEffect(() => {
+      mockScreenMount('index');
+      return () => mockScreenUnmount('index');
+    }, []);
+    return (
+      <>
+        <Text>Count: {count}</Text>
+        <Button title="Increment" onPress={() => setCount((value) => value + 1)} />
+      </>
+    );
+  }
+
+  await renderRouter({
+    _layout: function Layout() {
+      const [disabled, setDisabled] = React.useState(false);
+      return (
+        <>
+          <Button title="Toggle insets" onPress={() => setDisabled((value) => !value)} />
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" disableAutomaticContentInsets={disabled} />
+          </NativeTabs>
+        </>
+      );
+    },
+    index: Counter,
+  });
+  await fireEvent.press(screen.getByText('INCREMENT'));
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(mockScreenMount).toHaveBeenCalledTimes(1);
+
+  await fireEvent.press(screen.getByText('TOGGLE INSETS'));
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(mockScreenMount).toHaveBeenCalledTimes(1);
+  expect(mockScreenUnmount).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByText('TOGGLE INSETS'));
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(mockScreenMount).toHaveBeenCalledTimes(1);
+  expect(mockScreenUnmount).not.toHaveBeenCalled();
+});
