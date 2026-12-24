@@ -6,10 +6,9 @@ import Testing
 /// A host dispatch function that drops every task, so these cases measure only the work that
 /// dropping a promise or callback does on the JavaScript thread. The dropped values stay registered
 /// as long-lived objects until the runtime goes away.
-private let dropHostTask:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, _ in }
+private let dropHostTask: HostDispatchTask = { _, _, task, performAction in
+  performAction(task, 2)
+}
 
 /// The opaque scheduler handle that the runtime gets. `dropHostTask` never reads it.
 nonisolated(unsafe) private let hostSchedulerHandle = UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
@@ -26,7 +25,7 @@ private func hostScheduledBenchmarkCase(
       JavaScriptRuntime(
         unsafePointer: runtimePointer,
         scheduler: hostSchedulerHandle,
-        dispatch: unsafeBitCast(dropHostTask, to: UnsafeRawPointer.self)
+        dispatchTask: unsafeBitCast(dropHostTask, to: UnsafeRawPointer.self)
       )
     }
     try body(runtime)
@@ -66,9 +65,9 @@ extension JSIBenchmarks {
     try await hostScheduledBenchmarkCase { runtime in
       let value = try runtime.eval("(function () {})")
       try benchmark("host scheduler: JavaScriptCallback decode and drop", runtime: runtime) { iterations in
-        try value.withUnownedValue(in: runtime) { unownedValue in
+        try value.withBorrowedValue(in: runtime) { borrowedValue in
           for _ in 0..<iterations {
-            _ = try JavaScriptCallback.decode(unownedValue, in: runtime)
+            _ = try JavaScriptCallback.decode(borrowedValue, in: runtime)
           }
         }
       }

@@ -6,10 +6,10 @@ import React from 'react';
 import {
   Alert,
   ActivityIndicator,
-  Button as RNButton,
   Dimensions,
   FlatList,
   ListRenderItem,
+  Platform,
   RefreshControl,
   StyleSheet,
   View,
@@ -18,7 +18,6 @@ import {
 import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
 import HeadingText from '../../components/HeadingText';
-import Colors from '../../constants/Colors';
 import MediaLibraryCell from './MediaLibraryCell';
 const COLUMNS = 3;
 const PAGE_SIZE_OPTIONS = [30, 300, 3000, 30000] as const;
@@ -108,55 +107,68 @@ function useMediaLibraryPermissions(): [undefined | MediaLibrary.PermissionRespo
   return [permissions];
 }
 
-export default function MediaLibraryScreen({ navigation, route }: Props) {
+function AlbumActions({ navigation, route }: Props) {
   const albumId = route.params?.albumId;
-
-  // Set the navigation options
-  React.useLayoutEffect(() => {
-    const goToAlbums = () => router.push('/apis/mediaalbums');
-    const clearAlbumSelection = () =>
-      navigation.setParams({ albumId: undefined, albumTitle: undefined });
-    const addImage = async () => {
-      const randomNameGenerator: (num: number) => string = (num) => {
-        let res = '';
-        for (let i = 0; i < num; i++) {
-          const random = Math.floor(Math.random() * 27);
-          res += String.fromCharCode(97 + random);
-        }
-        return res;
-      };
-
-      const localPath = FileSystem.cacheDirectory + randomNameGenerator(5) + '.jpg';
-      await FileSystem.downloadAsync('https://picsum.photos/200', localPath);
-      await MediaLibrary.saveToLibraryAsync(localPath);
-      await FileSystem.deleteAsync(localPath);
+  const goToAlbums = () => router.push('/apis/mediaalbums');
+  const clearAlbumSelection = () =>
+    navigation.setParams({ albumId: undefined, albumTitle: undefined });
+  const addImage = async () => {
+    const randomNameGenerator: (num: number) => string = (num) => {
+      let res = '';
+      for (let i = 0; i < num; i++) {
+        const random = Math.floor(Math.random() * 27);
+        res += String.fromCharCode(97 + random);
+      }
+      return res;
     };
 
-    const removeAlbum = async () => {
-      await MediaLibrary.deleteAlbumsAsync(albumId!);
-      clearAlbumSelection();
-    };
+    const localPath = FileSystem.cacheDirectory + randomNameGenerator(5) + '.jpg';
+    await FileSystem.downloadAsync('https://picsum.photos/200', localPath);
+    await MediaLibrary.saveToLibraryAsync(localPath);
+    await FileSystem.deleteAsync(localPath);
+  };
 
-    navigation.setOptions({
-      title: 'Media Library',
-      headerRight: () => (
-        <View style={{ marginRight: 5, flexDirection: 'row' }}>
-          <RNButton
-            title={albumId ? 'Remove' : 'Add'}
-            onPress={albumId ? removeAlbum : addImage}
-            color={Colors.tintColor}
-          />
-          <View style={{ width: 5 }} />
-          <RNButton
-            title={albumId ? 'Show all' : 'Albums'}
-            onPress={albumId ? clearAlbumSelection : goToAlbums}
-            color={Colors.tintColor}
-          />
-        </View>
-      ),
-    });
-  }, [albumId, navigation]);
+  const removeAlbum = () => {
+    if (!albumId) {
+      return;
+    }
+    Alert.alert(
+      'Delete album?',
+      Platform.OS === 'android'
+        ? 'This will also delete the photos and videos in this album from your device.'
+        : 'The photos and videos will stay in your library.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (await MediaLibrary.deleteAlbumsAsync(albumId)) {
+              clearAlbumSelection();
+            }
+          },
+        },
+      ]
+    );
+  };
 
+  return (
+    <>
+      <Button
+        style={styles.button}
+        title={albumId ? 'Show all' : 'Albums'}
+        onPress={albumId ? clearAlbumSelection : goToAlbums}
+      />
+      <Button
+        style={styles.button}
+        title={albumId ? 'Delete album' : 'Add image'}
+        onPress={albumId ? removeAlbum : addImage}
+      />
+    </>
+  );
+}
+
+export default function MediaLibraryScreen({ navigation, route }: Props) {
   // Ensure the permissions are granted.
   const [permission] = useMediaLibraryPermissions();
 
@@ -184,7 +196,7 @@ export default function MediaLibraryScreen({ navigation, route }: Props) {
 }
 
 // The fetching and sorting logic is split out from the navigation and permission logic for simplicity.
-function MediaLibraryView({ route, accessPrivileges }: Props) {
+function MediaLibraryView({ navigation, route, accessPrivileges }: Props) {
   const albumId = route.params?.albumId;
   const albumTitle = route.params?.albumTitle;
 
@@ -351,6 +363,7 @@ function MediaLibraryView({ route, accessPrivileges }: Props) {
         </HeadingText>
 
         <View style={styles.headerButtons}>
+          <AlbumActions navigation={navigation} route={route} />
           <Button
             style={styles.button}
             title={`Media type: ${mediaType}`}
@@ -400,6 +413,8 @@ function MediaLibraryView({ route, accessPrivileges }: Props) {
       </View>
     );
   }, [
+    navigation,
+    route,
     mediaType,
     albumId,
     albumTitle,

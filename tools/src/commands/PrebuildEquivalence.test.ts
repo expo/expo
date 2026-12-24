@@ -533,10 +533,7 @@ describe('resolveProduct — third-party packages (B1 of review)', () => {
       resolveProduct(repoConfigRoots(), 'react-native-screens', {}).product.name,
       'RNScreens'
     );
-    assert.equal(
-      resolveProduct(repoConfigRoots(), '@shopify/react-native-skia', {}).product.name,
-      'RNSkia'
-    );
+    assert.equal(resolveProduct(repoConfigRoots(), 'react-native-skia', {}).product.name, 'RNSkia');
   });
 });
 

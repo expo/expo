@@ -13,7 +13,7 @@ import {
 } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
 import { PermissionStatus } from 'expo-modules-core';
-import { isMatch } from 'lodash';
+import isMatch from 'lodash/isMatch';
 import { Platform } from 'react-native';
 
 import * as TestUtils from '../TestUtils';

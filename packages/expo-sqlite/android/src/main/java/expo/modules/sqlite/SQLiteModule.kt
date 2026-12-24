@@ -4,12 +4,12 @@ package expo.modules.sqlite
 
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import expo.modules.v2.legacyAppContext
 import io.github.expo.modules.v2.Constant
 import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
-import io.github.expo.modules.v2.react.androidContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
@@ -37,7 +37,7 @@ class SQLiteModule : Module() {
   @JS
   @Constant
   val defaultDatabaseDirectory: String
-    get() = androidContext.filesDir.canonicalPath + File.separator + "SQLite"
+    get() = legacyAppContext.persistentFilesDirectory.canonicalPath + File.separator + "SQLite"
 
   @JS
   @Constant
@@ -309,8 +309,12 @@ class SQLiteModule : Module() {
     }
     // Finalize through the wrappers so even a failed close leaves them invalidated.
     // Do not destroy SQLite-internal statements owned by concurrent exec/backup operations.
+    // `finalizeOn` removes its statement from `connection.statements`. Empty the list first,
+    // so that removal does not scan the whole list for each statement.
+    val statements = connection.statements.toList()
+    connection.statements.clear()
     var firstError: Exception? = null
-    for (statement in connection.statements.toList()) {
+    for (statement in statements) {
       try {
         statement.finalizeOn(connection)
       } catch (error: SQLiteErrorException) {

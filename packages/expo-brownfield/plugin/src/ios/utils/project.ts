@@ -150,6 +150,7 @@ const getCommonBuildSettings = (
     SWIFT_OPTIMIZATION_LEVEL = "-Onone"; */
     PRODUCT_NAME: `"$(TARGET_NAME)"`,
     SWIFT_VERSION: '5.0',
+    OTHER_SWIFT_FLAGS: '"$(inherited) -enable-upcoming-feature ImportObjcForwardDeclarations"',
     TARGETED_DEVICE_FAMILY: `"1,2"`,
     INFOPLIST_FILE: `${targetName}/Info.plist`,
     CURRENT_PROJECT_VERSION: `"${currentProjectVersion}"`,
@@ -172,6 +173,9 @@ const getCommonBuildSettings = (
     SKIP_INSTALL: '"NO"',
     ENABLE_MODULE_VERIFIER: '"NO"',
     GCC_SYMBOLS_PRIVATE_EXTERN: '"YES"',
+    // Under Swift Package Manager, `expo prebuild` copies the app target's package wiring to
+    // framework targets with this setting. CocoaPods ignores it.
+    EXPO_SPM_INHERIT_APP_WIRING: 'YES',
   };
 };
 

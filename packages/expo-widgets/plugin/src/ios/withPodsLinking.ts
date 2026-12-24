@@ -1,4 +1,4 @@
-import { ConfigPlugin, withDangerousMod } from 'expo/config-plugins';
+import { ConfigPlugin, IOSConfig, withDangerousMod } from 'expo/config-plugins';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -6,8 +6,11 @@ interface PodsLinkingProps {
   targetName: string;
 }
 
-const withPodsLinking: ConfigPlugin<PodsLinkingProps> = (config, { targetName }) =>
-  withDangerousMod(config, [
+const withPodsLinking: ConfigPlugin<PodsLinkingProps> = (config, { targetName }) => {
+  if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
+    return config;
+  }
+  return withDangerousMod(config, [
     'ios',
     async (config) => {
       const podsFilePath = path.join(config.modRequest.platformProjectRoot, 'Podfile');
@@ -38,6 +41,7 @@ ${p1}end
       return config;
     },
   ]);
+};
 
 export default withPodsLinking;
 

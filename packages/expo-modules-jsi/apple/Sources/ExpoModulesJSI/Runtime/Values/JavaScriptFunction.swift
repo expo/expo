@@ -20,6 +20,12 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     return runtimeHandle.pointee
   }
 
+  /// Whether the function belongs to the given runtime, the runtime that created it. Use it only with the runtime it
+  /// belongs to, on the thread of that runtime.
+  public func belongs(to runtime: borrowing JavaScriptRuntime) -> Bool {
+    return runtimeHandle === runtime.handle
+  }
+
   internal init(_ runtime: borrowing JavaScriptRuntime, _ pointee: consuming facebook.jsi.Function) {
     self.runtimeHandle = runtime.handle
     self.pointee = pointee
@@ -100,26 +106,50 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     }
   }
 
-  /// Calls the function with the given `this` object and JS-representable arguments.
+  /// Calls the function with the given `this` object and arguments. Each argument is encoded straight into
+  /// a buffer on the stack.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// call ``call(this:arguments:)`` with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
-  public func call<each T: JavaScriptRepresentable>(this: borrowing JavaScriptObject, arguments: repeat each T) throws
+  @JavaScriptActor
+  public func call<each T: JavaScriptEncodable>(this: borrowing JavaScriptObject, arguments: repeat each T) throws
     -> JavaScriptValue
   {
-    guard let runtime else {
-      FatalError.runtimeLost()
+    var count = 0
+    for _ in repeat each arguments {
+      count += 1
     }
-    let argumentsBuffer = JavaScriptValuesBuffer.allocate(in: runtime, with: repeat each arguments)
-    return try self.call(this: this, arguments: argumentsBuffer)
+    return try call(this: this, argumentCount: count) { buffer, runtime in
+      var index = 0
+      for argument in repeat each arguments {
+        try buffer.emplace(argument, at: index, in: runtime)
+        index += 1
+      }
+    }
   }
 
-  /// Calls the function with the given JS-representable arguments.
+  /// Calls the function with the given arguments. Each argument is encoded straight into a buffer on the stack.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// call ``call(arguments:)`` with a ``JavaScriptValuesBuffer``, or ``call(argumentCount:emplacing:)``.
+  @inlinable
   @discardableResult
-  public func call<each T: JavaScriptRepresentable>(arguments: repeat each T) throws -> JavaScriptValue {
-    guard let runtime else {
-      FatalError.runtimeLost()
+  @JavaScriptActor
+  public func call<each T: JavaScriptEncodable>(arguments: repeat each T) throws -> JavaScriptValue {
+    // Inlinable, so the encodes specialize for the argument types in the caller's module.
+    var count = 0
+    for _ in repeat each arguments {
+      count += 1
     }
-    let argumentsBuffer = JavaScriptValuesBuffer.allocate(in: runtime, with: repeat each arguments)
-    return try self.call(arguments: argumentsBuffer)
+    return try call(argumentCount: count) { buffer, runtime in
+      var index = 0
+      for argument in repeat each arguments {
+        try buffer.emplace(argument, at: index, in: runtime)
+        index += 1
+      }
+    }
   }
 
   /// Calls the function with `argumentCount` arguments. The `emplacing` closure encodes the arguments and
@@ -139,6 +169,25 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
       emplacing: emplacing
     ) { arguments in
       return try call(arguments: arguments)
+    }
+  }
+
+  /// Calls the function like ``call(argumentCount:emplacing:)``, with the given `this` object.
+  @usableFromInline
+  internal func call(
+    this: borrowing JavaScriptObject,
+    argumentCount: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> JavaScriptValue {
+    guard let runtime else {
+      FatalError.runtimeLost()
+    }
+    return try JavaScriptValuesBuffer.withEmplacedValues(
+      count: argumentCount,
+      in: runtime,
+      emplacing: emplacing
+    ) { arguments in
+      return try call(this: this, arguments: arguments)
     }
   }
 
@@ -171,7 +220,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     in runtime: JavaScriptRuntime,
     emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void,
     withResult:
-      @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws
+      @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws
       -> Void = { _, _ in }
   ) throws {
     // The arguments and the result live on the stack. All slots hold `undefined` first, so they stay
@@ -194,7 +243,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
         expo.callFunctionInto(runtime.pointee, pointee, arguments, argumentCount, result)
       )
       try JavaScriptActor.assumeIsolated {
-        try withResult(JavaScriptUnownedValue(runtime.pointee, result), runtime)
+        try withResult(JavaScriptBorrowedValue(runtime.pointee, result), runtime)
       }
     }
   }
@@ -207,7 +256,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     argumentCount: Int,
     in runtime: JavaScriptRuntime,
     emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void,
-    withResult: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> R
+    withResult: @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> R
   ) throws -> R {
     // Inlinable, so it specializes in the caller's module, while the call it wraps stays non-generic.
     var value: R?
@@ -246,12 +295,42 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
   }
 
   /// Calls the function as a constructor with the given arguments. It's like calling a function with the `new` keyword.
-  public func callAsConstructor<each T: JavaScriptRepresentable>(_ arguments: repeat each T) throws -> JavaScriptValue {
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// call ``callAsConstructor(_:)`` with a ``JavaScriptValuesBuffer``.
+  @inlinable
+  @JavaScriptActor
+  public func callAsConstructor<each T: JavaScriptEncodable>(_ arguments: repeat each T) throws -> JavaScriptValue {
+    var count = 0
+    for _ in repeat each arguments {
+      count += 1
+    }
+    return try callAsConstructor(argumentCount: count) { buffer, runtime in
+      var index = 0
+      for argument in repeat each arguments {
+        try buffer.emplace(argument, at: index, in: runtime)
+        index += 1
+      }
+    }
+  }
+
+  /// Calls the function as a constructor with `argumentCount` arguments, which the `emplacing` closure
+  /// moves into the buffer as in ``call(argumentCount:emplacing:)``.
+  @usableFromInline
+  internal func callAsConstructor(
+    argumentCount: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> JavaScriptValue {
     guard let runtime else {
       FatalError.runtimeLost()
     }
-    let argumentsBuffer = JavaScriptValuesBuffer.allocate(in: runtime, with: repeat each arguments)
-    return try callAsConstructor(argumentsBuffer)
+    return try JavaScriptValuesBuffer.withEmplacedValues(
+      count: argumentCount,
+      in: runtime,
+      emplacing: emplacing
+    ) { arguments in
+      return try callAsConstructor(arguments)
+    }
   }
 
   // MARK: - Conversions
@@ -301,7 +380,7 @@ extension JavaScriptFunction: JavaScriptRepresentable {
 // its kind: decoding anything else throws a `TypeError`. A function is an object to `JavaScriptValueKinds`,
 // so the kind check alone can't skip the other objects.
 //
-// The unowned overload is the one a host function argument takes: it reads the kind off the borrowed
+// The borrowed overload is the one a host function argument takes: it reads the kind off the borrowed
 // `jsi::Value` and clones it straight into the wrapper, where the default would first clone it into an
 // owning `JavaScriptValue` and then again into the wrapper.
 extension JavaScriptFunction: JavaScriptCodable {
@@ -320,7 +399,7 @@ extension JavaScriptFunction: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptFunction
   {
     return try value.asFunction(in: runtime)

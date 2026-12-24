@@ -1,5 +1,6 @@
 import type { NavigationState, RouterBrowserHistoryAction } from '../react-navigation/routers';
 import { ROOT_CHAIN } from '../react-navigation/routers/stateKeys';
+import { browserHistoryTraversal } from './browserHistory.types';
 import type {
   BrowserHistory,
   BrowserHistoryChange,
@@ -8,6 +9,7 @@ import type {
   BrowserHistoryEvent,
   BrowserHistoryProjection,
   BrowserHistoryRestore,
+  BrowserHistoryResetAction,
   ReducibleIntent,
 } from './browserHistory.types';
 import { completeParsedState, createSeededRootState } from './createSeededNavigationState';
@@ -34,6 +36,7 @@ export function createBrowserHistory(
       index: 0,
       idPrefix: config.browserHistoryIdPrefix,
       entrySeq: 1,
+      visit: 0,
     },
     events: [createReplaceEvent(id, path)],
   };
@@ -48,9 +51,19 @@ export function applyRouterHistoryAction(
   history: BrowserHistory,
   nextState: NavigationState,
   config: BrowserHistoryConfig,
-  action?: RouterBrowserHistoryAction
+  action?: RouterBrowserHistoryAction,
+  traversal?: { index: number; path: string }
 ): BrowserHistoryProjection {
   const path = getPathForState(nextState, config.linking);
+  if (traversal) {
+    return selectAndUpdateHistoryEntry(
+      history,
+      traversal.index,
+      nextState,
+      path,
+      path !== traversal.path
+    );
+  }
   if (action?.type === 'push') {
     return addHistoryEntry(history, nextState, path, 'push');
   }
@@ -109,16 +122,23 @@ function selectAndUpdateHistoryEntry(
   history: BrowserHistory,
   index: number,
   state: NavigationState,
-  path: string
+  path: string,
+  replace = true
 ): BrowserHistoryProjection {
   const updatedHistory = updateHistoryEntry(history, index, state, path);
   const events: BrowserHistoryEvent[] = [];
   if (index !== history.index) {
     // A router pop selected an earlier entry. Move the browser there before updating its URL;
     // replacing the current entry alone would leave the browser's Back/Forward position unchanged.
-    events.push({ type: 'browser-history', op: 'go', delta: index - history.index });
+    events.push({
+      type: 'browser-history',
+      op: 'go',
+      delta: index - history.index,
+    });
   }
-  events.push(createReplaceEvent(updatedHistory.entries[index]!.id, path));
+  if (replace) {
+    events.push(createReplaceEvent(updatedHistory.entries[index]!.id, path));
+  }
   return { history: updatedHistory, events };
 }
 
@@ -178,10 +198,23 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
   reduce: Reduce<Result>
 ): BrowserHistoryRestore<Result> {
   const trackedIndex = history.entries.indexOf(trackedEntry);
+  const traversal = {
+    sourceVisit: history.visit,
+    destination: trackedEntry,
+    path: change.path,
+  };
   const reduced =
     trackedEntry.path === change.path
-      ? reduce(result, createResetIntent(trackedEntry.state))
-      : navigateToBrowserPath(history, trackedEntry.path, result, change.path, config, reduce);
+      ? reduce(result, createResetIntent(trackedEntry.state, traversal))
+      : navigateToBrowserPath(
+          history,
+          trackedEntry.path,
+          result,
+          change.path,
+          config,
+          reduce,
+          traversal
+        );
   if (reduced.state === result.state) {
     // The restore was prevented, so move the browser back to the entry that matches the UI.
     return {
@@ -201,11 +234,19 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
   };
 }
 
-function createResetIntent(state: NavigationState): ReducibleIntent {
-  return {
-    type: 'ACTION',
-    payload: { action: { type: 'RESET', payload: state, target: state.key } },
+function createResetIntent(
+  state: NavigationState,
+  traversal?: BrowserHistoryResetAction[typeof browserHistoryTraversal]
+): ReducibleIntent {
+  const action: BrowserHistoryResetAction = {
+    type: 'RESET',
+    payload: state,
+    target: state.key,
   };
+  if (traversal) {
+    action[browserHistoryTraversal] = traversal;
+  }
+  return { type: 'ACTION', payload: { action } };
 }
 
 /** Navigates to a browser URL, preserving route state for hash-only changes. */
@@ -215,7 +256,8 @@ function navigateToBrowserPath<Result extends { state: NavigationState }>(
   result: Result,
   path: string,
   config: BrowserHistoryConfig,
-  reduce: Reduce<Result>
+  reduce: Reduce<Result>,
+  traversal?: BrowserHistoryResetAction[typeof browserHistoryTraversal]
 ): Result {
   // Only the hash changed, so the route keeps its state and gets the hash as a param.
   if (stripHash(path) === stripHash(basePath)) {
@@ -227,7 +269,7 @@ function navigateToBrowserPath<Result extends { state: NavigationState }>(
 
   const state = parseNavigationStateFromPath(path, result.state, config);
   // A path outside the app falls back to the first entry.
-  return reduce(result, createResetIntent(state ?? history.entries[0]!.state));
+  return reduce(result, createResetIntent(state ?? history.entries[0]!.state, traversal));
 }
 
 function stripHash(path: string): string {

@@ -1,4 +1,22 @@
+import type { ExportedConfig } from 'expo/config-plugins';
+
 import withRouter from '../withRouter';
+
+it('forwards an explicit sitemap: false to the router config', () => {
+  const config = withRouter({ name: 'test', slug: 'test' }, { sitemap: false });
+  expect(config.extra?.router.sitemap).toBe(false);
+});
+
+describe('react-native-screens gamma flag', () => {
+  it('does not edit the Podfile when Swift Package Manager is enabled', () => {
+    const config: ExportedConfig = withRouter({
+      name: 'test',
+      slug: 'test',
+      ios: { useCocoaPods: false },
+    });
+    expect(config.mods?.ios).not.toHaveProperty('podfile');
+  });
+});
 
 describe('apiRoutes', () => {
   it.each(['static', 'server'] as const)('accepts API routes with %s output', (output) => {

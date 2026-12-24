@@ -2,12 +2,13 @@ import type {
   ExportedAvailability,
   ExportedEvent,
   ExportedFunction,
+  ExportedJSClass,
   ExportedProperty,
   ExportedSurface,
   TypeNode,
 } from 'expo-modules-macros';
 
-import { renderSurface } from '../renderSurface';
+import { renderSurface, type PackageManifest } from '../renderSurface';
 
 /** A type with the `platforms` of every declaration and member left out. */
 type WithoutPlatforms<T> = T extends (infer Element)[]
@@ -21,44 +22,62 @@ type SurfaceFixture = WithoutPlatforms<ExportedSurface>;
 
 const IOS: ExportedAvailability = { platforms: [{ name: 'iOS' }] };
 
+/** The `package.json` of the package that the fixtures come from. */
+const MANIFEST: PackageManifest = {
+  path: '/repo/packages/expo-video/package.json',
+  name: 'expo-video',
+};
+
 /** Renders the fixture with every declaration and member built for iOS. */
-function render(fixture: SurfaceFixture) {
+function render(fixture: SurfaceFixture, manifest = MANIFEST) {
   const fn = (f: WithoutPlatforms<ExportedFunction>): ExportedFunction => ({ ...f, ...IOS });
   const property = (p: WithoutPlatforms<ExportedProperty>): ExportedProperty => ({ ...p, ...IOS });
   const event = (e: WithoutPlatforms<ExportedEvent>): ExportedEvent => ({ ...e, ...IOS });
-  return renderSurface({
-    enums: fixture.enums.map((e) => ({
-      ...e,
-      ...IOS,
-      cases: e.cases.map((c) => ({ ...c, ...IOS })),
-    })),
-    records: fixture.records.map((r) => ({
-      ...r,
-      ...IOS,
-      properties: r.properties.map((p) => ({ ...p, ...IOS })),
-    })),
-    unions: fixture.unions.map((u) => ({
-      ...u,
-      ...IOS,
-      members: u.members.map((m) => ({ ...m, ...IOS })),
-    })),
-    sharedObjects: fixture.sharedObjects.map((so) => ({
-      ...so,
-      ...IOS,
-      initializer: so.initializer && { ...so.initializer, ...IOS },
-      functions: so.functions.map(fn),
-      properties: so.properties.map(property),
-      events: so.events.map(event),
-    })),
-    modules: fixture.modules.map((m) => ({
-      ...m,
-      ...IOS,
-      functions: m.functions.map(fn),
-      properties: m.properties.map(property),
-      events: m.events.map(event),
-    })),
-    views: [],
+  const jsClass = (c: WithoutPlatforms<ExportedJSClass>): ExportedJSClass => ({
+    ...c,
+    ...IOS,
+    initializer: c.initializer && { ...c.initializer, ...IOS },
+    functions: c.functions.map(fn),
+    properties: c.properties.map(property),
+    events: c.events.map(event),
   });
+  return renderSurface(
+    {
+      enums: fixture.enums.map((e) => ({
+        ...e,
+        ...IOS,
+        cases: e.cases.map((c) => ({ ...c, ...IOS })),
+      })),
+      records: fixture.records.map((r) => ({
+        ...r,
+        ...IOS,
+        properties: r.properties.map((p) => ({ ...p, ...IOS })),
+      })),
+      unions: fixture.unions.map((u) => ({
+        ...u,
+        ...IOS,
+        members: u.members.map((m) => ({ ...m, ...IOS })),
+      })),
+      sharedObjects: fixture.sharedObjects.map(jsClass),
+      classes: fixture.classes.map(jsClass),
+      modules: fixture.modules.map((m) => ({
+        ...m,
+        ...IOS,
+        functions: m.functions.map(fn),
+        properties: m.properties.map(property),
+        events: m.events.map(event),
+      })),
+      views: fixture.views.map((v) => ({
+        ...v,
+        ...IOS,
+        props: v.props?.map((p) => ({ ...p, ...IOS })),
+        events: v.events?.map((e) => ({ ...e, ...IOS })),
+        functions: v.functions.map(fn),
+        properties: v.properties.map(property),
+      })),
+    },
+    manifest
+  );
 }
 
 const Bool: TypeNode = { kind: 'primitive', name: 'Bool', typeof: 'boolean' };
@@ -73,6 +92,7 @@ const sampleSurface: SurfaceFixture = {
   enums: [],
   unions: [],
   views: [],
+  classes: [],
   records: [
     {
       name: 'Options',
@@ -194,6 +214,7 @@ const sampleSurface: SurfaceFixture = {
 const emptySurface: SurfaceFixture = {
   modules: [],
   sharedObjects: [],
+  classes: [],
   records: [],
   enums: [],
   unions: [],
@@ -235,6 +256,112 @@ export declare class MyModule extends NativeModule {
 
   it('returns null source for an empty surface', () => {
     expect(render(emptySurface).source).toBeNull();
+  });
+
+  it('renders a @JSClass class without a base class and resolves references to it', () => {
+    const point: TypeNode = {
+      kind: 'ref',
+      typeof: 'object',
+      name: 'Shapes.Point',
+      refKind: 'class',
+    };
+    const result = render({
+      ...emptySurface,
+      classes: [
+        {
+          name: 'Shapes.Point',
+          jsName: 'Point',
+          file: FILE,
+          initializer: {
+            parameters: [
+              { label: 'x', name: 'x', type: Double, optional: false },
+              { label: 'y', name: 'y', type: Double, optional: false },
+            ],
+          },
+          events: [],
+          properties: [{ name: 'x', jsName: 'x', type: Double, readonly: true, static: false }],
+          functions: [
+            {
+              name: 'distance',
+              jsName: 'distance',
+              parameters: [{ label: 'to', name: 'other', type: point, optional: false }],
+              returns: Double,
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+        },
+        {
+          name: 'MathUtils',
+          jsName: 'MathUtils',
+          file: FILE,
+          events: [],
+          properties: [],
+          functions: [
+            {
+              name: 'double',
+              jsName: 'double',
+              parameters: [{ label: '_', name: 'value', type: Double, optional: false }],
+              returns: Double,
+              async: false,
+              throws: false,
+              static: true,
+            },
+          ],
+        },
+      ],
+      modules: [
+        {
+          name: 'ShapesModule',
+          jsName: 'Shapes',
+          file: FILE,
+          classes: [{ name: 'Shapes.Point', jsName: 'Point' }],
+          events: [],
+          properties: [],
+          functions: [
+            {
+              name: 'length',
+              jsName: 'length',
+              parameters: [{ label: 'of', name: 'point', type: point, optional: false }],
+              returns: Double,
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.source).toBe(
+      `// @generated by expo-modules-cli. Edit only the doc comments by hand.
+// Regenerate with \`expo-modules typegen\`.
+
+import type { NativeModule } from 'expo';
+
+export declare class Point {
+  constructor(x: number, y: number);
+  readonly x: number;
+  distance(other: Point): number;
+}
+
+export declare class MathUtils {
+  private constructor();
+  static double(value: number): number;
+}
+
+export declare class Shapes extends NativeModule {
+  length(point: Point): number;
+}
+`
+    );
+    expect(result.declarations.map(({ kind, name }) => [kind, name])).toEqual([
+      ['class', 'Point'],
+      ['class', 'MathUtils'],
+      ['module', 'Shapes'],
+    ]);
+    expect(result.counts.classes).toBe(2);
   });
 
   it('keeps an omittable parameter required when a required one follows it', () => {
@@ -1432,9 +1559,11 @@ export declare class M extends NativeModule<MEvents> {}
     expect(result.counts).toEqual({
       modules: 1,
       sharedObjects: 0,
+      classes: 0,
       records: 0,
       enums: 1,
       unions: 0,
+      views: 0,
     });
   });
 
@@ -1594,5 +1723,387 @@ export declare class M extends NativeModule<MEvents> {}
         message: "unmodeled Swift type '(Int, Int)' rendered as unknown",
       },
     ]);
+  });
+
+  it('renders the props of a view with its events, its ref with its @JS functions and properties, and its component', () => {
+    const result = render({
+      ...emptySurface,
+      enums: [
+        {
+          name: 'Quality',
+          file: FILE,
+          rawType: Str,
+          cases: [
+            { name: 'low', rawValue: 'low' },
+            { name: 'high', rawValue: 'high' },
+          ],
+        },
+      ],
+      records: [
+        {
+          name: 'LoadError',
+          file: FILE,
+          properties: [{ name: 'message', type: Str, optional: false, required: false }],
+        },
+      ],
+      views: [
+        {
+          name: 'PlayerView',
+          jsName: 'Player',
+          propsType: 'PlayerProps',
+          file: '/pkg/ios/PlayerView.swift',
+          props: [
+            {
+              name: 'source',
+              type: { kind: 'optional', typeof: 'string', wrapped: Str },
+              optional: true,
+            },
+            { name: 'volume', type: Double, optional: false, defaultValue: '1' },
+            {
+              name: 'quality',
+              type: { kind: 'ref', typeof: 'string', name: 'Quality', refKind: 'enum' },
+              optional: false,
+              defaultValue: '.high',
+            },
+          ],
+          events: [
+            { name: 'onLoad' },
+            {
+              name: 'onError',
+              payload: { kind: 'ref', typeof: 'object', name: 'LoadError', refKind: 'record' },
+            },
+          ],
+          functions: [
+            {
+              name: 'play',
+              jsName: 'play',
+              parameters: [],
+              async: true,
+              throws: false,
+              static: false,
+            },
+            {
+              name: 'seek',
+              jsName: 'seek',
+              parameters: [{ label: 'to', name: 'time', type: Double, optional: false }],
+              returns: Bool,
+              async: true,
+              throws: true,
+              static: false,
+            },
+            {
+              name: 'currentTime',
+              jsName: 'currentTime',
+              parameters: [],
+              returns: Double,
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+          properties: [
+            { name: 'isMuted', jsName: 'isMuted', type: Bool, readonly: false, static: false },
+            { name: 'duration', jsName: 'duration', type: Double, readonly: true, static: false },
+          ],
+        },
+      ],
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.source).toBe(
+      `// @generated by expo-modules-cli. Edit only the doc comments by hand.
+// Regenerate with \`expo-modules typegen\`.
+
+import type { HostInstance, NativeSyntheticEvent, ViewProps } from 'react-native';
+
+export enum Quality {
+  low = 'low',
+  high = 'high',
+}
+
+export type LoadError = {
+  message?: string;
+};
+
+export type PlayerRef = HostInstance & {
+  isMuted: boolean;
+  readonly duration: number;
+  play(): Promise<void>;
+  seek(time: number): Promise<boolean>;
+  currentTime(): number;
+};
+
+export type PlayerProps = ViewProps & {
+  source?: string | null;
+  volume?: number;
+  quality?: Quality;
+  onLoad?: (event: NativeSyntheticEvent<Record<string, never>>) => void;
+  onError?: (event: NativeSyntheticEvent<LoadError>) => void;
+  ref?: React.Ref<PlayerRef>;
+};
+
+export type Player = React.ComponentType<PlayerProps>;
+`
+    );
+    expect(result.declarations).toContainEqual({
+      kind: 'view',
+      name: 'Player',
+      nativeName: 'PlayerView',
+      file: '/pkg/ios/PlayerView.swift',
+    });
+    expect(result.counts.views).toBe(1);
+  });
+
+  it('renders the ref of a view without @JS members as the host instance', () => {
+    const result = render({
+      ...emptySurface,
+      views: [
+        {
+          name: 'CardView',
+          jsName: 'CardView',
+          propsType: 'CardProps',
+          file: FILE,
+          props: [{ name: 'title', type: Str, optional: false, defaultValue: '""' }],
+          events: [],
+          functions: [],
+          properties: [],
+        },
+      ],
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.source).toContain(`import type { HostInstance, ViewProps } from 'react-native';
+
+export type CardViewRef = HostInstance;
+
+export type CardViewProps = ViewProps & {
+  title?: string;
+  ref?: React.Ref<CardViewRef>;
+};
+
+export type CardView = React.ComponentType<CardViewProps>;
+`);
+  });
+
+  it('accepts any prop of a view whose props struct the scan does not declare, and warns', () => {
+    const result = render({
+      ...emptySurface,
+      views: [
+        {
+          name: 'ExternalView',
+          jsName: 'ExternalView',
+          propsType: 'ExternalProps',
+          file: FILE,
+          functions: [],
+          properties: [],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export type ExternalViewProps = ViewProps & {
+  [prop: string]: unknown;
+  ref?: React.Ref<ExternalViewRef>;
+};
+`);
+    expect(result.warnings).toEqual([
+      {
+        kind: 'unknown',
+        file: FILE,
+        location: 'ExternalView',
+        message:
+          "the scan declares no @ViewProps struct named 'ExternalProps', so every prop of the view was rendered as unknown",
+      },
+    ]);
+  });
+
+  it('skips a view whose props or ref type name is taken, and a declaration that takes a name views import', () => {
+    const view = (jsName: string) => ({
+      name: `${jsName}View`,
+      jsName,
+      propsType: 'Props',
+      file: FILE,
+      props: [],
+      events: [],
+      functions: [],
+      properties: [],
+    });
+    const result = render({
+      ...emptySurface,
+      records: [
+        { name: 'ViewProps', file: FILE, properties: [] },
+        { name: 'PlayerRef', file: FILE, properties: [] },
+      ],
+      views: [view('Player'), view('Card')],
+    });
+    expect(result.warnings).toEqual([
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'ViewProps',
+        message:
+          "the TypeScript name 'ViewProps' belongs to a type imported from 'react-native', so this declaration was skipped",
+      },
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'PlayerView',
+        message:
+          "another declaration already uses the TypeScript name 'PlayerRef', so this one was skipped",
+      },
+    ]);
+    expect(result.source).not.toContain('PlayerProps');
+    expect(result.source).toContain('export type CardProps');
+  });
+
+  it('drops the backticks Swift needs around reserved words from the names of a view', () => {
+    const result = render({
+      ...emptySurface,
+      views: [
+        {
+          name: 'V',
+          jsName: 'V',
+          propsType: 'Props',
+          file: FILE,
+          props: [{ name: '`default`', type: Int, optional: false, defaultValue: '0' }],
+          events: [{ name: '`in`' }],
+          functions: [
+            {
+              name: '`delete`',
+              jsName: '`delete`',
+              parameters: [],
+              async: true,
+              throws: false,
+              static: false,
+            },
+          ],
+          properties: [],
+        },
+      ],
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.source).toContain('  default?: number;');
+    expect(result.source).toContain(
+      '  in?: (event: NativeSyntheticEvent<Record<string, never>>) => void;'
+    );
+    expect(result.source).toContain('  delete(): Promise<void>;');
+  });
+
+  describe('the package type', () => {
+    const module = (name: string, accessLevel?: string) => ({
+      name: `${name}Module`,
+      jsName: name,
+      accessLevel,
+      file: FILE,
+      classes: [],
+      events: [],
+      properties: [],
+      functions: [],
+    });
+    const sharedObject = (name: string, jsName: string, accessLevel?: string) => ({
+      name,
+      jsName,
+      accessLevel,
+      file: FILE,
+      events: [],
+      properties: [],
+      functions: [],
+    });
+    const view = (jsName: string, accessLevel?: string) => ({
+      name: `${jsName}Impl`,
+      jsName,
+      accessLevel,
+      propsType: 'Props',
+      file: FILE,
+      props: [],
+      events: [],
+      functions: [],
+      properties: [],
+    });
+
+    it('holds the public modules, top-level shared object classes, and views, as expo.packages does', () => {
+      const internalOnly = render({ ...emptySurface, modules: [module('Internal')] });
+      expect(internalOnly.source).not.toContain('NativePackage');
+
+      const result = render({
+        ...emptySurface,
+        records: [{ name: 'Options', accessLevel: 'public', file: FILE, properties: [] }],
+        sharedObjects: [
+          sharedObject('VideoPlayer', 'Player', 'public'),
+          sharedObject('Media.Item', 'Item', 'public'),
+          sharedObject('Cache', 'Cache'),
+        ],
+        classes: [sharedObject('Point', 'Point', 'public')],
+        modules: [module('Video', 'open'), module('Internal')],
+        views: [view('VideoView', 'public'), view('PreviewView', 'internal')],
+      });
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(`export type NativePackage = {
+  Video: Video;
+  Player: typeof Player;
+  VideoView: VideoView;
+};
+`);
+    });
+
+    it('is skipped with a warning when a declaration already uses its name', () => {
+      const result = render({
+        ...emptySurface,
+        records: [{ name: 'NativePackage', file: '/pkg/ios/Records.swift', properties: [] }],
+        modules: [module('Video', 'public')],
+      });
+      expect(result.source).toContain('export type NativePackage = {};');
+      expect(result.source).not.toContain('Video: Video;');
+      expect(result.source).not.toContain('requireOptionalNative');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'skipped',
+          file: '/pkg/ios/Records.swift',
+          location: 'NativePackage',
+          message:
+            "another declaration already uses the TypeScript name 'NativePackage', so the package type was skipped",
+        },
+      ]);
+    });
+
+    it('is the default export of the file, from requireOptionalNative with the name of the package', () => {
+      const result = render({ ...emptySurface, modules: [module('Video', 'public')] });
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(
+        "import { requireOptionalNative, type NativeModule } from 'expo';\n"
+      );
+      expect(result.source).toMatch(
+        /\nexport type NativePackage = {\n  Video: Video;\n};\n\nexport default requireOptionalNative<NativePackage>\('expo-video'\);\n$/
+      );
+    });
+
+    it('is not exported, with a warning, when the package has no name', () => {
+      const manifest = { path: '/pkg/package.json', name: null };
+      const result = render({ ...emptySurface, modules: [module('Video', 'public')] }, manifest);
+      expect(result.source).toContain('export type NativePackage = {');
+      expect(result.source).not.toContain('requireOptionalNative');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'skipped',
+          file: '/pkg/package.json',
+          location: 'name',
+          message:
+            'the package has no name, so the file does not export its native package. Add the npm name of the package',
+        },
+      ]);
+    });
+
+    it('takes the name of the requireOptionalNative import from the declarations', () => {
+      const result = render({
+        ...emptySurface,
+        modules: [module('Video', 'public'), module('requireOptionalNative', 'public')],
+      });
+      expect(result.warnings).toEqual([
+        {
+          kind: 'skipped',
+          file: FILE,
+          location: 'requireOptionalNativeModule',
+          message:
+            "the TypeScript name 'requireOptionalNative' belongs to the function imported from 'expo', so this declaration was skipped",
+        },
+      ]);
+      expect(result.source).toContain('export default requireOptionalNative<NativePackage>');
+    });
   });
 });

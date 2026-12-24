@@ -1,5 +1,6 @@
-import type { MetricInput } from 'expo-app-metrics';
 import { AppState } from 'react-native';
+
+import type { MetricInput } from '../../../app-metrics';
 
 // Navigation Total Blocking Time follows Coinbase's Performance Vitals definition: blocking time
 // in the 2 seconds after a user navigates.
@@ -73,19 +74,25 @@ export function createNavigationBlockingTime(onMeasured: (metric: MetricInput) =
     state === 'active' ? observe() : stop()
   );
 
+  // Starts a window for a new navigation and drops the previous one without reporting it.
+  const start = (startTime: number) => {
+    if (AppState.currentState !== 'active') return;
+    cancel();
+    const window: Window = {
+      start: startTime,
+      timer: setTimeout(
+        () => complete(window),
+        Math.max(0, startTime + WINDOW_MS - performance.now())
+      ),
+    };
+    current = window;
+  };
+
   return {
-    // Starts a window for a new navigation and drops the previous one without reporting it.
-    start(startTime: number) {
-      if (AppState.currentState !== 'active') return;
-      cancel();
-      const window: Window = {
-        start: startTime,
-        timer: setTimeout(
-          () => complete(window),
-          Math.max(0, startTime + WINDOW_MS - performance.now())
-        ),
-      };
-      current = window;
+    start,
+    // Starts a window like `start`, but keeps the current window when a page is focused in it.
+    startUnlessFocused(startTime: number) {
+      if (!current?.metric) start(startTime);
     },
     // Sets the metric of the latest navigation. Navigations without a metric are not reported.
     setMetric(metric: NavigationMetric, focusTime: number) {

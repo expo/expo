@@ -213,6 +213,7 @@ export type NativeStackNavigationOptions = {
    * Style object for header back title. Supported properties:
    * - fontFamily
    * - fontSize
+   * - letterSpacing
    *
    * Only supported on iOS and Web.
    *
@@ -221,6 +222,7 @@ export type NativeStackNavigationOptions = {
   headerBackTitleStyle?: StyleProp<{
     fontFamily?: string;
     fontSize?: number;
+    letterSpacing?: number;
   }>;
   /**
    * Icon to display in the header as the icon in the back button.
@@ -293,18 +295,18 @@ export type NativeStackNavigationOptions = {
    * - fontFamily
    * - fontSize
    * - fontWeight
+   * - letterSpacing
    * - color
    *
    * Only supported on iOS.
    *
    * @platform ios
    */
-  headerLargeTitleStyle?: StyleProp<{
-    fontFamily?: string;
-    fontSize?: number;
-    fontWeight?: string;
-    color?: ColorValue;
-  }>;
+  headerLargeTitleStyle?: StyleProp<
+    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight' | 'letterSpacing'> & {
+      color?: ColorValue;
+    }
+  >;
   /**
    * Whether to show the header. The header is shown by default.
    * Setting this to `false` hides the header.
@@ -421,10 +423,11 @@ export type NativeStackNavigationOptions = {
    * - fontFamily
    * - fontSize
    * - fontWeight
+   * - letterSpacing
    * - color
    */
   headerTitleStyle?: StyleProp<
-    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight'> & {
+    Pick<TextStyle, 'fontFamily' | 'fontSize' | 'fontWeight' | 'letterSpacing'> & {
       color?: ColorValue;
     }
   >;
@@ -921,6 +924,7 @@ type SharedHeaderItem = {
     fontFamily?: string;
     fontSize?: number;
     fontWeight?: string;
+    letterSpacing?: number;
     color?: ColorValue;
   };
   /**

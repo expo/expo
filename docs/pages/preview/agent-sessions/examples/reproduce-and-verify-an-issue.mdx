@@ -1,0 +1,77 @@
+---
+title: Reproduce and independently verify an issue
+sidebar_title: Reproduce and verify an issue
+description: Use one agent job to reproduce an issue, and a second agent job to check the same issue independently.
+hideTOC: true
+---
+
+Use an agent job to turn an issue report into reproducible evidence. A second agent job checks the same issue on its own, without the first agent's conclusion. When the two results disagree, the issue needs a person to look at it.
+
+This workflow starts manually, so that you can pass the issue URL and the revision to inspect.
+
+```yaml .eas/workflows/verify-issue.yml
+name: Reproduce and verify an issue
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_url:
+        description: The issue to investigate
+        type: string
+        required: true
+      revision:
+        description: The commit to inspect
+        type: string
+        required: true
+
+jobs:
+  reproduce:
+    name: Reproduce
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 20
+      limits:
+        builds: 0
+        concurrent_sandboxes: 1
+        sandbox_minutes: 20
+        simulator_minutes: 0
+      prompt: |
+        Investigate ${{ inputs.issue_url }} at revision ${{ inputs.revision }}.
+        First check whether the report is current and specific enough to test.
+        Then use the smallest check that could disprove the claim.
+        Record the exact commands, versions, results, and evidence.
+        Classify the result as REPRODUCED, NOT REPRODUCED, or BLOCKED.
+        A failed environment setup is not a reproduced application bug.
+        Do not change code, comment, or open a pull request.
+        Upload your evidence as artifacts and report their IDs.
+  verify:
+    name: Verify independently
+    type: agent
+    params:
+      agent_kind: codex
+      max_duration_minutes: 20
+      limits:
+        builds: 0
+        concurrent_sandboxes: 1
+        sandbox_minutes: 20
+        simulator_minutes: 0
+      prompt: |
+        Check ${{ inputs.issue_url }} at revision ${{ inputs.revision }}.
+        List each claim in the report, then try to disprove it with the smallest decisive check.
+        Separate an application failure from an environment failure.
+        Classify the result as REPRODUCED, NOT REPRODUCED, or BLOCKED.
+        Report the claims that you confirmed and the claims that you could not.
+        Do not change code, comment, or open a pull request.
+  report:
+    name: Report
+    type: doc
+    after: [reproduce, verify]
+    params:
+      md: |
+        # Issue verification
+        Issue: ${{ inputs.issue_url }}
+        Revision: ${{ inputs.revision }}
+        Reproduce: ${{ after.reproduce.outputs.agent_run_id }}
+        Verify: ${{ after.verify.outputs.agent_run_id }}
+```

@@ -1,8 +1,7 @@
-import { requireNativeView } from 'expo';
-import { type ComponentType, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface NavigationLinkProps extends CommonViewModifierProps {
   /**
@@ -16,10 +15,7 @@ export interface NavigationLinkProps extends CommonViewModifierProps {
   children: ReactNode;
 }
 
-const NavigationLinkNativeView: ComponentType<NavigationLinkProps> = requireNativeView(
-  'ExpoUI',
-  'NavigationLinkView'
-);
+const NavigationLinkNativeView = requireExpoUIView<NavigationLinkProps>('NavigationLinkView');
 
 /**
  * A view that controls a navigation presentation. In a `List` it renders as a row with a
@@ -39,13 +35,5 @@ const NavigationLinkNativeView: ComponentType<NavigationLinkProps> = requireNati
  * @platform ios
  */
 export function NavigationLink(props: NavigationLinkProps) {
-  const { modifiers, children, ...restProps } = props;
-  return (
-    <NavigationLinkNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {children}
-    </NavigationLinkNativeView>
-  );
+  return <NavigationLinkNativeView {...withModifiers(props)} />;
 }

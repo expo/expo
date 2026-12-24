@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.core.content.edit
 import host.exp.exponent.analytics.EXL
 import host.exp.exponent.kernel.ExperienceKey
-import host.exp.expoview.ExpoViewBuildConfig
 import host.exp.expoview.R
 import org.json.JSONException
 import org.json.JSONObject
@@ -55,9 +54,6 @@ class ExponentSharedPreferences(val context: Context) {
   fun delete(key: ExponentSharedPreferencesKey) =
     sharedPreferences.edit(commit = true) { remove(key.preferenceKey) }
 
-  fun shouldUseEmbeddedKernel() =
-    getBoolean(ExponentSharedPreferencesKey.USE_EMBEDDED_KERNEL_KEY)
-
   fun getUUID(): String? = exponentInstallationId.getUUID()
 
   fun getOrCreateUUID(): String = exponentInstallationId.getOrCreateUUID()
@@ -95,10 +91,8 @@ class ExponentSharedPreferences(val context: Context) {
     const val EXPERIENCE_METADATA_NOTIFICATION_CHANNELS = "notificationChannels"
 
     private val DEFAULT_VALUES = mutableMapOf(
-      ExponentSharedPreferencesKey.USE_EMBEDDED_KERNEL_KEY to ExpoViewBuildConfig.USE_EMBEDDED_KERNEL,
       ExponentSharedPreferencesKey.IS_ONBOARDING_FINISHED_KEY to false,
-      ExponentSharedPreferencesKey.NUX_HAS_FINISHED_FIRST_RUN_KEY to false,
-      ExponentSharedPreferencesKey.SHOULD_NOT_USE_KERNEL_CACHE to false
+      ExponentSharedPreferencesKey.NUX_HAS_FINISHED_FIRST_RUN_KEY to false
     )
   }
 
@@ -115,17 +109,12 @@ class ExponentSharedPreferences(val context: Context) {
   }
 
   enum class ExponentSharedPreferencesKey(val preferenceKey: String) {
-    // Dev options
-    USE_EMBEDDED_KERNEL_KEY("use_embedded_kernel"),
-
     // Other
     FCM_TOKEN_KEY("fcm_token"),
     REFERRER_KEY("referrer"),
     NUX_HAS_FINISHED_FIRST_RUN_KEY("nux_has_finished_first_run"),
     IS_ONBOARDING_FINISHED_KEY("is_onboarding_finished"),
     LAST_FATAL_ERROR_DATE_KEY("last_fatal_error_date_key"),
-    SHOULD_NOT_USE_KERNEL_CACHE("should_not_use_kernel_cache"),
-    KERNEL_REVISION_ID("kernel_revision_id"),
     LEGACY_AUTH_SESSION("expo_auth_session"),
     OKHTTP_CACHE_VERSION_KEY("okhttp_cache_version"),
     HISTORY("history")

@@ -214,6 +214,16 @@ describe('startHeadlessAsync', () => {
     await devServer.stopAsync();
     expect(events('devserver')).toHaveBeenCalledWith('stop', expect.anything());
   });
+
+  it(`does not announce a headless server over Bonjour`, async () => {
+    const devServer = new MockBundlerDevServer(
+      '/',
+      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+    );
+    await devServer.startAsync({ location: {}, port: 3000, headless: true });
+
+    expect(devServer['bonjour']).toBeNull();
+  });
 });
 
 describe('openPlatformAsync', () => {
@@ -273,6 +283,20 @@ describe('openPlatformAsync', () => {
         expect(url).toBe(platform === 'ios' ? 'mock-apple-url' : 'mock-android-url');
       });
     }
+
+    it(`reports working while opening an ${platform} project`, async () => {
+      const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const devServer = await getRunningServer();
+      const runtime = platform === 'ios' ? 'simulator' : 'emulator';
+      await devServer.openPlatformAsync(runtime);
+
+      const label = platform === 'ios' ? 'iOS' : 'Android';
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        `\x1b]7501;state=working:app=expo:msg=${Buffer.from(`Opening on ${label}`).toString('base64')}\x1b\\`,
+        `\x1b]7501;state=clear\x1b\\`,
+      ]);
+      write.mockRestore();
+    });
   }
 });
 

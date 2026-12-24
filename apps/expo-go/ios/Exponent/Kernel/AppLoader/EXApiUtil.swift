@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-import EXManifests
+public import EXManifests
 
 @objc(EXApiUtil)
 @objcMembers
@@ -19,6 +19,25 @@ public class ApiUtil: NSObject {
 
   public static func bundleUrlFromManifest(_ manifest: Manifest, relativeTo manifestUrl: URL?) -> URL? {
     return self.encodedUrlFromString(manifest.bundleUrl(), relativeTo: manifestUrl)
+  }
+
+  /**
+   Returns the manifest JSON with `extra.expoClient.iconUrl` resolved against the URL the manifest was
+   served from. Development servers send it relative to that URL, like the bundle URL.
+   */
+  public static func manifestJSONByResolvingIconUrl(_ manifestJSON: [String: Any], relativeTo manifestUrl: URL?) -> [String: Any] {
+    guard var extra = manifestJSON["extra"] as? [String: Any],
+      var expoClient = extra["expoClient"] as? [String: Any],
+      let iconUrl = expoClient["iconUrl"] as? String,
+      !iconUrl.isEmpty,
+      let resolvedUrl = encodedUrlFromString(iconUrl, relativeTo: manifestUrl) else {
+      return manifestJSON
+    }
+    var resolvedManifestJSON = manifestJSON
+    expoClient["iconUrl"] = resolvedUrl.absoluteString
+    extra["expoClient"] = expoClient
+    resolvedManifestJSON["extra"] = extra
+    return resolvedManifestJSON
   }
 
   public static func encodedUrlFromString(_ urlString: String) -> URL? {

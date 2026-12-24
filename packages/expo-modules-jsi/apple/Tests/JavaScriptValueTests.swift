@@ -135,6 +135,37 @@ struct JavaScriptValueTests {
   }
 
   @Test
+  func `getString narrows ASCII-only strings that the engine stores as UTF-16`() throws {
+    // Hermes keeps the encoding of a string when it slices it, so slicing a non-ASCII character
+    // off a UTF-16 string leaves ASCII text in UTF-16 storage.
+    for count in [2, 5, 15, 16, 17, 31, 32, 33, 64, 100, 511, 512, 4096] {
+      let value = try runtime.eval("('\\u0100' + 'a'.repeat(\(count))).slice(1)")
+      #expect(value.getString() == String(repeating: "a", count: count))
+    }
+    let boundary = try runtime.eval("('\\u0100' + '\\u007F'.repeat(40)).slice(1)")
+    #expect(boundary.getString() == String(repeating: "\u{7F}", count: 40))
+  }
+
+  @Test
+  func `getString keeps non-ASCII units next to long ASCII runs`() throws {
+    func a(_ count: Int) -> String {
+      return String(repeating: "a", count: count)
+    }
+    let cases: [(source: String, expected: String)] = [
+      ("'a'.repeat(100) + '\\u00E9'", a(100) + "\u{E9}"),
+      ("'\\u00E9' + 'a'.repeat(100)", "\u{E9}" + a(100)),
+      ("'a'.repeat(33) + '\\u0080'", a(33) + "\u{80}"),
+      ("'a'.repeat(20) + '\\u0100' + 'a'.repeat(20)", a(20) + "\u{100}" + a(20)),
+      ("'\\u0100'.repeat(40)", String(repeating: "\u{100}", count: 40)),
+      ("'\\u0080'.repeat(4096)", String(repeating: "\u{80}", count: 4096)),
+      ("'a'.repeat(4095) + '\\uD83C\\uDF89'", a(4095) + "\u{1F389}"),
+    ]
+    for (source, expected) in cases {
+      #expect(try runtime.eval(source).getString() == expected, "\(source)")
+    }
+  }
+
+  @Test
   func `getString handles string built with String(runtime, ...)`() {
     let value = JavaScriptValue(runtime, "round-trip 🎉")
     #expect(value.getString() == "round-trip 🎉")
@@ -766,6 +797,14 @@ struct JavaScriptValueTests {
     #expect(try runtime.eval("42").isThenable() == false)
     #expect(JavaScriptValue.null().isThenable() == false)
     #expect(JavaScriptValue.undefined().isThenable() == false)
+  }
+
+  @Test
+  func `isThenable is false when the then getter throws`() throws {
+    let value = try runtime.eval("({ get then() { throw new Error('then getter') } })")
+    #expect(value.isThenable() == false)
+    // The getter's error doesn't stay behind for a later call.
+    #expect(try runtime.eval("1 + 1").getInt() == 2)
   }
 }
 

@@ -62,6 +62,25 @@ struct JavaScriptSymbolTests {
     #expect((first == second) == true)
   }
 
+  // MARK: - Shared symbols
+
+  @Test
+  func `init returns the shared symbol`() throws {
+    let wellKnown = try JavaScriptSymbol(runtime, .wellKnown(.iterator))
+    let iterator = try runtime.eval("Symbol.iterator").asSymbol()
+    #expect((wellKnown == iterator) == true)
+
+    let registered = try JavaScriptSymbol(runtime, .for("expo.tag"))
+    let tag = try runtime.eval("Symbol.for('expo.tag')").asSymbol()
+    #expect((registered == tag) == true)
+  }
+
+  @Test
+  func `a string literal is the key of a registered symbol`() {
+    let symbol: JavaScriptSymbol.Shared = "expo.tag"
+    #expect(symbol == .for("expo.tag"))
+  }
+
   // MARK: - Values
 
   @Test
@@ -88,9 +107,10 @@ struct JavaScriptSymbolTests {
   }
 
   @Test
-  func `unowned getSymbol reads the borrowed symbol`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("Symbol.iterator").ref())
-    let symbol = buffer.unownedValue(at: 0).getSymbol(in: runtime)
+  func `getSymbol of a borrowed value reads the symbol`() throws {
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("Symbol.iterator"), at: 0)
+    let symbol = buffer.borrowedValue(at: 0).getSymbol(in: runtime)
     #expect((symbol == (try JavaScriptSymbol.wellKnown(runtime, .iterator))) == true)
   }
 
@@ -131,16 +151,21 @@ struct JavaScriptSymbolTests {
     #expect(symbol.toString() == "Symbol(key)")
     let encoded = try JavaScriptSymbol.encode(symbol, in: runtime)
     let isSame = try runtime.eval("(value) => value === globalThis.symbol").getFunction()
-    #expect(try isSame.call(arguments: encoded.ref()).getBool() == true)
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(encoded, at: 0)
+    let matches = try isSame.call(arguments: arguments).getBool()
+    #expect(matches == true)
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("Symbol('key')").ref(), "key")
-    let symbol = try JavaScriptSymbol.decode(buffer.unownedValue(at: 0), in: runtime)
+  func `decodes from a borrowed value`() throws {
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("Symbol('key')"), at: 0)
+    try buffer.emplace("key", at: 1, in: runtime)
+    let symbol = try JavaScriptSymbol.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(symbol.toString() == "Symbol(key)")
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptSymbol.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptSymbol.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

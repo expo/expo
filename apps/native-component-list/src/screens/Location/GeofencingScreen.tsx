@@ -5,7 +5,9 @@ import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import React, { useEffect, useMemo, useState } from 'react';
 import { NativeSyntheticEvent, Platform, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
 
 const GEOFENCING_TASK = 'geofencing';
@@ -138,7 +140,7 @@ function GeofencingAppleScreen() {
           isMyLocationEnabled: true,
         }}
       />
-      <View style={styles.buttons}>
+      <SafeAreaView style={styles.buttons} edges={['bottom']}>
         <View style={styles.leftButtons}>
           <Button
             disabled={!isGeofencing && geofencingRegions.length === 0}
@@ -148,7 +150,7 @@ function GeofencingAppleScreen() {
           />
         </View>
         <Button buttonStyle={styles.button} title="Center" onPress={centerMap} />
-      </View>
+      </SafeAreaView>
     </View>
   );
 }
@@ -156,10 +158,10 @@ function GeofencingAppleScreen() {
 function GeofencingAndroidScreen() {
   return (
     <View style={styles.screen}>
-      <Text style={styles.notSupportedText}>
+      <BodyText style={styles.notSupportedText}>
         This example is currently not supported on Android 🤖{'\n'}
         If you are reading this, you were chosen to make it 🤓
-      </Text>
+      </BodyText>
     </View>
   );
 }

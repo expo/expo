@@ -15,7 +15,6 @@ open class BaseTestClass {
 
     fun beforeClass() {
       KernelConfig.IS_TEST = true
-      KernelConfig.FORCE_NO_KERNEL_DEBUG_MODE = true
       KernelConfig.HIDE_ONBOARDING = true
 
       uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())

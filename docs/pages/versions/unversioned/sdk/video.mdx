@@ -53,13 +53,13 @@ You can configure `expo-video` using its built-in [config plugin](/config-plugin
     {
       name: 'supportsBackgroundPlayback',
       description:
-        'A boolean value to enable background playback support. If `true`, on iOS, the `audio` key is added to the `UIBackgroundModes` array in the **Info.plist** file. If `false`, the key is removed. When `undefined`, the key is not modified. On Android, when `true` adds foreground service permissions and creates a expo-video foreground service in AndroidManifest.xml.',
+        'A boolean value to enable background playback support. If `true`, on iOS, the `audio` key is added to the `UIBackgroundModes` array in the **Info.plist** file. If `false` or `undefined`, the key is not modified. On Android, when `true` adds foreground service permissions and creates a expo-video foreground service in AndroidManifest.xml.',
       default: 'undefined',
     },
     {
       name: 'supportsPictureInPicture',
       description:
-        'A boolean value to enable Picture-in-Picture on Android and iOS. If `true`, enables the `android:supportsPictureInPicture` property on Android and adds the `audio` key to the `UIBackgroundModes` array in the **Info.plist** file on iOS. If `false`, the key is removed. When `undefined`, the configuration is not modified.',
+        'A boolean value to enable Picture-in-Picture on Android and iOS. If `true`, enables the `android:supportsPictureInPicture` property on Android and adds the `audio` key to the `UIBackgroundModes` array in the **Info.plist** file on iOS. If `false`, the Android property is removed and the iOS `audio` key is not modified. When `undefined`, the configuration is not modified.',
       default: 'undefined',
     },
   ]}
@@ -409,9 +409,9 @@ The main customization points are the fields on `VideoAssetTransportProvider` an
 
 A typical setup looks as follows:
 
-1. Create an Expo module with [`create-expo-module`](/modules/get-started/).
-2. Add a class that conforms to `VideoAssetTransportProvider`.
-3. Register the provider in the module's `OnCreate` block.
+1. Create an Expo module with [`create-expo-module`](/modules/get-started/). The example uses the [Expo Modules API 2.0](/more/create-expo-module/#--modules-api) and a module named `CustomVideoTransport`.
+2. Add `s.dependency 'ExpoVideo'` to the module's podspec and define a class that conforms to `VideoAssetTransportProvider`.
+3. Register the provider in the module's `didCreate()` method.
 4. Build the app so the native module is compiled into your project.
 
 If you only need the provider in a single app, use the [local Expo module](/modules/get-started/#add-a-new-module-to-an-existing-application) flow.
@@ -423,12 +423,13 @@ If you want to reuse the provider across multiple apps, use the [standalone Expo
 1. Define the provider and load plan. After creating the module, add a class that conforms to `VideoAssetTransportProvider`. In `makeLoadPlan(for:)`, inspect the `VideoAssetSourceDescriptor` and return `nil` for sources you do not want to handle.
 
 ```swift
+import Foundation
 import ExpoVideo
 
 final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
   static let providerIdentifier = "com.example.video-transport"
 
-  let identifier = Self.providerIdentifier
+  let identifier = ExampleVideoTransportProvider.providerIdentifier
   let priority = 500
 
   func makeLoadPlan(for source: VideoAssetSourceDescriptor) -> VideoAssetLoadPlan? {
@@ -436,6 +437,7 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
       return nil
     }
 
+    // Replace this example URL with the HLS playlist for the source.
     let transformedURL = URL(string: "http://127.0.0.1:8080/master.m3u8")!
 
     return VideoAssetLoadPlan(
@@ -446,25 +448,22 @@ final class ExampleVideoTransportProvider: VideoAssetTransportProvider {
 }
 ```
 
-2. To register the provider, the recommended place to register a provider is an Expo module's `OnCreate` block. This ensures the provider is available before videos start loading.
+2. Register the provider in `didCreate()` when Expo creates the module. Remove it in `willDestroy()` when Expo destroys the module.
 
 ```swift
 import ExpoModulesCore
 import ExpoVideo
 
+@ExpoModule("CustomVideoTransport")
 public final class CustomVideoTransportModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("CustomVideoTransport")
+  public override func didCreate() {
+    VideoAssetTransportRegistry.registerProvider(ExampleVideoTransportProvider())
+  }
 
-    OnCreate {
-      VideoAssetTransportRegistry.registerProvider(ExampleVideoTransportProvider())
-    }
-
-    OnDestroy {
-      VideoAssetTransportRegistry.unregisterProvider(
-        withId: ExampleVideoTransportProvider.providerIdentifier
-      )
-    }
+  public override func willDestroy() {
+    VideoAssetTransportRegistry.unregisterProvider(
+      withId: ExampleVideoTransportProvider.providerIdentifier
+    )
   }
 }
 ```
@@ -473,7 +472,7 @@ public final class CustomVideoTransportModule: Module {
 
 You can use the following complete examples for a better grasp of how to use this API.
 
-- [Basic DASH support provider](https://github.com/expo/expo/tree/main/apps/bare-expo/modules/expo-video-dash-support-module) - a local module in Bare Expo that provides limited DASH support for `expo-video` on iOS.
+- [Basic DASH support provider](https://github.com/expo/expo/tree/main/apps/bare-expo/modules/expo-video-dash-support-module) - a local module in Bare Expo that provides limited DASH support for `expo-video` on iOS. This example uses the Module DSL and registers the provider in an `OnCreate` block.
 - [`expo-video` iOS caching](https://github.com/expo/expo/blob/main/packages/expo-video/ios/Cache/CacheVideoAssetTransportProvider.swift) - the built-in cache provider implementation.
 
 </Collapsible>

@@ -128,7 +128,7 @@ class HomeViewModel : ViewModel(), DefaultLifecycleObserver {
 
     if (nsdPreferences.filterByUsername) {
       val currentUsername = (sessionService.user.value as? UserState.LoggedIn)
-        ?.data?.meUserActor?.username
+        ?.data?.meActor?.username
       if (currentUsername != null) {
         filtered = filtered.filter { it.username == currentUsername }.toSet()
       }

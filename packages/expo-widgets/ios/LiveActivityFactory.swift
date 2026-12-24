@@ -46,10 +46,7 @@ final class LiveActivityFactory: SharedObject {
         activity = try Activity.request(attributes: attributes, content: content, pushType: pushType)
       }
 
-      let instance = LiveActivity(id: activity.id, name: name)
-      instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: LiveActivityFactory.pushNotificationsEnabled)
-      instances[activity.id] = instance
-      return instance
+      return instance(for: activity)
     } catch let error as ScheduledLiveActivitiesNotSupportedException {
       throw error
     } catch {
@@ -65,17 +62,14 @@ final class LiveActivityFactory: SharedObject {
     let activityIDs = Set(activities.map(\.id))
     instances = instances.filter { activityIDs.contains($0.key) }
 
-    return activities.map { activity in
-      if let instance = instances[activity.id] {
-        instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: Self.pushNotificationsEnabled)
-        return instance
-      }
+    return activities.map(instance(for:))
+  }
 
-      let instance = LiveActivity(id: activity.id, name: name)
-      instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: Self.pushNotificationsEnabled)
-      instances[activity.id] = instance
-      return instance
-    }
+  private func instance(for activity: Activity<LiveActivityAttributes>) -> LiveActivity {
+    let instance = instances[activity.id] ?? LiveActivity(id: activity.id, name: name)
+    instance.startObserving(activity, pushNotificationsEnabled: Self.pushNotificationsEnabled)
+    instances[activity.id] = instance
+    return instance
   }
 
   override func sharedObjectWillRelease() {

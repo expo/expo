@@ -4,13 +4,13 @@ plugins {
 }
 
 group = 'host.exp.exponent'
-version = '58.0.11'
+version = '59.0.3'
 
 android {
   namespace "expo.modules.filesystem"
   defaultConfig {
     versionCode 30
-    versionName "58.0.11"
+    versionName "59.0.3"
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
   }
   testOptions {
@@ -26,7 +26,7 @@ dependencies {
 
   testImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
   testImplementation 'junit:junit:4.13.2'
-  testImplementation 'org.robolectric:robolectric:4.16'
+  testImplementation 'org.robolectric:robolectric:4.18.1'
 
   if (project.findProject(':expo-modules-test-core')) {
     androidTestImplementation project(':expo-modules-test-core')

@@ -9,6 +9,7 @@ import { env, envIsWebcontainer } from '../../utils/env';
 import { CommandError } from '../../utils/errors';
 import { isInteractive } from '../../utils/interactive';
 import { openBrowserAsync } from '../../utils/open';
+import { withProgramStatus } from '../../utils/programStatus';
 import type { BaseResolveDeviceProps, PlatformManager } from '../platforms/PlatformManager';
 import { AsyncNgrok } from './AsyncNgrok';
 import { AsyncWsTunnel } from './AsyncWsTunnel';
@@ -219,6 +220,9 @@ export abstract class BundlerDevServer {
     return false;
   }
 
+  /** Shows a menu pinned under the terminal logs, or removes it when `message` is `null`. */
+  public setTerminalMenu(_message: string | null): void {}
+
   public abstract startTypeScriptServices(): Promise<void>;
 
   public async watchEnvironmentVariables(): Promise<void> {
@@ -333,6 +337,7 @@ export abstract class BundlerDevServer {
   protected async startBonjourAsync() {
     // This is used to make Expo Go open the project in either Expo Go, or the web browser.
     // Must come after ngrok (`startTunnelAsync`) setup.
+    if (this.isHeadless) return;
     if (!this.bonjour) {
       this.bonjour = new Bonjour(this.projectRoot, this.getInstance()?.location.port);
     }
@@ -533,7 +538,10 @@ export abstract class BundlerDevServer {
 
     const runtime = this.isTargetingNative() ? (this.isDevClient ? 'custom' : 'expo') : 'web';
     const manager = await this.getPlatformManagerAsync(launchTarget);
-    return manager.openAsync({ runtime }, resolver);
+    return withProgramStatus(
+      { state: 'working', msg: `Opening on ${launchTarget === 'simulator' ? 'iOS' : 'Android'}` },
+      () => manager.openAsync({ runtime }, resolver)
+    );
   }
 
   /** Open the dev server in a runtime. */

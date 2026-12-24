@@ -1,8 +1,8 @@
 import { requireNativeView } from 'expo';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface GaugeProps extends CommonViewModifierProps {
   /**
@@ -53,20 +53,10 @@ const GaugeNativeView: React.ComponentType<NativeGaugeProps> = requireNativeView
  * Renders a SwiftUI `Gauge` component.
  */
 export function Gauge(props: GaugeProps) {
-  const {
-    modifiers,
-    children,
-    currentValueLabel,
-    minimumValueLabel,
-    maximumValueLabel,
-    ...restProps
-  } = props;
+  const { children, currentValueLabel, minimumValueLabel, maximumValueLabel, ...restProps } = props;
 
   return (
-    <GaugeNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
+    <GaugeNativeView {...withModifiers(restProps)}>
       {children && <Slot name="label">{children}</Slot>}
       {currentValueLabel && <Slot name="currentValue">{currentValueLabel}</Slot>}
       {minimumValueLabel && <Slot name="minimumValue">{minimumValueLabel}</Slot>}

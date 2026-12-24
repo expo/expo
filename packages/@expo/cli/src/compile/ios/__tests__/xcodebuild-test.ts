@@ -25,6 +25,7 @@ describe(getXcodeBuildArgs, () => {
       '-hideShellScriptEnvironment',
       'COCOAPODS_PARALLEL_CODE_SIGN=true',
       'COMPILER_INDEX_STORE_ENABLE=NO',
+      'ARCHS=$(NATIVE_ARCH)',
     ]);
   });
 });
@@ -57,6 +58,8 @@ describe(getAppPathAsync, () => {
       ...getXcodeBuildArgs(props),
       '-showBuildSettings',
       '-json',
+      '-resultBundlePath',
+      expect.stringMatching(/build-settings\.xcresult$/),
     ]);
   });
 

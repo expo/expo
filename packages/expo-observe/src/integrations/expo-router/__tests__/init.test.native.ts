@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import AppMetrics from 'expo-app-metrics';
-
+import AppMetrics from '../../../app-metrics';
 import { createNavigationBlockingTime } from '../../shared/navigation/blockingTime';
 import { initListeners, initRouterIntegration } from '../init';
 import type { RouterPerformanceMark, RouterPerformanceObserver } from '../router';
 import { createRouterIntegrationStorage, type RouterIntegrationStorage } from '../storage';
 
-jest.mock('expo-app-metrics', () => {
+jest.mock('../../../app-metrics', () => {
   const mainSession = {
     id: 'session-1',
     type: 'main',
@@ -26,6 +25,7 @@ jest.mock('../router', () => ({ optionalRouter: undefined, isRouterInstalled: fa
 jest.mock('../../shared/navigation/blockingTime', () => ({
   createNavigationBlockingTime: jest.fn(() => ({
     start: jest.fn(),
+    startUnlessFocused: jest.fn(),
     setMetric: jest.fn(),
     dispose: jest.fn(),
   })),
@@ -549,20 +549,9 @@ describe('initListeners', () => {
   });
 });
 
-describe('navigation total blocking time flag', () => {
-  it.each([undefined, true, {}, { experimental_totalBlockingTime: false }])(
-    'does not measure tbt when the experimental flag is not enabled (config: %p)',
-    (config) => {
-      mockCreateNavigationBlockingTime.mockClear();
-      setRouterConfig(config);
-      expect(mockCreateNavigationBlockingTime).not.toHaveBeenCalled();
-    }
-  );
-});
-
 describe('navigation total blocking time', () => {
   beforeEach(async () => {
-    setRouterConfig({ experimental_totalBlockingTime: true });
+    setRouterConfig(true);
     focus(events, 'a');
     await flushAsync();
   });
@@ -593,6 +582,15 @@ describe('navigation total blocking time', () => {
     expect(lastBlockingTime().start.mock.calls).toEqual([[1000], [1300]]);
   });
 
+  it('keeps the tbt window of a focused page when a navigator reconciles its route names', () => {
+    dispatch(events, 'PUSH', 1000);
+    focus(events, 'b', undefined, 1100);
+    dispatch(events, 'ROUTE_NAMES_CHANGED', 1200);
+
+    expect(lastBlockingTime().start.mock.calls).toEqual([[1000]]);
+    expect(lastBlockingTime().startUnlessFocused.mock.calls).toEqual([[1200]]);
+  });
+
   it('links the tbt metric at the focus mark time', async () => {
     dispatch(events, 'NAVIGATE', 1000);
     focus(events, 'b', undefined, 1250);
@@ -608,7 +606,7 @@ describe('navigation total blocking time', () => {
   });
 
   it('filters route params from tbt', async () => {
-    setRouterConfig({ filteredParams: ['token'], experimental_totalBlockingTime: true });
+    setRouterConfig({ filteredParams: ['token'] });
     dispatch(events, 'NAVIGATE');
     focus(events, 'b', { pathname: '/b?token=secret', params: { token: 'secret' } });
     await flushAsync();

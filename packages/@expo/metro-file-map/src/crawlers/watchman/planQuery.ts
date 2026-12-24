@@ -23,18 +23,30 @@ export function planQuery({
   since,
   directoryFilters,
   extensions,
+  additionalFiles = [],
   includeSha1,
   includeSymlinks,
 }: {
   readonly since: WatchmanQuerySince | null | undefined;
   readonly directoryFilters: readonly string[];
   readonly extensions: readonly string[];
+  // Posix paths, relative to the watch root, of regular files to include
+  // whatever their extension.
+  readonly additionalFiles?: readonly string[];
   readonly includeSha1: boolean;
   readonly includeSymlinks: boolean;
 }): {
   query: WatchmanQuery;
   queryGenerator: string;
 } {
+  // Watchman's `suffix` term matches case-insensitively, and given 3 or more
+  // suffixes it compares only the segment after the last dot[1], so it can't
+  // match a multi-part extension such as `d.ts`. Querying by the last segment
+  // of each extension matches a superset of the files the crawler includes,
+  // and the crawler filters the results by the full extension.
+  // [1] https://github.com/facebook/watchman/blob/11b116546968a285c10386fb7048fd68a7b26c29/watchman/query/suffix.cpp#L29-L42
+  const suffixes = [...new Set(extensions.map((ext) => ext.slice(ext.lastIndexOf('.') + 1)))];
+
   const fields = ['name', 'exists', 'mtime_ms', 'size'];
   if (includeSha1) {
     fields.push('content.sha1hex');
@@ -57,8 +69,14 @@ export function planQuery({
     fields.push('type');
   }
 
+  // Regular files to include: those with a listed suffix, and listed files.
+  const includedFileTerm: WatchmanExpression =
+    additionalFiles.length > 0
+      ? ['anyof', ['suffix', suffixes], ['name', additionalFiles, 'wholename']]
+      : ['suffix', suffixes];
+
   const allOfTerms: WatchmanExpression[] = includeSymlinks
-    ? [['anyof', ['allof', ['type', 'f'], ['suffix', extensions]], ['type', 'l']]]
+    ? [['anyof', ['allof', ['type', 'f'], includedFileTerm], ['type', 'l']]]
     : [['type', 'f']];
 
   const query: WatchmanQuery = { fields };
@@ -105,21 +123,21 @@ export function planQuery({
     query.glob = directoryFilters.map((directory) => `${directory}/**`);
     query.glob_includedotfiles = true;
     queryGenerator = 'glob';
-  } else if (!includeSymlinks) {
+  } else if (!includeSymlinks && additionalFiles.length === 0) {
     // Use the `suffix` generator with no path/extension filtering, as long
-    // as we don't need (suffixless) directory symlinks.
-    query.suffix = extensions;
+    // as we don't need (suffixless) directory symlinks or listed files.
+    query.suffix = suffixes;
     queryGenerator = 'suffix';
   } else {
-    // Fall back to `all` if we need symlinks and don't have a clock or
-    // directory filters.
+    // Fall back to `all` if we need symlinks or listed files and don't have a
+    // clock or directory filters.
     queryGenerator = 'all';
   }
 
   // `includeSymlinks` implies we need (suffixless) directory links. In the
   // case of the `suffix` generator, a suffix expression would be redundant.
   if (!includeSymlinks && queryGenerator !== 'suffix') {
-    allOfTerms.push(['suffix', extensions]);
+    allOfTerms.push(includedFileTerm);
   }
 
   // If we only have one "all of" expression we can use it directly, otherwise

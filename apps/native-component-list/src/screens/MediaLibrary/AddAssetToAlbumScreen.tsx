@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { Asset, Album, requestPermissionsAsync } from 'expo-media-library';
+import { Asset, Album, MediaLibrary } from 'expo-media-library';
 import { useEffect, useState } from 'react';
 import {
   View,
@@ -10,7 +10,9 @@ import {
   FlatList,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 enum TestState {
   ADD_ALBUM = 'addAlbum',
@@ -36,7 +38,7 @@ const AddAssetToAlbumScreen = () => {
 
   useEffect(() => {
     const requestPermissions = async () => {
-      const { status } = await requestPermissionsAsync();
+      const { status } = await MediaLibrary.requestPermissions();
       if (status === 'denied') {
         Alert.alert('Permission denied', 'Cannot proceed without media library permissions.');
         setTestState(TestState.ERROR);
@@ -207,7 +209,7 @@ const AddAssetToAlbumScreen = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={Platform.OS === 'ios' ? ['bottom'] : []}>
       {testState === TestState.ERROR && <Text>Error occurred</Text>}
       {testState === TestState.ADD_ALBUM && renderAddAlbum()}
       {testState === TestState.ADDING_ALBUM && <ActivityIndicator size="large" color="#0000ff" />}
@@ -221,7 +223,7 @@ const AddAssetToAlbumScreen = () => {
           {renderAlbumAssets()}
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 

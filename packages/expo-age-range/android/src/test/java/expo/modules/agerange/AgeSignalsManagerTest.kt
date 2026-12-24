@@ -2,10 +2,8 @@ package expo.modules.agerange
 
 import android.app.Activity
 import android.os.Looper
-import com.google.android.play.agesignals.AgeSignalsAccessRequest
 import com.google.android.play.agesignals.AgeSignalsAccessResult
 import com.google.android.play.agesignals.AgeSignalsException
-import com.google.android.play.agesignals.AgeSignalsRequest
 import com.google.android.play.agesignals.AgeSignalsResult
 import com.google.android.play.agesignals.model.AgeRangeSource
 import com.google.android.play.agesignals.model.AgeSignalsErrorCode
@@ -23,6 +21,9 @@ import org.robolectric.Shadows.shadowOf
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Date
+
+private const val PLAY_SERVICES_VERSION_OUTDATED_MESSAGE =
+  "Age Signals request failed (code -7) because Google Play services is out of date. Update Google Play services, then retry."
 
 @RunWith(RobolectricTestRunner::class)
 class AgeSignalsManagerTest {
@@ -62,24 +63,40 @@ class AgeSignalsManagerTest {
     var ageRangeResult: AgeRangeResult? = null
     var errorResult: CodedException? = null
 
-    fakeManager
-      .checkAgeSignals(AgeSignalsRequest.builder().build())
-      .addOnCanceledListener {
-      }
-      .addOnFailureListener { exception ->
-        val codedException = processAgeSignalsError(exception)
-        errorResult = codedException
-      }
-      .addOnSuccessListener { ageSignalsResult ->
-        ageRangeResult = AgeRangeResult(ageSignalsResult)
-      }
+    requestAgeRange(
+      ageSignalsManager = fakeManager,
+      onSuccess = { result -> ageRangeResult = result },
+      onError = { error -> errorResult = error }
+    )
 
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals(null, ageRangeResult)
     assertNotNull("Expected error callback to be called", errorResult)
-    assertEquals("Age Signals Error: -7", errorResult!!.message)
+    assertEquals(PLAY_SERVICES_VERSION_OUTDATED_MESSAGE, errorResult!!.message)
     assertEquals(AgeSignalsErrorCode.PLAY_SERVICES_VERSION_OUTDATED.toString(), errorResult.code)
+  }
+
+  @Test
+  fun `explains how to resolve an app that Google Play did not install`() {
+    val fakeManager = FakeAgeSignalsManager().apply {
+      setNextAgeSignalsException(AgeSignalsException(AgeSignalsErrorCode.APP_NOT_OWNED))
+    }
+
+    var errorResult: CodedException? = null
+    requestAgeRange(
+      ageSignalsManager = fakeManager,
+      onSuccess = { throw AssertionError("Unexpected success: $it") },
+      onError = { errorResult = it }
+    )
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertNotNull("Expected error callback to be called", errorResult)
+    assertEquals(
+      "Age Signals request failed (code -9) because Google Play did not install this app. Install the app from Google Play. To test without a Play install, call `setFakeAgeSignals` in a debuggable build.",
+      errorResult!!.message
+    )
+    assertEquals(AgeSignalsErrorCode.APP_NOT_OWNED.toString(), errorResult.code)
   }
 
   @Test
@@ -116,23 +133,16 @@ class AgeSignalsManagerTest {
     }
 
     var errorResult: CodedException? = null
-    fakeManager
-      .requestAgeSignalsAccess(
-        AgeSignalsAccessRequest.builder().setActivity(Robolectric.buildActivity(Activity::class.java).setup().get()).build()
-      )
-      .addOnCanceledListener {
-        throw AssertionError("Unexpected cancellation")
-      }
-      .addOnFailureListener { exception ->
-        errorResult = processAgeSignalsError(exception)
-      }
-      .addOnSuccessListener { accessResult ->
-        throw AssertionError("Unexpected success: ${AgeSignalsStatusValue.fromPlayValue(accessResult.ageSignalsStatus())?.value}")
-      }
+    requestAgeSignalsAccess(
+      ageSignalsManager = fakeManager,
+      activity = Robolectric.buildActivity(Activity::class.java).setup().get(),
+      onSuccess = { throw AssertionError("Unexpected success: $it") },
+      onError = { errorResult = it }
+    )
     shadowOf(Looper.getMainLooper()).idle()
 
     assertNotNull("Expected error callback to be called", errorResult)
-    assertEquals("Age Signals Error: -7", errorResult!!.message)
+    assertEquals(PLAY_SERVICES_VERSION_OUTDATED_MESSAGE, errorResult!!.message)
     assertEquals(AgeSignalsErrorCode.PLAY_SERVICES_VERSION_OUTDATED.toString(), errorResult.code)
   }
 
@@ -145,20 +155,15 @@ class AgeSignalsManagerTest {
 
     var called = false
     var accessStatus: String? = null
-    fakeManager
-      .requestAgeSignalsAccess(
-        AgeSignalsAccessRequest.builder().setActivity(Robolectric.buildActivity(Activity::class.java).setup().get()).build()
-      )
-      .addOnCanceledListener {
-        throw AssertionError("Unexpected cancellation")
-      }
-      .addOnFailureListener { exception ->
-        throw AssertionError("Unexpected error: ${processAgeSignalsError(exception)}")
-      }
-      .addOnSuccessListener { accessResult ->
+    requestAgeSignalsAccess(
+      ageSignalsManager = fakeManager,
+      activity = Robolectric.buildActivity(Activity::class.java).setup().get(),
+      onSuccess = {
         called = true
-        accessStatus = AgeSignalsStatusValue.fromPlayValue(accessResult.ageSignalsStatus())?.value
-      }
+        accessStatus = it
+      },
+      onError = { throw AssertionError("Unexpected error: $it") }
+    )
     shadowOf(Looper.getMainLooper()).idle()
 
     assertEquals("Expected success callback for status $status", true, called)
@@ -169,18 +174,11 @@ class AgeSignalsManagerTest {
     val fakeManager = FakeAgeSignalsManager().apply { setNextAgeSignalsResult(result) }
 
     var ageRangeResult: AgeRangeResult? = null
-    fakeManager
-      .checkAgeSignals(AgeSignalsRequest.builder().build())
-      .addOnCanceledListener {
-        throw AssertionError("Unexpected cancellation")
-      }
-      .addOnFailureListener { exception ->
-        val codedException = processAgeSignalsError(exception)
-        throw AssertionError("Unexpected error: $codedException")
-      }
-      .addOnSuccessListener { ageSignalsResult ->
-        ageRangeResult = AgeRangeResult(ageSignalsResult)
-      }
+    requestAgeRange(
+      ageSignalsManager = fakeManager,
+      onSuccess = { ageRangeResult = it },
+      onError = { throw AssertionError("Unexpected error: $it") }
+    )
     shadowOf(Looper.getMainLooper()).idle()
 
     assertNotNull("Expected success callback to be called", ageRangeResult)

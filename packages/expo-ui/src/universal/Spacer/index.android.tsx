@@ -7,6 +7,7 @@ import {
   type ModifierConfig,
 } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { SpacerProps } from './types';
@@ -31,6 +32,7 @@ export function Spacer({
   modifiers: extraModifiers,
 }: SpacerProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('style', style);
 
   if (hidden) return null;
 
@@ -49,13 +51,13 @@ export function Spacer({
   }
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { disabled, hidden, testID },
     [...layoutMods, ...(extraModifiers ?? [])],
     { componentName: 'Spacer' }
   );
 
-  return <ComposeSpacer modifiers={modifiers} />;
+  return autoHost.render(<ComposeSpacer modifiers={modifiers} />);
 }
 
 export * from './types';

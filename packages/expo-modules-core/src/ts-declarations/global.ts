@@ -114,6 +114,17 @@ declare namespace ExpoGlobal {
   export function reloadAppAsync(reason: string): Promise<void>;
 
   /**
+   * Returns the value that the JavaScript runtime before a development reload set for the key,
+   * or `null` on the first launch of the app process and in release builds.
+   */
+  export function getDevReloadState(key: string): string | null;
+
+  /**
+   * Sets a value for the JavaScript runtime after a development reload to read.
+   */
+  export function setDevReloadState(key: string, value: string): void;
+
+  /**
    * Installs Expo Modules inside the worklets UI runtime.
    * @param uiRuntimeHolder The UI runtime holder from `getUIRuntimeHolder()` in
    * `react-native-worklets`.

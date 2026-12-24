@@ -71,6 +71,18 @@ class ContentFitDownsampleStrategy(
   private var wasTriggered = false
   private val safeStrategy = SafeDownsampleStrategy(decodeFormat)
 
+  /**
+   * The size of the source that this request decoded, or -1 when the decoder has not called
+   * [getScaleFactor], for example on a memory cache hit.
+   */
+  @Volatile
+  var decodedSourceWidth = -1
+    private set
+
+  @Volatile
+  var decodedSourceHeight = -1
+    private set
+
   override fun getScaleFactor(
     sourceWidth: Int,
     sourceHeight: Int,
@@ -83,6 +95,8 @@ class ContentFitDownsampleStrategy(
     if (!wasTriggered) {
       target.sourceWidth = sourceWidth
       target.sourceHeight = sourceHeight
+      decodedSourceWidth = sourceWidth
+      decodedSourceHeight = sourceHeight
       wasTriggered = true
     }
 

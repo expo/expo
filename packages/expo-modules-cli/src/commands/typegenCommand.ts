@@ -11,10 +11,12 @@ const DEFAULT_OUTPUT_PATH = path.join('src', 'native.types.ts');
 const HELP = `Usage: expo-modules typegen [options] [packageDir]
 
 Generates TypeScript types for the native API an Expo module exports to
-JavaScript: its @ExpoModule, @SharedObject, @Record, and @Union types and
-Enumerable enums. Scans the package directory (default: the current directory)
-for Swift sources and writes them to a single TypeScript file. Doc comments
-written in that file stay on the next run.
+JavaScript: its @ExpoModule, @SharedObject, @Record, and @Union types,
+Enumerable enums, @ExpoView views, and NativePackage, the type of the object
+that requireNative returns for the package. The default export of the file is
+that object, or null on platforms without it. Scans the package directory
+(default: the current directory) for Swift sources and writes them to a single
+TypeScript file. Doc comments written in that file stay on the next run.
 
 Options:
   -o, --out <path>  The TypeScript file to write, relative to the package
@@ -118,8 +120,8 @@ export async function typegenCommand(argv: string[]) {
 }
 
 /** `1 module`, `2 modules`. */
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
+function count(n: number, noun: string, plural = `${noun}s`): string {
+  return `${n} ${n === 1 ? noun : plural}`;
 }
 
 /**
@@ -190,16 +192,18 @@ export function describeWarnings(warnings: GenerateTypesWarning[]): string | nul
 
 /** The non-zero declaration counts, e.g. `1 module, 4 enums`. */
 export function describeCounts(counts: DeclarationCounts): string {
-  const parts: [number, string][] = [
+  const parts: [number, string, string?][] = [
     [counts.modules, 'module'],
     [counts.sharedObjects, 'shared object'],
+    [counts.classes, 'class', 'classes'],
     [counts.records, 'record'],
     [counts.enums, 'enum'],
     [counts.unions, 'union'],
+    [counts.views, 'view'],
   ];
   return parts
     .filter(([n]) => n > 0)
-    .map(([n, noun]) => count(n, noun))
+    .map(([n, noun, plural]) => count(n, noun, plural))
     .join(', ');
 }
 

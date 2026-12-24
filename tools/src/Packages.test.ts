@@ -79,3 +79,31 @@ it('prefers an iOS podspec over an Apple podspec when neither is configured', as
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+describe('hasNativeTestsAsync (android)', () => {
+  it('excludes androidTest-only packages from local unit tests', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-android-tests-'));
+    try {
+      await fs.mkdir(path.join(root, 'android/src/androidTest'), { recursive: true });
+      const pkg = new Package(root, { name: 'fixture-inst', version: '1.0.0', scripts: {} });
+      assert.equal(await pkg.hasNativeTestsAsync('android'), false);
+      assert.equal(await pkg.hasNativeInstrumentationTestsAsync('android'), true);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('detects src/test and src/testDebug as local unit tests', async () => {
+    for (const dir of ['android/src/test', 'android/src/testDebug']) {
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-android-tests-'));
+      try {
+        await fs.mkdir(path.join(root, dir), { recursive: true });
+        const pkg = new Package(root, { name: 'fixture-local', version: '1.0.0', scripts: {} });
+        assert.equal(await pkg.hasNativeTestsAsync('android'), true);
+        assert.equal(await pkg.hasNativeInstrumentationTestsAsync('android'), false);
+      } finally {
+        await fs.rm(root, { recursive: true, force: true });
+      }
+    }
+  });
+});

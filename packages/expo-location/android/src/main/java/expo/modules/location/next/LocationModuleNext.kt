@@ -1,9 +1,9 @@
 package expo.modules.location.next
 
 import android.content.Context
+import android.hardware.SensorManager
 import android.location.LocationManager
 import android.os.Build
-import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.location.LocationServices
@@ -20,6 +20,8 @@ import expo.modules.location.next.geocoding.GeocodingQuery
 import expo.modules.location.next.geocoding.InvalidCoordinatesException
 import expo.modules.location.next.geocoding.geocode
 import expo.modules.location.next.geocoding.ReverseGeocodeOptions
+import expo.modules.location.next.geofencing.GeofencingHandle
+import expo.modules.location.next.geofencing.GeofencingRegion
 import expo.modules.location.next.locationForegroundService.BackgroundSessionOptions
 import expo.modules.location.next.locationForegroundService.BackgroundSessionState
 import expo.modules.location.next.locationForegroundService.LocationForegroundService
@@ -32,11 +34,9 @@ import expo.modules.location.next.locationProviders.EnableLocationServicesResult
 import expo.modules.location.next.locationProviders.FallbackLocationProvider
 import expo.modules.location.next.locationProviders.GmsLocationProvider
 import expo.modules.location.next.locationProviders.LocationProvider
-import expo.modules.location.next.locationProviders.ProviderResult
+import expo.modules.location.next.locationProviders.UpdatesSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import expo.modules.location.next.locationProviders.WatchPositionParameters
-import expo.modules.location.next.locationProviders.PositionUpdatesSession
 import java.lang.ref.WeakReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -46,12 +46,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import expo.modules.kotlin.records.Record
 
 private const val MISSING_NOTIFICATION_PERMISSION_WARNING =
   "[expo-location] Starting the location foreground service without the `android.permission.POST_NOTIFICATIONS` " +
     "permission. The service runs and location updates are not throttled, but its notification " +
     "does not appear in the notification drawer."
 class TaskManagerNotFoundException : CodedException("TaskManager module not found")
+class LocationServicesDisabledException :
+  CodedException("Location services are disabled on this device. Call enableLocationServices() or turn them on in the system settings, then try again")
 
 class LocationModuleNext : Module() {
   private val context: Context
@@ -60,7 +63,7 @@ class LocationModuleNext : Module() {
   private val permissionsManager: Permissions
     get() = appContext.permissions ?: throw NoPermissionsModuleException()
 
-  val watchSessions: MutableList<WeakReference<PausableWatchSession>> = mutableListOf()
+  val watchSessions: MutableList<WeakReference<PausableWatchSession<*, *>>> = mutableListOf()
   val fusedLocationProviderInstance: SharedRef<LocationProvider> by lazy {
     val fusedLocationProvider = LocationServices.getFusedLocationProviderClient(context)
 
@@ -100,11 +103,23 @@ class LocationModuleNext : Module() {
     }
   }
 
-  fun createPositionWatchHandle(initialParameters: WatchPositionParameters, session: PositionUpdatesSession): PositionWatchHandle = synchronized(watchSessions) {
-    val areUpdatesAllowed = shouldWatchersRun()
-    val pausableSession = PausableWatchSession(initialParameters, session, areUpdatesAllowed)
+  private fun <Parameters, Data : Record> registerWatch(parameters: Parameters, source: UpdatesSource<Parameters, Data>): PausableWatchSession<Parameters, Data> = synchronized(watchSessions) {
+    val pausableSession = PausableWatchSession(parameters, source, shouldWatchersRun())
     watchSessions.add(WeakReference(pausableSession))
-    return@synchronized PositionWatchHandle(pausableSession)
+    return@synchronized pausableSession
+  }
+
+  private fun refreshHeadingReferencePosition() {
+    if (!permissionsManager.hasForegroundPermissions() || headingReferenceJob?.isActive == true) {
+      return
+    }
+    headingReferenceJob = appContext.backgroundCoroutineScope.launch {
+      runCatching {
+        currentLocationProvider.getPosition(HEADING_REFERENCE_FIX_OPTIONS).getOrThrow("getPosition")
+      }.onSuccess { position ->
+        headingDeclination = position.declination()
+      }
+    }
   }
 
   override fun definition() = ModuleDefinition {
@@ -200,11 +215,26 @@ class LocationModuleNext : Module() {
     Function("watchPosition") { profile: LocationProfile? ->
       permissionsManager.ensureForegroundPermissions()
       val parameters = (profile ?: LocationProfile.DEFAULT).watchParameters()
-      return@Function createPositionWatchHandle(parameters, currentLocationProvider.watchPosition().getOrThrow("watchPosition"))
+      return@Function PositionWatchHandle(registerWatch(parameters, currentLocationProvider.watchPosition().getOrThrow("watchPosition")))
+    }
+
+    Function("watchHeading") { options: HeadingWatchOptions? ->
+      val filter = validatedHeadingFilter(options?.filter ?: DEFAULT_HEADING_FILTER)
+      val trueHeading = options?.trueHeading ?: true
+      val parameters = WatchHeadingParameters(filter, trueHeading)
+      val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+      val source = HeadingUpdatesSource(sensorManager)
+      if (!source.canDeliverUpdates()) {
+        throw HeadingUnavailableException()
+      }
+      if (trueHeading) {
+        refreshHeadingReferencePosition()
+      }
+      return@Function HeadingWatchHandle(registerWatch(parameters, source), ::refreshHeadingReferencePosition)
     }
 
     Function("hasLocationServicesEnabled") { ->
-      hasLocationServicesEnabled()
+      locationManager.hasLocationServicesEnabled()
     }
 
     Class(LocationUpdatesHandle::class) {
@@ -217,35 +247,42 @@ class LocationModuleNext : Module() {
       }
 
       AsyncFunction("start") { handle: LocationUpdatesHandle ->
-        permissionsManager.ensureBackgroundPermissions()
-
-        val locationTaskConsumer = getExistingOrNewLocationTaskConsumer(handle, taskManager)
-          .getOrThrow("getLocationTaskConsumerClass")
-
-        val optionsMap = handle.profile.toBackgroundUpdatesParameters().toMap()
-        taskManager.registerTask(handle.taskName, locationTaskConsumer, optionsMap)
+        handle.start(permissionsManager, taskManager)
       }
 
       AsyncFunction("stop") { handle: LocationUpdatesHandle ->
-        val registeredConsumer = handle.locationProvider.getRegisteredTaskConsumerClass(taskManager, handle.taskName)
-        if (registeredConsumer is ProviderResult.Available) {
-          taskManager.unregisterTask(handle.taskName, registeredConsumer.value)
-        }
+        handle.stop(taskManager)
       }
 
       AsyncFunction("hasStarted") { handle: LocationUpdatesHandle ->
-        val registeredConsumer = handle.locationProvider.getRegisteredTaskConsumerClass(taskManager, handle.taskName)
-        return@AsyncFunction registeredConsumer is ProviderResult.Available
+        return@AsyncFunction handle.hasStarted(taskManager)
       }
 
       Function("status") { handle: LocationUpdatesHandle ->
-        val registeredConsumer = handle.locationProvider.getRegisteredTaskConsumerClass(taskManager, handle.taskName)
-        return@Function LocationTaskConsumer.statusOf(handle.taskName, registeredConsumer is ProviderResult.Available)
+        return@Function handle.status(taskManager)
+      }
+    }
+
+    Class(GeofencingHandle::class) {
+      Constructor { taskName: String ->
+        GeofencingHandle(taskName, currentLocationProvider)
+      }
+
+      AsyncFunction("start") { handle: GeofencingHandle, regions: List<GeofencingRegion> ->
+        handle.start(regions, locationManager, permissionsManager, taskManager)
+      }
+
+      AsyncFunction("stop") { handle: GeofencingHandle ->
+        handle.stop(taskManager)
+      }
+
+      AsyncFunction("hasStarted") { handle: GeofencingHandle ->
+        return@AsyncFunction handle.hasStarted(taskManager)
       }
     }
 
     AsyncFunction("enableLocationServices") Coroutine { ->
-      if (hasLocationServicesEnabled()) {
+      if (locationManager.hasLocationServicesEnabled()) {
         return@Coroutine true
       }
       locationServicesPrompt?.let {
@@ -276,7 +313,7 @@ class LocationModuleNext : Module() {
 
     OnActivityResult { _, payload ->
       if (payload.requestCode == SETTINGS_REQUEST_CODE) {
-        locationServicesPrompt?.complete(hasLocationServicesEnabled())
+        locationServicesPrompt?.complete(locationManager.hasLocationServicesEnabled())
       }
     }
 
@@ -327,44 +364,70 @@ class LocationModuleNext : Module() {
 
     Class(PositionWatchHandle::class) {
       Constructor {
-        throw PositionWatchHandleCreationException()
+        throw WatchHandleCreationException("PositionWatchHandle")
       }
 
       Events(POSITION_CHANGED)
 
-      Function("pause") { locationWatchHandle: PositionWatchHandle ->
-        locationWatchHandle.session.pause()
+      Function("pause") { handle: PositionWatchHandle ->
+        handle.pause()
       }
 
-      Function("resume") { locationWatchHandle: PositionWatchHandle ->
-        return@Function locationWatchHandle.session.resume()
+      Function("resume") { handle: PositionWatchHandle ->
+        return@Function handle.resume()
       }
 
-      Function("withProfile") { locationWatchHandle: PositionWatchHandle, profile: LocationProfile ->
-        locationWatchHandle.session.withProfile(profile)
-        locationWatchHandle
+      Function("withProfile") { handle: PositionWatchHandle, profile: LocationProfile ->
+        handle.withProfile(profile)
       }
 
-      Function("withInterval") { locationWatchHandle: PositionWatchHandle, interval: Duration ->
-        if (interval < Duration.ZERO || interval == Duration.INFINITE) {
-          throw InvalidWatchIntervalException(interval)
-        }
-        locationWatchHandle.session.withInterval(interval)
-        locationWatchHandle
+      Function("withInterval") { handle: PositionWatchHandle, interval: Duration ->
+        handle.withInterval(interval)
       }
 
-      Function("restart") { locationWatchHandle: PositionWatchHandle ->
-        return@Function locationWatchHandle.session.restart()
+      Function("restart") { handle: PositionWatchHandle ->
+        return@Function handle.restart()
       }
 
-      Function("status") { locationWatchHandle: PositionWatchHandle ->
-        locationWatchHandle.session.status(isForegrounded)
+      Function("status") { handle: PositionWatchHandle ->
+        handle.status(isForegrounded)
+      }
+    }
+
+    Class(HeadingWatchHandle::class) {
+      Constructor {
+        throw WatchHandleCreationException("HeadingWatchHandle")
+      }
+
+      Events(HEADING_CHANGED)
+
+      Function("pause") { handle: HeadingWatchHandle ->
+        handle.pause()
+      }
+
+      Function("resume") { handle: HeadingWatchHandle ->
+        handle.resume()
+      }
+
+      Function("withFilter") { handle: HeadingWatchHandle, degrees: Double ->
+        handle.withFilter(degrees)
+      }
+
+      Function("withTrueHeading") { handle: HeadingWatchHandle, enabled: Boolean ->
+        handle.withTrueHeading(enabled)
+      }
+
+      Function("restart") { handle: HeadingWatchHandle ->
+        return@Function handle.restart()
+      }
+
+      Function("status") { handle: HeadingWatchHandle ->
+        handle.status(isForegrounded)
       }
     }
 
     OnDestroy {
       modulesStarted.decrementAndGet()
-      pollForegroundServiceJob?.cancel()
       synchronized(watchSessions) {
         for (session in watchSessions) {
           session.get()?.release()
@@ -402,6 +465,7 @@ class LocationModuleNext : Module() {
   }
 
   private var pollForegroundServiceJob: Job? = null
+  private var headingReferenceJob: Job? = null
 
   // Poll the foreground service so that if it promotes or dies we can update the watch sessions.
   private fun startPollingForegroundService() {
@@ -428,11 +492,9 @@ class LocationModuleNext : Module() {
     }
   }
 
-  private fun hasLocationServicesEnabled(): Boolean {
-    return LocationManagerCompat.isLocationEnabled(locationManager)
-  }
-
   companion object {
-    @Volatile var modulesStarted = AtomicInteger(0)
+    val modulesStarted = AtomicInteger(0)
+
+    @Volatile var headingDeclination: Double? = null
   }
 }

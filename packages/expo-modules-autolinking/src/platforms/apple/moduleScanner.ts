@@ -25,7 +25,11 @@ interface ScannedClass {
   jsName: string;
   /** The spelled access modifier, or `internal` when none is written. */
   accessLevel: 'open' | 'public' | 'package' | 'internal' | 'fileprivate' | 'private';
-  /** Absolute path of the source file the module was found in. */
+  /**
+   * Absolute path of the source file the module was found in, as the scanner reports it. Symlinks
+   * are resolved with Foundation, which isn't always `fs.realpathSync`'s result on macOS: see
+   * `resolveScannedFile`.
+   */
   file: string;
   /**
    * The Apple platforms the class compiles on. Empty when the condition can't be evaluated
@@ -40,7 +44,7 @@ interface ScanWarning {
   line: number;
 }
 
-export interface ScanModulesOutput {
+export interface ScanPackagesOutput {
   schemaVersion: number;
   modules: ScannedClass[];
   sharedObjects?: ScannedClass[];
@@ -51,7 +55,7 @@ export interface ScanModulesOutput {
 
 /** The part of the `expo-modules-macros` API used here. */
 export interface ModulesScanner {
-  scanModules(paths: string[], options?: { timeout?: number }): Promise<ScanModulesOutput>;
+  scanPackages(paths: string[], options?: { timeout?: number }): Promise<ScanPackagesOutput>;
 }
 
 /**
@@ -63,7 +67,9 @@ export function loadModulesScanner(resolutionBasePath: string): ModulesScanner |
     const scanner = require(
       require.resolve('expo-modules-macros', { paths: [resolutionBasePath] })
     );
-    return typeof scanner?.scanModules === 'function' ? scanner : null;
+    // `scanModules` is the name before expo-modules-macros 0.37.0.
+    const scanPackages = scanner?.scanPackages ?? scanner?.scanModules;
+    return typeof scanPackages === 'function' ? { scanPackages } : null;
   } catch {
     return null;
   }
@@ -116,8 +122,9 @@ export function hasModuleAnnotations(packageRoot: string): boolean {
 }
 
 /**
- * The directory to scan for each package. Paths are realpath-resolved to match the scanner's
- * output, and a directory shared by two package names (an npm alias) is kept for the first one.
+ * The directory to scan for each package. Paths are realpath-resolved, and a directory shared by
+ * two package names (an npm alias) is kept for the first one. The scanner's paths aren't always
+ * the same as these: see `resolveScannedFile`.
  */
 export function collectPackageRoots(searchResults: SearchResults): Record<string, string> {
   const packageRoots: Record<string, string> = {};
@@ -145,15 +152,15 @@ export function collectPackageRoots(searchResults: SearchResults): Record<string
 export async function scanExpoModulesAsync(
   scanner: ModulesScanner,
   packageRoots: Record<string, string>
-): Promise<ScanModulesOutput | null> {
+): Promise<ScanPackagesOutput | null> {
   const roots = Object.values(packageRoots);
   if (!roots.length) {
     return null;
   }
 
-  let output: ScanModulesOutput;
+  let output: ScanPackagesOutput;
   try {
-    output = await scanner.scanModules(roots, { timeout: 5000 });
+    output = await scanner.scanPackages(roots, { timeout: 5000 });
   } catch (error: any) {
     console.warn(
       `warning: Scanning for Expo modules failed, only modules declared in expo-module.config.json will be linked: ${error.message ?? error}`
@@ -173,7 +180,7 @@ export async function scanExpoModulesAsync(
 export interface PackageClass {
   /** The Swift class name. */
   name: string;
-  /** Absolute path of the source file the class was found in. */
+  /** Real path (as `fs.realpathSync` gives it) of the source file the class was found in. */
   file: string;
 }
 
@@ -191,7 +198,7 @@ export interface ScannedPackageClasses {
  * Groups the scanned modules, shared objects and views by package, as `groupScannedClasses` does.
  */
 export function groupScannedPackageClasses(
-  output: ScanModulesOutput,
+  output: ScanPackagesOutput,
   packageRoots: Record<string, string>,
   platform: SupportedPlatform
 ): ScannedPackageClasses {
@@ -208,11 +215,26 @@ export function groupScannedPackageClasses(
  * Groups the scanned modules by package, as `groupScannedClasses` does.
  */
 export function groupScannedModules(
-  output: ScanModulesOutput,
+  output: ScanPackagesOutput,
   packageRoots: Record<string, string>,
   platform: SupportedPlatform
 ): Record<string, PackageClass[]> {
   return groupScannedClasses(output.modules, '@ExpoModule', packageRoots, platform);
+}
+
+/**
+ * The real path of a scanned source file, to compare with realpath-resolved directories (the package
+ * roots here, the pod directories in `apple.ts`).
+ * The scanner resolves symlinks with Foundation, which drops the `/private` prefix of `/private/tmp`
+ * and `/private/var` on macOS, so its paths differ from `fs.realpathSync` for a project in those
+ * directories. Falls back to the reported path when the file can't be resolved.
+ */
+function resolveScannedFile(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
+  }
 }
 
 /**
@@ -227,7 +249,6 @@ function groupScannedClasses(
   packageRoots: Record<string, string>,
   platform: SupportedPlatform
 ): Record<string, PackageClass[]> {
-  const targetPlatformName = SCANNER_PLATFORM_NAMES[platform];
   const rootEntries = Object.entries(packageRoots).sort(
     ([, rootA], [, rootB]) => rootB.length - rootA.length
   );
@@ -240,12 +261,7 @@ function groupScannedClasses(
     if (typeof scannedClass.file !== 'string' || typeof scannedClass.name !== 'string') {
       continue;
     }
-    // An empty list is a condition the scanner couldn't evaluate (it already warned), so skip it
-    // for the umbrella platform too.
-    if (
-      !scannedClass.platforms?.length ||
-      (targetPlatformName && !scannedClass.platforms.includes(targetPlatformName))
-    ) {
+    if (!compilesForPlatform(scannedClass, platform)) {
       continue;
     }
     if (scannedClass.accessLevel !== 'public' && scannedClass.accessLevel !== 'open') {
@@ -262,7 +278,8 @@ function groupScannedClasses(
       }
       continue;
     }
-    const owner = rootEntries.find(([, root]) => isPathInside(scannedClass.file, root));
+    const file = resolveScannedFile(scannedClass.file);
+    const owner = rootEntries.find(([, root]) => isPathInside(file, root));
     if (!owner) {
       continue;
     }
@@ -273,7 +290,58 @@ function groupScannedClasses(
       continue;
     }
     seenClasses.add(scannedClass.name);
-    (grouped[packageName] ??= []).push({ name: scannedClass.name, file: scannedClass.file });
+    (grouped[packageName] ??= []).push({ name: scannedClass.name, file });
   }
   return grouped;
+}
+
+/**
+ * Whether the scanned class compiles for the platform. An empty list is a condition the scanner
+ * couldn't evaluate (it already warned), so the class is left out for the umbrella platform too.
+ */
+function compilesForPlatform(scannedClass: ScannedClass, platform: SupportedPlatform): boolean {
+  const targetPlatformName = SCANNER_PLATFORM_NAMES[platform];
+  return (
+    !!scannedClass.platforms?.length &&
+    (!targetPlatformName || scannedClass.platforms.includes(targetPlatformName))
+  );
+}
+
+/** The names of the scanned classes of each kind. */
+export interface ScannedClassNames {
+  /** The `@ExpoModule` classes. */
+  modules: string[];
+  /** The `@SharedObject` classes. */
+  sharedObjects: string[];
+  /** The `@ExpoView` classes. */
+  views: string[];
+}
+
+/**
+ * Picks the inline classes from the scan: the ones that compile for the platform, each name once,
+ * sorted by code unit. Inline modules compile in the app target, the Swift module of the modules
+ * provider, so it can reference `internal` and `package` classes too. A `private` or `fileprivate`
+ * class is an opt-out.
+ */
+export function pickInlineClassNames(
+  output: ScanPackagesOutput,
+  platform: SupportedPlatform
+): ScannedClassNames {
+  const pick = (classes: ScannedClass[] = []) => {
+    const names = classes
+      .filter(
+        (scannedClass) =>
+          typeof scannedClass.name === 'string' &&
+          scannedClass.accessLevel !== 'private' &&
+          scannedClass.accessLevel !== 'fileprivate' &&
+          compilesForPlatform(scannedClass, platform)
+      )
+      .map((scannedClass) => scannedClass.name);
+    return [...new Set(names)].sort();
+  };
+  return {
+    modules: pick(output.modules),
+    sharedObjects: pick(output.sharedObjects),
+    views: pick(output.views),
+  };
 }

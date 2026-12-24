@@ -7,7 +7,7 @@ import {
   hasModuleAnnotations,
   scanExpoModulesAsync,
   type ModulesScanner,
-  type ScanModulesOutput,
+  type ScanPackagesOutput,
 } from '../apple/moduleScanner';
 
 afterEach(() => {
@@ -21,7 +21,7 @@ const packageRoots: Record<string, string> = {
   'expo-camera': '/app/node_modules/expo-camera',
 };
 
-function scannerOutput(partial: Partial<ScanModulesOutput>): ScanModulesOutput {
+function scannerOutput(partial: Partial<ScanPackagesOutput>): ScanPackagesOutput {
   return {
     schemaVersion: 2,
     modules: [],
@@ -31,9 +31,9 @@ function scannerOutput(partial: Partial<ScanModulesOutput>): ScanModulesOutput {
   };
 }
 
-function mockScanner(result: ScanModulesOutput | Error): ModulesScanner {
+function mockScanner(result: ScanPackagesOutput | Error): ModulesScanner {
   return {
-    scanModules: jest.fn(() =>
+    scanPackages: jest.fn(() =>
       result instanceof Error ? Promise.reject(result) : Promise.resolve(result)
     ),
   };
@@ -45,7 +45,7 @@ describe(scanExpoModulesAsync, () => {
 
     await scanExpoModulesAsync(scanner, packageRoots);
 
-    expect(scanner.scanModules).toHaveBeenCalledWith(
+    expect(scanner.scanPackages).toHaveBeenCalledWith(
       ['/app/node_modules/expo-clipboard', '/app/node_modules/expo-camera'],
       { timeout: 5000 }
     );
@@ -82,7 +82,7 @@ describe(scanExpoModulesAsync, () => {
 
     expect(
       await scanExpoModulesAsync(
-        mockScanner(new Error('`scan-modules` returned schema version 3')),
+        mockScanner(new Error('`scan-packages` returned schema version 3')),
         packageRoots
       )
     ).toBeNull();
@@ -95,7 +95,7 @@ describe(scanExpoModulesAsync, () => {
     const scanner = mockScanner(scannerOutput({}));
 
     expect(await scanExpoModulesAsync(scanner, {})).toBeNull();
-    expect(scanner.scanModules).not.toHaveBeenCalled();
+    expect(scanner.scanPackages).not.toHaveBeenCalled();
   });
 
   it('prints the scanner warnings with their locations', async () => {
@@ -198,6 +198,42 @@ describe(groupScannedModules, () => {
     });
 
     expect(groupScannedModules(output, packageRoots, 'ios')).toEqual({});
+  });
+
+  it('assigns a module whose reported path reaches its package through a symlink', () => {
+    // On macOS `/tmp` and `/var` are symlinks into `/private`. The roots come from
+    // `fs.realpathSync`, while the scanner reports the path without the `/private` prefix.
+    vol.fromJSON({
+      '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift': '',
+    });
+    vol.symlinkSync('/private/tmp', '/tmp');
+    const output = scannerOutput({
+      modules: [
+        {
+          name: 'ClipboardModule',
+          jsName: 'ExpoClipboard',
+          accessLevel: 'public',
+          file: '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+          platforms: ALL_PLATFORMS,
+        },
+      ],
+    });
+
+    expect(
+      groupScannedModules(
+        output,
+        { 'expo-clipboard': '/private/tmp/app/node_modules/expo-clipboard' },
+        'ios'
+      )
+    ).toEqual({
+      'expo-clipboard': [
+        {
+          name: 'ClipboardModule',
+          // The real path, which is what the pod lookup in `apple.ts` compares with.
+          file: '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift',
+        },
+      ],
+    });
   });
 
   it('skips a class that does not compile for the platform being linked', () => {
@@ -413,7 +449,7 @@ describe(groupScannedPackageClasses, () => {
   function scannedClass(
     name: string,
     file: string,
-    accessLevel: ScanModulesOutput['modules'][number]['accessLevel'] = 'public'
+    accessLevel: ScanPackagesOutput['modules'][number]['accessLevel'] = 'public'
   ) {
     return { name, jsName: name, accessLevel, file, platforms: ALL_PLATFORMS };
   }

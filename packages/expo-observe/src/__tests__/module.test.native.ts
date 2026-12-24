@@ -6,6 +6,7 @@ const mockNativeTarget = {
   configure: jest.fn(),
   setBundleDefaults: jest.fn(),
   dispatchEvents: jest.fn(() => Promise.resolve()),
+  setConsent: jest.fn(),
 };
 // The real native module is a JSI host object.
 // Mirror that here so the AppMetrics-fallback tests exercise the actual on-device bug — a fallback
@@ -29,15 +30,17 @@ const mockWithSpan = jest.fn();
 const mockRecordSpan = jest.fn();
 
 const mockSetErrorHandlerEnabled = jest.fn();
+const mockSetLongTaskThreshold = jest.fn();
 
 jest.mock('expo', () => ({
   requireNativeModule: jest.fn(() => mockNative),
 }));
 
-jest.mock('expo-app-metrics', () => ({
+jest.mock('../app-metrics', () => ({
   __esModule: true,
   default: mockAppMetrics,
   setErrorHandlerEnabled: mockSetErrorHandlerEnabled,
+  setLongTaskThreshold: mockSetLongTaskThreshold,
   startSpan: mockStartSpan,
   withSpan: mockWithSpan,
   recordSpan: mockRecordSpan,
@@ -78,10 +81,11 @@ beforeEach(() => {
   jest.resetModules();
   warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
   jest.doMock('expo', () => ({ requireNativeModule: jest.fn(() => mockNative) }));
-  jest.doMock('expo-app-metrics', () => ({
+  jest.doMock('../app-metrics', () => ({
     __esModule: true,
     default: mockAppMetrics,
     setErrorHandlerEnabled: mockSetErrorHandlerEnabled,
+    setLongTaskThreshold: mockSetLongTaskThreshold,
     startSpan: mockStartSpan,
     withSpan: mockWithSpan,
     recordSpan: mockRecordSpan,
@@ -235,6 +239,19 @@ describe('module Proxy', () => {
     expect(Observe.startSpan).toBe(mockStartSpan);
     expect(Observe.withSpan).toBe(mockWithSpan);
     expect(Observe.recordSpan).toBe(mockRecordSpan);
+  });
+
+  it('forwards longTaskThreshold to the long task observer', () => {
+    const Observe = loadModule();
+    Observe.configure({ environment: 'test', longTaskThreshold: 1000 });
+    expect(mockSetLongTaskThreshold).toHaveBeenCalledWith(1000);
+  });
+
+  it('clears the long task threshold when configure omits longTaskThreshold', () => {
+    const Observe = loadModule();
+    Observe.configure({ environment: 'test' });
+    expect(mockSetLongTaskThreshold).toHaveBeenCalledTimes(1);
+    expect(mockSetLongTaskThreshold).toHaveBeenCalledWith(undefined);
   });
 
   it('records no network traces when configure omits networkTraces', () => {
@@ -596,6 +613,58 @@ describe('module Proxy', () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
+  it('forwards the attributes of a reported error in the same native payload', () => {
+    const Observe = loadModule();
+    const error = new Error('boom');
+    Observe.reportError(error, {
+      attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true },
+    });
+    expect(mockAppMetrics.reportError).toHaveBeenCalledWith({
+      source: 'reportedByUser',
+      type: 'Error',
+      message: 'boom',
+      stacktrace: error.stack,
+      isFatal: false,
+      attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true },
+    });
+  });
+
+  it('preserves nested attributes and drops values that would fail the native call', () => {
+    const Observe = loadModule();
+    Observe.reportError('boom', {
+      // Untyped callers can pass values that the Android bridge rejects.
+      attributes: {
+        ok: 'a',
+        big: BigInt(10),
+        symbol: Symbol('invalid'),
+        nested: { x: 1, big: BigInt(10) },
+        list: [false, Symbol('invalid'), () => {}, { x: 2 }],
+      } as any,
+    });
+    expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.reportError.mock.calls[0][0].attributes).toEqual({
+      ok: 'a',
+      nested: { x: 1 },
+      list: [false, { x: 2 }],
+    });
+  });
+
+  it.each([
+    ['a string', 'x'],
+    ['an array', ['x']],
+    ['null', null],
+  ])('reports the error without attributes when the attributes are %s', (_, attributes) => {
+    const Observe = loadModule();
+    // Untyped JS can pass any value.
+    Observe.reportError('boom', { attributes } as any);
+    Observe.reportError('boom', { attributes: { ok: 'a' } });
+    const payloads = mockAppMetrics.reportError.mock.calls.map(([payload]) => payload);
+    expect(payloads).toEqual([
+      { source: 'reportedByUser', message: 'boom', isFatal: false },
+      { source: 'reportedByUser', message: 'boom', isFatal: false, attributes: { ok: 'a' } },
+    ]);
+  });
+
   it('normalizes a non-Error thrown value with String() and no type or stacktrace', () => {
     const Observe = loadModule();
     Observe.reportError('just a string');
@@ -789,5 +858,54 @@ describe('module Proxy', () => {
     });
     expect(() => Observe.reportFeedback({ id: 'checkout', rating: 5 })).not.toThrow();
     expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
+describe('setConsent', () => {
+  type PendingCall = { consent: string; resolve: () => void; reject: (error: Error) => void };
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  function deferNativeCalls() {
+    const calls: PendingCall[] = [];
+    mockNativeTarget.setConsent.mockImplementation(
+      (consent: string) =>
+        new Promise<void>((resolve, reject) => calls.push({ consent, resolve, reject }))
+    );
+    return calls;
+  }
+
+  it('starts each native call after the previous one settles, in call order', async () => {
+    const Observe = loadModule();
+    const calls = deferNativeCalls();
+
+    const grant = Observe.setConsent('granted');
+    const revoke = Observe.setConsent('not-granted');
+    await flush();
+    expect(calls.map((call) => call.consent)).toEqual(['granted']);
+
+    calls[0]!.resolve();
+    await grant;
+    await flush();
+    expect(calls.map((call) => call.consent)).toEqual(['granted', 'not-granted']);
+
+    calls[1]!.resolve();
+    await expect(revoke).resolves.toBeUndefined();
+  });
+
+  it('runs a later call after an earlier call rejects, and rejects only the failed call', async () => {
+    const Observe = loadModule();
+    const calls = deferNativeCalls();
+
+    const grant = Observe.setConsent('granted');
+    const revoke = Observe.setConsent('not-granted');
+    await flush();
+    expect(calls.map((call) => call.consent)).toEqual(['granted']);
+    calls[0]!.reject(new Error('not saved'));
+    await expect(grant).rejects.toThrow('not saved');
+    await flush();
+
+    expect(calls.map((call) => call.consent)).toEqual(['granted', 'not-granted']);
+    calls[1]!.resolve();
+    await expect(revoke).resolves.toBeUndefined();
   });
 });

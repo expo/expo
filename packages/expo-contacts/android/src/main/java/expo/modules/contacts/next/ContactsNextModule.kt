@@ -1,6 +1,9 @@
 package expo.modules.contacts.next
 
+import android.content.pm.ApplicationInfo
+import android.os.Build
 import expo.modules.contacts.next.intents.ContactIntentDelegate
+import expo.modules.contacts.next.intents.ContactPickingGuard
 import expo.modules.contacts.next.domain.ContactRepository
 import expo.modules.contacts.next.mappers.ContactRecordDomainMapper
 import expo.modules.contacts.next.observers.ContactsObserverDelegate
@@ -46,6 +49,8 @@ class ContactsNextModule : Module() {
 
   private val contactIntentDelegate = ContactIntentDelegate()
 
+  private val contactPickingGuard = ContactPickingGuard()
+
   private val contactRepository by lazy {
     ContactRepository(context.contentResolver)
   }
@@ -56,6 +61,26 @@ class ContactsNextModule : Module() {
 
   private val permissionsDelegate by lazy {
     ContactsPermissionsDelegate(appContext)
+  }
+
+  private val contactDetailsPicker: ContactDetailsPicker by lazy {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+      ContactDetailsModernPicker(
+        intentDelegate = contactIntentDelegate,
+        repository = contactRepository,
+        mapper = contactMapper,
+        permissionsDelegate = permissionsDelegate,
+        isDebuggable = { context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 },
+        warn = { message -> appContext.jsLogger?.warn(message) }
+      )
+    } else {
+      ContactDetailsLegacyPicker(
+        intentDelegate = contactIntentDelegate,
+        repository = contactRepository,
+        mapper = contactMapper,
+        permissionsDelegate = permissionsDelegate
+      )
+    }
   }
 
   private val observerDelegate by lazy {
@@ -355,6 +380,25 @@ class ContactsNextModule : Module() {
 
       StaticAsyncFunction("presentPicker") Coroutine { ->
         Contact.presentPicker(contactIntentDelegate, contactFactory)
+      }
+
+      StaticAsyncFunction("pickDetails") Coroutine { fields: Set<ContactField> ->
+        val details = contactPickingGuard.run {
+          Contact.pickDetails(contactDetailsPicker, fields)
+        }
+        details?.let {
+          SkipFormatter(fields).format(it)
+        }
+      }
+
+      StaticAsyncFunction("pickMultipleDetails") Coroutine { fields: Set<ContactField> ->
+        val formatter = SkipFormatter(fields)
+        val details = contactPickingGuard.run {
+          Contact.pickMultipleDetails(contactDetailsPicker, fields)
+        }
+        details.map {
+          formatter.format(it)
+        }
       }
 
       StaticAsyncFunction("getAll") Coroutine { contactQueryOptions: ContactQueryOptions? ->

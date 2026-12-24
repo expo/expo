@@ -12,6 +12,9 @@ import {
 import HeadingText from '../../components/HeadingText';
 import { Colors } from '../../constants';
 
+const sdWebImageFixtures =
+  'https://raw.githubusercontent.com/SDWebImage/SDWebImage/c3ad5e1a9bf55c9b76d4c362430b5fcded96c502/Tests/Tests/Images';
+
 const data: SectionListData<ImageProps>[] = [
   {
     title: 'Animated WebP',
@@ -34,7 +37,7 @@ const data: SectionListData<ImageProps>[] = [
     title: 'Animated PNG (APNG)',
     data: [
       {
-        source: 'https://apng.onevcat.com/assets/elephant.png',
+        source: `${sdWebImageFixtures}/TestImageAnimated.apng`,
       },
     ],
   },
@@ -42,7 +45,16 @@ const data: SectionListData<ImageProps>[] = [
     title: 'GIF',
     data: [
       {
-        source: 'https://apng.onevcat.com/assets/elephant.gif',
+        source: `${sdWebImageFixtures}/TestImage.gif`,
+      },
+    ],
+  },
+  {
+    title: 'AVIF',
+    data: [
+      {
+        source:
+          'https://raw.githubusercontent.com/AOMediaCodec/av1-avif/master/testFiles/Link-U/fox.profile0.10bpc.yuv420.avif',
       },
     ],
   },
@@ -58,15 +70,15 @@ const data: SectionListData<ImageProps>[] = [
     title: 'HEIC',
     data: [
       {
-        source: 'https://nokiatech.github.io/heif/content/images/ski_jump_1440x960.heic',
+        source: `${sdWebImageFixtures}/TestImage.heic`,
       },
     ],
   },
-  {
+  Platform.OS === 'ios' && {
     title: 'Animated HEIC',
     data: [
       {
-        source: 'https://nokiatech.github.io/heif/content/image_sequences/starfield_animation.heic',
+        source: `${sdWebImageFixtures}/TestImageAnimated.heics`,
       },
     ],
   },

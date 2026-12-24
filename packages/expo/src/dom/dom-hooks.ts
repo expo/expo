@@ -17,7 +17,9 @@ export function useDOMImperativeHandle<T extends DOMImperativeFactory>(
   init: () => T,
   deps?: DependencyList
 ) {
-  const isTargetWeb = !hasWebViewBridge() && typeof window.$$EXPO_INITIAL_PROPS === 'undefined';
+  const isTargetWeb =
+    !hasWebViewBridge() &&
+    (typeof window === 'undefined' || typeof window.$$EXPO_INITIAL_PROPS === 'undefined');
 
   // This generic hook forwards the caller-provided dependency list, which cannot be an array literal.
   // oxlint-disable-next-line react/use-memo

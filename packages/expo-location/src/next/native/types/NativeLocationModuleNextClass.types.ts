@@ -6,6 +6,7 @@ import type {
   Coordinates,
   GeocodeOptions,
   GetPositionOptions,
+  HeadingWatchOptions,
   LocationPermissionResponse,
   LocationProfile,
   LocationProviderRefType,
@@ -14,6 +15,7 @@ import type {
   ReverseGeocodeOptions,
 } from '../../types';
 import type { NativeBackgroundSessionClass } from './NativeBackgroundSessionClass.types';
+import type { NativeGeofencingHandleClass } from './NativeGeofencingHandleClass.types';
 import type { NativeHeadingWatchHandleClass } from './NativeHeadingWatchHandleClass.types';
 import type { NativeLocationProviderClass } from './NativeLocationProviderClass.types';
 import type { NativeLocationUpdatesHandleClass } from './NativeLocationUpdatesHandleClass.types';
@@ -38,10 +40,11 @@ export declare class NativeLocationModuleNextClass extends NativeModule {
   watchPosition(profile?: LocationProfile): NativePositionWatchHandleClass;
   geocode(address: string, options?: GeocodeOptions): Promise<Address[]>;
   reverseGeocode(coordinates: Coordinates, options?: ReverseGeocodeOptions): Promise<Address[]>;
-  watchHeading(filter?: number): NativeHeadingWatchHandleClass;
+  watchHeading(options?: HeadingWatchOptions): NativeHeadingWatchHandleClass;
   LocationProvider: typeof NativeLocationProviderClass;
   PositionWatchHandle: typeof NativePositionWatchHandleClass;
   HeadingWatchHandle: typeof NativeHeadingWatchHandleClass;
   LocationUpdatesHandle: typeof NativeLocationUpdatesHandleClass;
   BackgroundSession: typeof NativeBackgroundSessionClass;
+  GeofencingHandle: typeof NativeGeofencingHandleClass;
 }

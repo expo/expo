@@ -47,3 +47,7 @@ Then configure the rules you want to use under the rules section.
 | [no-env-var-destructuring](docs/rules/no-env-var-destructuring.md) | Disallow destructuring of environment variables                                         |
 | [use-dom-exports](docs/rules/use-dom-exports.md)                   | Enforce using DOM exports from react-native-web                                         |
 | [prefer-box-shadow](docs/rules/prefer-box-shadow.md)               | Suggest using box-shadow instead of shadowColor/shadowOffset/shadowOpacity/shadowRadius |
+
+## Contributing
+
+See [Creating a new rule](./CONTRIBUTING.md) for registration, testing and documentation.

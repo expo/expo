@@ -1,5 +1,5 @@
 import { stripAnsi } from '../../../utils/ansi';
-import { formatStackLikeMetro, logLikeMetro } from '../serverLogLikeMetro';
+import { formatStackLikeMetro, printConsoleCall } from '../serverLogLikeMetro';
 
 const WARN_IN_ROUTER_COMPONENT_FIXTURE = `Error: 
 at console.warn (/Users/evanbacon/Documents/GitHub/expo/packages/@expo/cli/src/start/server/serverLogLikeMetro.ts:88:21)
@@ -116,10 +116,10 @@ describe('internal frame filtering', () => {
   });
 });
 
-describe(logLikeMetro, () => {
+describe(printConsoleCall, () => {
   it(`logs a basic server log`, () => {
     const log = jest.fn();
-    logLikeMetro(log, 'log', 'λ', 'hello');
+    printConsoleCall(log, 'log', 'λ', 'hello');
     expect(log).toHaveBeenCalledWith(expect.stringContaining('λ'), 'hello');
   });
 });

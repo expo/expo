@@ -1,5 +1,67 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [Android] Add the `updates.useReactNativeHttpClient` config option. It defaults to `true`, which keeps downloading updates with a client built from React Native's `OkHttpClientProvider`. Set it to `false` to download updates with a separate OkHttp client that does not inherit interceptors, certificate pinning, or other customizations installed through `OkHttpClientProvider.setOkHttpClientFactory`. ([#53414](https://github.com/expo/expo/pull/53414) by [@dustinsoftware](https://github.com/dustinsoftware))
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-types@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- Throw `UnsupportedXcodeProjectFormatError` with conversion steps when an iOS project uses the Xcode 27.2 `project.xcproj` format, instead of reporting a missing `project.pbxproj`. ([#55739](https://github.com/expo/expo/pull/55739) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/plist@0.11.1
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-types@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- `IOSConfig.SwiftPackageManager.isSwiftPMEnabled` now returns `true` unless the app config sets `"ios": { "useCocoaPods": true }`. It no longer reads `experiments.swiftPackageManager`. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Add `IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath` and `getSwiftPMMarkerPaths`, which find the marker that React Native writes into each Xcode project it sets up for Swift Package Manager. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389))
+  - @expo/config-types@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Add `IOSConfig.SwiftPackageManager.isSwiftPMEnabled`, which returns whether the app config enables Swift Package Manager for iOS. ([#54761](https://github.com/expo/expo/pull/54761) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- Preserve Android string escape sequences, empty values, and quoted whitespace when reading and rewriting XML resources. Discard NUL characters while preserving the surrounding text. ([#54140](https://github.com/expo/expo/pull/54140) by [@kitten](https://github.com/kitten))
+- Fix `gradle.properties` lines that have no `=` or that continue a value with a trailing backslash. Prebuild no longer rewrites these lines into invalid properties, such as a broken `org.gradle.jvmargs`. ([#51753](https://github.com/expo/expo/pull/51753) by [@Abhishek-B-R](https://github.com/Abhishek-B-R))
+- Fix `gradle.properties` lines that use `:` or whitespace to separate the key from the value, such as `key:value` or `key = value`, and lines that start with `!`. ([#53452](https://github.com/expo/expo/pull/53452) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix `appendScheme` and `removeScheme` throwing when an `Info.plist` URL type has no `CFBundleURLSchemes`. ([#52088](https://github.com/expo/expo/pull/52088) by [@batuhansalkim](https://github.com/batuhansalkim))
+- Warn about non-string values in `locales` JSON files. ([#47993](https://github.com/expo/expo/pull/47993) by [@soreavis](https://github.com/soreavis))
+- [Android] Mark the `expo_runtime_version` string resource as `translatable="false"`, so localization tooling and Android Lint treat it as the technical identifier it is rather than user-facing copy. ([#48232](https://github.com/expo/expo/pull/48232) by [@ahmdshrif](https://github.com/ahmdshrif))
+- Replace glob with tinyglobby and filesystem path checks. ([#52788](https://github.com/expo/expo/pull/52788) by [@kitten](https://github.com/kitten))
+- Fix Android locale strings losing quotes and interpreting literal backslashes as escape sequences. ([#54179](https://github.com/expo/expo/pull/54179) by [@kitten](https://github.com/kitten))
+- Drop the getenv dependency. ([#52932](https://github.com/expo/expo/pull/52932) by [@kitten](https://github.com/kitten))
+- Do not edit `ios/Podfile` when the app uses Swift Package Manager. ([#54983](https://github.com/expo/expo/pull/54983) by [@chrfalch](https://github.com/chrfalch))
+- Keep XML formatting from mutating Android string resources and adding extra escapes on repeated writes. ([#52592](https://github.com/expo/expo/pull/52592) by [@tedy69](https://github.com/tedy69))
+- Updated dependencies. ([#52102](https://github.com/expo/expo/pull/52102), [#52929](https://github.com/expo/expo/pull/52929), [#54627](https://github.com/expo/expo/pull/54627), [#52831](https://github.com/expo/expo/pull/52831), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/require-utils@59.0.0
+  - @expo/plist@0.11.0
+  - @expo/config-types@59.0.0
+  - @expo/json-file@11.3.0
+
 ## 58.0.10
 
 ### Patch Changes

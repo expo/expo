@@ -1,20 +1,42 @@
 # Changesets
 
-Changesets record the user-visible effect of a pull request on published Expo packages. Add one with:
+Check [which changes need a changeset](../CONTRIBUTING.md#-recording-package-changes). Mixing private and published packages in a changeset causes `changeset version` to fail.
 
-```sh
-pnpm changeset
-```
+## Choose a version bump
 
-Select every affected public package and choose its semantic bump:
+If one change affects multiple packages, prefer one changeset. In `pnpm changeset`, choose a bump for each affected public package.
 
-- `patch` for bug fixes and backwards-compatible maintenance;
-- `minor` for backwards-compatible features;
+- `patch` for fixes and backwards-compatible maintenance
+- `minor` for backwards-compatible features
 - `major` for breaking changes. Do not use `major` on an `sdk-*` release branch.
 
-Write the summary for package users. Multiple paragraphs and fenced code blocks are supported. Prefix internal work with `[Internal]`.
+## Write the summary
 
-If a PR was merged without a changeset, a `See:` line can be added in a follow-up PR to override the automatically generated pull request link, to reference the original PR:
+After the YAML frontmatter, briefly describe the change for package users who haven't read the PR. Prefix internal changes with `[Internal]`. You can use multiple paragraphs and fenced code blocks.
+
+```md
+---
+"expo-asset": patch
+---
+
+Fix asset URLs when the development server uses a custom origin.
+```
+
+Run `pnpm changeset status` to check package names and version bumps.
+
+## Reference overrides
+
+The first valid standalone `See:` line replaces the generated PR or commit link. The generator still adds the author. Use an HTTPS URL, an HTTPS Markdown link, or a GitHub reference such as `#123`.
+
+```md
+See: [migration guide](https://docs.expo.dev/example)
+```
+
+The generator ignores invalid or additional directives and leaves `See:` in paragraphs and code blocks unchanged.
+
+## Add a missing changeset
+
+If a PR merged without a changeset, add one in a follow-up PR. Use a standalone `See:` line so the changelog links to the original PR instead of the follow-up.
 
 ```md
 Fix asset URLs when the development server uses a custom origin.
@@ -22,7 +44,7 @@ Fix asset URLs when the development server uses a custom origin.
 See: [#123](https://github.com/expo/expo/pull/123)
 ```
 
-Documentation, tests, CI, and private packages (`"private": true`, such as apps and internal tooling) do not need a changeset. Do not list them in one: `changeset version` fails when a changeset lists both private and published packages. Do not add entries directly to package `CHANGELOG.md` files.
+## Release policy
 
 For pull requests targeting `main`, code review checks the release policy in [`expo.json`](./expo.json):
 

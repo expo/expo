@@ -1,4 +1,4 @@
-import { Animated, Platform } from 'react-native';
+import { Animated } from 'react-native';
 
 import type { StackHeaderInterpolatedStyle, StackHeaderInterpolationProps } from '../types';
 
@@ -20,7 +20,7 @@ export function forUIKit({
   const defaultOffset = 100;
   const leftSpacing =
     27 +
-    (Platform.OS === 'ios' && layouts.screen.width >= IPAD_MINI_MEDIUM_WIDTH
+    (process.env.EXPO_OS === 'ios' && layouts.screen.width >= IPAD_MINI_MEDIUM_WIDTH
       ? 5 // Additional padding on iPad specified in Header.tsx
       : 0);
 

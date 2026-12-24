@@ -10,6 +10,8 @@ export {
   LocationProvider,
   LocationUpdatesHandle,
   defineLocationTask,
+  GeofencingHandle,
+  defineGeofencingTask,
 } from './js';
 
 export {
@@ -27,6 +29,7 @@ export {
   type HeadingUpdate,
   type HeadingWatchError,
   type HeadingWatchStatus,
+  type HeadingWatchOptions,
   type WatchHeadingParams,
   type GetPositionOptions,
   type LocationTaskOptions,
@@ -40,4 +43,8 @@ export {
   type Address,
   type GeocodeOptions,
   type ReverseGeocodeOptions,
+  GeofencingEventState,
+  type GeofencingRegion,
+  type GeofencingEvent,
+  type GeofencingTaskOptions,
 } from './types';

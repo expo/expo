@@ -18,6 +18,7 @@ import {
   getUpdateUrl,
   getUpdatesBsdiffPatchSupportEnabled,
   getUpdatesUseEmbeddedUpdate,
+  getUpdatesUseReactNativeHttpClient,
 } from '../utils/Updates';
 import { addWarningAndroid } from '../utils/warnings';
 import { createBuildGradlePropsConfigPlugin } from './BuildProperties';
@@ -44,6 +45,7 @@ export enum Config {
   DISABLE_ANTI_BRICKING_MEASURES = 'expo.modules.updates.DISABLE_ANTI_BRICKING_MEASURES',
   BSDIFF_PATCH_SUPPORT = 'expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT',
   MAX_UPDATES_TO_KEEP = 'expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP',
+  USE_REACT_NATIVE_HTTP_CLIENT = 'expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT',
 }
 
 // when making changes to this config plugin, ensure the same changes are also made in eas-cli and build-tools
@@ -105,7 +107,15 @@ export async function applyRuntimeVersionFromConfigForProjectRootAsync(
   const runtimeVersion = await getRuntimeVersionNullableAsync(projectRoot, config, 'android');
   if (runtimeVersion) {
     return setStringItem(
-      [buildResourceItem({ name: 'expo_runtime_version', value: runtimeVersion })],
+      [
+        // Keep source-based translation tools from treating the runtime version
+        // as user-facing text.
+        buildResourceItem({
+          name: 'expo_runtime_version',
+          value: runtimeVersion,
+          translatable: false,
+        }),
+      ],
       stringsJSON
     );
   }
@@ -197,6 +207,12 @@ export async function setUpdatesConfigAsync(
     );
   } else {
     removeMetaDataItemFromMainApplication(mainApplication, Config.DISABLE_ANTI_BRICKING_MEASURES);
+  }
+
+  if (getUpdatesUseReactNativeHttpClient(config) === false) {
+    addMetaDataItemToMainApplication(mainApplication, Config.USE_REACT_NATIVE_HTTP_CLIENT, 'false');
+  } else {
+    removeMetaDataItemFromMainApplication(mainApplication, Config.USE_REACT_NATIVE_HTTP_CLIENT);
   }
 
   addMetaDataItemToMainApplication(

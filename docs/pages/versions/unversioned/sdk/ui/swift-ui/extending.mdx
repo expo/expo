@@ -39,27 +39,27 @@ This guide explains how to use the [Expo Modules API](/modules/overview/) to cre
 
 <Step label="1">
 
-Create a local Expo module in your project:
+Create a local Expo module with the `SwiftUIView` feature example in your project:
 
-<Terminal cmd={['$ npx create-expo-module@latest --local my-ui']} />
+<Terminal
+  cmd={[
+    '$ npx create-expo-module@latest --local my-ui --platform apple --features SwiftUIView',
+  ]}
+/>
+
+The `SwiftUIView` feature adds `ExpoUI` as a dependency in the module's podspec file. The Expo Modules API 2.0 doesn't support SwiftUI views that apply Expo UI modifiers yet. The command generates the native code for Apple platforms with the Module DSL and prints a warning.
 
 </Step>
 
 <Step label="2">
 
-Add `ExpoUI` as a dependency in your module's podspec file:
+Delete the example view, because you replace it with your own view in the next steps:
 
-```ruby modules/my-ui/ios/MyUi.podspec
-Pod::Spec.new do |s|
-  s.name           = 'MyUi'
-  s.version        = '1.0.0'
-  s.summary        = 'Custom UI components extending Expo UI'
-  # ... other config
-  # Add ExpoUI dependency
-  s.dependency 'ExpoUI'
-  # ... other config
-end
-```
+<Terminal
+  cmd={[
+    '$ rm modules/my-ui/ios/MyUiSwiftUIView.swift modules/my-ui/src/MyUiSwiftUIView.tsx',
+  ]}
+/>
 
 </Step>
 
@@ -154,7 +154,7 @@ export function MyCustomView({
 
 <Step label="6">
 
-Export the component from your module's entry point:
+Create **modules/my-ui/index.ts** as the entry point for your module and export the component.
 
 ```ts modules/my-ui/index.ts
 export {
@@ -246,9 +246,7 @@ public class MyUiModule: Module {
     Name("MyUi")
 
     OnCreate {
-      ViewModifierRegistry.register("customBorder") { params, appContext, _ in
-        return try CustomBorderModifier(from: params, appContext: appContext)
-      }
+      ViewModifierRegistry.register("customBorder", CustomBorderModifier.self)
     }
 
     OnDestroy {

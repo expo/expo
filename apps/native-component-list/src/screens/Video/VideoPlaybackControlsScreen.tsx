@@ -2,8 +2,9 @@ import Slider from '@react-native-community/slider';
 import SegmentedControl from '@react-native-segmented-control/segmented-control';
 import { useVideoPlayer, VideoAirPlayButton, VideoView } from 'expo-video';
 import React, { useCallback } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 
+import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
 import TitledSwitch from '../../components/TitledSwitch';
 import { bigBuckBunnySource } from './videoSources';
@@ -103,7 +104,7 @@ export default function VideoPlaybackControlsScreen() {
         <Button style={styles.button} title="Seek by 10 seconds" onPress={seekBy} />
         <Button style={styles.button} title="Replay" onPress={replay} />
         <Button style={styles.button} title="Toggle mute" onPress={toggleMute} />
-        <Text>Playback Volume: </Text>
+        <BodyText>Playback Volume: </BodyText>
         <Slider
           style={{ alignSelf: 'stretch' }}
           minimumValue={0}
@@ -114,7 +115,7 @@ export default function VideoPlaybackControlsScreen() {
             setVolume(value);
           }}
         />
-        <Text>Playback Speed: </Text>
+        <BodyText>Playback Speed: </BodyText>
         <SegmentedControl
           values={playbackRates.map((speed) => `${speed}x`)}
           selectedIndex={playbackRateIndex}
@@ -158,9 +159,9 @@ export default function VideoPlaybackControlsScreen() {
         </View>
         {Platform.OS === 'android' && (
           <>
-            <Text style={{ marginTop: 16, marginBottom: 8, fontWeight: 'bold' }}>
+            <BodyText style={{ marginTop: 16, marginBottom: 8, fontWeight: 'bold' }}>
               Button Options (Android only):
-            </Text>
+            </BodyText>
             <View style={styles.row}>
               <TitledSwitch
                 title="Use Default Controls"
@@ -250,7 +251,7 @@ export default function VideoPlaybackControlsScreen() {
         )}
         {Platform.OS === 'ios' && (
           <View style={[styles.row, { alignItems: 'center', justifyContent: 'center' }]}>
-            <Text style={styles.mediumText}>Share video screen:</Text>
+            <BodyText style={styles.mediumText}>Share video screen:</BodyText>
             <VideoAirPlayButton style={{ width: 50, height: 50 }} tint="green" activeTint="red" />
           </View>
         )}

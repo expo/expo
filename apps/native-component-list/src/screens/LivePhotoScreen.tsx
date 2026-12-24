@@ -2,7 +2,7 @@ import SegmentedControl from '@react-native-segmented-control/segmented-control'
 import * as ImagePicker from 'expo-image-picker';
 import { LivePhotoAsset, LivePhotoView, ContentFit, LivePhotoViewType } from 'expo-live-photo';
 import { useRef, useState } from 'react';
-import { View, StyleSheet, Text } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 
 import { BodyText } from '../components/BodyText';
 import Button from '../components/Button';
@@ -34,7 +34,7 @@ export default function LivePhotoScreen() {
   if (!LivePhotoView.isAvailable()) {
     return (
       <View style={styles.container}>
-        <Text>expo-live-photo is not available on this platform 😕</Text>
+        <BodyText>expo-live-photo is not available on this platform 😕</BodyText>
       </View>
     );
   }

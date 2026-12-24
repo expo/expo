@@ -1,10 +1,6 @@
 import { useEffect, useReducer, useMemo } from 'react';
 
-import ExpoLocalization, {
-  addCalendarListener,
-  addLocaleListener,
-  removeSubscription,
-} from './ExpoLocalization';
+import ExpoLocalization, { addCalendarListener, addLocaleListener } from './ExpoLocalization';
 
 export * from './Localization.types';
 
@@ -77,7 +73,7 @@ export function useLocales() {
   useEffect(() => {
     const subscription = addLocaleListener(invalidate);
     return () => {
-      removeSubscription(subscription);
+      subscription.remove();
     };
   }, []);
   return locales;
@@ -104,7 +100,7 @@ export function useCalendars() {
   useEffect(() => {
     const subscription = addCalendarListener(invalidate);
     return () => {
-      removeSubscription(subscription);
+      subscription.remove();
     };
   }, []);
   return calendars;

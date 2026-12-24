@@ -4,17 +4,17 @@ plugins {
 }
 
 group = 'host.exp.exponent'
-version = '58.0.15'
+version = '59.0.0'
 
 android {
   namespace "expo.modules.imagemanipulator"
   defaultConfig {
     versionCode 23
-    versionName "58.0.15"
+    versionName "59.0.0"
   }
 }
 
 dependencies {
   testImplementation 'junit:junit:4.13.2'
-  testImplementation 'org.robolectric:robolectric:4.16'
+  testImplementation 'org.robolectric:robolectric:4.18.1'
 }

@@ -111,6 +111,7 @@ export async function microBundle({
     optimize?: boolean;
     inlineRequires?: boolean;
     reactCompiler?: boolean;
+    dependencyMapReservedName?: string;
   };
   preModulesFs?: Record<string, string>;
 }): Promise<
@@ -187,7 +188,9 @@ export async function microBundle({
       if (code == null) {
         throw new Error(`File not found: ${id}`);
       }
-      const module = await parseModule(id, code, transformOptions);
+      const module = await parseModule(id, code, transformOptions, {
+        unstable_dependencyMapReservedName: options.dependencyMapReservedName,
+      });
       modules.set(absPath, module);
 
       if (parent?.path) {
@@ -292,7 +295,7 @@ export async function microBundle({
       },
       dev,
       getRunModuleStatement(moduleId: number | string) {
-        return `TEST_RUN_MODULE(${JSON.stringify(moduleId)});`;
+        return `__r(${JSON.stringify(moduleId)});`;
       },
       includeAsyncPaths: options.lazy ?? dev,
       shouldAddToIgnoreList(_module: Module) {

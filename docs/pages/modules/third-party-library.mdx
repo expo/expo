@@ -37,20 +37,30 @@ The iOS library is inspired by the Android library, so they both have similar AP
 
 ## Create a new module
 
-The following steps assume that the new module is created inside a new Expo project. However, you can create a new module inside an existing project by following the alternative instructions.
+Create a standalone module with an example app or add a local module to an existing Expo project. At the platform prompt, select `android`, `apple`, and `web` to generate all the files used below.
+
+The [`--features View`](/more/create-expo-module/#--features) option adds an example native view. The [`--modules-api v1`](/more/create-expo-module/#--modules-api) option generates the Module DSL code used in this tutorial.
 
 <Tabs>
 
 <Tab label="In an existing Expo project">
 
-Alternatively, you can use the new module as a view inside the existing Expo project directory. Run the following command in your project's directory:
+The [`--barrel`](/more/create-expo-module/#--barrel) option generates an **index.ts** file so you can import the module from its directory. Run the following command in your project's directory.
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module --local expo-radial-chart'],
-    yarn: ['$ yarn create expo-module --local expo-radial-chart'],
-    pnpm: ['$ pnpm create expo-module --local expo-radial-chart'],
-    bun: ['$ bun create expo-module --local expo-radial-chart'],
+    npm: [
+      '$ npx create-expo-module --local expo-radial-chart --barrel --features View --modules-api v1',
+    ],
+    yarn: [
+      '$ yarn create expo-module --local expo-radial-chart --barrel --features View --modules-api v1',
+    ],
+    pnpm: [
+      '$ pnpm create expo-module --local expo-radial-chart --barrel --features View --modules-api v1',
+    ],
+    bun: [
+      '$ bun create expo-module --local expo-radial-chart --barrel --features View --modules-api v1',
+    ],
   }}
 />
 
@@ -60,14 +70,14 @@ Now, open the newly created `modules/expo-radial-chart` directory to start editi
 
 <Tab label="Start with a new module">
 
-Create a new empty Expo module that can be published on npm and utilized in any Expo app by running the following command:
+Create a new Expo module that can be published on npm and utilized in any Expo app by running the following command. The module includes an example native view:
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-radial-chart'],
-    yarn: ['$ yarn create expo-module expo-radial-chart'],
-    pnpm: ['$ pnpm create expo-module expo-radial-chart'],
-    bun: ['$ bun create expo-module expo-radial-chart'],
+    npm: ['$ npx create-expo-module expo-radial-chart --features View --modules-api v1'],
+    yarn: ['$ yarn create expo-module expo-radial-chart --features View --modules-api v1'],
+    pnpm: ['$ pnpm create expo-module expo-radial-chart --features View --modules-api v1'],
+    bun: ['$ bun create expo-module expo-radial-chart --features View --modules-api v1'],
   }}
 />
 
@@ -96,28 +106,28 @@ If you started with an existing Expo project, run the following commands from yo
 <Terminal
   cmd={{
     npm: [
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ npx expo run:android',
       '',
       '# Run the example app on iOS',
       '$ npx expo run:ios',
     ],
     yarn: [
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ yarn expo run:android',
       '',
       '# Run the example app on iOS',
       '$ yarn expo run:ios',
     ],
     pnpm: [
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ pnpm expo run:android',
       '',
       '# Run the example app on iOS',
       '$ pnpm expo run:ios',
     ],
     bun: [
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ bun expo run:android',
       '',
       '# Run the example app on iOS',
@@ -153,41 +163,41 @@ If you started with a new module project, open a terminal window, start the Type
   }}
 />
 
-In another terminal window, compile and run the example app:
+Open another terminal in **expo-radial-chart** and run the example app.
 
 <Terminal
   cmd={{
     npm: [
-      '$ cd example-expo-app',
+      '$ cd example',
       '',
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ npx expo run:android',
       '',
       '# Run the example app on iOS',
       '$ npx expo run:ios',
     ],
     yarn: [
-      '$ cd example-expo-app',
+      '$ cd example',
       '',
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ yarn expo run:android',
       '',
       '# Run the example app on iOS',
       '$ yarn expo run:ios',
     ],
     pnpm: [
-      '$ cd example-expo-app',
+      '$ cd example',
       '',
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ pnpm expo run:android',
       '',
       '# Run the example app on iOS',
       '$ pnpm expo run:ios',
     ],
     bun: [
-      '$ cd example-expo-app',
+      '$ cd example',
       '',
-      '# Run the example-expo-app on Android',
+      '# Run the example app on Android',
       '$ bun expo run:android',
       '',
       '# Run the example app on iOS',
@@ -208,9 +218,11 @@ In another terminal window, compile and run the example app:
 
 ## Add native dependencies
 
-Add the native dependencies to the module by editing the **expo-radial-chart/android/build.gradle** and **expo-radial-chart/ios/ExpoRadialChart.podspec** files:
+Add the `dependencies` block to the end of **android/build.gradle** in the module directory.
 
 <DiffBlock source="/static/diffs/third-party-library/android-mpandroidchart-dependency.diff" />
+
+In **ios/ExpoRadialChart.podspec**, add the dependency on `DGCharts` after `ExpoModulesCore`.
 
 <DiffBlock source="/static/diffs/third-party-library/ios-dgcharts-dependency.diff" />
 
@@ -276,11 +288,7 @@ Your **ios** directory should end up with a file structure similar to this:
 To use the module in the app, define the types for the props. It accepts a list of series — each with a color and a percentage value.
 
 ```ts src/ExpoRadialChart.types.ts
-import { ViewStyle } from 'react-native/types';
-
-export type ChangeEventPayload = {
-  value: string;
-};
+import type { ViewStyle } from 'react-native';
 
 type Series = {
   color: string;
@@ -457,10 +465,10 @@ public class ExpoRadialChartModule: Module {
 
 ## Write an example app to use the module
 
-You can update the app inside the **src/app** directory to test the module. Use the `ExpoRadialChartView` component to render a pie chart with three slices:
+For a local module, update **src/app/index.tsx** in your app. For a standalone module, update **example/App.tsx** and import `ExpoRadialChartView` from `expo-radial-chart`. The component renders a pie chart with three slices.
 
 ```tsx src/app/index.tsx
-import { ExpoRadialChartView } from '@/modules/expo-radial-chart';
+import { ExpoRadialChartView } from '../../modules/expo-radial-chart';
 import { StyleSheet } from 'react-native';
 
 export default function App() {
@@ -492,15 +500,13 @@ const styles = StyleSheet.create({
 });
 ```
 
-> **info** **Tip**: If you created a new module, make sure to update the import statement to: `import { ExpoRadialChartView } from 'expo-radial-chart';`
-
 </Step>
 
 <Step label="8">
 
 ## Rebuild and launch your application
 
-To make sure your app builds successfully on both platforms, rerun the build commands from step 2. After the app is successfully built on any of the platform you'll see a pie chart with three slices:
+Run the build commands from step 2 again. On iOS, run `npx pod-install` in the app directory first to install the new dependency. You should see a pie chart with three slices.
 
 <ContentSpotlight
   src="/static/images/modules/third-party-library/result.webp"

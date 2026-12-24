@@ -140,7 +140,7 @@ export function updateAndroidGradleFile(contents: string): string {
     //
     // Added by install-expo-modules
     entryFile = file(["node", "-e", "require('expo/scripts/resolveAppEntry')", rootDir.getAbsoluteFile().getParentFile().getAbsolutePath(), "android", "absolute"].execute(null, rootDir).text.trim())
-    cliFile = new File(["node", "--print", "require.resolve('@expo/cli')"].execute(null, rootDir).text.trim())
+    cliFile = new File(["node", "--print", "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"].execute(null, rootDir).text.trim())
     bundleCommand = "export:embed"\n`;
   if (contents.indexOf(cliContents) === -1) {
     contents = appendContentsInsideDeclarationBlock(contents, 'react', cliContents);
@@ -241,7 +241,7 @@ fi
 
 if [[ -z "$CLI_PATH" ]]; then
   # Use Expo CLI
-  export CLI_PATH="$("$NODE_BINARY" --print "require.resolve('@expo/cli')")"
+  export CLI_PATH="$("$NODE_BINARY" --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")"
 fi
 if [[ -z "$BUNDLE_COMMAND" ]]; then
   # Default Expo CLI command for bundling

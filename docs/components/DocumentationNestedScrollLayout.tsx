@@ -1,4 +1,10 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import {
+  Button,
+  mergeClasses,
+  TooltipContent,
+  TooltipRoot,
+  TooltipTrigger,
+} from '@expo/styleguide';
 import { ChevronLeftIcon } from '@expo/styleguide-icons/outline/ChevronLeftIcon';
 import { ChevronRightIcon } from '@expo/styleguide-icons/outline/ChevronRightIcon';
 import {
@@ -9,14 +15,13 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
 } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { ScrollContainer, type ScrollContainerHandle } from '~/components/ScrollContainer';
 import { SidebarFooter } from '~/ui/components/Sidebar/SidebarFooter';
 import { SidebarHead } from '~/ui/components/Sidebar/SidebarHead';
 import { TableOfContentsProps } from '~/ui/components/TableOfContents';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 type Props = PropsWithChildren<{
   onContentScroll?: (scrollTop: number) => void;
@@ -57,11 +62,7 @@ export default function DocumentationNestedScrollLayout({
   const sidebarRef = useRef<ScrollContainerHandle | null>(null);
   const contentRef = useRef<ScrollContainerHandle | null>(null);
   const sidebarRightRef = useRef<ScrollContainerHandle | null>(null);
-  const [isMounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const isMounted = useIsHydrated();
 
   const getSidebarScrollTop = useCallback(() => sidebarRef.current?.getScrollTop() ?? 0, []);
   const getContentScrollTop = useCallback(() => contentRef.current?.getScrollTop() ?? 0, []);
@@ -135,7 +136,7 @@ export default function DocumentationNestedScrollLayout({
             <div
               className={mergeClasses(
                 'mx-auto max-w-screen-xl pb-[calc(var(--nested-scroll-layout-height)-100dvh)] transition-[padding,max-width,margin] duration-200 ease-out will-change-[padding,max-width,margin]',
-                isChatExpanded && 'max-lg:max-w-screen-xl max-lg:pr-0 max-lg:pl-0'
+                isChatExpanded && 'max-lg:max-w-screen-xl max-lg:px-0'
               )}>
               {children}
             </div>
@@ -163,8 +164,8 @@ export default function DocumentationNestedScrollLayout({
                 'bottom-6',
                 isSidebarCollapsed ? 'left-5 translate-x-0' : 'left-70 -translate-x-1/2'
               )}>
-              <Tooltip.Root delayDuration={300}>
-                <Tooltip.Trigger asChild>
+              <TooltipRoot delayDuration={300}>
+                <TooltipTrigger asChild>
                   <Button
                     type="button"
                     theme="quaternary"
@@ -190,11 +191,11 @@ export default function DocumentationNestedScrollLayout({
                       {isSidebarCollapsed ? 'Show navigation' : 'Hide navigation'}
                     </span>
                   </Button>
-                </Tooltip.Trigger>
-                <Tooltip.Content sideOffset={8} className="max-w-65 text-center text-sm">
+                </TooltipTrigger>
+                <TooltipContent sideOffset={8}>
                   Use Cmd/Ctrl + Shift + Enter to toggle immersive mode.
-                </Tooltip.Content>
-              </Tooltip.Root>
+                </TooltipContent>
+              </TooltipRoot>
             </div>
           ) : null}
           <div

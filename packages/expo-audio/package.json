@@ -1,6 +1,6 @@
 {
   "name": "expo-audio",
-  "version": "58.0.10",
+  "version": "59.0.4",
   "description": "A cross-platform audio library for React Native and Expo apps.",
   "keywords": [
     "android",
@@ -34,6 +34,9 @@
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -b tsconfig.all.json",
     "prepack": "expo-module prepack"
+  },
+  "dependencies": {
+    "expo-media-session": "workspace:~"
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",

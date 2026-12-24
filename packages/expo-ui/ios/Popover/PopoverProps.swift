@@ -1,11 +1,12 @@
 import ExpoModulesCore
 import SwiftUI
 
-internal class PopoverViewProps: UIBaseViewProps {
-  @Field var isPresented: Bool = false
-  var onIsPresentedChange = EventDispatcher()
-  @Field var attachmentAnchor: PopoverAttachmentAnchorOption?
-  @Field var arrowEdge: PopoverArrowEdgeOption?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct PopoverViewProps {
+  var isPresented: Bool = false
+  var onIsPresentedChange: (IsPresentedChangeEvent) -> Void
+  var attachmentAnchor: PopoverAttachmentAnchorOption?
+  var arrowEdge: PopoverArrowEdgeOption?
 }
 
 internal enum PopoverAttachmentAnchorOption: String, Enumerable {

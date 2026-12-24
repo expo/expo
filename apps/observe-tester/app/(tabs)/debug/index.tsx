@@ -7,12 +7,14 @@ import { Button } from '@/components/Button';
 import { CrashReportsSection } from '@/components/CrashReportsSection';
 import { Divider } from '@/components/Divider';
 import { GlobalAttributesSection } from '@/components/GlobalAttributesSection';
+import { HangsSection } from '@/components/HangsSection';
 import { JSAnimation } from '@/components/JSAnimation';
 import { JSErrorsSection } from '@/components/JSErrorsSection';
 import { LogEventsSection } from '@/components/LogEventsSection';
 import { NetworkRequestObserverSection } from '@/components/NetworkRequestObserverSection';
 import { RenderErrorSection } from '@/components/RenderErrorSection';
 import { ReportErrorSection } from '@/components/ReportErrorSection';
+import { StoredDataSection } from '@/components/StoredDataSection';
 import CrashTester from '@/modules/crash-tester';
 import { useTheme } from '@/utils/theme';
 
@@ -32,12 +34,15 @@ export default function Debug() {
     <ScrollView
       style={{ backgroundColor: theme.background.screen }}
       contentContainerStyle={styles.container}>
+      <StoredDataSection />
+      <Divider />
       <LogEventsSection />
       <Divider />
       <NetworkRequestObserverSection />
       <Divider />
       <CrashReportsSection />
       {CrashTester != null ? <Divider /> : null}
+      <HangsSection />
       <JSErrorsSection />
       <Divider />
       <ReportErrorSection />

@@ -1,6 +1,6 @@
 {
   "name": "expo-image",
-  "version": "58.0.17",
+  "version": "59.0.5",
   "description": "A cross-platform, performant image component for React Native and Expo with Web support",
   "keywords": [
     "react-native"
@@ -45,6 +45,7 @@
     "typecheck": "tsc -b tsconfig.all.json"
   },
   "dependencies": {
+    "expo-observe-interface": "workspace:~",
     "sf-symbols-typescript": "^2.2.0"
   },
   "devDependencies": {
@@ -54,7 +55,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
-    "expo-observe": "workspace:*"
+    "react-native-web": "0.22.0"
   },
   "peerDependencies": {
     "expo": "*",

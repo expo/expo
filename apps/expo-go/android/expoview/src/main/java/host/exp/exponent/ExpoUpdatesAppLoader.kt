@@ -28,6 +28,7 @@ import host.exp.exponent.di.NativeModuleDepsProvider
 import host.exp.exponent.exceptions.ManifestException
 import host.exp.exponent.kernel.ExperienceKey
 import host.exp.exponent.kernel.ExpoViewKernel
+import host.exp.exponent.kernel.ExponentUrls
 import host.exp.exponent.kernel.Kernel
 import host.exp.exponent.kernel.KernelConfig
 import host.exp.exponent.services.SessionRepository
@@ -253,7 +254,9 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
             return
           }
           setShouldShowAppLoaderStatus(update.manifest)
-          callback.onOptimisticManifest(update.manifest)
+          callback.onOptimisticManifest(
+            Manifest.fromManifestJson(ExponentUrls.resolveManifestIconUrl(update.manifest.getRawJson(), manifestUrl))
+          )
           status = AppLoaderStatus.DOWNLOADING_NEW_UPDATE
         }
 
@@ -265,7 +268,9 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
           this@ExpoUpdatesAppLoader.launcher = launcher
           this@ExpoUpdatesAppLoader.isUpToDate = isUpToDate
           try {
-            val manifestJson = processManifestJson(launcher.launchedUpdate!!.manifest)
+            val manifestJson = processManifestJson(
+              ExponentUrls.resolveManifestIconUrl(launcher.launchedUpdate!!.manifest, manifestUrl)
+            )
             val manifest = Manifest.fromManifestJson(manifestJson)
             callback.onManifestCompleted(manifest)
 

@@ -12,6 +12,8 @@ import EXManifests
 final class VersionManager: EXVersionManagerObjC {
   var appContext: AppContext?
   var legacyModuleRegistry: EXModuleRegistry?
+  private var webViewScope: WebViewScope?
+  private var webViewSurfacePresenterObserver: WebViewSurfacePresenterObserver?
 
   let params: [AnyHashable: Any]
 
@@ -62,13 +64,57 @@ final class VersionManager: EXVersionManagerObjC {
 
     registerExpoModules(appContext)
 
+    let updatesKernelService = (params["services"] as? [AnyHashable: Any])?["EXUpdatesManager"] as? UpdatesBindingDelegate
+    let allowedLocalAssetPaths = updatesKernelService?.assetFilesMapForScopeKey(manifest.scopeKey())?.values
+      .compactMap { $0 as? String } ?? []
+
+    let webViewDataStoreIdentifier = params["webViewDataStoreIdentifier"] as? UUID
+      ?? ExperienceStorageScope.webViewDataStoreIdentifier(forScopeKey: manifest.scopeKey())
+    let scope = WebViewScope(
+      websiteDataStoreIdentifier: webViewDataStoreIdentifier,
+      appContext: appContext,
+      allowedLocalAssetPaths: allowedLocalAssetPaths
+    )
+    self.webViewScope = scope
+    DispatchQueue.main.async {
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+    }
+
     return appContext
+  }
+
+  @objc
+  override func observeWebViewMounting(_ hostWrapper: ExpoHostWrapper) {
+    DispatchQueue.main.async { [weak self, weak hostWrapper] in
+      guard let self, let hostWrapper, let scope = self.webViewScope else {
+        return
+      }
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+      self.webViewSurfacePresenterObserver = WebViewScopeRegistry.observe(hostWrapper: hostWrapper, scope: scope)
+    }
   }
 
   /**
    Invalidates the app context when the bridge is about to be rebuilt.
    */
   override func invalidate() {
+    let observer = webViewSurfacePresenterObserver
+    let scope = webViewScope
+    webViewSurfacePresenterObserver = nil
+    webViewScope = nil
+    if observer != nil || scope != nil {
+      let cleanup = {
+        MainActor.assumeIsolated {
+          observer?.invalidate()
+          WebViewScopeRegistry.clearLastRegisteredScope(ifMatching: scope)
+        }
+      }
+      if Thread.isMainThread {
+        cleanup()
+      } else {
+        DispatchQueue.main.async(execute: cleanup)
+      }
+    }
     appContext = nil
     super.invalidate()
   }
@@ -88,7 +134,6 @@ final class VersionManager: EXVersionManagerObjC {
     let modules: [Any] = [
       EXAppState(),
       EXDisabledDevLoadingView(),
-      EXStatusBarManager(),
 
       // Adding the way to access the module registry from RCTBridgeModules.
       EXModuleRegistryHolderReactModule(moduleRegistry: legacyModuleRegistry),
@@ -140,19 +185,26 @@ final class VersionManager: EXVersionManagerObjC {
   }
 
   private func createAppContextConfig() -> AppContextConfig {
-    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any] else {
+    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
+      let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
+      let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
+      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String,
+      let temporaryDirectory = fileSystemDirectories["temporaryDirectory"] as? String else {
       fatalError("Missing file system directories in the params")
     }
-    guard let documentDirectory = fileSystemDirectories["documentDirectory"] as? String else {
-      fatalError("Missing document directory param")
+    guard let userDefaults = params["userDefaults"] as? UserDefaults else {
+      fatalError("Missing user defaults in the params")
     }
-    guard let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String else {
-      fatalError("Missing caches directory param")
+    guard let keychainServicePrefix = params["keychainServicePrefix"] as? String else {
+      fatalError("Missing keychain service prefix in the params")
     }
     return AppContextConfig(
-      documentDirectory: URL(fileURLWithPath: documentDirectory),
-      cacheDirectory: URL(fileURLWithPath: cacheDirectory),
-      appGroups: nil
+      scopedDocumentDirectory: URL(fileURLWithPath: documentDirectory, isDirectory: true),
+      cacheDirectory: URL(fileURLWithPath: cacheDirectory, isDirectory: true),
+      applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
+      temporaryDirectory: URL(fileURLWithPath: temporaryDirectory, isDirectory: true),
+      userDefaults: userDefaults,
+      keychainServicePrefix: keychainServicePrefix
     )
   }
 }
