@@ -587,11 +587,7 @@ export async function test(
       await player.replaceAsync(localVideoSource);
       player.currentTime = 7;
       await waitForEventTo(player, 'statusChange', (payload) => payload.status === 'readyToPlay');
-
-      // On iOS, a seek requested before the item is ready can finish after `readyToPlay` is emitted.
-      for (let i = 0; i < 20 && Math.abs(player.currentTime - 7) > 0.005; i++) {
-        await waitFor(100);
-      }
+      await waitForCurrentTime(player, 7);
       expect(player.currentTime).toBeCloseTo(7);
     });
 
@@ -746,6 +742,7 @@ export async function test(
       player.currentTime = 5;
 
       await waitForEventTo(player, 'statusChange', (p) => p.status === 'readyToPlay');
+      await waitForCurrentTime(player, 5);
 
       // Ensure we are not at the start
       expect(player.currentTime).toBeGreaterThan(0);
@@ -790,6 +787,16 @@ async function replaceAndLoadPlayerSource(
 ): Promise<SourceLoadEventPayload> {
   await player.replaceAsync(source);
   return await waitForEvent(player, `sourceLoad`);
+}
+
+/**
+ * Polls for up to 2 seconds until the player reaches `expectedTime`. On iOS, a seek requested
+ * before the item is ready can finish after `readyToPlay` is emitted.
+ */
+async function waitForCurrentTime(player: VideoPlayer, expectedTime: number): Promise<void> {
+  for (let i = 0; i < 20 && Math.abs(player.currentTime - expectedTime) > 0.005; i++) {
+    await waitFor(100);
+  }
 }
 
 type EventPayload<Func> = Func extends (...args: any[]) => any
