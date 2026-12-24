@@ -55,7 +55,7 @@ const {
   selectSpmPackages,
   spmPackageConditionProblem,
 } = require('./autolink-gate');
-const { resolveExpoModules, generateModulesProvider } = require('./cli');
+const { resolveExpoModules, generateModulesProvider, runDumpPackages } = require('./cli');
 const {
   collectWatchPaths,
   documentedPackageRoot,
@@ -1280,17 +1280,38 @@ function readSpmConfig(moduleRoot) {
   }
 }
 
-/** `dumpModuleManifest`, run at most once per real module root. */
-function manifestDumper() {
+/**
+ * `dumpModuleManifest`, run at most once per real module root. The manifests of `modules` are
+ * dumped up front in parallel, because one dump takes about half a second and an app can have
+ * a hundred. A failed dump is reported only when a pass reads that manifest.
+ */
+function manifestDumper(modules, identities) {
   // By real path: listings can reach one manifest through different symlinks.
   const dumpsByRealRoot = new Map();
+  const prefetched = runDumpPackages(manifestRoots(modules, identities));
   return (moduleRoot, packageName) => {
     const realRoot = fs.realpathSync(moduleRoot);
     if (!dumpsByRealRoot.has(realRoot)) {
-      dumpsByRealRoot.set(realRoot, dumpModuleManifest(moduleRoot, packageName));
+      dumpsByRealRoot.set(
+        realRoot,
+        dumpModuleManifest(moduleRoot, packageName, prefetched.get(realRoot))
+      );
     }
     return dumpsByRealRoot.get(realRoot);
   };
+}
+
+/** The real module root of each of `modules` that `linkSourceModules` can read a manifest at. */
+function manifestRoots(modules, identities) {
+  const roots = new Set();
+  for (const mod of modules) {
+    if (mod.packageName === CORE_PACKAGE) continue;
+    const first = identities.get(mod.pods?.[0]);
+    if (first != null && fs.existsSync(path.join(first.moduleRoot, 'Package.swift'))) {
+      roots.add(fs.realpathSync(first.moduleRoot));
+    }
+  }
+  return [...roots];
 }
 
 /**
@@ -2157,7 +2178,7 @@ function syncExpoModules(context, diagnostics) {
     identities,
     cacheDir: artifactCacheDir,
     matchBuildFromSource,
-    dumpManifest: manifestDumper(),
+    dumpManifest: manifestDumper(modules, identities),
     sourceContext: {
       react,
       outDir,

@@ -1,12 +1,12 @@
 /**
  * I/O adapters: shell out to the `expo-modules-autolinking` CLI (module
  * resolution + provider generation) and to `swift package dump-package`.
- * RN invokes the plugin SYNCHRONOUSLY, so everything here is `execFileSync`.
+ * RN invokes the plugin SYNCHRONOUSLY, so everything here blocks until the tool exits.
  */
 
 'use strict';
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -123,18 +123,48 @@ function generateModulesProvider({
   return fs.existsSync(target) ? target : null;
 }
 
-/** Raw `swift package dump-package` JSON for a module (parse it with parseDumpedManifest). */
-function runDumpPackage(moduleRoot) {
+function dumpPackageEnv() {
   // Inside an Xcode build phase, SDKROOT points at the iOS/tvOS SDK, which
   // breaks `swift package` manifest compilation (it targets macOS but inherits
   // the iOS sysroot: "unable to load standard library for target
   // 'arm64-apple-macosx'"). Drop it so swiftpm picks the macOS SDK itself.
   const { SDKROOT: _sdkroot, ...env } = process.env;
+  return env;
+}
+
+/** Raw `swift package dump-package` JSON for a module (parse it with parseDumpedManifest). */
+function runDumpPackage(moduleRoot) {
   return execFileSync('swift', ['package', '--package-path', moduleRoot, 'dump-package'], {
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,
-    env,
+    env: dumpPackageEnv(),
   });
+}
+
+/**
+ * `runDumpPackage` for each of `moduleRoots`, run in parallel. Returns a Map from each root to
+ * `{ json }`, or to `{ error }` with the `code`, `stderr` and `message` the dump failed with.
+ * Returns an empty Map when the batch itself fails, so callers fall back to `runDumpPackage`.
+ */
+function runDumpPackages(moduleRoots) {
+  if (moduleRoots.length === 0) return new Map();
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'dump-packages.js')], {
+    input: JSON.stringify(moduleRoots),
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+    env: dumpPackageEnv(),
+  });
+  if (result.error != null || result.status !== 0) return new Map();
+  try {
+    return new Map(
+      JSON.parse(result.stdout).map(({ root, json, error }) => [
+        root,
+        error == null ? { json } : { error: Object.assign(new Error(error.message), error) },
+      ])
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 module.exports = {
@@ -143,4 +173,5 @@ module.exports = {
   prebuiltMetadata,
   generateModulesProvider,
   runDumpPackage,
+  runDumpPackages,
 };
