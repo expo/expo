@@ -198,7 +198,10 @@ describe('runDumpPackages', () => {
       status: 0,
       stdout: JSON.stringify([
         { root: roots[0], json: '{"name":"ExpoHaptics"}' },
-        { root: roots[1], error: { code: 1, stderr: 'error: Invalid manifest', message: 'failed' } },
+        {
+          root: roots[1],
+          error: { code: 1, stderr: 'error: Invalid manifest', message: 'failed' },
+        },
       ]),
     });
     const dumps = runDumpPackages(roots);
