@@ -3,7 +3,9 @@ import { createContext, use, useEffect, useState } from 'react';
 import { Button, Text, TextInput } from 'react-native';
 
 import {
+  Link,
   router,
+  Slot,
   useLocalSearchParams,
   useNavigation,
   usePreventRemove,
@@ -778,4 +780,91 @@ it('an opted-in preloaded child blocks removal of its parent', async () => {
   expect(screen.getByText('Section')).toBeVisible();
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();
+});
+
+it('repeats a root replace blocked by a screen in a nested layout', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <>
+          <Link href="/users" replace>
+            Replace with users
+          </Link>
+          <Slot />
+        </>
+      ),
+      users: () => <Text>Users</Text>,
+      'nested/_layout': () => <Slot />,
+      'nested/form': function Form() {
+        const [dirty, setDirty] = useState(true);
+        const [retry, setRetry] = useState<() => void>();
+        usePreventRemove(dirty, ({ repeat }) => setRetry(() => repeat));
+
+        return (
+          <>
+            <Text>Form</Text>
+            {retry && (
+              <Button
+                title="Discard"
+                onPress={() => {
+                  setDirty(false);
+                  retry();
+                }}
+              />
+            )}
+          </>
+        );
+      },
+    },
+    { initialUrl: '/nested/form' }
+  );
+
+  await fireEvent.press(screen.getByText('Replace with users'));
+  expect(screen).toHavePathname('/nested/form');
+  await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen).toHavePathname('/users');
+});
+
+it('repeats a root dismissTo blocked by a screen in a nested layout', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <>
+          <Link href="/users" dismissTo>
+            Dismiss to users
+          </Link>
+          <Slot />
+        </>
+      ),
+      users: () => <Text>Users</Text>,
+      'nested/_layout': () => <Slot />,
+      'nested/form': function Form() {
+        const [dirty, setDirty] = useState(true);
+        const [retry, setRetry] = useState<() => void>();
+        usePreventRemove(dirty, ({ repeat }) => setRetry(() => repeat));
+
+        return (
+          <>
+            <Text>Form</Text>
+            {retry && (
+              <Button
+                title="Discard"
+                onPress={() => {
+                  setDirty(false);
+                  retry();
+                }}
+              />
+            )}
+          </>
+        );
+      },
+    },
+    { initialUrl: '/users' }
+  );
+
+  await act(() => router.push('/nested/form'));
+  await fireEvent.press(screen.getByText('Dismiss to users'));
+  expect(screen).toHavePathname('/nested/form');
+  await fireEvent.press(screen.getByRole('button', { name: 'Discard' }));
+  expect(screen).toHavePathname('/users');
 });
