@@ -96,7 +96,7 @@
     "@expo/sdk-runtime-versions": "^1.0.1",
     "chalk": "^4.1.2",
     "debug": "^4.3.5",
-    "semver": "^7.7.4",
+    "semver": "^7.8.6",
     "slugify": "^1.6.6",
     "tinyglobby": "^0.2.15",
     "xcode": "^4.0.0",

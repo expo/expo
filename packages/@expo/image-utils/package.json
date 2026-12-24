@@ -41,7 +41,7 @@
     "chalk": "^4.0.0",
     "jimp-compact": "0.16.1",
     "parse-png": "^2.1.0",
-    "semver": "^7.7.4"
+    "semver": "^7.8.6"
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
