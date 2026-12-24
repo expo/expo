@@ -122,6 +122,10 @@ declare module '2g' {
     'metro:client_log': {
       level: ClientLogLevel | null;
       mode: string | null;
+      /** App identifier from the HMR client's registered bundle URL, when available. */
+      app: string | null;
+      /** Bundle platform reported by Metro for the HMR client, when available. */
+      platform: string | null;
       data: unknown[] | null;
     };
     'metro:hmr_client_error': {
@@ -514,10 +518,18 @@ export class MetroTerminalReporter extends TerminalReporter {
     type: 'client_log';
     level?: ClientLogLevel;
     data: unknown[];
+    app?: string | null;
+    platform?: string | null;
     mode?: string;
     device?: string;
   }) {
     const { level = 'log' } = evt;
+    const metadata = {
+      level,
+      mode: evt.mode ?? null,
+      app: evt.app ?? null,
+      platform: evt.platform ?? null,
+    };
     // Apply printf-style format substitution (e.g. %s, %d) that browsers handle
     // natively in console methods but Node/Metro terminal logging does not.
     const data = evt.mode === CDP_LOG_MODE ? evt.data : applyConsoleFormatting(evt.data);
@@ -590,14 +602,14 @@ export class MetroTerminalReporter extends TerminalReporter {
               ? symbolicated.filter((_, index) => !fallbackIndices.includes(index))
               : symbolicated;
 
-          event('client_log', { level, mode: evt.mode ?? null, data: symbolicated });
+          event('client_log', { ...metadata, data: symbolicated });
           this.#printClientLog(evt.mode, level, platformTag, filtered);
         })();
         return;
       }
     }
 
-    event('client_log', { level, mode: evt.mode ?? null, data });
+    event('client_log', { ...metadata, data });
     // Overwrite the Metro terminal logging so we can improve the warnings, symbolicate stacks, and inject extra info.
     this.#printClientLog(evt.mode, level, platformTag, data);
   }
