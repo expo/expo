@@ -123,28 +123,23 @@ function generateModulesProvider({
   return fs.existsSync(target) ? target : null;
 }
 
-function dumpPackageEnv() {
+/** Raw `swift package dump-package` JSON for a module (parse it with parseDumpedManifest). */
+function runDumpPackage(moduleRoot) {
   // Inside an Xcode build phase, SDKROOT points at the iOS/tvOS SDK, which
   // breaks `swift package` manifest compilation (it targets macOS but inherits
   // the iOS sysroot: "unable to load standard library for target
   // 'arm64-apple-macosx'"). Drop it so swiftpm picks the macOS SDK itself.
   const { SDKROOT: _sdkroot, ...env } = process.env;
-  return env;
-}
-
-/** Raw `swift package dump-package` JSON for a module (parse it with parseDumpedManifest). */
-function runDumpPackage(moduleRoot) {
   return execFileSync('swift', ['package', '--package-path', moduleRoot, 'dump-package'], {
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,
-    env: dumpPackageEnv(),
+    env,
   });
 }
 
 /**
- * `runDumpPackage` for each of `moduleRoots`, run in parallel. Returns a Map from each root to
- * `{ json }`, or to `{ error }` with the `code`, `stderr` and `message` the dump failed with.
- * Returns an empty Map when the batch itself fails, so callers fall back to `runDumpPackage`.
+ * `runDumpPackage` for each of `moduleRoots`, in parallel: a Map from each root to `{ json }` or
+ * `{ error }`. The Map is empty when the batch fails, so callers dump each manifest alone.
  */
 function runDumpPackages(moduleRoots) {
   if (moduleRoots.length === 0) return new Map();
@@ -152,19 +147,16 @@ function runDumpPackages(moduleRoots) {
     input: JSON.stringify(moduleRoots),
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,
-    env: dumpPackageEnv(),
+    // Without SDKROOT, for the reason in runDumpPackage.
+    env: { ...process.env, SDKROOT: undefined },
   });
-  if (result.error != null || result.status !== 0) return new Map();
-  try {
-    return new Map(
-      JSON.parse(result.stdout).map(({ root, json, error }) => [
-        root,
-        error == null ? { json } : { error: Object.assign(new Error(error.message), error) },
-      ])
-    );
-  } catch {
-    return new Map();
-  }
+  if (result.status !== 0) return new Map();
+  return new Map(
+    JSON.parse(result.stdout).map(({ root, json, error }) => [
+      root,
+      error == null ? { json } : { error: Object.assign(new Error(error.message), error) },
+    ])
+  );
 }
 
 module.exports = {

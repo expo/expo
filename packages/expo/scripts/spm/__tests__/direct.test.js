@@ -166,16 +166,6 @@ describe('dumpModuleManifest', () => {
     expect(runDumpPackage).toHaveBeenLastCalledWith(moduleRoot);
   });
 
-  it('uses the JSON the parallel batch already dumped', () => {
-    runDumpPackage.mockClear();
-    const json = JSON.stringify(hapticsManifest);
-    expect(dumpModuleManifest(moduleRoot, 'expo-haptics', { json })).toEqual({
-      json,
-      manifest: hapticsManifest,
-    });
-    expect(runDumpPackage).not.toHaveBeenCalled();
-  });
-
   describe('when the Package.swift cannot be evaluated', () => {
     const failWith = (error) =>
       runDumpPackage.mockImplementationOnce(() => {

@@ -1282,8 +1282,7 @@ function readSpmConfig(moduleRoot) {
 
 /**
  * `dumpModuleManifest`, run at most once per real module root. The manifests of `modules` are
- * dumped up front in parallel, because one dump takes about half a second and an app can have
- * a hundred. A failed dump is reported only when a pass reads that manifest.
+ * dumped up front in parallel, because one dump takes about half a second.
  */
 function manifestDumper(modules, identities) {
   // By real path: listings can reach one manifest through different symlinks.
