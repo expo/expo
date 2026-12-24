@@ -1505,8 +1505,10 @@ describe('a module with a checked-in manifest', () => {
   });
 
   it('never evaluates the manifest of a module linked precompiled', () => {
+    runDumpPackages.mockClear();
     sync({ onCoreHeaders: true, precompiled: true });
     expect(runDumpPackage).not.toHaveBeenCalled();
+    expect(runDumpPackages).not.toHaveBeenCalled();
   });
 
   it('reads the manifest from the parallel batch, which dumps every checked-in manifest', () => {
