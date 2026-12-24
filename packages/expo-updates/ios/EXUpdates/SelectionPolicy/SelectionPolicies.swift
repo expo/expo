@@ -14,14 +14,18 @@ public final class SelectionPolicies: NSObject {
       return true
     }
 
-    // create lowercase copy for case-insensitive search
-    let metadataLCKeys = Dictionary(uniqueKeysWithValues: metadata.map({k, v in (k.lowercased(), v)
-    }))
+    var metadataLCKeys: [String: Any] = [:]
+    for key in metadata.keys.sorted() {
+      let lowerKey = key.lowercased()
+      if metadataLCKeys[lowerKey] == nil || key == lowerKey {
+        metadataLCKeys[lowerKey] = metadata[key]
+      }
+    }
 
     var passes = true
     for (key, filter) in filters {
       if let filter = filter as? NSObject,
-        let valueFromManifest = metadataLCKeys[key] as? NSObject {
+        let valueFromManifest = metadataLCKeys[key.lowercased()] as? NSObject {
         passes = filter.isEqual(valueFromManifest)
       }
 

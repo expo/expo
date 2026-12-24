@@ -656,6 +656,56 @@ struct FileDownloaderManifestParsingTests {
     #expect(resultUpdateResponse != nil)
   }
 
+  @Test
+  func `multipart body signed case insensitive signature header`() throws {
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://exp.host/@test/test",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
+      UpdatesConfig.EXUpdatesConfigCodeSigningCertificateKey: getTestCertificate(.chainRoot),
+      UpdatesConfig.EXUpdatesConfigCodeSigningMetadataKey: [
+        "keyid": "ca-root"
+      ],
+      UpdatesConfig.EXUpdatesConfigCodeSigningIncludeManifestResponseCertificateChainKey: true
+    ])
+    let downloader = createDownloader(config: config)
+
+    let boundary = "blah"
+    let contentType = "multipart/mixed; boundary=\(boundary)"
+    let url = try #require(URL(string: "https://exp.host/@test/test"))
+    let response = try #require(HTTPURLResponse(
+      url: url,
+      statusCode: 200,
+      httpVersion: "HTTP/1.1",
+      headerFields: [
+        "expo-protocol-version": "1",
+        "expo-sfv-version": "0",
+        "content-type": contentType
+      ]
+    ))
+
+    let bodyData = Self.mutlipartData(
+      boundary: boundary,
+      manifest: CertificateFixtures.testExpoUpdatesManifestBody,
+      manifestSignature: CertificateFixtures.testExpoUpdatesManifestBodyValidChainLeafSignature,
+      certificateChain: "\(getTestCertificate(.chainLeaf))\(getTestCertificate(.chainIntermediate))",
+      directive: CertificateFixtures.testDirectiveNoUpdateAvailable,
+      directiveSignature: CertificateFixtures.testDirectiveNoUpdateAvailableValidChainLeafSignature,
+      signatureHeaderName: "Expo-Signature"
+    )
+
+    var resultUpdateResponse: UpdateResponse?
+    var errorOccurred: (any Error)?
+    downloader.parseManifestResponse(response, withData: bodyData, database: database) { updateResponse in
+      resultUpdateResponse = updateResponse
+    } errorBlock: { error in
+      errorOccurred = error
+    }
+
+    #expect(errorOccurred == nil)
+    #expect(resultUpdateResponse?.manifestUpdateResponsePart?.updateManifest.manifest.isVerified() == true)
+    #expect(resultUpdateResponse?.directiveUpdateResponsePart?.updateDirective is NoUpdateAvailableUpdateDirective == true)
+  }
+
   private static func mutlipartData(
     boundary: String,
     manifest: String?,
@@ -663,7 +713,8 @@ struct FileDownloaderManifestParsingTests {
     certificateChain: String?,
     directive: String?,
     directiveSignature: String?,
-    extraneous: String? = nil
+    extraneous: String? = nil,
+    signatureHeaderName: String = "expo-signature"
   ) -> Data {
     var body = Data()
 
@@ -671,7 +722,7 @@ struct FileDownloaderManifestParsingTests {
       body.appendStringData("--\(boundary)\r\n")
       body.appendStringData("Content-Type: application/\(contentType)\r\n")
       if let signature = signature {
-        body.appendStringData("expo-signature: \(signature)\r\n")
+        body.appendStringData("\(signatureHeaderName): \(signature)\r\n")
       }
       body.appendStringData("Content-Disposition: inline; name=\"\(name)\"\r\n\r\n")
       body.appendStringData(bodyString)

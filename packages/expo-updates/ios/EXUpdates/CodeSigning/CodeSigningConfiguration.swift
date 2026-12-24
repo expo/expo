@@ -145,8 +145,8 @@ public final class CodeSigningConfiguration: NSObject {
     if SecKeyVerifySignature(publicKey, .rsaSignatureDigestPKCS1v15SHA256, hashBytes as CFData, signatureData as CFData, &error) {
       return true
     }
-    if let error = error, (error.takeRetainedValue() as Error as NSError).code != errSecVerifyFailed {
-      throw CodeSigningError.SecurityFrameworkSecKeyVerificationError(cause: error.takeRetainedValue())
+    if let cfError = error?.takeRetainedValue(), (cfError as Error as NSError).code != errSecVerifyFailed {
+      throw CodeSigningError.SecurityFrameworkSecKeyVerificationError(cause: cfError)
     }
     return false
   }
@@ -154,20 +154,17 @@ public final class CodeSigningConfiguration: NSObject {
   internal static func separateCertificateChain(certificateChainInManifestResponse: String) -> [String] {
     let startDelimiter = "-----BEGIN CERTIFICATE-----"
     let endDelimiter = "-----END CERTIFICATE-----"
-    var certificateStringList = [] as [String]
+    var certificateStringList: [String] = []
 
     var currStartIndex = certificateChainInManifestResponse.startIndex
-    while true {
-      let startIndex = certificateChainInManifestResponse.firstIndex(of: startDelimiter, startingAt: currStartIndex)
-      let endIndex = certificateChainInManifestResponse.firstIndex(of: endDelimiter, startingAt: currStartIndex)
-
-      if let startIndex = startIndex, let endIndex = endIndex {
-        let newEndIndex = certificateChainInManifestResponse.index(endIndex, offsetBy: endDelimiter.count)
-        certificateStringList.append(String(certificateChainInManifestResponse[startIndex..<newEndIndex]))
-        currStartIndex = newEndIndex
-      } else {
+    while let startIndex = certificateChainInManifestResponse.firstIndex(of: startDelimiter, startingAt: currStartIndex) {
+      let endSearchStartIndex = certificateChainInManifestResponse.index(startIndex, offsetBy: startDelimiter.count)
+      guard let endIndex = certificateChainInManifestResponse.firstIndex(of: endDelimiter, startingAt: endSearchStartIndex) else {
         break
       }
+      let newEndIndex = certificateChainInManifestResponse.index(endIndex, offsetBy: endDelimiter.count)
+      certificateStringList.append(String(certificateChainInManifestResponse[startIndex..<newEndIndex]))
+      currStartIndex = newEndIndex
     }
 
     return certificateStringList

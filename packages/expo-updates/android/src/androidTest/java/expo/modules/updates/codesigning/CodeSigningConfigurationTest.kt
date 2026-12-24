@@ -38,6 +38,11 @@ class CodeSigningConfigurationTest {
       testCert + "\n\n\n\n" + testCert
     )
     assertEquals(2, chainWithABunchOfNewlinesAndStuff.size)
+
+    val malformed = "-----END CERTIFICATE-----\n$leafCert"
+    assertEquals(listOf(leafCert.trim()), CodeSigningConfiguration.separateCertificateChain(malformed))
+    assertEquals(emptyList(), CodeSigningConfiguration.separateCertificateChain("-----END CERTIFICATE-----"))
+    assertEquals(emptyList(), CodeSigningConfiguration.separateCertificateChain("-----BEGIN CERTIFICATE-----"))
   }
 
   @Test

@@ -287,4 +287,36 @@ struct SelectionPolicyFilterAwareTests {
     #expect(SelectionPolicies.doesUpdate(updateDefault1, matchFilters: nil) == true)
     #expect(SelectionPolicies.doesUpdate(updateNoMetadata, matchFilters: manifestFilters) == true)
   }
+
+  @Test
+  func `does update match filters - case colliding metadata keys and uppercase filter keys`() throws {
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigScopeKeyKey: "dummyScope"
+    ])
+    let updateCollidingKeys = ExpoUpdatesUpdate.update(
+      withExpoUpdatesManifest: ExpoUpdatesManifest(rawManifestJSON: [
+        "id": "079cde35-8433-4c17-81c8-7117c1513e76",
+        "createdAt": "2021-01-15T19:39:22.480Z",
+        "runtimeVersion": "1.0",
+        "launchAsset": [
+          "hash": "DW5MBgKq155wnX8rCP1lnsW6BsTbfKLXxGXRQx1RcOA",
+          "key": "0436e5821bff7b95a84c21f22a43cb96.bundle",
+          "contentType": "application/javascript",
+          "fileExtension": ".js",
+          "url": "https://url.to/bundle"
+        ],
+        "assets": [],
+        "metadata": ["branchName": "default", "branchname": "rollout"]
+      ]),
+      extensions: [:],
+      config: config,
+      database: UpdatesDatabase()
+    )
+
+    #expect(SelectionPolicies.doesUpdate(updateCollidingKeys, matchFilters: ["branchname": "rollout"]) == true)
+    #expect(SelectionPolicies.doesUpdate(updateCollidingKeys, matchFilters: ["branchname": "default"]) == false)
+    #expect(SelectionPolicies.doesUpdate(updateCollidingKeys, matchFilters: ["BranchName": "default"]) == false)
+  }
 }
