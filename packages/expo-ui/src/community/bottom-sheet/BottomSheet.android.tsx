@@ -4,6 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Host } from '../../jetpack-compose/Host';
 import { ModalBottomSheet, type ModalBottomSheetRef } from '../../jetpack-compose/ModalBottomSheet';
 import { RNHostView } from '../../jetpack-compose/RNHostView';
+import { fillMaxHeight, height } from '../../jetpack-compose/modifiers';
 import { BottomSheetContext, BottomSheetInternalContext } from './context';
 import { SheetScrollContextReset } from './scrollContextReset';
 import type { BottomSheetMethods, BottomSheetProps } from './types';
@@ -16,6 +17,15 @@ function extractBackgroundColor(
 ): string | undefined {
   if (!backgroundStyle) return undefined;
   return (StyleSheet.flatten(backgroundStyle) as any)?.backgroundColor;
+}
+
+// Material3's ModalBottomSheet only has partial and expanded states, so a single snap point can't be
+// an anchor. Sizing the content to it makes the expanded state stop there. Compose still limits the
+// height to the space above the keyboard.
+function getContentModifiers(snapPoints: BottomSheetProps['snapPoints']) {
+  if (snapPoints?.length !== 1) return undefined;
+  const { type, value } = parseSnapPoint(snapPoints[0]!);
+  return [type === 'fraction' ? fillMaxHeight(value) : height(value)];
 }
 
 function findNearestSnapPointIndex(
@@ -49,7 +59,8 @@ function findNearestSnapPointIndex(
 /**
  * Android implementation of `BottomSheet` using Material3 ModalBottomSheet.
  *
- * @remarks Supports two snap states: partially expanded (~50%) and fully expanded.
+ * @remarks A single snap point sets the content height. With more, supports two snap states:
+ * partially expanded (~50%) and fully expanded.
  * `snapToIndex(0)` maps to partial, `snapToIndex(lastIndex)` maps to expanded.
  */
 export function BottomSheet(props: BottomSheetProps) {
@@ -209,7 +220,9 @@ export function BottomSheet(props: BottomSheetProps) {
               shouldDismissOnBackPress: enablePanDownToClose,
               shouldDismissOnClickOutside: enablePanDownToClose,
             }}>
-            <RNHostView matchContents={fitToContents}>
+            <RNHostView
+              matchContents={fitToContents}
+              modifiers={getContentModifiers(snapPointsProp)}>
               {/* With matchContents, RNHostView lays the hosted view out at its own size, so `width` gives it
                   the sheet width while its height stays content-sized. Otherwise flexGrow:1 + height:0
                   (flex-basis 0) fills RNHostView's measured height without inheriting the scrollable
