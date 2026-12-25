@@ -71,6 +71,34 @@ it.each(['server', 'static'] as const)(
   }
 );
 
+it.each(['server', 'static'] as const)(
+  '%s output renders the style element without React warnings',
+  async (output) => {
+    const consoleError = jest.spyOn(console, 'error');
+    try {
+      // React prints a key warning once per module instance, so an earlier test's render
+      // would hide it. Fresh modules make this render the first.
+      await jest.isolateModulesAsync(async () => {
+        const { getStreamingContent: render } =
+          require('../renderStreamingContent') as typeof import('../renderStreamingContent');
+        const location = new URL('http://localhost/');
+        const options = { route: { file: './index.tsx', page: '/index' } };
+        const content =
+          output === 'static'
+            ? await render(location, { ...options, output: 'static' })
+            : await new Response(await render(location, options)).text();
+
+        expect(parse(content).querySelectorAll('head style#react-native-stylesheet')).toHaveLength(
+          1
+        );
+      });
+      expect(consoleError.mock.calls.map(([message]) => String(message))).toEqual([]);
+    } finally {
+      consoleError.mockRestore();
+    }
+  }
+);
+
 describe.each(['server', 'static'] as const)('%s output with loader data', (output) => {
   it.each([
     ['plain query', '?page=2', '/en/index?page=2'],
