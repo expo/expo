@@ -124,7 +124,18 @@ describe('createJsInspectorMiddleware', () => {
   );
 
   it.each([
-    ['an IPv6 local address', { localAddress: '::1' }, 'http://[::1]:8081'],
+    ['an IPv6 loopback local address', { localAddress: '::1' }, 'http://localhost:8081'],
+    [
+      'an IPv4-mapped IPv6 loopback local address',
+      { localAddress: '::ffff:127.0.0.1' },
+      'http://127.0.0.1:8081',
+    ],
+    [
+      'an IPv4-mapped IPv6 non-loopback local address',
+      { localAddress: '::ffff:172.30.0.2' },
+      'http://172.30.0.2:8081',
+    ],
+    ['a non-loopback IPv6 local address', { localAddress: 'fe80::1' }, 'http://[fe80::1]:8081'],
     ['a non-default IPv4 loopback', { localAddress: '127.0.0.2' }, 'http://127.0.0.2:8081'],
     ['an encrypted socket', { encrypted: true }, 'https://127.0.0.1:8081'],
   ])(
