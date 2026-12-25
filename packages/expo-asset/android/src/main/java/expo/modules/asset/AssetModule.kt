@@ -25,10 +25,10 @@ internal class FailedToDownloadAssetException(url: String) :
 @ExpoModule("ExpoAsset")
 class AssetModule : Module() {
   @JS
-  suspend fun downloadAsync(uri: URI, md5Hash: String?, type: String): String =
+  suspend fun downloadAsync(uri: URI, md5Hash: String?, type: String): Uri =
     withContext(Dispatchers.IO) {
       if (uri.scheme == "file" && !uri.toString().startsWith(ANDROID_EMBEDDED_URL_BASE_RESOURCE)) {
-        return@withContext uri.toString()
+        return@withContext Uri.parse(uri.toString())
       }
 
       val cacheFileId = md5Hash ?: getMD5HashOfFilePath(uri)
@@ -40,7 +40,7 @@ class AssetModule : Module() {
       }
 
       if (md5Hash == null || md5Hash == getMD5HashOfFileContent(localUrl)) {
-        return@withContext Uri.fromFile(localUrl).toString()
+        return@withContext Uri.fromFile(localUrl)
       }
 
       downloadAsset(uri, localUrl)
@@ -51,7 +51,7 @@ class AssetModule : Module() {
     return md.digest(uri.toString().toByteArray()).joinToString("") { "%02x".format(it) }
   }
 
-  private suspend fun downloadAsset(uri: URI, localUrl: File): String {
+  private suspend fun downloadAsset(uri: URI, localUrl: File): Uri {
     // Checked before any write. In Expo Go, it keeps a crafted `type` or `md5Hash` inside the
     // directories of the experience.
     if (!legacyAppContext.filePermission.getPathPermissions(androidContext, requireNotNull(localUrl.parent))
@@ -71,7 +71,7 @@ class AssetModule : Module() {
       if (bytesCopied == 0L) {
         Log.w("ExpoAsset", "Asset downloaded to $localUrl is empty. It might be conflicting with another asset, or corrupted.")
       }
-      return Uri.fromFile(localUrl).toString()
+      return Uri.fromFile(localUrl)
     } catch (e: Exception) {
       throw UnableToDownloadAssetException(uri.toString(), e)
     }

@@ -90,7 +90,8 @@ class AssetModuleTest {
   fun `downloadAsync returns a local file URI unchanged`() = runBlocking {
     val uri = "file:///data/user/0/com.example/files/icon.png"
 
-    assertEquals(uri, module.downloadAsync(URI.create(uri), null, "png"))
+    // JavaScript receives the string form of the returned `Uri`.
+    assertEquals(uri, module.downloadAsync(URI.create(uri), null, "png").toString())
   }
 
   @Test
@@ -99,7 +100,7 @@ class AssetModuleTest {
 
     val result = module.downloadAsync(UNREACHABLE_ASSET_URL, md5Hash, "png")
 
-    assertEquals(Uri.fromFile(File(cacheDirectory, "ExponentAsset-$md5Hash.png")).toString(), result)
+    assertEquals(Uri.fromFile(File(cacheDirectory, "ExponentAsset-$md5Hash.png")).toString(), result.toString())
   }
 
   @Test(expected = UnableToDownloadAssetException::class)
