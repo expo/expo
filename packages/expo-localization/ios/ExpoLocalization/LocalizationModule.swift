@@ -13,26 +13,14 @@ let OBSERVED_EVENTS: Set<Notification.Name> = [
 
 @ExpoModule("ExpoLocalization")
 public class LocalizationModule: Module {
-  // The number of events that have listeners. The listening hooks change it on the JavaScript thread only.
-  private var listenedEventsCount = 0
-
-  @Event("onLocaleSettingsChanged")
-  var onLocaleSettingsChanged: () -> Void
-
-  @Event("onCalendarSettingsChanged")
-  var onCalendarSettingsChanged: () -> Void
+  @Event("onLocalizationSettingsChanged")
+  var onLocalizationSettingsChanged: () -> Void
 
   public override func didCreate() {
     setRTLPreferences()
   }
 
-  // Both events share the notification observers, so they are added when the first event gets a listener
-  // and removed when no event has listeners.
   public override func didStartListening(event: String) {
-    listenedEventsCount += 1
-    guard listenedEventsCount == 1 else {
-      return
-    }
     OBSERVED_EVENTS.forEach {
       NotificationCenter.default.addObserver(
         self,
@@ -44,10 +32,6 @@ public class LocalizationModule: Module {
   }
 
   public override func didStopListening(event: String) {
-    listenedEventsCount -= 1
-    guard listenedEventsCount == 0 else {
-      return
-    }
     OBSERVED_EVENTS.forEach {
       NotificationCenter.default.removeObserver(
         self,
@@ -176,9 +160,7 @@ public class LocalizationModule: Module {
 
   @objc
   private func localeChanged() {
-    // we send both events since on iOS it means both calendar and locale needs an update
-    onLocaleSettingsChanged()
-    onCalendarSettingsChanged()
+    onLocalizationSettingsChanged()
   }
 
   static func getTemperatureUnit() -> String? {
