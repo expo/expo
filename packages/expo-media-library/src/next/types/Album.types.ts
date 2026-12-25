@@ -1,5 +1,5 @@
 /**
- * The type of an album. Maps to [`PHAssetCollectionType`](https://developer.apple.com/documentation/photokit/phassetcollectiontype).
+ * The type of an album. Maps to [`PHAssetCollectionType`](https://developer.apple.com/documentation/photos/phassetcollectiontype).
  * @platform ios
  */
 export enum AlbumType {

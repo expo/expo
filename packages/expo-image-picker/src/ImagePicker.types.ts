@@ -205,7 +205,7 @@ export enum UIImagePickerPresentationStyle {
 }
 
 /**
- * Picker preferred asset representation mode. Its values are directly mapped to the [`PHPickerConfigurationAssetRepresentationMode`](https://developer.apple.com/documentation/photokit/phpickerconfigurationassetrepresentationmode).
+ * Picker preferred asset representation mode. Its values are directly mapped to the [`PHPickerConfigurationAssetRepresentationMode`](https://developer.apple.com/documentation/photosui/phpickerconfigurationassetrepresentationmode).
  *
  * @platform ios
  */
@@ -536,7 +536,7 @@ export type ImagePickerOptions = {
    */
   cameraType?: CameraType;
   /**
-   * Choose [preferred asset representation mode](https://developer.apple.com/documentation/photokit/phpickerconfigurationassetrepresentationmode)
+   * Choose [preferred asset representation mode](https://developer.apple.com/documentation/photosui/phpickerconfigurationassetrepresentationmode)
    * to use when loading assets.
    * @default ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Automatic
    * @platform ios 14+
