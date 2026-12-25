@@ -28,7 +28,7 @@ extension AppMetrics {
           message: message,
           stacktrace: stacktrace,
           sessionId: AppMetrics.mainSession.id,
-          timestamp: Date.now.ISO8601Format(),
+          timestamp: Date.now.iso8601WithMilliseconds,
           isFatal: false,
           code: code,
           integration: integration

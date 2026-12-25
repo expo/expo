@@ -244,9 +244,7 @@ func exportedMetricName(category: String?, name: String) -> String {
 }
 
 private func nsFromISOString(_ dateString: String?) -> UInt64 {
-  if let dateString,
-    let date = try? Date.ISO8601FormatStyle().parse(dateString)
-  {
+  if let dateString, let date = Date(iso8601String: dateString) {
     return UInt64((date.timeIntervalSince1970 * 1_000).rounded()) * 1_000_000
   }
   return UInt64(Date().timeIntervalSince1970 * 1_000_000_000)

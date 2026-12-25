@@ -51,7 +51,7 @@ struct ErrorReport {
       message: message,
       stacktrace: stacktrace,
       sessionId: sessionId,
-      timestamp: Date.now.ISO8601Format()
+      timestamp: Date.now.iso8601WithMilliseconds
     )
   }
 }
@@ -94,7 +94,7 @@ func makeExceptionLogRecord(
   callerAttributes: [String: Any]? = nil,
   code: String? = nil,
   integration: String? = nil,
-  timestamp: String = Date.now.ISO8601Format()
+  timestamp: String = Date.now.iso8601WithMilliseconds
 ) -> LogRecord {
   let sanitized = sanitizeLogEventAttributes(
     callerAttributes,
