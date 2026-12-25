@@ -370,6 +370,7 @@ export function addPushToStartTokenListener(
 /**
  * Returns whether the user allows this app to start Live Activities (Settings > Live Activities).
  * Read it again before each `start()`, because the user can change it while the app is running.
+ * Use `addActivitiesEnabledListener()` to learn when it changes.
  * Always `false` on Android and web.
  * @platform ios
  */
@@ -378,6 +379,20 @@ export function areActivitiesEnabled(): boolean {
     return false;
   }
   return ExpoWidgetsModule.areActivitiesEnabled();
+}
+
+/**
+ * Adds a listener that is called when the user allows or disallows Live Activities for the app
+ * (Settings > Live Activities). The listener receives events only while your app runs, so also
+ * call `areActivitiesEnabled()` when your app launches or returns to the foreground.
+ * @param listener Callback invoked with the new value.
+ * @return An event subscription that can be used to remove the listener.
+ * @platform ios
+ */
+export function addActivitiesEnabledListener(
+  listener: ExpoWidgetsEvents['onExpoWidgetsActivitiesEnabledChanged']
+): EventSubscription {
+  return ExpoWidgetsModule.addListener('onExpoWidgetsActivitiesEnabledChanged', listener);
 }
 
 /**
