@@ -11,6 +11,7 @@ public final class GlassView: ExpoView {
   // https://github.com/expo/expo/issues/41024#issuecomment-3867466289
   private var isMounted = false
   private var visibilityLink: CADisplayLink?
+  private var reinstallWhenActive = false
 
   private var glassStyle: GlassStyle?
   private var glassTintColor: UIColor?
@@ -34,6 +35,24 @@ public final class GlassView: ExpoView {
     glassEffectView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 
     addSubview(glassEffectView)
+    NotificationCenter.default.addObserver(self, selector: #selector(appDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+  }
+
+  // A colorScheme change made while the app is inactive, such as on a return from Settings
+  // after the system appearance changed, can still draw the previous appearance.
+  @objc private func appDidBecomeActive() {
+    guard reinstallWhenActive else {
+      return
+    }
+    reinstallWhenActive = false
+    reinstallEffect()
+  }
+
+  // UIGlassEffect must be created in layoutSubviews
+  private func reinstallEffect() {
+    stopWaitingForVisibility()
+    isMounted = false
+    setNeedsLayout()
   }
 
   // UIGlassEffect initialiser is crashing for iOS 26 beta versions for some reason, so we need to check if it's available at runtime
@@ -287,7 +306,10 @@ public final class GlassView: ExpoView {
   func setColorScheme(_ colorScheme: GlassColorScheme) {
     if glassColorScheme != colorScheme {
       glassColorScheme = colorScheme
-      updateEffect()
+      // Re-assigning the same UIGlassEffect after changing the trait override can keep
+      // the previous appearance, so install the effect again.
+      reinstallWhenActive = UIApplication.shared.applicationState != .active
+      reinstallEffect()
     }
   }
   
