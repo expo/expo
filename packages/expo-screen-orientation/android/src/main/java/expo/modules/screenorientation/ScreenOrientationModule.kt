@@ -27,6 +27,10 @@ class ScreenOrientationModule : Module(), LifecycleEventListener {
 
   private var initialOrientation: Int? = null
 
+  // While Android restarts the activity, there is no current activity. The next host resume applies the last request.
+  private var isActivityRestarting = false
+  private var pendingOrientation: Int? = null
+
   override fun definition() = ModuleDefinition {
     Name("ExpoScreenOrientation")
 
@@ -35,14 +39,14 @@ class ScreenOrientationModule : Module(), LifecycleEventListener {
 
     AsyncFunction("lockAsync") { orientationLock: OrientationLock ->
       try {
-        currentActivity.requestedOrientation = orientationLock.toPlatformInt()
+        requestOrientation(orientationLock.toPlatformInt())
       } catch (e: InvalidArgumentException) {
         throw InvalidOrientationLockException(orientationLock.value, e)
       }
     }
 
     AsyncFunction("lockPlatformAsync") { orientationAttr: OrientationAttr ->
-      currentActivity.requestedOrientation = orientationAttr.value
+      requestOrientation(orientationAttr.value)
     }
 
     AsyncFunction<Int>("getOrientationAsync") {
@@ -81,13 +85,29 @@ class ScreenOrientationModule : Module(), LifecycleEventListener {
     }
   }
 
+  @Synchronized
+  private fun requestOrientation(orientation: Int) {
+    if (weakCurrentActivity == null && isActivityRestarting) {
+      pendingOrientation = orientation
+      return
+    }
+    currentActivity.requestedOrientation = orientation
+    pendingOrientation = null
+  }
+
+  @Synchronized
   override fun onHostResume() {
     initialOrientation = initialOrientation ?: weakCurrentActivity?.requestedOrientation
+    pendingOrientation?.let(::requestOrientation)
+    isActivityRestarting = false
   }
 
   override fun onHostPause() = Unit
 
-  override fun onHostDestroy() = Unit
+  @Synchronized
+  override fun onHostDestroy() {
+    isActivityRestarting = weakCurrentActivity?.isChangingConfigurations == true
+  }
 
   // https://stackoverflow.com/a/10383164/1123156
   // Will not work in all cases as surface rotation is not standardized across android devices, but this is best effort
