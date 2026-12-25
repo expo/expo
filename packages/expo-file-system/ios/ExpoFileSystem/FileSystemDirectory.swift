@@ -34,16 +34,31 @@ internal final class FileSystemDirectory: FileSystemPath {
   var size: Int64 {
     get throws {
       try validatePermission(.read)
-      var size: Int64 = 0
-      guard let subpaths = try? FileManager.default.subpathsOfDirectory(atPath: url.path) else {
-        throw UnableToGetSizeException("attributes do not contain size")
+      guard let rootPath = strdup(url.path) else {
+        throw UnableToGetSizeException("the path could not be read")
       }
-      for subpath in subpaths {
-        let strSubpath = url.appendingPathComponent(subpath).path
-        guard let attributes: [FileAttributeKey: Any] = try? FileManager.default.attributesOfItem(atPath: strSubpath), let subpathSize = attributes[.size] as? Int64 else {
-          continue
+      defer { free(rootPath) }
+      var paths: [UnsafeMutablePointer<CChar>?] = [rootPath, nil]
+      guard let tree = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR, nil) else {
+        throw UnableToGetSizeException("the directory could not be opened")
+      }
+      defer { fts_close(tree) }
+
+      var size: Int64 = 0
+      while let entry = fts_read(tree)?.pointee {
+        let isRoot = entry.fts_level == FTS_ROOTLEVEL
+        switch Int32(entry.fts_info) {
+        case FTS_D, FTS_F, FTS_SL, FTS_DEFAULT:
+          if !isRoot {
+            size += entry.fts_statp.pointee.st_size
+          }
+        case FTS_DNR, FTS_ERR:
+          throw UnableToGetSizeException("a directory could not be read")
+        case FTS_NS where isRoot:
+          throw UnableToGetSizeException("the directory does not exist")
+        default:
+          break
         }
-        size += subpathSize
       }
       return size
     }
