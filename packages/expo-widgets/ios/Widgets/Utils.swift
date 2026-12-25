@@ -116,12 +116,15 @@ func getLiveActivityEnvironment(for environment: EnvironmentValues, in context: 
   var env: [String: Any] = [
     "colorScheme": "\(environment.colorScheme)",
     "isLuminanceReduced": environment.isLuminanceReduced,
-    "isActivityFullscreen": environment.isActivityFullscreen,
+    "isActivityFullscreen": false,
     "isStale": context.isStale,
     "activityId": context.activityID
   ]
 
   if #available(iOS 18.0, *) {
+    // The SDK marks this getter as back-deployed before iOS 17.0, but WidgetKit on iOS 17
+    // does not export it. Reading it there calls a null address and crashes the extension.
+    env["isActivityFullscreen"] = environment.isActivityFullscreen
     env["isActivityUpdateReduced"] = environment.isActivityUpdateReduced
     env["activityFamily"] = "\(environment.activityFamily)"
   }
