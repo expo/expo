@@ -469,6 +469,11 @@ globalThis.expo.modules.ExpoUI = {
   },
 };
 
+// Expo Go registers `ExpoGo` on `globalThis.expo.modules` via ExpoModulesCore.
+// Mirror it here so checks like `globalThis.expo?.modules?.ExpoGo` match the
+// `NativeUnimoduleProxy` mock in `internalExpoModules.js`.
+globalThis.expo.modules.ExpoGo = {};
+
 // Older `expo-modules-core` versions do not define `globalThis.expo.packages` in `installExpoGlobalPolyfill`.
 globalThis.expo.packages ??= {};
 
