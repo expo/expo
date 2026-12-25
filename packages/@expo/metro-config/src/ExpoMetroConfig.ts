@@ -18,6 +18,7 @@ import {
 } from '@expo/platforms';
 import { resolveFrom } from '@expo/require-utils';
 import chalk from 'chalk';
+import crypto from 'crypto';
 import os from 'os';
 import path from 'path';
 
@@ -156,14 +157,15 @@ function asMetroConfigInput<T extends InputConfigT>(config: T): T {
   return config;
 }
 
+/**
+ * Creates module IDs that depend only on the module's path and context, so that separate bundles,
+ * processes and factories agree on them. React Server Components require this.
+ */
 export function createStableModuleIdFactory(
   root: string
 ): (path: string, context?: { platform: string; environment?: string | null }) => number {
   const getModulePath = (modulePath: string, scope: string) => {
-    // NOTE: Metro allows this but it can lead to confusing errors when dynamic requires cannot be resolved, e.g. `module 456 cannot be found`.
-    if (modulePath == null) {
-      return 'MODULE_NOT_FOUND';
-    } else if (isVirtualModule(modulePath)) {
+    if (isVirtualModule(modulePath)) {
       // Virtual modules should be stable.
       return modulePath;
     } else if (path.isAbsolute(modulePath)) {
@@ -173,10 +175,12 @@ export function createStableModuleIdFactory(
     }
   };
 
-  const memoizedGetModulePath = memoize(getModulePath);
+  const memoizedGetModuleId = memoize((modulePath: string, scope: string): number => {
+    // 48 bits make collisions negligible, and a number can represent them exactly.
+    return crypto.hash('md5', getModulePath(modulePath, scope), 'buffer').readUIntBE(0, 6);
+  });
 
   // This is an absolute file path.
-  // TODO: We may want a hashed version for production builds in the future.
   return (
     modulePath: string,
     context?: { platform: string; environment?: string | null }
@@ -184,9 +188,7 @@ export function createStableModuleIdFactory(
     const env = context?.environment ?? 'client';
 
     if (env === 'client') {
-      // Only need scope for server bundles where multiple dimensions could run simultaneously.
-      // @ts-expect-error: we patch this to support being a string.
-      return memoizedGetModulePath(modulePath, '');
+      return memoizedGetModuleId(modulePath, '');
     }
 
     // Helps find missing parts to the patch.
@@ -196,9 +198,7 @@ export function createStableModuleIdFactory(
     }
 
     // Only need scope for server bundles where multiple dimensions could run simultaneously.
-    const scope = env !== 'client' ? `?platform=${context?.platform}&env=${env}` : '';
-    // @ts-expect-error: we patch this to support being a string.
-    return memoizedGetModulePath(modulePath, scope);
+    return memoizedGetModuleId(modulePath, `?platform=${context.platform}&env=${env}`);
   };
 }
 

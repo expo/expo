@@ -1,6 +1,6 @@
 /** From Waku https://github.com/dai-shi/waku/blob/6cd492ce02a70371cb8b665eff4bcb22f483b12c/packages/waku/src/types.d.ts#L1 */
 type ImportManifestEntry = {
-  id: string;
+  id: string | number;
   chunks: string[];
   name: string;
 };

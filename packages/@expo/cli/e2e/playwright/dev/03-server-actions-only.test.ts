@@ -5,7 +5,7 @@ import path from 'node:path';
 import { clearEnv, restoreEnv } from '../../__tests__/export/export-side-effects';
 import { getRouterE2ERoot } from '../../__tests__/utils';
 import { createExpoStart } from '../../utils/expo';
-import { sanitizeRSCPayloadString } from '../../utils/rsc';
+import { getClientModuleId, sanitizeRSCPayloadString } from '../../utils/rsc';
 import { pageCollectErrors, replayRequestText } from '../page';
 
 test.beforeAll(() => clearEnv());
@@ -92,7 +92,7 @@ test.describe(inputDir, () => {
     const rscPayload = await replayRequestText(request);
 
     expect(sanitizeRSCPayloadString(rscPayload)).toMatch(
-      '2:I["node_modules/react-native-web/dist/exports/Text/index.js",["/node_modules/react-native-web/dist/exports/Text/index.js.bundle?platform=web&dev=true&hot=false&transform.asyncRoutes=true&transform.routerRoot=__e2e__%2F03-server-actions-only%2Fapp&modulesOnly=true&runModule=false&resolver.clientboundary=true&xRSC=1"]'
+      `2:I[${getClientModuleId(projectRoot, 'react-native-web/dist/exports/Text/index.js')},["/node_modules/react-native-web/dist/exports/Text/index.js.bundle?platform=web&dev=true&hot=false&transform.asyncRoutes=true&transform.routerRoot=__e2e__%2F03-server-actions-only%2Fapp&modulesOnly=true&runModule=false&resolver.clientboundary=true&xRSC=1"]`
     );
 
     expect(pageErrors.all).toEqual([]);

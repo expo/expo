@@ -1,4 +1,8 @@
+import { createStableModuleIdFactory } from '@expo/metro-config';
+
 import { createServerComponentsMiddleware } from '../createServerComponentsMiddleware';
+
+const createModuleId = createStableModuleIdFactory('/');
 
 function setup() {
   let renderOptions: any;
@@ -25,7 +29,7 @@ function setup() {
     },
     useClientRouter: true,
     routerOptions: {},
-    createModuleId: (file) => file,
+    createModuleId,
     ssrLoadModuleContents: ssrLoadModuleContents as any,
     ssrLoadModuleArtifacts: jest.fn(async (file: string) => ({
       src: '',
@@ -69,12 +73,12 @@ function setup() {
     evaluate,
     ssrLoadModuleContents,
     render,
-    async resolve(file: string, query?: string): Promise<{ id: string; chunks: string[] }> {
+    async resolve(file: string, query?: string): Promise<{ id: number; chunks: string[] }> {
       await render(query);
       return renderOptions.resolveClientEntry(file, true);
     },
     load: (chunk: string) => renderOptions.loadServerModuleRsc(chunk),
-    require: (id: string, moduleExports: object): any =>
+    require: (id: number, moduleExports: object): any =>
       renderOptions.resolveModuleExports(id, moduleExports),
   };
 }
@@ -113,6 +117,9 @@ it('checks every chunk that loads the same module', async () => {
 it('requires only the exports that the loaded bundle registered', async () => {
   const test = setup();
   const { id, chunks } = await test.resolve('./actions.ts');
+  expect(id).toBe(
+    createModuleId('/app/actions.ts', { platform: 'web', environment: 'react-server' })
+  );
   await test.load(chunks[0]!);
   expect(test.ssrLoadModuleContents.mock.calls[0]![0]).toBe('/app/actions.ts');
   expect(test.evaluate).toHaveBeenCalledWith({ hot: true });
@@ -145,7 +152,8 @@ it('writes the registered export names into the production manifest', async () =
     },
     files
   );
-  expect(manifest).toEqual({ './actions.ts': ['/app/actions.ts', 'actions.js', ['save']] });
+  const id = createModuleId('/app/actions.ts', { platform: 'web', environment: 'react-server' });
+  expect(manifest).toEqual({ './actions.ts': [id, 'actions.js', ['save']] });
   expect(files.get('_expo/rsc/web/action-manifest.js').contents).toBe(
     'module.exports = ' + JSON.stringify(manifest)
   );

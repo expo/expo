@@ -1,3 +1,14 @@
+import { getMetroServerRoot } from '@expo/config/paths';
+import { createStableModuleIdFactory } from '@expo/metro-config';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/** Get the client module ID of a file in one of the project's dependencies, such as `expo-router/entry.js`. */
+export function getClientModuleId(projectRoot: string, dependencyFile: string): number {
+  const filePath = fs.realpathSync(path.join(projectRoot, 'node_modules', dependencyFile));
+  return createStableModuleIdFactory(getMetroServerRoot(projectRoot))(filePath);
+}
+
 const stringRe = /"(?:"|[^\r\n]*?[^\\]")/g;
 const complexStringRe = /\\/g;
 

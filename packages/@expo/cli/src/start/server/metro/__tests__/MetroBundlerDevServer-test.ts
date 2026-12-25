@@ -1,4 +1,5 @@
 import { getConfig } from '@expo/config';
+import { createStableModuleIdFactory } from '@expo/metro-config';
 import type { SerializerParameters } from '@expo/metro-config/build/serializer/withExpoSerializers';
 import type { ChangeEvent } from '@expo/metro/metro-file-map/flow-types';
 import { ImmutableRequest } from 'expo-server/private';
@@ -1214,6 +1215,92 @@ it('caches API bundles by platform and output filename', async () => {
   expect(
     await devServer['bundleApiRoute']('/hello.ts', { platform: 'web', entryFilename: 'first.js' })
   ).toBe(first);
+});
+
+describe('nativeExportBundleAsync with React Server Components', () => {
+  const createModuleId = createStableModuleIdFactory('/');
+  const buttonId = createModuleId('/button.js');
+
+  function setup(paths: Record<string, string>) {
+    const devServer = new MetroBundlerDevServer('/', getPlatformBundlers('/', {}));
+    devServer['isReactServerComponentsEnabled'] = true;
+    devServer['metro'] = { _createModuleId: createModuleId } as any;
+    const exportRoutesAsync = jest.fn();
+    devServer['rscRenderer'] = {
+      getExpoRouterClientReferencesAsync: async () => ({
+        reactClientReferences: ['/button.js'],
+        reactServerReferences: [],
+        cssModules: [],
+      }),
+      exportServerActionsAsync: async () => ({ clientBoundaries: [], manifest: {} }),
+      exportRoutesAsync,
+    } as any;
+    devServer['legacySinglePageExportBundleAsync'] = async () => ({
+      artifacts: [
+        { type: 'js', filename: 'entry.js', metadata: { paths: { '/entry.js': paths } } } as any,
+      ],
+      assets: [],
+    });
+    const files: ExportAssetMap = new Map();
+    return {
+      files,
+      exportRoutesAsync,
+      exportAsync: () =>
+        devServer.nativeExportBundleAsync(
+          {} as any,
+          { mainModuleName: 'entry.js', platform: 'web', mode: 'production' },
+          files
+        ),
+    };
+  }
+
+  it('maps client boundaries to their module ID and chunk', async () => {
+    const { files, exportRoutesAsync, exportAsync } = setup({ [buttonId]: '/button-chunk.js' });
+    await exportAsync();
+    expect(exportRoutesAsync.mock.calls[0][0].ssrManifest).toEqual(
+      new Map([['button.js', '/button-chunk.js']])
+    );
+    expect(files.get('_expo/rsc/web/ssr-manifest.js')!.contents).toBe(
+      `module.exports = {"./button.js":[${buttonId},"/button-chunk.js"]}`
+    );
+  });
+
+  it('maps client boundaries to no chunk without bundle splitting', async () => {
+    const { files, exportAsync } = setup({});
+    await exportAsync();
+    expect(files.get('_expo/rsc/web/ssr-manifest.js')!.contents).toBe(
+      `module.exports = {"./button.js":[${buttonId},null]}`
+    );
+  });
+});
+
+describe('setupHmr', () => {
+  it("reloads the updated bundle's platform", async () => {
+    const devServer = new MetroBundlerDevServer('/', getPlatformBundlers('/', {}));
+    let send!: (message: string) => void;
+    devServer['hmrServer'] = {
+      onClientConnect: async (_url: string, sendFn: typeof send) => {
+        send = sendFn;
+        return {};
+      },
+      _registerEntryPoint: jest.fn(),
+    } as any;
+    const onReloadRscEvent = jest.fn();
+    devServer['onReloadRscEvent'] = onReloadRscEvent;
+    const broadcastMessage = jest.spyOn(devServer, 'broadcastMessage').mockImplementation();
+
+    devServer['setupHmr'](new URL('http://localhost:8081/router.bundle?platform=ios&dev=true'));
+    const update = { added: [], modified: [{ module: [1, ''] }], deleted: [] };
+    send(JSON.stringify({ type: 'update', body: { ...update, isInitialUpdate: true } }));
+    expect(broadcastMessage).not.toHaveBeenCalled();
+
+    send(JSON.stringify({ type: 'update', body: update }));
+    expect(onReloadRscEvent).toHaveBeenCalledWith('ios');
+    expect(broadcastMessage).toHaveBeenCalledWith('sendDevCommand', {
+      name: 'rsc-reload',
+      platform: 'ios',
+    });
+  });
 });
 
 describe('exportExpoRouterApiRoutesAsync', () => {
