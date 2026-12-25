@@ -34,26 +34,41 @@ type ExtendedLocale = Intl.Locale &
   }>;
 
 const WEB_LANGUAGE_CHANGE_EVENT = 'languagechange';
+
 // https://wisevoter.com/country-rankings/countries-that-use-fahrenheit/
-const USES_FAHRENHEIT = [
+const USES_FAHRENHEIT = new Set([
   'AG',
+  'BS',
   'BZ',
-  'VG',
+  'CY',
   'FM',
+  'KN',
+  'KY',
+  'LR',
   'MH',
   'MS',
-  'KN',
-  'BS',
-  'CY',
+  'PW',
   'TC',
   'US',
-  'LR',
-  'PW',
-  'KY',
-];
+  'VG',
+]);
 
 // https://localizejs.com/articles/localizing-for-right-to-left-languages-the-issues-to-consider
-const USES_RTL = ['ar', 'arc', 'ckb', 'dv', 'fa', 'ha', 'he', 'khw', 'ks', 'ps', 'sd', 'ur', 'yi'];
+const USES_RTL = new Set([
+  'ar',
+  'arc',
+  'ckb',
+  'dv',
+  'fa',
+  'ha',
+  'he',
+  'khw',
+  'ks',
+  'ps',
+  'sd',
+  'ur',
+  'yi',
+]);
 
 export function addSettingsListener(
   // NOTE(@kitten): We never use the event's data
@@ -139,9 +154,9 @@ export default {
 };
 
 function regionToTemperatureUnit(region: string) {
-  return USES_FAHRENHEIT.includes(region) ? 'fahrenheit' : 'celsius';
+  return USES_FAHRENHEIT.has(region) ? 'fahrenheit' : 'celsius';
 }
 
 function languageTextDirection(language: string) {
-  return USES_RTL.includes(language) ? 'rtl' : 'ltr';
+  return USES_RTL.has(language) ? 'rtl' : 'ltr';
 }
