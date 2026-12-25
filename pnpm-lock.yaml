@@ -7217,9 +7217,6 @@ importers:
       '@expo/json-file':
         specifier: workspace:*
         version: link:../packages/@expo/json-file
-      '@expo/multipart-body-parser':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@expo/osascript':
         specifier: workspace:*
         version: link:../packages/@expo/osascript
@@ -7268,9 +7265,6 @@ importers:
       junit-report-builder:
         specifier: ^5.1.2
         version: 5.1.2
-      lan-network:
-        specifier: ^0.1.7
-        version: 0.1.7
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -8537,9 +8531,6 @@ packages:
     resolution: {integrity: sha512-wA5T/mFot8YuBjfD+sp8HvpGzHx98zh03kVcT+w7He1wh6mH7tXnM8dZ/a8z5tTemiAmOvrzJur5Wv+TRwSWTQ==}
     cpu: [x64]
     os: [win32]
-
-  '@expo/multipart-body-parser@1.1.0':
-    resolution: {integrity: sha512-XOaS79wFIJgx0J7oUzRb+kZsnZmFqGpisu0r8RPO3b0wjbW7xpWgiXmRR4RavKeGiVAPauZOi4vad7cJ3KCspg==}
 
   '@expo/ngrok-bin-darwin-arm64@2.3.41':
     resolution: {integrity: sha512-TPf95xp6SkvbRONZjltTOFcCJbmzAH7lrQ36Dv+djrOckWGPVq4HCur48YAeiGDqspmFEmqZ7ykD5c/bDfRFOA==}
@@ -12288,10 +12279,6 @@ packages:
   devtools-protocol@0.0.1113120:
     resolution: {integrity: sha512-jQ+n75ixpBT5aktBmsI/FQx5d26bSuXBd/fe9/bKIIAiKTfFNRT33nOJuBJMZNvxDNA7Wih/QFiIya1K1rdqKQ==}
 
-  dicer@0.3.1:
-    resolution: {integrity: sha512-ObioMtXnmjYs3aRtpIJt9rgQSPCIhKVkFPip+E9GUDyWl8N435znUxK/JfNwGZJ2wnn5JKQ7Ly3vOK5Q5dylGA==}
-    engines: {node: '>=10.0.0'}
-
   didyoumean@1.2.2:
     resolution: {integrity: sha512-gxtyfqMg7GKyhQmb056K7M3xszy/myH8w+B4RT+QXBQsvAOdc3XymqDDPHx1BgPgsdAA5SIifona89YtRATDzw==}
 
@@ -13944,10 +13931,6 @@ packages:
   kleur@3.0.3:
     resolution: {integrity: sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w==}
     engines: {node: '>=6'}
-
-  lan-network@0.1.7:
-    resolution: {integrity: sha512-mnIlAEMu4OyEvUNdzco9xpuB9YVcPkQec+QsgycBCtPZvEqWPCDPfbAE4OJMdBBWpZWtpCn1xw9jJYlwjWI5zQ==}
-    hasBin: true
 
   lan-network@0.2.1:
     resolution: {integrity: sha512-ONPnazC96VKDntab9j9JKwIWhZ4ZUceB4A9Epu4Ssg0hYFmtHZSeQ+n15nIwTFmcBUKtExOer8WTJ4GF9MO64A==}
@@ -15853,10 +15836,6 @@ packages:
 
   stream-parser@0.3.1:
     resolution: {integrity: sha512-bJ/HgKq41nlKvlhccD5kaCr/P+Hu0wPNKPJOH7en+YrJu/9EgqUF+88w5Jb6KNcjOFMhfX4B2asfeAtIGuHObQ==}
-
-  streamsearch@1.1.0:
-    resolution: {integrity: sha512-Mcc5wHehp9aXz1ax6bZUyY5afg9u2rv5cqQI3mRrYkGC8rW2hM02jWuwjtL++LS5qinSyhj2QfLyNsuc+VsExg==}
-    engines: {node: '>=10.0.0'}
 
   strict-event-emitter@0.5.1:
     resolution: {integrity: sha512-vMgjE/GGEPEFnhFub6pa4FmJBRBVOLpIII2hvCZ8Kzb7K0hlHo7mQv6xYrBvCL2LtAIBwFUK8wvuJgTVSQ5MFQ==}
@@ -18183,12 +18162,6 @@ snapshots:
 
   '@expo/modules-macros-win32-x64@0.50.0':
     optional: true
-
-  '@expo/multipart-body-parser@1.1.0':
-    dependencies:
-      dicer: 0.3.1
-      nullthrows: 1.1.1
-      structured-headers: 0.4.1
 
   '@expo/ngrok-bin-darwin-arm64@2.3.41':
     optional: true
@@ -21869,10 +21842,6 @@ snapshots:
 
   devtools-protocol@0.0.1113120: {}
 
-  dicer@0.3.1:
-    dependencies:
-      streamsearch: 1.1.0
-
   didyoumean@1.2.2: {}
 
   diff@4.0.4: {}
@@ -23997,8 +23966,6 @@ snapshots:
       graceful-fs: 4.2.11
 
   kleur@3.0.3: {}
-
-  lan-network@0.1.7: {}
 
   lan-network@0.2.1: {}
 
@@ -26317,8 +26284,6 @@ snapshots:
   stream-parser@0.3.1:
     dependencies:
       debug: 2.6.9
-
-  streamsearch@1.1.0: {}
 
   strict-event-emitter@0.5.1: {}
 
