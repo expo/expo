@@ -1341,3 +1341,183 @@ it('defaults server output extensions while preserving client requests and expli
     );
   }
 });
+
+describe('_bundleDirectAsync react-server graph cleanup', () => {
+  function createReactServerDevServer({
+    previousRevision,
+    currentRevisionPromise,
+    endGraph,
+    initializeGraph,
+  }: {
+    previousRevision: Promise<any> | null;
+    currentRevisionPromise?: Promise<any> | null;
+    endGraph: jest.Mock;
+    initializeGraph: jest.Mock;
+  }) {
+    const devServer = createDevServerForStaticPageTests();
+    const bundler = {
+      getRevisionByGraphId: jest
+        .fn()
+        .mockReturnValue(
+          currentRevisionPromise !== undefined ? currentRevisionPromise : previousRevision
+        ),
+      endGraph,
+      initializeGraph,
+    };
+    devServer['metro'] = {
+      _config: {
+        projectRoot: '/app',
+        transformer: { asyncRequireModulePath: 'asyncRequire' },
+        serializer: {
+          getModulesRunBeforeMainModule: () => [],
+          getRunModuleStatement: (id: number) => `__r(${id});`,
+        },
+        server: {},
+      },
+      _createModuleId: jest.fn(() => 1),
+      _reporter: { update: jest.fn() },
+      _resolveRelativePath: async () => '/app/asyncRequire.js',
+      _shouldAddModuleToIgnoreList: () => false,
+      getBundler: () => bundler,
+      getNewBuildNumber: () => 1,
+    } as any;
+    devServer['getMetroRevision'] = jest.fn().mockReturnValue(previousRevision);
+    devServer['getMetroSerializer'] = jest
+      .fn()
+      .mockReturnValue(async () => ({ artifacts: [{ type: 'js', source: 'code' }], assets: [] }));
+    return { devServer, bundler };
+  }
+
+  function createRevision(id: string, graphId = 'graph-1') {
+    return {
+      id,
+      graphId,
+      date: new Date(),
+      prepend: [],
+      graph: { dependencies: new Map(), transformOptions: { platform: 'web' } },
+    };
+  }
+
+  const reactServerBundleArgs = {
+    transformOptions: {
+      dev: true,
+      minify: false,
+      platform: 'web',
+      customTransformOptions: { environment: 'react-server' },
+      type: 'module' as const,
+      unstable_transformProfile: 'default' as const,
+    },
+    resolverOptions: { customResolverOptions: {}, dev: true },
+    graphOptions: { lazy: false, shallow: false },
+    serializerOptions: {
+      output: 'static',
+      entryFilename: 'route.js',
+      includeSourceMaps: false,
+    } as any,
+  };
+
+  it('ends the previous graph and disconnects its SSR HMR clients before initializing a new graph', async () => {
+    const callOrder: string[] = [];
+    const previousRevision = createRevision('rev-1');
+    const nextRevision = createRevision('rev-2');
+    const revPromise = Promise.resolve(previousRevision);
+    const endGraph = jest.fn().mockImplementation(async () => {
+      callOrder.push('endGraph');
+    });
+    const initializeGraph = jest.fn().mockImplementation(async () => {
+      callOrder.push('initializeGraph');
+      return { revision: nextRevision, delta: { reset: true, added: new Map() } };
+    });
+
+    const { devServer } = createReactServerDevServer({
+      previousRevision: revPromise,
+      endGraph,
+      initializeGraph,
+    });
+
+    const onClientDisconnect = jest.fn();
+    devServer['hmrServer'] = { onClientDisconnect } as any;
+    const staleClient = { revisionIds: ['rev-1'] } as any;
+    const unrelatedClient = { revisionIds: ['rev-other'] } as any;
+    devServer['ssrHmrClients'].set('http://localhost:8081/api/one.bundle', staleClient);
+    devServer['ssrHmrClients'].set('http://localhost:8081/api/two.bundle', unrelatedClient);
+
+    await expect(
+      devServer['_bundleDirectAsync']('/app/api/one+api.ts', reactServerBundleArgs)
+    ).resolves.toMatchObject({ bundle: 'code' });
+
+    expect(endGraph).toHaveBeenCalledWith('graph-1');
+    expect(callOrder).toEqual(['endGraph', 'initializeGraph']);
+    expect(onClientDisconnect).toHaveBeenCalledTimes(1);
+    expect(onClientDisconnect).toHaveBeenCalledWith(staleClient);
+    expect(devServer['ssrHmrClients'].has('http://localhost:8081/api/one.bundle')).toBe(false);
+    expect(devServer['ssrHmrClients'].has('http://localhost:8081/api/two.bundle')).toBe(true);
+  });
+
+  it('still initializes a new graph if the previous revision rejected or endGraph throws', async () => {
+    const nextRevision = createRevision('rev-2');
+
+    // Case 1: previous revPromise rejected
+    const rejectedRev = Promise.reject(new Error('previous build failed'));
+    rejectedRev.catch(() => {});
+    const endGraph1 = jest.fn();
+    const initGraph1 = jest.fn().mockResolvedValue({
+      revision: nextRevision,
+      delta: { reset: true, added: new Map() },
+    });
+    const { devServer: devServer1 } = createReactServerDevServer({
+      previousRevision: rejectedRev,
+      endGraph: endGraph1,
+      initializeGraph: initGraph1,
+    });
+
+    await expect(
+      devServer1['_bundleDirectAsync']('/app/api/one+api.ts', reactServerBundleArgs)
+    ).resolves.toMatchObject({ bundle: 'code' });
+    expect(endGraph1).not.toHaveBeenCalled();
+    expect(initGraph1).toHaveBeenCalledTimes(1);
+
+    // Case 2: endGraph throws "Graph not found" (concurrent rebuild)
+    const previousRevision = createRevision('rev-1');
+    const endGraph2 = jest.fn().mockRejectedValue(new Error('Graph not found'));
+    const initGraph2 = jest.fn().mockResolvedValue({
+      revision: nextRevision,
+      delta: { reset: true, added: new Map() },
+    });
+    const { devServer: devServer2 } = createReactServerDevServer({
+      previousRevision: Promise.resolve(previousRevision),
+      endGraph: endGraph2,
+      initializeGraph: initGraph2,
+    });
+
+    await expect(
+      devServer2['_bundleDirectAsync']('/app/api/one+api.ts', reactServerBundleArgs)
+    ).resolves.toMatchObject({ bundle: 'code' });
+    expect(endGraph2).toHaveBeenCalledWith('graph-1');
+    expect(initGraph2).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not end a newer graph if a concurrent request already replaced the revision', async () => {
+    const previousRevision = createRevision('rev-1');
+    const revPromise = Promise.resolve(previousRevision);
+    const newerRevPromise = Promise.resolve(createRevision('rev-2'));
+    const endGraph = jest.fn();
+    const initializeGraph = jest.fn().mockResolvedValue({
+      revision: createRevision('rev-3'),
+      delta: { reset: true, added: new Map() },
+    });
+
+    const { devServer } = createReactServerDevServer({
+      previousRevision: revPromise,
+      currentRevisionPromise: newerRevPromise,
+      endGraph,
+      initializeGraph,
+    });
+
+    await expect(
+      devServer['_bundleDirectAsync']('/app/api/one+api.ts', reactServerBundleArgs)
+    ).resolves.toMatchObject({ bundle: 'code' });
+    expect(endGraph).not.toHaveBeenCalled();
+    expect(initializeGraph).toHaveBeenCalledTimes(1);
+  });
+});
