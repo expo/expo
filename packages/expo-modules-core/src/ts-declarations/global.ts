@@ -141,7 +141,10 @@ declare global {
     }
   }
 
-  var expo: typeof ExpoGlobal;
+  var expo: typeof ExpoGlobal & {
+    /** Runtime-local modules installed by registerCppModule. */
+    cppModules?: Record<string, unknown>;
+  };
   var process: NodeJS.Process;
 
   /**
