@@ -2994,6 +2994,7 @@ test('uses preloaded route when replacing current route', () => {
 });
 
 test('clears prepared params on replace with an empty params object', () => {
+  const zoomOptions = { __internal__zoomTransitionSourceId: 'source' };
   const result = expectHandled(
     StackRouter({}).getStateForAction(
       {
@@ -3023,6 +3024,7 @@ test('clears prepared params on replace with an empty params object', () => {
         payload: {
           name: 'bar',
           params: {},
+          ...zoomOptions,
           state: { routes: [{ name: 'child' }], __internal__routerActionState: true },
         },
       },

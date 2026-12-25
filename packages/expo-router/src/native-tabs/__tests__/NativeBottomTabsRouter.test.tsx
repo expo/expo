@@ -56,22 +56,18 @@ test('post-processes a first navigation to an unvisited tab', () => {
     __internal__routerActionState: true as const,
   };
 
+  const payload = {
+    name: 'second',
+    params: {
+      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'screen-id',
+      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source-id',
+    },
+    state: destinationState,
+    __internal__zoomTransitionSourceId: 'source-id',
+  };
+  const action = { type: 'NAVIGATE', payload } satisfies CommonActions.Action;
   const { state: result, affectedRouteKey } = expectHandled(
-    router.getStateForAction(
-      state,
-      {
-        type: 'NAVIGATE',
-        payload: {
-          name: 'second',
-          params: {
-            [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'screen-id',
-            [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source-id',
-          },
-          state: destinationState,
-        },
-      },
-      options
-    )
+    router.getStateForAction(state, action, options)
   );
   const route = result.routes[result.index!]!;
   const params = route.params as Record<string, unknown>;

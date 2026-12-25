@@ -1,25 +1,29 @@
 import { useLayoutEffect } from 'react';
 
-import { router } from './imperative-api';
+import { useRouterActions } from './global-state/useRouterActions';
 import { useOptionalNavigation } from './link/useLoadedNavigation';
 import type { Href } from './types';
 
 export type PrefetchProps = {
   href: Href;
+  zoomTransitionSourceId?: string;
 };
 
 /**
  * When rendered on a focused screen, this component will prefetch the specified route.
  */
-export function Prefetch(props: PrefetchProps) {
+export function Prefetch({ href, zoomTransitionSourceId }: PrefetchProps) {
   const navigation = useOptionalNavigation();
+  const { linkTo } = useRouterActions();
 
-  // TODO(@ubax): This layout effect runs before the router bridge binds on the first commit. It works only because useOptionalNavigation returns null on the first pass. Move to useRouterActions().
   useLayoutEffect(() => {
     if (navigation?.isFocused()) {
-      router.prefetch(props.href);
+      linkTo(href, {
+        event: 'PRELOAD',
+        __internal__zoomTransitionSourceId: zoomTransitionSourceId,
+      });
     }
-  }, [navigation, props.href]);
+  }, [navigation, href, linkTo, zoomTransitionSourceId]);
 
   return null;
 }

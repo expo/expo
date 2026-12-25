@@ -78,6 +78,9 @@ export function getNavigateAction(
     },
     withAnchor,
     internalParams,
+    // The zoom source id rides as a private option, not in the href, so the resolver can stamp it
+    // onto the one presented route instead of propagating it through nested params.
+    zoomTransitionSourceId: options.__internal__zoomTransitionSourceId,
   });
 
   return action ? { status: 'action', action } : { status: 'rejected' };
