@@ -13,15 +13,53 @@ import { githubUrl } from './utils';
 
 const LINK_CLASSES = 'inline-flex items-center mb-1 focus-visible:outline-offset-4';
 const ICON_CLASSES = 'flex items-center mr-2.5 text-icon-secondary shrink-0';
+const EXPO_REPOSITORY_URL = 'https://github.com/expo/expo';
+const GITHUB_REPOSITORY_URL = /^https:\/\/github\.com\/[^/?#]+\/[^/?#]+/i;
+const EXTRA_ISSUE_LABELS = new Map<string, string[]>([['expo-ai', ['📦 expo-ai (preview)']]]);
 
-export const IssuesLink = ({ title, repositoryUrl }: { title: string; repositoryUrl?: string }) => (
+type IssuesLinkProps = {
+  title: string;
+  packageName?: string;
+  sourceCodeUrl?: string;
+};
+
+function getRepositoryUrl(sourceCodeUrl?: string) {
+  if (!sourceCodeUrl) {
+    return undefined;
+  }
+
+  const githubRepoUrl = sourceCodeUrl.match(GITHUB_REPOSITORY_URL)?.[0];
+  if (githubRepoUrl) {
+    return githubRepoUrl;
+  }
+
+  return sourceCodeUrl.split(/[?#]/)[0].replace(/\/+$/, '');
+}
+
+function getIssuesUrl({ packageName, sourceCodeUrl }: Omit<IssuesLinkProps, 'title'>) {
+  const repositoryUrl = getRepositoryUrl(sourceCodeUrl);
+  if (repositoryUrl && repositoryUrl.toLowerCase() !== EXPO_REPOSITORY_URL) {
+    return `${repositoryUrl}/issues`;
+  }
+
+  if (!packageName || packageName === 'expo') {
+    return `${EXPO_REPOSITORY_URL}/issues`;
+  }
+
+  const issueTitleTerm = packageName.replace(/^@expo\//, '');
+  const labelFilters = [`📦 ${packageName}`, ...(EXTRA_ISSUE_LABELS.get(packageName) ?? [])].map(
+    label => `label:"${label}"`
+  );
+  const query = `is:issue is:open (${labelFilters.join(' OR ')} OR "${issueTitleTerm}" in:title)`;
+  return `${EXPO_REPOSITORY_URL}/issues?q=${encodeURIComponent(query)}`;
+}
+
+export const IssuesLink = ({ title, packageName, sourceCodeUrl }: IssuesLinkProps) => (
   <LI>
     <A
       isStyled
       openInNewTab
-      href={
-        repositoryUrl ? `${repositoryUrl}/issues` : `https://github.com/expo/expo/labels/${title}`
-      }
+      href={getIssuesUrl({ packageName, sourceCodeUrl })}
       className={LINK_CLASSES}>
       <GithubIcon aria-hidden="true" className={ICON_CLASSES} />
       <CALLOUT theme="secondary">View open bug reports for {title}</CALLOUT>

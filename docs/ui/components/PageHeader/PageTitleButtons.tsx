@@ -11,6 +11,9 @@ import { FOOTNOTE } from '~/ui/components/Text';
 
 import { SdkPackageButton } from './SdkPackageButton';
 
+const EXPO_PACKAGE_ROOT_URL =
+  /^https:\/\/github\.com\/expo\/expo\/(?:tree|blob)\/[^/?#]+\/packages\/(?:@[^/?#]+\/[^/?#]+|[^@/?#][^/?#]*)(?=$|[/?#])/i;
+
 type Props = {
   packageName?: string;
   sourceCodeUrl?: string;
@@ -20,6 +23,8 @@ export function PageTitleButtons({ packageName, sourceCodeUrl }: Props) {
   const router = useRouter();
   const intl = useIntl();
   const showEditButton = !sourceCodeUrl && !packageName && router?.pathname;
+
+  const packageRootUrl = sourceCodeUrl?.match(EXPO_PACKAGE_ROOT_URL)?.[0];
 
   return (
     <>
@@ -38,9 +43,7 @@ export function PageTitleButtons({ packageName, sourceCodeUrl }: Props) {
           </div>
         </Button>
       )}
-      {(sourceCodeUrl ||
-        sourceCodeUrl?.startsWith('https://github.com/expo/expo') ||
-        packageName) && (
+      {(sourceCodeUrl || packageName) && (
         <span className="flex items-center gap-1">
           {sourceCodeUrl && (
             <>
@@ -62,11 +65,11 @@ export function PageTitleButtons({ packageName, sourceCodeUrl }: Props) {
               />
             </>
           )}
-          {sourceCodeUrl?.startsWith('https://github.com/expo/expo') && (
+          {packageRootUrl && (
             <SdkPackageButton
               label="Changelog"
               Icon={ClockRefreshIcon}
-              href={`${sourceCodeUrl}/CHANGELOG.md`}
+              href={`${packageRootUrl}/CHANGELOG.md`}
               tooltip="View library changelog on GitHub"
             />
           )}
