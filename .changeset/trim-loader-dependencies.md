@@ -2,4 +2,4 @@
 "@expo/metro-config": patch
 ---
 
-Fix Noxcturnal bundling unused screen dependencies in Expo Router loader bundles.
+When using Noxcturnal, exclude screen-only dependencies from Expo Router loader bundles and loader-only dependencies from client bundles.

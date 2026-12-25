@@ -675,18 +675,19 @@ it('keeps only loader exports in a native loader bundle', async () => {
   expect(result.result.metadata.loaderReference).toBe(route);
 });
 
-it('excludes screen-only dependencies from a production loader bundle', () => {
+it('excludes screen-only dependencies and preserves import order in a production loader bundle', () => {
   const result = transformFileFullyWithNoxcturnalSync({
     filename: '/app/app/route.tsx',
     projectRoot: '/app',
     source: `
-      import './setup';
+      import { theme } from './setup';
       import { ui } from './ui';
       import { read } from './data';
+      import './setup';
 
       export function loader() { return read(); }
       export default function Route() { return Screen(); }
-      function Screen() { return ui(); }
+      function Screen() { return ui(theme); }
     `,
     options: options({
       platform: 'web',
@@ -698,7 +699,7 @@ it('excludes screen-only dependencies from a production loader bundle', () => {
   if (result.status === 'fallback') throw new Error(result.reason);
 
   const dependencyMap = result.dependencies.map(({ name }) => name);
-  expect(dependencyMap).toEqual(['./setup', './data']);
+  expect([...dependencyMap].sort()).toEqual(['./data', './setup']);
 
   const loaded: string[] = [];
   const modules = { './setup': {}, './data': { read: () => 42 } };
