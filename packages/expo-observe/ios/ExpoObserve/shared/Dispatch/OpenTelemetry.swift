@@ -244,10 +244,8 @@ func exportedMetricName(category: String?, name: String) -> String {
 }
 
 private func nsFromISOString(_ dateString: String?) -> UInt64 {
-  if let dateString, let date = Date(iso8601String: dateString) {
-    return UInt64((date.timeIntervalSince1970 * 1_000).rounded()) * 1_000_000
-  }
-  return UInt64(Date().timeIntervalSince1970 * 1_000_000_000)
+  let date = dateString.flatMap(Date.init(iso8601String:)) ?? Date.now
+  return unixNanoseconds(fromMilliseconds: date.unixMilliseconds)
 }
 
 extension Event.Metric {
@@ -328,10 +326,10 @@ private let maxLogAttributeCount = 128
 /// shipping payload that is guaranteed to be discarded.
 private let maxSpanEventCount = 32
 
-/// Converts a persisted unix-epoch millisecond timestamp to nanoseconds, saturating instead of
-/// trapping: a corrupt row or a device clock set far into the future must never crash the host
-/// app from inside the telemetry library.
-private func spanNanoseconds(fromMilliseconds milliseconds: Int64) -> UInt64 {
+/// Converts a unix-epoch millisecond timestamp to nanoseconds, saturating instead of trapping: a
+/// corrupt row, a date before 1970 from JavaScript or a device clock set far into the future must
+/// never crash the host app from inside the telemetry library.
+private func unixNanoseconds(fromMilliseconds milliseconds: Int64) -> UInt64 {
   let maxRepresentableMs = Int64(UInt64.max / 1_000_000)
   return UInt64(min(max(0, milliseconds), maxRepresentableMs)) * 1_000_000
 }
@@ -345,8 +343,8 @@ extension SpanRow {
     // Millisecond precision matches the backend's DateTime64(3) storage. A clock adjustment
     // mid-span can invert the two wall-clock timestamps, and the server rejects a span whose
     // end precedes its start, so the end clamps to the start.
-    let startNs = spanNanoseconds(fromMilliseconds: startTimestampMs)
-    let endNs = max(startNs, spanNanoseconds(fromMilliseconds: endTimestampMs))
+    let startNs = unixNanoseconds(fromMilliseconds: startTimestampMs)
+    let endNs = max(startNs, unixNanoseconds(fromMilliseconds: endTimestampMs))
 
     var otAttributes: [OTAttribute] = [
       OTAttribute(key: "session.id", rawValue: sessionId)
@@ -368,7 +366,7 @@ extension SpanRow {
       }
       // Producers may record a per-event timestamp; without one the event anchors to the span
       // start, which keeps it inside the span window.
-      let timeNs = (event["timeMs"] as? Int64).map(spanNanoseconds(fromMilliseconds:)) ?? startNs
+      let timeNs = (event["timeMs"] as? Int64).map(unixNanoseconds(fromMilliseconds:)) ?? startNs
       return OTSpanEvent(timeUnixNano: timeNs, name: name, attributes: eventAttributes ?? [])
     }
 

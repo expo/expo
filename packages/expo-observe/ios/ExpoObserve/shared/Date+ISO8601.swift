@@ -9,8 +9,8 @@ extension Date {
     return ISO8601Format(.init(includingFractionalSeconds: true))
   }
 
-  /// Parses an ISO 8601 string with or without fractional seconds. The local storage can still hold
-  /// timestamps that older versions of the SDK wrote with whole-second precision.
+  /// Parses an ISO 8601 string with or without fractional seconds. The local storage holds both forms:
+  /// crash and hang events, and records from older versions of the SDK, have whole seconds.
   init?(iso8601String string: String) {
     let date =
       (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string))

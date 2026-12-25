@@ -22,16 +22,13 @@ extension AppMetrics {
   ) {
     if persistImmediately {
       PendingErrorStore.write(
-        PendingErrorStore.PendingError(
-          source: ErrorReport.Source.integration.rawValue,
+        pendingIntegrationError(
+          integration: integration,
           type: type,
           message: message,
           stacktrace: stacktrace,
-          sessionId: AppMetrics.mainSession.id,
-          timestamp: Date.now.iso8601WithMilliseconds,
-          isFatal: false,
           code: code,
-          integration: integration
+          sessionId: AppMetrics.mainSession.id
         )
       )
       return
@@ -92,6 +89,28 @@ extension AppMetrics {
       message: message,
       stacktrace: stacktrace,
       componentStack: nil,
+      isFatal: false,
+      code: code,
+      integration: integration
+    )
+  }
+
+  /// The form of an integration error that is written to disk and recorded on the next launch.
+  static func pendingIntegrationError(
+    integration: String,
+    type: String,
+    message: String,
+    stacktrace: String?,
+    code: String?,
+    sessionId: String
+  ) -> PendingErrorStore.PendingError {
+    return PendingErrorStore.PendingError(
+      source: ErrorReport.Source.integration.rawValue,
+      type: type,
+      message: message,
+      stacktrace: stacktrace,
+      sessionId: sessionId,
+      timestamp: Date.now.iso8601WithMilliseconds,
       isFatal: false,
       code: code,
       integration: integration
