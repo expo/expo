@@ -1,10 +1,14 @@
 import chalk from 'chalk';
 import type { NextHandleFunction } from 'connect';
 import type { IncomingMessage, ServerResponse } from 'http';
-import { isIPv4, isIPv6 } from 'node:net';
+import { isIPv6 } from 'node:net';
 import { URL } from 'url';
 
-import { isMatchingOrigin, shouldThrottleRemoteDevCall } from '../../../../utils/net';
+import {
+  isMatchingOrigin,
+  shouldThrottleRemoteDevCall,
+  unwrapIpv4MappedAddress,
+} from '../../../../utils/net';
 import { openJsInspector, queryInspectorAppAsync } from './JsInspector';
 
 interface JsInspectorMiddlewareOptions {
@@ -87,19 +91,11 @@ export function createJsInspectorMiddleware({
   };
 }
 
-const IPV4_MAPPED_IPV6_PREFIX = '::ffff:';
-
 function getMetroOrigin(req: IncomingMessage): string {
   const { localAddress, localPort } = req.socket;
   const protocol = 'encrypted' in req.socket && req.socket.encrypted ? 'https:' : 'http:';
 
-  let address = localAddress!;
-  if (address.toLowerCase().startsWith(IPV4_MAPPED_IPV6_PREFIX)) {
-    const mapped = address.slice(IPV4_MAPPED_IPV6_PREFIX.length);
-    if (isIPv4(mapped)) {
-      address = mapped;
-    }
-  }
+  const address = unwrapIpv4MappedAddress(localAddress!);
 
   // @react-native/dev-middleware allows `localhost` and `127.0.0.1` debugger origins
   // but rejects `[::1]` with 401. Use `localhost` for IPv6 loopback so both dual-stack
