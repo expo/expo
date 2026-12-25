@@ -115,7 +115,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
     redirects: routerConfig?.redirects,
   });
   const [browserHistory] = React.useState(createBrowserHistoryAdapter);
-  useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory);
+  useNavigationTreeReportEvents(report, consumeReportEvents, browserHistory, state);
   const registrySetters = React.useMemo<RouterRegistrySetters>(
     () => ({
       register(stateKey, entry) {

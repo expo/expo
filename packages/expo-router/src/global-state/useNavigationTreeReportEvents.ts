@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import { mark } from '../performance';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
-import type { NavigationAction } from '../react-navigation/routers';
+import type { NavigationAction, NavigationState } from '../react-navigation/routers';
 import { assertSafeExternalHref } from '../utils/url';
 import type { BrowserHistoryAdapter } from './browserHistory.types';
 import { internalNavigationEvents } from './internalNavigationEvents';
@@ -13,7 +13,6 @@ import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
 import type { NavigationTreeReport } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
-// React can replay the same operation with a new report event ID.
 const openedExternalUrlOperations = new WeakSet<object>();
 
 function warnUnhandledAction(action: NavigationAction) {
@@ -59,12 +58,17 @@ function warnUnhandledAction(action: NavigationAction) {
 export function useNavigationTreeReportEvents(
   report: NavigationTreeReport | undefined,
   consumeReportEvents: (eventIds: readonly number[]) => void,
-  browserHistory: BrowserHistoryAdapter
+  browserHistory: BrowserHistoryAdapter,
+  committedState: NavigationState
 ) {
   const emitterRegistry = React.use(GlobalRemovalEventEmitterRegistryContext)!;
+  const lastCommittedState = React.useRef(committedState);
   const consumedIds = React.useRef(new Set<number>());
 
   useClientLayoutEffect(() => {
+    const previousCommittedState = lastCommittedState.current;
+    lastCommittedState.current = committedState;
+
     const reportIds = new Set(report?.events.map((event) => event.id));
     for (const id of consumedIds.current) {
       if (!reportIds.has(id)) {
@@ -107,7 +111,10 @@ export function useNavigationTreeReportEvents(
             internalNavigationEvents.emit('actionDispatched', {
               actionType: event.action.type,
               payload: event.action.payload,
+              identity: event.identity,
               state: event.state,
+              previousCommittedState,
+              committedState,
             });
             break;
           case 'browser-history':
@@ -147,5 +154,5 @@ export function useNavigationTreeReportEvents(
     if (ids.length > 0) {
       consumeReportEvents(ids);
     }
-  }, [browserHistory, consumeReportEvents, emitterRegistry, report]);
+  }, [browserHistory, committedState, consumeReportEvents, emitterRegistry, report]);
 }

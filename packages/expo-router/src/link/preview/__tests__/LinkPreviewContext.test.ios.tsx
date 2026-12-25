@@ -28,6 +28,9 @@ it.each(['missing', 'preloaded'])(
     await act(() =>
       internalNavigationEvents.emit('actionDispatched', {
         actionType: 'NAVIGATE',
+        identity: {},
+        previousCommittedState: state(),
+        committedState: state(),
         payload: { __internal__PreviewKey: 'preview' },
         state: state(undefined, kind === 'preloaded' ? [route('preview')] : []),
       })
@@ -45,6 +48,9 @@ it('retains a promoted key in a nested owning stack until its transition ends', 
   await act(() =>
     internalNavigationEvents.emit('actionDispatched', {
       actionType: 'NAVIGATE',
+      identity: {},
+      previousCommittedState: state(),
+      committedState: state(),
       payload: { __internal__PreviewKey: 'preview' },
       state: {
         ...state(),
@@ -63,6 +69,9 @@ it('does not let an earlier navigation report clear a newer preview', async () =
   await act(() =>
     internalNavigationEvents.emit('actionDispatched', {
       actionType: 'NAVIGATE',
+      identity: {},
+      previousCommittedState: state(),
+      committedState: state(),
       payload: { __internal__PreviewKey: 'old-preview' },
       state: state(),
     })

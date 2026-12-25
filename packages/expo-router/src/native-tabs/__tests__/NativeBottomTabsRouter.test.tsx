@@ -84,9 +84,7 @@ test('post-processes a first navigation to an unvisited tab', () => {
     value: 'kept',
     [INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME]: true,
   });
-  expect(warn).toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-  );
+  expect(warn).not.toHaveBeenCalled();
 });
 
 test('does not disable animation when navigating within the focused tab', () => {
