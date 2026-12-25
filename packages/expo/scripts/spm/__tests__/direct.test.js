@@ -872,7 +872,7 @@ describe('emitDirectPackage', () => {
     });
 
     it.each([
-      ['React Native linked no RNWorklets package', (link) => fs.rmSync(link)],
+      ['React Native linked no RNWorklets package', (link) => fs.unlinkSync(link)],
       [
         'the RNWorklets link points at nothing',
         (link) => fs.rmSync(fs.realpathSync(link), { recursive: true }),
@@ -1653,7 +1653,7 @@ let package = Package(
   });
 
   it('fails, writing no package, when React Native linked no RNWorklets package', () => {
-    fs.rmSync(workletsLibLink);
+    fs.unlinkSync(workletsLibLink);
     const thrown = thrownBy(() => emit());
     expect(thrown.message).toContain(
       `ExpoModulesWorkletsAdapter's Package.swift depends on RNWorkletsHeaders, but React Native linked no RNWorklets package at ${workletsLibLink}.`
