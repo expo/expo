@@ -13,6 +13,8 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 
 Expo UI Tooltip matches the official Jetpack Compose [Tooltip](https://developer.android.com/develop/ui/compose/components/tooltip) API. `TooltipBox` wraps anchor content and displays a tooltip. The tooltip content is provided via the `TooltipBox.PlainTooltip` or `TooltipBox.RichTooltip` compound components, which match [`PlainTooltip`](https://developer.android.com/develop/ui/compose/components/tooltip#display-plain) and [`RichTooltip`](https://developer.android.com/develop/ui/compose/components/tooltip#display-rich) respectively. Tooltips can be triggered by long-press or shown programmatically via `ref`.
 
+A tooltip is centered above its anchor. Near the side of the window, it shifts to stay inside. If there is no room above the anchor, it appears below.
+
 <ContentSpotlight
   variant="component"
   aspect="landscape"
@@ -65,7 +67,7 @@ export default function PlainTooltipExample() {
 
 ### Rich tooltip with title and body
 
-Use `TooltipBox.RichTooltip.Title` and `TooltipBox.RichTooltip.Text` to add a title and body. Set `caretShape="default"` on `TooltipBox.RichTooltip` to show a caret and center the tooltip above its anchor.
+Use `TooltipBox.RichTooltip.Title` and `TooltipBox.RichTooltip.Text` to add a title and body. Set `caretShape="default"` on `TooltipBox.RichTooltip` to show a caret.
 
 <ComponentExample
   title="RichTooltipExample.tsx"
