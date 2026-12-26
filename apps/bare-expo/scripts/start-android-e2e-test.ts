@@ -10,7 +10,9 @@ import {
   annotate,
   createMaestroFlowAsync,
   fileExistsAsync,
+  getCustomMaestroFlowsAsync,
   getStartMode,
+  parseShard,
   retryAsync,
   prettyPrintTestSuiteLogs,
   printImageComparisonServerLogs,
@@ -18,6 +20,7 @@ import {
   setupLogger,
   runCustomMaestroFlowsAsync,
   runMaestroAsync,
+  selectShardFlows,
   TEST_DURATION_LABEL,
   startGroup,
   endGroup,
@@ -26,6 +29,25 @@ import {
 const APP_ID = 'dev.expo.payments';
 const OUTPUT_APP_PATH = 'android/app/build/outputs/apk/release/app-release.apk';
 const NUM_OF_RETRIES = 6; // Number of retries for the suite
+
+// Stands for the generated native modules test suite when the flows are split into shards.
+const NATIVE_MODULES_FLOW = 'maestro-generated.yaml';
+
+// Approximate CI durations of one passing run, in seconds (Blacksmith 4 vCPU, API 36, Dec 2026).
+// Only used to balance `E2E_SHARD` shards; flows missing here count as 20s.
+const FLOW_DURATIONS_SECONDS: Record<string, number> = {
+  [NATIVE_MODULES_FLOW]: 94,
+  'expo-ui/rnhostview-in-clickable.android.yaml': 53,
+  'expo-video/playback-test.yaml': 41,
+  'expo-video/player-output-test.yaml': 26,
+  'expo-ui/host-in-pressable.android.yaml': 23,
+  'expo-image/test.yaml': 15,
+  'expo-video/fullscreen-test.yaml': 15,
+  'expo-video/picture-in-picture-test.android.yaml': 14,
+  'expo-ui/bottom-sheet-in-list.android.yaml': 13,
+  'expo-video/surface-type-test.android.yaml': 10,
+  'expo-ui/back-handler.android.yaml': 9,
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -56,6 +78,20 @@ const __dirname = dirname(__filename);
       }
       const e2eDir = path.join(projectRoot, 'e2e');
 
+      // E2E_SHARD=<index>/<total> runs only this shard's part of the flows, so CI can split
+      // them across jobs. Without it, every flow runs.
+      const shard = parseShard(process.env.E2E_SHARD);
+      let shardFlows: Set<string> | null = null;
+      if (shard) {
+        const allFlows = [
+          ...(await getCustomMaestroFlowsAsync(e2eDir, 'android')),
+          NATIVE_MODULES_FLOW,
+        ];
+        shardFlows = new Set(selectShardFlows(allFlows, shard, FLOW_DURATIONS_SECONDS));
+        console.log(`Shard ${shard.index} of ${shard.total} runs:`, [...shardFlows]);
+      }
+      const isInShard = (flow: string) => !shardFlows || shardFlows.has(flow);
+
       // The app and the maestro driver survive across maestro invocations, so install
       // everything only once instead of paying for it on every flow and retry.
       await installAppAsync(adbPath, deviceId, appBinaryPath);
@@ -70,8 +106,14 @@ const __dirname = dirname(__filename);
             await forceStopAppAsync(adbPath, deviceId);
           }
           return await testAsync(flowRelativePaths, deviceId, adbPath, e2eDir);
-        }
+        },
+        undefined,
+        (flows) => flows.filter(isInShard)
       );
+
+      if (!isInShard(NATIVE_MODULES_FLOW)) {
+        return;
+      }
 
       const maestroNativeModulesFlowFilePath = await createMaestroFlowAsync({
         appId: APP_ID,

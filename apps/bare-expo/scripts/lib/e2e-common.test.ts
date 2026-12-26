@@ -7,10 +7,12 @@ import {
   annotate,
   findPendingSpecs,
   MaestroNoResultsError,
+  parseShard,
   prettyPrintTestSuiteLogs,
   reportPendingSpecs,
   runCustomMaestroFlowsAsync,
   runMaestroAsync,
+  selectShardFlows,
 } from './e2e-common';
 
 // A stand-in `maestro` binary that mimics Maestro's failure modes: it optionally writes the
@@ -221,6 +223,50 @@ describe(runCustomMaestroFlowsAsync, () => {
       )
     ).rejects.toThrow('not found on PATH');
     expect(calls).toBe(1);
+  });
+});
+
+describe(parseShard, () => {
+  it('returns null when sharding is not requested', () => {
+    expect(parseShard(undefined)).toBeNull();
+    expect(parseShard('')).toBeNull();
+  });
+
+  it('parses an index and a total', () => {
+    expect(parseShard('2/3')).toEqual({ index: 2, total: 3 });
+  });
+
+  it.each(['0/2', '3/2', '1', '1/0', 'a/b', '1/2/3'])('rejects %p', (value) => {
+    expect(() => parseShard(value)).toThrow(/E2E_SHARD/);
+  });
+});
+
+describe(selectShardFlows, () => {
+  const flows = ['a.yaml', 'b.yaml', 'c.yaml', 'd.yaml', 'e.yaml', 'unknown.yaml'];
+  const durations = { 'a.yaml': 90, 'b.yaml': 50, 'c.yaml': 40, 'd.yaml': 30, 'e.yaml': 10 };
+
+  it('runs every flow in exactly one shard', () => {
+    for (const total of [1, 2, 3, 7]) {
+      const shards = Array.from({ length: total }, (_, i) =>
+        selectShardFlows(flows, { index: i + 1, total }, durations)
+      );
+      expect(shards.flat().sort()).toEqual([...flows].sort());
+    }
+  });
+
+  it('balances the shards by duration', () => {
+    const first = selectShardFlows(flows, { index: 1, total: 2 }, durations);
+    const second = selectShardFlows(flows, { index: 2, total: 2 }, durations);
+    // Longest first onto the least loaded shard; flows without a known duration count as 20s.
+    expect(first).toEqual(['a.yaml', 'd.yaml']);
+    expect(second).toEqual(['b.yaml', 'c.yaml', 'e.yaml', 'unknown.yaml']);
+  });
+
+  it('keeps the original order within a shard', () => {
+    expect(selectShardFlows(['e.yaml', 'a.yaml'], { index: 1, total: 1 }, durations)).toEqual([
+      'e.yaml',
+      'a.yaml',
+    ]);
   });
 });
 

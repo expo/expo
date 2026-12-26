@@ -255,7 +255,7 @@ export function setupLogger(command: string, signal: AbortSignal): () => Promise
   };
 }
 
-const getCustomMaestroFlowsAsync = async (
+export const getCustomMaestroFlowsAsync = async (
   e2eDir: string,
   platform?: 'android' | 'ios'
 ): Promise<string[]> => {
@@ -274,6 +274,60 @@ const getCustomMaestroFlowsAsync = async (
   console.log(`detected maestro files for ${platform}:`, yamlFiles);
   return yamlFiles;
 };
+
+export interface Shard {
+  /** 1-based index of this shard. */
+  index: number;
+  total: number;
+}
+
+/**
+ * Parses the `E2E_SHARD` value (`<index>/<total>`, e.g. `1/2`) that splits the e2e flows across
+ * several CI jobs. Returns null when no sharding is requested.
+ */
+export function parseShard(value: string | undefined): Shard | null {
+  if (!value) {
+    return null;
+  }
+  const match = /^(\d+)\/(\d+)$/.exec(value.trim());
+  const index = match ? Number(match[1]) : NaN;
+  const total = match ? Number(match[2]) : NaN;
+  if (!(total >= 1 && index >= 1 && index <= total)) {
+    throw new Error(
+      `Invalid E2E_SHARD value "${value}". Expected "<index>/<total>" with 1 <= index <= total, e.g. "1/2".`
+    );
+  }
+  return { index, total };
+}
+
+const DEFAULT_FLOW_DURATION_SECONDS = 20;
+
+/**
+ * Returns the flows that belong to the given shard. Flows are dealt out longest first onto the
+ * shard with the least total duration so far, which keeps the shards balanced and assigns every
+ * flow to exactly one shard. The result is deterministic for the same flows and durations, so
+ * every shard job computes the same split. Flows missing from `durationsSeconds` count as 20s.
+ */
+export function selectShardFlows(
+  flows: string[],
+  shard: Shard,
+  durationsSeconds: Record<string, number>
+): string[] {
+  const durationOf = (flow: string) => durationsSeconds[flow] ?? DEFAULT_FLOW_DURATION_SECONDS;
+  const byDuration = [...flows].sort(
+    (a, b) => durationOf(b) - durationOf(a) || (a < b ? -1 : a > b ? 1 : 0)
+  );
+  const loads: number[] = Array.from({ length: shard.total }, () => 0);
+  const assigned = new Set<string>();
+  for (const flow of byDuration) {
+    const target = loads.indexOf(Math.min(...loads));
+    loads[target] += durationOf(flow);
+    if (target === shard.index - 1) {
+      assigned.add(flow);
+    }
+  }
+  return flows.filter((flow) => assigned.has(flow));
+}
 
 export type RunMaestroFlowsFunction = (
   flowRelativePaths: string[],
@@ -304,11 +358,12 @@ export const runCustomMaestroFlowsAsync = async (
   e2eDir: string,
   platform: 'android' | 'ios',
   runFlowsAsync: RunMaestroFlowsFunction,
-  retryDelayMs: number = 5000
+  retryDelayMs: number = 5000,
+  selectFlows: (flows: string[]) => string[] = (flows) => flows
 ) => {
   const maxAttempts = 3;
 
-  let flows = await getCustomMaestroFlowsAsync(e2eDir, platform);
+  let flows = selectFlows(await getCustomMaestroFlowsAsync(e2eDir, platform));
   for (let attempt = 1; flows.length > 0; ++attempt) {
     console.log(`Custom e2e flows attempt ${attempt} of ${maxAttempts}: ${flows.join(', ')}`);
     let failedFlows: string[];
