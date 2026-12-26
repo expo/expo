@@ -1,6 +1,7 @@
 import * as path from 'path';
 
 import { evalModule } from '../load';
+import { findSourceMap } from '../stacktrace';
 
 const basepath = path.join(__dirname, 'fixtures');
 
@@ -178,6 +179,24 @@ describe('evalModule', () => {
     }
 
     expect(caught).toEqual({ code: 'CUSTOM_THROW' });
+  });
+
+  it('keeps the source map for stack traces', () => {
+    const filename = path.join(basepath, 'mapped.js.bundle?platform=web');
+    const sourceMap = JSON.stringify({
+      version: 3,
+      sources: ['/orig/source.ts'],
+      names: [],
+      mappings: 'AAEI',
+    });
+
+    evalModule(`module.exports = {};`, filename, { cache: false, sourceMap });
+
+    expect(findSourceMap(filename)?.findEntry(0, 0)).toMatchObject({
+      originalSource: '/orig/source.ts',
+      originalLine: 2,
+      originalColumn: 4,
+    });
   });
 
   it('uses Node TypeScript stripping defaults on Node 26', () => {

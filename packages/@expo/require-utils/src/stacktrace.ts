@@ -6,14 +6,45 @@ import path from 'node:path';
 
 let stackTraceInstalled = false;
 
+interface SourceMapOwner {
+  filename: string;
+}
+
+interface SourceMapEntry {
+  owner: SourceMapOwner;
+  text: string | undefined;
+  sourceMap: nodeModule.SourceMap | undefined;
+}
+
+const sourceMaps = new Map<string, SourceMapEntry>();
+
+// NOTE: The held value must not reference the entry, and this must not use a `WeakRef`.
+// Both keep the source map (or the module) in memory until the current event loop turn ends,
+// which adds up when many modules are evaluated in one turn.
+const sourceMapOwners = new FinalizationRegistry<SourceMapOwner>((owner) => {
+  if (sourceMaps.get(owner.filename)?.owner === owner) {
+    sourceMaps.delete(owner.filename);
+  }
+});
+
 /**
- * Install a JS-level `Error.prepareStackTrace` that symbolicates frames using Node's
- * source map cache (`module.findSourceMap`). Idempotent — calling more than once is a no-op.
+ * Keep the JSON text of a source map for `filename`, until `mod` is garbage-collected or
+ * another source map is registered for the same filename.
+ */
+export function registerSourceMap(filename: string, mod: object, sourceMap: string): void {
+  const owner: SourceMapOwner = { filename };
+  sourceMaps.set(filename, { owner, text: sourceMap, sourceMap: undefined });
+  sourceMapOwners.register(mod, owner);
+}
+
+/**
+ * Install a JS-level `Error.prepareStackTrace` that symbolicates frames using the source
+ * maps from `registerSourceMap`, then Node's source map cache (`module.findSourceMap`).
+ * Idempotent — calling more than once is a no-op.
  *
- * Background: Node's automatic stack symbolication is gated on source maps being enabled.
- * `compileModule` toggles source maps on only during `_compile` (to keep the cache scoped
- * to our bundles rather than every `require()`'d package), so by the time an error from
- * the bundle is formatted, automatic symbolication is off. This shim restores it.
+ * Background: `compileModule` does not give its source maps to Node's cache, because a
+ * parsed source map is much larger than its JSON text. This shim parses a map only when a
+ * frame needs it.
  *
  * Implementation closely follows
  * https://github.com/evanw/node-source-map-support/blob/master/source-map-support.js,
@@ -154,9 +185,19 @@ function wrapCallSite(site: NodeJS.CallSite, state: WalkState): string {
   return String(wrapped);
 }
 
-function findSourceMap(scriptName: string): nodeModule.SourceMap | undefined {
+/** Exported for tests. */
+export function findSourceMap(scriptName: string): nodeModule.SourceMap | undefined {
   try {
-    return nodeModule.findSourceMap(scriptName);
+    const entry = sourceMaps.get(scriptName);
+    if (!entry) {
+      return nodeModule.findSourceMap(scriptName);
+    }
+    if (entry.text !== undefined) {
+      const text = entry.text;
+      entry.text = undefined;
+      entry.sourceMap = new nodeModule.SourceMap(JSON.parse(text));
+    }
+    return entry.sourceMap;
   } catch {
     // Before v22.14.0 and v23.6.0, Node throws here for a module whose source map it failed
     // to load, such as an index map (with `sections`). Throwing from `prepareStackTrace`
