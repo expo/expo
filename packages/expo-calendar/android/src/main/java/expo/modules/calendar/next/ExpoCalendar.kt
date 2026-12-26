@@ -32,7 +32,9 @@ class ExpoCalendar(
   private val calendarId: CalendarId,
   private var data: ExpoCalendarData?
 ) : SharedObject() {
-  val id get() = data?.id
+  // Derived from calendarId so the ID stays available after delete() clears data.
+  val id: String get() = calendarId.value.toString()
+  val isDeleted: Boolean get() = data == null
   val title get() = data?.title
   val name get() = data?.name
   val source get() = data?.source
