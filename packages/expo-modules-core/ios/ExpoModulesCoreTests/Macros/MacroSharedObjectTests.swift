@@ -248,6 +248,66 @@ private struct MacroSharedObjectTests {
   }
 
   @Test
+  func `constructing onto a non-object throws`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let threw = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.prototype.__native_constructor__.call(42, 1);
+          return false;
+        } catch (error) {
+          return true;
+        }
+      })()
+      """).asBool()
+    #expect(threw)
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+  }
+
+  @Test
+  func `constructing onto a frozen object throws without registering`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let code = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.call(Object.freeze(Object.create(Counter.prototype)), 1);
+          return 'no error';
+        } catch (error) {
+          return error.code;
+        }
+      })()
+      """).asString()
+    #expect(code == "ERR_NATIVE_INSTANCE_NOT_ATTACHABLE")
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+  }
+
+  @Test
+  func `constructing onto a Proxy throws without registering`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let code = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.call(new Proxy(Object.create(Counter.prototype), {}), 1);
+          return 'no error';
+        } catch (error) {
+          return error.code;
+        }
+      })()
+      """).asString()
+    #expect(code == "ERR_NATIVE_INSTANCE_NOT_ATTACHABLE")
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+  }
+
+  @Test
   func `Object.prototype.toString tags an instance with its class name`() throws {
     // React in development deep-compares props only when this returns `[object Object]`.
     register(MacroSharedObjectModule(appContext: appContext))

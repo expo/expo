@@ -170,6 +170,39 @@ struct JavaScriptNativeStateTests {
     #expect(object2.hasNativeState() == false)
   }
 
+  @Test
+  func `setNativeStateIfAlive returns false for a frozen object`() throws {
+    let holder = runtime.createObject()
+    let frozen = try runtime.eval("Object.freeze({})").asObject()
+    let nativeState = CustomNativeState()
+    holder.setNativeState(nativeState)
+    #expect(frozen.setNativeStateIfAlive(nativeState) == false)
+    #expect(frozen.trySetNativeStateIfAlive(nativeState) == .notAttachable)
+    #expect(frozen.hasNativeState() == false)
+  }
+
+  @Test
+  func `setNativeStateIfAlive returns false for a Proxy`() throws {
+    let holder = runtime.createObject()
+    let proxy = try runtime.eval("new Proxy({}, {})").asObject()
+    let nativeState = CustomNativeState()
+    holder.setNativeState(nativeState)
+    #expect(proxy.setNativeStateIfAlive(nativeState) == false)
+    #expect(proxy.trySetNativeStateIfAlive(nativeState) == .notAttachable)
+    #expect(proxy.hasNativeState() == false)
+  }
+
+  @Test
+  func `trySetNativeStateIfAlive distinguishes attached and notAlive`() {
+    let object1 = runtime.createObject()
+    let object2 = runtime.createObject()
+    let nativeState = CustomNativeState()
+    #expect(object1.trySetNativeStateIfAlive(nativeState) == .notAlive)
+    object1.setNativeState(nativeState)
+    #expect(object2.trySetNativeStateIfAlive(nativeState) == .attached)
+    #expect(object2.getNativeState() === nativeState)
+  }
+
   // MARK: - Deallocator
 
   @Test
