@@ -3,7 +3,6 @@
 package expo.modules.fetch
 
 import android.content.Context
-import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,9 +21,8 @@ import java.lang.ref.WeakReference
 import java.net.URL
 import java.net.URLConnection
 
-private const val fakeHttpUrlPrefix = "http://filesystem.local"
-private const val assetUrl = "file:///android_asset/"
-private const val fileScheme = "file://"
+private const val fakeHttpHost = "filesystem.local"
+private const val assetPath = "/android_asset/"
 
 /**
  * OkHttp does not support `file://` scheme under the hood.
@@ -40,14 +38,13 @@ internal class OkHttpFileUrlInterceptor(
 
   override fun intercept(chain: Interceptor.Chain): Response {
     val request: Request = chain.request()
-    val url = restoreFileUrl(request.url)
-
-    if (!url.startsWith(fileScheme)) {
+    if (request.url.isHttps || request.url.host != fakeHttpHost) {
       return chain.proceed(request)
     }
+    val filePath = request.url.pathSegments.joinToString("/", prefix = "/")
 
-    if (url.startsWith(assetUrl)) {
-      val fileName = url.removePrefix(assetUrl)
+    if (filePath.startsWith(assetPath)) {
+      val fileName = filePath.removePrefix(assetPath)
       val context = context.get() ?: throw FetchAndroidContextLostException()
       try {
         val responseBody = createAssetResponseBody(context, fileName)
@@ -63,7 +60,6 @@ internal class OkHttpFileUrlInterceptor(
       }
     }
 
-    val filePath = url.substring(fileScheme.length)
     val file = File(filePath)
 
     if (!canRead(filePath) && (file.exists() || isInDeniedDataDirectory(file))) {
@@ -92,11 +88,6 @@ internal class OkHttpFileUrlInterceptor(
   private fun isInDeniedDataDirectory(file: File): Boolean =
     file.canonicalFile.startsWith(dataDirectory) && !canRead(dataDirectory.path)
 
-  private fun restoreFileUrl(url: HttpUrl): String {
-    val urlString = url.toString()
-    return urlString.replaceFirst(fakeHttpUrlPrefix, fileScheme)
-  }
-
   private fun createFileNotFoundResponse(request: Request): Response {
     return Response.Builder()
       .request(request)
@@ -123,7 +114,7 @@ internal class OkHttpFileUrlInterceptor(
   companion object {
     fun handleFileUrl(url: URL): URL {
       return if (url.protocol == "file") {
-        URL(fakeHttpUrlPrefix + url.path)
+        URL("http://$fakeHttpHost${url.path}")
       } else {
         url
       }
