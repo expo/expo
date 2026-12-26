@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.net.URL
 
 class OkHttpFileUrlInterceptorTest {
   @get:Rule
@@ -77,19 +78,55 @@ class OkHttpFileUrlInterceptorTest {
     }
   }
 
+  @Test
+  fun `decodes the path of a file URL`() {
+    for (name in listOf("with space.txt", "%40scope%2Fslug.txt", "100%.txt", "caf\u00e9.txt", "a+b.txt")) {
+      val file = folder.newFile(name).apply { writeText(name) }
+
+      fetch(file, readable = listOf(file)).use {
+        assertThat(it.code).isEqualTo(200)
+        assertThat(it.body?.string()).isEqualTo(name)
+      }
+    }
+  }
+
+  @Test
+  fun `reads a file URL with a space that is not encoded`() {
+    val file = folder.newFile("with space.txt").apply { writeText("own") }
+
+    fetch(file, readable = listOf(file), url = URL("file://${file.path}")).use {
+      assertThat(it.body?.string()).isEqualTo("own")
+    }
+  }
+
+  @Test
+  fun `does not handle hosts that start with the file host`() {
+    val client = OkHttpClient.Builder()
+      .addInterceptor(OkHttpFileUrlInterceptor(mockContext(folder.root)) { true })
+      .addInterceptor { throw IOException("passed on") }
+      .build()
+    val request = Request.Builder().url("http://filesystem.local.example.test/a.txt").build()
+
+    val error = assertThrows(IOException::class.java) { client.newCall(request).execute() }
+
+    assertThat(error).hasMessageThat().isEqualTo("passed on")
+  }
+
+  private fun mockContext(dataDirectory: File) = mockk<Context> {
+    every { applicationInfo } returns ApplicationInfo().apply { dataDir = dataDirectory.path }
+  }
+
   private fun fetch(
     file: File,
     readable: List<File> = emptyList(),
-    dataDirectory: File = folder.newFolder("app-data")
+    dataDirectory: File = File(folder.root, "app-data"),
+    url: URL = file.toURI().toURL()
   ): Response {
-    val context = mockk<Context> {
-      every { applicationInfo } returns ApplicationInfo().apply { dataDir = dataDirectory.path }
-    }
     val readablePaths = readable.flatMap { listOf(it.path, it.canonicalPath) }
     val client = OkHttpClient.Builder()
-      .addInterceptor(OkHttpFileUrlInterceptor(context) { it in readablePaths })
+      .addInterceptor(OkHttpFileUrlInterceptor(mockContext(dataDirectory)) { it in readablePaths })
       .build()
-    val request = Request.Builder().url(OkHttpFileUrlInterceptor.handleFileUrl(file.toURI().toURL())).build()
+    val request = Request.Builder().url(OkHttpFileUrlInterceptor.handleFileUrl(url)).build()
     return client.newCall(request).execute()
   }
 }
