@@ -14,12 +14,22 @@ final class AppLoaderRequestHeadersTests: XCTestCase {
     super.tearDown()
   }
 
-  private func sessionHeader(for manifestUrl: String) throws -> String? {
+  private func headers(_ selector: String, for manifestUrl: String) throws -> [String: String] {
     let loaderClass = try XCTUnwrap(NSClassFromString("EXAppLoaderExpoUpdates") as? NSObject.Type)
     let loader = loaderClass.init()
     loader.setValue(URL(string: manifestUrl), forKey: "manifestUrl")
-    let headers = loader.perform(NSSelectorFromString("_requestHeaders"))?.takeUnretainedValue() as? [String: String]
-    return try XCTUnwrap(headers)["Expo-Session"]
+    let headers = loader.perform(NSSelectorFromString(selector))?.takeUnretainedValue() as? [String: String]
+    return try XCTUnwrap(headers)
+  }
+
+  private func sessionHeader(for manifestUrl: String) throws -> String? {
+    return try headers("_manifestRequestHeaders", for: manifestUrl)["Expo-Session"]
+  }
+
+  func testKeepsTheSessionOutOfTheStoredHeaders() throws {
+    SessionStore.shared.add(sessionSecret: "secret")
+
+    XCTAssertNil(try headers("_requestHeaders", for: "exp://u.expo.dev/project")["Expo-Session"])
   }
 
   func testSendsTheSessionToEASUpdate() throws {

@@ -74,6 +74,7 @@ public final class UpdatesConfig: NSObject {
   public static let EXUpdatesConfigScopeKeyKey = "EXUpdatesScopeKey"
   public static let EXUpdatesConfigUpdateUrlKey = "EXUpdatesURL"
   public static let EXUpdatesConfigRequestHeadersKey = "EXUpdatesRequestHeaders"
+  public static let EXUpdatesConfigManifestRequestHeadersKey = "EXUpdatesManifestRequestHeaders"
   public static let EXUpdatesConfigLaunchWaitMsKey = "EXUpdatesLaunchWaitMs"
   public static let EXUpdatesConfigCheckOnLaunchKey = "EXUpdatesCheckOnLaunch"
   public static let EXUpdatesConfigRuntimeVersionKey = "EXUpdatesRuntimeVersion"
@@ -100,6 +101,8 @@ public final class UpdatesConfig: NSObject {
   public let originalEmbeddedUpdateUrl: URL
   public let requestHeaders: [String: String]
   public let originalEmbeddedRequestHeaders: [String: String]
+  // used only in Expo Go, sent only with the manifest request
+  public let manifestRequestHeaders: [String: String]
   public let launchWaitMs: Int
   public let checkOnLaunch: CheckAutomaticallyConfig
   public let codeSigningConfiguration: CodeSigningConfiguration?
@@ -123,6 +126,7 @@ public final class UpdatesConfig: NSObject {
     originalEmbeddedUpdateUrl: URL,
     requestHeaders: [String: String],
     originalEmbeddedRequestHeaders: [String: String],
+    manifestRequestHeaders: [String: String],
     launchWaitMs: Int,
     checkOnLaunch: CheckAutomaticallyConfig,
     codeSigningConfiguration: CodeSigningConfiguration?,
@@ -142,6 +146,7 @@ public final class UpdatesConfig: NSObject {
     self.originalEmbeddedUpdateUrl = originalEmbeddedUpdateUrl
     self.requestHeaders = requestHeaders
     self.originalEmbeddedRequestHeaders = originalEmbeddedRequestHeaders
+    self.manifestRequestHeaders = manifestRequestHeaders
     self.launchWaitMs = launchWaitMs
     self.checkOnLaunch = checkOnLaunch
     self.codeSigningConfiguration = codeSigningConfiguration
@@ -323,6 +328,7 @@ public final class UpdatesConfig: NSObject {
       originalEmbeddedUpdateUrl: originalEmbeddedUpdateUrl,
       requestHeaders: requestHeaders,
       originalEmbeddedRequestHeaders: originalEmbeddedRequestHeaders,
+      manifestRequestHeaders: config.optionalValue(forKey: EXUpdatesConfigManifestRequestHeadersKey) ?? [:],
       launchWaitMs: launchWaitMs,
       checkOnLaunch: checkOnLaunch,
       codeSigningConfiguration: codeSigningConfiguration,

@@ -23,6 +23,8 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
 import okio.BufferedSource
 import org.json.JSONException
@@ -115,6 +117,58 @@ class FileDownloaderTest {
     val actual = fileDownloader.createRequestForRemoteUpdate(extraHeaders, config, logger)
     Assert.assertEquals("android", actual.header("expo-platform"))
     Assert.assertEquals("custom", actual.header("expo-updates-environment"))
+  }
+
+  @Test
+  fun testManifestRequestHeaders_SentOnlyWithManifestRequest() {
+    val configMap = mapOf<String, Any>(
+      "updateUrl" to Uri.parse("https://u.expo.dev/00000000-0000-0000-0000-000000000000"),
+      "runtimeVersion" to "1.0",
+      "requestHeaders" to mapOf("expo-channel-name" to "main"),
+      "manifestRequestHeaders" to mapOf("test-credential" to "secret")
+    )
+    val config = UpdatesConfiguration(null, configMap)
+    val assetEntity = AssetEntity("test", "jpg").apply {
+      url = Uri.parse("https://example.com")
+      isLaunchAsset = true
+    }
+
+    val fileDownloader = createFileDownloader(config)
+    val manifestRequest = fileDownloader.createRequestForRemoteUpdate(null, config, logger)
+    val assetRequest = fileDownloader.createRequestForAsset(assetEntity, JSONObject("{}"), config)
+
+    Assert.assertEquals("secret", manifestRequest.header("test-credential"))
+    Assert.assertEquals("main", manifestRequest.header("expo-channel-name"))
+    Assert.assertNull(assetRequest.header("test-credential"))
+    Assert.assertEquals(mapOf("expo-channel-name" to "main"), config.requestHeaders)
+  }
+
+  @Test
+  fun testManifestRequestHeaders_KeptOnlyForRedirectsToSameOrigin() = runTest {
+    val server = MockWebServer().apply { start() }
+    val otherServer = MockWebServer().apply { start() }
+    val config = UpdatesConfiguration(
+      null,
+      mapOf<String, Any>(
+        "updateUrl" to Uri.parse(server.url("/manifest").toString()),
+        "runtimeVersion" to "1.0",
+        "requestHeaders" to mapOf("expo-channel-name" to "main"),
+        "manifestRequestHeaders" to mapOf("test-credential" to "secret")
+      )
+    )
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/same-origin"))
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", otherServer.url("/other")))
+    otherServer.enqueue(MockResponse().setResponseCode(204).setHeader("expo-protocol-version", "1"))
+
+    createFileDownloader(config).downloadRemoteUpdate(null)
+
+    Assert.assertEquals("secret", server.takeRequest().getHeader("test-credential"))
+    Assert.assertEquals("secret", server.takeRequest().getHeader("test-credential"))
+    val otherRequest = otherServer.takeRequest()
+    Assert.assertNull(otherRequest.getHeader("test-credential"))
+    Assert.assertEquals("main", otherRequest.getHeader("expo-channel-name"))
+    server.shutdown()
+    otherServer.shutdown()
   }
 
   @Test

@@ -128,6 +128,7 @@ class ExponentSharedPreferences(val context: Context) {
     KERNEL_REVISION_ID("kernel_revision_id"),
     LEGACY_AUTH_SESSION("expo_auth_session"),
     OKHTTP_CACHE_VERSION_KEY("okhttp_cache_version"),
-    HISTORY("history")
+    HISTORY("history"),
+    STORED_SESSIONS_REMOVED_KEY("stored_sessions_removed")
   }
 }
