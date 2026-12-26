@@ -14,7 +14,7 @@ import type {
   ExportedView,
 } from 'expo-modules-macros';
 
-import { isIdentifier, memberName, parameterName, stripBackticks } from './identifiers';
+import { isIdentifier, memberName, parameterNames, stripBackticks } from './identifiers';
 import {
   renderReturnType,
   renderType,
@@ -1129,9 +1129,10 @@ export function renderParameters(
   makeContext: ContextFactory
 ): string {
   const lastRequiredIndex = parameters.findLastIndex((parameter) => !parameter.optional);
+  const names = parameterNames(parameters.map((parameter) => parameter.name));
   return parameters
     .map((parameter, index) => {
-      const name = parameterName(parameter.name, index);
+      const name = names[index];
       // The warning names the parameter as Swift declares it, even when TS needs another name.
       const type = renderType(parameter.type, makeContext(file, `${location}(${parameter.name})`));
       if (!parameter.optional) {

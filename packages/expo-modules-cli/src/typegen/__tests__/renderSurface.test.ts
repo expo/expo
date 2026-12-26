@@ -489,6 +489,40 @@ export declare class M extends NativeModule {
     expect(result.source).toContain('"do-it"(default_: number): void;');
   });
 
+  it('gives each parameter a name that strict mode accepts and no other parameter has', () => {
+    const result = render({
+      ...emptySurface,
+      modules: [
+        {
+          name: 'M',
+          jsName: 'M',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [],
+          functions: [
+            {
+              name: 'invoke',
+              jsName: 'invoke',
+              parameters: ['arguments', 'eval', '_', '_'].map((name) => ({
+                label: '_',
+                name,
+                type: Int,
+                optional: false,
+              })),
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.source).toContain(
+      'invoke(arguments_: number, eval_: number, _: number, arg3: number): void;'
+    );
+  });
+
   it('escapes line terminators in quoted member names', () => {
     const result = render({
       ...emptySurface,

@@ -209,6 +209,17 @@ export class MyModule extends globalThis.expo.NativeModule {
     expect(fs.existsSync(entryPath)).toBe(false);
   });
 
+  it('keeps a folder that jest-expo loads as mocks/native', async () => {
+    const folderEntry = path.join(packageDir, 'mocks', 'native', 'index.ts');
+    fs.mkdirSync(path.dirname(folderEntry), { recursive: true });
+    fs.writeFileSync(folderEntry, 'export {};\n');
+
+    const result = await generate(sampleScan);
+
+    expect(result.entry).toEqual({ kind: 'unchanged', entryPath: folderEntry });
+    expect(fs.existsSync(entryPath)).toBe(false);
+  });
+
   it('writes nothing when the package has nothing to mock', async () => {
     const result = await generate(emptyScan);
 

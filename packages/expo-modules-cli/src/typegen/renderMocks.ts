@@ -9,7 +9,7 @@ import type {
   TypeNode,
 } from 'expo-modules-macros';
 
-import { memberName, parameterName } from './identifiers';
+import { memberName, parameterNames } from './identifiers';
 import {
   CORE_TYPES,
   GENERATED_HEADER_PREFIX,
@@ -499,11 +499,10 @@ export function renderMocks(
     if (jsClass.initializer) {
       // The parameters are optional, so the mock of a subclass, and a class in `mocks/native.ts` that
       // replaces the mock, call `super()` without arguments and can take other parameters.
-      const parameters = jsClass.initializer.parameters
-        .map(
-          (parameter, index) =>
-            `${parameterName(parameter.name, index)}?: ${renderType(parameter.type, ctx)}`
-        )
+      const { parameters: initializerParameters } = jsClass.initializer;
+      const uniqueNames = parameterNames(initializerParameters.map((parameter) => parameter.name));
+      const parameters = initializerParameters
+        .map((parameter, index) => `${uniqueNames[index]}?: ${renderType(parameter.type, ctx)}`)
         .join(', ');
       members.push(`constructor(${parameters}) {${heritage ? '\n  super();\n' : ''}}`);
     }

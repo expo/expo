@@ -100,7 +100,7 @@ export async function generateMocks({
   };
 }
 
-/** Creates `mocks/native.ts` when the package has mocks and the file is missing. */
+/** Creates `mocks/native.ts` when the package has mocks and no `mocks/native` file or folder. */
 async function settleEntry(
   packageDir: string,
   outputPath: string,
@@ -108,9 +108,11 @@ async function settleEntry(
   check: boolean
 ): Promise<MocksEntryOutcome> {
   const entryBase = path.join(packageDir, ENTRY_PATH);
-  const existingPath = ENTRY_EXTENSIONS.map((extension) => entryBase + extension).find((file) =>
-    fs.existsSync(file)
-  );
+  // Like jest-expo, which resolves `mocks/native` as a file or as a folder with an index file.
+  const existingPath = [
+    ...ENTRY_EXTENSIONS.map((extension) => entryBase + extension),
+    ...ENTRY_EXTENSIONS.map((extension) => path.join(entryBase, `index${extension}`)),
+  ].find((file) => fs.existsSync(file));
   const entryPath = existingPath ?? `${entryBase}.ts`;
   if (existingPath || !hasMocks) {
     return { kind: 'unchanged', entryPath };

@@ -537,6 +537,29 @@ export class Statement {
     );
   });
 
+  it('gives each parameter a name that strict mode accepts and no other parameter has', () => {
+    const parameters = ['arguments', 'eval', '_', '_'].map((name) => ({
+      label: '_',
+      name,
+      type: Double,
+      optional: false,
+    }));
+    const result = render({
+      classes: [
+        jsClass('Callback', {
+          initializer: { parameters },
+          functions: [fn('invoke', undefined, { parameters })],
+        }),
+      ],
+    });
+    expect(result.source).toContain(
+      'constructor(arguments_?: number, eval_?: number, _?: number, arg3?: number) {}'
+    );
+    expect(result.source).toContain(
+      'invoke(arguments_: number, eval_: number, _: number, arg3: number): void {}'
+    );
+  });
+
   it('extends SharedRef with the events of the class and the unknown ref type', () => {
     const result = render({
       sharedObjects: [
