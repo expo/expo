@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.util.Log
 import com.facebook.proguard.annotations.DoNotStrip
 import com.facebook.react.modules.network.OkHttpClientProvider
+import com.facebook.react.modules.network.UriStreamOpener
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
 import expo.modules.core.utilities.EmulatorUtilities
@@ -58,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
+import versioned.host.exp.exponent.modules.universal.ScopedUriStreamOpener
 import java.lang.ref.WeakReference
 import javax.inject.Inject
 
@@ -109,6 +111,7 @@ class Kernel : KernelInterface() {
 
   private fun updateKernelRNOkHttp() {
     OkHttpClientProvider.setOkHttpClientFactory(ExpoGoOkHttpClientFactory(exponentNetwork))
+    UriStreamOpener.instance = ScopedUriStreamOpener
   }
 
   fun hasOptionsForManifestUrl(manifestUrl: String?): Boolean {

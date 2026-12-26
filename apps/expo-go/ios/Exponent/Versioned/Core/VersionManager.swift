@@ -43,6 +43,11 @@ final class VersionManager: EXVersionManagerObjC {
     return getOrCreateAppContext()
   }
 
+  @objc
+  override func createFileRequestHandler() -> RCTFileRequestHandler {
+    return createScopedFileRequestHandler(appContext: getOrCreateAppContext())
+  }
+
   private func getOrCreateAppContext() -> AppContext {
     if let appContext {
       return appContext

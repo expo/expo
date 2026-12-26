@@ -31,8 +31,12 @@ private const val fileScheme = "file://"
  * We add fake "http://filesystem.local" prefix to the URL
  * and use this interceptor to support local file.
  */
-internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
+internal class OkHttpFileUrlInterceptor(
+  context: Context,
+  private val canRead: (path: String) -> Boolean
+) : Interceptor {
   private val context: WeakReference<Context> = WeakReference(context)
+  private val dataDirectory = File(context.applicationInfo.dataDir).canonicalFile
 
   override fun intercept(chain: Interceptor.Chain): Response {
     val request: Request = chain.request()
@@ -62,6 +66,12 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
     val filePath = url.substring(fileScheme.length)
     val file = File(filePath)
 
+    if (!canRead(filePath) && (file.exists() || isInDeniedDataDirectory(file))) {
+      throw IOException(
+        "Cannot read '$filePath' because it is outside the directories that this project can access. " +
+          "Copy the file to the document or cache directory of the project first"
+      )
+    }
     if (!file.exists()) {
       return createFileNotFoundResponse(request)
     }
@@ -78,6 +88,9 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
       .body(responseBody)
       .build()
   }
+
+  private fun isInDeniedDataDirectory(file: File): Boolean =
+    file.canonicalFile.startsWith(dataDirectory) && !canRead(dataDirectory.path)
 
   private fun restoreFileUrl(url: HttpUrl): String {
     val urlString = url.toString()

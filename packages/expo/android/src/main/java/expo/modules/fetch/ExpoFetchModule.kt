@@ -16,6 +16,7 @@ import expo.modules.kotlin.exception.toCodedException
 import expo.modules.kotlin.jni.NativeArrayBuffer
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.services.FilePermissionService
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -27,7 +28,11 @@ class ExpoFetchModule : Module() {
   private val client by lazy {
     OkHttpClientProvider.createClient(reactContext)
       .newBuilder()
-      .addInterceptor(OkHttpFileUrlInterceptor(reactContext))
+      .addInterceptor(
+        OkHttpFileUrlInterceptor(reactContext) { path ->
+          appContext.filePermission.getPathPermissions(reactContext, path).contains(FilePermissionService.Permission.READ)
+        }
+      )
       // After the file interceptor, so `file://` requests stay out of the Network panel, and before
       // the compression one, so the reported body is the decoded one the caller reads.
       .addExpoNetworkReporter()
