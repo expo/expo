@@ -363,11 +363,12 @@ RCT_EXTERN NSDictionary<NSString *, NSDictionary *> *EXGetScopedModuleClasses(vo
       return @[[RCTGIFImageDecoder new]];
     }];
   } else if (moduleClass == RCTNetworking.class) {
+    RCTFileRequestHandler *fileRequestHandler = [self createFileRequestHandler];
     return [[moduleClass alloc] initWithHandlersProvider:^NSArray<id<RCTURLRequestHandler>> *(RCTModuleRegistry *) {
       return @[
         [RCTHTTPRequestHandler new],
         [RCTDataRequestHandler new],
-        [RCTFileRequestHandler new],
+        fileRequestHandler,
       ];
     }];
   }
