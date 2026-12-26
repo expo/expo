@@ -1,5 +1,13 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- [iOS] Report `RNHostView` sizes after SwiftUI's update instead of inside it, which could crash the app when the new size resized a nested `Host`. ([#55942](https://github.com/expo/expo/pull/55942) by [@PhillipFraThailand](https://github.com/PhillipFraThailand))
+- `expo-modules typegen` declares the classes of `@ExpoModule(classes:)` as members of the module, like native. The generated type of the `ExpoUI` module now has its `ObservableState` and `WorkletCallback` classes. `typegen` and `mockgen` show a warning for a class in `classes:` that the scan didn't find, for example a class outside the scanned directories, because the module then has no member for it. ([#55894](https://github.com/expo/expo/pull/55894) by [@tsapeta](https://github.com/tsapeta))
+- Add Jest mocks of the `ExpoUI` module, its `ObservableState` and `WorkletCallback` classes, and the views of the package, generated from the Swift sources with `expo-modules mockgen`. jest-expo loads them from `mocks/native`. On iOS, the state of `useNativeState` now keeps the value that JavaScript sets, also after `jest.resetAllMocks()`. In the mocks, `withAnimation` returns a promise, like on native. On Android, `<Host>` now renders in Jest, also after `jest.resetAllMocks()`: the mock of `getMaterialColors` returns a palette with no colors. The mock also has the Android constants, with placeholder values. Snapshots show a state of `useNativeState` as `ObservableState {}` on both platforms, so on Android they no longer show its `get` and `set` functions. ([#55851](https://github.com/expo/expo/pull/55851) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.6
 
 ### Patch Changes

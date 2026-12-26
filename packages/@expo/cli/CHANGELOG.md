@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/router-server@59.0.5
+
 ## 59.0.6
 
 ### Patch Changes

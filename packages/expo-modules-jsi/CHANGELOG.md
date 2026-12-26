@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.5
+
+### Patch Changes
+
+- [iOS] Validate `this`, guard `setNativeStateIfAlive` / `trySetNativeStateIfAlive`, and use `trySetNativeState` when constructing `SharedObject` instances so non-object, frozen, and `Proxy` targets throw cleanly instead of crashing. ([#55825](https://github.com/expo/expo/pull/55825) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Catch C++ JSI exceptions in borrowed property, array, dictionary, tuple, and `forEachProperty` decoding so throwing getters and `Proxy` traps propagate as `JavaScriptError`. ([#55827](https://github.com/expo/expo/pull/55827) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Release live `JavaScriptError` JSI handles during runtime teardown and wrap caught `CppError` instances into tracked `JavaScriptError` values so errors retained past runtime deinit no longer crash. ([#55826](https://github.com/expo/expo/pull/55826) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Enforce tuple label counts in Release builds, pre-initialize and destroy encoding slots on throw in tuple, array, and `JavaScriptValue.encoding` helpers, and validate trivial-type, alignment, and backing buffer bounds in `JavaScriptTypedArray` buffer accessors. ([#55828](https://github.com/expo/expo/pull/55828) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 59.0.4
 
 ### Patch Changes

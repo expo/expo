@@ -4041,7 +4041,7 @@ importers:
   packages/expo-app-intents:
     dependencies:
       '@expo/ui':
-        specifier: workspace:^59.0.6
+        specifier: workspace:^59.0.7
         version: link:../expo-ui
       commander:
         specifier: ^12.1.0
