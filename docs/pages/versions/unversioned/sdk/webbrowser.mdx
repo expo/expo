@@ -100,6 +100,8 @@ import * as WebBrowser from 'expo-web-browser';
 
 Mobile browsers do this to prevent malicious websites from opening many unwanted popups on mobile.
 
+Both [`openAuthSessionAsync`](#webbrowseropenauthsessionasyncurl-redirecturl-options) and [`openBrowserAsync`](#webbrowseropenbrowserasyncurl-browserparams) can reject with this error. `openBrowserAsync` cannot detect a blocked popup when `noopener` or `noreferrer` is set in `windowFeatures`, because the browser returns `null` from `window.open()` in that case even when the popup was opened.
+
 You're method can still run in an async function but there cannot be any long running tasks before it. You can use hooks to disable user-inputs until any other processes have finished loading.
 
 ### `ERR_WEB_BROWSER_CRYPTO`
