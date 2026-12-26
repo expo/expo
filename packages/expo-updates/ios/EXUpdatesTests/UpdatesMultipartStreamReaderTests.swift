@@ -132,4 +132,55 @@ struct UpdatesMultipartStreamReaderTests {
     #expect(success == true)
     #expect(count == 1)
   }
+
+  @Test
+  func `closing boundary without trailing crlf`() throws {
+    let response = "--sample_boundary\r\n" +
+      "Content-Type: application/json\r\n" +
+      "\r\n" +
+      "{}\r\n" +
+      "--sample_boundary--"
+
+    let responseData = try #require(response.data(using: .utf8))
+    let inputStream = InputStream(data: responseData)
+    let reader = UpdatesMultipartStreamReader(inputStream: inputStream, boundary: "sample_boundary")
+
+    var count = 0
+    let success = reader.readAllParts { headers, content, done in
+      #expect(done == true)
+      #expect(headers?["Content-Type"] as? String == "application/json")
+      #expect(content.flatMap { String(data: $0, encoding: .utf8) } == "{}")
+      count += 1
+    }
+
+    #expect(success == true)
+    #expect(count == 1)
+  }
+
+  @Test
+  func `long preamble with double crlf does not poison first part headers`() throws {
+    let preamble = "Header-From-Preamble: wrong\r\n\r\n" + String(repeating: "a", count: 5000) + "\r\n"
+    let response = preamble +
+      "--sample_boundary\r\n" +
+      "Content-Type: application/json\r\n" +
+      "\r\n" +
+      "{}\r\n" +
+      "--sample_boundary--\r\n"
+
+    let responseData = try #require(response.data(using: .utf8))
+    let inputStream = InputStream(data: responseData)
+    let reader = UpdatesMultipartStreamReader(inputStream: inputStream, boundary: "sample_boundary")
+
+    var count = 0
+    let success = reader.readAllParts { headers, content, done in
+      #expect(done == true)
+      #expect(headers?["Content-Type"] as? String == "application/json")
+      #expect(headers?["Header-From-Preamble"] == nil)
+      #expect(content.flatMap { String(data: $0, encoding: .utf8) } == "{}")
+      count += 1
+    }
+
+    #expect(success == true)
+    #expect(count == 1)
+  }
 }
