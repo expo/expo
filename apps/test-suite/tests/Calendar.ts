@@ -689,10 +689,20 @@ export async function test(t: JasmineInterface) {
         });
 
         t.it('deletes a calendar', async () => {
+          const calendarId = calendar.id;
           await calendar.delete();
 
-          const calendars = Calendar.getAll();
-          t.expect((await calendars).findIndex((c) => c.id === calendar.id)).toBe(-1);
+          const calendars = await Calendar.getAll();
+          t.expect(calendars.findIndex((c) => c.id === calendarId)).toBe(-1);
+        });
+
+        t.it('preserves the calendar id after deletion', async () => {
+          const calendarId = calendar.id;
+          t.expect(calendarId).toBeTruthy();
+          await calendar.delete();
+
+          t.expect(calendar.title).toBeNull();
+          t.expect(calendar.id).toBe(calendarId);
         });
 
         t.it('throws an error when deleting a non-existent calendar', async () => {
@@ -1513,6 +1523,16 @@ export async function test(t: JasmineInterface) {
           t.expect(error?.code).toBe('ERR_EVENT_NOT_FOUND');
         });
 
+        t.it('preserves the event id after deletion', async () => {
+          const event = await createTestEvent(calendar);
+          const eventId = event.id;
+          t.expect(eventId).toBeTruthy();
+          await event.delete();
+
+          t.expect(event.title).toBeNull();
+          t.expect(event.id).toBe(eventId);
+        });
+
         t.it('deletes an event and verifies it is deleted', async () => {
           const event = await createTestEvent(calendar);
           await event.delete();
@@ -1987,6 +2007,16 @@ export async function test(t: JasmineInterface) {
             t.expect(reminder.recurrenceRule).toBeNull();
             t.expect(reminder.startDate).toBeNull();
             t.expect(reminder.dueDate).toBeNull();
+          });
+
+          t.it('preserves the reminder id after deletion', async () => {
+            reminder = await createTestReminder(reminderCalendar);
+            const reminderId = reminder.id;
+            t.expect(reminderId).toBeTruthy();
+            await reminder.delete();
+
+            t.expect(reminder.title).toBeNull();
+            t.expect(reminder.id).toBe(reminderId);
           });
 
           t.it('throws an error when deleting a non-existent reminder', async () => {

@@ -206,7 +206,7 @@ public final class CalendarNextModule: Module {
       }
 
       Property("id") { (expoCalendar: ExpoCalendar) in
-        expoCalendar.calendar?.calendarIdentifier
+        expoCalendar.id
       }
 
       Property("title") { (expoCalendar: ExpoCalendar) in
@@ -386,7 +386,7 @@ public final class CalendarNextModule: Module {
     // swiftlint:disable:next closure_body_length
     Class(ExpoCalendarEvent.self) {
       Property("id") { (expoEvent: ExpoCalendarEvent) in
-        expoEvent.event?.calendarItemIdentifier
+        expoEvent.id
       }
 
       Property("calendarId") { (expoEvent: ExpoCalendarEvent) in
@@ -549,7 +549,7 @@ public final class CalendarNextModule: Module {
     // swiftlint:disable:next closure_body_length
     Class(ExpoCalendarReminder.self) {
       Property("id") { (expoReminder: ExpoCalendarReminder) in
-        expoReminder.reminder?.calendarItemIdentifier
+        expoReminder.id
       }
 
       Property("calendarId") { (expoReminder: ExpoCalendarReminder) in
