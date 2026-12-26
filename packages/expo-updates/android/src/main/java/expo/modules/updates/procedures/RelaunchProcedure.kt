@@ -7,6 +7,7 @@ import expo.modules.updates.db.Reaper
 import expo.modules.updates.db.UpdatesDatabase
 import expo.modules.updates.launcher.DatabaseLauncher
 import expo.modules.updates.launcher.Launcher
+import expo.modules.updates.loader.EmbeddedLoader
 import expo.modules.updates.loader.FileDownloader
 import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updates.reloadscreen.ReloadScreenManager
@@ -57,6 +58,18 @@ class RelaunchProcedure(
       procedureScope
     )
     try {
+      // Startup adds the embedded update before it launches. Do the same here, or a relaunch fails
+      // when no stored update matches the current manifest filters.
+      EmbeddedLoader.loadEmbeddedUpdateIfNeeded(
+        context,
+        updatesConfiguration,
+        logger,
+        database,
+        updatesDirectory,
+        selectionPolicy,
+        newLauncher,
+        procedureScope
+      )
       launchWith(newLauncher)
     } catch (e: CancellationException) {
       throw e

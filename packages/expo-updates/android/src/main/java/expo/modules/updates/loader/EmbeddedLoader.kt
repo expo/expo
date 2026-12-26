@@ -7,8 +7,14 @@ import expo.modules.updates.db.entity.AssetEntity
 import expo.modules.updates.db.UpdatesDatabase
 import expo.modules.updates.UpdatesUtils
 import expo.modules.updates.db.entity.UpdateEntity
+import expo.modules.updates.launcher.DatabaseLauncher
 import expo.modules.updates.logging.UpdatesLogger
+import expo.modules.updates.manifest.EmbeddedManifestUtils
+import expo.modules.updates.manifest.ManifestMetadata
+import expo.modules.updates.selectionpolicy.SelectionPolicy
 import expo.modules.updates.utils.AndroidResourceAssetUtils
+import expo.modules.updatesinterface.UpdatesLogMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -115,5 +121,45 @@ class EmbeddedLoader internal constructor(
   companion object {
     const val BUNDLE_FILENAME = "app.bundle"
     const val BARE_BUNDLE_FILENAME = "index.android.bundle"
+
+    /**
+     * Adds the embedded update to the database if the selection policy prefers it to the update that
+     * [launcher] selects now. Startup and relaunch both call this before they launch from the
+     * database, so that both can select the embedded update. Logs and ignores a failure to add it.
+     */
+    internal suspend fun loadEmbeddedUpdateIfNeeded(
+      context: Context,
+      configuration: UpdatesConfiguration,
+      logger: UpdatesLogger,
+      database: UpdatesDatabase,
+      updatesDirectory: File,
+      selectionPolicy: SelectionPolicy,
+      launcher: DatabaseLauncher,
+      scope: CoroutineScope
+    ) {
+      if (!configuration.hasEmbeddedUpdate) {
+        return
+      }
+      // if the embedded update should be launched (e.g. if it's newer than any other update we have
+      // in the database, which can happen if the app binary is updated), load it into the database
+      // so we can launch it
+      val embeddedUpdate =
+        EmbeddedManifestUtils.getEmbeddedUpdate(context, configuration)!!.updateEntity
+      val launchableUpdate = launcher.getLaunchableUpdate(database)
+      val manifestFilters = ManifestMetadata.getManifestFilters(database, configuration, logger)
+      if (!selectionPolicy.shouldLoadNewUpdate(embeddedUpdate, launchableUpdate, manifestFilters)) {
+        return
+      }
+      try {
+        val embeddedLoader = EmbeddedLoader(context, configuration, logger, database, updatesDirectory, scope)
+        embeddedLoader.load { _ ->
+          OnUpdateResponseLoadedResult(shouldDownloadManifestIfPresentInResponse = true)
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        logger.error(UpdatesLogMessage.EmbeddedUpdateCopyFailed, e)
+      }
+    }
   }
 }
