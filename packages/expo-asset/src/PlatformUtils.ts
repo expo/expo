@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { requireNativeModule, requireOptionalNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 // @ts-ignore -- optional interface, will gracefully degrade to `any` if not installed
 import type { ExpoUpdatesModule } from 'expo-updates';
 
@@ -7,16 +7,8 @@ import { getManifestBaseUrl } from './AssetUris';
 
 const ExpoUpdates = requireOptionalNativeModule<ExpoUpdatesModule>('ExpoUpdates');
 
-const NativeExpoGoModule = (() => {
-  try {
-    return requireNativeModule('ExpoGo');
-  } catch {
-    return null;
-  }
-})();
-
 function isRunningInExpoGo(): boolean {
-  return NativeExpoGoModule != null;
+  return globalThis.expo?.modules?.ExpoGo != null;
 }
 
 // expo-updates (and Expo Go expo-updates override) manages assets from updates and exposes
