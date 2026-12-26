@@ -1,7 +1,17 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { Socket } from 'node:net';
+import { isIPv4, type Socket } from 'node:net';
 
 const ipv6To4Prefix = '::ffff:';
+
+export const unwrapIpv4MappedAddress = (address: string): string => {
+  if (address.toLowerCase().startsWith(ipv6To4Prefix)) {
+    const mapped = address.slice(ipv6To4Prefix.length);
+    if (isIPv4(mapped)) {
+      return mapped;
+    }
+  }
+  return address;
+};
 const nonLocalSocketMarker = Symbol.for('expo.nonLocalSocket');
 
 interface MaybeLocalSocket extends Socket {
@@ -25,8 +35,8 @@ const isLocalSocket = (socket: AbstractIncomingMessage['socket']): boolean => {
     socket[nonLocalSocketMarker] = true;
     return false;
   }
-  if (remoteFamily === 'IPv6' && remoteAddress.startsWith(ipv6To4Prefix)) {
-    remoteAddress = remoteAddress.slice(ipv6To4Prefix.length);
+  if (remoteFamily === 'IPv6') {
+    remoteAddress = unwrapIpv4MappedAddress(remoteAddress);
   }
   if (remoteAddress === '::1' || remoteAddress.startsWith('127.')) {
     return true;
@@ -79,11 +89,7 @@ export const isLocalRequest = (req: AbstractIncomingMessage) => {
 };
 
 const isLocalHostname = (hostname: string) => {
-  let maybeIp = hostname;
-  const ipv6To4Prefix = '::ffff:';
-  if (maybeIp.startsWith(ipv6To4Prefix)) {
-    maybeIp = maybeIp.slice(ipv6To4Prefix.length);
-  }
+  const maybeIp = unwrapIpv4MappedAddress(hostname);
   if (maybeIp === '::1') {
     return true;
   } else if (/^127(?:\.\d+){3}$/.test(maybeIp)) {

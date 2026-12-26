@@ -6,6 +6,7 @@ import {
   isMatchingOrigin,
   isOriginMatchingHost,
   parseForwardedRequestInfo,
+  unwrapIpv4MappedAddress,
 } from '../net';
 
 function createRequest(
@@ -282,5 +283,19 @@ describe(isLoopbackHostname, () => {
   it('rejects dot-free hostnames that merely start with 127', () => {
     expect(isLoopbackHostname('127a1b1c1')).toBe(false);
     expect(isLoopbackHostname('127x999x999x999')).toBe(false);
+  });
+});
+
+describe(unwrapIpv4MappedAddress, () => {
+  it('unwraps IPv4-mapped IPv6 addresses', () => {
+    expect(unwrapIpv4MappedAddress('::ffff:127.0.0.1')).toBe('127.0.0.1');
+    expect(unwrapIpv4MappedAddress('::FFFF:172.30.0.2')).toBe('172.30.0.2');
+  });
+
+  it('leaves non-mapped addresses unchanged', () => {
+    expect(unwrapIpv4MappedAddress('127.0.0.1')).toBe('127.0.0.1');
+    expect(unwrapIpv4MappedAddress('::1')).toBe('::1');
+    expect(unwrapIpv4MappedAddress('fe80::1')).toBe('fe80::1');
+    expect(unwrapIpv4MappedAddress('::ffff:not-an-ip')).toBe('::ffff:not-an-ip');
   });
 });
