@@ -46,7 +46,7 @@ public class DevMenuPreferences: Module {
       motionGestureEnabledKey: true,
       touchGestureEnabledKey: true,
       keyCommandsEnabledKey: true,
-      showsAtLaunchKey: showsAtLaunchDefault ?? true,
+      showsAtLaunchKey: showsAtLaunchDefault ?? false,
       isOnboardingFinishedKey: isOnboardingFinishedDefault ?? false,
       showFloatingActionButtonKey: fabDefault ?? true
     ])

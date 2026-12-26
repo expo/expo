@@ -53,7 +53,10 @@ struct HeaderView: View {
             .font(.headline)
             .tint(.gray.opacity(0.6))
         }
+        .frame(width: 44, height: 44)
+        .contentShape(Circle())
       }
+      .accessibilityLabel("Close developer menu")
     }
     .onChange(of: viewModel.appInfo?.appIcon) { newIconPath in
       Task {
@@ -112,9 +115,7 @@ private struct VersionInfo: View {
         Text("Runtime version: \(runtimeVersion)")
           .font(.caption)
           .foregroundColor(.secondary)
-      }
-
-      if let sdkVersion = appInfo?.sdkVersion {
+      } else if let sdkVersion = appInfo?.sdkVersion {
         Text("SDK version: \(sdkVersion)")
           .font(.caption)
           .foregroundColor(.secondary)
