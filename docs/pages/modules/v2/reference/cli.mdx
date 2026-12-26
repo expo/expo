@@ -66,16 +66,23 @@ A native type that has no TypeScript equivalent becomes `unknown`, and the comma
 
 The command replaces only a file that it generated. When the module exports nothing, it deletes the file.
 
-To set the output file path for a module without passing `--out` on every run, add `typegen.output` to **expo-module.config.json**:
+To configure `typegen` for a module, add a `typegen` section to **expo-module.config.json**:
 
 ```json expo-module.config.json
 {
   "platforms": ["apple", "android"],
   "typegen": {
-    "output": "src/custom/native.types.ts"
+    "output": "src/custom/native.types.ts",
+    "types": {
+      "CGPoint": "{ x: number; y: number }",
+      "ImageRef": { "from": "expo-image" },
+      "SharedRef<UIImage>": { "from": "expo-image", "name": "ImageRef" }
+    }
   }
 }
 ```
+
+Use `typegen.output` to set the output file path without passing `--out` on every run. Use `typegen.types` to map native types that `typegen` doesn't scan in this module (such as platform convertibles, `SharedRef<T>` types, or types from another package) to inline TypeScript types or type-only imports. An import entry takes `from`, an optional `name` (defaulting to the unqualified native name), and an optional `as` alias to avoid name conflicts. Only referenced mapped types produce imports. Relative `from` specifiers (such as `./types`) are written to the generated file unchanged, so they resolve relative to the generated output file rather than **expo-module.config.json**.
 
 ### Check the types in CI
 

@@ -61,6 +61,40 @@ export function isIdentifier(name: string): boolean {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name);
 }
 
+/** TypeScript type keywords that cannot bind a usable type reference in type positions. */
+const TYPE_KEYWORDS = new Set([
+  'any',
+  'bigint',
+  'boolean',
+  'infer',
+  'intrinsic',
+  'keyof',
+  'never',
+  'number',
+  'object',
+  'readonly',
+  'string',
+  'symbol',
+  'undefined',
+  'unique',
+  'unknown',
+]);
+
+/**
+ * Whether `name` can bind a local type identifier in a TypeScript module (a valid identifier, not
+ * a reserved word, not a strict-mode restricted binding such as `arguments` or `eval`, and not a
+ * TypeScript type keyword).
+ */
+export function isBindingIdentifier(name: string): boolean {
+  return (
+    isIdentifier(name) &&
+    !RESERVED_WORDS.has(name) &&
+    !TYPE_KEYWORDS.has(name) &&
+    name !== 'arguments' &&
+    name !== 'eval'
+  );
+}
+
 /** A class or type member name: as is when it is an identifier, quoted as a string literal otherwise. */
 export function memberName(name: string): string {
   return isIdentifier(name) ? name : JSON.stringify(name);

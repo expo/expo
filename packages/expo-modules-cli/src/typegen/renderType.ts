@@ -1,3 +1,5 @@
+import { parse } from '@babel/parser';
+import type { TSType } from '@babel/types';
 import type { JSType, TypeNode } from 'expo-modules-macros';
 
 /** The TypeScript type for each `typeof` a primitive can report. `function` has none. */
@@ -45,11 +47,11 @@ export function renderType(node: TypeNode, ctx: RenderContext): string {
     case 'optional': {
       // `| null` would otherwise bind to a closure's result type instead of the closure itself.
       const wrapped = renderType(node.wrapped, ctx);
-      return `${node.wrapped.kind === 'function' ? `(${wrapped})` : wrapped} | null`;
+      return `${node.wrapped.kind === 'function' ? `(${wrapped})` : wrapForUnion(wrapped)} | null`;
     }
     case 'array': {
       const element = renderType(node.element, ctx);
-      return `${isCompound(element) ? `(${element})` : element}[]`;
+      return `${needsArrayParens(element) ? `(${element})` : element}[]`;
     }
     case 'dictionary':
       return `Record<${renderType(node.key, ctx)}, ${renderType(node.value, ctx)}>`;
@@ -74,12 +76,64 @@ export function renderType(node: TypeNode, ctx: RenderContext): string {
       ctx.warn('unknown', `unresolved type '${node.name}' rendered as unknown`);
       return 'unknown';
     }
-    case 'sharedRef':
-      ctx.warn('unknown', "unsupported type 'SharedRef' rendered as unknown");
+    case 'sharedRef': {
+      const key = `SharedRef<${swiftSpelling(node.native)}>`;
+      const resolved = ctx.resolveRef(key) ?? ctx.resolveRef('SharedRef');
+      if (resolved) {
+        return resolved;
+      }
+      ctx.warn('unknown', `unsupported type '${key}' rendered as unknown`);
       return 'unknown';
-    case 'unknown':
+    }
+    case 'unknown': {
+      const resolved = ctx.resolveRef(node.text);
+      if (resolved) {
+        return resolved;
+      }
       ctx.warn('unknown', `unmodeled Swift type '${node.text}' rendered as unknown`);
       return 'unknown';
+    }
+  }
+}
+
+/**
+ * Reconstructs the Swift type spelling of a scanner `TypeNode` so `SharedRef<T>` lookups and
+ * warnings name the exact wrapped native type (for example `SharedRef<[UIImage]>`).
+ */
+function swiftSpelling(node: TypeNode): string {
+  switch (node.kind) {
+    case 'ref':
+    case 'primitive':
+      return node.name;
+    case 'unknown':
+      return node.text;
+    case 'optional': {
+      const inner = swiftSpelling(node.wrapped);
+      return node.wrapped.kind === 'function' ? `(${inner})?` : `${inner}?`;
+    }
+    case 'array':
+      return `[${swiftSpelling(node.element)}]`;
+    case 'dictionary':
+      return `[${swiftSpelling(node.key)}: ${swiftSpelling(node.value)}]`;
+    case 'promise':
+      return `Promise<${swiftSpelling(node.value)}>`;
+    case 'tuple':
+      return node.name ?? `(${node.elements.map(swiftSpelling).join(', ')})`;
+    case 'object':
+      return (
+        node.name ??
+        `(${node.properties.map((property) => `${property.name}: ${swiftSpelling(property.type)}`).join(', ')})`
+      );
+    case 'function': {
+      const params = node.parameters.map(swiftSpelling).join(', ');
+      const effects = [node.async ? 'async' : '', node.throws ? 'throws' : '']
+        .filter(Boolean)
+        .join(' ');
+      const result = node.returns ? swiftSpelling(node.returns) : 'Void';
+      return `(${params})${effects ? ` ${effects}` : ''} -> ${result}`;
+    }
+    case 'sharedRef':
+      return `SharedRef<${swiftSpelling(node.native)}>`;
   }
 }
 
@@ -99,7 +153,64 @@ export function renderReturnType(
   return result;
 }
 
-/** A union or closure type needs parentheses before an array suffix. */
-function isCompound(rendered: string): boolean {
-  return rendered.includes(' | ') || rendered.includes(' => ');
+/** AST node kinds with lower precedence than `T[]` in TypeScript's type grammar. */
+const ARRAY_ELEMENT_PARENS_TYPES = new Set<TSType['type']>([
+  'TSUnionType',
+  'TSIntersectionType',
+  'TSFunctionType',
+  'TSConstructorType',
+  'TSConditionalType',
+  'TSTypeOperator',
+  'TSInferType',
+  'TSTypePredicate',
+]);
+
+/** AST node kinds with lower precedence than `A | B` in TypeScript's type grammar. */
+const UNION_MEMBER_PARENS_TYPES = new Set<TSType['type']>([
+  'TSFunctionType',
+  'TSConstructorType',
+  'TSConditionalType',
+  'TSInferType',
+  'TSTypePredicate',
+]);
+
+/**
+ * Parses a single TypeScript type expression with no comments or extra statements, returning its
+ * AST node or `null` when invalid.
+ */
+export function parseTypeAnnotation(text: string): TSType | null {
+  try {
+    const ast = parse(`type _ = ${text}\n;`, {
+      sourceType: 'module',
+      plugins: ['typescript'],
+    });
+    if (ast.program.body.length !== 1 || (ast.comments?.length ?? 0) > 0) {
+      return null;
+    }
+    const statement = ast.program.body[0];
+    return statement?.type === 'TSTypeAliasDeclaration' ? statement.typeAnnotation : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parenthesizes `rendered` when its top-level precedence is lower than a union member (`|`), or
+ * when it is a union written with a leading `|` (which would otherwise emit `A | | B`).
+ */
+export function wrapForUnion(rendered: string): string {
+  const node = parseTypeAnnotation(rendered);
+  if (!node) {
+    return rendered;
+  }
+  const needsParens =
+    UNION_MEMBER_PARENS_TYPES.has(node.type) ||
+    (node.type === 'TSUnionType' && rendered.trimStart().startsWith('|'));
+  return needsParens ? `(${rendered})` : rendered;
+}
+
+/** Whether `rendered` needs parentheses before an array suffix (`[]`). */
+function needsArrayParens(rendered: string): boolean {
+  const node = parseTypeAnnotation(rendered);
+  return node !== null && ARRAY_ELEMENT_PARENS_TYPES.has(node.type);
 }

@@ -43,15 +43,23 @@ Options:
 - `--scanner <path>`: path to the Expo Modules scanner executable. Defaults to the scanner that ships with the `expo-modules-macros` version that `expo-modules-core` depends on.
 - `--check`: verify that the file is up to date without writing it. Exits with code 1 when the file is missing, outdated, or no longer needed, so a CI job can catch a stale committed file.
 
-To set a custom output path for the package without passing `--out` on every run, configure `typegen.output` in `expo-module.config.json`:
+To configure `typegen` for the package, add a `typegen` section to `expo-module.config.json`:
 
 ```json
 {
   "typegen": {
-    "output": "src/custom/native.types.ts"
+    "output": "src/custom/native.types.ts",
+    "types": {
+      "CGPoint": "{ x: number; y: number }",
+      "ImageRef": { "from": "expo-image" },
+      "SharedRef<UIImage>": { "from": "expo-image", "name": "ImageRef" },
+      "ExternalOptions": { "from": "other-pkg", "name": "Options", "as": "ExternalOptions" }
+    }
   }
 }
 ```
+
+`typegen.types` maps native types that the scanner doesn't find in this package (such as platform convertibles, `SharedRef<T>` types, or types from another package) to inline TypeScript types or type-only imports (`from`, optional `name` defaulting to the unqualified native name, and optional `as` alias when the imported name conflicts with another declaration in the generated file). Imports are emitted only for mapped types that the package's API references. Relative `from` specifiers (such as `./types`) are written to the generated file unchanged, so they resolve relative to the generated output file rather than `expo-module.config.json`.
 
 After writing, the command lists every declaration with its kind, TypeScript name, and the Swift file it came from, grouped by file. A Swift type the scanner cannot express in TypeScript renders as `unknown`, and the command prints a warning naming the Swift file and member so the gap is visible.
 
