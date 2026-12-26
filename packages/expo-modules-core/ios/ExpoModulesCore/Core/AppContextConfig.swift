@@ -9,12 +9,14 @@ public struct AppContextConfig {
   public let scoped: Bool
   public let userDefaults: UserDefaults
   private let keychainServicePrefix: String
+  public let readOnlyFiles: [URL]
 
   public init(documentDirectory: URL?, cacheDirectory: URL?, appGroups: [String]?) {
     self.documentDirectory = documentDirectory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     self.cacheDirectory = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     self.applicationSupportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
     self.temporaryDirectory = FileManager.default.temporaryDirectory
+    self.readOnlyFiles = []
     self.scoped = false
     self.userDefaults = .standard
     self.keychainServicePrefix = ""
@@ -34,13 +36,15 @@ public struct AppContextConfig {
     applicationSupportDirectory: URL,
     temporaryDirectory: URL,
     userDefaults: UserDefaults,
-    keychainServicePrefix: String
+    keychainServicePrefix: String,
+    readOnlyFiles: [URL] = []
   ) {
     self.documentDirectory = scopedDocumentDirectory
     self.cacheDirectory = cacheDirectory
     self.applicationSupportDirectory = applicationSupportDirectory
     self.temporaryDirectory = temporaryDirectory
     self.appGroupSharedDirectories = []
+    self.readOnlyFiles = readOnlyFiles
     self.scoped = true
     self.userDefaults = userDefaults
     self.keychainServicePrefix = keychainServicePrefix
