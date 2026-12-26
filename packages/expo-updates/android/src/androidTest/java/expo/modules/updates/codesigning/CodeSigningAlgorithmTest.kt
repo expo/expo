@@ -18,4 +18,9 @@ class CodeSigningAlgorithmTest {
     )
     assertEquals("Invalid code signing algorithm name: fake", exception.message)
   }
+
+  @Test
+  fun test_parseFromString_ParsesMLDSA87() {
+    assertEquals(CodeSigningAlgorithm.ML_DSA_87, CodeSigningAlgorithm.parseFromString("ml-dsa-87"))
+  }
 }

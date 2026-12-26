@@ -79,7 +79,7 @@ object UpdatesController {
       return@run null
     }
 
-    singletonInstance = if (updatesConfiguration != null) {
+    singletonInstance = if (updatesConfiguration != null && hasValidCodeSigningConfiguration(updatesConfiguration, logger)) {
       val enabledUpdatesController = EnabledUpdatesController(context, updatesConfiguration, updatesDirectory)
       UpdatesControllerRegistry.controller = WeakReference(enabledUpdatesController)
       enabledUpdatesController
@@ -89,6 +89,33 @@ object UpdatesController {
       disabledUpdatesController
     }
   }
+
+  /**
+   * Whether the code signing configuration of [updatesConfiguration] can be created. Logs a warning
+   * when it can't, for example when the algorithm is ML-DSA-87 and the app has no Bouncy Castle.
+   *
+   * The code signing configuration is created lazily. Without this check, an invalid one would
+   * only fail when the first update request is built: an update that was downloaded earlier could
+   * still launch, and nothing would be logged in an app that doesn't check for updates
+   * automatically. Updates are disabled instead, so the app runs its embedded update and makes no
+   * update requests. This is a mistake in the build and not a failure, so it is not an emergency
+   * launch.
+   */
+  internal fun hasValidCodeSigningConfiguration(updatesConfiguration: UpdatesConfiguration, logger: UpdatesLogger): Boolean {
+    return try {
+      updatesConfiguration.codeSigningConfiguration
+      true
+    } catch (e: Exception) {
+      logger.warn(
+        UpdatesLogMessage.ConfigDisabledInvalidConfiguration,
+        e,
+        mapOf("reason" to INVALID_CODE_SIGNING_CONFIGURATION_LOG_REASON)
+      )
+      false
+    }
+  }
+
+  internal const val INVALID_CODE_SIGNING_CONFIGURATION_LOG_REASON = "codeSigningConfigurationInvalid"
 
   private fun initializeAsDevLauncherWithoutStarting(context: Context): UpdatesDevLauncherController {
     check(singletonInstance == null) { "UpdatesController must not be initialized prior to calling initializeAsDevLauncherWithoutStarting" }

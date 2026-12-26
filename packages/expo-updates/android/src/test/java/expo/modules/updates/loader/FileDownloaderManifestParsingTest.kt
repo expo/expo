@@ -784,6 +784,88 @@ class FileDownloaderManifestParsingTest {
     Assert.assertFalse(logs.any { it.contains(UpdatesLogMessage.SystemCodeSigningVerificationFailed.key) })
   }
 
+  @Test
+  fun testDirectiveParsing_SignedDirectiveWithEveryDirectiveField() = runTest {
+    val response = directiveResponse(
+      CertificateFixtures.testDirectiveRollBackToEmbedded,
+      CertificateFixtures.testDirectiveRollBackToEmbeddedSignature
+    )
+
+    val updateResponse = createFileDownloader(configurationWithCodeSigning()).parseRemoteUpdateResponse(response)
+
+    Assert.assertTrue(updateResponse.directiveUpdateResponsePart!!.updateDirective is UpdateDirective.RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  fun testDirectiveParsing_SignedManifestAsDirectiveIsACodeSigningFailure() = runTest {
+    val response = directiveResponse(
+      CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields,
+      CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFieldsSignature
+    )
+
+    val error = runCatching {
+      createFileDownloader(configurationWithCodeSigning()).parseRemoteUpdateResponse(response)
+    }.exceptionOrNull()
+
+    Assert.assertTrue(error is LoggedException)
+    Assert.assertEquals(
+      "Code signing verification failed for directive: The signed directive has unexpected fields: assets, createdAt, id, launchAsset, metadata, runtimeVersion. A signed directive may only have these fields: type, parameters, extra. The response was probably built from a signed update manifest, or the update server sent a malformed directive. Check the directive part of the update server's response.",
+      error!!.localizedMessageWithCauseLocalizedMessage()
+    )
+  }
+
+  @Test
+  fun testDirectiveParsing_UnsignedDirectiveWithOtherFields() = runTest {
+    val response = directiveResponse(CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields, signature = null)
+
+    val updateResponse = createFileDownloader(configurationWithUpdateUrl()).parseRemoteUpdateResponse(response)
+
+    Assert.assertTrue(updateResponse.directiveUpdateResponsePart!!.updateDirective is UpdateDirective.RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  fun testDirectiveParsing_UnsignedDirectiveWithOtherFields_SignatureOptional() = runTest {
+    val response = directiveResponse(CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields, signature = null)
+
+    val updateResponse = createFileDownloader(configurationWithCodeSigning(allowUnsignedManifests = true)).parseRemoteUpdateResponse(response)
+
+    Assert.assertTrue(updateResponse.directiveUpdateResponsePart!!.updateDirective is UpdateDirective.RollBackToEmbeddedUpdateDirective)
+  }
+
+  @Test
+  fun testUnexpectedFieldsInSignedDirective() {
+    Assert.assertEquals(
+      emptyList<String>(),
+      UpdateDirective.unexpectedFieldsInSignedDirective(CertificateFixtures.testDirectiveRollBackToEmbedded)
+    )
+    Assert.assertEquals(
+      listOf("assets", "createdAt", "id", "launchAsset", "metadata", "runtimeVersion"),
+      UpdateDirective.unexpectedFieldsInSignedDirective(CertificateFixtures.testExpoUpdatesManifestBodyWithDirectiveFields)
+    )
+  }
+
+  private fun directiveResponse(directive: String, signature: String?): Response {
+    val partHeaders = listOfNotNull(
+      "Content-Disposition" to "form-data; name=\"directive\"",
+      signature?.let { "expo-signature" to it }
+    ).toMap()
+    return MultipartBody.Builder("blah")
+      .setType(MultipartBody.MIXED)
+      .addPart(partHeaders.toHeaders(), directive.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
+      .build()
+      .asResponse(mapOf("expo-protocol-version" to "1").toHeaders())
+  }
+
+  private fun configurationWithCodeSigning(allowUnsignedManifests: Boolean = false) = UpdatesConfiguration(
+    null,
+    mapOf(
+      UpdatesConfiguration.UPDATES_CONFIGURATION_UPDATE_URL_KEY to Uri.parse("https://exp.host/@test/test"),
+      UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE to getTestCertificate(TestCertificateType.VALID),
+      UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_METADATA to mapOf<String, String>(),
+      UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS to allowUnsignedManifests
+    )
+  )
+
   private fun createFileDownloader(config: UpdatesConfiguration): FileDownloader {
     val filesDirectory = temporaryFolder.newFolder()
     val loggerDirectory = temporaryFolder.newFolder()

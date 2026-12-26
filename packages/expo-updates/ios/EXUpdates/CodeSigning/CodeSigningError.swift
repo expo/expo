@@ -28,6 +28,7 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
     }
   }
 
+  case InvalidConfigurationField(String)
   case CertificateEncodingError
   case CertificateDERDecodeError
   case CertificateValidityError
@@ -49,9 +50,18 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
   case AlgorithmParseError
   case InvalidExpoProjectInformationExtensionValue
   case AcceptSignatureHeaderSerializationError(cause: Error)
+  case CertificateAlgorithmMismatchError(algorithm: String, certificateKeyDescription: String)
+  case CertificateSelfSignatureInvalidError
+  case MLDSA87CertificateFormatError(reason: String)
+  case MLDSA87NotSupportedError
+  case MLDSA87DevelopmentOptionsError(options: [String])
+  case SignatureAlgorithmMismatchError(expectedAlgorithm: String, receivedAlgorithm: String?)
+  case SignedDirectiveUnexpectedFieldsError(fields: [String])
 
   public var errorDescription: String? {
     switch self {
+    case let .InvalidConfigurationField(key):
+      return "Missing or invalid \(key). Check the certificate, metadata and signing options in Expo.plist and rebuild the app."
     case .CertificateEncodingError:
       return "Code signing certificate could not be encoded in a lossless manner using utf8 encoding"
     case .CertificateDERDecodeError:
@@ -94,6 +104,36 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "Invalid Expo project information extension value"
     case let .AcceptSignatureHeaderSerializationError(cause):
       return "Failed to serialize expo-accept-signature header: \(cause.localizedDescription)"
+    case let .CertificateAlgorithmMismatchError(algorithm, certificateKeyDescription):
+      return "Code signing is configured with the algorithm \"\(algorithm)\", but the embedded code signing certificate contains " +
+        "\(certificateKeyDescription), so updates cannot be verified. In the app config, set updates.codeSigningMetadata.alg to the " +
+        "algorithm of the certificate, or set updates.codeSigningCertificate to a certificate for \"\(algorithm)\". Then rebuild the app."
+    case .CertificateSelfSignatureInvalidError:
+      return "The signature of the embedded code signing certificate is not valid. The certificate is likely corrupted or was " +
+        "edited after it was generated. Generate a new certificate and rebuild the app."
+    case let .MLDSA87CertificateFormatError(reason):
+      return "The embedded ML-DSA-87 code signing certificate cannot be used: \(reason). The certificate must be a self-signed " +
+        "X.509 certificate in the format of RFC 9881. Generate a new one with `npx expo-updates codesigning:generate` and rebuild the app."
+    case .MLDSA87NotSupportedError:
+      return "Code signing is configured with the algorithm \"ml-dsa-87\", which this version of the operating system cannot verify. " +
+        "ML-DSA-87 needs iOS 26, tvOS 26 or macOS 26 or later, so updates are not applied on this device. " +
+        "Update the operating system, or sign updates with \"rsa-v1_5-sha256\" for apps that support earlier versions."
+    case let .MLDSA87DevelopmentOptionsError(options):
+      let optionNames = options.joined(separator: " and ")
+      return "Code signing is configured with the algorithm \"ml-dsa-87\" and with \(optionNames), which cannot be combined: " +
+        "an update could then be accepted without a valid ML-DSA-87 signature. These options are only for RSA development " +
+        "certificates, such as those of Expo Go. Remove \(optionNames) from Expo.plist and from any configuration override, " +
+        "or configure code signing with an RSA certificate and \"rsa-v1_5-sha256\". Then rebuild the app."
+    case let .SignatureAlgorithmMismatchError(expectedAlgorithm, receivedAlgorithm):
+      let received = receivedAlgorithm.map { "alg=\"\($0)\"" } ?? "no alg"
+      return "The expo-signature header must have alg=\"\(expectedAlgorithm)\", because code signing is configured with that algorithm, " +
+        "but it has \(received). The update was probably signed with another algorithm. Sign updates with the " +
+        "\"\(expectedAlgorithm)\" key of the embedded certificate and send alg=\"\(expectedAlgorithm)\" in the expo-signature header."
+    case let .SignedDirectiveUnexpectedFieldsError(fields):
+      return "The signed directive has unexpected fields: \(fields.joined(separator: ", ")). " +
+        "A signed directive may only have these fields: \(UpdateDirective.signedDirectiveFields.joined(separator: ", ")). " +
+        "The response was probably built from a signed update manifest, or the update server sent a malformed directive. " +
+        "Check the directive part of the update server's response."
     }
   }
 }

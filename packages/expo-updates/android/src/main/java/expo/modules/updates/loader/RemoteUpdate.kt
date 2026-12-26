@@ -15,6 +15,21 @@ sealed class UpdateDirective(val signingInfo: SigningInfo?) {
   class RollBackToEmbeddedUpdateDirective(val commitTime: Date, signingInfo: SigningInfo?) : UpdateDirective(signingInfo)
 
   companion object {
+    /**
+     * The top-level fields that the Expo Updates protocol defines for a directive. A code signature
+     * covers the body of a response part but not the name of the part, and [fromJSONString] ignores
+     * fields it does not read. A signed update manifest that also has `type` and `parameters` fields
+     * would therefore pass as a signed directive if signed directives could have other fields.
+     */
+    val SIGNED_DIRECTIVE_FIELDS = setOf("type", "parameters", "extra")
+
+    /**
+     * Returns the top-level fields of a directive that a signed directive must not have, sorted.
+     */
+    fun unexpectedFieldsInSignedDirective(jsonString: String): List<String> {
+      return JSONObject(jsonString).keys().asSequence().filterNot { it in SIGNED_DIRECTIVE_FIELDS }.sorted().toList()
+    }
+
     fun fromJSONString(jsonString: String): UpdateDirective {
       val json = JSONObject(jsonString)
       val signingInfo = json.getNullable<JSONObject>("extra")?.getNullable<JSONObject>("signingInfo")?.let {

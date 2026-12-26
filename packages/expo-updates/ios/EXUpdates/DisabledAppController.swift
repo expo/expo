@@ -14,6 +14,9 @@ internal class DisabledUpdatesStateChangeSubscription: UpdatesStateChangeSubscri
  * - Disk access errors
  * - Internal database initialization errors
  * - Configuration errors (missing required configuration)
+ *
+ * It is also used, without an error, when code signing requires an algorithm that this version
+ * of the operating system cannot verify.
  */
 public class DisabledAppController: InternalAppControllerInterface, UpdatesInterface {
   public func subscribeToUpdatesStateChanges(_ listener: any UpdatesStateChangeListener) -> UpdatesStateChangeSubscription {

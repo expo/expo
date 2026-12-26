@@ -9,7 +9,7 @@ import kotlin.math.min
 private const val CODE_SIGNING_OID = "1.3.6.1.5.5.7.3.3"
 
 // OID of expo project info, stored as `<projectId>,<scopeKey>`
-private const val EXPO_PROJECT_INFORMATION_OID = "1.2.840.113556.1.8000.2554.43437.254.128.102.157.7894389.20439.2.1"
+internal const val EXPO_PROJECT_INFORMATION_OID = "1.2.840.113556.1.8000.2554.43437.254.128.102.157.7894389.20439.2.1"
 
 private const val DER_OCTET_STRING_TAG = 0x04
 
@@ -33,7 +33,7 @@ class CertificateChain(private val certificateStrings: List<String>) {
       throw CertificateException("No code signing certificates provided")
     }
 
-    val certificateChain = certificateStrings.map { constructCertificate(it) }
+    val certificateChain = certificateStrings.map { parseCertificate(it).apply { checkValidity() } }
     certificateChain.validateChain()
     val leafCertificate = certificateChain[0]
     if (!leafCertificate.isCodeSigningCertificate()) {
@@ -43,13 +43,9 @@ class CertificateChain(private val certificateStrings: List<String>) {
   }
 
   companion object {
-    private fun constructCertificate(certificateString: String): X509Certificate {
-      return (
-        CertificateFactory.getInstance("X.509")
-          .generateCertificate(certificateString.byteInputStream()) as X509Certificate
-        ).apply {
-        checkValidity()
-      }
+    internal fun parseCertificate(certificateString: String): X509Certificate {
+      return CertificateFactory.getInstance("X.509")
+        .generateCertificate(certificateString.byteInputStream()) as X509Certificate
     }
 
     private fun X509Certificate.isCodeSigningCertificate(): Boolean {
@@ -60,14 +56,19 @@ class CertificateChain(private val certificateStrings: List<String>) {
 
     fun X509Certificate.expoProjectInformation(): ExpoProjectInformation? {
       return getExtensionValue(EXPO_PROJECT_INFORMATION_OID)?.let {
-        decodeDerOctetString(it).decodeToString()
-      }?.let {
-        val components = it.split(',').map { component -> component.trim() }
-        if (components.size != 2) {
-          throw CertificateException("Invalid Expo project information extension value")
-        }
-        ExpoProjectInformation(components[0], components[1])
+        parseExpoProjectInformation(decodeDerOctetString(it).decodeToString())
       }
+    }
+
+    /**
+     * Parses the value of the Expo project information extension, `<projectId>,<scopeKey>`.
+     */
+    internal fun parseExpoProjectInformation(value: String): ExpoProjectInformation {
+      val components = value.split(',').map { component -> component.trim() }
+      if (components.size != 2) {
+        throw CertificateException("Invalid Expo project information extension value")
+      }
+      return ExpoProjectInformation(components[0], components[1])
     }
 
     /**

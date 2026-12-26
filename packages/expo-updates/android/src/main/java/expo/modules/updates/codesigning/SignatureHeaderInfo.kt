@@ -6,7 +6,10 @@ const val CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_SIGNATURE = "sig"
 const val CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_KEY_ID = "keyid"
 const val CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM = "alg"
 
-data class SignatureHeaderInfo(val signature: String, val keyId: String, val algorithm: CodeSigningAlgorithm) {
+/**
+ * @param hasAlgorithm Whether the header has an `alg` field. Without one, [algorithm] is the default, RSA.
+ */
+data class SignatureHeaderInfo(val signature: String, val keyId: String, val algorithm: CodeSigningAlgorithm, val hasAlgorithm: Boolean) {
   companion object {
     fun parseSignatureHeader(signatureHeader: String): SignatureHeaderInfo {
       val signatureMap = StructuredHeaders.parseDictionary(signatureHeader)
@@ -17,7 +20,7 @@ data class SignatureHeaderInfo(val signature: String, val keyId: String, val alg
         ?: CODE_SIGNING_METADATA_DEFAULT_KEY_ID
       val alg = signatureMap[CODE_SIGNING_SIGNATURE_STRUCTURED_FIELD_KEY_ALGORITHM]?.asItem()?.stringValue
 
-      return SignatureHeaderInfo(signature, keyId, CodeSigningAlgorithm.parseFromString(alg))
+      return SignatureHeaderInfo(signature, keyId, CodeSigningAlgorithm.parseFromString(alg), alg != null)
     }
   }
 }

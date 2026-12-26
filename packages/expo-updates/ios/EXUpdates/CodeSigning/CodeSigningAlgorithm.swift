@@ -4,6 +4,7 @@ import Foundation
 
 enum CodeSigningAlgorithm: String {
   case RSA_SHA256 = "rsa-v1_5-sha256"
+  case ML_DSA_87 = "ml-dsa-87"
 
   internal static func parseFromString(_ str: String?) throws -> CodeSigningAlgorithm {
     guard let str = str else {
