@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.8
+
+### Patch Changes
+
+- Updated dependencies. ([#55825](https://github.com/expo/expo/pull/55825), [#55824](https://github.com/expo/expo/pull/55824), [#55827](https://github.com/expo/expo/pull/55827), [#55850](https://github.com/expo/expo/pull/55850), [#55848](https://github.com/expo/expo/pull/55848), [#55952](https://github.com/expo/expo/pull/55952), [#55894](https://github.com/expo/expo/pull/55894), [#55949](https://github.com/expo/expo/pull/55949), [#55954](https://github.com/expo/expo/pull/55954))
+  - expo-modules-core@59.0.7
+  - expo-file-system@59.0.4
+  - expo-font@59.0.2
+  - expo-modules-cli@0.6.1
+  - expo-modules-autolinking@59.0.8
+  - @expo/cli@59.0.7
+  - babel-preset-expo@59.0.7
+
 ## 59.0.7
 
 ### Patch Changes

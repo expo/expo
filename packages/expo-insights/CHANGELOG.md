@@ -1,5 +1,12 @@
 # expo-insights
 
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55827](https://github.com/expo/expo/pull/55827))
+  - expo-eas-client@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

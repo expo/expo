@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.8
+
+### Patch Changes
+
+- Support `typegen.types` in `expo-module.config.json` to map external, platform convertible, `SharedRef<T>`, or unmodeled native types to inline TypeScript types or type-only imports (`{ from, name?, as? }`). ([#55952](https://github.com/expo/expo/pull/55952) by [@tsapeta](https://github.com/tsapeta))
+- Support configuring the `expo-modules typegen` output path via `typegen.output` in `expo-module.config.json`. ([#55949](https://github.com/expo/expo/pull/55949) by [@tsapeta](https://github.com/tsapeta))
+
 ## 59.0.7
 
 ### Patch Changes

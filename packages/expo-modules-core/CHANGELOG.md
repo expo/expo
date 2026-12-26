@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- [iOS] Validate `this`, guard `setNativeStateIfAlive` / `trySetNativeStateIfAlive`, and use `trySetNativeState` when constructing `SharedObject` instances so non-object, frozen, and `Proxy` targets throw cleanly instead of crashing. ([#55825](https://github.com/expo/expo/pull/55825) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Guard native state extraction and catch C++ exceptions in `ExpoWorkletsBridgeProvider` so invalid holders and throwing worklets no longer crash the app. ([#55824](https://github.com/expo/expo/pull/55824) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Catch C++ JSI exceptions in borrowed property, array, dictionary, tuple, and `forEachProperty` decoding so throwing getters and `Proxy` traps propagate as `JavaScriptError`. ([#55827](https://github.com/expo/expo/pull/55827) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] A `@SharedObject` subclass without the `.availableInWorklets` option no longer gets the option from its superclass, so an instance in a worklet doesn't have the `@JS` members of that subclass. ([#55850](https://github.com/expo/expo/pull/55850) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55825](https://github.com/expo/expo/pull/55825), [#55827](https://github.com/expo/expo/pull/55827), [#55826](https://github.com/expo/expo/pull/55826), [#55828](https://github.com/expo/expo/pull/55828))
+  - expo-modules-jsi@59.0.5
+
 ## 59.0.6
 
 ### Patch Changes
