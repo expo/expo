@@ -30,6 +30,16 @@ func isUpdatePermalink(_ url: String) -> Bool {
   return components.host == "u.expo.dev" && components.path.hasPrefix("/update/")
 }
 
+// Projects with request proxying have permalinks on their own host.
+func updateLaunchURL(permalink: String) -> String {
+  guard var components = URLComponents(string: permalink), !ApiUtil.isEASUpdateHost(components.host) else {
+    return permalink
+  }
+  components.host = "u.expo.dev"
+  components.port = nil
+  return components.string ?? permalink
+}
+
 func sanitizeUrlString(_ urlString: String) -> String? {
   var sanitizedUrl = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
 
