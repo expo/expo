@@ -551,4 +551,153 @@ describe(generateTypes, () => {
       ).rejects.toThrow('Refusing to overwrite');
     });
   });
+
+  describe('output path resolution', () => {
+    it('writes to src/native.types.ts by default when outputPath is omitted', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      fs.mkdirSync(packageDir);
+
+      const result = await generateTypes({ packageDir, scannerPath });
+
+      const expectedPath = path.join(packageDir, 'src', 'native.types.ts');
+      expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
+      expect(fs.existsSync(expectedPath)).toBe(true);
+    });
+
+    it('reads typegen.output from expo-module.config.json when outputPath is omitted', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(
+        path.join(packageDir, 'expo-module.config.json'),
+        JSON.stringify({
+          platforms: ['apple', 'android'],
+          typegen: { output: 'src/app-metrics/native.types.ts' },
+        })
+      );
+
+      const result = await generateTypes({ packageDir, scannerPath });
+
+      const expectedPath = path.join(packageDir, 'src', 'app-metrics', 'native.types.ts');
+      expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
+      expect(fs.existsSync(expectedPath)).toBe(true);
+    });
+
+    it.each([
+      ['has no typegen field', { platforms: ['apple'] }],
+      ['has an empty typegen object', { typegen: {} }],
+    ])('falls back to src/native.types.ts when expo-module.config.json %s', async (_, config) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(path.join(packageDir, 'expo-module.config.json'), JSON.stringify(config));
+
+      const result = await generateTypes({ packageDir, scannerPath });
+
+      const expectedPath = path.join(packageDir, 'src', 'native.types.ts');
+      expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
+      expect(fs.existsSync(expectedPath)).toBe(true);
+    });
+
+    it('prefers an explicit outputPath over typegen.output in expo-module.config.json', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const explicitPath = path.join(packageDir, 'src', 'override.ts');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(
+        path.join(packageDir, 'expo-module.config.json'),
+        JSON.stringify({ typegen: { output: 'src/from-config.ts' } })
+      );
+
+      const result = await generateTypes({ packageDir, outputPath: explicitPath, scannerPath });
+
+      expect(result.outcome).toEqual({ kind: 'written', outputPath: explicitPath });
+      expect(fs.existsSync(explicitPath)).toBe(true);
+      expect(fs.existsSync(path.join(packageDir, 'src', 'from-config.ts'))).toBe(false);
+    });
+
+    it('explains an expo-module.config.json that is not valid JSON before scanning', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, '{ "typegen": ');
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Could not read the typegen config from ${configPath}:`
+      );
+      expect(fs.existsSync(path.join(tmpDir, 'args.json'))).toBe(false);
+    });
+
+    it.each([
+      ['null', 'null'],
+      ['an array', '[]'],
+    ])('explains an expo-module.config.json whose root is %s', async (_, raw) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, raw);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid config in ${configPath}: expected a JSON object`
+      );
+    });
+
+    it.each([
+      ['a string', '"src/native.ts"'],
+      ['null', 'null'],
+      ['an array', '[]'],
+    ])('explains a typegen field in expo-module.config.json that is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": ${value}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen" config in ${configPath}:`
+      );
+    });
+
+    it.each([
+      ['empty', '""'],
+      ['only spaces', '"   "'],
+      ['padded with leading whitespace', '" src/out.ts"'],
+      ['padded with trailing whitespace', '"src/out.ts "'],
+      ['an absolute path', '"/tmp/out.ts"'],
+      ['a path escaping the package directory', '"../outside.ts"'],
+      ['a nested path escaping the package directory', '"src/../../outside.ts"'],
+      ['the package directory itself', '"."'],
+      ['the package directory with a trailing slash', '"./"'],
+      ['a number', '42'],
+      ['null', 'null'],
+    ])('explains a typegen.output in expo-module.config.json that is %s', async (_, value) => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(packageDir);
+      fs.writeFileSync(configPath, `{"typegen": {"output": ${value}}}`);
+
+      await expect(generateTypes({ packageDir, scannerPath })).rejects.toThrow(
+        `Invalid "typegen.output" in ${configPath}:`
+      );
+      expect(fs.existsSync(path.join(tmpDir, 'args.json'))).toBe(false);
+    });
+
+    it('explains an expo-module.config.json that cannot be read and keeps the cause', async () => {
+      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+      const packageDir = path.join(tmpDir, 'pkg');
+      const configPath = path.join(packageDir, 'expo-module.config.json');
+      fs.mkdirSync(configPath, { recursive: true });
+
+      const error: Error = await generateTypes({ packageDir, scannerPath }).catch((e) => e);
+
+      expect(error.message).toMatch(
+        new RegExp(`^Could not read .*expo-module\\.config\\.json.*EISDIR`)
+      );
+      expect((error.cause as NodeJS.ErrnoException).code).toBe('EISDIR');
+    });
+  });
 });

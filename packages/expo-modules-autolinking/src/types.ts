@@ -337,6 +337,17 @@ export interface RawExpoModuleConfig {
   coreFeatures?: string[];
 
   /**
+   * Configuration for `expo-modules typegen`.
+   */
+  typegen?: {
+    /**
+     * Path to the generated TypeScript file, relative to the package directory.
+     * Defaults to `src/native.types.ts`.
+     */
+    output?: string;
+  };
+
+  /**
    * DevTools-specific config.
    */
   devtools?: {

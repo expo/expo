@@ -39,9 +39,19 @@ The command scans with the `expo-modules-macros` version that the package's `exp
 
 Options:
 
-- `-o, --out <path>`: the TypeScript file to write, relative to the package directory. Defaults to `src/native.types.ts`.
+- `-o, --out <path>`: the TypeScript file to write, relative to the package directory. Overrides `typegen.output` in `expo-module.config.json`. Defaults to `src/native.types.ts`.
 - `--scanner <path>`: path to the Expo Modules scanner executable. Defaults to the scanner that ships with the `expo-modules-macros` version that `expo-modules-core` depends on.
 - `--check`: verify that the file is up to date without writing it. Exits with code 1 when the file is missing, outdated, or no longer needed, so a CI job can catch a stale committed file.
+
+To set a custom output path for the package without passing `--out` on every run, configure `typegen.output` in `expo-module.config.json`:
+
+```json
+{
+  "typegen": {
+    "output": "src/custom/native.types.ts"
+  }
+}
+```
 
 After writing, the command lists every declaration with its kind, TypeScript name, and the Swift file it came from, grouped by file. A Swift type the scanner cannot express in TypeScript renders as `unknown`, and the command prints a warning naming the Swift file and member so the gap is visible.
 
