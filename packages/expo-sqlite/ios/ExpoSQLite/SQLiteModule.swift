@@ -3,6 +3,7 @@
 import ExpoModulesCore
 
 private let MEMORY_DB_NAME = ":memory:"
+private let VEC_ENTRY_POINT = "sqlite3_vec_init"
 
 private let moduleQueue = DispatchQueue(label: "expo.module.sqlite.AsyncQueue", qos: .userInitiated, attributes: .concurrent)
 
@@ -31,22 +32,15 @@ public final class SQLiteModule: Module, @unchecked Sendable {
 
   @JS
   var bundledExtensions: [String: [String: String?]] {
-    var bundledExtensions: [String: [String: String?]] = [:]
-    if let vecBundle {
-      bundledExtensions["sqlite-vec"] = [
-        "libPath": libraryPath(in: vecBundle),
-        "entryPoint": "sqlite3_vec_init"
-      ]
+    guard let vecLibraryPath = findSQLiteVecLibraryPath() else {
+      return [:]
     }
-    return bundledExtensions
-  }
-
-  private var vecBundle: Bundle? {
-    return Bundle(identifier: "sqlite-vec")
-  }
-
-  private func libraryPath(in vecBundle: Bundle) -> String? {
-    return vecBundle.path(forResource: "vec", ofType: "")
+    return [
+      "sqlite-vec": [
+        "libPath": vecLibraryPath,
+        "entryPoint": VEC_ENTRY_POINT
+      ]
+    ]
   }
 
   @Event("onDatabaseChange")
@@ -199,7 +193,7 @@ public final class SQLiteModule: Module, @unchecked Sendable {
     guard appContext?.config.scoped == true else {
       return
     }
-    database.allowedExtensions = Set([vecBundle.flatMap(libraryPath)].compactMap { $0 })
+    database.allowedExtensions = Set([findSQLiteVecLibraryPath()].compactMap { $0 })
     database.restrictAttach { [weak self] fileName in
       guard let self, let fileName else {
         return false
@@ -444,4 +438,20 @@ public final class SQLiteModule: Module, @unchecked Sendable {
       }
     }
   }
+}
+
+/// Returns the path of the sqlite-vec library, or `nil` when the app does not link `vec.framework`.
+private func findSQLiteVecLibraryPath() -> String? {
+  // JavaScript reads this at import. On a miss, `Bundle(identifier:)` reads the bundle of every loaded framework from disk.
+  guard let handle = dlopen("@rpath/vec.framework/vec", RTLD_LAZY | RTLD_NOLOAD) else {
+    return nil
+  }
+  defer {
+    dlclose(handle)
+  }
+  var info = Dl_info()
+  guard let entryPoint = dlsym(handle, VEC_ENTRY_POINT), dladdr(entryPoint, &info) != 0, let path = info.dli_fname else {
+    return nil
+  }
+  return String(cString: path)
 }

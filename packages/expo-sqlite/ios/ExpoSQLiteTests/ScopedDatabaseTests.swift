@@ -173,6 +173,9 @@ final class ScopedDatabaseTests {
       #expect(throws: SQLiteErrorException.self) {
         try database.execSync(source: "SELECT load_extension('\(own.path)/a.dylib')")
       }
+      if let vecExtension = module.bundledExtensions["sqlite-vec"], let libPath = vecExtension["libPath"] ?? nil {
+        try database.loadExtensionSync(libPath: libPath, entryPoint: vecExtension["entryPoint"] ?? nil)
+      }
     }
   }
 }
