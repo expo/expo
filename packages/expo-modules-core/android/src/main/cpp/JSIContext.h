@@ -128,6 +128,17 @@ public:
    */
   void installModuleClasses();
 
+  /**
+   * Installs `expo.packages`. Each package object has a lazy property for each of its modules,
+   * which reads the module from `expo.modules`.
+   * @param packageNames names of the npm packages
+   * @param moduleNames names of the modules of each package, at the same index as the package name
+   */
+  void installExpoPackages(
+    jni::alias_ref<jni::JArrayClass<jstring>> packageNames,
+    jni::alias_ref<jni::JArrayClass<jni::JArrayClass<jstring>::javaobject>> moduleNames
+  );
+
   void prepareForDeallocation() noexcept;
 
   [[nodiscard]] bool wasDeallocated() const noexcept;

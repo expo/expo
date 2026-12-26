@@ -32,6 +32,10 @@ class AutolinkingIntegrationImpl : AutolinkingIntegration {
     return scriptFile
   }
 
+  override fun getExportedPackageName(project: Project): String? {
+    return getConfig(project).getExportedPackageName(project.name)
+  }
+
   private fun getProjectConfig(project: Project, projectName: String): GradleProject {
     val config = getConfig(project)
     val dependency = config.allProjects.find { it.name == projectName }

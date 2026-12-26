@@ -12,4 +12,8 @@ class AutolinkingIntegrationImpl : AutolinkingIntegration {
   override fun getShouldUsePublicationScriptPath(project: Project): File? {
     return null
   }
+
+  override fun getExportedPackageName(project: Project): String? {
+    return null
+  }
 }

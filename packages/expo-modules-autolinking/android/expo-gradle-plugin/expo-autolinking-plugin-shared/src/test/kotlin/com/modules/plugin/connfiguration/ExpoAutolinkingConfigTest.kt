@@ -11,6 +11,38 @@ import org.junit.Test
 class ExpoAutolinkingConfigTest {
 
   @Test
+  fun `returns the exported package name of a project`() {
+    // language=JSON
+    val config = ExpoAutolinkingConfig.decodeFromString(
+      """
+{
+  "modules": [
+    {
+      "packageName": "@expo/ui",
+      "packageVersion": "1.0.0",
+      "projects": [
+        { "name": "expo-ui", "sourceDir": "/node_modules/@expo/ui/android" },
+        { "name": "expo-ui${'$'}extras", "sourceDir": "/node_modules/@expo/ui/extras" }
+      ]
+    },
+    {
+      "packageName": "my-module",
+      "packageVersion": "1.0.0",
+      "exportedPackageName": "${'$'}local",
+      "projects": [{ "name": "my-module", "sourceDir": "/app/modules/my-module/android" }]
+    }
+  ]
+}
+      """.trimIndent()
+    )
+
+    Truth.assertThat(config.getExportedPackageName("expo-ui")).isEqualTo("@expo/ui")
+    Truth.assertThat(config.getExportedPackageName("expo-ui\$extras")).isEqualTo("@expo/ui")
+    Truth.assertThat(config.getExportedPackageName("my-module")).isEqualTo("\$local")
+    Truth.assertThat(config.getExportedPackageName("unknown")).isNull()
+  }
+
+  @Test
   fun `can deserialize config`() {
     // language=JSON
     val mockedConfig = """

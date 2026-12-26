@@ -16,7 +16,7 @@ const SimpleModule = requireNativeModule('SimpleModule');
 const SimpleModuleV2 = requireNativeModule<SimpleModuleV2Type>('SimpleModuleV2');
 const TestView = requireNativeView('TestView');
 
-const localPackage = Platform.OS === 'ios' ? requireOptionalNative('$local') : null;
+const localPackage = requireOptionalNative('$local');
 
 function incrementSimpleCounter(): string {
   const SimpleCounter = localPackage?.SimpleCounter;
@@ -56,12 +56,12 @@ export default function InlineModulesScreen() {
         <MonoText>{v2Declaration}</MonoText>
         <BodyText>Below you should see this property and the result of `add(2, 3)`</BodyText>
         <MonoText>{`${SimpleModuleV2.test}\nadd(2, 3) = ${SimpleModuleV2.add(2, 3)}`}</MonoText>
+        <BodyText>Like local modules, it is in the `$local` package</BodyText>
+        <MonoText>
+          {`typeof requireNative('$local').SimpleModuleV2 = ${typeof localPackage?.SimpleModuleV2}`}
+        </MonoText>
         {Platform.OS === 'ios' ? (
           <>
-            <BodyText>Like local modules, it is in the `$local` package</BodyText>
-            <MonoText>
-              {`typeof requireNative('$local').SimpleModuleV2 = ${typeof localPackage?.SimpleModuleV2}`}
-            </MonoText>
             <BodyText>The package also has `SimpleCounter`, an inline shared object</BodyText>
             <MonoText>{`new SimpleCounter(1).increment() = ${incrementSimpleCounter()}`}</MonoText>
           </>

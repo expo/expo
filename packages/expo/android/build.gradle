@@ -17,6 +17,12 @@ expoModule {
   canBePublished false
 }
 
+// The app's inline modules are compiled into this project. Like local modules, they are in the
+// `$local` package of `expo.packages`.
+expoModulesV2 {
+  packageName = '$local'
+}
+
 android {
   namespace "expo.core"
   defaultConfig {
