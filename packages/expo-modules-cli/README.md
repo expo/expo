@@ -33,7 +33,7 @@ The command prints a warning in three cases:
 - A comment is not above any declaration or member, for example because it is inside a parameter list, at the end of a body, or after code on the same line. The command drops the comment and prints its text below the warning.
 - A member or one-line declaration with a comment changed. The command keeps the comment and warns on that run only, so check that the comment still describes the declaration.
 
-The scanner is a macOS binary, so this command runs on macOS only. Support for Linux is planned.
+The command runs on macOS, Linux, and Windows, on x64 and arm64. On Linux, the scanner needs glibc 2.34 or later, so it doesn't run on Alpine Linux. The scanners for Linux and Windows are optional dependencies of `expo-modules-macros`, so install the JavaScript dependencies without skipping the optional ones.
 
 The command scans with the `expo-modules-macros` version that the package's `expo-modules-core` depends on, the same version the iOS build compiles the macros with. It finds that version through the `expo` package, so `expo` must be installed in the package, which every Expo module has as a peer dependency.
 
@@ -107,7 +107,7 @@ export const views = {
 
 A module has the classes of `@ExpoModule(classes:)` as members, and these members are the generated classes. The generated functions and property values also create instances of the generated classes. So when `mocks/native.ts` replaces a class, also replace the member in a subclass of the module, and override the functions and properties that return an instance of the class.
 
-Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
+The command runs on the same platforms as `typegen`, and it uses the same `expo-modules-macros` version.
 
 Options:
 

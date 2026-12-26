@@ -65,7 +65,7 @@ jobs:
         if: github.event_name == 'schedule' ||
           github.event.inputs.checkAll == 'check-all'
         run: |
-          pnpm turbo run build typecheck depscheck test lint format \
+          pnpm turbo run build typecheck codegencheck depscheck test lint format \
             --filter="./packages/**" \
             --continue=dependencies-successful
 
@@ -75,7 +75,7 @@ jobs:
         env:
           TURBO_SCM_BASE: ${{ github.base_ref || github.event.before || 'main' }}
         run: |
-          pnpm turbo run build typecheck test \
+          pnpm turbo run build typecheck codegencheck test \
             --affected \
             --filter="./packages/**" \
             --continue=dependencies-successful

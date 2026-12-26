@@ -383,8 +383,8 @@ describe(generateTypes, () => {
     ).rejects.toThrow("unknown subcommand 'scan-exports'");
   });
 
-  it('explains that the scanner is a macOS binary when it cannot be executed', async () => {
-    // A directory cannot be executed on any platform: macOS reports ENOEXEC and Linux EACCES.
+  it('explains a scanner that cannot be executed', async () => {
+    // A directory cannot be executed on any platform.
     await expect(
       generateTypes({
         packageDir: tmpDir,

@@ -73,7 +73,8 @@ export function runExpand(binaryPath: string, args: string[]): Promise<number> {
       new Error(
         `The Expo Modules executable was not found at ${binaryPath}. It ships with ` +
           `expo-modules-macros, a dependency of expo-modules-core, so reinstall your JavaScript ` +
-          `dependencies, or pass the path to a locally built executable with --scanner.`
+          `dependencies, including the optional ones, or pass the path to a locally built executable ` +
+          `with --scanner.`
       )
     );
   }

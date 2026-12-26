@@ -48,7 +48,7 @@ describe(scanPackage, () => {
 
   it('explains a missing scanner executable', async () => {
     await expect(scanPackage('/pkg', { binaryPath: path.join(tmpDir, 'nope') })).rejects.toThrow(
-      /was not found at .*nope/
+      /was not found at .*nope.*reinstall your JavaScript dependencies, including the optional ones/
     );
   });
 
@@ -59,21 +59,10 @@ describe(scanPackage, () => {
     );
   });
 
-  it('explains a scanner that cannot be executed, with a macOS hint on macOS', async () => {
-    // A directory cannot be executed on any platform: macOS reports ENOEXEC and Linux EACCES.
-    await expect(scanPackage('/pkg', { binaryPath: tmpDir, platform: 'darwin' })).rejects.toThrow(
-      /did not produce a report.*make sure the file is executable/
-    );
-  });
-
-  it('adds a platform hint off macOS, where the shipped binary fails through the shell', async () => {
-    const binaryPath = writeFakeScanner('', 'Syntax error: word unexpected\n', 2);
-    await expect(scanPackage('/pkg', { binaryPath, platform: 'linux' })).rejects.toThrow(
-      /Syntax error/
-    );
-    // A spawn-level failure names the platform.
-    await expect(scanPackage('/pkg', { binaryPath: tmpDir, platform: 'linux' })).rejects.toThrow(
-      /macOS binary, so on linux/
+  it('explains a scanner that cannot be executed', async () => {
+    // A directory cannot be executed on any platform.
+    await expect(scanPackage('/pkg', { binaryPath: tmpDir })).rejects.toThrow(
+      /did not produce a report\. Make sure the file is executable and built for this platform/
     );
   });
 

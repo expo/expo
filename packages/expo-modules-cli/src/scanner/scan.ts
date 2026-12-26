@@ -6,8 +6,6 @@ import { resolveMacros } from './resolveMacros';
 export type ScanOptions = {
   /** A scanner executable to use instead of the one shipped with the macros plugin. */
   binaryPath?: string;
-  /** The platform the scanner runs on; only overridden by tests. */
-  platform?: NodeJS.Platform;
 };
 
 /**
@@ -16,7 +14,7 @@ export type ScanOptions = {
  */
 export async function scanPackage(
   packageDir: string,
-  { binaryPath, platform = process.platform }: ScanOptions = {}
+  { binaryPath }: ScanOptions = {}
 ): Promise<ScanExportsResult> {
   const { ScannerError, ScannerSchemaVersionError, getScannerBinaryPath, scanExports } =
     resolveMacros(packageDir);
@@ -25,7 +23,8 @@ export async function scanPackage(
     throw new Error(
       `The Expo Modules scanner executable was not found at ${binaryPath}. It ships with ` +
         `expo-modules-macros, a dependency of expo-modules-core, so reinstall your JavaScript ` +
-        `dependencies, or pass the path to a locally built scanner with --scanner.`
+        `dependencies, including the optional ones, or pass the path to a locally built scanner ` +
+        `with --scanner.`
     );
   }
   try {
@@ -48,16 +47,11 @@ export async function scanPackage(
     }
     if (error instanceof ScannerError) {
       // No exit code means the process never ran to completion: the binary could not be executed,
-      // or it printed something other than a report. Off macOS the shipped binary cannot run at all,
-      // and libc hands it to /bin/sh, so the failure does not name the real cause.
-      const platformHint =
-        platform === 'darwin'
-          ? 'On macOS, make sure the file is executable'
-          : `The bundled scanner is a macOS binary, so on ${platform} this command needs a locally ` +
-            `built scanner`;
+      // or it printed something other than a report.
       throw new Error(
-        `The Expo Modules scanner at ${binaryPath} did not produce a report: ${error.message}. ` +
-          `${platformHint}, or pass the path to another scanner with --scanner.`
+        `The Expo Modules scanner at ${binaryPath} did not produce a report. Make sure the file is ` +
+          `executable and built for this platform, or pass the path to another scanner with ` +
+          `--scanner.\nDetails: ${error.message}`
       );
     }
     throw error;
