@@ -4,11 +4,12 @@ import { LoaderSuspenseStore } from './LoaderSuspenseStore';
 import type { LoaderFetcher, LoaderResult } from './types';
 
 export const ROOT_LOADER_OWNER = Symbol('root loader owner');
-type LoaderOwner = string | typeof ROOT_LOADER_OWNER;
-type Owner = { speculative: boolean; awaiting: boolean; stale: boolean };
+export type LoaderOwner = string | typeof ROOT_LOADER_OWNER;
+type Owner = { phase: 'candidate' | 'stale' | 'committed'; awaiting: boolean };
 type LoaderRecord = {
   path: string;
   hydrated?: boolean;
+  revalidating: boolean;
   owners: Map<LoaderOwner, Owner>;
   observers: Set<() => void>;
 };
@@ -25,6 +26,12 @@ export type LoaderRead<T> = {
   readonly [snapshot]: Snapshot;
 };
 
+const errorRetries = new WeakMap<object, () => void>();
+
+export function retryLoaderError(error: unknown) {
+  if (error instanceof Error) errorRetries.get(error)?.();
+}
+
 export const activeLoaderRuntimes = new Set<LoaderRuntime>();
 
 /** Owns requests, Suspense reads, and route claims for one router root. */
@@ -37,23 +44,21 @@ export class LoaderRuntime {
   private navigationState?: NavigationState;
   private liveRoutes = new Set<string>();
   private mounts = 0;
+  private disposed = false;
+  private statusListeners = new Map<string, Set<() => void>>();
 
   constructor(fetcher?: LoaderFetcher) {
     this.client = new LoaderClient(fetcher);
   }
 
   read<T>(owner: LoaderOwner, path: string): LoaderRead<T> {
-    let record = this.records.get(path);
-    if (!record) {
-      record = { path, owners: new Map(), observers: new Set() };
-      this.records.set(path, record);
-    }
+    const record = this.getOrCreateRecord(path);
+    const previous = record.owners.get(owner);
     const freshVisit =
       this.store.value(path) &&
       !record.hydrated &&
-      (record.owners.get(owner)?.stale ||
-        (!record.owners.has(owner) &&
-          [...record.owners.values()].every((claim) => claim.speculative)));
+      (previous?.phase === 'stale' ||
+        (!previous && [...record.owners.values()].every((claim) => claim.phase !== 'committed')));
     const claim = this.acquire(record, owner);
     const hydration = globalThis.__EXPO_ROUTER_LOADER_DATA__;
     if (hydration && path in hydration) {
@@ -63,7 +68,7 @@ export class LoaderRuntime {
     if (this.store.value(path) && !this.client.isLoading(path)) claim.awaiting = false;
     if (freshVisit) {
       claim.awaiting = true;
-      claim.stale = false;
+      claim.phase = 'candidate';
     }
     if ((!this.store.value(path) || freshVisit) && !this.client.isLoading(path)) this.start(record);
 
@@ -98,25 +103,10 @@ export class LoaderRuntime {
       onChange();
       return detach;
     }
-    this.acquire(record, owner);
-    const claim = record.owners.get(owner)!;
-    claim.speculative = false;
     record.hydrated = false;
     record.observers.add(onChange);
 
-    if (owner !== ROOT_LOADER_OWNER && this.claims.get(owner) !== record) {
-      this.claims.set(owner, record);
-      // A route has one contextual loader path, even if its reader remounts. An interrupted
-      // candidate can finish, but returning to it after this commit must fetch fresh data.
-      for (const candidate of this.records.values()) {
-        if (candidate === record) continue;
-        const previous = candidate.owners.get(owner);
-        if (!previous) continue;
-        if (previous.speculative) previous.stale = true;
-        else candidate.owners.delete(owner);
-        this.releaseIfUnused(candidate);
-      }
-    }
+    this.commitClaim(record, owner);
     if (
       this.store.version(record.path) !== seen.version ||
       this.records.get(record.path) !== record
@@ -151,6 +141,7 @@ export class LoaderRuntime {
   }
 
   mount(): () => void {
+    this.disposed = false;
     this.mounts++;
     activeLoaderRuntimes.add(this);
     let mounted = true;
@@ -172,12 +163,77 @@ export class LoaderRuntime {
     }
   }
 
+  async revalidate(owner: LoaderOwner, path: string): Promise<void> {
+    if (owner !== ROOT_LOADER_OWNER) {
+      // A page's first layout effect can run before the navigation container commits its tree.
+      if (!this.liveRoutes.has(owner)) await Promise.resolve();
+      const current = this.claims.get(owner);
+      if (!this.liveRoutes.has(owner) || (current && current.path !== path)) return;
+    }
+    if (this.disposed) return;
+    const record = this.getOrCreateRecord(path);
+    this.commitClaim(record, owner);
+    record.revalidating = true;
+    // Native fetch does not implement RequestInit.cache, so also send the HTTP directive.
+    const completion = this.start(record, {
+      cache: 'no-cache',
+      headers: { 'Cache-Control': 'no-cache' },
+    });
+    this.notifyStatus(path);
+    return completion;
+  }
+
+  isRevalidating(path: string): boolean {
+    return this.records.get(path)?.revalidating ?? false;
+  }
+
+  subscribeStatus(path: string, listener: () => void): () => void {
+    let listeners = this.statusListeners.get(path);
+    if (!listeners) this.statusListeners.set(path, (listeners = new Set()));
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) this.statusListeners.delete(path);
+    };
+  }
+
+  /** A committed control can release its previous claim without creating a new one. */
+  updatePath(owner: LoaderOwner, path: string) {
+    if (owner === ROOT_LOADER_OWNER) return;
+    const previous = this.claims.get(owner);
+    if (!previous || previous.path === path) return;
+    this.claims.delete(owner);
+    previous.owners.delete(owner);
+    this.releaseIfUnused(previous);
+  }
+
+  private commitClaim(record: LoaderRecord, owner: LoaderOwner) {
+    this.acquire(record, owner).phase = 'committed';
+    if (owner === ROOT_LOADER_OWNER || this.claims.get(owner) === record) return;
+    this.claims.set(owner, record);
+    // An interrupted candidate may finish, but a later visit after another path
+    // commits must not reuse its speculative result.
+    for (const candidate of this.records.values()) {
+      if (candidate === record) continue;
+      const previous = candidate.owners.get(owner);
+      if (!previous) continue;
+      if (previous.phase === 'committed') candidate.owners.delete(owner);
+      else previous.phase = 'stale';
+      this.releaseIfUnused(candidate);
+    }
+  }
+
+  private notifyStatus(path: string) {
+    for (const listener of this.statusListeners.get(path) ?? []) listener();
+  }
+
   /** Read-only inspection for diagnostics. */
   peek(path: string): LoaderResult | Promise<void> | undefined {
     return this.store.value(path) ?? this.store.pending(path);
   }
 
   private dispose() {
+    this.disposed = true;
     this.navigationState = undefined;
     this.liveRoutes.clear();
     this.focusedNavigators.clear();
@@ -188,12 +244,20 @@ export class LoaderRuntime {
     }
   }
 
+  private getOrCreateRecord(path: string) {
+    let record = this.records.get(path);
+    if (!record) {
+      record = { path, owners: new Map(), observers: new Set(), revalidating: false };
+      this.records.set(path, record);
+    }
+    return record;
+  }
+
   private acquire(record: LoaderRecord, owner: LoaderOwner) {
     if (!record.owners.has(owner)) {
       record.owners.set(owner, {
-        speculative: true,
+        phase: 'candidate',
         awaiting: !this.store.value(record.path),
-        stale: false,
       });
     }
     return record.owners.get(owner)!;
@@ -205,7 +269,6 @@ export class LoaderRuntime {
       throw this.store.pending(record.path)!;
     }
     if ('error' in value) {
-      queueMicrotask(() => this.store.evict(record.path, value));
       throw value.error;
     }
     return value.data as T; // The hook's loader type supplies the result type at this boundary.
@@ -243,21 +306,36 @@ export class LoaderRuntime {
     if (record.observers.size === 0 && this.records.get(record.path) === record) {
       this.records.delete(record.path);
     }
+    record.revalidating = false;
     this.store.release(record.path);
     this.client.abort(record.path);
+    this.notifyStatus(record.path);
   }
 
-  private start(record: LoaderRecord) {
-    this.store.suspend(record.path);
+  private start(record: LoaderRecord, init?: RequestInit) {
+    const value = this.store.value(record.path);
+    if (value && 'error' in value) this.store.evict(record.path, value);
+    // Replacements share this wakeable until the accepted request settles or the path is released.
+    const completion = this.store.suspend(record.path);
     if (!this.store.value(record.path)) {
       for (const owner of record.owners.values()) owner.awaiting = true;
     }
-    this.client.start(record.path, (result) => this.settle(record, result));
+    this.client.start(record.path, (result) => this.settle(record, result), init);
+    return completion;
   }
 
   private settle(record: LoaderRecord, value: LoaderResult) {
+    record.revalidating = false;
+    if ('error' in value && value.error instanceof Error) {
+      errorRetries.set(value.error, () => {
+        if (this.store.value(record.path) !== value || record.owners.size === 0) return;
+        this.start(record);
+        for (const onChange of record.observers) onChange();
+      });
+    }
     for (const owner of record.owners.values()) owner.awaiting = false;
     this.store.settle(record.path, value);
     for (const onChange of record.observers) onChange();
+    this.notifyStatus(record.path);
   }
 }
