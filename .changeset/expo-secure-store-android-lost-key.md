@@ -2,4 +2,4 @@
 'expo-secure-store': patch
 ---
 
-[Android] Return `null` instead of throwing when the KeyStore key of an item is corrupted or does not exist, or when the stored entry cannot be parsed. The next write replaces the KeyStore key, like after the key is permanently invalidated.
+[Android] Return `null` when an item's KeyStore key is corrupted, missing or permanently invalidated, or when the stored entry cannot be parsed. The next write replaces a lost key. Other KeyStore failures throw and leave the stored item intact.

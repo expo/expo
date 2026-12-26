@@ -21,6 +21,7 @@ import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStore.PrivateKeyEntry
 import java.security.KeyStore.SecretKeyEntry
+import java.security.UnrecoverableKeyException
 import javax.crypto.BadPaddingException
 import android.security.KeyStoreException as AndroidKeyStoreException
 
@@ -175,7 +176,7 @@ open class SecureStoreModule : Module() {
       return null
     } catch (e: GeneralSecurityException) {
       if (isKeyStoreKeyLost(e)) {
-        Log.w(TAG, "The KeyStore key for $key under keychain ${options.keychainService} is corrupted or does not exist. Returning null", e)
+        Log.w(TAG, "The KeyStore key for $key under keychain ${options.keychainService} is no longer usable. Returning null", e)
         return null
       }
       throw (DecryptException(e.message, key, options.keychainService, e))
@@ -232,7 +233,7 @@ open class SecureStoreModule : Module() {
       throw EncryptException("Encryption Failed. The key $key has been permanently invalidated and cannot be reinitialized", key, options.keychainService, e)
     } catch (e: GeneralSecurityException) {
       if (!keyIsInvalidated && isKeyStoreKeyLost(e)) {
-        Log.w(TAG, "The KeyStore key is corrupted or does not exist, retrying with the key deleted", e)
+        Log.w(TAG, "The KeyStore key is no longer usable, retrying with the key deleted", e)
         return setItemImpl(key, value, options, true)
       }
       throw EncryptException(e.message, key, options.keychainService, e)
@@ -306,11 +307,7 @@ open class SecureStoreModule : Module() {
     options: SecureStoreOptions
   ): E? {
     val keystoreAlias = encryptor.getKeyStoreAlias(options)
-    if (!keyStore.containsAlias(encryptor.getKeyStoreAlias(options))) {
-      return null
-    }
-
-    val entry = keyStore.getEntry(keystoreAlias, null)
+    val entry = getKeyStoreEntry(keyStore, keystoreAlias) ?: return null
     if (!keyStoreEntryClass.isInstance(entry)) {
       return null
     }
@@ -324,16 +321,12 @@ open class SecureStoreModule : Module() {
     authenticationMethod: AuthenticationMethod
   ): E? {
     val keystoreAlias = encryptor.getExtendedKeyStoreAlias(options, authenticationMethod)
-    return if (keyStore.containsAlias(keystoreAlias)) {
-      val entry = keyStore.getEntry(keystoreAlias, null)
-      if (!keyStoreEntryClass.isInstance(entry)) {
-        throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" is not a ${keyStoreEntryClass.simpleName}")
-      }
-      keyStoreEntryClass.cast(entry)
-        ?: throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" couldn't be cast to the correct class")
-    } else {
-      null
+    val entry = getKeyStoreEntry(keyStore, keystoreAlias) ?: return null
+    if (!keyStoreEntryClass.isInstance(entry)) {
+      throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" is not a ${keyStoreEntryClass.simpleName}")
     }
+    return keyStoreEntryClass.cast(entry)
+      ?: throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" couldn't be cast to the correct class")
   }
 
   private fun <E : KeyStore.Entry> getOrCreateKeyEntry(
@@ -431,10 +424,23 @@ internal fun saveEncryptedItem(
   }
 }
 
+internal fun getKeyStoreEntry(keyStore: KeyStore, alias: String): KeyStore.Entry? {
+  // Android's containsAlias check can hide KeyStore failures, including when used by getEntry.
+  if (keyStore.getKey(alias, null) == null) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      // Before Android 12 getKey also returns null when the connection to the KeyStore service is lost.
+      // Deleting an alias that never exists does nothing on a working connection and throws on a lost one.
+      keyStore.deleteEntry(NONEXISTENT_KEYSTORE_ALIAS)
+    }
+    return null
+  }
+  return keyStore.getEntry(alias, null)
+    ?: throw KeyStoreException("Could not read the entry for the keystore alias \"$alias\"")
+}
+
 /**
- * Returns true when [error] is caused by a KeyStore error which says that the key is corrupted or does not exist.
- * Such a key can't be used again, so it is handled like a `KeyPermanentlyInvalidatedException`.
- * Other KeyStore errors (for example a busy KeyStore) can be transient, so they aren't matched.
+ * Matches KeyStore errors reporting a missing or corrupted key and the causeless
+ * [UnrecoverableKeyException] Android uses to report permanent key invalidation.
  */
 internal fun isKeyStoreKeyLost(error: Throwable): Boolean {
   // Cipher and KeyStore methods wrap the `android.security.KeyStoreException` in another exception
@@ -451,9 +457,14 @@ internal fun isKeyStoreKeyLost(error: Throwable): Boolean {
         LOST_KEY_ERROR_MESSAGES.any { message.contains(it) }
       }
     }
+    if (cause is UnrecoverableKeyException && cause.cause == null) {
+      return cause.message == "User changed or deleted their auth credentials"
+    }
     cause = cause.cause
   }
   return false
 }
+
+internal const val NONEXISTENT_KEYSTORE_ALIAS = "expo-secure-store-nonexistent"
 
 private val LOST_KEY_ERROR_MESSAGES = listOf("key not found", "key does not exist", "key blob corrupted", "invalid key blob", "key blob is invalid")
