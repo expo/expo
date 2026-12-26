@@ -26,6 +26,12 @@ type Options<
   ) => void;
   router: Router<State, NavigationAction>;
   emitter: NavigationEventEmitter<EventMap>;
+  /**
+   * The key of the route that the navigator renders as focused. It can differ from the focused
+   * route of the stored state until a queued action reconciles them, for example when a guard
+   * replaces a blocked route.
+   */
+  getFocusedRouteKey: () => string | undefined;
 };
 
 type NavigationItem<
@@ -60,6 +66,7 @@ export function useNavigationCache<
   setOptions,
   router,
   emitter,
+  getFocusedRouteKey,
 }: Options<State, ScreenOptions, EventMap>) {
   // Cache object which holds navigation objects for each screen
   // We use `React.useMemo` instead of `React.useRef` coz we want to invalidate it when deps change
@@ -144,9 +151,8 @@ export function useNavigationCache<
         }));
       },
       isFocused: withWarnOnceIfCalledDuringRender(() => {
-        const state = rest.getState();
-
-        if (state.routes[state.index]?.key !== route.key) {
+        // Agrees with `useIsFocused()`, which reads the rendered state too.
+        if (getFocusedRouteKey() !== route.key) {
           return false;
         }
 
