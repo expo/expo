@@ -235,17 +235,12 @@ struct MetricParamsBuilderTests {
   }
 
   @Test
-  func `framework-emitted device keys override user-supplied ones on collision`() {
-    let deviceState = DeviceState(
-      lowPowerMode: true,
-      thermalState: nil,
-      batteryLevel: nil,
-      batteryCharging: nil
-    )
+  func `drops user-supplied keys under the reserved expo namespace`() {
     let params = MetricParamsBuilder.build(
-      userParams: ["expo.device.lowPowerMode": "user-supplied"],
-      deviceState: deviceState
+      userParams: ["expo.device.lowPowerMode": "user-supplied", "expo.custom": 1, "tenant": "acme"]
     )
-    #expect(params["expo.device.lowPowerMode"] as? Bool == true)
+    #expect(params["expo.device.lowPowerMode"] == nil)
+    #expect(params["expo.custom"] == nil)
+    #expect(params["tenant"] as? String == "acme")
   }
 }
