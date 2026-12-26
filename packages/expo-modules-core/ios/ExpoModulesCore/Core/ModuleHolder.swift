@@ -397,11 +397,7 @@ public final class ModuleHolder {
   /// are built in the main runtime only, so the object has only the `@JS` members.
   @JavaScriptActor
   private func createJavaScriptModuleObject(in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
-    let object = try runtime.global()
-      .getPropertyAsObject(globalCoreObjectPropertyName)
-      .getPropertyAsFunction("NativeModule")
-      .callAsConstructor()
-      .asObject()
+    let object = try runtime.createNativeModuleObject()
 
     try module._decorateModule(object: object, in: runtime)
 

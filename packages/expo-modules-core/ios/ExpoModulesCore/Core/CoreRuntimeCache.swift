@@ -24,6 +24,7 @@ internal final class CoreRuntimeCache {
 
   private var cachedEventEmitterPropNames: EventEmitterPropNames?
   private var cachedBaseSharedObjectPrototypes: BaseSharedObjectPrototypes?
+  private var cachedNativeModulePrototype: JavaScriptObject?
   private var cachedNativeTagPropName: JavaScriptPropNameID?
 
   /// Returns the name of the `__nativeTag` property of a host instance, which `make` creates on the first call.
@@ -57,6 +58,18 @@ internal final class CoreRuntimeCache {
     let prototypes = try make()
     cachedBaseSharedObjectPrototypes = prototypes
     return prototypes
+  }
+
+  /// Calls `body` with the prototype of the `expo.NativeModule` class, which `make` reads on the first call. If `make`
+  /// throws, nothing is stored and the next call tries again.
+  func withNativeModulePrototype<Result: ~Copyable>(
+    _ make: () throws -> JavaScriptObject,
+    _ body: (borrowing JavaScriptObject) throws -> Result
+  ) rethrows -> Result {
+    if cachedNativeModulePrototype == nil {
+      cachedNativeModulePrototype = try make()
+    }
+    return try body(cachedNativeModulePrototype!)
   }
 }
 
