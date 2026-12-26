@@ -9,6 +9,8 @@ let isOnboardingFinishedKey = "EXDevMenuIsOnboardingFinished"
 let showFloatingActionButtonKey = "EXDevMenuShowFloatingActionButton"
 
 public class DevMenuPreferences: Module {
+  private static var isNotificationObserverRegistered = false
+
   public func definition() -> ModuleDefinition {
     Name("DevMenuPreferences")
 
@@ -50,12 +52,15 @@ public class DevMenuPreferences: Module {
     ])
     #endif
 
-    NotificationCenter.default.addObserver(
-      self,
-      selector: #selector(toggleMenu),
-      name: Notification.Name("RCTShowDevMenuNotification"),
-      object: nil
-    )
+    if !isNotificationObserverRegistered {
+      isNotificationObserverRegistered = true
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(toggleMenu),
+        name: Notification.Name("RCTShowDevMenuNotification"),
+        object: nil
+      )
+    }
 
     /*
      We don't want to uninstall `DevMenuMotionInterceptor`, because otherwise, the app on shake gesture will bring up the dev-menu from the RN.
@@ -103,9 +108,7 @@ public class DevMenuPreferences: Module {
     }
     set {
       setBool(newValue, forKey: keyCommandsEnabledKey)
-#if !os(macOS)
       DevMenuKeyCommandsInterceptor.isInstalled = newValue
-#endif
     }
   }
 

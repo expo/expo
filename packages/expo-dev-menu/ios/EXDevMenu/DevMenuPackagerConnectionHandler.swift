@@ -6,10 +6,20 @@ import ExpoModulesCore
 
 class DevMenuPackagerConnectionHandler {
   weak var manager: DevMenuManager?
+#if DEBUG
+  private weak var registeredPackagerConnection: RCTPackagerConnection?
+  private var handlerTokens: [RCTHandlerToken] = []
+#endif
 
   init(manager: DevMenuManager) {
     self.manager = manager
   }
+
+#if DEBUG
+  deinit {
+    removeHandlers()
+  }
+#endif
 
   func setup() {
     // `RCT_DEV` isn't available in Swift, that's why we used `DEBUG` instead.
@@ -17,7 +27,7 @@ class DevMenuPackagerConnectionHandler {
 #if DEBUG
     DispatchQueue.main.async { [weak self] in
       guard let self, let manager = self.manager else { return }
-      disableRnDevMenu(manager)
+      self.disableRnDevMenu(manager)
 
       let devSettings: RCTDevSettings? = manager.currentAppContext?.nativeModule(named: "DevSettings")
 // TODO(gabrieldonadel): Remove this once we bump react-native-macos to 0.84
@@ -26,20 +36,47 @@ class DevMenuPackagerConnectionHandler {
 #else
       let packagerConnection: RCTPackagerConnection? = RCTPackagerConnection.shared()
 #endif
-      packagerConnection?.addNotificationHandler(
-        self.sendDevCommandNotificationHandler,
-        queue: DispatchQueue.main,
-        forMethod: "sendDevCommand"
-      )
-
-      packagerConnection?.addNotificationHandler(
-        self.devMenuNotificationHanlder,
-        queue: DispatchQueue.main,
-        forMethod: "devMenu"
-      )
+      guard let packagerConnection else {
+        self.removeHandlers()
+        return
+      }
+      self.registerHandlers(on: packagerConnection)
     }
 #endif
   }
+
+#if DEBUG
+  func registerHandlers(on packagerConnection: RCTPackagerConnection) {
+    removeHandlers()
+    registeredPackagerConnection = packagerConnection
+    handlerTokens = [
+      packagerConnection.addNotificationHandler(
+        { [weak self] params in
+          self?.sendDevCommandNotificationHandler(params)
+        },
+        queue: DispatchQueue.main,
+        forMethod: "sendDevCommand"
+      ),
+      packagerConnection.addNotificationHandler(
+        { [weak self] params in
+          self?.devMenuNotificationHandler(params)
+        },
+        queue: DispatchQueue.main,
+        forMethod: "devMenu"
+      )
+    ]
+  }
+
+  func removeHandlers() {
+    if let packagerConnection = registeredPackagerConnection {
+      for token in handlerTokens {
+        packagerConnection.removeHandler(token)
+      }
+    }
+    handlerTokens.removeAll()
+    registeredPackagerConnection = nil
+  }
+#endif
 
   private func disableRnDevMenu(_ manager: DevMenuManager) {
 // TODO(gabrieldonadel): Remove this once we bump react-native-macos to 0.84
@@ -54,30 +91,29 @@ class DevMenuPackagerConnectionHandler {
   @objc
   func sendDevCommandNotificationHandler(_ params: [String: Any]) {
     guard let manager = manager,
-      let command = params["name"] as? String,
-      let appContext = manager.currentAppContext
+      let command = params["name"] as? String
     else {
       return
     }
-
-    let devDelegate = DevMenuDevOptionsDelegate(forAppContext: appContext)
 
     switch command {
     case "reload":
       manager.reload()
     case "toggleDevMenu":
-      self.manager?.toggleMenu()
+      manager.toggleMenu()
     case "toggleElementInspector":
-      devDelegate.toggleElementInsector()
+      manager.toggleInspector()
     case "togglePerformanceMonitor":
-      devDelegate.togglePerformanceMonitor()
+      manager.togglePerformanceMonitor()
+    case "openJSInspector":
+      manager.openJSInspector()
     default:
-      NSLog("Unknown command from packager: %@", command)
+      print("[DevMenu] Unknown command from packager: \(command)")
     }
   }
 
   @objc
-  func devMenuNotificationHanlder(_ parames: [String: Any]) {
+  func devMenuNotificationHandler(_ params: [String: Any]) {
     self.manager?.toggleMenu()
   }
 }
