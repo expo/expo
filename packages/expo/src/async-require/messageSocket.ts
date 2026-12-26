@@ -30,7 +30,7 @@ if (__DEV__) {
             globalThis.__EXPO_LOADER_INVALIDATE_LISTENERS__?.forEach((l) => l());
             break;
           case 'fast-refresh-paused':
-            showAgentBanner();
+            showAgentBanner(data.params.agent);
             break;
           case 'fast-refresh-resumed':
             hideAgentBanner();
