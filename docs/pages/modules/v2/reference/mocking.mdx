@@ -231,7 +231,7 @@ In this file, import only types from the code of the module, with `import type`.
 
 In the tests of an app, `jest-expo` loads the mocks from the package of the module. The mocks are TypeScript files, so Jest must transform them. By default, `jest-expo` transforms only some packages in **node_modules**, such as the packages with a name that starts with `expo` or `react-native`. For another package, add its name to the exceptions in [`transformIgnorePatterns`](/develop/unit-testing/#installation-and-configuration) in the Jest configuration of the app. Otherwise, the tests fail with the "Cannot load the Jest mock" error.
 
-When the package doesn't export its native module, a test for iOS can get it with `requireNative` and the name of the package:
+When the package doesn't export its native module, a test can get it with `requireNative` and the name of the package:
 
 ```ts
 import { requireNative } from 'expo';
@@ -241,7 +241,7 @@ const { MyModule } = requireNative('my-module');
 jest.mocked(MyModule.greet).mockReturnValueOnce('Hi, Jane');
 ```
 
-In a test for Android, `requireNative` throws an error, the same as on a device.
+In a test for Android, the object that `requireNative` returns has only the modules of the package, the same as in an app. When the Android modules of the package don't use Expo Modules API 2.0, `requireNative` throws an error.
 
 ### Local modules
 
