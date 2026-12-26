@@ -10,12 +10,13 @@ import io.github.expo.modules.v2.Event
 import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
+import io.github.expo.modules.v2.react.androidContext
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-private const val MEMORY_DB_NAME = ":memory:"
+internal const val MEMORY_DB_NAME = ":memory:"
 
 @ExpoModule(
   name = "ExpoSQLite",
@@ -23,6 +24,12 @@ private const val MEMORY_DB_NAME = ":memory:"
 )
 class SQLiteModule : Module() {
   private val cachedDatabases: MutableList<DatabaseConnection> = mutableListOf()
+
+  internal val pathPolicy by lazy {
+    DatabasePathPolicy(androidContext.applicationInfo.dataDir) {
+      legacyAppContext.filePermission.getPathPermissions(androidContext, it)
+    }
+  }
 
   @Volatile
   private var hasListeners = false
@@ -85,11 +92,14 @@ class SQLiteModule : Module() {
     forceOverwrite: Boolean
   ) {
     io {
-      val dbFile = File(ensureDatabasePathExists(databasePath))
+      val dbFile = File(ensureDatabasePathExists(databasePath, pathPolicy::canWrite))
       if (dbFile.exists() && !forceOverwrite) {
         return@io
       }
       val assetFile = assetDatabasePath.toUri().toFile()
+      if (!pathPolicy.canRead(assetFile)) {
+        throw DatabaseAccessDeniedException(assetDatabasePath)
+      }
       if (!assetFile.isFile) {
         throw OpenDatabaseException(assetDatabasePath)
       }
@@ -162,6 +172,9 @@ class SQLiteModule : Module() {
         throw OpenDatabaseException(databasePath)
       }
     }
+    if (pathPolicy.isScoped) {
+      connection.ref.restrictAttach(pathPolicy::canAttach)
+    }
 
     addCachedDatabase(connection)
     return connection
@@ -176,14 +189,19 @@ class SQLiteModule : Module() {
   }
 
   @Throws(OpenDatabaseException::class)
-  private fun ensureDatabasePathExists(databasePath: String): String {
+  private fun ensureDatabasePathExists(
+    databasePath: String,
+    isAllowed: (File) -> Boolean = pathPolicy::canOpen,
+    useLegacyFile: Boolean = true
+  ): String {
     if (databasePath == MEMORY_DB_NAME) {
       return databasePath
     }
     try {
-      val parsedPath =
-        databasePath.toUri().path ?: throw IOException("Couldn't parse Uri - $databasePath")
-      val path = File(parsedPath)
+      val path = pathPolicy.resolveDatabaseFile(databasePath, databasePath.toUri().path, useLegacyFile)
+      if (!isAllowed(path)) {
+        throw DatabaseAccessDeniedException(databasePath)
+      }
       val parentPath =
         path.parentFile ?: throw IOException("Parent directory is null for path '$path'.")
       ensureDirExists(parentPath)
@@ -246,7 +264,8 @@ class SQLiteModule : Module() {
     if (databasePath == MEMORY_DB_NAME) {
       return
     }
-    deleteDatabaseFiles(File(ensureDatabasePathExists(databasePath)), databasePath)
+    val path = ensureDatabasePathExists(databasePath, pathPolicy::canWrite, useLegacyFile = false)
+    deleteDatabaseFiles(File(path), databasePath)
   }
 
   @Throws(AccessClosedResourceException::class, SQLiteErrorException::class)

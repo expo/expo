@@ -20,6 +20,25 @@ internal final class DatabaseInvalidPathException: GenericException<String> {
   }
 }
 
+internal final class DatabaseAccessDeniedException: GenericException<String> {
+  override var code: String {
+    "E_SQLITE_ACCESS_DENIED"
+  }
+
+  override var reason: String {
+    "Cannot access the database '\(param)' because it is outside the directories of this project. "
+      + "In Expo Go, a project can use only its own directories. "
+      + "Use `defaultDatabaseDirectory` or a directory from `Paths` in expo-file-system."
+  }
+}
+
+internal final class ExtensionNotAllowedException: GenericException<String> {
+  override var reason: String {
+    "Cannot load the SQLite extension '\(param)' because Expo Go loads only the extensions in `bundledExtensions`. "
+      + "Use a development build to load other extensions."
+  }
+}
+
 internal final class DeleteDatabaseException: GenericException<String> {
   override var code: String {
     "E_SQLITE_DELETE_DATABASE"
