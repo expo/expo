@@ -2,11 +2,11 @@
 #import "ExpoGoReactNativeFactory.h"
 #import "ExpoAppInstance.h"
 #import "Expo_Go-Swift.h"
-#import <RCTAppSetupUtils.h>
+#import <React_RCTAppDelegate/RCTAppSetupUtils.h>
 #import <React/CoreModulesPlugins.h>
 #import <ExpoModulesCore/EXHostWrapper.h>
 #import <ExpoModulesCore/EXReactSchedulerDispatch.h>
-#import <ExpoModulesCore-Swift.h>
+#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 #import <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
 
 #if __has_include(<react_native_webview/RNCWebViewImpl.h>)

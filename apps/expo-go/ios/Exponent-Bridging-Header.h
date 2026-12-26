@@ -4,13 +4,14 @@
 
 #import <SocketRocket/SocketRocket.h>
 #import <ExpoModulesCore/ExpoModulesCore.h>
-#import <ExpoModulesCore-Swift.h>
+#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 #import <Expo/RCTAppDelegateUmbrella.h>
+#import <Expo/ExpoReactNativeFactory.h>
 #import <Expo-Swift.h>
-#import <EXUpdatesInterface-Swift.h>
+#import <EXUpdatesInterface/EXUpdatesInterface-Swift.h>
 #import <EXUpdates-Swift.h>
 #import <ExpoScreenOrientation-Swift.h>
-#import <EXManifests-Swift.h>
+#import <EXManifests/EXManifests-Swift.h>
 
 #import "ExpoKit.h"
 #import "EXKernel.h"

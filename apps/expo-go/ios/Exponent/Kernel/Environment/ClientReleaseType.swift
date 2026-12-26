@@ -3,6 +3,10 @@
 import Foundation
 import ExpoApplication
 
+#if canImport(ExpoApplicationObjC)
+import ExpoApplicationObjC
+#endif
+
 @objc(EXClientReleaseType)
 @objcMembers
 public final class ClientReleaseType: NSObject {

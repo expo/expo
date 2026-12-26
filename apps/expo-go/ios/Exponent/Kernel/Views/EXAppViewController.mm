@@ -22,6 +22,10 @@
 
 #if __has_include(<RNScreens/RNSScreenWindowTraits.h>)
 #import <RNScreens/RNSScreenWindowTraits.h>
+#elif __has_include(<RNSScreenWindowTraits.h>)
+#import <RNSScreenWindowTraits.h>
+#else
+#error "RNSScreenWindowTraits.h is required for react-native-screens orientation support"
 #endif
 
 #define EX_INTERFACE_ORIENTATION_USE_MANIFEST 0
@@ -533,11 +537,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (BOOL)shouldUseRNScreenOrientation
 {
-#if __has_include(<RNScreens/RNSScreenWindowTraits.h>)
   return [RNSScreenWindowTraits shouldAskScreensForScreenOrientationInViewController:self];
-#else
-  return NO;
-#endif
 }
 
 - (UIInterfaceOrientationMask)orientationMaskFromManifestOrDefault
