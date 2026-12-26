@@ -25,6 +25,7 @@ env:
 
 jobs:
   test:
+    name: test (${{ matrix.node }}, e2e ${{ matrix.e2e.name }})
     if: >-
       (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
       (github.event_name != 'pull_request' ||
@@ -35,6 +36,13 @@ jobs:
       fail-fast: false
       matrix:
         node: [22, 24]
+        # The e2e tests are bound by the runner's CPU and disk (each case installs a module's dependencies),
+        # so they're split across runners instead of Jest workers. `platform-test` has the most installs.
+        e2e:
+          - name: platform
+            args: --testPathPatterns platform-test
+          - name: others
+            args: --testPathIgnorePatterns platform-test
     steps:
       - name: 👀 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,5 +71,5 @@ jobs:
         run: pnpm test
         working-directory: packages/create-expo-module
       - name: 🧪 E2E Test create-expo-module
-        run: pnpm test:e2e
+        run: pnpm test:e2e ${{ matrix.e2e.args }}
         working-directory: packages/create-expo-module
