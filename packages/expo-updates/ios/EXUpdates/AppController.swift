@@ -288,6 +288,7 @@ public class AppController: NSObject {
       }
     } else {
       _sharedInstance = DisabledAppController(error: nil)
+      UpdatesControllerRegistry.sharedInstance.controller = _sharedInstance as? (any UpdatesInterface)
     }
   }
 

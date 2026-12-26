@@ -210,7 +210,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
       self.launch(update: update, withConfiguration: updatesConfiguration, success: successBlock, error: errorBlock)
     } error: { error in
       // reset controller's configuration to what it was before this request
-      self.config = self.previousUpdatesConfiguration!
+      self.config = self.previousUpdatesConfiguration
       errorBlock(error)
     }
   }
@@ -309,7 +309,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
     launcher.launchUpdate(withSelectionPolicy: self.selectionPolicy()) { error, success in
       if !success {
         // reset controller's configuration to what it was before this request
-        self.config = self.previousUpdatesConfiguration!
+        self.config = self.previousUpdatesConfiguration
         errorBlock(error ?? DevLauncherAppControllerError.updateLaunchFailed)
         return
       }
@@ -356,6 +356,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
     self.updatesExternalInterfaceDelegate.let { it in
       it.updatesExternalInterfaceDidRequestRelaunch(_: self)
     }
+    successBlockArg()
   }
 
   public func checkForUpdate(success successBlockArg: @escaping (CheckForUpdateResult) -> Void, error errorBlockArg: @escaping (ExpoModulesCore.Exception) -> Void) {
