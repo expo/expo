@@ -143,7 +143,7 @@ class SharingModuleTest {
   // One test only reaches `FileProvider`: it caches its roots in a static field, which outlives the
   // data directory that Robolectric makes for each test.
   @Test
-  fun `shareAsync resolves only after the chooser returns its result`() {
+  fun `shareAsync resolves only after the chooser returns its result or the share comes back to the app`() {
     // JavaScript awaits `shareAsync` to know that the user closed the share sheet.
     val share = shareInBackground(Uri.fromFile(fileToShare).toString())
 
@@ -178,8 +178,23 @@ class SharingModuleTest {
     // Once the chooser returned, the module accepts a new request.
     shadowActivity.nextStartedActivityForResult
     val nextShare = shareInBackground(Uri.fromFile(fileToShare).toString())
-    assertEquals(Intent.ACTION_CHOOSER, awaitStartedChooser(nextShare).intent.action)
-    nextShare.cancel()
+    val nextChooser = awaitStartedChooser(nextShare)
+    assertEquals(Intent.ACTION_CHOOSER, nextChooser.intent.action)
+
+    // A new intent that is not a share, such as a deep link, does not end the request.
+    reactContext.onNewIntent(activity, Intent(Intent.ACTION_VIEW, Uri.parse("example://note")))
+    Thread.sleep(100)
+    assertFalse(nextShare.isCompleted)
+
+    // Picking this app in the chooser delivers the share as a new intent, with no activity result.
+    val nextSendIntent = requireNotNull(nextChooser.intent.getParcelableExtraCompat<Intent>(Intent.EXTRA_INTENT))
+    reactContext.onNewIntent(activity, nextSendIntent)
+    runBlocking { withTimeout(5_000) { nextShare.await() } }
+
+    shadowActivity.nextStartedActivityForResult
+    val lastShare = shareInBackground(Uri.fromFile(fileToShare).toString())
+    assertEquals(Intent.ACTION_CHOOSER, awaitStartedChooser(lastShare).intent.action)
+    lastShare.cancel()
   }
 
   @Test
