@@ -29,6 +29,7 @@ dependencies {
   testImplementation 'org.robolectric:robolectric:4.18.1'
 
   if (project.findProject(':expo-modules-test-core')) {
+    androidTestImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
     androidTestImplementation project(':expo-modules-test-core')
   }
 }

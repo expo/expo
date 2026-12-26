@@ -114,10 +114,14 @@ export class File extends ExpoFileSystem.FileSystemFile implements Blob {
   /**
    * A static method that downloads a file from the network.
    *
-   * On Android, the response body streams directly into the target file. If the download fails after
-   * it starts, a partially written file may remain at the destination. On iOS, the download first
-   * completes in a temporary location and the file is moved into place only after success, so no
-   * file is left behind when the request fails.
+   * If the download fails, no new file is left at the destination, and a file that was there before
+   * keeps its content. On iOS, the download first completes in a temporary location and the file is
+   * moved into place only after success. On Android, the response body streams directly into a new
+   * file, which is removed on failure. To overwrite an existing file, Android first downloads the body
+   * to a temporary file in the app cache directory, so the cache needs free space for the whole body.
+   * A file in the app's internal storage is then replaced in one step. Other destinations, such as
+   * `content://` documents, are overwritten in place, so an error during that last write can still
+   * leave the file incomplete.
    *
    * @param url - The URL of the file to download.
    * @param destination - The destination directory or file. If a directory is provided, the resulting filename will be determined based on the response headers.
