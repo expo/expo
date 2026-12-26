@@ -123,6 +123,30 @@ class FileDownloaderTest {
   }
 
   @Test
+  fun testManifestRequestHeaders_SentOnlyWithManifestRequest() {
+    val configMap = mapOf<String, Any>(
+      "updateUrl" to Uri.parse("https://u.expo.dev/00000000-0000-0000-0000-000000000000"),
+      "runtimeVersion" to "1.0",
+      "requestHeaders" to mapOf("expo-channel-name" to "main"),
+      "manifestRequestHeaders" to mapOf("test-credential" to "secret")
+    )
+    val config = UpdatesConfiguration(null, configMap)
+    val assetEntity = AssetEntity("test", "jpg").apply {
+      url = Uri.parse("https://example.com")
+      isLaunchAsset = true
+    }
+
+    val fileDownloader = createFileDownloader(config)
+    val manifestRequest = fileDownloader.createRequestForRemoteUpdate(null, config, logger)
+    val assetRequest = fileDownloader.createRequestForAsset(assetEntity, JSONObject("{}"), config)
+
+    Assert.assertEquals("secret", manifestRequest.header("test-credential"))
+    Assert.assertEquals("main", manifestRequest.header("expo-channel-name"))
+    Assert.assertNull(assetRequest.header("test-credential"))
+    Assert.assertEquals(mapOf("expo-channel-name" to "main"), config.requestHeaders)
+  }
+
+  @Test
   @Throws(JSONException::class)
   fun testAssetExtraHeaders_OverrideOrder() {
     // custom headers configured at build-time should be able to override preset headers

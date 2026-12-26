@@ -71,6 +71,35 @@ private extension Dictionary where Iterator.Element == (key: String, value: Any)
   }
 }
 
+/// Keeps the `manifestRequestHeaders` only for redirects to the origin of the original request.
+private final class ManifestRedirectDelegate: NSObject, URLSessionTaskDelegate {
+  private let headerNames: [String]
+
+  init(headerNames: [String]) {
+    self.headerNames = headerNames
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest,
+    completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    let original = task.originalRequest?.url
+    let isSameOrigin = request.url?.scheme == original?.scheme && request.url?.host == original?.host && request.url?.port == original?.port
+    guard !isSameOrigin else {
+      completionHandler(request)
+      return
+    }
+    var redirectRequest = request
+    for name in headerNames {
+      redirectRequest.setValue(nil, forHTTPHeaderField: name)
+    }
+    completionHandler(redirectRequest)
+  }
+}
+
 /**
  * Utility class that holds all the logic for downloading data and files, such as update manifests
  * and assets, using NSURLSession.
@@ -112,9 +141,13 @@ public final class FileDownloader {
     updatesDirectory: URL,
     database: UpdatesDatabase
   ) {
+    let urlSessionConfiguration = URLSessionConfiguration.default
+    if !config.manifestRequestHeaders.isEmpty {
+      urlSessionConfiguration.urlCache = nil
+    }
     self.init(
       config: config,
-      urlSessionConfiguration: URLSessionConfiguration.default,
+      urlSessionConfiguration: urlSessionConfiguration,
       logger: logger,
       updatesDirectory: updatesDirectory,
       database: database
@@ -133,7 +166,11 @@ public final class FileDownloader {
     self.logger = logger
     self.updatesDirectory = updatesDirectory
     self.database = database
-    self.session = URLSession(configuration: sessionConfiguration)
+    self.session = URLSession(
+      configuration: sessionConfiguration,
+      delegate: config.manifestRequestHeaders.isEmpty ? nil : ManifestRedirectDelegate(headerNames: Array(config.manifestRequestHeaders.keys)),
+      delegateQueue: nil
+    )
   }
 
   deinit {
@@ -489,7 +526,7 @@ public final class FileDownloader {
       request.setValue(previousFatalError.truncate(toMaxLength: 1024), forHTTPHeaderField: "Expo-Fatal-Error")
     }
 
-    for (key, value) in config.requestHeaders {
+    for (key, value) in config.requestHeaders.merging(config.manifestRequestHeaders, uniquingKeysWith: { _, new in new }) {
       request.setValue(value, forHTTPHeaderField: key)
     }
 

@@ -33,6 +33,12 @@ private final class TestURLProtocol: URLProtocol {
 
     do {
       let (response, data) = try handler(request)
+      if let location = response.value(forHTTPHeaderField: "Location"), let url = URL(string: location) {
+        var redirect = request
+        redirect.url = url
+        client?.urlProtocol(self, wasRedirectedTo: redirect, redirectResponse: response)
+        return
+      }
       client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
       if let data {
         client?.urlProtocol(self, didLoad: data)
@@ -239,6 +245,68 @@ class FileDownloaderTests {
 
     #expect(actual.value(forHTTPHeaderField: "expo-platform") == "ios")
     #expect(actual.value(forHTTPHeaderField: "expo-updates-environment") == "custom")
+  }
+
+  @Test
+  func `manifest request headers are sent only with the manifest request`() throws {
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://u.expo.dev/00000000-0000-0000-0000-000000000000",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigRequestHeadersKey: ["expo-channel-name": "main"],
+      UpdatesConfig.EXUpdatesConfigManifestRequestHeadersKey: ["test-credential": "secret"]
+    ])
+    let downloader = FileDownloader(
+      config: config,
+      logger: logger,
+      updatesDirectory: updatesDirectory,
+      database: db
+    )
+
+    let manifestRequest = downloader.createManifestRequest(withURL: config.updateUrl, extraHeaders: nil)
+    let assetRequest = try downloader.createGenericRequest(withURL: #require(URL(string: "https://example.com")), extraHeaders: [:])
+
+    #expect(manifestRequest.value(forHTTPHeaderField: "test-credential") == "secret")
+    #expect(manifestRequest.value(forHTTPHeaderField: "expo-channel-name") == "main")
+    #expect(assetRequest.value(forHTTPHeaderField: "test-credential") == nil)
+    #expect(config.requestHeaders == ["expo-channel-name": "main"])
+  }
+
+  @Test(arguments: [("https://u.expo.dev/other", "secret"), ("https://example.com/other", nil), ("http://u.expo.dev/other", nil)])
+  func `manifest request headers are kept only for redirects to the same origin`(location: String, expected: String?) async throws {
+    TestURLProtocol.reset()
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://u.expo.dev/66666666-6666-6666-6666-666666666666",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigRequestHeadersKey: ["expo-channel-name": "main"],
+      UpdatesConfig.EXUpdatesConfigManifestRequestHeadersKey: ["test-credential": "secret"]
+    ])
+    let sessionConfiguration = URLSessionConfiguration.ephemeral
+    sessionConfiguration.protocolClasses = [TestURLProtocol.self]
+    TestURLProtocol.requestHandler = { request in
+      let isFirst = request.url == config.updateUrl
+      let response = HTTPURLResponse(
+        url: request.url!,
+        statusCode: isFirst ? 302 : 500,
+        httpVersion: nil,
+        headerFields: isFirst ? ["Location": location] : nil
+      )!
+      return (response, nil)
+    }
+    let downloader = FileDownloader(
+      config: config,
+      urlSessionConfiguration: sessionConfiguration,
+      logger: logger,
+      updatesDirectory: updatesDirectory,
+      database: db
+    )
+
+    _ = await remoteUpdateError(downloader: downloader, config: config)
+
+    #expect(TestURLProtocol.requests.count == 2)
+    #expect(TestURLProtocol.requests.first?.value(forHTTPHeaderField: "test-credential") == "secret")
+    #expect(TestURLProtocol.lastRequest?.url?.absoluteString == location)
+    #expect(TestURLProtocol.lastRequest?.value(forHTTPHeaderField: "test-credential") == expected)
+    #expect(TestURLProtocol.lastRequest?.value(forHTTPHeaderField: "expo-channel-name") == "main")
   }
 
   // MARK: - get extra headers

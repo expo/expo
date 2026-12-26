@@ -1,6 +1,7 @@
 // Copyright 2020-present 650 Industries. All rights reserved.
 
 #import "EXUpdatesDatabaseManager.h"
+#import "Expo_Go-Swift.h"
 
 @import EXUpdates;
 
@@ -49,6 +50,9 @@ NS_ASSUME_NONNULL_BEGIN
   dispatch_sync(self.database.databaseQueue, ^{
     EXUpdatesLogger *logger = [[EXUpdatesLogger alloc] init];
     success = [self.database openDatabaseInDirectory:self.updatesDirectory logger:logger error:&dbError];
+    if (success) {
+      [EXStoredSessionCleanup runOn:self.database defaults:NSUserDefaults.standardUserDefaults];
+    }
   });
 
   if (dbError) {
