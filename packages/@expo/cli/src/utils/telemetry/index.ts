@@ -10,7 +10,7 @@ import type { TelemetryRecord } from './types';
 let telemetry: Telemetry | null = null;
 
 export function getTelemetry(): Telemetry | null {
-  if (env.EXPO_NO_TELEMETRY || env.EXPO_OFFLINE) return null;
+  if (env.EXPO_NO_TELEMETRY || env.DO_NOT_TRACK || env.EXPO_OFFLINE) return null;
 
   if (!telemetry) {
     // Lazy load the telemetry client, only when enabled
@@ -34,7 +34,7 @@ export function getTelemetry(): Telemetry | null {
 /**
  * Record a single telemetry event, or multiple in a single batch.
  * The event does not need to be awaited, its:
- *   - Not sent when using `EXPO_NO_TELEMETRY` or `EXPO_OFFLINE`, and returns `null`
+ *   - Not sent when using `EXPO_NO_TELEMETRY`, `DO_NOT_TRACK=1`, or `EXPO_OFFLINE`, and returns `null`
  *   - Sent immediately for long running commands, returns the `fetch` promise
  *   - Queued and sent in background, returns `undefined`
  */
@@ -44,7 +44,7 @@ export function record(records: TelemetryRecord | TelemetryRecord[]) {
 
 /**
  * Record a command invocation, and the name of the command.
- * This can be disabled with the $EXPO_NO_TELEMETRY environment variable.
+ * This can be disabled with $EXPO_NO_TELEMETRY or DO_NOT_TRACK=1.
  * We do this to determine how well deprecations are going before remove a command.
  */
 export function recordCommand(command: string) {
