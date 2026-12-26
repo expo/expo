@@ -70,16 +70,18 @@ extension UIBaseView: ExpoSwiftUI.FocusableView where Content: ExpoSwiftUI.Focus
 
 /**
  Common UI Builder in expo-ui.
- This is similar to expo-modules-core's View builder but further supports common base view props and modifiers
+ This is similar to expo-modules-core's View builder but further supports common base view props and modifiers.
+ The view is built when it's first used, not when the module is created.
  */
 public func ExpoUIView<Content: ExpoSwiftUI.View>(
   _ contentType: Content.Type
-) -> ExpoSwiftUI.ViewDefinition<Content.Props, UIBaseView<Content.Props, Content>> where Content.Props: UIBaseViewProps {
-  let wrappedType = UIBaseView<Content.Props, Content>.self
+) -> LazyViewDefinition where Content.Props: UIBaseViewProps {
   let contentName = unqualifiedTypeName(contentType)
 
-  return View(wrappedType) {
-    ViewName(contentName)
+  return LazyViewDefinition(name: contentName) {
+    View(UIBaseView<Content.Props, Content>.self) {
+      ViewName(contentName)
+    }
   }
 }
 
@@ -90,11 +92,12 @@ public func ExpoUIView<Content: ExpoSwiftUI.View>(
 public func ExpoUIView<Content: ExpoSwiftUI.View>(
   _ contentType: Content.Type,
   @ExpoSwiftUI.ViewDefinitionBuilder<Content> _ elements: @escaping () -> [AnyViewDefinitionElement]
-) -> ExpoSwiftUI.ViewDefinition<Content.Props, UIBaseView<Content.Props, Content>> where Content.Props: UIBaseViewProps {
-  let wrappedType = UIBaseView<Content.Props, Content>.self
+) -> LazyViewDefinition where Content.Props: UIBaseViewProps {
   let contentName = unqualifiedTypeName(contentType)
 
-  return ExpoSwiftUI.ViewDefinition(wrappedType, name: contentName, elements: elements())
+  return LazyViewDefinition(name: contentName) {
+    ExpoSwiftUI.ViewDefinition(UIBaseView<Content.Props, Content>.self, name: contentName, elements: elements())
+  }
 }
 
 /**

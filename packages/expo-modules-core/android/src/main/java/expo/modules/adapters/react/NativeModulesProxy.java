@@ -36,6 +36,7 @@ public class NativeModulesProxy extends ReactContextBaseJavaModule {
   private ModuleRegistry mModuleRegistry;
   private KotlinInteropModuleRegistry mKotlinInteropModuleRegistry;
   private Map<String, Object> cachedConstants;
+  private boolean mAreModulesInitialized = false;
 
   public NativeModulesProxy(ReactApplicationContext context, ModuleRegistry moduleRegistry) {
     super(context);
@@ -76,11 +77,7 @@ public class NativeModulesProxy extends ReactContextBaseJavaModule {
       return cachedConstants;
     }
 
-    mModuleRegistry.ensureIsInitialized();
-
-    KotlinInteropModuleRegistry kotlinModuleRegistry = getKotlinInteropModuleRegistry();
-    kotlinModuleRegistry.installJSIInterop();
-    kotlinModuleRegistry.emitOnCreate();
+    initializeModules();
 
     Map<String, Object> constants = new HashMap<>(3);
     constants.put(MODULES_CONSTANTS_KEY, new HashMap<>());
@@ -92,6 +89,38 @@ public class NativeModulesProxy extends ReactContextBaseJavaModule {
     cachedConstants = constants;
 
     return constants;
+  }
+
+  /**
+   * Returns one of the constants from {@link #getConstants()}. The view managers metadata needs the full
+   * definition of every view, so unlike {@link #getConstants()}, it's created only when it's requested.
+   */
+  @Nullable
+  public Object getConstant(String key) {
+    if (cachedConstants != null || VIEW_MANAGERS_METADATA_KEY.equals(key)) {
+      return getConstants().get(key);
+    }
+
+    initializeModules();
+
+    if (MODULES_CONSTANTS_KEY.equals(key) || EXPORTED_METHODS_KEY.equals(key)) {
+      return new HashMap<>();
+    }
+    return null;
+  }
+
+  private void initializeModules() {
+    if (mAreModulesInitialized) {
+      return;
+    }
+
+    mModuleRegistry.ensureIsInitialized();
+
+    KotlinInteropModuleRegistry kotlinModuleRegistry = getKotlinInteropModuleRegistry();
+    kotlinModuleRegistry.installJSIInterop();
+    kotlinModuleRegistry.emitOnCreate();
+
+    mAreModulesInitialized = true;
   }
 
   /**

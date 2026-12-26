@@ -76,6 +76,15 @@ class JSDecoratorsBridgingObject(jniDeallocator: JNIDeallocator) : Destructible 
     jsDecoratorsBridgingObject: JSDecoratorsBridgingObject
   )
 
+  /**
+   * Registers an object that is created on the first read of its property.
+   * The [provider] returns the [JSDecoratorsBridgingObject] of the object, or `null` to leave the property `undefined`.
+   */
+  external fun registerLazyObject(
+    name: String,
+    provider: JNINoArgsFunctionBody
+  )
+
   external fun registerClass(
     name: String,
     prototypeDecorator: JSDecoratorsBridgingObject,
@@ -243,26 +252,43 @@ class JSDecoratorsBridgingObject(jniDeallocator: JNIDeallocator) : Destructible 
     appContext: AppContext,
     runtime: Runtime
   ) {
-    val functions = asyncFunctions
-    if (functions.isEmpty()) {
+    val prototypeName = if (viewKey == DEFAULT_MODULE_VIEW) {
+      moduleName
+    } else {
+      "${moduleName}_$name"
+    }
+
+    // Reading the functions builds the definition, so a definition that isn't built yet exports a lazy
+    // prototype instead. It's `undefined` when the view has no functions, like a missing prototype.
+    if (!isBuilt) {
+      registerLazyObject(prototypeName) {
+        createViewPrototype(appContext, runtime)
+      }
       return
     }
 
-    trace("Attaching view prototype for $name") {
+    val prototype = createViewPrototype(appContext, runtime)
+      ?: return
+    registerObject(prototypeName, prototype)
+  }
+
+  private fun ViewManagerDefinition.createViewPrototype(
+    appContext: AppContext,
+    runtime: Runtime
+  ): JSDecoratorsBridgingObject? {
+    val functions = asyncFunctions
+    if (functions.isEmpty()) {
+      return null
+    }
+
+    return trace("Attaching view prototype for $name") {
       val prototype = JSDecoratorsBridgingObject(runtime.deallocator)
 
       functions.forEach { function ->
         function.attachToJSObject(appContext, prototype, name)
       }
 
-      registerObject(
-        if (viewKey == DEFAULT_MODULE_VIEW) {
-          moduleName
-        } else {
-          "${moduleName}_$name"
-        },
-        prototype
-      )
+      prototype
     }
   }
 }
