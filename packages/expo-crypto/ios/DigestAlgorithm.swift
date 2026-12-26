@@ -14,7 +14,6 @@ internal enum DigestAlgorithm: String, Enumerable {
   case md4 = "MD4"
   case md5 = "MD5"
   case sha1 = "SHA-1"
-  case sha224 = "SHA-224"
   case sha256 = "SHA-256"
   case sha384 = "SHA-384"
   case sha512 = "SHA-512"
@@ -29,8 +28,6 @@ internal enum DigestAlgorithm: String, Enumerable {
       return CC_MD5_DIGEST_LENGTH
     case .sha1:
       return CC_SHA1_DIGEST_LENGTH
-    case .sha224:
-      return CC_SHA224_DIGEST_LENGTH
     case .sha256:
       return CC_SHA256_DIGEST_LENGTH
     case .sha384:
@@ -50,8 +47,6 @@ internal enum DigestAlgorithm: String, Enumerable {
       return CC_MD5
     case .sha1:
       return CC_SHA1
-    case .sha224:
-      return CC_SHA224
     case .sha256:
       return CC_SHA256
     case .sha384:

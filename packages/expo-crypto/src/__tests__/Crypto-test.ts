@@ -18,6 +18,14 @@ it(`asserts invalid algorithm errors`, async () => {
   await expect(Crypto.digestStringAsync({} as any, '<DEBUG>')).rejects.toThrow(TypeError);
 });
 
+it(`lists valid algorithms in the invalid algorithm error message`, async () => {
+  await expect(Crypto.digestStringAsync('null' as any, '<DEBUG>')).rejects.toThrow(
+    new TypeError(
+      'expo-crypto: Invalid algorithm provided. Expected one of: CryptoDigestAlgorithm.SHA1, CryptoDigestAlgorithm.SHA256, CryptoDigestAlgorithm.SHA384, CryptoDigestAlgorithm.SHA512, CryptoDigestAlgorithm.MD2, CryptoDigestAlgorithm.MD4, CryptoDigestAlgorithm.MD5'
+    )
+  );
+});
+
 it(`asserts invalid data errors`, async () => {
   await expect(
     Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA1, null as any)

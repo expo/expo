@@ -50,8 +50,15 @@ export default {
   randomUUID() {
     return getCrypto().randomUUID();
   },
-  digestAsync(algorithm: AlgorithmIdentifier, data: ArrayBuffer): Promise<ArrayBuffer> {
-    return getCrypto().subtle.digest(algorithm, data);
+  async digestAsync(algorithm: AlgorithmIdentifier, data: ArrayBuffer): Promise<ArrayBuffer> {
+    const crypto = getCrypto();
+    if (!crypto.subtle) {
+      throw new CodedError(
+        'ERR_CRYPTO_UNAVAILABLE',
+        'Access to the WebCrypto API is restricted to secure origins (localhost/https).'
+      );
+    }
+    return crypto.subtle.digest(algorithm, data);
   },
 };
 
