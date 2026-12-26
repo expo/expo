@@ -217,6 +217,9 @@ export const runServer = async (
       });
 
       httpServer.on('upgrade', async (request, socket, head) => {
+        // Node removes its socket `error` listener before it emits `upgrade`. Without this
+        // listener, a client reset after a refusal crashes the dev server.
+        socket.on('error', () => socket.destroy());
         if (requireLoopbackHost && !isLoopbackHost(request.headers.host)) {
           socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
           return;
