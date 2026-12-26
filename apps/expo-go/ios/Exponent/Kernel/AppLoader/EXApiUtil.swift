@@ -13,6 +13,30 @@ public class ApiUtil: NSObject {
     "staging-u.expo.dev"
   ]
 
+  // NOTE: Keep in sync with Android's `EAS_UPDATE_HOSTS`
+  private static let easUpdateHosts = ["u.expo.dev", "staging-u.expo.dev"]
+
+  public static func isHttpsHost(_ host: String?) -> Bool {
+    return httpsHosts.contains(host ?? "")
+  }
+
+  public static func isEASUpdateHost(_ host: String?) -> Bool {
+    return easUpdateHosts.contains(host ?? "")
+  }
+
+  public static func canSendSession(to url: URL?) -> Bool {
+    return url?.scheme == "https" && isEASUpdateHost(url?.host)
+  }
+
+  public static func redirectRequest(_ request: URLRequest) -> URLRequest {
+    guard !canSendSession(to: request.url) else {
+      return request
+    }
+    var redirectRequest = request
+    redirectRequest.setValue(nil, forHTTPHeaderField: "Expo-Session")
+    return redirectRequest
+  }
+
   public static func bundleUrlFromManifest(_ manifest: Manifest) -> URL? {
     return bundleUrlFromManifest(manifest, relativeTo: nil)
   }
@@ -65,7 +89,7 @@ public class ApiUtil: NSObject {
     guard var components = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
       return nil
     }
-    components.scheme = url.scheme == "exps" || httpsHosts.contains(url.host ?? "") ? "https" : "http"
+    components.scheme = url.scheme == "exps" || isHttpsHost(url.host) ? "https" : "http"
     return components.url
   }
 }

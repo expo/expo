@@ -288,9 +288,9 @@ struct ProjectRowWithNavigation: View {
           let update = branch.updates[0]
           if isSDKCompatible(update.expoGoSDKVersion) {
             onLoadingChange?(true)
-            viewModel.openApp(url: update.manifestPermalink)
+            viewModel.openApp(url: update.launchURL)
             viewModel.addToRecentlyOpened(
-              url: update.manifestPermalink,
+              url: update.launchURL,
               name: project.name,
               iconUrl: nil
             )
@@ -303,9 +303,9 @@ struct ProjectRowWithNavigation: View {
       if let branch = project.firstTwoBranches.first,
          let update = branch.updates.first {
         onLoadingChange?(true)
-        viewModel.openApp(url: update.manifestPermalink)
+        viewModel.openApp(url: update.launchURL)
         viewModel.addToRecentlyOpened(
-          url: update.manifestPermalink,
+          url: update.launchURL,
           name: project.name,
           iconUrl: nil
         )

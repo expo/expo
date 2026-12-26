@@ -37,6 +37,7 @@ import host.exp.exponent.utils.HermesBundleUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -49,7 +50,7 @@ import kotlin.time.toDuration
 private const val UPDATE_AVAILABLE_EVENT = "updateAvailable"
 private const val UPDATE_NO_UPDATE_AVAILABLE_EVENT = "noUpdateAvailable"
 private const val UPDATE_ERROR_EVENT = "error"
-private val EAS_UPDATE_HOSTS = setOf("u.expo.dev", "staging-u.expo.dev")
+internal val EAS_UPDATE_HOSTS = setOf("u.expo.dev", "staging-u.expo.dev")
 
 /**
  * Entry point to expo-updates in Expo Go. Fulfills many of the
@@ -355,7 +356,8 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
       headers["Exponent-Version"] = versionName
     }
     val sessionSecret = sessionRepository.getActiveSessionSecret()
-    if (sessionSecret != null) {
+    val url = manifestUrl.toString().toHttpUrlOrNull()
+    if (sessionSecret != null && url != null && url.isHttps && url.host in EAS_UPDATE_HOSTS) {
       headers["Expo-Session"] = sessionSecret
     }
 
