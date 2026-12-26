@@ -169,6 +169,14 @@ struct OpenTelemetryTests {
   }
 
   @Test
+  func `toOTMetric clamps a timestamp before 1970 to zero`() {
+    let metric = makeMetric(name: "loadTime", value: 1.0, timestamp: "1969-12-31T23:59:58Z")
+    let otMetric = metric.toOTMetric()
+
+    #expect(otMetric.gauge.dataPoints[0].timeUnixNano == 0)
+  }
+
+  @Test
   func `toOTLogRecord converts ISO8601 timestamp with fractional seconds to nanoseconds`() {
     let log = Event.Log(
       name: "auth.login_failed",

@@ -261,11 +261,9 @@ struct SpanRow: Sendable {
   /// `SpanKind` per the OTLP proto (`clientKind` for network requests).
   let kind: Int
 
-  /// Unix-epoch milliseconds. Stored as integers rather than the ISO strings the other tables use:
-  /// a span's duration is routinely sub-second, and the house ISO format carries no fractional
-  /// seconds, so a string timestamp would collapse every fast span to zero length. Milliseconds
-  /// is the OTel spec's minimal timestamp precision; the exporter converts to the wire format's
-  /// `timeUnixNano`.
+  /// Unix-epoch milliseconds. Stored as integers rather than the ISO strings the other tables use,
+  /// because a span's duration is the difference between the two. Milliseconds is the OTel spec's
+  /// minimal timestamp precision; the exporter converts to the wire format's `timeUnixNano`.
   let startTimestampMs: Int64
   let endTimestampMs: Int64
 
