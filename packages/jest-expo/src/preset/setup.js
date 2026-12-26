@@ -444,31 +444,6 @@ globalThis.expo.modules.ExpoFetchModule = {
   },
 };
 
-// `@expo/ui` constructs these SharedObject classes, which the generated module
-// mocks cannot describe. This object shadows the generated `ExpoUI` mock, so it
-// also repeats that mock's functions.
-globalThis.expo.modules.ExpoUI = {
-  completeRefresh: jest.fn(async () => {}),
-  withAnimation: jest.fn(),
-  ObservableState: class extends globalThis.expo.SharedObject {
-    #value;
-    constructor({ value }) {
-      super();
-      this.#value = value;
-    }
-    getValue() {
-      return this.#value;
-    }
-    setValue({ value }) {
-      this.#value = value;
-    }
-    setOnChange() {}
-  },
-  WorkletCallback: class extends globalThis.expo.SharedObject {
-    setWorklet() {}
-  },
-};
-
 // Older `expo-modules-core` versions do not define `globalThis.expo.packages` in `installExpoGlobalPolyfill`.
 globalThis.expo.packages ??= {};
 
@@ -476,7 +451,7 @@ globalThis.expo.packages ??= {};
 // a `mocks/native` file yet. Like native, the mock creates the component of a view with
 // `expo.__createNativeViewComponent`, and names it like `ExpoNativeView.packageComponentName`.
 const viewOnlyPackages = {};
-for (const packageName of ['@expo/ui', 'expo-clipboard', 'expo-live-photo']) {
+for (const packageName of ['expo-live-photo']) {
   const componentNamePrefix = packageName.replace(/^@/, '').replace(/[^A-Za-z0-9]/g, '_');
 
   viewOnlyPackages[packageName] = new Proxy(

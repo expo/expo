@@ -10,11 +10,13 @@ const JestMockSchema = requireOptionalNativeModule<JestMockSchemaModule>('JestMo
 const blacklist = [
   // Modules with hand-written mocks in jest-expo.
   'ExpoCrypto',
-  'ExpoClipboard',
   'ExpoLocalization',
   'ExpoLinking',
   'ExpoFont',
   'ExpoFileSystem',
+  // Modules of packages with a `mocks/native` file, which jest-expo loads.
+  'ExpoClipboard',
+  'ExpoUI',
   // bare-expo's own local test modules — not part of the public SDK.
   'JestMockSchemaModule',
   'TestExpoUi',

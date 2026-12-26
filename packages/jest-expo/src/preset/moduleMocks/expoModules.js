@@ -892,10 +892,6 @@ module.exports = {
           { name: 'getPermissionsAsync', argumentsCount: 0, key: 'getPermissionsAsync' },
           { name: 'requestPermissionsAsync', argumentsCount: 0, key: 'requestPermissionsAsync' },
         ],
-        ExpoUI: [
-          { name: 'completeRefresh', argumentsCount: 1, key: 'completeRefresh' },
-          { name: 'withAnimation', argumentsCount: 4, key: 'withAnimation' },
-        ],
         ExpoUpdates: [
           { name: 'checkForUpdateAsync', argumentsCount: 0, key: 'checkForUpdateAsync' },
           { name: 'clearLogEntriesAsync', argumentsCount: 0, key: 'clearLogEntriesAsync' },
@@ -1780,12 +1776,6 @@ module.exports = {
           getPermissionsAsync: { type: 'function' },
           removeListeners: { type: 'function' },
           requestPermissionsAsync: { type: 'function' },
-        },
-        ExpoUI: {
-          addListener: { type: 'function' },
-          completeRefresh: { type: 'function' },
-          removeListeners: { type: 'function' },
-          withAnimation: { type: 'function' },
         },
         ExpoUpdates: {
           addListener: { type: 'function' },
