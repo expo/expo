@@ -883,6 +883,13 @@ export declare class M extends NativeModule {
         location: 'SQLiteModule.Row',
         message: "another member already uses the JS name 'Row', so this one was skipped",
       },
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'SQLiteModule.Cursor',
+        message:
+          "the scan found no @SharedObject or @JSClass class named 'Cursor', so the module has no member for it",
+      },
     ]);
   });
 

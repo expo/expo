@@ -136,10 +136,11 @@ export function memberTakenWarning(label: string): string {
 /**
  * The classes of `@ExpoModule(classes:)` that are members of the module object, as the main runtime
  * installs them (a worklet runtime gets only the `@JS` members). `className` gives the name that the
- * file declares for a class, or nothing when the file doesn't declare it; such a class and a class
- * without a JS name are left out. Call it after `names` has the properties and functions: native
- * installs the classes first, so a `@JS` member with the same name replaces the class. `warn` gets
- * the location and the message for each class that is left out for this reason.
+ * file declares for a class, or nothing when the file doesn't declare it; such a class is left out,
+ * and its own declaration already has a warning. Call it after `names` has the properties and
+ * functions: native installs the classes first, so a `@JS` member with the same name replaces the
+ * class. `warn` gets the location and the message for each class that is left out because a member
+ * has its name, or because the scan found no class with its name, so it has no JS name.
  */
 export function moduleClassMembers(
   module: ExportedModule,
@@ -149,8 +150,15 @@ export function moduleClassMembers(
 ): { jsName: string; className: string }[] {
   const members: { jsName: string; className: string }[] = [];
   for (const moduleClass of module.classes) {
+    if (!moduleClass.jsName) {
+      warn(
+        `${module.name}.${moduleClass.name}`,
+        `the scan found no @SharedObject or @JSClass class named '${moduleClass.name}', so the module has no member for it`
+      );
+      continue;
+    }
     const declaredName = className(moduleClass.name);
-    if (!declaredName || !moduleClass.jsName) {
+    if (!declaredName) {
       continue;
     }
     if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {

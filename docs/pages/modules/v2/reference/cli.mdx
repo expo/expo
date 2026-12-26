@@ -53,6 +53,8 @@ Import the generated types in the TypeScript code of the module, for example in 
 
 The file also declares `NativePackage`, the type of the object that `requireNative` returns for the package on iOS. It has the modules, the shared object classes, and the views of the package that are `public` or `open`, under their JavaScript names. `Enumerable` enums render as literal union types of their raw values. Because the generated file emits only TypeScript types and does not call `requireNative`, it adds no runtime side effects on any platform. Because `requireNative` is iOS-only and throws on Android and web, call `requireNative<NativePackage>('my-module')` in an iOS-specific file (such as **src/package.ios.ts**) alongside Android and web implementations, or use `requireOptionalNative<NativePackage>('my-module')`, which returns `null` when the native package is not available. Local modules (in the app's **modules** directory) register under `$local`, so pass `'$local'` instead of the package name (for example, `requireNative<NativePackage>('$local')`).
 
+A module also has the classes of `@ExpoModule(classes:)` as members, with the types of the classes (for example, `Player: typeof Player;`), because the module object in JavaScript has them. In a worklet runtime, the module object has only its `@JS` members.
+
 A native type that has no TypeScript equivalent becomes `unknown`, and the command shows a warning. The command doesn't read the **node_modules**, **Pods**, **Tests**, **example**, and **examples** directories, and a few other directories for builds and tests.
 
 | Option               | Description                                                                                                                                                      |
