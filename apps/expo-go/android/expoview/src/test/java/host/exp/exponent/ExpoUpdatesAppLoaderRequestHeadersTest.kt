@@ -48,7 +48,7 @@ class ExpoUpdatesAppLoaderRequestHeadersTest {
   fun sendsTheSignedInSessionSecret() {
     sessionStore.add("session-secret-123")
 
-    val headers = loader().requestHeaders(manifestUrl, versionName = "58.0.0")
+    val headers = loader().manifestRequestHeaders(manifestUrl)
 
     assertEquals("session-secret-123", headers["Expo-Session"])
   }
@@ -59,9 +59,18 @@ class ExpoUpdatesAppLoaderRequestHeadersTest {
     sessionStore.add("second-secret")
     sessionStore.activate(first.id)
 
-    val headers = loader().requestHeaders(manifestUrl, versionName = "58.0.0")
+    val headers = loader().manifestRequestHeaders(manifestUrl)
 
     assertEquals("first-secret", headers["Expo-Session"])
+  }
+
+  @Test
+  fun keepsTheSessionOutOfTheStoredHeaders() {
+    sessionStore.add("session-secret-123")
+
+    val headers = loader().requestHeaders(manifestUrl, versionName = "58.0.0")
+
+    assertFalse(headers.containsKey("Expo-Session"))
   }
 
   @Test
@@ -76,7 +85,7 @@ class ExpoUpdatesAppLoaderRequestHeadersTest {
       "https://u.expo.dev.example.com/project",
       "https://u.expo.dev@example.com/project"
     ).forEach { url ->
-      val headers = loader().requestHeaders(Uri.parse(url), versionName = "58.0.0")
+      val headers = loader().manifestRequestHeaders(Uri.parse(url))
 
       assertFalse(url, headers.containsKey("Expo-Session"))
     }
@@ -84,7 +93,7 @@ class ExpoUpdatesAppLoaderRequestHeadersTest {
 
   @Test
   fun omitsTheSessionHeaderWhenSignedOut() {
-    val headers = loader().requestHeaders(manifestUrl, versionName = "58.0.0")
+    val headers = loader().manifestRequestHeaders(manifestUrl)
 
     assertFalse(headers.containsKey("Expo-Session"))
   }

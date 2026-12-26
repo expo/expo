@@ -70,6 +70,30 @@ class FileDownloaderHttpClientTest {
     assertEquals(1, server.requestCount)
   }
 
+  @Test
+  fun `manifest request headers are kept only for redirects to the same origin`() = runTest {
+    val otherServer = MockWebServer().apply { start() }
+    val downloader = createFileDownloader(
+      extraConfiguration = mapOf(
+        UpdatesConfiguration.UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY to false,
+        UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY to mapOf("expo-channel-name" to "main"),
+        UpdatesConfiguration.UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY to mapOf("test-credential" to "secret")
+      )
+    )
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/same-origin"))
+    server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", otherServer.url("/other")))
+    otherServer.enqueue(MockResponse().setResponseCode(204).setHeader("expo-protocol-version", "1"))
+
+    downloader.downloadRemoteUpdate(null)
+
+    assertEquals("secret", server.takeRequest().getHeader("test-credential"))
+    assertEquals("secret", server.takeRequest().getHeader("test-credential"))
+    val otherRequest = otherServer.takeRequest()
+    assertNull(otherRequest.getHeader("test-credential"))
+    assertEquals("main", otherRequest.getHeader("expo-channel-name"))
+    otherServer.shutdown()
+  }
+
   private fun createFileDownloader(extraConfiguration: Map<String, Any>): FileDownloader {
     val configuration = UpdatesConfiguration(
       null,

@@ -589,6 +589,7 @@ static NSString * const kSnackRuntimeProjectId = @"933fd9c0-1666-11e7-afca-d9807
     EXUpdatesConfig.EXUpdatesConfigLaunchWaitMsKey: launchWaitMs,
     EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchKey: shouldCheckOnLaunch ? EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueAlways : EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueNever,
     EXUpdatesConfig.EXUpdatesConfigRequestHeadersKey: [self _requestHeaders],
+    EXUpdatesConfig.EXUpdatesConfigManifestRequestHeadersKey: [self _manifestRequestHeaders],
     EXUpdatesConfig.EXUpdatesConfigRuntimeVersionKey: [NSString stringWithFormat:@"exposdk:%@", [EXVersions sharedInstance].sdkVersion],
   }];
 
@@ -811,15 +812,18 @@ static NSString * const kSnackRuntimeProjectId = @"933fd9c0-1666-11e7-afca-d9807
   };
 
   NSMutableDictionary *requestHeadersMutable = [requestHeaders mutableCopy];
-  NSURL *httpManifestUrl = [[self class] _httpUrlFromManifestUrl:_manifestUrl];
-  [requestHeadersMutable addEntriesFromDictionary:[self forwardedHeadersForURL:httpManifestUrl]];
-
-  NSString *sessionSecret = [[EXSession sharedInstance] sessionSecret];
-  if (sessionSecret && [EXApiUtil canSendSessionTo:httpManifestUrl]) {
-    requestHeadersMutable[@"Expo-Session"] = sessionSecret;
-  }
+  [requestHeadersMutable addEntriesFromDictionary:[self forwardedHeadersForURL:[[self class] _httpUrlFromManifestUrl:_manifestUrl]]];
 
   return requestHeadersMutable;
+}
+
+- (NSDictionary *)_manifestRequestHeaders
+{
+  NSString *sessionSecret = [[EXSession sharedInstance] sessionSecret];
+  if (!sessionSecret || ![EXApiUtil canSendSessionTo:[[self class] _httpUrlFromManifestUrl:_manifestUrl]]) {
+    return @{};
+  }
+  return @{ @"Expo-Session": sessionSecret };
 }
 
 - (NSDictionary *)forwardedHeadersForURL:(NSURL *)url
