@@ -383,6 +383,8 @@ export declare class WorkletCallback extends SharedObject {
 export declare class ExpoUI extends NativeModule {
   completeRefresh(id: string): Promise<void>;
   withAnimation(animation: unknown | null | undefined, body: WorkletCallback, completion?: WorkletCallback | null, completionCriteria?: AnimationCompletionCriteriaType | null): Promise<void>;
+  ObservableState: typeof ObservableState;
+  WorkletCallback: typeof WorkletCallback;
 }
 
 export type AlertViewRef = HostInstance;

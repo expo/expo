@@ -134,6 +134,46 @@ export function memberTakenWarning(label: string): string {
 }
 
 /**
+ * The classes of `@ExpoModule(classes:)` that are members of the module object, as the main runtime
+ * installs them (a worklet runtime gets only the `@JS` members). `className` gives the name that the
+ * file declares for a class, or nothing when the file doesn't declare it; such a class is left out,
+ * and its own declaration already has a warning. Call it after `names` has the properties and
+ * functions: native installs the classes first, so a `@JS` member with the same name replaces the
+ * class. `warn` gets the location and the message for each class that is left out because a member
+ * has its name, or because the scan found no class with its name, so it has no JS name.
+ */
+export function moduleClassMembers(
+  module: ExportedModule,
+  className: (qualifiedName: string) => string | undefined,
+  names: MemberNames,
+  warn: (location: string, message: string) => void
+): { jsName: string; className: string }[] {
+  const members: { jsName: string; className: string }[] = [];
+  for (const moduleClass of module.classes) {
+    if (!moduleClass.jsName) {
+      warn(
+        `${module.name}.${moduleClass.name}`,
+        `the scan found no @SharedObject or @JSClass class named '${moduleClass.name}', so the module has no member for it`
+      );
+      continue;
+    }
+    const declaredName = className(moduleClass.name);
+    if (!declaredName) {
+      continue;
+    }
+    if (!names.claimProperty(jsNameKey(moduleClass.jsName))) {
+      warn(
+        `${module.name}.${moduleClass.jsName}`,
+        memberTakenWarning(`JS name '${moduleClass.jsName}'`)
+      );
+      continue;
+    }
+    members.push({ jsName: moduleClass.jsName, className: declaredName });
+  }
+  return members;
+}
+
+/**
  * The start of every generated file; identifies files this tool owns, whatever text follows it on
  * the first line.
  */
@@ -321,6 +361,10 @@ export function renderSurface(
   for (const module of modules) {
     refs.set(module.name, module.jsName);
   }
+  // Qualified Swift class name -> the TS name of a shared object or `@JSClass` class in this file.
+  const classNames = new Map(
+    [...sharedObjects, ...classes].map((jsClass) => [jsClass.name, jsClass.jsName])
+  );
 
   // Module specifier -> rendered type import specifiers (`Foo` or `Foo as Bar`).
   const imports = new Map<string, Set<string>>();
@@ -464,7 +508,9 @@ export function renderSurface(
       renderSharedObject(sharedObject, makeContext, claimTypeName, eventsTypes)
     ),
     ...classes.map((jsClass) => renderJSClass(jsClass, makeContext)),
-    ...modules.flatMap((module) => renderModule(module, makeContext, claimTypeName, eventsTypes)),
+    ...modules.flatMap((module) =>
+      renderModule(module, makeContext, claimTypeName, eventsTypes, classNames)
+    ),
     ...views.flatMap((view) => renderView(view, makeContext, addImport)),
   ];
   const counts: DeclarationCounts = {
@@ -780,12 +826,17 @@ function renderClassMembers(jsClass: ExportedJSClass, makeContext: ContextFactor
   return members;
 }
 
-/** The events type (when it got its own declaration) and the class, in that order. */
+/**
+ * The events type (when it got its own declaration) and the class, in that order. Like the module
+ * object in the main runtime, the class has the classes of `@ExpoModule(classes:)` that this file
+ * declares as members, after the properties and functions.
+ */
 function renderModule(
   module: ExportedModule,
   makeContext: ContextFactory,
   claimTypeName: (name: string) => boolean,
-  eventsTypes: Map<string, string>
+  eventsTypes: Map<string, string>,
+  classNames: Map<string, string>
 ): string[] {
   // JS only ever sees the module instance that `requireNativeModule` returns, so a member the Swift
   // side declares `static` is still an instance member of that class in TS.
@@ -798,6 +849,15 @@ function renderModule(
       renderFunction(fn, module, makeContext, names, { includeStatic: false })
     ),
   ].filter((member): member is string => member !== null);
+  const classMembers = moduleClassMembers(
+    module,
+    (qualifiedName) => classNames.get(qualifiedName),
+    names,
+    (location, message) => makeContext(module.file, location).warn('skipped', message)
+  );
+  for (const { jsName, className } of classMembers) {
+    members.push(`${memberName(jsName)}: typeof ${className};`);
+  }
   const events = renderEvents(module, module.jsName, makeContext, claimTypeName);
   if (events.typeName) {
     eventsTypes.set(module.jsName, events.typeName);
