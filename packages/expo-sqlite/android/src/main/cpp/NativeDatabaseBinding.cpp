@@ -37,6 +37,8 @@ void NativeDatabaseBinding::registerNatives() {
                        NativeDatabaseBinding::sqlite3_deserialize),
       makeNativeMethod("sqlite3_update_hook",
                        NativeDatabaseBinding::sqlite3_update_hook),
+      makeNativeMethod("sqlite3_restrict_attach",
+                       NativeDatabaseBinding::sqlite3_restrict_attach),
       makeNativeMethod("sqlite3_backup", NativeDatabaseBinding::sqlite3_backup),
       makeNativeMethod("convertSqlLiteErrorToString",
                        NativeDatabaseBinding::convertSqlLiteErrorToString),
@@ -153,6 +155,10 @@ void NativeDatabaseBinding::sqlite3_update_hook(bool enabled) {
   }
 }
 
+void NativeDatabaseBinding::sqlite3_restrict_attach() {
+  ::exsqlite3_set_authorizer(db, NativeDatabaseBinding::OnAuthorize, this);
+}
+
 // static
 int NativeDatabaseBinding::sqlite3_backup(
     jni::alias_ref<jni::JClass> clazz,
@@ -207,6 +213,20 @@ void NativeDatabaseBinding::OnUpdateHook(void *arg, int action,
           ->getMethod<void(jint, jstring, jstring, jlong)>("onUpdate");
   method(pThis->javaPart_, action, jni::make_jstring(databaseName).get(),
          jni::make_jstring(tableName).get(), rowId);
+}
+
+int NativeDatabaseBinding::OnAuthorize(void *arg, int action,
+                                       char const *fileName, char const *,
+                                       char const *, char const *) {
+  if (action != SQLITE_ATTACH) {
+    return SQLITE_OK;
+  }
+  NativeDatabaseBinding *pThis = reinterpret_cast<NativeDatabaseBinding *>(arg);
+  static const auto method =
+      jni::findClassStatic("expo/modules/sqlite/NativeDatabaseBinding")
+          ->getMethod<jboolean(jstring)>("isAttachAllowed");
+  const auto name = fileName ? jni::make_jstring(fileName) : nullptr;
+  return method(pThis->javaPart_, name.get()) ? SQLITE_OK : SQLITE_DENY;
 }
 
 } // namespace expo
