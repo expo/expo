@@ -80,7 +80,7 @@ describe(describeWarnings, () => {
       describeWarnings([
         {
           kind: 'dropped',
-          file: '/pkg/src/native.types.ts',
+          file: '/pkg/src/package.generated.ts',
           location: 'M.a',
           message:
             'no longer generated, so its doc comment was dropped. If it was renamed, add the ' +
@@ -88,7 +88,7 @@ describe(describeWarnings, () => {
         },
         {
           kind: 'changed',
-          file: '/pkg/src/native.types.ts',
+          file: '/pkg/src/package.generated.ts',
           location: 'M.b',
           message: 'the declaration changed, so check that its doc comment is still accurate',
         },
@@ -206,14 +206,15 @@ describe(typegenCommand, () => {
     return scannerPath;
   }
 
-  it('writes to src/native.types.ts by default', async () => {
+  it('writes to src/package.generated.ts by default', async () => {
     const scanner = writeFakeScanner();
     const packageDir = path.join(tmpDir, 'pkg');
     fs.mkdirSync(packageDir);
 
     await typegenCommand(['--scanner', scanner, packageDir]);
 
-    expect(fs.existsSync(path.join(packageDir, 'src', 'native.types.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(packageDir, 'src', 'package.generated.ts'))).toBe(true);
+    expect(fs.existsSync(path.join(packageDir, 'src', 'native.types.ts'))).toBe(false);
   });
 
   it('reads typegen.output from expo-module.config.json', async () => {
@@ -222,15 +223,15 @@ describe(typegenCommand, () => {
     fs.mkdirSync(packageDir);
     fs.writeFileSync(
       path.join(packageDir, 'expo-module.config.json'),
-      JSON.stringify({ typegen: { output: 'src/app-metrics/native.types.ts' } })
+      JSON.stringify({ typegen: { output: 'src/app-metrics/package.generated.ts' } })
     );
 
     await typegenCommand(['--scanner', scanner, packageDir]);
 
-    expect(fs.existsSync(path.join(packageDir, 'src', 'app-metrics', 'native.types.ts'))).toBe(
+    expect(fs.existsSync(path.join(packageDir, 'src', 'app-metrics', 'package.generated.ts'))).toBe(
       true
     );
-    expect(fs.existsSync(path.join(packageDir, 'src', 'native.types.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(packageDir, 'src', 'package.generated.ts'))).toBe(false);
   });
 
   it('overrides typegen.output in expo-module.config.json with --out', async () => {

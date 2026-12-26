@@ -131,7 +131,7 @@ describe(generateTypes, () => {
   it('scans the package directory and writes every declaration to the output file', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
     const packageDir = path.join(tmpDir, 'pkg');
-    const outputPath = path.join(packageDir, 'src', 'native.types.ts');
+    const outputPath = path.join(packageDir, 'src', 'package.generated.ts');
 
     const result = await generateTypes({ packageDir, outputPath, scannerPath });
 
@@ -168,7 +168,7 @@ describe(generateTypes, () => {
     expect(source).toContain('readonly status: unknown;');
   });
 
-  it('exports the native package under the name in package.json', async () => {
+  it('emits NativePackage without a default export and does not read package.json', async () => {
     const scan = {
       ...sampleScan,
       exports: {
@@ -178,53 +178,16 @@ describe(generateTypes, () => {
     };
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(scan) });
     const packageDir = path.join(tmpDir, 'pkg');
-    const outputPath = path.join(packageDir, 'src', 'native.types.ts');
-    fs.mkdirSync(packageDir);
-    fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ name: 'expo-demo' }));
-
-    await generateTypes({ packageDir, outputPath, scannerPath });
-
-    expect(fs.readFileSync(outputPath, 'utf8')).toContain(
-      "export default requireOptionalNative<NativePackage>('expo-demo');"
-    );
-  });
-
-  it.each([
-    ['is null', 'null'],
-    ['has a name of only spaces', JSON.stringify({ name: ' ' })],
-  ])('skips the default export when package.json %s', async (_, manifest) => {
-    const scan = {
-      ...sampleScan,
-      exports: {
-        ...sampleScan.exports,
-        modules: [{ ...sampleScan.exports.modules[0], accessLevel: 'public' }],
-      },
-    };
-    const scannerPath = writeFakeScanner({ stdout: JSON.stringify(scan) });
-    const packageDir = path.join(tmpDir, 'pkg');
-    const outputPath = path.join(packageDir, 'src', 'native.types.ts');
-    fs.mkdirSync(packageDir);
-    fs.writeFileSync(path.join(packageDir, 'package.json'), manifest);
-
-    const result = await generateTypes({ packageDir, outputPath, scannerPath });
-
-    expect(fs.readFileSync(outputPath, 'utf8')).not.toContain('export default');
-    expect(result.warnings).toContainEqual(
-      expect.objectContaining({ file: path.join(packageDir, 'package.json'), location: 'name' })
-    );
-  });
-
-  it('explains a package.json that is not valid JSON', async () => {
-    const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-    const packageDir = path.join(tmpDir, 'pkg');
+    const outputPath = path.join(packageDir, 'src', 'package.generated.ts');
     fs.mkdirSync(packageDir);
     fs.writeFileSync(path.join(packageDir, 'package.json'), '{ "name": ');
 
-    await expect(
-      generateTypes({ packageDir, outputPath: path.join(packageDir, 'out.ts'), scannerPath })
-    ).rejects.toThrow(
-      `Could not read the name of the package from ${path.join(packageDir, 'package.json')}:`
-    );
+    const result = await generateTypes({ packageDir, outputPath, scannerPath });
+
+    const source = fs.readFileSync(outputPath, 'utf8');
+    expect(source).toContain('export type NativePackage = {');
+    expect(source).not.toContain('export default');
+    expect(result.warnings).not.toContainEqual(expect.objectContaining({ location: 'name' }));
   });
 
   it('counts the declarations it rendered, not the ones it skipped', async () => {
@@ -239,7 +202,7 @@ describe(generateTypes, () => {
       },
     };
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(scan) });
-    const outputPath = path.join(tmpDir, 'pkg', 'src', 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'pkg', 'src', 'package.generated.ts');
 
     const result = await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
 
@@ -265,7 +228,7 @@ describe(generateTypes, () => {
       },
     };
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(scan) });
-    const outputPath = path.join(tmpDir, 'pkg', 'src', 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'pkg', 'src', 'package.generated.ts');
 
     const result = await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
 
@@ -279,7 +242,7 @@ describe(generateTypes, () => {
   it('accepts scanner output larger than the default child process buffer', async () => {
     const padded = { ...sampleScan, padding: 'x'.repeat(2 * 1024 * 1024) };
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(padded) });
-    const outputPath = path.join(tmpDir, 'pkg', 'src', 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'pkg', 'src', 'package.generated.ts');
 
     const result = await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
 
@@ -288,7 +251,7 @@ describe(generateTypes, () => {
 
   it('overwrites a file it generated before', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     fs.writeFileSync(
       outputPath,
       '// @generated by expo-modules-cli. Do not edit by hand.\nexport type Old = 1;\n'
@@ -301,7 +264,7 @@ describe(generateTypes, () => {
 
   it('keeps the doc comments written in the file it generated before', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
     const documented = fs
       .readFileSync(outputPath, 'utf8')
@@ -323,7 +286,7 @@ describe(generateTypes, () => {
   });
 
   it('warns about the doc comments of declarations it no longer generates', async () => {
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     await generateTypes({
       packageDir: tmpDir,
       outputPath,
@@ -357,7 +320,7 @@ describe(generateTypes, () => {
 
   it('refuses to overwrite a file it did not generate', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     fs.writeFileSync(outputPath, 'export type Mine = 1;\n');
 
     await expect(generateTypes({ packageDir: tmpDir, outputPath, scannerPath })).rejects.toThrow(
@@ -391,7 +354,7 @@ describe(generateTypes, () => {
 
   it('writes nothing when the package exports no types', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(emptyScan) });
-    const outputPath = path.join(tmpDir, 'pkg', 'src', 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'pkg', 'src', 'package.generated.ts');
 
     const result = await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
 
@@ -440,7 +403,7 @@ describe(generateTypes, () => {
 
   it('removes a file it generated before when the package no longer exports any types', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(emptyScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     fs.writeFileSync(
       outputPath,
       '// @generated by expo-modules-cli. Do not edit by hand.\nexport type Old = 1;\n'
@@ -454,7 +417,7 @@ describe(generateTypes, () => {
 
   it('leaves a file it did not generate alone when the package exports no types', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(emptyScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     fs.writeFileSync(outputPath, 'export type Mine = 1;\n');
 
     const result = await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
@@ -465,7 +428,7 @@ describe(generateTypes, () => {
 
   it('reports a file whose content is already current as unchanged and leaves it untouched', async () => {
     const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-    const outputPath = path.join(tmpDir, 'native.types.ts');
+    const outputPath = path.join(tmpDir, 'package.generated.ts');
     await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
     const past = new Date(2020, 0, 1);
     fs.utimesSync(outputPath, past, past);
@@ -479,7 +442,7 @@ describe(generateTypes, () => {
   describe('with check', () => {
     it('reports an up-to-date file', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-      const outputPath = path.join(tmpDir, 'native.types.ts');
+      const outputPath = path.join(tmpDir, 'package.generated.ts');
       await generateTypes({ packageDir: tmpDir, outputPath, scannerPath });
 
       const result = await generateTypes({
@@ -494,7 +457,7 @@ describe(generateTypes, () => {
 
     it('reports a file with outdated content as stale and does not rewrite it', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-      const outputPath = path.join(tmpDir, 'native.types.ts');
+      const outputPath = path.join(tmpDir, 'package.generated.ts');
       const old = '// @generated by expo-modules-cli. Do not edit by hand.\nexport type Old = 1;\n';
       fs.writeFileSync(outputPath, old);
 
@@ -511,7 +474,7 @@ describe(generateTypes, () => {
 
     it('reports a missing file as stale and does not create it', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-      const outputPath = path.join(tmpDir, 'pkg', 'src', 'native.types.ts');
+      const outputPath = path.join(tmpDir, 'pkg', 'src', 'package.generated.ts');
 
       const result = await generateTypes({
         packageDir: tmpDir,
@@ -526,7 +489,7 @@ describe(generateTypes, () => {
 
     it('reports a generated file the package no longer needs as stale and keeps it', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(emptyScan) });
-      const outputPath = path.join(tmpDir, 'native.types.ts');
+      const outputPath = path.join(tmpDir, 'package.generated.ts');
       const old = '// @generated by expo-modules-cli. Do not edit by hand.\nexport type Old = 1;\n';
       fs.writeFileSync(outputPath, old);
 
@@ -543,7 +506,7 @@ describe(generateTypes, () => {
 
     it('still refuses a file it did not generate', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-      const outputPath = path.join(tmpDir, 'native.types.ts');
+      const outputPath = path.join(tmpDir, 'package.generated.ts');
       fs.writeFileSync(outputPath, 'export type Mine = 1;\n');
 
       await expect(
@@ -553,14 +516,14 @@ describe(generateTypes, () => {
   });
 
   describe('output path resolution', () => {
-    it('writes to src/native.types.ts by default when outputPath is omitted', async () => {
+    it('writes to src/package.generated.ts by default when outputPath is omitted', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
       const packageDir = path.join(tmpDir, 'pkg');
       fs.mkdirSync(packageDir);
 
       const result = await generateTypes({ packageDir, scannerPath });
 
-      const expectedPath = path.join(packageDir, 'src', 'native.types.ts');
+      const expectedPath = path.join(packageDir, 'src', 'package.generated.ts');
       expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
       expect(fs.existsSync(expectedPath)).toBe(true);
     });
@@ -573,13 +536,13 @@ describe(generateTypes, () => {
         path.join(packageDir, 'expo-module.config.json'),
         JSON.stringify({
           platforms: ['apple', 'android'],
-          typegen: { output: 'src/app-metrics/native.types.ts' },
+          typegen: { output: 'src/app-metrics/package.generated.ts' },
         })
       );
 
       const result = await generateTypes({ packageDir, scannerPath });
 
-      const expectedPath = path.join(packageDir, 'src', 'app-metrics', 'native.types.ts');
+      const expectedPath = path.join(packageDir, 'src', 'app-metrics', 'package.generated.ts');
       expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
       expect(fs.existsSync(expectedPath)).toBe(true);
     });
@@ -587,18 +550,21 @@ describe(generateTypes, () => {
     it.each([
       ['has no typegen field', { platforms: ['apple'] }],
       ['has an empty typegen object', { typegen: {} }],
-    ])('falls back to src/native.types.ts when expo-module.config.json %s', async (_, config) => {
-      const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
-      const packageDir = path.join(tmpDir, 'pkg');
-      fs.mkdirSync(packageDir);
-      fs.writeFileSync(path.join(packageDir, 'expo-module.config.json'), JSON.stringify(config));
+    ])(
+      'falls back to src/package.generated.ts when expo-module.config.json %s',
+      async (_, config) => {
+        const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
+        const packageDir = path.join(tmpDir, 'pkg');
+        fs.mkdirSync(packageDir);
+        fs.writeFileSync(path.join(packageDir, 'expo-module.config.json'), JSON.stringify(config));
 
-      const result = await generateTypes({ packageDir, scannerPath });
+        const result = await generateTypes({ packageDir, scannerPath });
 
-      const expectedPath = path.join(packageDir, 'src', 'native.types.ts');
-      expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
-      expect(fs.existsSync(expectedPath)).toBe(true);
-    });
+        const expectedPath = path.join(packageDir, 'src', 'package.generated.ts');
+        expect(result.outcome).toEqual({ kind: 'written', outputPath: expectedPath });
+        expect(fs.existsSync(expectedPath)).toBe(true);
+      }
+    );
 
     it('prefers an explicit outputPath over typegen.output in expo-module.config.json', async () => {
       const scannerPath = writeFakeScanner({ stdout: JSON.stringify(sampleScan) });
@@ -917,9 +883,9 @@ describe(generateTypes, () => {
       );
       const result = await generateTypes({ packageDir, scannerPath });
       expect(result.warnings).toEqual([]);
-      expect(fs.readFileSync(path.join(packageDir, 'src', 'native.types.ts'), 'utf8')).toContain(
-        "import type { default as Status } from './types';"
-      );
+      expect(
+        fs.readFileSync(path.join(packageDir, 'src', 'package.generated.ts'), 'utf8')
+      ).toContain("import type { default as Status } from './types';");
     });
 
     it.each([
@@ -994,7 +960,7 @@ describe(generateTypes, () => {
       fs.writeFileSync(configPath, '{"typegen": {"types": {"__proto__": "string"}}}');
       const result = await generateTypes({ packageDir, scannerPath: protoScannerPath });
       expect(result.outcome.kind).toBe('written');
-      const output = fs.readFileSync(path.join(packageDir, 'src', 'native.types.ts'), 'utf8');
+      const output = fs.readFileSync(path.join(packageDir, 'src', 'package.generated.ts'), 'utf8');
       expect(output).toContain('readonly proto: string;');
       expect(output).toContain('readonly str: unknown;');
       expect(result.warnings).toEqual([

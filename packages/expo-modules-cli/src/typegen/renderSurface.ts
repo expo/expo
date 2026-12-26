@@ -32,17 +32,6 @@ export type RenderWarning = {
   message: string;
 };
 
-/** The `package.json` of the scanned package. */
-export type PackageManifest = {
-  /** Absolute path of the file. */
-  path: string;
-  /**
-   * The `name` field: the key of the package in `expo.packages`. `null` when the file or the field
-   * is missing.
-   */
-  name: string | null;
-};
-
 export type TypegenTypeImport = {
   /** Module specifier to import the type from, such as `'expo-image'` or `'./types'`. */
   from: string;
@@ -199,13 +188,6 @@ const NATIVE_SYNTHETIC_EVENT = { name: 'NativeSyntheticEvent', from: 'react-nati
 /** The name of the type of the object that `requireNative` returns for the package. */
 const PACKAGE_TYPE_NAME = 'NativePackage';
 
-/**
- * The function that returns the native package, which is the default export of the file. It returns
- * `null` on the platforms where the package has no native package, so importing the file doesn't
- * throw there.
- */
-const REQUIRE_OPTIONAL_NATIVE = { name: 'requireOptionalNative', from: EXPO_PACKAGE };
-
 /** The types that the declarations of views import, so a scanned declaration can't take their names. */
 const VIEW_IMPORTS = [VIEW_PROPS_BASE, HOST_INSTANCE, NATIVE_SYNTHETIC_EVENT];
 
@@ -233,12 +215,11 @@ const GENERATED_GLOBAL_TYPES = new Set([
  * Renders a scanned surface as one TypeScript file: enums first, then records, unions, shared
  * objects, `@JSClass` classes, modules, and views, so every declaration precedes the ones that
  * reference it. References to types the `expo` and `react-native` packages provide become type-only
- * imports. The file ends with the type of the native package and, when `manifest` has a name, the
- * default export of the package from `requireOptionalNative`.
+ * imports. The file ends with `NativePackage`, the type of the object that `requireNative` returns
+ * for the package.
  */
 export function renderSurface(
   scanned: ExportedSurface,
-  manifest: PackageManifest,
   options: RenderSurfaceOptions = {}
 ): RenderedSurface {
   const surface = withoutBackticks(scanned);
@@ -258,12 +239,6 @@ export function renderSurface(
     if (BASE_CLASS_NAMES.has(name)) {
       return (
         `the TypeScript name '${name}' belongs to the base class imported from '${EXPO_PACKAGE}', ` +
-        'so this declaration was skipped'
-      );
-    }
-    if (name === REQUIRE_OPTIONAL_NATIVE.name) {
-      return (
-        `the TypeScript name '${name}' belongs to the function imported from '${EXPO_PACKAGE}', ` +
         'so this declaration was skipped'
       );
     }
@@ -341,8 +316,6 @@ export function renderSurface(
     names.add(specifier);
     imports.set(from, names);
   };
-  // Module specifier -> value names to import from it.
-  const valueImports = new Map<string, Set<string>>();
   const customTypes = options.types ?? {};
   const resolveCustomType = (
     swiftName: string,
@@ -354,15 +327,6 @@ export function renderSurface(
     }
     const exported = mapping.name ?? typeName(swiftName);
     const local = mapping.as ?? exported;
-    if (local === REQUIRE_OPTIONAL_NATIVE.name) {
-      warn(
-        'unknown',
-        `mapped type '${swiftName}' imports '${local}' from '${mapping.from}', which conflicts ` +
-          `with '${REQUIRE_OPTIONAL_NATIVE.name}' imported from '${REQUIRE_OPTIONAL_NATIVE.from}'; ` +
-          'set "as" in typegen.types to alias it, rendered as unknown'
-      );
-      return 'unknown';
-    }
     const existingImport = importedBindings.get(local);
     if (existingImport) {
       if (existingImport.from === mapping.from && existingImport.exported === exported) {
@@ -539,21 +503,6 @@ export function renderSurface(
   ];
   if (hasPackageType && packageType) {
     declarations.push(packageType);
-    if (manifest.name) {
-      valueImports.set(REQUIRE_OPTIONAL_NATIVE.from, new Set([REQUIRE_OPTIONAL_NATIVE.name]));
-      declarations.push(
-        `export default ${REQUIRE_OPTIONAL_NATIVE.name}<${PACKAGE_TYPE_NAME}>(${stringLiteral(manifest.name)});\n`
-      );
-    } else {
-      warnings.push({
-        kind: 'skipped',
-        file: manifest.path,
-        location: 'name',
-        message:
-          'the package has no name, so the file does not export its native package. Add the npm ' +
-          'name of the package',
-      });
-    }
   } else if (packageType) {
     const owner = rendered.find((declaration) => declaration.name === PACKAGE_TYPE_NAME);
     warnings.push({
@@ -566,27 +515,21 @@ export function renderSurface(
   if (declarations.length === 0) {
     return { source: null, warnings, counts, declarations: rendered };
   }
-  const importBlock = [...new Set([...imports.keys(), ...valueImports.keys()])]
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-    .map((from) => {
-      const values = [...(valueImports.get(from) ?? [])].sort();
-      const types = [...(imports.get(from) ?? [])].sort();
-      if (values.length === 0) {
-        return `import type { ${types.join(', ')} } from ${stringLiteral(from)};\n`;
-      }
-      const names = [...values, ...types.map((name) => `type ${name}`)];
-      return `import { ${names.join(', ')} } from ${stringLiteral(from)};\n`;
-    })
+  const importBlock = [...imports.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(
+      ([from, names]) =>
+        `import type { ${[...names].sort().join(', ')} } from ${stringLiteral(from)};\n`
+    )
     .join('');
   const sections = importBlock ? [HEADER, importBlock, ...declarations] : [HEADER, ...declarations];
   return { source: sections.join('\n'), warnings, counts, declarations: rendered };
 }
 
 /**
- * An `Enumerable` enum crosses the boundary as its raw value, so it renders as a TS enum whose
- * members carry the Swift case names and raw values. Cases without a written value are left
- * without one too: TS fills them in with the same rule as Swift, `0` for the first case and one
- * more than the predecessor for each next one.
+ * An `Enumerable` enum crosses the boundary as its raw value, so it renders as a union of those
+ * literal values. Integer cases without a written value follow Swift's rule: `0` for the first
+ * case and one more than the predecessor for each next one.
  */
 function renderEnum(enumeration: ExportedEnum, makeContext: ContextFactory): string {
   const { file, rawType, cases } = enumeration;
@@ -602,12 +545,9 @@ function renderEnum(enumeration: ExportedEnum, makeContext: ContextFactory): str
   let members: string[];
   if (rawType.kind === 'primitive' && rawType.typeof === 'string') {
     // A string case without a written value takes its own name; the scanner already applied that.
-    members = cases.map(
-      (enumCase) =>
-        `${memberName(enumCase.name)} = ${stringLiteral(enumCase.rawValue ?? enumCase.name)}`
-    );
+    members = cases.map((enumCase) => stringLiteral(enumCase.rawValue ?? enumCase.name));
   } else if (rawType.kind === 'primitive' && rawType.typeof === 'number') {
-    const rendered = renderIntegerMembers(enumeration, makeContext);
+    const rendered = renderNumericMembers(enumeration, makeContext);
     if (rendered === null) {
       return `export type ${name} = number;\n`;
     }
@@ -621,9 +561,9 @@ function renderEnum(enumeration: ExportedEnum, makeContext: ContextFactory): str
     return `export type ${name} = unknown;\n`;
   }
   if (members.length === 0) {
-    return `export enum ${name} {}\n`;
+    return `export type ${name} = never;\n`;
   }
-  return `export enum ${name} {\n${members.map((member) => `  ${member},\n`).join('')}}\n`;
+  return `export type ${name} = ${members.join(' | ')};\n`;
 }
 
 /**
@@ -631,22 +571,33 @@ function renderEnum(enumeration: ExportedEnum, makeContext: ContextFactory): str
  * or `0o` digits with optional `_` separators, or a decimal with a fraction.
  */
 const NUMERIC_LITERAL =
-  /^\s*(-?)(?:(0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+)|(\d[\d_]*)(\.\d[\d_]*)?)\s*$/;
+  /^\s*(-?)(?:(0[xX][0-9a-fA-F][0-9a-fA-F_]*|0[bB][01][01_]*|0[oO][0-7][0-7_]*)|(\d[\d_]*)(\.\d[\d_]*)?)\s*$/;
 
 /**
- * An integer enum's members with each written raw value normalized to a decimal literal, or `null`
- * when a value is an expression, which the caller renders as `number`. Only literals pass: Swift
- * reads `0123` as decimal while TS rejects it, and JS bitwise operators and shifts work on 32 bits,
- * so `1 << 40` would silently change value.
+ * A numeric enum's raw values normalized to decimal literals, filling in implicit integer cases
+ * (`0` for the first, then predecessor + 1), or `null` when a value cannot be evaluated without
+ * compiling, which the caller renders as `number`. Only literals pass: Swift reads `0123` as
+ * decimal while TS rejects it, and JS bitwise operators and shifts work on 32 bits, so `1 << 40`
+ * would silently change value.
  */
-function renderIntegerMembers(
+function renderNumericMembers(
   enumeration: ExportedEnum,
   makeContext: ContextFactory
 ): string[] | null {
   const members: string[] = [];
+  let nextImplicit: bigint | null = 0n;
   for (const enumCase of enumeration.cases) {
     if (enumCase.rawValue === undefined) {
-      members.push(memberName(enumCase.name));
+      if (nextImplicit === null) {
+        makeContext(enumeration.file, `${enumeration.name}.${enumCase.name}`).warn(
+          'loosened',
+          'implicit raw value after a non-integer raw value cannot be evaluated, so the enum was ' +
+            'rendered as number'
+        );
+        return null;
+      }
+      members.push(nextImplicit.toString());
+      nextImplicit += 1n;
       continue;
     }
     const literal = normalizeNumericLiteral(enumCase.rawValue);
@@ -658,26 +609,38 @@ function renderIntegerMembers(
       );
       return null;
     }
-    members.push(`${memberName(enumCase.name)} = ${literal}`);
+    members.push(literal.text);
+    nextImplicit = literal.integer !== null ? literal.integer + 1n : null;
   }
   return members;
 }
 
-/** The decimal spelling of a Swift numeric literal, or `null` when the text is not one. */
-function normalizeNumericLiteral(text: string): string | null {
+/**
+ * The decimal spelling of a Swift numeric literal and its exact integer value when it is an
+ * integer, or `null` when the text is not a numeric literal.
+ */
+function normalizeNumericLiteral(text: string): { text: string; integer: bigint | null } | null {
   const match = NUMERIC_LITERAL.exec(text);
   if (!match) {
     return null;
   }
   const [, sign, prefixed, integer, fraction] = match;
   if (prefixed) {
-    return `${sign}${BigInt(prefixed.replace(/_/g, '')).toString()}`;
+    const value = BigInt(prefixed.replace(/_/g, ''));
+    const signed = sign === '-' ? -value : value;
+    return { text: signed.toString(), integer: signed };
   }
   const digits = (integer ?? '').replace(/_/g, '');
   if (fraction) {
-    return `${sign}${Number(`${digits}${fraction.replace(/_/g, '')}`)}`;
+    const num = Number(`${digits}${fraction.replace(/_/g, '')}`);
+    if (!Number.isFinite(num)) {
+      return null;
+    }
+    return { text: sign === '-' && num !== 0 ? `-${num}` : `${num}`, integer: null };
   }
-  return `${sign}${BigInt(digits).toString()}`;
+  const value = BigInt(digits);
+  const signed = sign === '-' ? -value : value;
+  return { text: signed.toString(), integer: signed };
 }
 
 /** A single-quoted TypeScript string literal with escapes for quotes, backslashes, and line breaks. */
