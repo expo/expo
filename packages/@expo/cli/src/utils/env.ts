@@ -294,6 +294,11 @@ class Env {
     return boolish('EXPO_UNSTABLE_LIVE_BINDINGS', true);
   }
 
+  /** Enable dev server transactions, which hold Fast Refresh while a tool changes the project. */
+  get EXPO_UNSTABLE_AGENT_TRANSACTIONS(): boolean {
+    return boolish('EXPO_UNSTABLE_AGENT_TRANSACTIONS', false);
+  }
+
   /**
    * Enable the experimental MCP integration or further specify the MCP server URL.
    */
