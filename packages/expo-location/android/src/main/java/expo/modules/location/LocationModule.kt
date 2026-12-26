@@ -74,6 +74,11 @@ import kotlin.math.abs
 
 private class LocationWatch(val request: LocationRequest, val callback: LocationCallback)
 
+private class HeadingWatch(val headingFilterDegrees: Double?) {
+  var lastAzimuth = 0f
+  var lastUpdate: Long = 0
+}
+
 class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   private var mGeofield: GeomagneticField? = null
   private val mLocationWatches = HashMap<Int, LocationWatch>()
@@ -85,12 +90,9 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
   private var mGravity: FloatArray = FloatArray(9)
   private var mGeomagnetic: FloatArray = FloatArray(9)
-  private var mHeadingId = 0
-  private var mLastAzimuth = 0f
+  private val mHeadingWatches = ConcurrentHashMap<Int, HeadingWatch>()
   private var mAccuracy = 0
-  private var mLastUpdate: Long = 0
   private var mGeocoderPaused = false
-  private var mHeadingFilterDegrees: Double? = null
 
   // Motion activity
   private val mMotionActivityWatchIds: MutableSet<Int> = ConcurrentHashMap.newKeySet()
@@ -201,8 +203,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     }
 
     AsyncFunction("watchDeviceHeading") { watchId: Int, options: HeadingOptions ->
-      mHeadingId = watchId
-      mHeadingFilterDegrees = options.headingFilter
+      mHeadingWatches[watchId] = HeadingWatch(options.headingFilter)
       return@AsyncFunction startHeadingUpdate()
     }
 
@@ -253,8 +254,10 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
       }
 
       // Check if we want to stop watching location or compass
-      if (watchId == mHeadingId) {
-        destroyHeadingWatch()
+      if (mHeadingWatches.remove(watchId) != null) {
+        if (mHeadingWatches.isEmpty()) {
+          destroyHeadingWatch()
+        }
       } else {
         removeLocationUpdatesForRequest(watchId)
       }
@@ -657,25 +660,29 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     if (success) {
       val orientation = FloatArray(3)
       SensorManager.getOrientation(rotationMatrix, orientation)
+      val now = System.currentTimeMillis()
 
-      // Make sure Delta is big enough to warrant an update
-      // Currently: 50ms and ~2 degrees of change (android has a lot of useless updates block up the sending)
-      if (abs(orientation[0] - mLastAzimuth) > headingDegreeDelta() && System.currentTimeMillis() - mLastUpdate > TIME_DELTA) {
-        mLastAzimuth = orientation[0]
-        mLastUpdate = System.currentTimeMillis()
-        val magneticNorth: Float = calcMagNorth(orientation[0])
-        val trueNorth: Float = calcTrueNorth(magneticNorth)
+      for ((watchId, watch) in mHeadingWatches) {
+        // Make sure Delta is big enough to warrant an update
+        // Currently: 50ms and ~2 degrees of change (android has a lot of useless updates block up the sending)
+        val azimuthDelta = abs(orientation[0] - watch.lastAzimuth)
+        if (azimuthDelta > headingDegreeDelta(watch.headingFilterDegrees) && now - watch.lastUpdate > TIME_DELTA) {
+          watch.lastAzimuth = orientation[0]
+          watch.lastUpdate = now
+          val magneticNorth: Float = calcMagNorth(orientation[0])
+          val trueNorth: Float = calcTrueNorth(magneticNorth)
 
-        // Write data to send back to React
-        val response = HeadingEventResponse(
-          watchId = mHeadingId,
-          heading = Heading(
-            trueHeading = trueNorth,
-            magHeading = magneticNorth,
-            accuracy = mAccuracy
+          // Write data to send back to React
+          val response = HeadingEventResponse(
+            watchId = watchId,
+            heading = Heading(
+              trueHeading = trueNorth,
+              magHeading = magneticNorth,
+              accuracy = mAccuracy
+            )
           )
-        )
-        sendEvent(HEADING_EVENT_NAME, response.toBundle())
+          sendEvent(HEADING_EVENT_NAME, response.toBundle())
+        }
       }
     }
   }
@@ -692,8 +699,8 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     return (azimuthDeg + 360) % 360
   }
 
-  private fun headingDegreeDelta(): Double {
-    val degrees = mHeadingFilterDegrees ?: return DEGREE_DELTA
+  private fun headingDegreeDelta(headingFilterDegrees: Double?): Double {
+    val degrees = headingFilterDegrees ?: return DEGREE_DELTA
     // 0 or negative disables the degree gate, leaving only the time rate limit.
     if (degrees <= 0.0) {
       return 0.0
@@ -716,10 +723,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     mGravity = FloatArray(9)
     mGeomagnetic = FloatArray(9)
     mGeofield = null
-    mHeadingId = 0
-    mLastAzimuth = 0f
     mAccuracy = 0
-    mHeadingFilterDegrees = null
   }
 
   private fun resumeGeocoder() {
@@ -730,7 +734,7 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   }
 
   private fun resumeHeadingWatch() {
-    if (mHeadingId == 0) {
+    if (mHeadingWatches.isEmpty()) {
       return
     }
     startHeadingUpdate()
