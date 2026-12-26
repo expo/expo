@@ -48,7 +48,7 @@ describe(scanPackage, () => {
 
   it('explains a missing scanner executable', async () => {
     await expect(scanPackage('/pkg', { binaryPath: path.join(tmpDir, 'nope') })).rejects.toThrow(
-      /was not found at .*nope.*reinstall your JavaScript dependencies, including the optional ones/
+      /was not found at .*nope\. .*for macOS, Windows, and Linux with glibc .*including the optional ones\. On other platforms, .*--scanner/
     );
   });
 

@@ -75,8 +75,18 @@ jobs:
         env:
           TURBO_SCM_BASE: ${{ github.base_ref || github.event.before || 'main' }}
         run: |
-          pnpm turbo run build typecheck typegen-check mockgen-check test \
+          pnpm turbo run build typecheck test \
             --affected \
+            --filter="./packages/**" \
+            --continue=dependencies-successful
+
+      # Not `--affected`: Turbo ignores peer dependencies, so a change to `expo-modules-cli` would
+      # skip the packages that have `expo` only as a peer dependency.
+      - name: 🧐 Check generated types and mocks
+        if: github.event_name != 'schedule' &&
+          github.event.inputs.checkAll != 'check-all'
+        run: |
+          pnpm turbo run typegen-check mockgen-check \
             --filter="./packages/**" \
             --continue=dependencies-successful
 

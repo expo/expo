@@ -119,7 +119,7 @@ describe(runExpand, () => {
 
   it('explains a missing executable', async () => {
     await expect(runExpand(path.join(tmpDir, 'nope'), ['expand', 'ios'])).rejects.toThrow(
-      `The Expo Modules executable was not found at ${path.join(tmpDir, 'nope')}.`
+      /was not found at .*nope\. .*for macOS, Windows, and Linux with glibc .*including the optional ones\. On other platforms, .*--scanner/
     );
   });
 });
