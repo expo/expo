@@ -58,9 +58,11 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: E2E Test @expo/fingerprint
+        # Each e2e test file creates its own temp project, so files can run in parallel. The work is
+        # mostly waiting on installs and CocoaPods rather than CPU, so use more workers than cores.
         run: |
           pnpm tsc
-          pnpm jest --config e2e/jest.config.js --ci --runInBand
+          pnpm jest --config e2e/jest.config.js --ci --maxWorkers=4
         working-directory: packages/@expo/fingerprint
       - name: ⚙️  Create temp project
         run: |
