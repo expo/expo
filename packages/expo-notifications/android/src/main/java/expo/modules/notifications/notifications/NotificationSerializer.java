@@ -136,6 +136,9 @@ public class NotificationSerializer {
     } else {
       serializedContent.putString("image", null);
     }
+    if (content instanceof NotificationContent localContent && localContent.getConversation() != null) {
+      serializedContent.putBundle("conversation", localContent.getConversation().toBundle());
+    }
     return serializedContent;
   }
 
