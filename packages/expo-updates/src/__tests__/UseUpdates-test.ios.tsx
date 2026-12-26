@@ -2,7 +2,8 @@ import { act, render, screen } from '@testing-library/react-native';
 
 import type { Manifest, UpdatesNativeStateMachineContext } from '../Updates.types';
 import { emitTestStateChangeEvent, resetLatestContext } from '../UpdatesEmitter';
-import { updateFromManifest } from '../UseUpdatesUtils';
+import { UpdateInfoType } from '../UseUpdates.types';
+import { updateFromManifest, updatesStateFromContext } from '../UseUpdatesUtils';
 import UseUpdatesTestApp from './UseUpdatesTestApp';
 
 type UpdatesNativeStateChangeTestEvent = {
@@ -309,6 +310,51 @@ describe('useUpdates()', () => {
       expect(result?.updateId).toEqual('0000-2222');
       expect(result?.createdAt).toEqual(mockDate);
       expect(result?.manifest).toEqual(manifest);
+    });
+
+    it('updatesStateFromContext() omits downloadedUpdate for an unfetched rollback', () => {
+      const state = updatesStateFromContext({
+        isStartupProcedureRunning: false,
+        isUpdateAvailable: true,
+        isUpdatePending: false,
+        isChecking: false,
+        isDownloading: false,
+        isRestarting: false,
+        restartCount: 0,
+        sequenceNumber: 1,
+        downloadProgress: 0,
+        rollback: { commitTime: mockDate.toISOString() },
+      });
+
+      expect(state.availableUpdate).toEqual({
+        type: UpdateInfoType.ROLLBACK,
+        createdAt: mockDate,
+        manifest: undefined,
+        updateId: undefined,
+      });
+      expect(state.downloadedUpdate).toBeUndefined();
+    });
+
+    it('updatesStateFromContext() sets downloadedUpdate for a fetched rollback', () => {
+      const state = updatesStateFromContext({
+        isStartupProcedureRunning: false,
+        isUpdateAvailable: true,
+        isUpdatePending: true,
+        isChecking: false,
+        isDownloading: false,
+        isRestarting: false,
+        restartCount: 0,
+        sequenceNumber: 2,
+        downloadProgress: 1,
+        rollback: { commitTime: mockDate.toISOString() },
+      });
+
+      expect(state.downloadedUpdate).toEqual({
+        type: UpdateInfoType.ROLLBACK,
+        createdAt: mockDate,
+        manifest: undefined,
+        updateId: undefined,
+      });
     });
   });
 });
