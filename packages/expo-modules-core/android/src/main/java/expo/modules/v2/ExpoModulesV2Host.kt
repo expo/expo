@@ -84,13 +84,11 @@ class ExpoModulesV2Host {
     moduleNames: Map<Class<out Module>, String>
   ) {
     try {
-      val packages = provider?.getPackages().orEmpty()
-        .mapValues { (packageName, expoPackage) ->
-          expoPackage.modules
-            .mapNotNull(moduleNames::get)
-            .filterNot { isShadowedByClassicModule(appContext, packageName, it) }
-        }
-        .filterValues { it.isNotEmpty() }
+      val packages = moduleNamesByPackage(
+        packages = provider?.getPackages().orEmpty(),
+        registeredNames = moduleNames,
+        hasClassicModule = appContext.registry::hasModule
+      )
 
       appContext.runtime.jsiContext.installExpoPackages(
         packages.keys.toTypedArray(),
@@ -99,23 +97,6 @@ class ExpoModulesV2Host {
     } catch (e: Throwable) {
       logger.error("❌ Cannot install Expo Modules v2 packages on globalThis.expo.packages: $e", e)
     }
-  }
-
-  // The package objects read their modules from `expo.modules`, which returns the classic module when
-  // both APIs have one with the same name. A package must not export the module of another package.
-  private fun isShadowedByClassicModule(
-    appContext: AppContext,
-    packageName: String,
-    moduleName: String
-  ): Boolean {
-    if (!appContext.registry.hasModule(moduleName)) {
-      return false
-    }
-    logger.warn(
-      "⚠️ The module '$moduleName' is not available in expo.packages[\"$packageName\"], because another " +
-        "module, declared with the Expo Modules API 1.0, has the same name. Rename one of the modules."
-    )
-    return true
   }
 
   // Fabric needs the component descriptor of a view before JavaScript renders it, so the views are

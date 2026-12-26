@@ -8,9 +8,11 @@ process.cwd = () => path.join(__dirname, '../__fixtures__/native-package');
 const { requireNative, requireOptionalNative } = require('expo-modules-core');
 
 describe('package mocks of Expo Modules API 2.0 on Android', () => {
-  it('has no packages, like native', () => {
+  it('has no packages', () => {
     expect(requireOptionalNative(FIXTURE_PACKAGE_NAME)).toBeNull();
-    expect(() => requireNative(FIXTURE_PACKAGE_NAME)).toThrow('Like native, only iOS has packages');
+    expect(() => requireNative(FIXTURE_PACKAGE_NAME)).toThrow(
+      'jest-expo creates package objects only on iOS'
+    );
   });
 
   it('returns the module from the package mock from requireNativeModule', async () => {

@@ -3,6 +3,7 @@
 #include "ExpoHeader.pch"
 #include "JSIContext.h"
 #include "Exceptions.h"
+#include "ExpoPackagesHostObject.h"
 #include "JavaReferencesCache.h"
 #include "JSReferencesCache.h"
 #include "JSIUtils.h"
@@ -328,30 +329,6 @@ void JSIContext::installModuleClasses() {
   sharedObjectClass.setProperty(runtime, "__resolveInWorklet", std::move(resolveInWorklet));
 }
 
-/**
- * Defines an enumerable property whose first read creates the value with `initializer`. That read
- * replaces the getter with the value, so later reads don't call native code.
- */
-static void defineLazyProperty(
-  jsi::Runtime &runtime,
-  jsi::Object &object,
-  const std::string &name,
-  std::function<jsi::Value(jsi::Runtime &runtime)> initializer
-) {
-  common::defineProperty(runtime, &object, name.c_str(), common::PropertyDescriptor{
-    .configurable = true,
-    .enumerable = true,
-    .get = [name, initializer = std::move(initializer)](jsi::Runtime &runtime, jsi::Object thisObject) {
-      jsi::Value value = initializer(runtime);
-      common::defineProperty(runtime, &thisObject, name.c_str(), common::PropertyDescriptor{
-        .enumerable = true,
-        .value = jsi::Value(runtime, value)
-      });
-      return value;
-    }
-  });
-}
-
 void JSIContext::installExpoPackages(
   jni::alias_ref<jni::JArrayClass<jstring>> packageNames,
   jni::alias_ref<jni::JArrayClass<jni::JArrayClass<jstring>::javaobject>> moduleNames
@@ -363,33 +340,20 @@ void JSIContext::installExpoPackages(
     return;
   }
 
-  jsi::Object packages(runtime);
-
+  ExpoPackagesHostObject::ModuleNames modulesByPackage;
   for (size_t i = 0; i < packageNames->size(); i++) {
     auto packageModules = moduleNames->getElement(i);
-    std::vector<std::string> packageModuleNames;
-    packageModuleNames.reserve(packageModules->size());
+    auto &names = modulesByPackage[packageNames->getElement(i)->toStdString()];
+    names.reserve(packageModules->size());
     for (size_t j = 0; j < packageModules->size(); j++) {
-      packageModuleNames.push_back(packageModules->getElement(j)->toStdString());
+      names.push_back(packageModules->getElement(j)->toStdString());
     }
-
-    defineLazyProperty(
-      runtime,
-      packages,
-      packageNames->getElement(i)->toStdString(),
-      [packageModuleNames = std::move(packageModuleNames)](jsi::Runtime &runtime) -> jsi::Value {
-        jsi::Object packageObject(runtime);
-        for (const auto &moduleName: packageModuleNames) {
-          defineLazyProperty(runtime, packageObject, moduleName, [moduleName](jsi::Runtime &runtime) {
-            return common::getCoreObject(runtime)
-              .getPropertyAsObject(runtime, "modules")
-              .getProperty(runtime, moduleName.c_str());
-          });
-        }
-        return packageObject;
-      }
-    );
   }
+
+  auto packages = jsi::Object::createFromHostObject(
+    runtime,
+    std::make_shared<ExpoPackagesHostObject>(std::move(modulesByPackage))
+  );
 
   // A read-only and enumerable property, like `expo.packages` on iOS.
   common::defineProperty(runtime, &coreObject, "packages", common::PropertyDescriptor{

@@ -21,7 +21,7 @@ export function requireNative<PackageType = any>(packageName: string): PackageTy
     throw new Error(
       `Cannot find native modules of the '${packageName}' package. ` +
         `Only modules declared with the Expo Modules API 2.0 (\`@ExpoModule\`) are exported by package. ` +
-        `Use \`requireNativeModule\` for other modules. If the package has such modules, make sure it is installed and rebuild the app, because native code changes require a new build.`
+        `Use \`requireNativeModule\` for other modules. If the package has such modules, make sure it is installed and up to date, then rebuild the app, because native code changes require a new build.`
     );
   }
   return nativePackage;
