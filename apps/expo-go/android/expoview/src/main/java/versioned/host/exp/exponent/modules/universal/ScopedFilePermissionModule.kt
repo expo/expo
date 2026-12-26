@@ -7,8 +7,10 @@ import java.io.File
 import java.io.IOException
 import java.util.EnumSet
 
-class ScopedFilePermissionService(private val scopedContext: ScopedContext) :
-  FilePermissionService() {
+class ScopedFilePermissionService(
+  private val scopedContext: ScopedContext,
+  private val getUpdateAssets: () -> List<File> = { emptyList() }
+) : FilePermissionService() {
   override fun getPathPermissions(context: Context, path: String): EnumSet<Permission> {
     return try {
       val canonicalPath = File(path).canonicalPath
@@ -24,6 +26,9 @@ class ScopedFilePermissionService(private val scopedContext: ScopedContext) :
 
       val dataDirCanonicalPath = File(scopedContext.context.applicationInfo.dataDir).canonicalPath
       if (canonicalPath.isInDirectory(dataDirCanonicalPath)) {
+        if (getUpdateAssets().any { it.canonicalPath == canonicalPath }) {
+          return EnumSet.of(Permission.READ)
+        }
         return EnumSet.noneOf(Permission::class.java)
       }
 

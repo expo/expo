@@ -31,8 +31,6 @@ import expo.modules.manifests.core.Manifest
 import fr.greweb.reactnativeviewshot.RNViewShotModule
 import host.exp.exponent.analytics.EXL
 import host.exp.exponent.kernel.ExperienceKey
-import host.exp.exponent.kernel.KernelConstants
-import host.exp.exponent.kernel.KernelProvider
 import host.exp.exponent.utils.ScopedContext
 import org.json.JSONException
 import org.reactnative.maskedview.RNCMaskedViewPackage
@@ -49,6 +47,7 @@ import versioned.host.exp.exponent.modules.internal.ExponentUnsignedAsyncStorage
 import versioned.host.exp.exponent.modules.test.ExponentTestNativeModule
 import versioned.host.exp.exponent.modules.universal.ExpoModuleRegistryAdapter
 import versioned.host.exp.exponent.modules.universal.ScopedModuleRegistryAdapter
+import versioned.host.exp.exponent.modules.universal.getUpdateAssets
 import java.io.UnsupportedEncodingException
 
 // This is an Expo module but not a unimodule
@@ -168,15 +167,10 @@ class ExponentPackage : ReactPackage {
     try {
       val experienceKey = ExperienceKey.fromManifest(manifest)
       val scopedContext = ScopedContext(reactContext, experienceKey)
-      val manifestUrl = experienceProperties[KernelConstants.MANIFEST_URL_KEY] as? String
-      val localAssetFiles = manifestUrl?.let { url ->
-        runCatching { KernelProvider.instance.getAppLoaderForManifestUrl(url)?.launcher?.localAssetFiles }.getOrNull()
-      }
-      val allowedAssetFiles = ScopedWebViewFileAccessPolicy.filesFromLocalAssetMap(localAssetFiles)
       viewManagers.add(
         ScopedRNCWebViewManager(
           experienceKey,
-          ScopedWebViewFileAccessPolicy(scopedContext, experienceKey, allowedAssetFiles)
+          ScopedWebViewFileAccessPolicy(scopedContext, experienceKey, getUpdateAssets(experienceProperties))
         )
       )
     } catch (e: JSONException) {
