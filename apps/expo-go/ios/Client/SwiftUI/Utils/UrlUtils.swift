@@ -2,9 +2,27 @@
 
 import Foundation
 
+// Query parameters that select what Expo Go loads. The rest of a deep link's query belongs to the project.
+private let projectQueryParameters: Set<String> = [
+  "release-channel",
+  "runtime-version",
+  "channel-name",
+  "snack",
+  "snack-channel"
+]
+
 func normalizeUrl(_ url: String) -> String {
-  guard let urlComponents = URLComponents(string: url) else {
+  guard var urlComponents = URLComponents(string: url) else {
     return url
+  }
+
+  // The deep link path does not identify the project, but the query after it can.
+  if let deepLinkRange = urlComponents.path.range(of: "/--/") {
+    urlComponents.path = String(urlComponents.path[..<deepLinkRange.lowerBound])
+    let projectQueryItems = urlComponents.percentEncodedQueryItems?.filter {
+      projectQueryParameters.contains($0.name)
+    } ?? []
+    urlComponents.percentEncodedQueryItems = projectQueryItems.isEmpty ? nil : projectQueryItems
   }
 
   // Build URL without scheme
