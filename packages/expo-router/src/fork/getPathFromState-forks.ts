@@ -114,7 +114,10 @@ export function getPathWithConventionsCollapsed({
             }
             return value.map(encodeCatchAllSegment).join('/');
           }
-          return value;
+          if (!shouldEncodeURISegment) {
+            return value;
+          }
+          return String(value).split('/').map(encodeCatchAllSegment).join('/');
         } else if (route.name.startsWith('[') && route.name.endsWith(']')) {
           return '';
         } else if (p === '*not-found') {

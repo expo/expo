@@ -821,3 +821,43 @@ it.each([
   expect(screen).toHavePathname('/a');
   expect(router.canGoBack()).toBe(false);
 });
+
+it('keeps catch-all array params that contain reserved URL characters', async () => {
+  await renderRouter({
+    index: () => <Text />,
+    'blog/[...slug]': () => <Text testID="blog" />,
+  });
+
+  await act(() =>
+    router.push({ pathname: '/blog/[...slug]', params: { slug: ['a?b c', '50%', 'd#e'] } })
+  );
+
+  expect(screen.getByTestId('blog')).toBeOnTheScreen();
+  expect(screen).toHaveSegments(['blog', '[...slug]']);
+  expect(screen).toHaveSearchParams({ slug: ['a?b c', '50%', 'd#e'] });
+});
+
+it('keeps a catch-all string param that contains reserved URL characters', async () => {
+  await renderRouter({
+    index: () => <Text />,
+    'blog/[...slug]': () => <Text testID="blog" />,
+  });
+
+  await act(() => router.push({ pathname: '/blog/[...slug]', params: { slug: 'a?b c/50%/d#e' } }));
+
+  expect(screen.getByTestId('blog')).toBeOnTheScreen();
+  expect(screen).toHaveSearchParams({ slug: ['a?b c', '50%', 'd#e'] });
+});
+
+it('opens an encoded catch-all URL with the decoded params', async () => {
+  await renderRouter(
+    {
+      index: () => <Text />,
+      'blog/[...slug]': () => <Text testID="blog" />,
+    },
+    { initialUrl: '/blog/a%3Fb%20c/50%25/d%23e' }
+  );
+
+  expect(screen.getByTestId('blog')).toBeOnTheScreen();
+  expect(screen).toHaveSearchParams({ slug: ['a?b c', '50%', 'd#e'] });
+});
