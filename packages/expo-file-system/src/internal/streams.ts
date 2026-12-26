@@ -1,8 +1,10 @@
 import type { FileHandle } from '../File.types';
 
+export const STREAM_CHUNK_SIZE = 64 * 1024;
+
 export class FileSystemReadableStreamSource implements UnderlyingByteSource {
   handle: FileHandle;
-  size: number = 1024;
+  size: number = STREAM_CHUNK_SIZE;
   type = 'bytes' as const;
 
   constructor(handle: FileHandle) {

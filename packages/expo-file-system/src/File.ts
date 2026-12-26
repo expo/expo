@@ -248,7 +248,7 @@ export class File extends ExpoFileSystem.FileSystemFile implements Blob {
   /**
    * Creates a `ReadableStream` that reads from this file using a `FileHandle` internally.
    *
-   * The stream reads in 1024-byte chunks by default. The underlying file handle is
+   * The stream reads in 64 KB chunks by default. The underlying file handle is
    * closed automatically when the stream is fully consumed or cancelled.
    *
    * @return A byte-oriented `ReadableStream` backed by this file.

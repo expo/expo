@@ -1,7 +1,6 @@
 import type { File } from './File';
 import { FileMode } from './File.types';
-
-const STREAM_CHUNK_SIZE = 64 * 1024;
+import { STREAM_CHUNK_SIZE } from './internal/streams';
 
 /**
  * A lazy, range-based slice of a {@link File} that implements the `Blob` interface.
