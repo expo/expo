@@ -1,6 +1,9 @@
 import type { ExpoConfig } from 'expo/config';
 import { ConfigPlugin, WarningAggregator, createRunOncePlugin } from 'expo/config-plugins';
+import fs from 'fs';
 import path from 'path';
+
+import { withSkillsBundle } from './withSkillsBundle';
 
 const pkg = require('../../package.json');
 
@@ -65,6 +68,14 @@ function isWatchedDirectory(
   );
 }
 
+/**
+ * A sibling of the intents directory, because Xcode copies every file in a watched directory into
+ * the app: a SKILL.md there would land loose in the bundle, and two skills would collide.
+ */
+function skillsDirectoryOf(directory: string, projectRoot: string): string {
+  return `${path.resolve(projectRoot, directory)}-skills`;
+}
+
 function buildsForIOS(config: Pick<ExpoConfig, 'platforms'>): boolean {
   return !config.platforms || config.platforms.includes('ios');
 }
@@ -99,6 +110,20 @@ export function withAppIntentsValidation<T extends ValidationConfig>(
         `Or run \`npx expo-app-intents init\` to configure everything automatically.`
     );
   }
+
+  const skillsDirectory = skillsDirectoryOf(props.directory, projectRoot);
+  const watchingSkills = watchedDirectories.find((watchedDirectory) =>
+    isSameOrInside(watchedDirectory, skillsDirectory, projectRoot)
+  );
+  if (watchingSkills && fs.existsSync(skillsDirectory)) {
+    WarningAggregator.addWarningIOS(
+      'expo-app-intents',
+      `The Siri skills directory '${path.relative(projectRoot, skillsDirectory)}' is inside the ` +
+        `watched directory '${watchingSkills}', so Xcode copies each SKILL.md into the app as a ` +
+        `loose file, and two skills fail the build. Watch the intents directory ` +
+        `'${props.directory}' itself instead of a parent directory.`
+    );
+  }
   return config;
 }
 
@@ -123,7 +148,10 @@ const withAppIntents: ConfigPlugin<Props | void> = (config, props) => {
     );
   }
 
-  return withAppIntentsValidation(config, { directory });
+  config = withAppIntentsValidation(config, { directory });
+  return withSkillsBundle(config, {
+    skillsDirectory: skillsDirectoryOf(directory, projectRoot),
+  });
 };
 
 export default createRunOncePlugin(withAppIntents, pkg.name, pkg.version);
