@@ -7,36 +7,36 @@ import type { ExpoDevMenuItem } from './ExpoDevMenu.types';
  * A method that opens development client menu when called.
  */
 export function openMenu(): void {
-  ExpoDevMenu.openMenu();
+  ExpoDevMenu?.openMenu();
 }
 
 /**
  * A method that hides development client menu when called.
  */
 export function hideMenu(): void {
-  ExpoDevMenu.hideMenu();
+  ExpoDevMenu?.hideMenu();
 }
 
 /**
  * A method that closes development client menu when called.
  */
 export function closeMenu(): void {
-  ExpoDevMenu.closeMenu();
+  ExpoDevMenu?.closeMenu();
 }
 
 /**
  * Sets whether the floating tools button is visible.
  */
 export function setToolsButtonVisible(visible: boolean): void {
-  ExpoDevMenu.setToolsButtonVisible(visible);
+  ExpoDevMenu?.setToolsButtonVisible(visible);
 }
 
 let hasRegisteredCallbackListener = false;
 
 function registerCallbackListener() {
   if (!hasRegisteredCallbackListener) {
+    hasRegisteredCallbackListener = true;
     DeviceEventEmitter.addListener('registeredCallbackFired', (name: string) => {
-      hasRegisteredCallbackListener = true;
       const handler = handlers.get(name);
 
       if (handler != null) {
@@ -46,7 +46,9 @@ function registerCallbackListener() {
   }
 }
 
-registerCallbackListener();
+if (ExpoDevMenu != null) {
+  registerCallbackListener();
+}
 
 let handlers = new Map<string, () => void>();
 
@@ -63,7 +65,7 @@ export async function registerDevMenuItems(items: ExpoDevMenuItem[]): Promise<vo
     callbackNames.push({ name: item.name, shouldCollapse: item.shouldCollapse });
   });
 
-  return await ExpoDevMenu.addDevMenuCallbacks(callbackNames);
+  await ExpoDevMenu?.addDevMenuCallbacks(callbackNames);
 }
 
 function syncAvailableAppKeys() {
@@ -76,8 +78,9 @@ function syncAvailableAppKeys() {
   ExpoDevMenu.setAvailableAppKeys(appKeys);
 }
 
-setTimeout(syncAvailableAppKeys, 0);
-// Re-sync after a component switch and fast refresh
-DeviceEventEmitter.addListener('componentSwitched', syncAvailableAppKeys);
+if (ExpoDevMenu != null) {
+  setTimeout(syncAvailableAppKeys, 0);
+  DeviceEventEmitter.addListener('componentSwitched', syncAvailableAppKeys);
+}
 
 export type { ExpoDevMenuItem } from './ExpoDevMenu.types';
