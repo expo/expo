@@ -81,16 +81,20 @@ public final class ViewPropsDecoder<Props: AnyViewProps>: @unchecked Sendable {
       var changedProps = Props.PropSet()
 
       let object = JavaScriptBorrowedValue(runtime, unsafeValuePointer: propsPointer).getObject(in: runtime)
-      object.forEachProperty { key, value in
-        guard let name = Props.PropName(rawValue: key) else {
-          return
+      do {
+        try object.forEachProperty { key, value in
+          guard let name = Props.PropName(rawValue: key) else {
+            return
+          }
+          do {
+            try props._decode(name, from: value, in: runtime)
+            changedProps.insert(Props.propSet(for: name))
+          } catch {
+            reportUndecodableProp(key, of: viewName, error: error)
+          }
         }
-        do {
-          try props._decode(name, from: value, in: runtime)
-          changedProps.insert(Props.propSet(for: name))
-        } catch {
-          reportUndecodableProp(key, of: viewName, error: error)
-        }
+      } catch {
+        reportUndecodableProps(of: viewName, error: error)
       }
 
       if changedProps.isEmpty, let previous {
@@ -187,6 +191,11 @@ public final class ViewPropsDecoder<Props: AnyViewProps>: @unchecked Sendable {
       )
     }
   }
+}
+
+@usableFromInline
+internal func reportUndecodableProps(of viewName: String, error: any Error) {
+  log.warn("Can't decode props of '\(viewName)': \(error)")
 }
 
 /// Logs a prop value that doesn't decode. It's out of line and not generic, so the copy of

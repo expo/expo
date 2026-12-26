@@ -163,13 +163,17 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Calls `body` with the property of the object with the given name, or `undefined` if there is no
   /// such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) rethrows
+  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) throws
     -> R
   {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    let property = pointee.getProperty(jsiRuntime, name.toJSIPropNameID(in: jsiRuntime))
+    var property = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getPropertyInto(jsiRuntime, pointee, name.toJSIPropNameID(in: jsiRuntime), &property),
+      in: runtimeHandle
+    )
     return try withBorrowed(property, in: jsiRuntime, body)
   }
 
@@ -179,11 +183,15 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   public func withBorrowedProperty<R>(
     _ propName: JavaScriptPropNameID,
     _ body: (borrowing JavaScriptBorrowedValue) throws -> R
-  ) rethrows -> R {
+  ) throws -> R {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    let property = pointee.getProperty(jsiRuntime, propName.pointee)
+    var property = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getPropertyInto(jsiRuntime, pointee, propName.pointee, &property),
+      in: runtimeHandle
+    )
     return try withBorrowed(property, in: jsiRuntime, body)
   }
 
@@ -241,16 +249,25 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// object inherits, as `for...in` does. The value is lent as a `JavaScriptBorrowedValue`, valid only for the
   /// duration of the call. Each value is read with the `jsi::String` name from the property names array,
   /// so unlike `getPropertyNames()` followed by `getProperty(_:)`, no name is converted back from Swift.
-  public func forEachProperty(_ body: (String, borrowing JavaScriptBorrowedValue) throws -> Void) rethrows {
+  public func forEachProperty(_ body: (String, borrowing JavaScriptBorrowedValue) throws -> Void) throws {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    let propertyNames: facebook.jsi.Array = pointee.getPropertyNames(jsiRuntime)
+    var namesValue = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getPropertyNamesInto(jsiRuntime, pointee, &namesValue),
+      in: runtimeHandle
+    )
+    let propertyNames = expo.arrayFromValue(jsiRuntime, namesValue)
     let count = propertyNames.size(jsiRuntime)
 
+    var property = facebook.jsi.Value.undefined()
     for i in 0..<count {
       let name = expo.stringAtIndex(jsiRuntime, propertyNames, i)
-      let property = pointee.getProperty(jsiRuntime, name)
+      try throwCppErrorUnlessSucceeded(
+        expo.getPropertyInto(jsiRuntime, pointee, name, &property),
+        in: runtimeHandle
+      )
       let swiftName = String(jsiString: name, in: jsiRuntime)
       try withBorrowed(property, in: jsiRuntime) { value in
         try body(swiftName, value)
