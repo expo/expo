@@ -169,9 +169,9 @@ open class SharedObject: AnySharedObject {
     return nil
   }
 
-  /// Whether core binds the `@JS` members of the class on an instance that a worklet gets. Overridden by the
-  /// `@SharedObject` macro for the `.availableInWorklets` option, so a subclass inherits the value. Without it, the
-  /// instance in a worklet runtime doesn't have the `@JS` members of the class.
+  /// Whether core binds the `@JS` members of the class on an instance that a worklet gets. The `@SharedObject` macro
+  /// gives `true` for a class with the `.availableInWorklets` option and `false` for a class without it, also when its
+  /// superclass has the option. A subclass without the macro inherits the value.
   open class var _isAvailableInWorklets: Bool {
     return false
   }
