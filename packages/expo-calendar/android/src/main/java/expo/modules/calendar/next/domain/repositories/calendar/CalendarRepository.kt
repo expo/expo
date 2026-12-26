@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.CalendarContract
+import expo.modules.calendar.extensions.putBooleanAsInt
 import expo.modules.calendar.next.domain.dto.calendar.CalendarInput
 import expo.modules.calendar.next.domain.dto.calendar.CalendarUpdate
 import expo.modules.calendar.next.domain.model.calendar.CalendarEntity
@@ -72,8 +73,8 @@ class CalendarRepository(private val contentResolver: ContentResolver) {
   private fun CalendarInput.toContentValues() = ContentValues().apply {
     put(CalendarContract.Calendars.NAME, name)
     put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, calendarDisplayName)
-    put(CalendarContract.Calendars.VISIBLE, visible)
-    put(CalendarContract.Calendars.SYNC_EVENTS, syncEvents)
+    putBooleanAsInt(CalendarContract.Calendars.VISIBLE, visible)
+    putBooleanAsInt(CalendarContract.Calendars.SYNC_EVENTS, syncEvents)
     put(CalendarContract.Calendars.ACCOUNT_NAME, accountName)
     put(CalendarContract.Calendars.ACCOUNT_TYPE, accountType)
     put(CalendarContract.Calendars.CALENDAR_COLOR, calendarColor)
@@ -108,10 +109,10 @@ class CalendarRepository(private val contentResolver: ContentResolver) {
       put(CalendarContract.Calendars.CALENDAR_COLOR, calendarColor.optional)
     }
     if (!visible.isUndefined) {
-      put(CalendarContract.Calendars.VISIBLE, visible.optional)
+      putBooleanAsInt(CalendarContract.Calendars.VISIBLE, visible.optional)
     }
     if (!syncEvents.isUndefined) {
-      put(CalendarContract.Calendars.SYNC_EVENTS, syncEvents.optional)
+      putBooleanAsInt(CalendarContract.Calendars.SYNC_EVENTS, syncEvents.optional)
     }
     if (!calendarTimeZone.isUndefined) {
       put(CalendarContract.Calendars.CALENDAR_TIME_ZONE, calendarTimeZone.optional)

@@ -5,6 +5,8 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.CalendarContract
 import expo.modules.calendar.exceptions.EventNotSavedException
+import expo.modules.calendar.extensions.putBooleanAsInt
+import expo.modules.calendar.extensions.toUtcMidnight
 import expo.modules.calendar.next.domain.dto.event.EventExceptionInput
 import expo.modules.calendar.next.domain.model.event.EventEntity
 import expo.modules.calendar.next.domain.dto.event.EventInput
@@ -44,10 +46,21 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   suspend fun update(id: EventId, eventUpdate: EventUpdate): Boolean = withContext(Dispatchers.IO) {
+    val timedEvent = findTimedEventBecomingAllDay(id, eventUpdate)
     contentResolver.safeUpdate(
       uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id.value),
-      values = eventUpdate.toContentValues()
+      values = eventUpdate.toContentValues(timedEvent)
     ) > 0
+  }
+
+  private suspend fun findTimedEventBecomingAllDay(id: EventId, eventUpdate: EventUpdate): EventEntity? {
+    if (eventUpdate.allDay.optional != true) {
+      return null
+    }
+    if (!eventUpdate.dtStart.isUndefined && !eventUpdate.dtEnd.isUndefined) {
+      return null
+    }
+    return findById(id)?.takeIf { it.allDay != true }
   }
 
   suspend fun remove(id: EventId): Boolean = withContext(Dispatchers.IO) {
@@ -64,10 +77,24 @@ class EventRepository(private val contentResolver: ContentResolver) {
   }
 
   private fun EventInput.toContentValues() = ContentValues().apply {
-    dtStart?.let {
+    val start = dtStart?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(eventTimezone)
+      } else {
+        it
+      }
+    }
+    val end = dtEnd?.let {
+      if (allDay == true) {
+        it.toUtcMidnight(eventTimezone)
+      } else {
+        it
+      }
+    }
+    start?.let {
       put(CalendarContract.Events.DTSTART, it)
     }
-    dtEnd?.let {
+    end?.let {
       put(CalendarContract.Events.DTEND, it)
     }
     rrule?.let { recurrence ->
@@ -76,13 +103,13 @@ class EventRepository(private val contentResolver: ContentResolver) {
       }
 
       if (recurrence.endDate == null && recurrence.occurrence == null) {
-        val eventStartDate = requireNotNull(dtStart)
-        val eventEndDate = requireNotNull(dtEnd)
+        val eventStartDate = requireNotNull(start)
+        val eventEndDate = requireNotNull(end)
         val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
 
         putNull(CalendarContract.Events.LAST_DATE)
         putNull(CalendarContract.Events.DTEND)
-        put(CalendarContract.Events.DURATION, "PT${duration}S")
+        put(CalendarContract.Events.DURATION, "P${duration}S")
       }
       put(CalendarContract.Events.RRULE, recurrence.toRuleString())
     }
@@ -103,16 +130,16 @@ class EventRepository(private val contentResolver: ContentResolver) {
       put(CalendarContract.Events.ORGANIZER, it)
     }
     allDay?.let {
-      put(CalendarContract.Events.ALL_DAY, it)
+      putBooleanAsInt(CalendarContract.Events.ALL_DAY, it)
     }
     guestsCanModify?.let {
-      put(CalendarContract.Events.GUESTS_CAN_MODIFY, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_MODIFY, it)
     }
     guestsCanInviteOthers?.let {
-      put(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, it)
     }
     guestsCanSeeGuests?.let {
-      put(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, it)
     }
     accessLevel?.let {
       put(CalendarContract.Events.ACCESS_LEVEL, it.value)
@@ -126,26 +153,54 @@ class EventRepository(private val contentResolver: ContentResolver) {
     }
   }
 
-  private fun EventUpdate.toContentValues() = ContentValues().apply {
+  private fun EventUpdate.toContentValues(timedEvent: EventEntity?) = ContentValues().apply {
+    val isAllDay = allDay.optional == true
+    val start = dtStart.optional?.let {
+      if (isAllDay) {
+        it.toUtcMidnight(eventTimezone.optional)
+      } else {
+        it
+      }
+    }
+    val end = dtEnd.optional?.let {
+      if (isAllDay) {
+        it.toUtcMidnight(eventTimezone.optional)
+      } else {
+        it
+      }
+    }
     if (!dtStart.isUndefined) {
-      put(CalendarContract.Events.DTSTART, dtStart.optional)
+      put(CalendarContract.Events.DTSTART, start)
     }
     if (!dtEnd.isUndefined) {
-      put(CalendarContract.Events.DTEND, dtEnd.optional)
+      put(CalendarContract.Events.DTEND, end)
+    }
+    if (timedEvent != null) {
+      val timezone = eventTimezone.optional ?: timedEvent.eventTimezone
+      if (dtStart.isUndefined) {
+        timedEvent.dtStart?.let {
+          put(CalendarContract.Events.DTSTART, it.toUtcMidnight(timezone))
+        }
+      }
+      if (dtEnd.isUndefined) {
+        timedEvent.dtEnd?.let {
+          put(CalendarContract.Events.DTEND, it.toUtcMidnight(timezone))
+        }
+      }
     }
 
     if (!rrule.isUndefined) {
       val recurrence = rrule.optional
       if (recurrence != null && recurrence.frequency.isNotEmpty()) {
         if (recurrence.endDate == null && recurrence.occurrence == null) {
-          val eventStartDate = dtStart.optional
+          val eventStartDate = start
             ?: throw IllegalArgumentException("Start date must be provided when updating recurrence rule without end date or occurrence count")
-          val eventEndDate = dtEnd.optional
+          val eventEndDate = end
             ?: throw IllegalArgumentException("End date must be provided when updating recurrence rule without end date or occurrence count")
           val duration = (eventEndDate - eventStartDate).milliseconds.inWholeSeconds
           putNull(CalendarContract.Events.LAST_DATE)
           putNull(CalendarContract.Events.DTEND)
-          put(CalendarContract.Events.DURATION, "PT${duration}S")
+          put(CalendarContract.Events.DURATION, "P${duration}S")
         }
         put(CalendarContract.Events.RRULE, recurrence.toRuleString())
       } else {
@@ -169,16 +224,16 @@ class EventRepository(private val contentResolver: ContentResolver) {
       put(CalendarContract.Events.ORGANIZER, organizer.optional)
     }
     if (!allDay.isUndefined) {
-      put(CalendarContract.Events.ALL_DAY, allDay.optional)
+      putBooleanAsInt(CalendarContract.Events.ALL_DAY, allDay.optional)
     }
     if (!guestsCanModify.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_MODIFY, guestsCanModify.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_MODIFY, guestsCanModify.optional)
     }
     if (!guestsCanInviteOthers.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, guestsCanInviteOthers.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, guestsCanInviteOthers.optional)
     }
     if (!guestsCanSeeGuests.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, guestsCanSeeGuests.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, guestsCanSeeGuests.optional)
     }
     if (!accessLevel.isUndefined) {
       put(CalendarContract.Events.ACCESS_LEVEL, accessLevel.optional?.value)
