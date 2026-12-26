@@ -1,4 +1,5 @@
 import type { Session } from '../../app-metrics';
+import { recordNavigationMetric } from '../recordNavigationMetric';
 
 export function emitTTI(args: {
   session: Pick<Session, 'addMetric'>;
@@ -8,7 +9,7 @@ export function emitTTI(args: {
   routeParams: object;
   urlHidden?: true;
 }): Promise<void> {
-  return args.session.addMetric({
+  return recordNavigationMetric(args.session, {
     timestamp: args.timestamp,
     category: 'navigation',
     name: 'tti',

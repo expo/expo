@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import AppMetrics from '../../app-metrics';
 import { useAssertValueDoesNotChange } from '../../useAssertValueDoesNotChange';
+import { recordNavigationMetric } from '../recordNavigationMetric';
 import { createNavigationBlockingTime } from '../shared/navigation/blockingTime';
 import { attachActionListener } from './actionListener';
 import { ObserveReactNavigationIntegrationContext } from './context';
@@ -78,7 +79,7 @@ export function ObserveNavigationProvider({
     if (!internal) return;
 
     const blockingTime = createNavigationBlockingTime((metric) =>
-      AppMetrics.getMainSession().addMetric(metric)
+      recordNavigationMetric(AppMetrics.getMainSession(), metric)
     );
 
     // The `state` event payload can be partial on the initial commit, so

@@ -547,6 +547,23 @@ describe('initListeners', () => {
       expect.objectContaining({ name: 'cold_ttr', routeName: '/a' })
     );
   });
+
+  it('warns instead of rejecting when the session cannot store navigation metrics', async () => {
+    const error = new Error('database is locked');
+    mockAddMetric.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+    storage.screenTimes['a'] = { lastInteractiveCall: performance.now() };
+
+    focus(events, 'a');
+    await flushAsync();
+    await flushAsync();
+
+    expect(mockAddMetric.mock.calls.map((c) => c[0].name)).toEqual(['cold_ttr', 'tti']);
+    expect(warnSpy.mock.calls).toEqual([
+      ['[expo-observe] Failed to record the "cold_ttr" navigation metric:', error],
+      ['[expo-observe] Failed to record the "tti" navigation metric:', error],
+    ]);
+    warnSpy.mockClear();
+  });
 });
 
 describe('navigation total blocking time', () => {
@@ -597,6 +614,18 @@ describe('navigation total blocking time', () => {
     await flushAsync();
 
     expect(lastBlockingTime().setMetric).toHaveBeenCalledWith(expect.anything(), 1250);
+  });
+
+  it('handles a failed tbt write', async () => {
+    const error = new Error('database is locked');
+    mockAddMetric.mockRejectedValueOnce(error);
+    const metric = { category: 'navigation', name: 'tbt', routeName: '/b', value: 0.12 };
+    await mockCreateNavigationBlockingTime.mock.lastCall![0](metric);
+    expect(console.warn).toHaveBeenCalledWith(
+      '[expo-observe] Failed to record the "tbt" navigation metric:',
+      error
+    );
+    warnSpy.mockClear();
   });
 
   it('records the measured tbt in the main session', () => {

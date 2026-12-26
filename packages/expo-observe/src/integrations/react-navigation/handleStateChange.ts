@@ -1,5 +1,6 @@
 import AppMetrics from '../../app-metrics';
 import { getNavigationRouteParams } from '../navigationConfig';
+import { recordNavigationMetric } from '../recordNavigationMetric';
 import type { NavigationBlockingTime } from '../shared/navigation/blockingTime';
 import { emitTTI } from './emitTTI';
 import { getPathname } from './getPathname';
@@ -74,7 +75,7 @@ export function createStateChangeHandler(
     const name = isInitial ? 'cold_ttr' : 'warm_ttr';
 
     // The main session is a static shared object, available synchronously and
-    // never null. Metrics are recorded against it directly via `addMetric`.
+    // never null. Metrics are recorded against it via `recordNavigationMetric`.
     const mainSession = AppMetrics.getMainSession();
 
     if (isColdAppLaunch) {
@@ -86,7 +87,7 @@ export function createStateChangeHandler(
           lastInteractiveCall: now,
         };
       }
-      mainSession.addMetric({
+      recordNavigationMetric(mainSession, {
         timestamp,
         category: 'navigation',
         name,
@@ -116,7 +117,7 @@ export function createStateChangeHandler(
       };
     }
 
-    mainSession.addMetric({
+    recordNavigationMetric(mainSession, {
       timestamp,
       category: 'navigation',
       name,
