@@ -33,10 +33,55 @@ env:
   TURBO_TEAM: expo
 
 jobs:
+  # Most pull requests affect either 1-4 packages or 70+ (a change to a package many others depend
+  # on). Small sets run on a 4-vCPU runner at half the price; anything else keeps 8 vCPUs.
+  # Runs on a free GitHub-hosted runner, and every failure falls back to the 8-vCPU runner.
+  pick-runner:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      runner: ${{ steps.pick.outputs.runner }}
+    steps:
+      - name: 👀 Checkout package manifests
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          fetch-depth: 100
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.json
+            /*.yaml
+            **/package.json
+            **/turbo.json
+      - name: 📏 Count affected packages
+        id: pick
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TURBO_SCM_BASE: ${{ github.base_ref }}
+        run: |
+          runner=blacksmith-8vcpu-ubuntu-2404
+          if git fetch --filter=blob:none origin "$BASE_REF:$BASE_REF" --depth 100 &&
+            turbo_version=$(node -p "require('./package.json').devDependencies.turbo") &&
+            count=$(npx --yes "turbo@$turbo_version" ls --affected --filter="./packages/**" --output=json |
+              node -e "console.log(JSON.parse(require('fs').readFileSync(0, 'utf8')).packages.count)"); then
+            echo "Affected packages: $count"
+            if [ "$count" -le 10 ]; then
+              runner=blacksmith-4vcpu-ubuntu-2404
+            fi
+          else
+            echo "::warning::Could not count the affected packages, so check-packages uses the 8-vCPU runner."
+          fi
+          echo "Runner: $runner"
+          echo "runner=$runner" >> "$GITHUB_OUTPUT"
+
   check-packages:
-    if: github.event_name != 'schedule' || github.repository == 'expo/expo'
+    needs: pick-runner
+    # Runs even when pick-runner fails or is skipped (pushes, schedule, manual runs use 8 vCPUs).
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || github.repository == 'expo/expo') }}
     # Turbo checks packages in parallel across 90% of the cores.
-    runs-on: blacksmith-8vcpu-ubuntu-2404
+    runs-on: ${{ needs.pick-runner.outputs.runner || 'blacksmith-8vcpu-ubuntu-2404' }}
     steps:
       - name: 👀 Checkout
         uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a # v1.8.1
