@@ -7,10 +7,11 @@ import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-class StoreReviewModule : Module() {
+class StoreReviewModule : Module(), LazyModuleDefinition {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 

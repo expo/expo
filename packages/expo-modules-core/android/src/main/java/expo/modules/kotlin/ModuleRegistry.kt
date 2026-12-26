@@ -73,11 +73,11 @@ class ModuleRegistry(
   }
 
   fun <T : View> getViewDefinition(holder: ModuleHolder<*>, viewClass: Class<T>): ViewManagerDefinition? {
-    return holder.definition.viewManagerDefinitions.values.find { it.viewType == viewClass }
+    return holder.eagerDefinition?.viewManagerDefinitions?.values?.find { it.viewType == viewClass }
   }
 
   fun getViewDefinition(holder: ModuleHolder<*>, viewName: String): ViewManagerDefinition? {
-    return holder.definition.viewManagerDefinitions.values.find { it.name == viewName }
+    return holder.eagerDefinition?.viewManagerDefinitions?.values?.find { it.name == viewName }
   }
 
   /**

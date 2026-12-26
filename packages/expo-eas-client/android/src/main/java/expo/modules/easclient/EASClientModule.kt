@@ -1,9 +1,10 @@
 package expo.modules.easclient
 
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-class EASClientModule : Module() {
+class EASClientModule : Module(), LazyModuleDefinition {
   private val context
     get() = requireNotNull(appContext.reactContext) {
       "React Application Context is null"

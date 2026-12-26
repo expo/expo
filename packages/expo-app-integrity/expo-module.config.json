@@ -4,7 +4,7 @@
     "modules": ["IntegrityModule"]
   },
   "android": {
-    "modules": ["expo.modules.integrity.IntegrityModule"],
+    "modules": [{ "class": "expo.modules.integrity.IntegrityModule", "name": "ExpoAppIntegrity" }],
     "publication": {
       "groupId": "expo.modules.integrity",
       "artifactId": "expo.modules.integrity",

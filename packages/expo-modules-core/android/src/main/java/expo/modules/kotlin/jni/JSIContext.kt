@@ -96,7 +96,7 @@ class JSIContext @DoNotStrip internal constructor(
 
     val classDefinition = appContext.registry
       .asSequence()
-      .flatMap { it.definition.classData }
+      .flatMap { it.eagerDefinition?.classData.orEmpty() }
       .firstOrNull { it.constructor.ownerType?.jClass == nativeClass }
       ?: return null
 

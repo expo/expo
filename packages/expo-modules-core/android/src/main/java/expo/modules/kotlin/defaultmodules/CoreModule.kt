@@ -76,8 +76,9 @@ class CoreModule : Module() {
         ?: return@Function null
 
       val viewManagerDefinition = holder
-        .definition
-        .viewManagerDefinitions[viewName ?: DEFAULT_MODULE_VIEW]
+        .eagerDefinition
+        ?.viewManagerDefinitions
+        ?.get(viewName ?: DEFAULT_MODULE_VIEW)
         ?: return@Function null
 
       val validAttributes = viewManagerDefinition

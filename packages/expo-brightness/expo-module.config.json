@@ -1,7 +1,7 @@
 {
   "platforms": ["apple", "android"],
   "android": {
-    "modules": ["expo.modules.brightness.BrightnessModule"],
+    "modules": [{ "class": "expo.modules.brightness.BrightnessModule", "name": "ExpoBrightness" }],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.brightness",
