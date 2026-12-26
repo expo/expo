@@ -111,6 +111,57 @@ struct LinkPreviewPathWalkerTests {
   }
 
   @Test
+  @available(iOS 18.0, tvOS 18.0, *)
+  func `finds a preloaded screen in a tab bar built from UITabs`() {
+    let target = screen(id: "details", activityState: 0)
+    let targetStack = stack(ids: ["details"], children: [target])
+    let tabs = uiTabHost(
+      selectedIndex: 1,
+      tabs: [
+        tab(name: "home"),
+        tab(name: "settings", children: [targetStack]),
+      ]
+    )
+    let rootScreen = screen(id: "root", children: [tabs.host])
+    let rootStack = stack(ids: ["root"], children: [rootScreen])
+
+    let result = walker.walk(
+      path: path("root", "settings-key", "details"),
+      responder: attachResponder(to: rootStack)
+    )
+
+    #expect(result.tabChangeCommands.isEmpty)
+    #expect(result.preloadedScreenView === target)
+  }
+
+  @Test
+  @available(iOS 18.0, tvOS 18.0, *)
+  func `selects an unselected tab of a tab bar built from UITabs`() throws {
+    let target = screen(id: "details", activityState: 0)
+    let targetStack = stack(ids: ["details"], children: [target])
+    let tabs = uiTabHost(
+      selectedIndex: 0,
+      tabs: [
+        tab(name: "home"),
+        tab(name: "settings", children: [targetStack]),
+      ]
+    )
+    let rootScreen = screen(id: "root", children: [tabs.host])
+    let rootStack = stack(ids: ["root"], children: [rootScreen])
+
+    let result = walker.walk(
+      path: path("root", "settings-key", "details"),
+      responder: attachResponder(to: rootStack)
+    )
+
+    let command = try #require(result.tabChangeCommands.first)
+    #expect(command.tabIndex == 1)
+    #expect(result.preloadedScreenView === target)
+    command.perform()
+    #expect(tabs.controller.selectedTab === tabs.controller.tabs[1])
+  }
+
+  @Test
   func `orders nested tab changes outer first`() throws {
     let innerTabs = tabHost(
       selectedIndex: 0,
@@ -329,6 +380,26 @@ struct LinkPreviewPathWalkerTests {
       return viewController
     }
     controller.selectedIndex = selectedIndex
+    let host = MockPathView()
+    host.controller = controller
+    return (host, controller)
+  }
+
+  @available(iOS 18.0, tvOS 18.0, *)
+  private func uiTabHost(
+    selectedIndex: Int,
+    tabs: [MockPathView]
+  ) -> (host: MockPathView, controller: UITabBarController) {
+    let controller = UITabBarController()
+    controller.tabs = tabs.map { tabView in
+      let viewController = UIViewController()
+      viewController.view = tabView
+      tabView.mockReactViewController = viewController
+      return UITab(title: tabView.screenKey ?? "", image: nil, identifier: tabView.screenKey ?? "") {
+        _ in viewController
+      }
+    }
+    controller.selectedTab = controller.tabs[selectedIndex]
     let host = MockPathView()
     host.controller = controller
     return (host, controller)

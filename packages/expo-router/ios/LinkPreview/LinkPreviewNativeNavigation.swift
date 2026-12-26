@@ -10,16 +10,14 @@ struct TabChangeCommand {
   init(tabBarController: UITabBarController?, tabIndex: Int) {
     self.tabBarController = tabBarController
     self.tabIndex = tabIndex
-    self.target =
-      tabBarController?.viewControllers?.indices.contains(tabIndex) == true
-      ? tabBarController?.viewControllers?[tabIndex] : nil
+    let controllers = tabBarController.map(RNScreensTabCompat.tabViewControllers(of:)) ?? []
+    self.target = controllers.indices.contains(tabIndex) ? controllers[tabIndex] : nil
   }
 
   func perform() {
-    guard let tabBarController, let target,
-      tabBarController.viewControllers?.indices.contains(tabIndex) == true,
-      tabBarController.viewControllers?[tabIndex] === target
-    else { return }
+    guard let tabBarController, let target else { return }
+    let controllers = RNScreensTabCompat.tabViewControllers(of: tabBarController)
+    guard controllers.indices.contains(tabIndex), controllers[tabIndex] === target else { return }
     tabBarController.selectedIndex = tabIndex
   }
 }
