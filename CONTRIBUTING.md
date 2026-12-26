@@ -129,7 +129,8 @@ Use `pnpm run <script>` in the package for a single check. For a compiled CLI, r
 | `lint` | Reports warnings even on success. Pass `--max-warnings 0` to fail on warnings or `--fix` to apply fixes. |
 | `format` | Formats files locally. Pass `--check` to report differences without writing. |
 | `depscheck` | Checks imports against declared dependencies. |
-| `codegencheck` | Checks that the files that `typegen` and `mockgen` generate from the Swift sources are up to date. Only packages that commit these files have it. |
+| `typegen-check` | Checks that the types that `typegen` generates from the Swift sources are up to date. Only packages that commit these types have it. |
+| `mockgen-check` | Checks that the Jest mocks that `mockgen` generates from the Swift sources are up to date. Only packages that commit these mocks have it. |
 
 For full verification, run both commands from the repository root, even if the first fails. Replace `@expo/json-file` with the name from `package.json`. For multiple packages, repeat `--filter` on both commands.
 

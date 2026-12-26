@@ -53,7 +53,14 @@
       "cache": false,
       "outputLogs": "errors-only"
     },
-    "codegencheck": {
+    "typegen-check": {
+      "cache": false,
+      "outputLogs": "errors-only",
+      "dependsOn": [
+        "expo-modules-cli#build"
+      ]
+    },
+    "mockgen-check": {
       "cache": false,
       "outputLogs": "errors-only",
       "dependsOn": [
