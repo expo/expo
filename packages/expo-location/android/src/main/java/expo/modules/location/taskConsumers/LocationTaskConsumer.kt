@@ -284,9 +284,8 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
   }
 
   private fun stopForegroundService() {
-    val service = mService
-    if (service != null) {
-      service.stop()
+    if (mService != null) {
+      releaseService()
       return
     }
     // A bind from this process is in flight. onServiceConnected stops the service
