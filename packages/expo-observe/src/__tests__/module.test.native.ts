@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-export {};
+import type { NetworkRequestFilter } from '../app-metrics/types';
+import type { NetworkRequestFilterRule } from '../types';
 
 const mockNativeTarget = {
   clientId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
@@ -279,7 +280,7 @@ describe('module Proxy', () => {
     });
     expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
       enabled: false,
-      filter: { hosts: ['api.myapp.com'] },
+      filter: [{ exclude: false, filters: [{ hosts: ['api.myapp.com'] }] }],
     });
   });
 
@@ -289,7 +290,7 @@ describe('module Proxy', () => {
     expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({ enabled });
   });
 
-  it('passes a capture filter down with the enabled flag', () => {
+  it('passes the object form of the filter down as one include rule', () => {
     const Observe = loadModule();
     Observe.configure({
       environment: 'test',
@@ -297,9 +298,95 @@ describe('module Proxy', () => {
     });
     expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
       enabled: true,
-      filter: { hosts: ['api.myapp.com'], methods: ['GET'] },
+      filter: [{ exclude: false, filters: [{ hosts: ['api.myapp.com'], methods: ['GET'] }] }],
     });
   });
+
+  it('normalizes filter rules to the native shape', () => {
+    const Observe = loadModule();
+    Observe.configure({
+      environment: 'test',
+      networkTraces: {
+        filter: [
+          { exclude: { hosts: ['cdn.myapp.com'], not: { failed: true } } },
+          { include: [{ failed: { statusCodes: [429, [500, 599]] } }, { slowerThanMs: 2000 }] },
+        ],
+      },
+    });
+    expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
+      enabled: true,
+      filter: [
+        { exclude: true, filters: [{ hosts: ['cdn.myapp.com'], not: { failed: true } }] },
+        {
+          exclude: false,
+          filters: [
+            {
+              failed: true,
+              statusCodes: [
+                { min: 429, max: 429 },
+                { min: 500, max: 599 },
+              ],
+            },
+            { slowerThanMs: 2000 },
+          ],
+        },
+      ],
+    });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['both include and exclude', { include: {}, exclude: {} }],
+    ['neither include nor exclude', {}],
+  ])('warns in dev and ignores a rule with %s', (_, rule) => {
+    const Observe = loadModule();
+    Observe.configure({
+      environment: 'test',
+      networkTraces: {
+        filter: [
+          rule as unknown as NetworkRequestFilterRule,
+          { exclude: { methods: ['OPTIONS'] } },
+        ],
+      },
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
+      enabled: true,
+      filter: [{ exclude: true, filters: [{ methods: ['OPTIONS'] }] }],
+    });
+  });
+
+  it.each([
+    ['a status code outside 100 to 599', { failed: { statusCodes: [600] } }],
+    ['a reversed status code range', { failed: { statusCodes: [[599, 500]] } }],
+    ['a negative slowerThanMs', { slowerThanMs: -1 }],
+    ['a malformed host in a nested not', { not: { hosts: ['https://api.myapp.com'] } }],
+  ])('warns in dev about %s', (_, filter) => {
+    const Observe = loadModule();
+    Observe.configure({
+      environment: 'test',
+      networkTraces: { filter: [{ include: filter as NetworkRequestFilter }] },
+    });
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [NaN, {}],
+    [Infinity, { slowerThanMs: Number.MAX_VALUE }],
+    [-Infinity, { slowerThanMs: -1 }],
+  ])(
+    'warns in dev about slowerThanMs %p and passes down a value with the same meaning',
+    (slowerThanMs, filter) => {
+      // Native code persists the config as JSON, which can't hold NaN or Infinity.
+      const Observe = loadModule();
+      Observe.configure({ environment: 'test', networkTraces: { filter: { slowerThanMs } } });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
+        enabled: true,
+        filter: [{ exclude: false, filters: [filter] }],
+      });
+    }
+  );
 
   it.each([
     ['https://api.myapp.com', true],
@@ -312,7 +399,7 @@ describe('module Proxy', () => {
     expect(warnSpy).toHaveBeenCalledTimes(shouldWarn ? 1 : 0);
     expect(mockAppMetrics.setNetworkTracesConfig).toHaveBeenCalledWith({
       enabled: true,
-      filter: { hosts: [host] },
+      filter: [{ exclude: false, filters: [{ hosts: [host] }] }],
     });
   });
 

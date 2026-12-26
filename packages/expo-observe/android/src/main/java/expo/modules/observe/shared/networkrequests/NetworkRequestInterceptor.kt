@@ -281,11 +281,7 @@ internal fun buildSnapshot(
     // A cancellation reaches this snapshot two ways: as an `IOException` when the call was cut
     // before or during `chain.proceed`, or with no exception at all when the caller abandoned a
     // response body it had started reading. Both are intentional aborts, so both are flagged.
-    //
-    // The status check is not about classifying errors: it stops a late cancel from masking a
-    // 4xx or 5xx the server already returned, because `canceled` suppresses both the ERROR
-    // status and `error.type` downstream.
-    canceled = canceled && (failure != null || (response?.code ?: 0) < 400),
+    canceled = canceled,
     redirects = redirects
   )
 }

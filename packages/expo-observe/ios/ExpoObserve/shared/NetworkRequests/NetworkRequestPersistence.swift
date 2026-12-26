@@ -32,7 +32,7 @@ final class NetworkRequestPersistence: Sendable {
 
   /// Records one completed request as a span.
   func persist(_ request: NetworkRequest) {
-    guard configuration.allows(url: request.url, method: request.method) else {
+    guard configuration.allows(request) else {
       return
     }
     guard let row = SpanRow.from(request: request, sessionId: sessionId()) else {
@@ -97,7 +97,7 @@ extension SpanRow {
     let httpErrorStatus = (request.statusCode ?? 0) >= 400
     // A cancellation is not a failure, per the conventions, but an error status still wins: a
     // request canceled while reading a 500 was answered with a 500.
-    let wasCanceled = request.errorType == canceledErrorType
+    let wasCanceled = request.errorType == NetworkRequest.canceledErrorType
     let canceled = wasCanceled && !httpErrorStatus
     // Must stay low-cardinality, so never the localized description.
     let resolvedErrorType =
@@ -108,7 +108,7 @@ extension SpanRow {
       attributes["error.type"] = errorType
     }
 
-    let failed = !canceled && (request.errorDescription != nil || request.errorType != nil || httpErrorStatus)
+    let failed = request.isFailed()
     // A deliberate deviation: the conventions model redirects as resent spans
     // (`http.request.resend_count`), but this pipeline records one span per chain.
     let events: [[String: Any]] = request.redirects.map { redirect in
@@ -151,10 +151,6 @@ extension SpanRow {
   private static let knownHttpMethods: Set<String> = [
     "GET", "HEAD", "POST", "PUT", "DELETE", "CONNECT", "OPTIONS", "TRACE", "PATCH", "QUERY",
   ]
-
-  /// `errorType` value NSURLSession reports for an intentional cancellation
-  /// (`NSURLErrorCancelled`).
-  private static let canceledErrorType = "NSURLErrorDomain:-999"
 
   /// The conventions' default-sensitive `url.full` parameters, plus the legacy S3 pair.
   private static let sensitiveQueryParameters: Set<String> = [
