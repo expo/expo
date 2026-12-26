@@ -59,9 +59,9 @@ function findNearestSnapPointIndex(
 /**
  * Android implementation of `BottomSheet` using Material3 ModalBottomSheet.
  *
- * @remarks A single snap point sets the content height. With more, supports two snap states:
- * partially expanded (~50%) and fully expanded.
- * `snapToIndex(0)` maps to partial, `snapToIndex(lastIndex)` maps to expanded.
+ * @remarks A single snap point sets the content height, and the sheet has only an expanded state.
+ * Two or more snap points map to two states: `snapToIndex(0)` maps to partially expanded (~50%),
+ * and `snapToIndex(lastIndex)` maps to fully expanded.
  */
 export function BottomSheet(props: BottomSheetProps) {
   const {

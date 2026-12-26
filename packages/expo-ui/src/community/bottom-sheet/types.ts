@@ -30,14 +30,16 @@ export interface BottomSheetMethods {
   /**
    * Snap to the maximum (highest) snap point.
    *
-   * @remarks On Android, this expands to full screen.
+   * @remarks On Android, two or more snap points expand to full screen. With a single snap point,
+   * the sheet stays at that height.
    */
   expand: () => void;
 
   /**
    * Snap to the minimum (lowest) snap point.
    *
-   * @remarks On Android, this snaps to the partially expanded state (~50% height).
+   * @remarks On Android, two or more snap points snap to the partially expanded state (~50% height).
+   * With a single snap point, the sheet stays at that height.
    */
   collapse: () => void;
 
@@ -145,9 +147,9 @@ export interface BottomSheetProps {
    * Points for the bottom sheet to snap to, ordered from bottom to top.
    * Accepts pixel values (numbers) or percentage strings (e.g., `'25%'`, `'50%'`).
    *
-   * @remarks On Android, only 2 snap states are supported (partial ~50% and expanded).
-   * When more than 2 snap points are provided, only the first and last are effective.
-   * iOS and web support arbitrary snap points.
+   * @remarks On Android, a single snap point sets the content height below the drag handle.
+   * Two or more snap points map to 2 snap states (partial ~50% and expanded), so only the first
+   * and last are effective. iOS and web support arbitrary snap points.
    *
    * @example
    * ```tsx
