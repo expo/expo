@@ -15,7 +15,6 @@ import org.json.JSONObject
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -81,7 +80,8 @@ class UpdatesStateMachineInstrumentationTest {
   class TestStateChangeEventManager : IUpdatesEventManager {
     var lastContext: UpdatesStateContext? = null
     var sendCount = 0
-    override var observer: WeakReference<IUpdatesEventManagerObserver>? = null
+    override fun setObserver(observer: IUpdatesEventManagerObserver) = Unit
+    override fun removeObserver(observer: IUpdatesEventManagerObserver) = Unit
     override fun sendStateMachineContextEvent(context: UpdatesStateContext) {
       lastContext = context
       sendCount++

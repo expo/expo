@@ -22,7 +22,6 @@ import expo.modules.updates.statemachine.UpdatesStateContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.lang.ref.WeakReference
 import java.util.Date
 import expo.modules.kotlin.types.OptimizedRecord
 
@@ -51,15 +50,15 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     }
 
     OnStartObserving(UpdatesStateChangeEvent) {
-      UpdatesController.setUpdatesEventManagerObserver(WeakReference(this@UpdatesModule))
+      UpdatesController.setUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnStopObserving(UpdatesStateChangeEvent) {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnDestroy {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     AsyncFunction("reload") Coroutine { options: ReloadScreenOptions? ->
