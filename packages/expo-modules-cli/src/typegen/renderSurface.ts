@@ -14,7 +14,7 @@ import type {
   ExportedView,
 } from 'expo-modules-macros';
 
-import { isIdentifier, memberName, parameterName, stripBackticks } from './identifiers';
+import { isIdentifier, memberName, parameterNames, stripBackticks } from './identifiers';
 import {
   renderReturnType,
   renderType,
@@ -56,6 +56,24 @@ export type RenderedSurface = {
   counts: DeclarationCounts;
   /** The declarations the source holds, in the order they appear in it. */
   declarations: RenderedDeclaration[];
+  /** The scanned declarations that the source holds, for other files that refer to them. */
+  scope: RenderedScope;
+};
+
+/**
+ * The declarations of a rendered surface, without the backticks of Swift names and without the
+ * declarations that were skipped. They have the names that the file declares for them.
+ */
+export type RenderedScope = {
+  enums: ExportedEnum[];
+  records: ExportedRecord[];
+  unions: ExportedUnion[];
+  sharedObjects: ExportedSharedObject[];
+  classes: ExportedJSClass[];
+  modules: ExportedModule[];
+  views: ExportedView[];
+  /** The name of the events type of each module and shared object that has one, by its JS name. */
+  eventsTypes: Map<string, string>;
 };
 
 export type RenderedDeclaration = {
@@ -82,14 +100,14 @@ export type DeclarationCounts = {
   views: number;
 };
 
-type ContextFactory = (file: string, location: string) => RenderContext;
+export type ContextFactory = (file: string, location: string) => RenderContext;
 
 /**
  * Tracks the member names emitted into one declaration body. A property must be unique; a function
  * may repeat another function's name (TypeScript reads that as an overload) but not a property's.
  * Static and instance members live in separate namespaces.
  */
-class MemberNames {
+export class MemberNames {
   private properties = new Set<string>();
   private functions = new Set<string>();
 
@@ -111,7 +129,7 @@ class MemberNames {
 }
 
 /** The warning for a member whose key is taken. `label` names the key, such as `JS name 'value'`. */
-function memberTakenWarning(label: string): string {
+export function memberTakenWarning(label: string): string {
   return `another member already uses the ${label}, so this one was skipped`;
 }
 
@@ -137,7 +155,7 @@ const EXPO_PACKAGE = 'expo';
  * others are TypeScript globals. The concrete typed array classes carry the names of their JS
  * counterparts, so each maps to the global of the same name.
  */
-const CORE_TYPES: Record<string, { name: string; from?: string }> = {
+export const CORE_TYPES: Record<string, { name: string; from?: string }> = {
   TypedArray: { name: 'TypedArray', from: EXPO_PACKAGE },
   ArrayBuffer: { name: 'ArrayBuffer' },
   ...Object.fromEntries(
@@ -437,15 +455,16 @@ export function renderSurface(
     return true;
   };
 
+  const eventsTypes = new Map<string, string>();
   const declarations = [
     ...enums.map((enumeration) => renderEnum(enumeration, makeContext)),
     ...records.map((record) => renderRecord(record, makeContext)),
     ...unions.map((union) => renderUnion(union, makeContext)),
     ...sharedObjects.flatMap((sharedObject) =>
-      renderSharedObject(sharedObject, makeContext, claimTypeName)
+      renderSharedObject(sharedObject, makeContext, claimTypeName, eventsTypes)
     ),
     ...classes.map((jsClass) => renderJSClass(jsClass, makeContext)),
-    ...modules.flatMap((module) => renderModule(module, makeContext, claimTypeName)),
+    ...modules.flatMap((module) => renderModule(module, makeContext, claimTypeName, eventsTypes)),
     ...views.flatMap((view) => renderView(view, makeContext, addImport)),
   ];
   const counts: DeclarationCounts = {
@@ -512,8 +531,18 @@ export function renderSurface(
       message: `another declaration already uses the TypeScript name '${PACKAGE_TYPE_NAME}', so the package type was skipped`,
     });
   }
+  const scope: RenderedScope = {
+    enums,
+    records,
+    unions,
+    sharedObjects,
+    classes,
+    modules,
+    views,
+    eventsTypes,
+  };
   if (declarations.length === 0) {
-    return { source: null, warnings, counts, declarations: rendered };
+    return { source: null, warnings, counts, declarations: rendered, scope };
   }
   const importBlock = [...imports.entries()]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -523,7 +552,7 @@ export function renderSurface(
     )
     .join('');
   const sections = importBlock ? [HEADER, importBlock, ...declarations] : [HEADER, ...declarations];
-  return { source: sections.join('\n'), warnings, counts, declarations: rendered };
+  return { source: sections.join('\n'), warnings, counts, declarations: rendered, scope };
 }
 
 /**
@@ -619,7 +648,9 @@ function renderNumericMembers(
  * The decimal spelling of a Swift numeric literal and its exact integer value when it is an
  * integer, or `null` when the text is not a numeric literal.
  */
-function normalizeNumericLiteral(text: string): { text: string; integer: bigint | null } | null {
+export function normalizeNumericLiteral(
+  text: string
+): { text: string; integer: bigint | null } | null {
   const match = NUMERIC_LITERAL.exec(text);
   if (!match) {
     return null;
@@ -644,7 +675,7 @@ function normalizeNumericLiteral(text: string): { text: string; integer: bigint 
 }
 
 /** A single-quoted TypeScript string literal with escapes for quotes, backslashes, and line breaks. */
-function stringLiteral(value: string): string {
+export function stringLiteral(value: string): string {
   const escaped = JSON.stringify(value).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, "\\'");
   return `'${escaped}'`;
 }
@@ -686,10 +717,14 @@ function renderRecord(record: ExportedRecord, makeContext: ContextFactory): stri
 function renderSharedObject(
   sharedObject: ExportedSharedObject,
   makeContext: ContextFactory,
-  claimTypeName: (name: string) => boolean
+  claimTypeName: (name: string) => boolean,
+  eventsTypes: Map<string, string>
 ): string[] {
   const members = renderClassMembers(sharedObject, makeContext);
   const events = renderEvents(sharedObject, sharedObject.jsName, makeContext, claimTypeName);
+  if (events.typeName) {
+    eventsTypes.set(sharedObject.jsName, events.typeName);
+  }
   const base = `${SHARED_OBJECT_BASE.name}${events.typeArgument}`;
   const declaration = block(
     `export declare class ${sharedObject.jsName} extends ${base} {`,
@@ -749,7 +784,8 @@ function renderClassMembers(jsClass: ExportedJSClass, makeContext: ContextFactor
 function renderModule(
   module: ExportedModule,
   makeContext: ContextFactory,
-  claimTypeName: (name: string) => boolean
+  claimTypeName: (name: string) => boolean,
+  eventsTypes: Map<string, string>
 ): string[] {
   // JS only ever sees the module instance that `requireNativeModule` returns, so a member the Swift
   // side declares `static` is still an instance member of that class in TS.
@@ -763,6 +799,9 @@ function renderModule(
     ),
   ].filter((member): member is string => member !== null);
   const events = renderEvents(module, module.jsName, makeContext, claimTypeName);
+  if (events.typeName) {
+    eventsTypes.set(module.jsName, events.typeName);
+  }
   const base = `${NATIVE_MODULE_BASE.name}${events.typeArgument}`;
   const declaration = block(
     `export declare class ${module.jsName} extends ${base} {`,
@@ -881,8 +920,17 @@ function renderPackage(
   return block(`export type ${PACKAGE_TYPE_NAME} = {`, members, '};');
 }
 
-function isPublic({ accessLevel }: ExportedAccess): boolean {
+export function isPublic({ accessLevel }: ExportedAccess): boolean {
   return accessLevel === 'public' || accessLevel === 'open';
+}
+
+/**
+ * Whether the JS name of the member starts with two underscores, which makes it private to the package,
+ * like the `__expo_ui_shared_object__` property of `@expo/ui`. The types and the mocks leave these
+ * members out.
+ */
+export function isPrivateMember({ jsName }: { jsName?: string }): boolean {
+  return jsName?.startsWith('__') ?? false;
 }
 
 type Owner = { name: string; file: string };
@@ -891,6 +939,8 @@ type EventOwner = Owner & { events: ExportedEvent[] };
 type RenderedEvents = {
   /** `export type XEvents = { ... };`, or absent when the map was inlined or there are no events. */
   declaration?: string;
+  /** The name of the type in `declaration`. */
+  typeName?: string;
   /** The type argument for the base class: `<XEvents>`, `<{ ... }>`, or empty without events. */
   typeArgument: string;
 };
@@ -936,13 +986,14 @@ function renderEvents(
   }
   return {
     declaration: block(`export type ${typeName} = {`, listeners, '};'),
+    typeName,
     typeArgument: `<${typeName}>`,
   };
 }
 
 type MemberOptions = { includeStatic: boolean };
 
-/** Renders one property, or `null` when its name is already taken in the body. */
+/** Renders one property, or `null` when it's private or its name is already taken in the body. */
 function renderProperty(
   property: ExportedProperty,
   owner: Owner,
@@ -950,6 +1001,9 @@ function renderProperty(
   names: MemberNames,
   { includeStatic }: MemberOptions
 ): string | null {
+  if (isPrivateMember(property)) {
+    return null;
+  }
   const ctx = makeContext(owner.file, `${owner.name}.${property.name}`);
   const name = memberKeyName(property, ctx);
   if (name === null) {
@@ -970,7 +1024,7 @@ function renderProperty(
   return `${modifiers}${name.declared}: ${type};`;
 }
 
-/** Renders one function, or `null` when a property already owns its name in the body. */
+/** Renders one function, or `null` when it's private or a property already owns its name in the body. */
 function renderFunction(
   fn: ExportedFunction,
   owner: Owner,
@@ -978,6 +1032,9 @@ function renderFunction(
   names: MemberNames,
   { includeStatic }: MemberOptions
 ): string | null {
+  if (isPrivateMember(fn)) {
+    return null;
+  }
   const location = `${owner.name}.${fn.name}`;
   const name = memberKeyName(fn, makeContext(owner.file, location));
   if (name === null) {
@@ -1006,7 +1063,7 @@ const JAVASCRIPT_VALUE_TYPES = new Set(['JavaScriptValue', 'JavaScriptObject']);
  * accepts the class in `for...of`, spread and `for await...of`. The element type isn't known. `null`
  * for any other function.
  */
-function iteratorReturnType(fn: ExportedFunction): string | null {
+export function iteratorReturnType(fn: ExportedFunction): string | null {
   if (
     fn.symbol?.kind !== 'wellKnown' ||
     fn.async ||
@@ -1041,13 +1098,13 @@ type MemberKeyName = {
  * a registered symbol, which TypeScript can't declare in a class: a computed member name needs a
  * `unique symbol` type, and `Symbol.for()` returns `symbol`.
  */
-function memberKeyName(
+export function memberKeyName(
   member: ExportedFunction | ExportedProperty,
   ctx: RenderContext
 ): MemberKeyName | null {
   const { jsName, symbol } = member;
   if (jsName !== undefined) {
-    return { declared: memberName(jsName), key: `name ${jsName}`, label: `JS name '${jsName}'` };
+    return { declared: memberName(jsName), key: jsNameKey(jsName), label: `JS name '${jsName}'` };
   }
   if (symbol?.kind === 'wellKnown') {
     const expression = `${SYMBOL_GLOBAL}.${symbol.name}`;
@@ -1065,16 +1122,17 @@ function memberKeyName(
   return null;
 }
 
-function renderParameters(
+export function renderParameters(
   parameters: ExportedParameter[],
   file: string,
   location: string,
   makeContext: ContextFactory
 ): string {
   const lastRequiredIndex = parameters.findLastIndex((parameter) => !parameter.optional);
+  const names = parameterNames(parameters.map((parameter) => parameter.name));
   return parameters
     .map((parameter, index) => {
-      const name = parameterName(parameter.name, index);
+      const name = names[index];
       // The warning names the parameter as Swift declares it, even when TS needs another name.
       const type = renderType(parameter.type, makeContext(file, `${location}(${parameter.name})`));
       if (!parameter.optional) {
@@ -1097,8 +1155,13 @@ export function typeName(qualifiedName: string): string {
   return qualifiedName.slice(qualifiedName.lastIndexOf('.') + 1);
 }
 
+/** The key that a member with the JS name claims in its body. A symbol member claims another key. */
+export function jsNameKey(jsName: string): string {
+  return `name ${jsName}`;
+}
+
 /** The namespace-qualified key a member occupies in its body. */
-function memberKey(jsName: string, isStatic: boolean): string {
+export function memberKey(jsName: string, isStatic: boolean): string {
   return isStatic ? `static ${jsName}` : jsName;
 }
 

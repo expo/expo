@@ -15,7 +15,7 @@ A command with a language prefix, such as `swift:`, uses the tools of that langu
 
 ### `expo-modules typegen [packageDir]`
 
-Generates TypeScript types for the native API an Expo module exports to JavaScript. It scans the package's Swift sources for `@ExpoModule`, `@SharedObject`, `@Record`, and `@Union` types annotated with the Expo Modules macros, for `@ExpoView` views, and for `Enumerable` enums, and writes them to one TypeScript file per package, `src/package.generated.ts` by default, containing only type declarations with no runtime code. Modules extend `NativeModule` and shared objects extend `SharedObject`, both imported from `expo`. The `@Event` declarations of a class become an exported `<Name>Events` type passed to its base class, the same shape hand-written modules use. A shared object without a `@JS init` gets a private constructor, since only native code creates its instances. `Enumerable` enums become literal union types of their raw values, and `@Union` types the union of their member types. A type nested in another type is declared under its own name, without the names of the types around it (`Encoding` for `DigestOptions.Encoding`). The command leaves the file untouched when it already holds the generated content, only replaces a file that starts with its own header, so it never overwrites a hand-written file, and removes such a file when the package no longer exports anything.
+Generates TypeScript types for the native API an Expo module exports to JavaScript. It scans the package's Swift sources for `@ExpoModule`, `@SharedObject`, `@Record`, and `@Union` types annotated with the Expo Modules macros, for `@ExpoView` views, and for `Enumerable` enums, and writes them to one TypeScript file per package, `src/package.generated.ts` by default, containing only type declarations with no runtime code. Modules extend `NativeModule` and shared objects extend `SharedObject`, both imported from `expo`. The `@Event` declarations of a class become an exported `<Name>Events` type passed to its base class, the same shape hand-written modules use. A shared object without a `@JS init` gets a private constructor, since only native code creates its instances. The types leave out the properties and functions with a JS name that starts with `__`, because such a name is private to the package. `Enumerable` enums become literal union types of their raw values, and `@Union` types the union of their member types. A type nested in another type is declared under its own name, without the names of the types around it (`Encoding` for `DigestOptions.Encoding`). The command leaves the file untouched when it already holds the generated content, only replaces a file that starts with its own header, so it never overwrites a hand-written file, and removes such a file when the package no longer exports anything.
 
 ```sh
 expo-modules typegen packages/expo-video
@@ -64,6 +64,57 @@ To configure `typegen` for the package, add a `typegen` section to `expo-module.
 After writing, the command lists every declaration with its kind, TypeScript name, and the Swift file it came from, grouped by file. A Swift type the scanner cannot express in TypeScript renders as `unknown`, and the command prints a warning naming the Swift file and member so the gap is visible.
 
 The scan skips `node_modules`, `Pods`, `.build`, and `.git`, and also test and example directories (`Tests`, `UITests`, `__tests__`, `__mocks__`, `example`, `examples`, `e2e`), whose sources are not part of the package's product. A package that only declares modules in such directories, like the test fixtures in `expo-modules-core`, therefore generates nothing.
+
+### `expo-modules mockgen [packageDir]`
+
+Generates the Jest mocks of the native API that an Expo module exports to JavaScript. jest-expo loads them in the tests of the package and of the apps that use it. The command scans the Swift sources like `typegen` does, and writes one TypeScript file, `mocks/native.generated.ts` by default:
+
+- Each `public` or `open` `@ExpoModule` module becomes a class with the JS name of the module, which extends `NativeModule`. jest-expo creates one instance of it. Like `NativePackage`, the mocks leave out the other modules, because autolinking doesn't register them.
+- Each `@SharedObject` and `@JSClass` class becomes a class with its JS name. A class extends the mock of its superclass. A shared object without one extends `SharedObject`, or `SharedRef` with its `nativeRefType`. A class with a `@JS init` has a constructor with its parameters. The parameters are optional, so a subclass can call `super()` without arguments.
+- The `views` export has the `public` and `open` `@ExpoView` views, with the `@JS` properties and functions that jest-expo puts on the ref of the view. jest-expo reads this export as the views of the package, so a module or class with the JS name `views` gets no mock.
+- Like the types, the mocks leave out the properties and functions with a JS name that starts with `__`.
+
+```sh
+expo-modules typegen packages/expo-clipboard
+expo-modules mockgen packages/expo-clipboard
+```
+
+A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value, except when the value would create an instance of the class of the property again, or of a class that the file declares later. Such a property starts as `undefined`, and the command prints a warning: set the property in `mocks/native.ts` if a test reads it. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When the mocks import a type and that file is missing, the command prints a warning. The mocks don't use `typegen.types`: a type that it maps is `unknown` in the mocks, and its default value is `undefined`.
+
+jest-expo loads `mocks/native` from the package: a file, or a folder with an index file. When it is missing, the command creates `mocks/native.ts`, which exports everything from the generated file. The command never changes `mocks/native.ts` after that, so write the changes to the mocks there. A class with the same name as a generated one replaces it, and so does a `views` export:
+
+```ts
+import {
+  ExpoClipboard as GeneratedExpoClipboard,
+  views as generatedViews,
+} from './native.generated';
+
+export * from './native.generated';
+
+export class ExpoClipboard extends GeneratedExpoClipboard {
+  override async getStringAsync() {
+    return 'Hello';
+  }
+}
+
+export const views = {
+  ...generatedViews,
+  ClipboardPasteButton: {
+    async focus() {},
+  },
+};
+```
+
+A module has the classes of `@ExpoModule(classes:)` as members, and these members are the generated classes. The generated functions and property values also create instances of the generated classes. So when `mocks/native.ts` replaces a class, also replace the member in a subclass of the module, and override the functions and properties that return an instance of the class.
+
+Like `typegen`, the command runs on macOS only, and it uses the same `expo-modules-macros` version.
+
+Options:
+
+- `-o, --out <path>`: the TypeScript file to write, relative to the package directory. Defaults to `mocks/native.generated.ts`.
+- `--types <path>`: the file that `typegen` writes, which the mocks import their types from, relative to the package directory. Like `typegen`, defaults to `typegen.output` in `expo-module.config.json`, or `src/package.generated.ts`.
+- `--scanner <path>`: path to the Expo Modules scanner executable. Defaults to the scanner that ships with the `expo-modules-macros` version that `expo-modules-core` depends on.
+- `--check`: verify that the files are up to date without writing them. Exits with code 1 when the generated file is missing, outdated, or no longer needed, or when `mocks/native` is missing.
 
 ### `expo-modules swift:expand <path...>`
 

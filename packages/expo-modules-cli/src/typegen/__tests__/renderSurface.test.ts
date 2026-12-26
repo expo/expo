@@ -1,77 +1,11 @@
-import type {
-  ExportedAvailability,
-  ExportedEvent,
-  ExportedFunction,
-  ExportedJSClass,
-  ExportedProperty,
-  ExportedSurface,
-  TypeNode,
-} from 'expo-modules-macros';
+import type { TypeNode } from 'expo-modules-macros';
 
 import { renderSurface, type RenderSurfaceOptions } from '../renderSurface';
-
-/** A type with the `platforms` of every declaration and member left out. */
-type WithoutPlatforms<T> = T extends (infer Element)[]
-  ? WithoutPlatforms<Element>[]
-  : T extends object
-    ? { [K in keyof T as K extends 'platforms' ? never : K]: WithoutPlatforms<T[K]> }
-    : T;
-
-/** A surface as the tests write it: the renderer doesn't read platforms, so they are left out. */
-type SurfaceFixture = WithoutPlatforms<ExportedSurface>;
-
-const IOS: ExportedAvailability = { platforms: [{ name: 'iOS' }] };
+import { emptySurface, withPlatforms, type SurfaceFixture } from './surfaceFixture';
 
 /** Renders the fixture with every declaration and member built for iOS. */
 function render(fixture: SurfaceFixture, options?: RenderSurfaceOptions) {
-  const fn = (f: WithoutPlatforms<ExportedFunction>): ExportedFunction => ({ ...f, ...IOS });
-  const property = (p: WithoutPlatforms<ExportedProperty>): ExportedProperty => ({ ...p, ...IOS });
-  const event = (e: WithoutPlatforms<ExportedEvent>): ExportedEvent => ({ ...e, ...IOS });
-  const jsClass = (c: WithoutPlatforms<ExportedJSClass>): ExportedJSClass => ({
-    ...c,
-    ...IOS,
-    initializer: c.initializer && { ...c.initializer, ...IOS },
-    functions: c.functions.map(fn),
-    properties: c.properties.map(property),
-    events: c.events.map(event),
-  });
-  return renderSurface(
-    {
-      enums: fixture.enums.map((e) => ({
-        ...e,
-        ...IOS,
-        cases: e.cases.map((c) => ({ ...c, ...IOS })),
-      })),
-      records: fixture.records.map((r) => ({
-        ...r,
-        ...IOS,
-        properties: r.properties.map((p) => ({ ...p, ...IOS })),
-      })),
-      unions: fixture.unions.map((u) => ({
-        ...u,
-        ...IOS,
-        members: u.members.map((m) => ({ ...m, ...IOS })),
-      })),
-      sharedObjects: fixture.sharedObjects.map(jsClass),
-      classes: fixture.classes.map(jsClass),
-      modules: fixture.modules.map((m) => ({
-        ...m,
-        ...IOS,
-        functions: m.functions.map(fn),
-        properties: m.properties.map(property),
-        events: m.events.map(event),
-      })),
-      views: fixture.views.map((v) => ({
-        ...v,
-        ...IOS,
-        props: v.props?.map((p) => ({ ...p, ...IOS })),
-        events: v.events?.map((e) => ({ ...e, ...IOS })),
-        functions: v.functions.map(fn),
-        properties: v.properties.map(property),
-      })),
-    },
-    options
-  );
+  return renderSurface(withPlatforms(fixture), options);
 }
 
 const Bool: TypeNode = { kind: 'primitive', name: 'Bool', typeof: 'boolean' };
@@ -203,16 +137,6 @@ const sampleSurface: SurfaceFixture = {
       ],
     },
   ],
-};
-
-const emptySurface: SurfaceFixture = {
-  modules: [],
-  sharedObjects: [],
-  classes: [],
-  records: [],
-  enums: [],
-  unions: [],
-  views: [],
 };
 
 describe(renderSurface, () => {
@@ -565,6 +489,40 @@ export declare class M extends NativeModule {
     expect(result.source).toContain('"do-it"(default_: number): void;');
   });
 
+  it('gives each parameter a name that strict mode accepts and no other parameter has', () => {
+    const result = render({
+      ...emptySurface,
+      modules: [
+        {
+          name: 'M',
+          jsName: 'M',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [],
+          functions: [
+            {
+              name: 'invoke',
+              jsName: 'invoke',
+              parameters: ['arguments', 'eval', '_', '_'].map((name) => ({
+                label: '_',
+                name,
+                type: Int,
+                optional: false,
+              })),
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.source).toContain(
+      'invoke(arguments_: number, eval_: number, _: number, arg3: number): void;'
+    );
+  });
+
   it('escapes line terminators in quoted member names', () => {
     const result = render({
       ...emptySurface,
@@ -815,6 +773,72 @@ export declare class M extends NativeModule {
         message: "another member already uses the JS name 'value', so this one was skipped",
       },
     ]);
+  });
+
+  it('leaves out the private members, whose JS names start with two underscores', () => {
+    const property = (name: string, jsName: string, type: TypeNode) => ({
+      name,
+      jsName,
+      type,
+      readonly: true,
+      static: false,
+    });
+    const fn = (name: string) => ({
+      name,
+      jsName: name,
+      parameters: [],
+      async: false,
+      throws: false,
+      static: false,
+    });
+    const result = render({
+      ...emptySurface,
+      sharedObjects: [
+        {
+          name: 'State',
+          jsName: 'State',
+          file: FILE,
+          events: [],
+          properties: [
+            property('isState', '__expo_state__', Bool),
+            property('value', 'value', Double),
+          ],
+          functions: [fn('__reset'), fn('reset')],
+        },
+      ],
+      modules: [
+        {
+          name: 'ExpoState',
+          jsName: 'ExpoState',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [property('version', '__version', Str)],
+          functions: [fn('__install')],
+        },
+      ],
+      views: [
+        {
+          name: 'StateView',
+          jsName: 'StateView',
+          propsType: 'StateViewProps',
+          file: FILE,
+          props: [],
+          events: [],
+          properties: [property('isStateView', '__brand', Bool)],
+          functions: [fn('__focus')],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export declare class State extends SharedObject {
+  private constructor();
+  readonly value: number;
+  reset(): void;
+}`);
+    expect(result.source).toContain('export declare class ExpoState extends NativeModule {');
+    expect(result.source).toContain('export type StateViewRef = HostInstance;');
+    expect(result.source).not.toContain('__');
+    expect(result.warnings).toEqual([]);
   });
 
   it('keeps functions sharing a JS name, which TypeScript reads as overloads', () => {
