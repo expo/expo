@@ -14,8 +14,6 @@
     "**/*.generated.*",
     "**/fixtures/**",
     "**/__fixtures__/**",
-    "**/src/native.types.ts",
-    "**/mocks/native.generated.ts",
     "**/.expo/**",
     "**/.next/**",
     "**/assets/**",
