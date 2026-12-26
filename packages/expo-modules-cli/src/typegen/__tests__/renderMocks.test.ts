@@ -17,11 +17,8 @@ import {
 
 /** Renders the mocks of the fixture, which lists only the kinds of declarations it has. */
 function render(fixture: Partial<SurfaceFixture>) {
-  const { scope } = renderSurface(withPlatforms({ ...emptySurface, ...fixture }), {
-    path: '/repo/packages/expo-video/package.json',
-    name: 'expo-video',
-  });
-  return renderMocks(scope, { typesModule: '../src/native.types' });
+  const { scope } = renderSurface(withPlatforms({ ...emptySurface, ...fixture }));
+  return renderMocks(scope, { typesModule: '../src/package.generated' });
 }
 
 const FILE = '/repo/packages/expo-video/ios/Video.swift';
@@ -174,7 +171,7 @@ describe(renderMocks, () => {
     expect(result.counts).toEqual({ modules: 1, sharedObjects: 3, classes: 1, views: 1 });
     expect(result.source).toBe(
       `${HEADER}
-import type { ExpoVideoEvents, Options, PlayerEvents, Quality } from '../src/native.types';
+import type { ExpoVideoEvents, Options, PlayerEvents, Quality } from '../src/package.generated';
 
 export class Player extends globalThis.expo.SharedObject<PlayerEvents> {
   isPlaying: boolean = false;
@@ -369,7 +366,7 @@ export const views = {
     );
     expect(result.source).toContain(
       `import type { TypedArray } from 'expo';
-import type { Empty, Level, Raw, Source, Tree } from '../src/native.types';
+import type { Empty, Level, Raw, Source, Tree } from '../src/package.generated';
 `
     );
   });
@@ -504,7 +501,7 @@ import type { Empty, Level, Raw, Source, Tree } from '../src/native.types';
       sharedObjects: [jsClass('Node', { properties: [property('link', ref('Link'))] })],
     });
     expect(result.source).toContain('link: Link = undefined as never;');
-    expect(result.source).toContain("import type { Link } from '../src/native.types';");
+    expect(result.source).toContain("import type { Link } from '../src/package.generated';");
   });
 
   it('gives a class the constructor of its initializer, with optional parameters', () => {
@@ -576,7 +573,7 @@ export class Statement {
         },
       ],
     });
-    expect(result.source).toContain(`import type { Quality } from '../src/native.types';`);
+    expect(result.source).toContain(`import type { Quality } from '../src/package.generated';`);
     expect(result.source).toContain(`  VideoView: {
     insets: { top: 0 },
     quality: 'low' as Quality,

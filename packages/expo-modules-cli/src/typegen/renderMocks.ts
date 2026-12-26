@@ -34,7 +34,7 @@ import { renderReturnType, renderType, type RenderContext } from './renderType';
 export type RenderMocksOptions = {
   /**
    * The module that the mocks import the generated types from, relative to the file of the mocks,
-   * for example `../src/native.types`.
+   * for example `../src/package.generated`.
    */
   typesModule: string;
 };
@@ -107,8 +107,7 @@ type Field = { declared: string; type: string; value: string };
  * `undefined` with a warning.
  *
  * The file declares the members with the types of the types file, and imports the types of records,
- * enums, unions and events from it. It imports only types, because the default export of the types
- * file reads the package, which loads this file.
+ * enums, unions and events from it, as `import type`, because the types file declares only types.
  */
 export function renderMocks(
   scope: RenderedScope,
@@ -349,7 +348,8 @@ export function renderMocks(
     if (rawType.typeof === 'string') {
       return `${stringLiteral(first.rawValue ?? first.name)} as ${name}`;
     }
-    const value = first.rawValue === undefined ? '0' : normalizeNumericLiteral(first.rawValue);
+    const value =
+      first.rawValue === undefined ? '0' : normalizeNumericLiteral(first.rawValue)?.text;
     return `${value ?? '0'} as ${name}`;
   };
 

@@ -4,8 +4,9 @@ import path from 'path';
 
 import { scanPackage } from '../scanner/scan';
 import {
+  DEFAULT_OUTPUT_PATH as DEFAULT_TYPES_PATH,
   readExisting,
-  readManifest,
+  readTypegenConfig,
   settle,
   type GenerateTypesOutcome as GenerateMocksOutcome,
 } from './generateTypes';
@@ -19,8 +20,12 @@ export type GenerateMocksOptions = {
   packageDir: string;
   /** The file of the generated mocks to write. Absolute. */
   outputPath: string;
-  /** The file of the generated types, which the mocks import their types from. Absolute. */
-  typesPath: string;
+  /**
+   * The file of the generated types, which the mocks import their types from. Absolute. When omitted,
+   * uses `typegen.output` from `expo-module.config.json`, or `src/package.generated.ts`, like
+   * `generateTypes`.
+   */
+  typesPath?: string;
   /** A scanner executable to use instead of the one shipped with the macros plugin. */
   scannerPath?: string;
   /** Report what a run would do without touching the files: `stale` instead of a write or removal. */
@@ -46,6 +51,8 @@ export type GenerateMocksResult = {
   stats: ScanStats;
   /** Mocks written, per kind. */
   counts: MockCounts;
+  /** The file of the generated types that the mocks import their types from. Absolute. */
+  typesPath: string;
   /** Whether the mocks import their types from the file of the generated types, which doesn't exist. */
   missingTypesFile: boolean;
 };
@@ -71,10 +78,13 @@ export async function generateMocks({
   scannerPath,
   check = false,
 }: GenerateMocksOptions): Promise<GenerateMocksResult> {
+  const config = await readTypegenConfig(packageDir);
+  const resolvedTypesPath =
+    typesPath ?? path.resolve(packageDir, config.output ?? DEFAULT_TYPES_PATH);
   const { exports: surface, stats } = await scanPackage(packageDir, { binaryPath: scannerPath });
-  const { scope } = renderSurface(surface, await readManifest(packageDir));
+  const { scope } = renderSurface(surface, { types: config.types });
   const rendered = renderMocks(scope, {
-    typesModule: moduleSpecifier(path.dirname(outputPath), typesPath),
+    typesModule: moduleSpecifier(path.dirname(outputPath), resolvedTypesPath),
   });
   const existing = await readExisting(outputPath);
   const outcome = await settle(outputPath, rendered.source, existing, check);
@@ -85,7 +95,8 @@ export async function generateMocks({
     warnings: rendered.warnings,
     stats,
     counts: rendered.counts,
-    missingTypesFile: rendered.importsTypes && !fs.existsSync(typesPath),
+    typesPath: resolvedTypesPath,
+    missingTypesFile: rendered.importsTypes && !fs.existsSync(resolvedTypesPath),
   };
 }
 

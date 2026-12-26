@@ -79,7 +79,7 @@ expo-modules typegen packages/expo-clipboard
 expo-modules mockgen packages/expo-clipboard
 ```
 
-A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value, except when the value would create an instance of the class of the property again, or of a class that the file declares later. Such a property starts as `undefined`, and the command prints a warning: set the property in `mocks/native.ts` if a test reads it. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When the mocks import a type and that file is missing, the command prints a warning.
+A function returns a default value of its result type: `false`, `0`, `''`, `null` for an optional, an empty array or object, the first case of an enum, a record with its required fields, or a new instance of a mock class. An `async` function returns a promise of that value. A property starts with such a value, except when the value would create an instance of the class of the property again, or of a class that the file declares later. Such a property starts as `undefined`, and the command prints a warning: set the property in `mocks/native.ts` if a test reads it. jest-expo replaces each function with a mock function, so a test can change what it returns. The file imports the types of records, enums, unions, and events from the file that `typegen` writes, so run `typegen` first. When the mocks import a type and that file is missing, the command prints a warning. The mocks don't use `typegen.types`: a type that it maps is `unknown` in the mocks, and its default value is `undefined`.
 
 jest-expo loads the `mocks/native` file of the package. When that file is missing, the command creates `mocks/native.ts`, which exports everything from the generated file. The command never changes `mocks/native.ts` after that, so write the changes to the mocks there. A class with the same name as a generated one replaces it, and so does a `views` export:
 
@@ -112,7 +112,7 @@ Like `typegen`, the command runs on macOS only, and it uses the same `expo-modul
 Options:
 
 - `-o, --out <path>`: the TypeScript file to write, relative to the package directory. Defaults to `mocks/native.generated.ts`.
-- `--types <path>`: the file that `typegen` writes, which the mocks import their types from, relative to the package directory. Defaults to `src/native.types.ts`.
+- `--types <path>`: the file that `typegen` writes, which the mocks import their types from, relative to the package directory. Like `typegen`, defaults to `typegen.output` in `expo-module.config.json`, or `src/package.generated.ts`.
 - `--scanner <path>`: path to the Expo Modules scanner executable. Defaults to the scanner that ships with the `expo-modules-macros` version that `expo-modules-core` depends on.
 - `--check`: verify that the files are up to date without writing them. Exits with code 1 when the generated file is missing, outdated, or no longer needed, or when `mocks/native` is missing.
 

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { generateMocks } from '../typegen/generateMocks';
+import { DEFAULT_OUTPUT_PATH as DEFAULT_TYPES_PATH } from '../typegen/generateTypes';
 import { parseArgs } from './args';
 import { styleFileName, styleTypeName, styleWarning } from './styles';
 import {
@@ -13,7 +14,6 @@ import {
 } from './typegenCommand';
 
 const DEFAULT_OUTPUT_PATH = path.join('mocks', 'native.generated.ts');
-const DEFAULT_TYPES_PATH = path.join('src', 'native.types.ts');
 
 const HELP = `Usage: expo-modules mockgen [options] [packageDir]
 
@@ -32,7 +32,8 @@ Options:
   -o, --out <path>  The TypeScript file to write, relative to the package
                     directory. Defaults to ${DEFAULT_OUTPUT_PATH}.
   --types <path>    The file that \`expo-modules typegen\` writes, relative to the
-                    package directory. Defaults to ${DEFAULT_TYPES_PATH}.
+                    package directory. Defaults to "typegen.output" in
+                    expo-module.config.json, or ${DEFAULT_TYPES_PATH}.
   --scanner <path>  Path to the Expo Modules scanner executable. Defaults to the
                     scanner of the expo-modules-macros version that
                     expo-modules-core depends on.
@@ -67,7 +68,7 @@ export async function mockgenCommand(argv: string[]) {
 
   const packageDir = path.resolve(args._[0] ?? '.');
   const outputPath = path.resolve(packageDir, args['--out'] ?? DEFAULT_OUTPUT_PATH);
-  const typesPath = path.resolve(packageDir, args['--types'] ?? DEFAULT_TYPES_PATH);
+  const typesPath = args['--types'] ? path.resolve(packageDir, args['--types']) : undefined;
   const scannerPath = args['--scanner'] ? path.resolve(args['--scanner']) : undefined;
 
   const result = await generateMocks({
@@ -138,7 +139,7 @@ export async function mockgenCommand(argv: string[]) {
   if (result.missingTypesFile) {
     console.warn(
       `\n${styleWarning('Warning:', process.stderr)} the mocks import their types from ` +
-        `${styleFileName(displayPath(typesPath), process.stderr)}, which doesn't exist. ` +
+        `${styleFileName(displayPath(result.typesPath), process.stderr)}, which doesn't exist. ` +
         'Run `expo-modules typegen` to create it.'
     );
   }

@@ -648,7 +648,9 @@ function renderNumericMembers(
  * The decimal spelling of a Swift numeric literal and its exact integer value when it is an
  * integer, or `null` when the text is not a numeric literal.
  */
-export function normalizeNumericLiteral(text: string): { text: string; integer: bigint | null } | null {
+export function normalizeNumericLiteral(
+  text: string
+): { text: string; integer: bigint | null } | null {
   const match = NUMERIC_LITERAL.exec(text);
   if (!match) {
     return null;
