@@ -60,9 +60,10 @@ jobs:
       - name: E2E Test @expo/fingerprint
         # Each e2e test file creates its own temp project, so files can run in parallel. The work is
         # mostly waiting on installs and CocoaPods rather than CPU, so use more workers than cores.
+        # Windows stays serial: parallel `bun install`s there each slowed from ~30s to ~400s.
         run: |
           pnpm tsc
-          pnpm jest --config e2e/jest.config.js --ci --maxWorkers=4
+          pnpm jest --config e2e/jest.config.js --ci ${{ runner.os == 'Windows' && '--runInBand' || '--maxWorkers=4' }}
         working-directory: packages/@expo/fingerprint
       - name: ⚙️  Create temp project
         run: |
