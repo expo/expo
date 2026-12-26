@@ -61,7 +61,7 @@ abstract class UpdatesDatabase : RoomDatabase() {
 
     fun getInstance(context: Context, dispatcher: CoroutineDispatcher?): UpdatesDatabase {
       return INSTANCE ?: synchronized(this) {
-        val instance = Room.databaseBuilder(
+        INSTANCE ?: Room.databaseBuilder(
           context.applicationContext,
           UpdatesDatabase::class.java,
           DB_NAME
@@ -82,9 +82,7 @@ abstract class UpdatesDatabase : RoomDatabase() {
         )
           .fallbackToDestructiveMigration()
           .build()
-
-        INSTANCE = instance
-        instance
+          .also { INSTANCE = it }
       }
     }
 

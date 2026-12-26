@@ -784,6 +784,14 @@ class FileDownloaderManifestParsingTest {
     Assert.assertFalse(logs.any { it.contains(UpdatesLogMessage.SystemCodeSigningVerificationFailed.key) })
   }
 
+  @Test
+  fun `unknown update directive throws Exception instead of Error`() {
+    val thrown = Assert.assertThrows(Throwable::class.java) {
+      UpdateDirective.fromJSONString("""{"type":"unknownDirective"}""")
+    }
+    Assert.assertTrue("Expected Exception, got ${thrown::class.java.name}", thrown is Exception)
+  }
+
   private fun createFileDownloader(config: UpdatesConfiguration): FileDownloader {
     val filesDirectory = temporaryFolder.newFolder()
     val loggerDirectory = temporaryFolder.newFolder()

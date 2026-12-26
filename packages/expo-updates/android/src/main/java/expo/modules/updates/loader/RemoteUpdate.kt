@@ -5,6 +5,7 @@ import expo.modules.jsonutils.require
 import expo.modules.updates.UpdatesUtils.parseDateString
 import expo.modules.updates.manifest.ResponseHeaderData
 import expo.modules.updates.manifest.Update
+import org.json.JSONException
 import org.json.JSONObject
 import java.util.*
 
@@ -26,7 +27,7 @@ sealed class UpdateDirective(val signingInfo: SigningInfo?) {
           parseDateString(json.require<JSONObject>("parameters").require("commitTime")),
           signingInfo
         )
-        else -> throw Error("Invalid message messageType: $messageType")
+        else -> throw JSONException("Invalid message messageType: $messageType")
       }
     }
   }
