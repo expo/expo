@@ -3,7 +3,7 @@ package expo.modules.ui
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DateRangePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,7 +15,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
@@ -45,6 +44,7 @@ data class DateRangePickerProps(
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
   val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null,
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
 
@@ -60,7 +60,8 @@ data class DateRangePickerDialogProps(
   val dismissButtonLabel: String? = null,
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
-  val selectableDates: SelectableDatesRecord? = null
+  val selectableDates: SelectableDatesRecord? = null,
+  val locale: String? = null
 ) : ComposeProps
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,9 +70,10 @@ private fun rememberDateRangePickerState(
   initialStartDate: Long?,
   initialEndDate: Long?,
   variant: Variant,
-  selectableDatesRecord: SelectableDatesRecord?
+  selectableDatesRecord: SelectableDatesRecord?,
+  localeTag: String?
 ): DateRangePickerState {
-  val locale = LocalConfiguration.current.locales[0]
+  val locale = rememberPickerLocale(localeTag)
   val displayMode = variant.toDisplayMode()
   val selectableDates = rememberSelectableDates(selectableDatesRecord)
   val fallbackDate = remember { Date().time }
@@ -118,13 +120,16 @@ fun ExpoDateRangePickerDialogContent(
     props.initialStartDate,
     props.initialEndDate,
     props.variant,
-    props.selectableDates
+    props.selectableDates,
+    props.locale
   )
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull, DatePickerDefaults.colors())
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
-  DatePickerDialog(
+  LocalizedDatePickerDialog(
+    tag = props.locale,
     onDismissRequest = { onDismissRequest() },
     confirmButton = {
       TextButton(
@@ -158,7 +163,8 @@ fun ExpoDateRangePickerDialogContent(
         showModeToggle = props.showVariantToggle,
         showTitle = props.showTitle,
         showHeadline = props.showHeadline,
-        colors = colors
+        colors = colors,
+        dateFormatter = dateFormatter
       )
     }
   }
@@ -175,7 +181,8 @@ fun FunctionalComposableScope.DateRangePickerContent(
     props.initialStartDate,
     props.initialEndDate,
     props.variant,
-    props.selectableDates
+    props.selectableDates,
+    props.locale
   )
 
   LaunchedEffect(state.selectedStartDateMillis, state.selectedEndDateMillis) {
@@ -188,15 +195,19 @@ fun FunctionalComposableScope.DateRangePickerContent(
   }
 
   val colors = buildDatePickerColors(props.elementColors, props.color.composeOrNull)
-  CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-    MaterialDateRangePicker(
-      modifier = modifier,
-      state = state,
-      showModeToggle = props.showVariantToggle,
-      showTitle = props.showTitle,
-      showHeadline = props.showHeadline,
-      colors = colors
-    )
+  val dateFormatter = rememberPickerDateFormatter(props.locale)
+  ProvidePickerLocale(props.locale) {
+    CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
+      MaterialDateRangePicker(
+        modifier = modifier,
+        state = state,
+        showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
+        colors = colors,
+        dateFormatter = dateFormatter
+      )
+    }
   }
 }
 
@@ -209,16 +220,17 @@ private fun MaterialDateRangePicker(
   showModeToggle: Boolean,
   showTitle: Boolean,
   showHeadline: Boolean,
-  colors: DatePickerColors
+  colors: DatePickerColors,
+  dateFormatter: DatePickerFormatter
 ) {
   when {
     showTitle && showHeadline ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, showModeToggle = showModeToggle)
     showTitle ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, headline = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, headline = null, showModeToggle = showModeToggle)
     showHeadline ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, title = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, showModeToggle = showModeToggle)
     else ->
-      DateRangePicker(state = state, modifier = modifier, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
+      DateRangePicker(state = state, modifier = modifier, dateFormatter = dateFormatter, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
   }
 }

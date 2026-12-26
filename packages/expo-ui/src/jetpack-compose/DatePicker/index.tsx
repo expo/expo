@@ -196,6 +196,13 @@ export interface DateTimePickerProps {
    */
   is24Hour?: boolean;
   /**
+   * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language. This prop has no effect when
+   * `displayedComponents` is `'hourAndMinute'`.
+   */
+  locale?: string;
+  /**
    * Constrains which dates can be selected. Mirrors the native Compose `selectableDates` parameter.
    * `start` is the earliest selectable date, `end` is the latest.
    */
@@ -309,6 +316,12 @@ export interface DateRangePickerProps {
    */
   elementColors?: DatePickerElementColors;
   /**
+   * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language.
+   */
+  locale?: string;
+  /**
    * Constrains which dates can be selected. `start` is the earliest selectable date and `end` is
    * the latest.
    */
@@ -397,6 +410,12 @@ export interface DatePickerDialogProps {
   color?: ColorValue;
   elementColors?: DatePickerElementColors & TimePickerElementColors;
   selectableDates?: { start?: Date; end?: Date };
+  /**
+   * The language of the dialog, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
+   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
+   * date", and the layout direction. Defaults to the device's language.
+   */
+  locale?: string;
   onDateSelected?: (date: Date) => void;
   onDismissRequest: () => void;
 }
