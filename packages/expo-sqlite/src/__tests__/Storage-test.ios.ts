@@ -1,6 +1,7 @@
 // @ts-ignore-next-line: no @types/node
 import fs from 'fs/promises';
 
+import ExpoSQLite from '../ExpoSQLite';
 import { openDatabaseSync } from '../SQLiteDatabase';
 import { SQLiteStorage } from '../Storage';
 import { createDatabasePath } from '../pathUtils';
@@ -307,6 +308,56 @@ describe('react-native-async-storage API compatibility', () => {
       ['key2', null],
       ['key3', 'value3'],
     ]);
+  });
+
+  it('should batch multiSet, multiGet and multiRemove', async () => {
+    const pairs = Array.from({ length: 1200 }, (_, i): [string, string] => [
+      `key${i}`,
+      `value${i}`,
+    ]);
+    const keys = pairs.map(([key]) => key);
+    const statements = jest.mocked(ExpoSQLite.NativeStatement);
+    await storage.getLengthAsync();
+
+    statements.mockClear();
+    await storage.multiSet(pairs);
+    expect(statements.mock.calls.length).toBeLessThan(10);
+    expect(await storage.getLengthAsync()).toBe(1200);
+
+    statements.mockClear();
+    expect(await storage.multiGet(keys)).toEqual(pairs);
+    expect(statements.mock.calls.length).toBeLessThan(10);
+
+    statements.mockClear();
+    await storage.multiRemove(keys.slice(1));
+    expect(statements.mock.calls.length).toBeLessThan(10);
+    expect(await storage.getAllKeysAsync()).toEqual(['key0']);
+  });
+
+  it('should keep the order of keys in multiGet, including repeated and missing keys', async () => {
+    await storage.multiSet([
+      ['b', 'old'],
+      ['a', ''],
+      ['b', 'new'],
+    ]);
+
+    expect(await storage.multiGet(['missing', 'b', 'a', 'b'])).toEqual([
+      ['missing', null],
+      ['b', 'new'],
+      ['a', ''],
+      ['b', 'new'],
+    ]);
+    expect(await storage.multiGet([])).toEqual([]);
+  });
+
+  it('should not write any pair when multiSet receives an invalid value', async () => {
+    const pairs = [
+      ['key1', 'value1'],
+      ['key2', 2],
+    ] as unknown as [string, string][];
+
+    await expect(storage.multiSet(pairs)).rejects.toThrow('Key passed: key2');
+    expect(await storage.getLengthAsync()).toBe(0);
   });
 
   it('should support multiMerge', async () => {
