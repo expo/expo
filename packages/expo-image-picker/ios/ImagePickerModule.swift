@@ -118,6 +118,7 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
     if sourceType == .camera {
       picker.sourceType = .camera
       picker.cameraDevice = options.cameraType == .front ? .front : .rear
+      picker.cameraFlashMode = options.cameraFlashMode.toFlashMode()
     }
 
     if sourceType == .photoLibrary {
