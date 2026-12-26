@@ -27,6 +27,13 @@ extension ExpoSwiftUI {
   }
 
   /**
+   Protocol for view props whose hosting view takes the ideal size of its SwiftUI content.
+   */
+  public protocol ContentSizeMatching {
+    var matchesContentSize: Bool { get }
+  }
+
+  /**
    Base implementation of the view props object for SwiftUI views.
    It's a record that can be observed by SwiftUI to re-render on its changes.
    */
