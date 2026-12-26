@@ -751,15 +751,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func eval(label: String? = nil, _ source: String) throws -> JavaScriptValue {
     let stringBuffer = expo.makeSharedStringBuffer(std.string(source))
-
-    do {
-      let jsiValue = try capturingCppErrors {
-        return expo.evaluateJavaScript(pointee, stringBuffer, std.string(label ?? "<<evaluated>>"))
-      }
-      return JavaScriptValue(self, jsiValue)
-    } catch let error as expo.CppError {
-      throw ScriptEvaluationError(message: error.message)
+    let jsiValue = try capturingEvalCppErrors {
+      return expo.evaluateJavaScript(pointee, stringBuffer, std.string(label ?? "<<evaluated>>"))
     }
+    return JavaScriptValue(self, jsiValue)
   }
 
   /// Evaluates the JavaScript in the given file. The file can hold source code or Hermes bytecode.
@@ -779,14 +774,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
           + "Pass the URL of a local file, for example one made with `URL(fileURLWithPath:)`."
       )
     }
-    do {
-      let jsiValue = try capturingCppErrors {
-        return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
-      }
-      return JavaScriptValue(self, jsiValue)
-    } catch let error as expo.CppError {
-      throw ScriptEvaluationError(message: error.message)
+    let jsiValue = try capturingEvalCppErrors {
+      return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
     }
+    return JavaScriptValue(self, jsiValue)
   }
 
   /// Evaluates the given JavaScript source code made by joining an array of strings with a newline separator.
@@ -835,11 +826,11 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func drainMicrotasks() throws {
     do {
-      _ = try capturingCppErrors {
+      _ = try capturingCppErrors(in: handle) {
         expo.drainMicrotasks(pointee)
       }
-    } catch let error as expo.CppError {
-      throw JavaScriptError(self, error.jsError)
+    } catch let error as JavaScriptError {
+      throw error
     } catch {
       throw JavaScriptError(self, message: String(describing: error))
     }
@@ -868,7 +859,8 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         object.pointee,
         propertyName.toJSIPropNameID(in: pointee),
         value.pointee
-      )
+      ),
+      in: handle
     )
   }
 
@@ -880,7 +872,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     _ function: borrowing JavaScriptFunction,
     this: borrowing JavaScriptValue
   ) throws -> JavaScriptValue {
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: handle) {
       return JavaScriptValue(
         self,
         expo.invokeHostFunctionWithThis(runtimePointee, function.pointee, this.pointee)

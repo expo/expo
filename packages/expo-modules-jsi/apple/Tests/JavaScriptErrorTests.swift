@@ -284,6 +284,140 @@ struct JavaScriptErrorTests {
       "Leaked at least \(leakedBlocks) blocks in each round of \(iterations) caught JS errors"
     )
   }
+
+  // MARK: - Runtime teardown safety
+
+  @Test
+  func `error thrown by a JS function call survives runtime deinit`() throws {
+    var caught: (any Error)?
+    do {
+      let localRuntime = JavaScriptRuntime()
+      try withExtendedLifetime(localRuntime) {
+        let thrower = try localRuntime.eval("(() => { throw new Error('boom from call'); })").getFunction()
+        _ = try thrower.call()
+      }
+    } catch {
+      caught = error
+    }
+    let error = try #require(caught)
+    #expect(String(describing: error).contains("boom from call"))
+  }
+
+  @Test
+  func `JavaScriptError survives runtime deinit`() throws {
+    let error: JavaScriptError = {
+      let localRuntime = JavaScriptRuntime()
+      return JavaScriptError(localRuntime, message: "explicit boom")
+    }()
+    #expect(String(describing: error).contains("explicit boom"))
+  }
+
+  @Test
+  func `JavaScriptError from a rejected promise survives runtime teardown`() async throws {
+    var caught: JavaScriptError?
+    try await TestRuntimeScheduler().makeRuntime().run { localRuntime in
+      let promise = try localRuntime.eval("Promise.reject(new Error('rejected boom'))").getPromise()
+      do {
+        _ = try await promise.await()
+      } catch let error as JavaScriptError {
+        caught = error
+      }
+    }
+    let error = try #require(caught)
+    #expect(String(describing: error).contains("rejected boom"))
+  }
+
+  @Test
+  func `JavaScriptError from a dead runtime can be rethrown into another runtime`() throws {
+    var caught: (any Error)?
+    do {
+      let deadRuntime = JavaScriptRuntime()
+      try withExtendedLifetime(deadRuntime) {
+        let thrower = try deadRuntime.eval("(() => { throw new Error('from dead runtime'); })").getFunction()
+        _ = try thrower.call()
+      }
+    } catch {
+      caught = error
+    }
+    let staleError = try #require(caught)
+    let fn = runtime.createFunction("rethrowStale") { _, _, _, _ in
+      throw staleError
+    }
+    runtime.global().setProperty("rethrowStale", value: fn)
+    let message = try runtime.eval("try { rethrowStale(); '' } catch (e) { e.message }").getString()
+    #expect(message.contains("from dead runtime"))
+  }
+
+  @Test
+  func `JavaScriptError from another live runtime degrades to message when rethrown`() throws {
+    let otherRuntime = JavaScriptRuntime()
+    let otherError: JavaScriptError = try withExtendedLifetime(otherRuntime) {
+      let err = JavaScriptError(otherRuntime, from: CodedError(message: "from live runtime", code: "E_OTHER"))
+      let fn = runtime.createFunction("rethrowCrossRuntime") { _, _, _, _ in
+        throw err
+      }
+      runtime.global().setProperty("rethrowCrossRuntime", value: fn)
+      let result = try runtime.eval("try { rethrowCrossRuntime(); '' } catch (e) { e.message + '|' + (e.code ?? '') }")
+        .getString()
+      #expect(result == "from live runtime|")
+      return err
+    }
+    #expect(otherError.message == "from live runtime")
+  }
+
+  @Test
+  func `JavaScriptError preserves identity across wrappers of the same underlying runtime`() throws {
+    let aliasRuntime = runtime.withUnsafePointee { JavaScriptRuntime(unsafePointer: $0) }
+    try withExtendedLifetime(aliasRuntime) {
+      let aliasError = JavaScriptError(aliasRuntime, from: CodedError(message: "same engine", code: "E_SAME"))
+      let fn = runtime.createFunction("rethrowAlias") { _, _, _, _ in
+        throw aliasError
+      }
+      runtime.global().setProperty("rethrowAlias", value: fn)
+      let result = try runtime.eval("try { rethrowAlias(); '' } catch (e) { e.message + '|' + (e.code ?? '') }")
+        .getString()
+      #expect(result == "same engine|E_SAME")
+    }
+  }
+
+  @Test
+  func `dropping JavaScriptError off the JavaScript thread while runtime executes is safe`() async throws {
+    let testRuntime = await ReleasableTestRuntime()
+    let runtime = try #require(testRuntime.runtime)
+
+    let message: String = try await Task.detached {
+      let promise = try await testRuntime.scheduler.runIsolated {
+        UncheckedSendable(value: try runtime.eval("Promise.reject(new Error('off-thread drop'))").getPromise())
+      }
+      do {
+        _ = try await promise.value.await()
+        Issue.record("Expected promise to reject")
+        return ""
+      } catch let error as JavaScriptError {
+        return error.message
+      }
+    }.value
+    #expect(message.contains("off-thread drop"))
+
+    let deadline = ContinuousClock.now + .seconds(5)
+    var remainingLongLived = -1
+    while ContinuousClock.now < deadline {
+      remainingLongLived = try await testRuntime.scheduler.runIsolated {
+        runtime.longLivedObjects.count
+      }
+      if remainingLongLived == 0 {
+        break
+      }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    let sum = try await testRuntime.scheduler.runIsolated {
+      try runtime.eval("1 + 2").getInt()
+    }
+    #expect(sum == 3)
+    #expect(remainingLongLived == 0)
+
+    await testRuntime.tearDown()
+  }
 }
 
 // MARK: - Test error types

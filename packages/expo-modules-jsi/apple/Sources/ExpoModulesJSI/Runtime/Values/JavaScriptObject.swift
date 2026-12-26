@@ -498,7 +498,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
       // A JS error can't propagate through Swift, so `capturingCppErrors` captures it and rethrows it
       // here; `defineProperty` doesn't throw, so it stops execution with that error.
       do {
-        try capturingCppErrors {
+        try capturingCppErrors(in: runtimeHandle) {
           expo.defineProperty(
             jsiRuntime,
             defineProperty.function.pointee,

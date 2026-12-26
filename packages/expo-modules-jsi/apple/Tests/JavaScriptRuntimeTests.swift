@@ -1209,8 +1209,9 @@ struct JavaScriptRuntimeTests {
       await #expect(throws: Error.self) {
         _ = try await promise.await()
       }
-      // Only the test's own `promise` wrapper should be registered; the settler was never registered.
-      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
+      // Only the test's own `promise` wrapper and its stored rejection `JavaScriptError` should be
+      // registered; the settler was never registered.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 2)
     }
   }
 
@@ -1430,7 +1431,8 @@ struct JavaScriptRuntimeTests {
     // payloads while Hermes is still alive.
     let (resolveCollected, rejectCollected) = try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime!
-      #expect(runtime.longLivedObjects.count == 2)
+      // Two `PromiseSettler`s plus the pending `JavaScriptError`.
+      #expect(runtime.longLivedObjects.count == 3)
       runtime.longLivedObjects.clear()
       let bothCollected = {
         (weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false)

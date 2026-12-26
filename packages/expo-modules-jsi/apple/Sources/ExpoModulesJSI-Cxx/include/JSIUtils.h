@@ -219,6 +219,10 @@ inline const jsi::Value valueFromError(jsi::IRuntime &runtime, const jsi::JSErro
   return jsi::Value(runtime, error.value());
 }
 
+inline std::string messageFromError(const jsi::JSError &error) {
+  return error.getMessage();
+}
+
 inline jsi::JSError errorFromValue(jsi::IRuntime &runtime, jsi::Value value) {
   return jsi::JSError(runtime, std::move(value));
 }
