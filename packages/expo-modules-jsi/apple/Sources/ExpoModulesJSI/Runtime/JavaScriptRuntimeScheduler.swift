@@ -262,8 +262,11 @@ extension JavaScriptRuntime {
     // callbacks. The runtime is read on the JavaScript thread and passed to the closure.
 
     /// The queue that `scheduleRelease` schedules from when it runs on the JavaScript thread. It is
-    /// serial, so at most one thread waits for React Native's scheduler mutex.
-    private static let releaseQueue = DispatchQueue(label: "expo.modules.jsi.release", qos: .utility)
+    /// serial, so at most one thread waits for React Native's scheduler mutex. It runs at the QoS of
+    /// the main and JavaScript threads, which take the same mutex: the mutex is a `std::shared_mutex`,
+    /// which the kernel can't priority-boost, so at a lower QoS other work can preempt this queue while
+    /// it holds the mutex, and the main thread waits until this queue runs again.
+    private static let releaseQueue = DispatchQueue(label: "expo.modules.jsi.release", qos: .userInteractive)
 
     /// Schedules the release of a value's state from its `deinit`. On the JavaScript thread, it must not
     /// schedule directly: React Native's scheduler destroys its queued tasks while it holds the mutex
