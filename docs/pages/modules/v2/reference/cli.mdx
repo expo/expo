@@ -1,7 +1,7 @@
 ---
 title: 'Expo Modules API 2.0: CLI'
 sidebar_title: CLI
-description: Learn how to generate TypeScript types and check the Swift macros of a module with the expo-modules command.
+description: Learn how to generate TypeScript types and Jest mocks, and check the Swift macros of a module with the expo-modules command.
 ---
 
 import { Terminal } from '~/ui/components/Snippet';
@@ -12,7 +12,7 @@ The `expo-modules` command has tools for modules that use Expo Modules API 2.0. 
 
 A command with a language prefix, such as `swift:expand`, uses the tools of that language and reads only its source files. A command without a prefix, such as `typegen`, gives a result that doesn't depend on the native language.
 
-> **info** The `typegen`, `swift:expand`, and `swift:check` commands run an executable from the `expo-modules-macros` package. The package has executables for macOS, Linux, and Windows, on x64 and arm64. The executables for Linux and Windows are optional dependencies, so don't turn off optional dependencies, for example with `npm install --omit=optional`. On Linux, the executable needs glibc 2.34 or later, so it doesn't run on Alpine Linux. On other platforms, pass a locally built executable with the `--scanner` option.
+> **info** The `typegen`, `mockgen`, `swift:expand`, and `swift:check` commands run an executable from the `expo-modules-macros` package. The package has executables for macOS, Linux, and Windows, on x64 and arm64. The executables for Linux and Windows are optional dependencies, so don't turn off optional dependencies, for example with `npm install --omit=optional`. On Linux, the executable needs glibc 2.34 or later, so it doesn't run on Alpine Linux. On other platforms, pass a locally built executable with the `--scanner` option.
 
 ## Generate TypeScript types
 
@@ -104,6 +104,30 @@ jobs:
       - run: npx expo-modules typegen --check
 ```
 
+## Generate Jest mocks
+
+`mockgen` generates the Jest mocks of the native API that a module exports to JavaScript. The `jest-expo` preset loads them in the tests of the module and in the tests of the apps that use it:
+
+<Terminal cmd={['$ npx expo-modules mockgen']} />
+
+The command reads the same Swift source files as `typegen`, and doesn't read Kotlin source files. It writes the mocks to **mocks/native.generated.ts**: a class for each module and shared object, and the views of the package that are `public` or `open`. Each function returns a default value of its result type. The mocks leave out the modules that aren't `public` or `open`.
+
+The mocks import their types from the file that `typegen` writes, so run `typegen` first. They don't use `typegen.types`: a type that it maps is `unknown` in the mocks, and its default value is `undefined`.
+
+The command creates **mocks/native.ts**, the file that `jest-expo` loads, when it's missing. It never changes this file after that, so change the mocks there. For examples, and to use the mocks in tests, see [Mocking native calls](/modules/v2/reference/mocking/).
+
+| Option               | Description                                                                                                                                                            |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[packageDir]`       | The directory of the module. Defaults to the current directory.                                                                                                        |
+| `-o`, `--out <path>` | The file to write, relative to the directory of the module. Defaults to **mocks/native.generated.ts**.                                                                 |
+| `--types <path>`     | The file that `typegen` writes, relative to the directory of the module. Defaults to `typegen.output` in **expo-module.config.json**, or **src/package.generated.ts**. |
+| `--check`            | Doesn't write the files. Exits with code 1 when the generated file is missing, out of date, or no longer necessary, or when **mocks/native.ts** is missing.            |
+| `--scanner <path>`   | The scanner executable to use. Defaults to the scanner of the `expo-modules-macros` version that `expo-modules-core` uses.                                             |
+
+The command replaces only a file that it generated. When the module exports nothing to mock, it deletes the generated file.
+
+To find a change to the native API that doesn't update the mocks, add `npx expo-modules mockgen --check` to the CI job that [checks the types](#check-the-types-in-ci).
+
 ## Expand the Swift macros
 
 `swift:expand` prints the code that the Swift macros generate, the same as **Expand Macro** in Xcode, without a build. It's useful to understand an error that points into the generated code.
@@ -146,7 +170,3 @@ With `--fix`, `swift:check` first applies the fixes of the errors and warnings t
 | `--scanner <path>` | The executable to use. Defaults to the one of the `expo-modules-macros` version that `expo-modules-core` uses.                    |
 
 Both commands need `expo-modules-macros` 0.27.0 or later.
-
-## Mocks
-
-The mock generator of [Mocking native calls](/modules/mocking/) reads only modules that use the module definition domain-specific language (DSL). It doesn't generate mocks for `@JS` members.
