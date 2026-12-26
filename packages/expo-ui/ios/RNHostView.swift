@@ -2,6 +2,9 @@
 
 import SwiftUI
 import ExpoModulesCore
+#if canImport(ExpoUIObjC)
+import ExpoUIObjC
+#endif
 
 internal final class RNHostViewProps: ExpoSwiftUI.ViewProps {
   @Field var matchContentsHorizontal: Bool = false
@@ -42,6 +45,7 @@ struct RNHostView: ExpoSwiftUI.View {
 
   @ObservedObject var props: RNHostViewProps
   @StateObject private var touchHandler = RNHostTouchHandler()
+  @State private var lastReportedSize = ReportedSize()
 
   var body: some View {
     hostedContent
@@ -93,9 +97,23 @@ struct RNHostView: ExpoSwiftUI.View {
       // surrounding SwiftUI container - e.g. a spurious empty row in a `Form`'s `Section`.
       EmptyView()
     } else {
+      // Reports every size SwiftUI lays the content out at, including each frame of an animated
+      // resize, which `onGeometryChange` would report once at its destination. The reader sits
+      // in a background so it takes no part in the layout: as the container it would give an
+      // axis with no proposal, e.g. the height in a vertical `ScrollView`, its own 10 pt default.
       Children()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(ReportSizeToYogaNodeModifier(shadowNodeProxy: props.shadowNodeProxy))
+        .background(
+          GeometryReader { geometry in
+            Color.clear.modifier(
+              AnimatedSizeReporter(
+                size: geometry.size,
+                shadowNodeProxy: props.shadowNodeProxy,
+                lastReported: lastReportedSize
+              )
+            )
+          }
+        )
     }
   }
 
@@ -289,4 +307,42 @@ private struct ReportSizeToYogaNodeModifier: ViewModifier {
       }
     }
   }
+}
+
+// Sets Yoga node size from every size SwiftUI lays the hosted content out at
+// SwiftUI drives `animatableData` through each interpolated size of an animated resize, not only
+// its destination, so the hosted React Native tree follows the animation
+private struct AnimatedSizeReporter: ViewModifier, Animatable {
+  var size: CGSize
+  let shadowNodeProxy: ExpoSwiftUI.ShadowNodeProxy
+  let lastReported: ReportedSize
+
+  var animatableData: CGSize.AnimatableData {
+    get { size.animatableData }
+    set { size.animatableData = newValue }
+  }
+
+  // Do not report from the `animatableData` setter. SwiftUI calls it while its graph updates, and
+  // `setViewSize` can mount React Native views at once. A mounted view that resizes a nested `Host`
+  // then sets a value inside that update, and AttributeGraph aborts the app. Each interpolated size
+  // evaluates this body again, so `onChange` reports it after the update.
+  func body(content: Content) -> some View {
+    content
+      .onAppear { report(size) }
+      .onChange(of: size) { newValue in report(newValue) }
+  }
+
+  // Both paths repeat a size they already sent; Yoga only needs to hear each size once.
+  private func report(_ size: CGSize) {
+    if lastReported.value == size {
+      return
+    }
+    lastReported.value = size
+    shadowNodeProxy.setViewSize?(size)
+  }
+}
+
+// The size last sent to Yoga for an `RNHostView`, shared by every copy of its reporter.
+private final class ReportedSize {
+  var value: CGSize?
 }

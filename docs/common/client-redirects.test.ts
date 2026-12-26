@@ -106,7 +106,7 @@ test('does not rewrite /eas/** paths that are canonical (workflows, hosting, met
 
 test('redirects deleted create-a-build page to the introduction EAS path', () => {
   expect(getRedirectPath('/develop/development-builds/create-a-build/')).toEqual(
-    '/develop/development-builds/introduction/?buildenv=build-with-eas#how-would-you-like-to-build-your-development-build'
+    '/develop/development-builds/introduction/?buildenv=build-with-expo-services#how-would-you-like-to-build-your-development-build'
   );
 });
 
@@ -130,4 +130,10 @@ test('routes removed SDK 54 expo-av paths to the latest rename in two hops', () 
   const videoFirstHop = getRedirectPath('/versions/v54.0.0/sdk/video-av/');
   expect(videoFirstHop).toEqual('/versions/latest/sdk/video-av/');
   expect(getRedirectPath(videoFirstHop)).toEqual('/versions/latest/sdk/video/');
+});
+
+test('redirects hyphenated image-picker alias to imagepicker', () => {
+  expect(getRedirectPath('/versions/latest/sdk/image-picker/')).toEqual(
+    '/versions/latest/sdk/imagepicker/'
+  );
 });

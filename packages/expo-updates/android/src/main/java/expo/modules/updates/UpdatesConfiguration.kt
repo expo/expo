@@ -7,11 +7,16 @@ import android.util.Log
 import expo.modules.core.errors.InvalidArgumentException
 import expo.modules.updates.codesigning.CodeSigningConfiguration
 
-enum class UpdatesConfigurationValidationResult {
-  VALID,
-  INVALID_NOT_ENABLED,
-  INVALID_MISSING_URL,
-  INVALID_MISSING_RUNTIME_VERSION
+enum class UpdatesConfigurationValidationResult(
+  /**
+   * The `reason` value of the configuration log entries, the same on iOS and Android.
+   */
+  val logReason: String
+) {
+  VALID("valid"),
+  INVALID_NOT_ENABLED("notEnabled"),
+  INVALID_MISSING_URL("missingUrl"),
+  INVALID_MISSING_RUNTIME_VERSION("missingRuntimeVersion")
 }
 
 /**
@@ -44,6 +49,7 @@ data class UpdatesConfiguration(
   val enableBsdiffPatchSupport: Boolean,
   val disableAntiBrickingMeasures: Boolean,
   val maxUpdatesToKeep: Int = UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE,
+  val useReactNativeHttpClient: Boolean = true,
   val hasUpdatesOverride: Boolean,
 
   private val cachedOverrideMap: Map<String, Any>?
@@ -138,6 +144,7 @@ data class UpdatesConfiguration(
       ?: true,
     disableAntiBrickingMeasures = getDisableAntiBrickingMeasures(context, overrideMap),
     maxUpdatesToKeep = getMaxUpdatesToKeep(context, overrideMap),
+    useReactNativeHttpClient = getUseReactNativeHttpClient(context, overrideMap),
     hasUpdatesOverride = configOverride != null
   )
 
@@ -170,6 +177,7 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES = "disableAntiBrickingMeasures"
     const val UPDATES_CONFIGURATION_ENABLE_BSDIFF_PATCH_SUPPORT = "enableBsdiffPatchSupport"
     const val UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_KEY = "maxUpdatesToKeep"
+    const val UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY = "useReactNativeHttpClient"
 
     const val UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE = "codeSigningCertificate"
     const val UPDATES_CONFIGURATION_CODE_SIGNING_METADATA = "codeSigningMetadata"
@@ -185,6 +193,12 @@ data class UpdatesConfiguration(
 
     private fun getDisableAntiBrickingMeasures(context: Context?, overrideMap: Map<String, Any>?): Boolean {
       return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES) ?: context?.getMetadataValue("expo.modules.updates.DISABLE_ANTI_BRICKING_MEASURES") ?: false
+    }
+
+    private fun getUseReactNativeHttpClient(context: Context?, overrideMap: Map<String, Any>?): Boolean {
+      return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY)
+        ?: context?.getMetadataValue("expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT")
+        ?: true
     }
 
     private fun getMaxUpdatesToKeep(context: Context?, overrideMap: Map<String, Any>?): Int {
@@ -217,8 +231,8 @@ data class UpdatesConfiguration(
       configOverride: UpdatesConfigurationOverride?
     ): Uri? {
       if (disableAntiBrickingMeasures) {
-        configOverride?.let {
-          return it.updateUrl
+        configOverride?.updateUrl?.let {
+          return it
         }
       }
       return getOriginalEmbeddedUpdateUrl(context, overrideMap)

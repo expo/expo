@@ -5,20 +5,25 @@ const isEqual = require('lodash/isEqual');
 const path = require('node:path');
 
 let jestPreset;
+/** @type {string} */
+let jestPresetPath;
 try {
-  jestPreset = require('@react-native/jest-preset');
+  jestPresetPath = require.resolve('@react-native/jest-preset');
+  jestPreset = require(jestPresetPath);
 } catch (error) {
-  if (error.code === 'MODULE_NOT_FOUND') {
-    try {
-      // NOTE(@kitten): We can still try the old import to see if it
-      // works, in case there's some kind of version mismatch
-      jestPreset = require('react-native/jest-preset');
-    } catch {
-      throw new Error(
-        'The React Native Jest preset that jest-expo relies on has moved to a separate package.\n' +
-          'To migrate, please install "@react-native/jest-preset" to fulfill jest-expo\'s peer dependency.'
-      );
-    }
+  if (!(error instanceof Error && 'code' in error && error.code === 'MODULE_NOT_FOUND')) {
+    throw error;
+  }
+  try {
+    // NOTE(@kitten): We can still try the old import to see if it
+    // works, in case there's some kind of version mismatch
+    jestPresetPath = require.resolve('react-native/jest-preset');
+    jestPreset = require(jestPresetPath);
+  } catch {
+    throw new Error(
+      'The React Native Jest preset that jest-expo relies on has moved to a separate package.\n' +
+        'To migrate, please install "@react-native/jest-preset" to fulfill jest-expo\'s peer dependency.'
+    );
   }
 }
 
@@ -60,8 +65,12 @@ jestPreset.moduleNameMapper = {
   '^react-native-vector-icons/(.*)': '@expo/vector-icons/$1',
 };
 
+// React Native 0.89 sets the transformer to `babel-jest` resolved from the preset's directory.
+const upstreamBabelJestPath = resolveFromUpstreamPreset('babel-jest');
 const upstreamBabelJest = Object.keys(jestPreset.transform).find(
-  (key) => jestPreset.transform[key] === 'babel-jest'
+  (key) =>
+    jestPreset.transform[key] === 'babel-jest' ||
+    jestPreset.transform[key] === upstreamBabelJestPath
 );
 if (upstreamBabelJest) {
   delete jestPreset.transform[upstreamBabelJest];
@@ -155,6 +164,12 @@ if (!Array.isArray(jestPreset.setupFiles)) {
 }
 jestPreset.setupFiles.push(require.resolve('jest-expo/src/preset/setup.js'));
 
+// setupFilesAfterEnv
+jestPreset.setupFilesAfterEnv = [
+  ...(jestPreset.setupFilesAfterEnv ?? []),
+  require.resolve('jest-expo/src/preset/setupAfterEnv.js'),
+];
+
 // Don't fail a package that ships the preset but has no test files yet.
 jestPreset.passWithNoTests = true;
 
@@ -162,3 +177,13 @@ Object.assign(jestPreset, require('jest-expo/config/maxWorkers'));
 
 // Add typescript custom mapping
 module.exports = withTypescriptMapping(jestPreset);
+
+/** @param {string} request */
+function resolveFromUpstreamPreset(request) {
+  try {
+    return require.resolve(request, { paths: [path.dirname(jestPresetPath)] });
+  } catch {
+    // Older presets use the bare `'babel-jest'` name and may not resolve it from their directory.
+    return null;
+  }
+}

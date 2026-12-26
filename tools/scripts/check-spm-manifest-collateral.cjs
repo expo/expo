@@ -6,7 +6,7 @@
 // Additional exclusions: --exclude <npm-package>/<product> (repeatable).
 // Another checkout: --repo <dir> (default: the checkout holding this script).
 // Artifacts contain metadata only; this gate compares manifests, not compiled binaries.
-const { globSync } = require('glob');
+const { globSync } = require('node:fs');
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -21,6 +21,7 @@ const { values } = parseArgs({
     base: { type: 'string' },
     exclude: { type: 'string', multiple: true, default: [] },
     include: { type: 'string', multiple: true, default: [] },
+    'removed-external': { type: 'string', multiple: true, default: [] },
     'only-comparable': { type: 'boolean', default: false },
     worker: { type: 'string' },
     tooling: { type: 'string' },
@@ -63,8 +64,15 @@ function ensureBaselineReachable(base = values.base) {
 function configPaths(root = repo) {
   return globSync('packages/**/spm.config.json', {
     cwd: root,
-    ignore: ['**/node_modules/**', '**/.build/**', '**/build/**'],
+    exclude: (entry) =>
+      entry.split('/').some((part) => ['node_modules', '.build', 'build'].includes(part)),
   }).sort();
+}
+
+/** The npm package a third-party config is for, or undefined for a package's own config. */
+function externalPackageName(relative) {
+  const directory = relative.split('/external-configs/ios/')[1];
+  return directory && path.dirname(directory);
 }
 
 /** Maps each `<npm-package>/<product>` id to its products[] entry. */
@@ -72,9 +80,9 @@ function inventory(configs, read, side) {
   const entries = new Map();
   const sources = new Map();
   for (const relative of configs) {
-    const packageName = relative.includes('/external-configs/ios/')
-      ? path.dirname(relative.split('/external-configs/ios/')[1])
-      : JSON.parse(read(path.join(path.dirname(relative), 'package.json'))).name;
+    const packageName =
+      externalPackageName(relative) ??
+      JSON.parse(read(path.join(path.dirname(relative), 'package.json'))).name;
     for (const product of JSON.parse(read(relative)).products) {
       const id = `${packageName}/${product.name}`;
       if (sources.has(id)) {
@@ -121,6 +129,57 @@ function classifyInventory(before, after, excluded = new Set()) {
   };
 }
 
+/** Whether the generator's `resolvePackagePath` can find this third-party package. */
+function isExternalPackageInstalled(packageName) {
+  const appDir = path.join(repo, 'apps/bare-expo');
+  const resolveFrom = (name, directory) =>
+    require.resolve(`${name}/package.json`, { paths: [directory] });
+  try {
+    resolveFrom(packageName, appDir);
+    return true;
+  } catch {}
+  try {
+    resolveFrom(packageName, path.dirname(resolveFrom('react-native', appDir)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Third-party packages whose baseline config is gone and that are no longer installed, for example
+ * after a rename on npm. A config that disappears while its package is still installed is an error.
+ */
+function removedExternalPackages(baselinePaths, currentPaths) {
+  const current = new Set(currentPaths);
+  return baselinePaths
+    .filter((relative) => !current.has(relative))
+    .map(externalPackageName)
+    .filter((name) => name && !isExternalPackageInstalled(name));
+}
+
+/**
+ * Baseline products whose whole package is gone from the current tree. Deleting a package is
+ * deliberate, so these are not compared; the products depending on them still are.
+ */
+function removedPackageProducts(baselinePaths, removedExternal, before, after) {
+  const removedPackages = new Set(removedExternal);
+  for (const relative of baselinePaths) {
+    if (relative.includes('/external-configs/ios/')) continue;
+    const packageJson = path.join(path.dirname(relative), 'package.json');
+    if (fs.existsSync(path.join(repo, packageJson))) continue;
+    removedPackages.add(JSON.parse(git('show', `${values.base}:${packageJson}`).toString()).name);
+  }
+  return [...before.keys()].filter(
+    (id) => !after.has(id) && removedPackages.has(id.slice(0, id.lastIndexOf('/')))
+  );
+}
+
+function formatRemovedPackageProducts(removed) {
+  if (removed.length === 0) return undefined;
+  return `INFO: SwiftPM products removed with their package (not compared): ${removed.join(', ')}`;
+}
+
 function formatInventoryAdditions(additions) {
   if (additions.length === 0) return undefined;
   return `INFO: Current-only SwiftPM products (not compared): ${additions.join(', ')}`;
@@ -163,10 +222,18 @@ function checkInventory() {
   const changed = changedProducts(before, after).filter((id) => !excluded.has(id));
   const changedMessage = formatChangedProducts(changed);
   if (changedMessage) console.log(changedMessage);
-  const comparison = classifyInventory(ids.before, ids.after, new Set([...excluded, ...changed]));
+  const removedExternal = removedExternalPackages(baselinePaths, currentPaths);
+  const removed = removedPackageProducts(baselinePaths, removedExternal, before, after);
+  const removedMessage = formatRemovedPackageProducts(removed);
+  if (removedMessage) console.log(removedMessage);
+  const comparison = classifyInventory(
+    ids.before,
+    ids.after,
+    new Set([...excluded, ...changed, ...removed])
+  );
   const additionMessage = formatInventoryAdditions(comparison.additions);
   if (additionMessage) console.log(additionMessage);
-  return comparison.comparable;
+  return { comparable: comparison.comparable, removedExternal };
 }
 
 function compile(source, destination) {
@@ -202,16 +269,21 @@ async function generate() {
   const { SPMPackage } = require(path.join(build, 'prebuilds/SPMPackage.js'));
   const { Frameworks } = require(path.join(build, 'prebuilds/Frameworks.js'));
   const { resolvePackagePath } = require(path.join(build, 'prebuilds/resolvePackage.js'));
-  const configs = configPaths(fixtureRoot);
+  // A removed third-party package is not installed, so its baseline config cannot be resolved.
+  const removedExternal = new Set(values['removed-external']);
+  const configs = configPaths(fixtureRoot).filter(
+    (relative) => !removedExternal.has(externalPackageName(relative))
+  );
   assert.ok(configs.length > 0, 'Must discover real configs');
   const packages = configs.map((relative) => {
     const config = JSON.parse(fs.readFileSync(path.join(fixtureRoot, relative), 'utf8'));
-    const external = relative.includes('/external-configs/ios/');
-    const packageName = external
-      ? path.dirname(relative.split('/external-configs/ios/')[1])
-      : JSON.parse(
-          fs.readFileSync(path.join(fixtureRoot, path.dirname(relative), 'package.json'), 'utf8')
-        ).name;
+    const externalName = externalPackageName(relative);
+    const external = externalName !== undefined;
+    const packageName =
+      externalName ??
+      JSON.parse(
+        fs.readFileSync(path.join(fixtureRoot, path.dirname(relative), 'package.json'), 'utf8')
+      ).name;
     const packagePath = external
       ? resolvePackagePath(packageName)
       : path.join(fixtureRoot, path.dirname(relative));
@@ -364,7 +436,7 @@ async function main() {
   }
   if (values.worker) return generate();
   ensureBaselineReachable();
-  const comparable = checkInventory();
+  const { comparable, removedExternal } = checkInventory();
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'spm-manifest-collateral-'));
   try {
     prepareFixture(scratch, 'before');
@@ -407,6 +479,7 @@ async function main() {
       args.push('--only-comparable');
       for (const id of values.exclude) args.push('--exclude', id);
       for (const id of comparable) args.push('--include', id);
+      for (const name of removedExternal) args.push('--removed-external', name);
       try {
         const output = execFileSync(process.execPath, args, {
           cwd: repo,

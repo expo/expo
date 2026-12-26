@@ -20,6 +20,7 @@ import * as metroTransformPlugins from '@expo/metro/metro-transform-plugins';
 import type {
   JsTransformerConfig,
   JsTransformOptions,
+  MinifierOptions,
   Type,
 } from '@expo/metro/metro-transform-worker';
 import * as JsFileWrapping from '@expo/metro/metro/ModuleGraph/worker/JsFileWrapping';
@@ -34,14 +35,10 @@ import type { ExpoBabelTransformer as ExpoBabelTransformerWithCacheKey } from '.
 import { embedCurrentFingerprints, type CacheVaryDim } from '../cache-vary/ambient';
 import type { ExpoJsOutput, ReconcileTransformSettings } from '../serializer/jsOutput';
 import {
-  composeSourceMaps,
-  rawMappingsToEncodedMap,
   vlqMapFromDecodedMap,
   vlqMapFromEncodedMap,
   type BabelDecodedMap,
-  type BabelSourceMapSegment,
   type EncodedMappings,
-  type EncodedTransformerSourceMap,
   type VlqMap,
 } from '../serializer/sourceMap';
 import { importExportPlugin, importExportLiveBindingsPlugin } from '../transform-plugins';
@@ -67,7 +64,7 @@ import {
   transformAssetWithNoxcturnalSync,
   type NoxcturnalMetroTransformAttempt,
 } from './noxcturnal/noxcturnal-transformer';
-import { shouldMinify } from './resolveOptions';
+import { resolveMinifierConfig, shouldMinify } from './resolveOptions';
 import type { ExpoBabelFileMetadata, ExpoJsTransformerConfig } from './types';
 import { getMinifier, resolveMinifier } from './utils/getMinifier';
 
@@ -91,16 +88,12 @@ interface JSFile extends BaseFile {
   readonly functionMap: FBSourceFunctionMap | null;
   readonly unstable_importDeclarationLocs?: ReadonlySet<string> | null;
   readonly reactServerReference?: string;
+  readonly reactServerExportNames?: string[];
   readonly reactClientReference?: string;
   readonly expoDomComponentReference?: string;
   readonly loaderReference?: string;
   readonly hasCjsExports?: boolean;
   readonly performConstantFolding?: boolean;
-  readonly inputSourceMap?: {
-    readonly mappings: string;
-    readonly names: string[];
-    readonly originalCode: string;
-  };
   readonly cacheVary?: readonly CacheVaryDim[];
 }
 
@@ -181,23 +174,19 @@ export const minifyCode = async (
   config: Pick<JsTransformerConfig, 'minifierPath' | 'minifierConfig'>,
   filename: string,
   code: string,
-  source: string,
-  rawMappings: readonly BabelSourceMapSegment[],
-  reserved: string[] = [],
-  inputSourceMap?: EncodedTransformerSourceMap
+  map: MinifierOptions['map'],
+  reserved: string[] = []
 ): Promise<{
   code: string;
   map: EncodedMappings;
 }> => {
-  const sourceMap = inputSourceMap ?? rawMappingsToEncodedMap({ filename, source, rawMappings });
-
   const minify = getMinifier(config.minifierPath);
 
   const done = debugEvent.span();
   try {
     const minified = await minify({
       code,
-      map: sourceMap,
+      map,
       filename,
       reserved,
       config: config.minifierConfig,
@@ -564,51 +553,28 @@ async function transformJS(
   );
   doneCodegen('codegen', { file: debugEvent.path(file.filename) });
 
-  // `rawMappings` is omitted from `@types/babel__generator`'s
-  // `GeneratorResult`, but Babel emits it whenever `sourceMaps: true`.
-  const rawMappings =
-    (result as { rawMappings?: BabelSourceMapSegment[] } | null)?.rawMappings ?? [];
-  const generatedSourceMap = file.inputSourceMap
-    ? composeSourceMaps([
-        {
-          version: 3,
-          mappings: file.inputSourceMap.mappings,
-          names: file.inputSourceMap.names,
-          sources: [file.filename],
-          sourcesContent: [file.inputSourceMap.originalCode],
-        },
-        rawMappingsToEncodedMap({
-          filename: file.filename,
-          source: file.code,
-          rawMappings,
-        }),
-      ])
-    : null;
   let code = result.code;
   let lineCount: number;
   let map: VlqMap;
+
+  const minifierConfig = minify
+    ? resolveMinifierConfig(config.minifierConfig, options)
+    : config.minifierConfig;
 
   // NOTE: We might want to enable this on native + hermes when tree shaking is enabled.
   if (minify) {
     let minifiedMap: EncodedMappings;
     ({ map: minifiedMap, code } = await minifyCode(
-      config,
+      {
+        minifierPath: config.minifierPath,
+        minifierConfig,
+      },
       file.filename,
       result.code,
-      file.code,
-      rawMappings,
-      reserved,
-      generatedSourceMap
-        ? {
-            ...generatedSourceMap,
-            version: 3,
-            sources: generatedSourceMap.sources.map((source) => source ?? file.filename),
-          }
-        : undefined
+      result.map,
+      reserved
     ));
     ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
-  } else if (generatedSourceMap) {
-    ({ lineCount, map } = vlqMapFromEncodedMap(generatedSourceMap, code));
   } else {
     ({ lineCount, map } = vlqMapFromDecodedMap(
       (result as { decodedMap?: BabelDecodedMap } | null)?.decodedMap,
@@ -629,7 +595,7 @@ async function transformJS(
           minify: minify
             ? {
                 minifierPath: config.minifierPath,
-                minifierConfig: config.minifierConfig,
+                minifierConfig,
               }
             : undefined,
           unstable_dependencyMapReservedName: config.unstable_dependencyMapReservedName,
@@ -651,6 +617,7 @@ async function transformJS(
         functionMap: file.functionMap,
         hasCjsExports: file.hasCjsExports,
         reactServerReference: file.reactServerReference,
+        reactServerExportNames: file.reactServerExportNames,
         reactClientReference: file.reactClientReference,
         expoDomComponentReference: file.expoDomComponentReference,
         loaderReference: file.loaderReference,
@@ -824,16 +791,15 @@ async function completeNoxcturnalSourceTransform(
 ): Promise<TransformResponse> {
   const cacheVary = fullNoxcturnal.result.metadata.cacheVary as readonly CacheVaryDim[] | undefined;
   // Graph optimization still needs the Babel AST and import metadata from transformJS.
-  if (String(context.options.customTransformOptions?.optimize) === 'true') {
+  if (
+    file.type === 'js/module' &&
+    String(context.options.customTransformOptions?.optimize) === 'true'
+  ) {
     return transformJS(
       {
         ...file,
         code: fullNoxcturnal.result.code,
         ast: null,
-        inputSourceMap: {
-          ...fullNoxcturnal.result.map,
-          originalCode: file.code,
-        },
         hasCjsExports:
           typeof fullNoxcturnal.result.metadata.hasCjsExports === 'boolean'
             ? fullNoxcturnal.result.metadata.hasCjsExports
@@ -842,6 +808,9 @@ async function completeNoxcturnalSourceTransform(
           typeof fullNoxcturnal.result.metadata.reactServerReference === 'string'
             ? fullNoxcturnal.result.metadata.reactServerReference
             : file.reactServerReference,
+        reactServerExportNames: Array.isArray(fullNoxcturnal.result.metadata.reactServerExportNames)
+          ? fullNoxcturnal.result.metadata.reactServerExportNames
+          : file.reactServerExportNames,
         reactClientReference:
           typeof fullNoxcturnal.result.metadata.reactClientReference === 'string'
             ? fullNoxcturnal.result.metadata.reactClientReference
@@ -880,19 +849,20 @@ async function completeFullNoxcturnalTransform(
         : [context.config.unstable_dependencyMapReservedName];
     let minifiedMap: EncodedMappings;
     ({ code, map: minifiedMap } = await minifyCode(
-      context.config,
+      {
+        minifierPath: context.config.minifierPath,
+        minifierConfig: resolveMinifierConfig(context.config.minifierConfig, context.options),
+      },
       file.filename,
       code,
-      file.code,
-      [],
-      reserved,
       {
         version: 3,
         sources: [file.filename],
         sourcesContent: [file.code],
         names: fullNoxcturnal.result.map.names,
         mappings: fullNoxcturnal.result.map.mappings,
-      }
+      },
+      reserved
     ));
     ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
   } else {
@@ -917,6 +887,11 @@ async function completeFullNoxcturnalTransform(
             typeof fullNoxcturnal.result.metadata.reactServerReference === 'string'
               ? fullNoxcturnal.result.metadata.reactServerReference
               : file.reactServerReference,
+          reactServerExportNames: Array.isArray(
+            fullNoxcturnal.result.metadata.reactServerExportNames
+          )
+            ? fullNoxcturnal.result.metadata.reactServerExportNames
+            : file.reactServerExportNames,
           reactClientReference:
             typeof fullNoxcturnal.result.metadata.reactClientReference === 'string'
               ? fullNoxcturnal.result.metadata.reactClientReference
@@ -955,15 +930,12 @@ async function transformJSWithBabelFallback(
   const jsFile: JSFile = {
     ...file,
     ast: transformResult.ast,
-    functionMap:
-      transformResult.metadata?.metro?.functionMap ??
-      // Fallback to deprecated explicitly-generated `functionMap`
-      transformResult.functionMap ??
-      null,
+    functionMap: transformResult.metadata?.metro?.functionMap ?? null,
     unstable_importDeclarationLocs:
       transformResult?.metadata?.metro?.unstable_importDeclarationLocs,
     hasCjsExports: metadata?.hasCjsExports,
     reactServerReference: metadata?.reactServerReference,
+    reactServerExportNames: metadata?.reactServerExportNames,
     reactClientReference: metadata?.reactClientReference,
     expoDomComponentReference: metadata?.expoDomComponentReference,
     loaderReference: metadata?.loaderReference,
@@ -987,7 +959,13 @@ async function transformJSON(
   const minify = shouldMinify(options);
 
   if (minify) {
-    ({ map: encodedMap, code } = await minifyCode(config, file.filename, code, file.code, []));
+    ({ map: encodedMap, code } = await minifyCode(config, file.filename, code, {
+      version: 3,
+      sources: [file.filename],
+      sourcesContent: [file.code],
+      names: [],
+      mappings: '',
+    }));
   }
 
   let jsType: JSFileType;
@@ -1107,7 +1085,9 @@ export async function transform(
 // 1. Added new packed source map format
 // 3. Replaced the packed source map format with Metro's compact `VlqMap`
 // 4. `expoCacheVary` is embedded in cached transform results
-const CACHE_VERSION = '4';
+// 5. `reactServerExportNames` is embedded in cached transform results
+// 6. DOM component references and dev `?file=` URLs are project-relative instead of `file://` URLs
+const CACHE_VERSION = '6';
 
 export function getCacheKey(
   config: ExpoJsTransformerConfig,

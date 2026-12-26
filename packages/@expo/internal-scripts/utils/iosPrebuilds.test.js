@@ -11,6 +11,7 @@ import {
   validateRawIosPrebuilds,
 } from './iosPrebuilds.js';
 
+/** @param {import('./iosPrebuilds.js').IosProduct[]} [products] */
 function fixture(products = [{ name: 'ExpoOne' }]) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ios-prebuilds-'));
   fs.writeFileSync(
@@ -24,6 +25,11 @@ function fixture(products = [{ name: 'ExpoOne' }]) {
   return root;
 }
 
+/**
+ * @param {string} root
+ * @param {string} product
+ * @param {string} flavor
+ */
 function framework(root, product, flavor) {
   const output = path.join(
     root,
@@ -47,10 +53,12 @@ function flaggedFixture() {
 const REBUILD_HINT =
   'Run `et prebuild-package-for-publish` in this package to rebuild the prebuilds.';
 
+/** @param {string} root */
 function stagedHeadersTarball(root) {
   return path.join(root, 'prebuilds/output/headers/xcframeworks/ExpoOneHeaders.tar.gz');
 }
 
+/** @param {string} tarball */
 function tarListing(tarball) {
   const listing = spawnSync('tar', ['-tzf', tarball], { encoding: 'utf8' });
   assert.equal(listing.status, 0, listing.stderr);
@@ -125,6 +133,57 @@ test('stages and validates every product, dependency, and flavor', () => {
   );
 });
 
+test('stages each SPM dependency variant in its own directory, under the product name', () => {
+  const root = fixture([
+    {
+      name: 'ExpoOne',
+      spmPackages: [{ productName: 'libavif', variants: [{ name: 'core' }] }],
+    },
+  ]);
+  for (const flavor of ['debug', 'release']) {
+    framework(root, 'ExpoOne', flavor);
+    framework(root, 'libavif', flavor);
+  }
+  assert.throws(
+    () => validateRawIosPrebuilds(root),
+    /libavif core debug SPM dependency XCFramework is missing/
+  );
+  for (const flavor of ['debug', 'release']) framework(root, 'libavif-core/libavif', flavor);
+  assert.equal(stageIosPrebuilds(root), true);
+  assert.equal(
+    fs.existsSync(
+      path.join(root, 'prebuilds/spm-deps/libavif-core/release/libavif.xcframework/Info.plist')
+    ),
+    true
+  );
+  fs.rmSync(path.join(root, 'prebuilds/spm-deps/libavif-core/debug'), { recursive: true });
+  assert.throws(
+    () => validatePublishedIosPrebuilds(root),
+    /libavif core debug published SPM dependency XCFramework is missing/
+  );
+});
+
+test('refuses a variant name that is not one directory name before it builds a path from it', () => {
+  for (const name of ['../../escaped', 'core/nested', 'core..v2', '', 'c'.repeat(129)]) {
+    const root = fixture([
+      { name: 'ExpoOne', spmPackages: [{ productName: 'libavif', variants: [{ name }] }] },
+    ]);
+    for (const flavor of ['debug', 'release']) {
+      framework(root, 'ExpoOne', flavor);
+      framework(root, 'libavif', flavor);
+    }
+    /** @param {unknown} error */
+    const refusesName = (error) =>
+      error instanceof Error &&
+      error.message.includes(
+        `libavif SPM dependency declares the variant name ${JSON.stringify(name)}`
+      );
+    assert.throws(() => validateRawIosPrebuilds(root), refusesName);
+    assert.throws(() => stageIosPrebuilds(root), refusesName);
+    assert.equal(fs.existsSync(path.join(root, 'prebuilds')), false);
+  }
+});
+
 test('raw validation rejects an incomplete or missing headers XCFramework', () => {
   const root = flaggedFixture();
   const headers = path.join(
@@ -189,6 +248,10 @@ const customBuild = { script: 'build.sh', output: 'Products/ExpoOne.xcframework'
 
 const ABI_FILE = 'arm64-apple-ios-simulator.abi.json';
 
+/**
+ * @param {string} root
+ * @param {string} product
+ */
 function rawAbiFile(root, product) {
   return path.join(
     root,
@@ -202,6 +265,10 @@ function rawAbiFile(root, product) {
   );
 }
 
+/**
+ * @param {string} root
+ * @param {string} product
+ */
 function writeRawAbiFile(root, product) {
   const file = rawAbiFile(root, product);
   fs.mkdirSync(path.dirname(file), { recursive: true });

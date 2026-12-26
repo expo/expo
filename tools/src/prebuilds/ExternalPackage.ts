@@ -1,9 +1,9 @@
 import fs from 'fs-extra';
-import { glob } from 'glob';
+import { glob } from 'node:fs/promises';
 import path from 'path';
 
 import { getExpoRepositoryRootDir, getExternalPackagesDir } from '../Directories';
-import { Package } from '../Packages';
+import { isAppleDebugOnly, Package } from '../Packages';
 import { getPackageBuildDir } from './MonorepoLayout';
 import { SPMConfig } from './SPMConfig.types';
 import { resolvePackagePath } from './resolvePackage';
@@ -51,6 +51,12 @@ export interface SPMPackageSource {
   outputVersionPrefix?: string;
 
   /**
+   * True when the package's expo-module.config.json sets `debugOnly` for Apple platforms. The
+   * Release flavor of each product is then an empty stub made from the Debug XCFramework.
+   */
+  appleDebugOnly?: boolean;
+
+  /**
    * Returns the SPM configuration for this package
    */
   getSwiftPMConfiguration(): SPMConfig;
@@ -93,6 +99,8 @@ export class ExternalPackage implements SPMPackageSource {
    */
   outputVersionPrefix?: string;
 
+  appleDebugOnly: boolean;
+
   /**
    * The parsed SPM configuration
    */
@@ -118,6 +126,10 @@ export class ExternalPackage implements SPMPackageSource {
           `Expected at: ${this.path}. Please run pnpm install.`
       );
     }
+
+    const expoModuleConfigPath = path.join(this.path, 'expo-module.config.json');
+    this.appleDebugOnly =
+      fs.existsSync(expoModuleConfigPath) && isAppleDebugOnly(require(expoModuleConfigPath));
 
     // Read version from package.json in node_modules
     const packageJsonPath = path.join(this.path, 'package.json');
@@ -168,9 +180,11 @@ export async function discoverExternalPackagesAsync(): Promise<ExternalPackage[]
   // Pattern matches both regular packages and scoped packages:
   // - react-native-svg/spm.config.json
   // - @shopify/react-native-skia/spm.config.json
-  const configPaths = await glob(`{*,@*/*}/${SPMConfigFileName}`, {
-    cwd: externalDir,
-  });
+  const configPaths = await Array.fromAsync(
+    glob(`{*,@*/*}/${SPMConfigFileName}`, {
+      cwd: externalDir,
+    })
+  );
 
   return configPaths.map((configPath) => {
     // configPath is like "react-native-svg/spm.config.json"

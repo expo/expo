@@ -1,10 +1,16 @@
+import Contacts
+
 typealias OnContactsChange = ([String: Any?]) -> Void
 
 class ContactsObserver {
   private var contactChangeObserver: NSObjectProtocol?
+  // `CNContactStoreDidChange` is posted only while a contact store exists in the process, so the observer holds one.
+  private var store: CNContactStore?
+  private let makeStore: () -> CNContactStore
   private let onChange: OnContactsChange
 
-  init(onChange: @escaping OnContactsChange) {
+  init(makeStore: @escaping () -> CNContactStore, onChange: @escaping OnContactsChange) {
+    self.makeStore = makeStore
     self.onChange = onChange
   }
 
@@ -13,6 +19,7 @@ class ContactsObserver {
       return
     }
 
+    store = makeStore()
     contactChangeObserver = NotificationCenter.default.addObserver(
       forName: .CNContactStoreDidChange,
       object: nil,
@@ -28,6 +35,7 @@ class ContactsObserver {
     if let observer = contactChangeObserver {
       NotificationCenter.default.removeObserver(observer)
       contactChangeObserver = nil
+      store = nil
     }
   }
 }

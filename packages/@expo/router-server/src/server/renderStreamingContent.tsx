@@ -16,6 +16,7 @@ import {
   getRouteInfoForMatchedRoute,
   InnerRoot,
   registerStaticRootComponent,
+  resolveLoaderPath,
 } from 'expo-router/internal/static';
 import { normalizeCssAssets, type AssetInfo, type MatchedRoute } from 'expo-server/private';
 import React, { type ReactNode } from 'react';
@@ -30,6 +31,7 @@ import {
   createInjectedScriptAsNodes,
   getBootstrapContents,
 } from '../utils/react';
+import { isCrawler } from './isCrawler';
 
 const debug = createDebug('expo:router:server:renderStreamingContent');
 
@@ -47,8 +49,11 @@ function resetReactNavigationContexts() {
 export type GetStreamingContentOptions = {
   loader?: {
     data?: any;
-    /** Unique key for the route. Derived from the route's contextKey */
-    key: string;
+    /**
+     * @deprecated `expo-server` sends `loader.key`, because the renderers of SDK 55 to 57 exports
+     * read it. Remove it when SDK 57 reaches end of life.
+     */
+    key?: string;
   };
   metadata?: {
     headNodes: ReactNode[];
@@ -68,11 +73,7 @@ export type GetStreamingContentOptions = {
 function prepareRenderContext(location: URL, options: GetStreamingContentOptions) {
   const headContext: { helmet?: any } = {};
   const Root = getRootComponent();
-  const { pathname, params, searchParams } = getRouteInfoForMatchedRoute(
-    options.route,
-    options.params ?? {},
-    location
-  );
+  const routeInfo = getRouteInfoForMatchedRoute(options.route, options.params ?? {}, location);
 
   const {
     // NOTE: The `element` that's returned adds two extra Views and
@@ -83,7 +84,7 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
     location,
     context: ctx,
     wrapper: ({ children }: React.ComponentProps<any>) => (
-      <Root pathname={pathname} params={params}>
+      <Root pathname={routeInfo.pathname} params={routeInfo.params}>
         <div id="root">{children}</div>
       </Root>
     ),
@@ -91,8 +92,7 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
 
   resetReactNavigationContexts();
 
-  const search = searchParams.toString();
-  const loaderKey = options.loader ? options.loader.key + (search ? `?${search}` : '') : null;
+  const loaderKey = options.loader ? resolveLoaderPath(options.route.page, routeInfo) : null;
 
   const loadedData = loaderKey
     ? {
@@ -113,7 +113,7 @@ function FontResources() {
 
 /**
  * Renders the document using `renderToReadableStream`. Static output waits for Suspense
- * and returns HTML; server output returns a progressive stream.
+ * and returns HTML; server output returns a stream, waiting for Suspense for known crawlers.
  */
 export function getStreamingContent(
   location: URL,
@@ -184,8 +184,10 @@ export async function getStreamingContent(
         },
       }
     );
-    if (isStatic) {
+    if (isStatic || isCrawler(options.request?.headers.get('user-agent') ?? '')) {
       await stream.allReady;
+    }
+    if (isStatic) {
       if (renderErrors.length > 0) {
         throw renderErrors[0];
       }

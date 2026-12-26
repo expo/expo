@@ -5,6 +5,7 @@ import type {
   CornerStyleType,
   DisplayModeType,
   GetImageOptions,
+  PasteButtonFittingSize,
   PasteEventPayload,
 } from './Clipboard.types';
 import ExpoClipboardPasteButton from './ExpoClipboardPasteButton';
@@ -68,6 +69,28 @@ export type ClipboardPasteButtonProps = {
    * @default ['plain-text', 'image']
    */
   acceptedContentTypes?: AcceptedContentType[];
+  /**
+   * A callback that is called with the size the button needs to show its whole content.
+   * `UIPasteControl` draws an empty box when its frame is smaller than its content, and the size of
+   * the content depends on the system language and the text size setting.
+   * Use this size as the minimum width and height of the button.
+   *
+   * The system measures the content after the button appears, so the first call comes shortly
+   * after mount. It is called again when the size changes.
+   *
+   * @example
+   * ```tsx
+   * const [minimumSize, setMinimumSize] = useState({ width: 0, height: 0 });
+   *
+   * <ClipboardPasteButton
+   *   onPress={onPaste}
+   *   onFittingSizeChange={setMinimumSize}
+   *   style={{ width: Math.max(100, minimumSize.width), height: Math.max(40, minimumSize.height) }}
+   * />
+   * ```
+   * @platform ios
+   */
+  onFittingSizeChange?: (size: PasteButtonFittingSize) => void;
 } & ViewProps;
 
 // @needsAudit
@@ -83,12 +106,21 @@ export type ClipboardPasteButtonProps = {
  * Instead, you should use the backgroundColor and foregroundColor properties to set the colors of the button, the cornerStyle property to change the border radius,
  * and the displayMode property to change the appearance of the icon and label. The word "Paste" is not editable and neither is the icon.
  *
- * Make sure to attach height and width via the style props as without these styles, the button will
- * not appear on the screen.
+ * Without a width and a height in the style, the button takes the size of its content. iOS measures
+ * the content shortly after the button appears, so the button has no size until then. The content
+ * grows with longer translations of "Paste" and with larger text sizes. In a parent that stretches
+ * its children (the default `alignItems`), the button takes the width of the parent. Set `alignSelf`
+ * to keep the width of the content. If you set a size in the style and the button is smaller than
+ * its content, iOS draws it as an empty box, so use [`onFittingSizeChange`](#onfittingsizechange)
+ * to make the button big enough.
  *
  * @see [Apple Documentation](https://developer.apple.com/documentation/uikit/uipastecontrol) for more details.
  */
-export function ClipboardPasteButton({ onPress, ...restProps }: ClipboardPasteButtonProps) {
+export function ClipboardPasteButton({
+  onPress,
+  onFittingSizeChange,
+  ...restProps
+}: ClipboardPasteButtonProps) {
   if (!ExpoClipboardPasteButton) {
     if (__DEV__) {
       console.warn("'ApplePasteButton' is not available.");
@@ -100,5 +132,17 @@ export function ClipboardPasteButton({ onPress, ...restProps }: ClipboardPasteBu
     onPress(nativeEvent);
   };
 
-  return <ExpoClipboardPasteButton onPastePressed={onPastePressed} {...restProps} />;
+  const onNativeFittingSizeChange = onFittingSizeChange
+    ? ({ nativeEvent }: NativeSyntheticEvent<PasteButtonFittingSize>) => {
+        onFittingSizeChange(nativeEvent);
+      }
+    : undefined;
+
+  return (
+    <ExpoClipboardPasteButton
+      onPastePressed={onPastePressed}
+      onFittingSizeChange={onNativeFittingSizeChange}
+      {...restProps}
+    />
+  );
 }

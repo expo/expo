@@ -7,7 +7,6 @@
 
 import type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -21,10 +20,36 @@ import type {
 // `@expo/cli` startup.
 import type { SourceMapGeneratorOptions } from '@expo/metro/metro/DeltaBundler/Serializers/sourceMapGenerator';
 import type { Module } from '@expo/metro/metro/DeltaBundler/types';
+import path from 'path';
+
+import { toPosixPath } from '../utils/filePath';
+import type { ExpoSerializerOptions } from './fork/baseJSBundle';
+
+export function getSourceMapOptions(
+  options: ExpoSerializerOptions,
+  isServer: boolean
+): ExpoSourceMapOptions {
+  return {
+    ...options,
+    excludeSource: options.serializerOptions?.excludeSource ?? !!options.excludeSource,
+    flatten: isServer,
+    getSourceUrl:
+      options.getSourceUrl ??
+      (options.serializerOptions?.output === 'static'
+        ? (module) => getExportSourceUrl(module.path, options.serverRoot ?? options.projectRoot)
+        : undefined),
+  };
+}
+
+function getExportSourceUrl(modulePath: string, serverRoot: string): string {
+  if (!path.isAbsolute(modulePath)) return modulePath;
+  const relativePath = toPosixPath(path.relative(serverRoot, modulePath));
+  // A leading slash would discard parent traversal when the map is flattened.
+  return relativePath.startsWith('../') ? relativePath : '/' + relativePath;
+}
 
 export type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -39,6 +64,7 @@ export type {
 // what `composeSourceMaps` actually reads and writes.
 export interface ComposableSourceMap {
   version: number;
+  debugId?: string;
   file?: string;
   mappings: string;
   names: string[];
@@ -117,6 +143,7 @@ function loadTraceMapping(): TraceMappingModule {
 /** An indexed source map, as Metro emits for bundles */
 export interface IndexedSourceMap {
   version: number;
+  debugId?: string;
   file?: string;
   sections: {
     offset: { line: number; column: number };
@@ -143,6 +170,7 @@ export function flattenSourceMap(map: ComposableSourceMap | IndexedSourceMap): C
     names: flat.names,
     sources: flat.sources,
   };
+  if (map.debugId != null) result.debugId = map.debugId;
   if (flat.file != null) {
     result.file = flat.file;
   }
@@ -151,8 +179,34 @@ export function flattenSourceMap(map: ComposableSourceMap | IndexedSourceMap): C
   }
   if (flat.ignoreList && flat.ignoreList.length > 0) {
     result.ignoreList = flat.ignoreList;
+    result.x_google_ignoreList = flat.ignoreList;
   }
   return result;
+}
+
+export function normalizeExportSourceMapPaths(
+  map: ComposableSourceMap | IndexedSourceMap,
+  serverRoot: string
+): ComposableSourceMap {
+  const flat = flattenSourceMap(map);
+  const filesystemRoot =
+    flat.sourceRoot && path.isAbsolute(flat.sourceRoot) ? flat.sourceRoot : null;
+  return {
+    ...flat,
+    sourceRoot: filesystemRoot ? undefined : flat.sourceRoot,
+    sources: flat.sources.map((source) => {
+      if (source != null && filesystemRoot && !URL.canParse(source)) {
+        source = path.resolve(filesystemRoot, source);
+      }
+      if (source == null || !path.isAbsolute(source)) return source;
+      const relative = path.relative(serverRoot, source);
+      return relative !== '..' &&
+        !relative.startsWith('..' + path.sep) &&
+        !path.isAbsolute(relative)
+        ? getExportSourceUrl(source, serverRoot)
+        : source;
+    }),
+  };
 }
 
 /** An encoded source map's `mappings` and `names`, such as a minifier's output */
@@ -203,6 +257,7 @@ export function vlqMapFromEncodedMap(
 // don't pay for a parse + re-stringify roundtrip on a freshly-built
 // sourcemap.
 export interface ExpoSourceMapOptions extends SourceMapGeneratorOptions {
+  flatten?: boolean;
   debugId?: string;
 }
 
@@ -214,24 +269,43 @@ export function appendDebugIdToSourceMap(sourceMap: string, debugId: string): st
 }
 
 export function sourceMapString(modules: readonly Module[], options: ExpoSourceMapOptions): string {
-  const { debugId, ...generatorOptions } = options;
+  const { debugId: _debugId, flatten: _flatten, ...generatorOptions } = options;
   const json = loadMetroSourceMapString().sourceMapString(modules, generatorOptions);
-  return debugId ? appendDebugIdToSourceMap(json, debugId) : json;
+  return normalizeSourceMapString(json, options);
 }
 
 export async function sourceMapStringNonBlocking(
   modules: readonly Module[],
   options: ExpoSourceMapOptions
 ): Promise<string> {
-  const { debugId, ...generatorOptions } = options;
+  const { debugId: _debugId, flatten: _flatten, ...generatorOptions } = options;
   const json = await loadMetroSourceMapString().sourceMapStringNonBlocking(
     modules,
     generatorOptions
   );
+  return normalizeSourceMapString(json, options);
+}
+
+export function normalizeSourceMapString(
+  json: string | ComposableSourceMap | IndexedSourceMap,
+  {
+    debugId,
+    flatten,
+    excludeSource,
+  }: Partial<Pick<ExpoSourceMapOptions, 'debugId' | 'flatten' | 'excludeSource'>>
+): string {
+  if (flatten) {
+    const map = { ...flattenSourceMap(typeof json === 'string' ? JSON.parse(json) : json) };
+    if (excludeSource) delete map.sourcesContent;
+    return JSON.stringify(debugId ? { ...map, debugId } : map);
+  }
+  if (typeof json !== 'string') {
+    return JSON.stringify(debugId ? { ...json, debugId } : json);
+  }
   return debugId ? appendDebugIdToSourceMap(json, debugId) : json;
 }
 
-function repairInvalidNegativeIndices(map: ComposableSourceMap): ComposableSourceMap {
+function repairInvalidSegments(map: ComposableSourceMap): ComposableSourceMap {
   const { decode, encode } = loadSourcemapCodec();
   const decoded = decode(map.mappings);
 
@@ -240,9 +314,13 @@ function repairInvalidNegativeIndices(map: ComposableSourceMap): ComposableSourc
     for (let i = 0; i < line.length; i++) {
       const segment = line[i];
       // A `[genCol, srcIdx, srcLine, ...]` segment crashes `trace-mapping`
-      // when either the source index or the source line is negative
-      // (Hermes' no-location sentinel)
-      if (segment != null && segment.length > 1 && (segment[1]! < 0 || segment[2]! < 0)) {
+      // when the source line is negative (Hermes' no-location sentinel), and
+      // crashes `remapping` when the source index is outside `sources`
+      if (
+        segment != null &&
+        segment.length > 1 &&
+        (segment[1]! < 0 || segment[1]! >= map.sources.length || segment[2]! < 0)
+      ) {
         line[i] = [segment[0]!];
         changed = true;
       }
@@ -292,15 +370,16 @@ export function composeSourceMaps(
     composed = remap(input, () => null);
   } catch (error) {
     // `@jridgewell/trace-mapping` (through `@jridgewell/remapping`) crashes
-    // on any mapping where original line/column is negative. Hermes may emit
-    // such segments and we should gracefully recover from this on a crash.
+    // on any mapping where original line/column is negative or the source
+    // index is out of range. Hermes may emit such segments and we should
+    // gracefully recover from this on a crash.
     // See:
     // - https://github.com/jridgewell/sourcemaps/issues/54
     // - https://github.com/expo/expo/issues/46843
     let didRepair = false;
     try {
       input = input.map((map) => {
-        const fixed = repairInvalidNegativeIndices(map);
+        const fixed = repairInvalidSegments(map);
         didRepair ||= fixed !== map;
         return fixed;
       });
@@ -347,76 +426,4 @@ export function composeSourceMaps(
   }
 
   return result;
-}
-
-// Replaces the mozilla `source-map` round-trip the worker would
-// otherwise do for the encoded sourcemap fed into a minifier.
-type GenMappingModule = typeof import('@jridgewell/gen-mapping');
-
-let _genMapping: GenMappingModule | undefined;
-function loadGenMapping(): GenMappingModule {
-  if (!_genMapping) {
-    _genMapping = require('@jridgewell/gen-mapping');
-  }
-  return _genMapping!;
-}
-
-// Matches what `metro-minify-terser` (and equivalents) accept as their
-// `map` input — nullable fields from `gen-mapping.toEncodedMap` are
-// normalized away.
-export interface EncodedTransformerSourceMap {
-  version: 3;
-  file?: string;
-  mappings: string;
-  names: string[];
-  sources: string[];
-  sourcesContent?: (string | null)[];
-}
-
-// Convert Babel's `result.rawMappings` directly to an encoded sourcemap
-// for feeding into a minifier. `BabelSourceMapSegment` lines are
-// 1-based; `gen-mapping`'s `addSegment` is 0-based — subtract 1 at the
-// boundary. Skipping a tuple intermediate avoids one Array allocation
-// per segment.
-export function rawMappingsToEncodedMap(opts: {
-  filename: string;
-  source: string;
-  rawMappings: readonly BabelSourceMapSegment[];
-}): EncodedTransformerSourceMap {
-  const { GenMapping, addSegment, setSourceContent, toEncodedMap } = loadGenMapping();
-  const map = new GenMapping({ file: opts.filename });
-  setSourceContent(map, opts.filename, opts.source);
-
-  for (const m of opts.rawMappings) {
-    const genLine = m.generated.line - 1;
-    const genCol = m.generated.column;
-    if (m.original == null) {
-      addSegment(map, genLine, genCol);
-    } else if (typeof m.name !== 'string') {
-      addSegment(map, genLine, genCol, opts.filename, m.original.line - 1, m.original.column);
-    } else {
-      addSegment(
-        map,
-        genLine,
-        genCol,
-        opts.filename,
-        m.original.line - 1,
-        m.original.column,
-        m.name
-      );
-    }
-  }
-
-  const encoded = toEncodedMap(map);
-  // gen-mapping always registers `opts.filename` as the single source, so
-  // hard-coding avoids a `.map(...)` allocation and a `(string | null)[]`
-  // narrowing.
-  return {
-    version: encoded.version,
-    file: encoded.file ?? undefined,
-    mappings: encoded.mappings,
-    names: encoded.names as string[],
-    sources: [opts.filename],
-    sourcesContent: encoded.sourcesContent as (string | null)[] | undefined,
-  };
 }

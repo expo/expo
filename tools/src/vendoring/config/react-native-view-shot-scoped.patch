@@ -1,6 +1,6 @@
 --- android/src/main/java/fr/greweb/reactnativeviewshot/RNViewShotModule.java
 +++ android/src/main/java/fr/greweb/reactnativeviewshot/RNViewShotModule.java
-@@ -34,12 +34,16 @@ import fr.greweb.reactnativeviewshot.ViewShot.Results;
+@@ -34,12 +34,16 @@
  public class RNViewShotModule extends NativeRNViewShotSpec {
  
      private final ReactApplicationContext reactContext;
@@ -18,7 +18,7 @@
      }
  
      @Override
-@@ -167,8 +171,6 @@ public class RNViewShotModule extends NativeRNViewShotSpec {
+@@ -176,8 +180,6 @@
       */
      @NonNull
      private File createTempFile(@NonNull final Context context, @NonNull final String ext, String fileName) throws IOException {
@@ -29,16 +29,7 @@
          if (externalCacheDir == null && internalCacheDir == null) {
 --- android/src/main/java/fr/greweb/reactnativeviewshot/RNViewShotPackage.java
 +++ android/src/main/java/fr/greweb/reactnativeviewshot/RNViewShotPackage.java
-@@ -22,7 +22,7 @@ public class RNViewShotPackage extends TurboReactPackage {
-   @Nonnull
-   public List<NativeModule> createNativeModules(@Nonnull ReactApplicationContext reactContext) {
-     List<NativeModule> modules = new ArrayList<>();
--    modules.add(new RNViewShotModule(reactContext));
-+    modules.add(new RNViewShotModule(reactContext, reactContext.getCacheDir(), reactContext.getExternalCacheDir()));
-     return modules;
-   }
-   
-@@ -30,7 +30,7 @@ public class RNViewShotPackage extends TurboReactPackage {
+@@ -18,7 +18,7 @@
    @Override
    public NativeModule getModule(@NonNull String name, @NonNull ReactApplicationContext reactApplicationContext) {
      if (name.equals(RNViewShotModule.NAME)) {

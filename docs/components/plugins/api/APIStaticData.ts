@@ -44,6 +44,7 @@ export const nonLinkableTypes = [
   'CommonNavigationAction',
   'ComponentClass',
   'ComponentProps',
+  'ComponentRef',
   'ComponentType',
   'ConfigurationType',
   'ContainerType',
@@ -103,6 +104,7 @@ export const nonLinkableTypes = [
   'InferEventParameter',
   'IntegrateWithRouterOptionsTuple',
   'IOSSplashConfig',
+  'JsonInput',
   'JSXElementConstructor',
   'K',
   'LeadingIconProps',
@@ -167,6 +169,7 @@ export const nonLinkableTypes = [
   'ObservableState',
   'Options',
   'P',
+  'PackageType',
   'Parameters',
   'ParamList',
   'ParamListBase',
@@ -208,6 +211,7 @@ export const nonLinkableTypes = [
   'ResolvedSharePayload',
   'ReturnType',
   'RNHostProps',
+  'Role',
   'RotateSymbolEffect',
   'RouteInputParams',
   'RouteName',
@@ -324,6 +328,13 @@ export const replaceableTypes: Partial<Record<string, string>> = {
  * Packages whose pages render type names as they are declared, skipping `replaceableTypes`.
  */
 export const packagesWithoutReplaceableTypes = ['expo-location-next'];
+
+export const replaceableTypesByPackage: Partial<Record<string, Partial<Record<string, string>>>> = {
+  'react-native': {
+    ____ColorValue_Internal: 'ColorValue',
+    ImageSource: 'ImageSourcePropType',
+  },
+};
 
 /**
  * Map of entity/type names that should be linked to user specified source, internal or external.
@@ -442,6 +453,7 @@ export const hardcodedTypeLinks: Record<string, string> = {
   Required: 'https://www.typescriptlang.org/docs/handbook/utility-types.html#requiredtype',
   ReturnKeyTypeOptions: 'https://reactnative.dev/docs/textinput#returnkeytype',
   Response: 'https://developer.mozilla.org/en-US/docs/Web/API/Response',
+  ResponseInit: 'https://developer.mozilla.org/en-US/docs/Web/API/Response/Response#options',
   RootParamList: 'https://reactnavigation.org/docs/typescript/#navigator-specific-types',
   Router: 'https://reactnavigation.org/docs/custom-routers',
   RouteProp: 'https://reactnavigation.org/docs/glossary-of-terms/#route-object',
@@ -462,6 +474,8 @@ export const hardcodedTypeLinks: Record<string, string> = {
   SQLiteProviderProps: '/versions/latest/sdk/sqlite/#sqlitesqliteprovider',
   SQLiteStorageSetItemUpdateFunction:
     '/versions/latest/sdk/sqlite/#sqlitestoragesetitemupdatefunctionprevvalue',
+  StackHeaderConfigProps:
+    'https://github.com/software-mansion/react-native-screens/blob/5.0.0-beta.2/src/components/stack/header/StackHeaderConfig.types.ts',
   StackNavigationState: '/versions/latest/sdk/router/#stacknavigationstate',
   StackScreenBackButtonProps: '/versions/latest/sdk/router/stack/#stackscreenbackbuttonprops',
   StackScreenProps: '/versions/latest/sdk/router/stack/#stackscreenprops',
@@ -640,6 +654,47 @@ export const sdkVersionHardcodedTypeLinks: Record<string, Record<string, string 
     TabTriggerProps: '/versions/v58.0.0/sdk/router/ui/#tabtriggerprops',
     VectorIconProps: '/versions/v58.0.0/sdk/router/#vectoriconprops',
     WorkletCallback: '/versions/v58.0.0/sdk/ui/swift-ui/usenativestate/#workletcallback',
+  },
+  'v59.0.0': {
+    BufferOptions: '/versions/v59.0.0/sdk/video/#bufferoptions-1',
+    ButtonColors: '/versions/v59.0.0/sdk/ui/jetpack-compose/button/#buttoncolors',
+    CameraPosition: '/versions/v59.0.0/sdk/maps/#cameraposition-2',
+    CheckboxColors: '/versions/v59.0.0/sdk/ui/jetpack-compose/checkbox/#checkboxcolors',
+    CornerRadii: '/versions/v59.0.0/sdk/ui/jetpack-compose/shape/#cornerradii',
+    ErrorBoundaryProps: '/versions/v59.0.0/sdk/router/#errorboundaryprops',
+    EventEmitter: '/versions/v59.0.0/sdk/expo/#eventemittertype',
+    ExpoModifier: '/versions/v59.0.0/sdk/ui/jetpack-compose/modifiers/#expomodifier',
+    HingeChangeHandler:
+      '/versions/v59.0.0/sdk/ui/swift-ui/modifiers/#hingechangehandleroldcontext-newcontext',
+    Href: '/versions/v59.0.0/sdk/router/#hreft',
+    HrefObject: '/versions/v59.0.0/sdk/router/#hrefobject',
+    MaterialColors: '/versions/v59.0.0/sdk/ui/jetpack-compose/colors/#materialcolors',
+    NativeModule: '/versions/v59.0.0/sdk/expo/#nativemoduletype',
+    NativeTabsTriggerBadgeProps:
+      '/versions/v59.0.0/sdk/router/native-tabs/#nativetabstriggerbadgeprops',
+    NativeTabsTriggerIconProps:
+      '/versions/v59.0.0/sdk/router/native-tabs/#nativetabstriggericonprops',
+    NativeTabsTriggerLabelProps:
+      '/versions/v59.0.0/sdk/router/native-tabs/#nativetabstriggerlabelprops',
+    RouterActionReducer: '/versions/v59.0.0/sdk/router/#routeractionreducerstate-action-context',
+    RouterExtension: '/versions/v59.0.0/sdk/router/#routerextensioncontext',
+    ScrubbingModeOptions: '/versions/v59.0.0/sdk/video/#scrubbingmodeoptions-1',
+    SeekTolerance: '/versions/v59.0.0/sdk/video/#scrubbingmodeoptions-1',
+    ShapeJSXElement: '/versions/v59.0.0/sdk/ui/jetpack-compose/shape/#shapejsxelement',
+    SharedObject: '/versions/v59.0.0/sdk/expo/#sharedobjecttype',
+    SharedRef: '/versions/v59.0.0/sdk/expo/#sharedreftype',
+    SharedRefType: '/versions/v59.0.0/sdk/expo/#sharedreftype',
+    SingularOptions: '/versions/v59.0.0/sdk/router/#singularoptions',
+    StackToolbarBadgeProps: '/versions/v59.0.0/sdk/router/stack/#stacktoolbarbadgeprops',
+    StackToolbarIconProps: '/versions/v59.0.0/sdk/router/stack/#stacktoolbariconprops',
+    StackToolbarLabelProps: '/versions/v59.0.0/sdk/router/stack/#stacktoolbarlabelprops',
+    StandardUseNavigationBuilderOptions:
+      '/versions/v59.0.0/sdk/router/#standardusenavigationbuilderoptions',
+    SwitchColors: '/versions/v59.0.0/sdk/ui/jetpack-compose/switch/#switchcolors',
+    TabsProps: '/versions/v59.0.0/sdk/router/ui/#tabsprops',
+    TabTriggerProps: '/versions/v59.0.0/sdk/router/ui/#tabtriggerprops',
+    VectorIconProps: '/versions/v59.0.0/sdk/router/#vectoriconprops',
+    WorkletCallback: '/versions/v59.0.0/sdk/ui/swift-ui/usenativestate/#workletcallback',
   },
   latest: {
     BufferOptions: '/versions/latest/sdk/video/#bufferoptions-1',

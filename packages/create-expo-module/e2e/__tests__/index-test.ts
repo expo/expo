@@ -3,6 +3,7 @@ import path from 'path';
 
 import {
   createFakeProject,
+  createLocalTemplateAsync,
   createTestPath,
   ensureFolderExists,
   execute,
@@ -16,11 +17,12 @@ import {
   runScriptPassing,
 } from './utils';
 
-/** Absolute path to the local expo-module-template package */
-const localTemplatePath = path.resolve(__dirname, '../../../expo-module-template');
+const localTemplateRoot = getTemporaryPath();
+let localTemplatePath: string;
 
 beforeAll(async () => {
   ensureFolderExists(projectRoot);
+  localTemplatePath = await createLocalTemplateAsync(localTemplateRoot);
 });
 
 afterAll(async () => {
@@ -28,6 +30,7 @@ afterAll(async () => {
   if (fs.existsSync(projectRoot)) {
     await fs.promises.rm(projectRoot, { recursive: true, force: true });
   }
+  await fs.promises.rm(localTemplateRoot, { recursive: true, force: true });
 });
 
 describe('CLI flags', () => {
@@ -74,7 +77,7 @@ describe('--platform option', () => {
     expectFileExists(projectName, 'expo-module.config.json');
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
 
     // Platform directories should reflect the selected platforms
@@ -107,8 +110,8 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
     expectFileExists(projectName, 'ios');
@@ -137,8 +140,8 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
     expectFileExists(projectName, 'ios');
@@ -201,7 +204,7 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['android']);
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.android).toBeUndefined();
     expect(moduleConfig.apple).toBeUndefined();
 
     // android/ should exist, ios/ should not
@@ -234,8 +237,8 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
   });
 
   it('warns about and ignores invalid values when mixed with valid ones', async () => {
@@ -256,7 +259,7 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
   });
 
@@ -282,7 +285,7 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['android']);
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.android).toBeUndefined();
     expect(moduleConfig.apple).toBeUndefined();
 
     // android/ should exist, ios/ should not
@@ -633,6 +636,8 @@ describe('add-platform-support', () => {
       `expo.modules.${slug.replace(/-/g, '')}`,
       '--platform',
       ...platforms,
+      '--modules-api',
+      'v1',
       '--source',
       localTemplatePath,
     ];
@@ -835,7 +840,7 @@ export default requireNativeModule<NativeModuleShape>('ExpoImage');
       path.join(modulePath, 'ios', 'ApsNameFallbackModule.swift'),
       'utf-8'
     );
-    expect(swiftContent).toContain('Name("ExpoImage")');
+    expect(swiftContent).toContain('@ExpoModule("ExpoImage")');
   });
 
   it('aborts when the requested platform is already supported', async () => {

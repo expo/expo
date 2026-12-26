@@ -1,9 +1,12 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import MapView from 'react-native-maps';
+import { ScrollView, Switch, Text, View } from 'react-native';
+import type MapViewRef from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BodyText } from '../components/BodyText';
 import ListButton from '../components/ListButton';
 import Layout from '../constants/Layout';
+import { MapView } from '../utilities/optionalMaps';
 
 const REGION = {
   latitude: 37.78825,
@@ -29,23 +32,34 @@ export default class MapsScreen extends React.Component<object, State> {
     isGoogleMap: false,
   };
 
-  _mapView?: MapView | null;
+  _mapView?: MapViewRef | null;
 
   render() {
+    if (!MapView) {
+      return (
+        <BodyText style={{ margin: 20 }}>
+          This build does not include react-native-maps. Open this example in a development build
+          with react-native-maps installed.
+        </BodyText>
+      );
+    }
+
     const provider: 'google' | undefined = this.state.isGoogleMap ? 'google' : undefined;
     return (
-      <ScrollView style={StyleSheet.absoluteFill}>
-        <MapView
-          ref={(ref) => {
-            this._mapView = ref;
-          }}
-          style={{ width: Layout.window.width, height: 300 }}
-          initialRegion={REGION}
-          provider={provider}
-        />
-        {this._renderGoogleMapsSwitch()}
-        {this._renderJumpToCoordButton()}
-      </ScrollView>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
+        <ScrollView>
+          <MapView
+            ref={(ref) => {
+              this._mapView = ref;
+            }}
+            style={{ width: Layout.window.width, height: 300 }}
+            initialRegion={REGION}
+            provider={provider}
+          />
+          {this._renderGoogleMapsSwitch()}
+          {this._renderJumpToCoordButton()}
+        </ScrollView>
+      </SafeAreaView>
     );
   }
 
@@ -74,7 +88,7 @@ export default class MapsScreen extends React.Component<object, State> {
 
   _renderJumpToCoordButton = () => {
     return (
-      <View style={{ paddingHorizontal: 10 }}>
+      <View style={{ paddingHorizontal: 10, paddingBottom: 20 }}>
         <ListButton onPress={this._animateToRandomCoord} title="Animate to random SF Coord" />
         <ListButton
           onPress={this._animateToRandomViewingAngle}

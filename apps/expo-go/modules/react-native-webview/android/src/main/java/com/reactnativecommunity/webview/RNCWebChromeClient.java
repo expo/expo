@@ -2,6 +2,7 @@ package com.reactnativecommunity.webview;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Message;
@@ -13,11 +14,15 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import androidx.core.content.ContextCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.LifecycleEventListener;
@@ -30,7 +35,6 @@ import com.reactnativecommunity.webview.events.TopLoadingProgressEvent;
 import com.reactnativecommunity.webview.events.TopOpenWindowEvent;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 public class RNCWebChromeClient extends WebChromeClient implements LifecycleEventListener {
@@ -86,6 +90,22 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
     public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
 
         final WebView newWebView = new WebView(view.getContext());
+        newWebView.getSettings().setAllowFileAccess(false);
+        newWebView.getSettings().setAllowContentAccess(false);
+        newWebView.getSettings().setAllowFileAccessFromFileURLs(false);
+        newWebView.getSettings().setAllowUniversalAccessFromFileURLs(false);
+
+        final RNCWebView parentWebView = view instanceof RNCWebView ? (RNCWebView) view : null;
+        if (parentWebView != null
+                && parentWebView.hasBoundProfile()
+                && parentWebView.getProfile() != null
+                && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            try {
+                WebViewCompat.setProfile(newWebView, parentWebView.getProfile());
+            } catch (IllegalStateException ignored) {
+                // Best-effort profile binding before the transport attaches the popup.
+            }
+        }
 
         if(mHasOnOpenWindowEvent) {
             newWebView.setWebViewClient(new WebViewClient(){
@@ -96,11 +116,24 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
 
                 ((RNCWebView) view).dispatchEvent(
                     view,
-                    new TopOpenWindowEvent(RNCWebViewWrapper.getReactTagFromWebView(view), event)
+                    new TopOpenWindowEvent(UIManagerHelper.getSurfaceId(view), RNCWebViewWrapper.getReactTagFromWebView(view), event)
                 );
 
                 return true;
             }
+            });
+        } else if (parentWebView != null && parentWebView.getRNCWebViewClient() != null) {
+            final RNCWebViewClient parentClient = parentWebView.getRNCWebViewClient();
+            newWebView.setWebViewClient(new WebViewClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView subview, WebResourceRequest request) {
+                    return parentClient.shouldInterceptRequest(parentWebView, request);
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView subview, WebResourceRequest request) {
+                    return parentClient.shouldInterceptRequest(parentWebView, request) != null;
+                }
             });
         }
 
@@ -136,7 +169,7 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
         event.putBoolean("canGoForward", webView.canGoForward());
         event.putDouble("progress", (float) newProgress / 100);
 
-        UIManagerHelper.getEventDispatcherForReactTag(this.mWebView.getThemedReactContext(), reactTag).dispatchEvent(new TopLoadingProgressEvent(reactTag, event));
+        UIManagerHelper.getEventDispatcherForReactTag(this.mWebView.getThemedReactContext(), reactTag).dispatchEvent(new TopLoadingProgressEvent(UIManagerHelper.getSurfaceId(webView), reactTag, event));
     }
 
     @Override
@@ -192,21 +225,30 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
 
     @Override
     public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+        Context context = this.mWebView.getThemedReactContext();
 
-        if (ContextCompat.checkSelfPermission(this.mWebView.getThemedReactContext(), Manifest.permission.ACCESS_FINE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-
-            /*
-             * Keep the trace of callback and origin for the async permission request
-             */
-            geolocationPermissionCallback = callback;
-            geolocationPermissionOrigin = origin;
-
-            requestPermissions(Collections.singletonList(Manifest.permission.ACCESS_FINE_LOCATION));
-
-        } else {
+        if (RNCGeolocationPermissions.hasLocationPermission(
+                permission -> ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)) {
             callback.invoke(origin, true, false);
+            return;
         }
+
+        String[] declaredPermissions;
+        try {
+            declaredPermissions = context.getPackageManager()
+                    .getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS)
+                    .requestedPermissions;
+        } catch (PackageManager.NameNotFoundException e) {
+            // Unknown manifest: permissionsToRequest falls back to precise and approximate location
+            declaredPermissions = null;
+        }
+
+        /*
+         * Keep the trace of callback and origin for the async permission request
+         */
+        geolocationPermissionCallback = callback;
+        geolocationPermissionOrigin = origin;
+        requestPermissions(RNCGeolocationPermissions.permissionsToRequest(declaredPermissions));
     }
 
     private PermissionAwareActivity getPermissionAwareActivity() {
@@ -256,24 +298,19 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
          */
         boolean shouldAnswerToPermissionRequest = false;
 
+        Boolean locationGranted = RNCGeolocationPermissions.locationResult(permissions, grantResults);
+        if (locationGranted != null
+                && geolocationPermissionCallback != null
+                && geolocationPermissionOrigin != null) {
+            geolocationPermissionCallback.invoke(geolocationPermissionOrigin, locationGranted, false);
+            geolocationPermissionCallback = null;
+            geolocationPermissionOrigin = null;
+        }
+
         for (int i = 0; i < permissions.length; i++) {
 
             String permission = permissions[i];
             boolean granted = grantResults[i] == PackageManager.PERMISSION_GRANTED;
-
-            if (permission.equals(Manifest.permission.ACCESS_FINE_LOCATION)
-                    && geolocationPermissionCallback != null
-                    && geolocationPermissionOrigin != null) {
-
-                if (granted) {
-                    geolocationPermissionCallback.invoke(geolocationPermissionOrigin, true, false);
-                } else {
-                    geolocationPermissionCallback.invoke(geolocationPermissionOrigin, false, false);
-                }
-
-                geolocationPermissionCallback = null;
-                geolocationPermissionOrigin = null;
-            }
 
             if (permission.equals(Manifest.permission.RECORD_AUDIO)) {
                 if (granted && grantedPermissions != null) {

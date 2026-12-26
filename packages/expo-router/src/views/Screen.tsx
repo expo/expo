@@ -1,9 +1,9 @@
 'use client';
 import type { ReactElement, ReactNode } from 'react';
-import { isValidElement } from 'react';
+import { isValidElement, useCallback } from 'react';
 
 import { useNavigation } from '../useNavigation';
-import { useSafeLayoutEffect } from './useSafeLayoutEffect';
+import { useActivityLayoutEffect } from './useActivityLayoutEffect';
 
 export type ScreenProps<TOptions extends Record<string, any> = Record<string, any>> = {
   /**
@@ -26,13 +26,14 @@ export function Screen<TOptions extends object = object>({ name, options }: Scre
   }
   const navigation = useNavigation();
 
-  useSafeLayoutEffect(() => {
+  const setOptions = useCallback(() => {
     if (options && Object.keys(options).length) {
       // React Navigation will infinitely loop in some cases if an empty object is passed to setOptions.
       // https://github.com/expo/router/issues/452
       navigation.setOptions(options);
     }
   }, [navigation, options]);
+  useActivityLayoutEffect(setOptions);
 
   return null;
 }

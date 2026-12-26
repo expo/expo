@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Web] Stop encoding query parameter values twice in `createURL()`. `parse()` now returns the values that were passed to `createURL()`. ([#51788](https://github.com/expo/expo/pull/51788) by [@sebxt](https://github.com/sebxt))
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709))
+  - expo-constants@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53076](https://github.com/expo/expo/pull/53076) by [@tsapeta](https://github.com/tsapeta))
+- Resolve `openURL` with `true` on every platform, including web. ([#53900](https://github.com/expo/expo/pull/53900) by [@huntie](https://github.com/huntie))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55229](https://github.com/expo/expo/pull/55229))
+  - expo-constants@59.0.0
+
 ## 58.0.14
 
 ### Patch Changes

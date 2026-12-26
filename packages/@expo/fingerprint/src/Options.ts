@@ -72,6 +72,7 @@ export const DEFAULT_IGNORE_PATHS = [
   // Ignore known 3rd party binaries artifacts
   // It happens mostly on iOS because the autolinking root is the whole package root as its podspec
   '**/node_modules/@shopify/react-native-skia/libs/**/*',
+  '**/node_modules/react-native-skia/libs/**/*',
 ];
 
 export const DEFAULT_SOURCE_SKIPS = resolvePreset(DEFAULT_PRESET).sourceSkips;
@@ -142,6 +143,10 @@ async function collectIgnorePathsAsync(
     }
   } catch {}
 
+  // NOTE(@kitten): CVE-2026-118764 does not apply here: fingerprint creates ignore matchers with
+  // { dot: true }, leaving optimizationLevel at its default of 1. The vulnerable preprocessing
+  // requires optimizationLevel >= 2, which fingerprint config does not expose.
+  // https://github.com/advisories/GHSA-g3hv-75wg-m249
   return buildPathMatchObjects(ignorePaths);
 }
 

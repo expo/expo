@@ -57,8 +57,8 @@
                 "testspecs": ["Tests"]
               },
               {
-                "name": "ExpoAppMetrics",
-                "path": "../../../packages/expo-app-metrics/ios",
+                "name": "ExpoObserveInterface",
+                "path": "../../../packages/expo-observe-interface/ios",
                 "testspecs": ["Tests"]
               }
             ]

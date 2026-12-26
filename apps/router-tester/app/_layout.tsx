@@ -1,5 +1,5 @@
 import {
-  Stack,
+  Slot,
   unstable_enablePerformanceIntegration,
   unstable_PerformanceObserver,
   type RouterPerformanceMark,
@@ -25,7 +25,7 @@ export default function Layout() {
           background: '#fff',
         },
       }}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <Slot />
     </ThemeProvider>
   );
 }

@@ -30,3 +30,5 @@ npm install expo-modules-autolinking
 # Contributing
 
 Contributions are very welcome! Please refer to guidelines described in the [contributing guide](https://github.com/expo/expo#contributing).
+
+For Android plugin changes, run the [Gradle plugin tests](./android/expo-gradle-plugin/README.md#testing).

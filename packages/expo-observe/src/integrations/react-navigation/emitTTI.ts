@@ -1,5 +1,4 @@
-import type { Session } from 'expo-app-metrics';
-
+import type { Session } from '../../app-metrics';
 import { recordNavigationMetric } from '../recordNavigationMetric';
 
 export function emitTTI(args: {

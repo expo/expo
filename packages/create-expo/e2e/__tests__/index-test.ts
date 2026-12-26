@@ -34,6 +34,32 @@ it('prevents overwriting directories with projects', async () => {
   }
 });
 
+it('accepts the hidden --swiftpm flag and warns that Swift Package Manager is the default', async () => {
+  const projectName = 'accepts-swiftpm-flag';
+
+  createTestPath(projectName);
+  fs.writeFileSync(getTestPath(projectName, 'package.json'), '{ "version": "1.0.0" }');
+
+  expect.assertions(3);
+  try {
+    await execute([projectName, '--swiftpm']);
+  } catch (error: any) {
+    const output = `${error.stdout}\n${error.stderr}`;
+    expect(output).not.toMatch(/Unknown arguments/);
+    expect(output).toMatch(
+      /--swiftpm.*Swift Package Manager is the default for new projects on iOS/
+    );
+    expect(output).toContain('"ios": { "useCocoaPods": true }');
+  }
+});
+
+it('documents --cocoapods in the help', async () => {
+  const { stdout } = await executePassing(['--help']);
+
+  expect(stdout).toMatch(/--cocoapods\s+iOS: use CocoaPods instead of Swift Package Manager/);
+  expect(stdout).not.toContain('--swiftpm');
+});
+
 it('creates a full basic project by default', async () => {
   const projectName = 'defaults-to-basic';
   await executePassing([projectName]);

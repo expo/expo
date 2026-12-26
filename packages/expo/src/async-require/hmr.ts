@@ -12,6 +12,8 @@ import MetroHMRClient from '@expo/metro/metro-runtime/modules/HMRClient';
 import prettyFormat, { plugins } from 'pretty-format';
 
 import type { MarshalledProps } from '../dom/dom-entry';
+import { getBundleOrigin } from '../utils/getBundleOrigin';
+import getDevServer from '../utils/getDevServer';
 import {
   getConnectionError,
   getFullBundlerUrl,
@@ -19,6 +21,7 @@ import {
   hideLoading,
   reload,
   resetErrorOverlay,
+  showDisconnectedBanner,
   showLoading,
 } from './hmrUtils';
 
@@ -36,6 +39,7 @@ const prettyFormatFunc = typeof prettyFormat === 'function' ? prettyFormat : pre
 let hmrClient: MetroHMRClient | null = null;
 let hmrUnavailableReason: string | null = null;
 const buildErrorQueue = new Set<unknown>();
+let compileErrorRevisionId: string | undefined;
 let didConnect: boolean = false;
 const pendingLogs: [LogLevel, any[]][] = [];
 
@@ -101,6 +105,9 @@ const HMRClient = {
 
   registerBundle(requestUrl: string) {
     assert(hmrClient, 'Expected HMRClient.setup() call at startup.');
+    if (!isDevServerBundle(requestUrl)) {
+      return;
+    }
     pendingEntryPoints.push(requestUrl);
     registerBundleEntryPoints(hmrClient);
   },
@@ -217,18 +224,23 @@ const HMRClient = {
       'update',
       ({
         isInitialUpdate,
+        revisionId,
         added,
         modified,
         deleted,
       }: {
         isInitialUpdate?: boolean;
+        revisionId: string;
         added: unknown[];
         modified: unknown[];
         deleted: unknown[];
       }) => {
-        // NOTE(@krystofwoldrich): I don't know why sometimes empty updates are sent. But they should not reset the overlay.
+        // Undoing a syntax error can restore the same code. Metro keeps the revision ID
+        // for an empty update, so we can distinguish that recovery from other bundles.
         const isEmpty = added.length === 0 && modified.length === 0 && deleted.length === 0;
-        if (client.isEnabled() && !isInitialUpdate && !isEmpty) {
+        const recovered = compileErrorRevisionId != null && compileErrorRevisionId === revisionId;
+        if (client.isEnabled() && !isInitialUpdate && (!isEmpty || recovered)) {
+          compileErrorRevisionId = undefined;
           resetErrorOverlay();
         }
       }
@@ -241,7 +253,6 @@ const HMRClient = {
     client.on('error', (data) => this._onMetroError(data));
 
     client.on('close', (closeEvent?: { code: number; reason: string }) => {
-      hideLoading();
       const reason = closeEvent?.reason;
       const code = closeEvent?.code || 1000;
       // https://www.rfc-editor.org/rfc/rfc6455.html#section-7.4.1
@@ -307,11 +318,13 @@ function setHMRUnavailableReason(reason: string) {
     return;
   }
   hmrUnavailableReason = reason;
+  hideLoading();
 
   // We only want to show a warning if Fast Refresh is on *and* if we ever
   // previously managed to connect successfully. We don't want to show
   // the warning to native engineers who use cached bundles without Metro.
   if (hmrClient.isEnabled() && didConnect) {
+    showDisconnectedBanner();
     // NOTE(@kitten): The timeout works around a Firefox quirk
     // In Firefox, unlike in Chrome, WebSockets fire a `close` event when a tab refreshes/navigates/closes, since this closes the WebSocket
     // However, there's no good way to detect that this is happening or that the client initiated the `close` event
@@ -320,6 +333,14 @@ function setHMRUnavailableReason(reason: string) {
       console.warn(reason);
     }, 500);
   }
+}
+
+// Metro resolves each entry point in its own project and fails on a bundle from another server.
+// Compare with the bundle origin and not with the `setup()` host: Android adds the default port there.
+function isDevServerBundle(requestUrl: string): boolean {
+  const requestOrigin = getBundleOrigin(requestUrl);
+  const serverOrigin = getBundleOrigin(getDevServer().url);
+  return requestOrigin === null || serverOrigin === null || requestOrigin === serverOrigin;
 }
 
 function registerBundleEntryPoints(client: MetroHMRClient | null) {
@@ -357,6 +378,7 @@ function showCompileError() {
 
   const cause: any = buildErrorQueue.values().next().value;
   buildErrorQueue.clear();
+  compileErrorRevisionId = cause.revisionId;
   handleCompileError(cause);
 }
 

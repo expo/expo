@@ -137,7 +137,8 @@ type Props = {
 
 const renderButtonDefault = (props: BottomTabBarButtonProps) => <PlatformPressable {...props} />;
 
-const SUPPORTS_LARGE_CONTENT_VIEWER = Platform.OS === 'ios' && parseInt(Platform.Version, 10) >= 13;
+const SUPPORTS_LARGE_CONTENT_VIEWER =
+  process.env.EXPO_OS === 'ios' && parseInt(String(Platform.Version), 10) >= 13;
 
 export function BottomTabItem({
   route,
@@ -284,7 +285,7 @@ export function BottomTabItem({
 
   const backgroundColor = focused ? activeBackgroundColor : inactiveBackgroundColor;
 
-  const { flex } = StyleSheet.flatten(style || {});
+  const flex = StyleSheet.flatten(style)?.flex;
   const borderRadius =
     variant === 'material' ? (horizontal ? 56 : 16) : sidebar && horizontal ? 10 : 0;
 

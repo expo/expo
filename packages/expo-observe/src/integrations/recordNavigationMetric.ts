@@ -1,4 +1,4 @@
-import type { Session } from 'expo-app-metrics';
+import type { Session } from '../app-metrics';
 
 /**
  * Records a navigation metric without rejecting when the session cannot store it. Navigation

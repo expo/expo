@@ -1,6 +1,7 @@
 import './MaterialSymbolsAssetsTransformer.fx';
 
 export * from './AlertDialog';
+export * from './BackHandler';
 export * from './Badge';
 export * from './BadgedBox';
 export { BasicAlertDialog, type BasicAlertDialogProps } from './BasicAlertDialog';
@@ -23,8 +24,10 @@ export * from './RNHostView';
 export * from './DatePicker';
 export * from './SegmentedButton';
 export * from './Progress';
+export * from './RangeSlider';
 export * from './Slider';
 export * from './Spacer';
+export * from './SplitButtonLayout';
 export * from './Switch';
 export * from './SyncSwitch';
 export {
@@ -49,7 +52,9 @@ export * from './ToggleButton';
 export * from './Shape';
 export * from './ModalBottomSheet';
 export * from './NavigationBar';
+export * from './NavigationDrawer';
 export * from './Carousel';
+export * from './ListDetailPaneScaffold';
 export {
   HorizontalPager,
   type HorizontalPagerHandle,

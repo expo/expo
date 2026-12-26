@@ -11,7 +11,12 @@ public class ContactsModule: Module, OnContactPickingResultHandler {
   private var contactPickerDelegate: ContactPickerControllerDelegate?
   private var contactPickingPromise: Promise?
   private var contactManipulationPromise: Promise?
-  private var contactChangeObserver: NSObjectProtocol?
+  private lazy var contactsObserver = ContactsObserver(
+    makeStore: { [unowned self] in self.contactStore },
+    onChange: { [weak self] body in
+      self?.sendEvent(onContactsChangeEventName, body)
+    }
+  )
 
   public func definition() -> ModuleDefinition {
     Name("ExpoContacts")
@@ -24,15 +29,15 @@ public class ContactsModule: Module, OnContactPickingResultHandler {
     }
 
     OnDestroy {
-      stopObservingContactChanges()
+      contactsObserver.stopObserving()
     }
 
     OnStartObserving(onContactsChangeEventName) {
-      startObservingContactChanges()
+      contactsObserver.startObserving()
     }
 
     OnStopObserving(onContactsChangeEventName) {
-      stopObservingContactChanges()
+      contactsObserver.stopObserving()
     }
 
     AsyncFunction("getDefaultContainerIdentifierAsync") {
@@ -377,8 +382,15 @@ public class ContactsModule: Module, OnContactPickingResultHandler {
       contactPickingPromise = nil
     }
 
-    let serializedContact = try serializeContact(person: contact, keys: nil, directory: nil)
-    contactPickingPromise?.resolve(serializedContact)
+    let directory = appContext?.config.cacheDirectory?.appendingPathComponent("Contacts")
+    FileSystemUtilities.ensureDirExists(at: directory)
+
+    do {
+      let serializedContact = try serializeContact(person: contact, keys: nil, directory: directory)
+      contactPickingPromise?.resolve(serializedContact)
+    } catch {
+      contactPickingPromise?.reject(error)
+    }
   }
 
   func didCancelPickingContact() {
@@ -675,32 +687,5 @@ public class ContactsModule: Module, OnContactPickingResultHandler {
     }
 
     return fetchRequest
-  }
-
-  private func startObservingContactChanges() {
-    guard contactChangeObserver == nil else { return }
-
-    contactChangeObserver = NotificationCenter.default.addObserver(
-      forName: .CNContactStoreDidChange,
-      object: nil,
-      queue: .main
-    ) { [weak self] _ in
-      self?.handleContactStoreChange()
-    }
-  }
-
-  private func stopObservingContactChanges() {
-    if let observer = contactChangeObserver {
-      NotificationCenter.default.removeObserver(observer)
-      contactChangeObserver = nil
-    }
-  }
-
-  private func handleContactStoreChange() {
-    // Send event when contacts change - CNContactStoreDidChangeNotification
-    // only tells us that something changed, not what specifically changed
-    sendEvent(onContactsChangeEventName, [
-      "body": nil
-    ])
   }
 }

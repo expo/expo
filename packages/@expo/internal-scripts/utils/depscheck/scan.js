@@ -1,6 +1,7 @@
 // @ts-check
-import { glob } from 'glob';
+import fs from 'node:fs';
 import { isBuiltin } from 'node:module';
+import path from 'node:path';
 import ts from 'typescript';
 
 /**
@@ -26,20 +27,23 @@ const REGEXP_REPLACE_SLASHES = /\\/g;
  * @returns {Promise<SourceFile[]>}
  */
 export async function getSourceFilesAsync(packagePath, type) {
-  const files = await glob('src/**/*.{ts,tsx,js,jsx}', {
+  /** @type {SourceFile[]} */
+  const files = [];
+  for await (const entry of fs.promises.glob('src/**/*.{ts,tsx,js,jsx}', {
     cwd: getSourceFilePath(packagePath, type),
-    absolute: true,
-    nodir: true,
-  });
-
-  return files
-    .filter((filePath) => !filePath.endsWith('.d.ts'))
-    .map((filePath) => toPosixPath(filePath))
-    .map((filePath) =>
-      filePath.includes('/__tests__/') || filePath.includes('/__mocks__/')
-        ? { path: filePath, type: 'test' }
-        : { path: filePath, type: 'source' }
-    );
+    withFileTypes: true,
+  })) {
+    if ((!entry.isFile() && !entry.isSymbolicLink()) || entry.name.endsWith('.d.ts')) continue;
+    const sourcePath = toPosixPath(path.join(entry.parentPath, entry.name));
+    files.push({
+      path: sourcePath,
+      type:
+        sourcePath.includes('/__tests__/') || sourcePath.includes('/__mocks__/')
+          ? 'test'
+          : 'source',
+    });
+  }
+  return files;
 }
 
 /**
@@ -107,6 +111,7 @@ function collectTypescriptImports(node, sourceFile, imports) {
   } else if (
     ts.isCallExpression(node) &&
     node.expression.getText() === 'require' &&
+    node.arguments[0] &&
     node.arguments.every((arg) => ts.isStringLiteral(arg)) // Filter `require(requireFrom(...))`
   ) {
     const isSideEffect = ts.isExpressionStatement(node.parent);
@@ -117,6 +122,7 @@ function collectTypescriptImports(node, sourceFile, imports) {
     ts.isCallExpression(node) &&
     node.expression.getText() === 'require.resolve' &&
     node.arguments.length === 1 && // Filter out `require.resolve('', { paths: ... })`
+    node.arguments[0] &&
     ts.isStringLiteral(node.arguments[0]) // Filter `require(requireFrom(...))`
   ) {
     const line = ts.getLineAndCharacterOfPosition(sourceFile, node.getStart(sourceFile)).line + 1;
@@ -190,7 +196,7 @@ function createTypescriptImportRef(
     };
   }
 
-  const [packageName, ...packagePath] = importValue.split('/');
+  const [packageName = '', ...packagePath] = importValue.split('/');
   return {
     type: 'external',
     importValue,

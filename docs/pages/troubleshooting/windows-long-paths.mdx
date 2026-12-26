@@ -48,11 +48,11 @@ android.cmakeVersion=3.31.6
 
 3. Delete **android/app/.cxx** and **android/app/build** so that CMake regenerates its build files, and then build again.
 
-In SDK 57 and later, Expo reads the `android.cmakeVersion` property, both in projects that use [prebuild](/workflow/continuous-native-generation/) and in projects that include an **android** directory. This file is on your computer and isn't part of your project. Builds on EAS Build and on other computers keep using the default CMake version.
+In SDK 57 and later, Expo reads the `android.cmakeVersion` property, both in projects that use [prebuild](/workflow/continuous-native-generation/) and in projects that include an **android** directory. This file is on your computer and isn't part of your project. Builds on Expo Build and on other computers keep using the default CMake version.
 
 #### Set the CMake version in your project
 
-You can also set the CMake version in your project, with the `android.cmakeVersion` option of [`expo-build-properties`](/versions/latest/sdk/build-properties/) in **app.json**, or with the `android.cmakeVersion` property in **android/gradle.properties**. The setting then applies to every build of the project, including builds on EAS Build. EAS Build runs Android builds on Linux, where the path limit doesn't apply. CMake 3.31.6 isn't installed there, so the build fails with `CMake '3.31.6' was not found in SDK, PATH, or by cmake.dir property`.
+You can also set the CMake version in your project, with the `android.cmakeVersion` option of [`expo-build-properties`](/versions/latest/sdk/build-properties/) in **app.json**, or with the `android.cmakeVersion` property in **android/gradle.properties**. The setting then applies to every build of the project, including builds on Expo Build. Expo Build runs Android builds on Linux, where the path limit doesn't apply. CMake 3.31.6 isn't installed there, so the build fails with `CMake '3.31.6' was not found in SDK, PATH, or by cmake.dir property`.
 
 If your project uses prebuild, you can set the CMake version only when you build on Windows. Add the `expo-build-properties` entry in **app.config.js** instead of **app.json**:
 
@@ -68,10 +68,31 @@ export default ({ config }) => ({
 });
 ```
 
-EAS Build runs `npx expo prebuild` on its Linux build server, so `cmakeVersion` isn't set there. On your computer, run `npx expo prebuild --clean` after changing the config.
+Expo Build runs `npx expo prebuild` on its Linux build server, so `cmakeVersion` isn't set there. On your computer, run `npx expo prebuild --clean` after changing the config.
 
 ### Move the project to a shorter path
 
 To confirm that the path length is the cause, or as a workaround, move the project to a short folder such as **C:\dev\my-app** and build again.
 
 > **info** The `git config core.longpaths true` setting doesn't affect the Android build. It only matters if Git fails to check out files with long paths.
+
+## "Cannot run program ... prefab_command.bat" error
+
+With a long project path, the build can also fail earlier, before Ninja runs, with an error like this:
+
+```text
+Execution failed for task ':react-native-worklets:configureCMakeDebug[arm64-v8a]'.
+> [CXX1428] exception while building Json A problem occurred starting process 'command '...\my-project\node_modules\.pnpm\react-native-worklets@0.13._f9602d8f4058a59627ddd1b184299f2d\node_modules\react-native-worklets\android\build\intermediates\cxx\Debug\2d2y1l54\logs\arm64-v8a\prefab_command.bat''
+  Caused by: java.io.IOException: Cannot run program "...\prefab_command.bat": CreateProcess error=2, The system cannot find the file specified
+```
+
+For libraries that build C++ code with CMake, such as React Native Worklets and React Native Screens, the Android Gradle Plugin writes a **prefab_command.bat** file in the library's **android/build** directory and runs it. Windows can't run a batch file when its full path is 260 characters or longer. Enabling long paths in Windows and using a newer CMake version don't change this limit.
+
+The path is longest with [isolated dependencies](/guides/monorepos/#package-managers-with-isolated-dependencies), which pnpm uses by default. pnpm puts each library in its own directory in **node_modules/.pnpm**, which adds about 80 characters to the path. In a new SDK 58 project that uses pnpm, the build fails when the path of the project directory is longer than about 50 characters.
+
+To fix this error, use one of the following options:
+
+- [Move the project to a shorter path](#move-the-project-to-a-shorter-path).
+- If you use pnpm, switch to the hoisted installation strategy. Set `nodeLinker: hoisted` in the **pnpm-workspace.yaml** file at the root of your project or monorepo. Create the file if it doesn't exist. Then delete the **node_modules** and **android/build** directories, run `pnpm install`, and build again.
+
+Neither option removes the Ninja limit. If the build then fails with a `ninja: error` message, such as "Filename longer than 260 characters", also [enable long paths in Windows](#enable-long-paths-in-windows) and [use a newer CMake version](#use-a-newer-cmake-version).

@@ -1,4 +1,4 @@
-import createElement from 'react-native-web/dist/exports/createElement';
+import { unstable_createElement as createElement } from 'react-native-web';
 
 import type { ViewProps } from '../primitives/View';
 

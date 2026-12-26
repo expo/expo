@@ -2,6 +2,11 @@ import { Linking } from 'react-native';
 
 const allOriginalPropertyDescriptors = new Map();
 
+/**
+ * @param {object} object
+ * @param {PropertyKey} property
+ * @param {unknown} mockValue
+ */
 export function mockProperty(object, property, mockValue) {
   // Save a reference to the original property descriptor
   if (!allOriginalPropertyDescriptors.has(object)) {
@@ -25,6 +30,11 @@ export function mockProperty(object, property, mockValue) {
   });
 }
 
+/**
+ * @template {object} T
+ * @param {T} object
+ * @param {keyof T} property
+ */
 export function unmockProperty(object, property) {
   const descriptors = allOriginalPropertyDescriptors.get(object);
   if (!descriptors || !descriptors.has(property)) {
@@ -58,7 +68,9 @@ export function unmockAllProperties() {
   allOriginalPropertyDescriptors.clear();
 }
 
+/** @returns {(type: string, data: unknown) => void} */
 export function mockLinking() {
+  /** @type {Record<string, Set<(data: unknown) => void>>} */
   const listeners = Object.create(null);
 
   mockProperty(

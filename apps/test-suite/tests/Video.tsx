@@ -1,3 +1,4 @@
+import * as Localization from 'expo-localization';
 import {
   AudioTrack,
   createVideoPlayer,
@@ -121,10 +122,10 @@ const localVideoSourceData: ExpectedSourceLoadPayload = {
 const hlsSourceData: ExpectedSourceLoadPayload = {
   duration: 734.167,
   availableSubtitleTracks: [
-    { language: 'en', label: 'English' },
-    { language: 'de', label: 'German' },
-    { language: 'es', label: 'Spanish' },
-    { language: 'fr', label: 'French' },
+    { language: 'en', label: 'English', name: 'English' },
+    { language: 'de', label: 'German', name: 'Deutsch' },
+    { language: 'es', label: 'Spanish', name: 'Español' },
+    { language: 'fr', label: 'French', name: 'Français' },
   ],
   availableVideoTracks: [
     {
@@ -330,16 +331,34 @@ export async function test(
               expectedData.availableSubtitleTracks.length
             );
 
+            const isEnglishLocale = Localization.getLocales()[0]?.languageCode === 'en';
+            const actualLabels = new Set<string>();
+            const expectedLabels = new Set<string>();
+
             expectedData.availableSubtitleTracks.forEach((expectedTrack, index) => {
               const actualTrack = payload.availableSubtitleTracks[index];
               expect(actualTrack).toBeDefined();
               if (expectedTrack.language) {
                 expect(actualTrack.language).toEqual(expectedTrack.language);
               }
+              if (expectedTrack.name) {
+                expect(actualTrack.name).toEqual(expectedTrack.name);
+              }
               if (expectedTrack.label) {
-                expect(actualTrack.label).toEqual(expectedTrack.label);
+                expectedLabels.add(expectedTrack.label);
+                if (isEnglishLocale) {
+                  expect(actualTrack.label).toEqual(expectedTrack.label);
+                } else {
+                  expect(typeof actualTrack.label).toBe('string');
+                  expect(actualTrack.label.length).toBeGreaterThan(0);
+                  actualLabels.add(actualTrack.label);
+                }
               }
             });
+
+            if (!isEnglishLocale && expectedLabels.size > 0) {
+              expect(actualLabels.size).toEqual(expectedLabels.size);
+            }
           });
         }
       }

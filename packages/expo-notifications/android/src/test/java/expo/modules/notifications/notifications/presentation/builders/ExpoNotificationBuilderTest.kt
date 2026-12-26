@@ -2,6 +2,8 @@ package expo.modules.notifications.notifications.presentation.builders
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
@@ -18,6 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,6 +57,16 @@ class ExpoNotificationBuilderTest {
 
     assertNull(androidNotification.group)
     assertNull(androidNotification.deleteIntent)
+  }
+
+  @Test
+  fun `large icon decoding bounds the longer edge of panoramic images`() {
+    val file = context.cacheDir.resolve("panorama.png")
+    val bitmap = Bitmap.createBitmap(4096, 128, Bitmap.Config.ARGB_8888)
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    val icon = requireNotNull(ExpoNotificationBuilder.largeIconFromUri(context, Uri.fromFile(file)))
+    assertTrue("Decoded width: ${icon.width}", icon.width <= 1024)
   }
 
   private suspend fun buildNotification(group: String?): android.app.Notification {

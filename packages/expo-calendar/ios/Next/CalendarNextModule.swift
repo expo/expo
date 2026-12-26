@@ -19,13 +19,12 @@ public final class CalendarNextModule: Module {
 
     OnCreate {
       self.appContext?.permissions?.register([
-        CalendarNextPermissionsRequester(eventStore: eventStore),
-        CalendarWriteOnlyNextPermissionsRequester(eventStore: eventStore),
-        RemindersNextPermissionRequester(eventStore: eventStore)
+        CalendarNextPermissionsRequester(),
+        CalendarWriteOnlyNextPermissionsRequester(),
+        RemindersNextPermissionRequester()
       ])
-      self.calendarAccessGuard = CalendarAccessGuard(eventStore: eventStore, appContext: appContext)
+      self.calendarAccessGuard = CalendarAccessGuard(appContext: appContext)
       self.calendarPermissionRequester = CalendarPermissionRequester(appContext: appContext)
-      self.calendarAccessGuard?.initializePermittedEntities()
     }
 
     Function("getDefaultCalendarSync") { () -> ExpoCalendar in
@@ -411,7 +410,7 @@ public final class CalendarNextModule: Module {
       }
 
       Property("timeZone") { (expoEvent: ExpoCalendarEvent) in
-        expoEvent.event?.timeZone?.localizedName(for: .shortStandard, locale: .current)
+        expoEvent.event?.timeZone?.identifier
       }
 
       Property("url") { (expoEvent: ExpoCalendarEvent) in
@@ -580,7 +579,7 @@ public final class CalendarNextModule: Module {
       }
 
       Property("timeZone") { (expoReminder: ExpoCalendarReminder) in
-        expoReminder.reminder?.timeZone?.localizedName(for: .shortStandard, locale: .current)
+        expoReminder.reminder?.timeZone?.identifier
       }
 
       Property("url") { (expoReminder: ExpoCalendarReminder) in
@@ -653,8 +652,31 @@ public final class CalendarNextModule: Module {
       }
     }
 
-    // Available only on Android
-    Class(ExpoCalendarAttendee.self) {}
+    Class(ExpoCalendarAttendee.self) {
+      Property("isCurrentUser") { (expoAttendee: ExpoCalendarAttendee) in
+        expoAttendee.attendee.isCurrentUser
+      }
+
+      Property("name") { (expoAttendee: ExpoCalendarAttendee) in
+        expoAttendee.attendee.name
+      }
+
+      Property("role") { (expoAttendee: ExpoCalendarAttendee) in
+        participantToString(role: expoAttendee.attendee.participantRole)
+      }
+
+      Property("status") { (expoAttendee: ExpoCalendarAttendee) in
+        participantStatusToString(status: expoAttendee.attendee.participantStatus)
+      }
+
+      Property("type") { (expoAttendee: ExpoCalendarAttendee) in
+        participantTypeToString(type: expoAttendee.attendee.participantType)
+      }
+
+      Property("url") { (expoAttendee: ExpoCalendarAttendee) in
+        expoAttendee.attendee.url.absoluteString.removingPercentEncoding
+      }
+    }
   }
 
   private func presentEventEditViewController(event: EKEvent, promise: Promise) throws {

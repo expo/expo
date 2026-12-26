@@ -1,6 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
-#include "ExpoViewProps.h"
+#include <ExpoModulesCore/ExpoViewProps.h>
 #include <react/renderer/core/propsConversions.h>
 #include <react/renderer/components/view/ViewProps.h>
 

@@ -1,6 +1,5 @@
 import type { MouseEvent } from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { Platform } from 'react-native';
 
 import { emitDomLinkEvent } from '../domComponents/emitDomEvent';
 import { appendBaseUrl } from '../fork/getPathFromState-forks';
@@ -50,15 +49,12 @@ export default function useLinkToPathProps({ href, ...options }: UseLinkToPathPr
     }
   };
 
-  let strippedHref = stripGroupSegmentsFromPath(href) || '/';
-
-  // Append base url only if needed.
-  if (!shouldLinkExternally(strippedHref)) {
-    strippedHref = appendBaseUrl(strippedHref);
-  }
+  const resolvedHref = shouldLinkExternally(href)
+    ? href
+    : appendBaseUrl(stripGroupSegmentsFromPath(href) || '/');
 
   return {
-    href: strippedHref,
+    href: resolvedHref,
     role: 'link' as const,
     onPress,
   };
@@ -67,7 +63,7 @@ export default function useLinkToPathProps({ href, ...options }: UseLinkToPathPr
 export function shouldHandleMouseEvent(
   event?: MouseEvent<HTMLAnchorElement> | GestureResponderEvent
 ) {
-  if (Platform.OS !== 'web') {
+  if (process.env.EXPO_OS !== 'web') {
     return !event?.defaultPrevented;
   }
 

@@ -85,7 +85,7 @@ abstract class ExpoComposeView<T : ComposeProps>(
   // A measure pass skipped while detached is cached by Android, so the same specs will not measure
   // the Compose content again. Set when that happens, so the first attach can request a new pass.
   // React Native can attach this view from inside its own `layout()`, which clears the forced-layout
-  // flag when it returns, so the request is posted.
+  // flag when it returns, so the scheduled layout forces the measure when it runs.
   private var needsLayoutOnAttach = false
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -121,7 +121,7 @@ abstract class ExpoComposeView<T : ComposeProps>(
     super.onAttachedToWindow()
     if (needsLayoutOnAttach) {
       needsLayoutOnAttach = false
-      post { requestLayout() }
+      scheduleLayout(forceMeasure = true)
     }
     if (!withHostingView) {
       validateHostingAncestor()
@@ -299,7 +299,7 @@ abstract class ExpoComposeView<T : ComposeProps>(
 
   override fun onViewAdded(child: View?) {
     super.onViewAdded(child)
-    recomposeScope?.invalidate()
+    onComposableChildrenChanged()
   }
 
   override fun onViewRemoved(child: View?) {
@@ -309,6 +309,11 @@ abstract class ExpoComposeView<T : ComposeProps>(
     if (child != null && isViewTransitioning(child)) {
       return
     }
+    onComposableChildrenChanged()
+  }
+
+  // Called when children change, but not while a removed child is still animating out.
+  protected open fun onComposableChildrenChanged() {
     recomposeScope?.invalidate()
   }
 
@@ -327,7 +332,7 @@ abstract class ExpoComposeView<T : ComposeProps>(
   override fun endViewTransition(view: View) {
     super.endViewTransition(view)
     if (transitioningChildren.remove(view) && view.parent != this) {
-      recomposeScope?.invalidate()
+      onComposableChildrenChanged()
     }
   }
 

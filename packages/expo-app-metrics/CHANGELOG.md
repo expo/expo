@@ -1,5 +1,31 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- Replace `expo-app-metrics` with a stub that throws on import. The code moved to `expo-observe`. Import the API from `expo-observe` and the debug-only APIs from `expo-observe/debug`, then remove `expo-app-metrics` from your dependencies. ([#53611](https://github.com/expo/expo/pull/53611) by [@Ubax](https://github.com/Ubax))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Store no data when the `expo-observe` config plugin sets the `consent` option to `'not-granted'`. ([#53709](https://github.com/expo/expo/pull/53709) by [@Ubax](https://github.com/Ubax))
+- Apply the consent value from `Observe.setConsent`. A saved value overrides the `consent` option of the `expo-observe` config plugin on later launches. Without consent, startup metrics stay in memory until a grant saves them. ([#53710](https://github.com/expo/expo/pull/53710) by [@Ubax](https://github.com/Ubax))
+- [Internal] Add `reportFeedback` to record user feedback as an `expo.feedback` log event. ([#53261](https://github.com/expo/expo/pull/53261) by [@Ubax](https://github.com/Ubax))
+
+### Patch Changes
+
+- [Android] Fix the time-to-interactive network summary counting requests made before launch. ([#53256](https://github.com/expo/expo/pull/53256) by [@douglowder](https://github.com/douglowder))
+- [iOS] Fixed `clearStoredEntries` doing nothing. It now deletes the stored metrics, logs, spans, crash reports, and pending fatal errors, while sessions that are still running keep recording. ([#51003](https://github.com/expo/expo/pull/51003) by [@jiunshinn](https://github.com/jiunshinn))
+- [Internal] Export the `js.exception` and `native.exception` log names as constants. ([#51930](https://github.com/expo/expo/pull/51930) by [@Ubax](https://github.com/Ubax))
+- [iOS] Attribute native crash reports to the session of the crashed process on iOS 17 and later. Before, all crashes in one MetricKit payload went to the same session, and only the first crash was kept. A crash of a launch that never stored a session, for example a launch that failed before the app's code ran, now gets a new session with the app version, build number and OS version of that launch. The metrics database is recreated once after the update, so data that was not yet sent is lost. ([#53973](https://github.com/expo/expo/pull/53973) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix the main session being marked inactive when the metrics database opened in a later second than the session started. ([#54066](https://github.com/expo/expo/pull/54066) by [@Ubax](https://github.com/Ubax))
+- Redact credentials and signed query parameters in the redirect URLs of network trace spans, the same as in `url.full`. ([#53688](https://github.com/expo/expo/pull/53688) by [@tsapeta](https://github.com/tsapeta))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+- [iOS] Fixed `AppMetricsActor.isolated` starting tasks in a different order than they were created. ([#53799](https://github.com/expo/expo/pull/53799) by [@tsapeta](https://github.com/tsapeta))
+- Add `startSpan`, `withSpan`, and `recordSpan` to record custom trace spans, exported to EAS Observe alongside network request spans. ([#48893](https://github.com/expo/expo/pull/48893) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix a crash when a frame duration is zero, negative, infinite or NaN. ([#50849](https://github.com/expo/expo/pull/50849) by [@JoaoPauloCMarra](https://github.com/JoaoPauloCMarra))
+
 ## 58.0.14
 
 ### Patch Changes

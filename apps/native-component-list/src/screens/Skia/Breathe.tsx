@@ -1,13 +1,3 @@
-import {
-  BlurMask,
-  vec,
-  Canvas,
-  Circle,
-  Fill,
-  Group,
-  polar2Canvas,
-  mix,
-} from '@shopify/react-native-skia';
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import {
@@ -19,6 +9,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { BlurMask, vec, Canvas, Circle, Fill, Group, polar2Canvas, mix } from 'react-native-skia';
 
 const c1 = '#61bea2';
 const c2 = '#529ca0';

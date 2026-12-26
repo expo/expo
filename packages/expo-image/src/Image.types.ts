@@ -11,7 +11,7 @@ import type {
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type ExpoImage from './ExpoImage';
-import type { ExpoImageIntegrationConfig } from './observe';
+import type { ExpoImageIntegrationConfig, ExpoImageLoadErrorCode } from './observe';
 
 export type ImageSource = {
   /**
@@ -60,6 +60,11 @@ export type ImageSource = {
    * If not provided, the `uri` is used also as the cache key.
    */
   cacheKey?: string;
+  /**
+   * @hidden
+   * iOS associates this download with a React Native DevTools initiator captured on the JS thread.
+   */
+  devToolsRequestId?: string;
   /**
    * The max width of the viewport for which this source should be selected.
    * Has no effect if `source` prop is not an array or has only 1 element.
@@ -285,6 +290,10 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
    * - `'none'` - Image is not cached at all.
    *
    * - `'disk'` - Image is queried from the disk cache if exists, otherwise it's downloaded and then stored on the disk.
+   * On Android and iOS, the decoded image is not kept in memory, so every mount of the image reads it from the disk
+   * and decodes it again. That keeps memory usage low, but it makes repeated renders of the same image — a list of
+   * avatars or custom emojis, a screen that remounts, a list row that recycles — much slower than a memory cache hit,
+   * especially for large or animated images. Prefer `'memory-disk'` when the same image is rendered many times.
    *
    * - `'memory'` - Image is cached in memory. Might be useful when you render a high-resolution picture many times.
    * Memory cache may be purged very quickly to prevent high memory usage and the risk of out of memory exceptions.
@@ -892,6 +901,22 @@ export type ImageModuleEvents = {
    * with the decoded pixel size.
    */
   imageLoaded: (event: { url: string; width: number; height: number }) => void;
+  /**
+   * Fires when the rendered `<Image>` view fails to load a source. A cancelled load does not fire it.
+   */
+  imageLoadFailed: (event: ImageLoadFailure) => void;
+};
+
+/**
+ * @hidden
+ */
+export type ImageLoadFailure = {
+  url: string;
+  code: ExpoImageLoadErrorCode;
+  /** The HTTP status, for the `HttpClientError` and `HttpServerError` codes. */
+  httpStatus?: number;
+  /** The native error, for the `Unknown` code. */
+  detail?: string;
 };
 
 /**
@@ -977,14 +1002,14 @@ export type ImageCacheConfig = {
   maxMemoryCount?: number;
 };
 
-// Register the `'expo-image'` key on expo-observe's open `ObserveIntegrationsConfig` interface via
-// declaration merging, so `Observe.configure({ integrations: { 'expo-image': ... } })` is suggested
-// and type-checked. The config type itself lives in `observe.ts` (imported at the top of this file).
+// Register the `'expo-image'` key on the open `ObserveIntegrationsConfig` interface of
+// expo-observe-interface via declaration merging, so
+// `Observe.configure({ integrations: { 'expo-image': ... } })` is suggested and type-checked. The config type itself lives in `observe.ts` (imported at the top of this file).
 // This augmentation lives here, not in `observe.ts`, because `index.ts` reaches `observe.ts` only
 // through a runtime value import that is elided from the emitted `index.d.ts` — so an augmentation
 // there would not ship to consumers. `Image.types.ts` is re-exported via `export *`, which survives
 // declaration emit, so the augmentation is always in the package's public type graph.
-declare module 'expo-observe' {
+declare module 'expo-observe-interface' {
   interface ObserveIntegrationsConfig {
     'expo-image'?: boolean | ExpoImageIntegrationConfig;
   }

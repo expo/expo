@@ -195,6 +195,19 @@ struct JavaScriptCodableContainersTests {
   }
 
   @Test
+  func `decodes a present and absent optional of a non-copyable type`() throws {
+    let present = try JavaScriptObject?.decode(runtime.eval("({ x: 1 })"), in: runtime)
+    switch consume present {
+    case .some(let object):
+      #expect(object.getProperty("x").getInt() == 1)
+    case .none:
+      Issue.record("an object decoded as nil")
+    }
+    #expect(try JavaScriptObject?.decode(runtime.eval("null"), in: runtime) == nil)
+    #expect(try JavaScriptObject?.decode(runtime.eval("undefined"), in: runtime) == nil)
+  }
+
+  @Test
   func `decodes an array of optionals`() throws {
     let decoded = try [Int?].decode(runtime.eval("[1, null, 3]"), in: runtime)
     #expect(decoded == [1, nil, 3])
@@ -236,15 +249,13 @@ struct JavaScriptCodableContainersTests {
 
   @Test
   func `decodes an optional from a borrowed value, present and absent`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: 7,
-      JavaScriptValue.null().ref(),
-      JavaScriptValue.undefined().ref()
-    )
-    #expect(try Int?.decode(buffer.unownedValue(at: 0), in: runtime) == 7)
-    #expect(try Int?.decode(buffer.unownedValue(at: 1), in: runtime) == nil)
-    #expect(try Int?.decode(buffer.unownedValue(at: 2), in: runtime) == nil)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 3)
+    try buffer.emplace(7, at: 0, in: runtime)
+    buffer.emplace(JavaScriptValue.null(), at: 1)
+    buffer.emplace(JavaScriptValue.undefined(), at: 2)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 0), in: runtime) == 7)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 1), in: runtime) == nil)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 2), in: runtime) == nil)
   }
 }
 

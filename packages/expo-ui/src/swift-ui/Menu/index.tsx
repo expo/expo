@@ -1,7 +1,5 @@
-import { requireNativeView } from 'expo';
-import type { ComponentType } from 'react';
-
 import { Slot } from '../SlotView';
+import { requireExpoUIView, withModifiers } from '../utils';
 import type { MenuProps } from './types';
 
 export type { MenuProps } from './types';
@@ -12,7 +10,7 @@ type NativeMenuProps = Omit<MenuProps, 'label' | 'onPrimaryAction'> & {
   onPrimaryAction?: () => void;
 };
 
-const MenuNativeView: ComponentType<NativeMenuProps> = requireNativeView('ExpoUI', 'MenuView');
+const MenuNativeView = requireExpoUIView<NativeMenuProps>('MenuView');
 
 /**
  * Displays a dropdown menu when tapped.
@@ -28,7 +26,7 @@ export function Menu(props: MenuProps) {
       systemImage={systemImage}
       hasPrimaryAction={onPrimaryAction != null}
       onPrimaryAction={onPrimaryAction}
-      {...rest}>
+      {...withModifiers(rest)}>
       {!isStringLabel && <Slot name="label">{label}</Slot>}
       {children}
     </MenuNativeView>

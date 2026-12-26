@@ -1,5 +1,42 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Make `useRemindersPermissions` return the same response and functions on every render, so an effect that depends on them no longer runs on each render. ([#55870](https://github.com/expo/expo/pull/55870) by [@Wenszel](https://github.com/Wenszel))
+
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Return the IANA time zone identifier instead of a localized abbreviation from `CalendarEvent.timeZone` and `CalendarReminder.timeZone`. ([#55635](https://github.com/expo/expo/pull/55635) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Create the shared event store on first use instead of at app launch. On an iPhone 16 Pro, the store and the access check took about 5 ms of launch time. ([#55766](https://github.com/expo/expo/pull/55766) by [@tsapeta](https://github.com/tsapeta))
+
+## 59.0.1
+
+### Patch Changes
+
+- Enable the class-based Calendar API in Expo Go on Android and iOS. ([#55588](https://github.com/expo/expo/pull/55588) by [@Wenszel](https://github.com/Wenszel))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Rename the `ExpoCalendar`, `ExpoCalendarEvent`, `ExpoCalendarReminder` and `ExpoCalendarAttendee` classes to `Calendar`, `CalendarEvent`, `CalendarReminder` and `CalendarAttendee`. Add the static methods `Calendar.getAll`, `Calendar.create`, `Calendar.getDefaultSync`, `Calendar.presentPicker`, `Calendar.getPermissions`, `Calendar.requestPermissions`, `Calendar.getRemindersPermissions`, `Calendar.requestRemindersPermissions`, `Calendar.getSourcesSync` and `CalendarEvent.list`. Deprecate the old class names and the top-level `getCalendars`, `createCalendar`, `getDefaultCalendarSync`, `presentPicker`, `listEvents`, `getCalendarPermissions`, `requestCalendarPermissions`, `getRemindersPermissions`, `requestRemindersPermissions` and `getSourcesSync`. ([#53618](https://github.com/expo/expo/pull/53618) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [Android] Add `getExtendedProperties()`, `setExtendedProperty()` and `deleteExtendedProperty()` to `ExpoCalendarEvent`, so an app can recognize the events it created. Android events have no `url` field to mark them with, and `CalendarContract.ExtendedProperties`, the mechanism meant for it, was not exposed. ([#49428](https://github.com/expo/expo/pull/49428) by [@MoOx](https://github.com/MoOx))
+- [Android] Make `ExpoCalendarEvent.get` reject with the event-not-found error when its event has been deleted. ([#53996](https://github.com/expo/expo/pull/53996) by [@rubigjiang](https://github.com/rubigjiang))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Expose `name`, `role`, `status`, `type`, `url` and `isCurrentUser` on the attendee objects that `ExpoCalendarEvent.getAttendees()` returns. The class was registered without properties, so every field read as `undefined`. ([#53535](https://github.com/expo/expo/pull/53535) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Fix `daysOfTheWeek` in recurrence rules being stored one weekday late. The native `DayOfTheWeek` mapping started at Monday while the JS enum, the docs and `EKWeekday` start at Sunday. ([#52363](https://github.com/expo/expo/pull/52363) by [@dileepapeiris](https://github.com/dileepapeiris))
+
 ## 58.0.6
 
 ### Patch Changes

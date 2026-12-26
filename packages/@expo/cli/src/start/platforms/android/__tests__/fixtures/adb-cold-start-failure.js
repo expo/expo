@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 
 const attemptFile = process.argv[2];
+if (!attemptFile) throw new Error('Expected a file path as the first argument.');
 const failingAttempts = Number(process.argv[3]);
 
 let attempt = 0;

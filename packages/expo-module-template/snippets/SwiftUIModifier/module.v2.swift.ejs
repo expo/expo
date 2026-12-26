@@ -1,0 +1,8 @@
+<% const modifierName = project.swiftUIModifierName.charAt(0).toLowerCase() + project.swiftUIModifierName.slice(1); -%>
+  public override func didCreate() {
+    ViewModifierRegistry.register("<%= modifierName %>", <%- project.swiftUIModifierName %>.self)
+  }
+
+  public override func willDestroy() {
+    ViewModifierRegistry.unregister("<%= modifierName %>")
+  }

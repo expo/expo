@@ -23,6 +23,11 @@ const createJestPreset = require('./createJestPreset.cjs');
 // `opts.rsc` appends the React Server Component per-platform projects (from
 // `jest-expo/rsc/jest-preset`) so a package's `__rsc_tests__` run as part of the single `jest`
 // invocation instead of a separate `test:rsc` script.
+/**
+ * @param {string} rootDir
+ * @param {string[]} [subdirs]
+ * @param {{ srcProjects?: import('jest').Config[], rsc?: boolean }} [opts]
+ */
 module.exports = function createCompositeJestPreset(
   rootDir,
   subdirs = [],

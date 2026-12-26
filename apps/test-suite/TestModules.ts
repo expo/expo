@@ -31,6 +31,10 @@ function optionalRequire<T>(requirer: () => T): T | undefined {
 // we need to trigger code execution of these modules here (not in `getTestModules`
 // which is called in one of the components).
 const LocationTestScreen = optionalRequire(() => require('./tests/Location'));
+const LocationNextTestScreen = optionalRequire(() => require('./tests/LocationNext'));
+const LocationNextDeliveryTestScreen = optionalRequire(() =>
+  require('./tests/LocationNextDelivery')
+);
 const TaskManagerTestScreen = optionalRequire(() => require('./tests/TaskManager'));
 
 export type Module = { name: string; route?: string; test: Function };
@@ -89,7 +93,9 @@ export function getTestModules() {
     modules.push(require('./tests/ExpoUIRNHostViewSize'));
     modules.push(require('./tests/ExpoUIRNHostViewBounded'));
     modules.push(require('./tests/ExpoUIUniversalSize'));
-    modules.push(require('./tests/AppMetrics'));
+    if (!isRunningInExpoGo()) {
+      modules.push(require('./tests/AppMetrics'));
+    }
     modules.push(require('./tests/Blob'));
     modules.push(require('./tests/FileSystem'));
     modules.push(require('./tests/Calendar'));
@@ -146,6 +152,8 @@ export function getTestModules() {
   if (!isDeviceFarm()) {
     // Popup to request device's location which uses Google's location service
     modules.push(LocationTestScreen);
+    modules.push(LocationNextTestScreen);
+    modules.push(LocationNextDeliveryTestScreen);
     // Fails to redirect because of malformed URL in published version with release channel parameter
     modules.push(optionalRequire(() => require('./tests/Linking')));
     // Has uncontrolled view controllers
@@ -173,6 +181,11 @@ export function getTestModules() {
   }
 
   modules.push(optionalRequire(() => require('./tests/Cellular')));
+
+  if (!isRunningInExpoGo()) {
+    // Uses the `worklets-tester` module of bare-expo.
+    modules.push(optionalRequire(() => require('./tests/Worklets')));
+  }
 
   return modules
     .filter(Boolean)

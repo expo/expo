@@ -8,6 +8,14 @@ import { UIComponentCard, UIComponentGrid } from '~/ui/components/UIComponentGri
     src="/static/images/expo-ui/alertdialog/android-light.webp"
     darkSrc="/static/images/expo-ui/alertdialog/android-dark.webp"
   />
+  {!props.hideBackHandler && (
+    <UIComponentCard
+      title="BackHandler"
+      slug="backhandler"
+      description="Handles system Back in Jetpack Compose without rendering any UI."
+      placeholder="android"
+    />
+  )}
   <UIComponentCard
     title="Badge"
     slug="badge"
@@ -298,6 +306,11 @@ import { UIComponentCard, UIComponentGrid } from '~/ui/components/UIComponentGri
     description="Spacer component for adding flexible space between elements."
     src="/static/images/expo-ui/spacer/android-light.webp"
     darkSrc="/static/images/expo-ui/spacer/android-dark.webp"
+  />
+  <UIComponentCard
+    title="SplitButtonLayout"
+    slug="splitbuttonlayout"
+    description="SplitButtonLayout component for a primary action next to a button for related actions."
   />
   <UIComponentCard
     title="Surface"

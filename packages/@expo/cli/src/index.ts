@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { installEventLogger } from '2g';
+import { boolish } from '@expo/env';
 import arg from 'arg';
 import chalk from 'chalk';
-import { boolish } from 'getenv';
+
+import { markAsParentCommand } from './utils/parentCommand';
+import { reportProgramStartup } from './utils/programStatus';
 
 // Bridge the legacy `EXPO_DEBUG`/`DEBUG=expo:*` switches onto `2g`'s `LOG_DEBUG` so existing
 // muscle memory keeps surfacing debug events. This must run before `installEventLogger()` so the
@@ -92,6 +95,9 @@ if (!isCommandInspection) {
       version: process.env.__EXPO_VERSION,
     },
   });
+  if (!commandArgs.includes('--json')) {
+    reportProgramStartup();
+  }
 }
 
 if (args['--version']) {
@@ -258,6 +264,9 @@ if (args['--help']) {
 // Install exit hooks
 process.on('SIGINT', () => process.exit(0));
 process.on('SIGTERM', () => process.exit(0));
+
+// Child CLI invocations inherit this command, including those launched through build tools.
+markAsParentCommand(`expo ${command}`);
 
 commands[command]!().then((exec) => {
   exec(commandArgs);

@@ -11,6 +11,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'BackHandler component',
+    route: 'ui/back-handler',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./BackHandlerScreen'));
+    },
+  },
+  {
     name: 'Badge component',
     route: 'ui/badge',
     options: {},
@@ -235,6 +243,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'RangeSlider component',
+    route: 'ui/range-slider',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./RangeSliderScreen'));
+    },
+  },
+  {
     name: 'DropdownMenu component',
     route: 'ui/dropdown-menu',
     options: {},
@@ -339,6 +355,22 @@ export const UIScreens = [
     },
   },
   {
+    name: 'ListDetailPaneScaffold component',
+    route: 'ui/list-detail-pane-scaffold',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./ListDetailPaneScaffoldScreen'));
+    },
+  },
+  {
+    name: 'NavigationDrawer component',
+    route: 'ui/navigation-drawer',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./NavigationDrawerScreen'));
+    },
+  },
+  {
     name: 'Carousel component',
     route: 'ui/carousel',
     options: {},
@@ -432,6 +464,14 @@ export const UIScreens = [
     options: {},
     getComponent() {
       return optionalRequire(() => require('./PullToRefreshBoxScreen'));
+    },
+  },
+  {
+    name: 'SplitButtonLayout component',
+    route: 'ui/split-button-layout',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./SplitButtonLayoutScreen'));
     },
   },
   {

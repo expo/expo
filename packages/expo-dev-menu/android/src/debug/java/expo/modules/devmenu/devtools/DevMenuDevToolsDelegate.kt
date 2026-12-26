@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.util.Log
 import androidx.core.net.toUri
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.bridge.UiThreadUtil
@@ -14,13 +13,7 @@ import expo.modules.devmenu.DevMenuSettings
 import expo.modules.devmenu.api.CustomPerformanceMonitor
 import expo.modules.devmenu.api.DevMenuApi
 import expo.modules.devmenu.compose.DevMenuAction
-import expo.modules.devmenu.websockets.DevMenuMetroClient
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
-import java.lang.reflect.Proxy
 
 class DevMenuDevToolsDelegate(
   private val devSupportManagerProvider: () -> DevSupportManager?
@@ -83,10 +76,11 @@ class DevMenuDevToolsDelegate(
     val nextEnabled = !internalSettings.isHotModuleReplacementEnabled
     internalSettings.isHotModuleReplacementEnabled = nextEnabled
 
+    val hmrClient = reactContext?.getJSModule(HMRClient::class.java)
     if (nextEnabled) {
-      reactContext?.callHMRClientMethod("enable")
+      hmrClient?.enable()
     } else {
-      reactContext?.callHMRClientMethod("disable")
+      hmrClient?.disable()
     }
 
     if (nextEnabled && !internalSettings.isJSDevModeEnabled) {
@@ -95,60 +89,8 @@ class DevMenuDevToolsDelegate(
     }
   }
 
-  /**
-   * Invokes a no-argument [HMRClient] method (`enable`/`disable`) without tripping a bug in React
-   * Native's bridgeless JS module proxy.
-   *
-   * When a zero-argument method is invoked through the proxy returned by [ReactContext.getJSModule],
-   * the JDK passes a `null` args array to the invocation handler. In bridgeless mode that handler
-   * (`BridgelessReactContext.BridgelessJSModuleInvocationHandler`) declares the parameter non-null,
-   * so Kotlin's null check throws a [NullPointerException] before the call ever reaches JS. We
-   * invoke the handler directly with an explicit empty args array to sidestep the null. The legacy
-   * (bridge) handler tolerates the empty array too, so this is safe on both architectures.
-   */
-  private fun ReactContext.callHMRClientMethod(methodName: String) {
-    val hmrClient = getJSModule(HMRClient::class.java) ?: return
-    val method = HMRClient::class.java.getMethod(methodName)
-    if (Proxy.isProxyClass(hmrClient.javaClass)) {
-      Proxy
-        .getInvocationHandler(hmrClient)
-        .invoke(
-          hmrClient,
-          method,
-          emptyArray<Any?>()
-        )
-    } else {
-      method.invoke(hmrClient)
-    }
-  }
-
-  private fun getDevServerHost(): String? {
-    val sourceUri = reactContext?.sourceURL?.toUri()
-    val scheme = sourceUri?.scheme
-    // A bundle loaded from disk has no reachable origin.
-    if (sourceUri != null && (scheme == "http" || scheme == "https")) {
-      sourceUri.authority?.let { authority ->
-        return "$scheme://$authority"
-      }
-    }
-    val debugServerHost = devSettings?.packagerConnectionSettings?.debugServerHost ?: return null
-    return "http://$debugServerHost"
-  }
-
-  @OptIn(DelicateCoroutinesApi::class)
   fun openJSInspector() {
-    val context = context ?: return
-    val devServerHost = getDevServerHost() ?: return
-
-    // We can use GlobalScope here because this operation is not tied to any specific lifecycle.
-    // We just want to fire and forget.
-    GlobalScope.launch(Dispatchers.Default) {
-      try {
-        DevMenuMetroClient.openJSInspector(devServerHost, context.packageName)
-      } catch (e: Exception) {
-        Log.w("DevMenu", "Unable to open js inspector: ${e.message}", e)
-      }
-    }
+    devSupportManager?.openDebugger()
   }
 
   /**

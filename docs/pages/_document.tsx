@@ -34,6 +34,56 @@ const BLOCKING_PACKAGE_MANAGER_SCRIPT = `
 })();
 `;
 
+// Only iOS browsers support -webkit-touch-callout. The ios-webkit class scopes the iOS rules for
+// the nested scroll layout in global.css and DocumentationNestedScrollLayout.
+// iOS Safari reports env(safe-area-inset-bottom) as 0, so that layout uses the screen height to
+// reach below the floating toolbar. Set it before the first layout: on iOS 18, a later layout
+// height change breaks the scroll to a URL hash target.
+const BLOCKING_IOS_SCRIPT = `
+(function() {
+  if (!window.CSS || !CSS.supports('-webkit-touch-callout', 'none')) {
+    return;
+  }
+  document.documentElement.classList.add('ios-webkit');
+  function updateScreenHeight() {
+    document.documentElement.style.setProperty('--nested-scroll-layout-screen-height', window.outerHeight + 'px');
+  }
+  updateScreenHeight();
+  window.addEventListener('resize', updateScreenHeight);
+})();
+`;
+
+const BLOCKING_WEBMCP_READINESS_SCRIPT = `
+(function() {
+  var modelContext = document.modelContext;
+  if (!modelContext || typeof modelContext.waitForToolsUntil !== 'function') {
+    return;
+  }
+  try {
+    var resolveReady;
+    var timer;
+    function finish() {
+      clearTimeout(timer);
+      if (window.__expoWebMcpReady === finish) {
+        delete window.__expoWebMcpReady;
+      }
+      if (resolveReady) {
+        var resolve = resolveReady;
+        resolveReady = null;
+        resolve();
+      }
+    }
+    modelContext.waitForToolsUntil(
+      new Promise(function(resolve) {
+        resolveReady = resolve;
+      })
+    );
+    window.__expoWebMcpReady = finish;
+    timer = setTimeout(finish, 10000);
+  } catch (error) {}
+})();
+`;
+
 type DocsDocumentProps = {
   locale: SupportedLocale;
 };
@@ -56,6 +106,8 @@ export default class DocsDocument extends Document<DocsDocumentProps> {
         <Head>
           <script dangerouslySetInnerHTML={{ __html: BLOCKING_THEME_SCRIPT }} />
           <script dangerouslySetInnerHTML={{ __html: BLOCKING_PACKAGE_MANAGER_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{ __html: BLOCKING_IOS_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{ __html: BLOCKING_WEBMCP_READINESS_SCRIPT }} />
         </Head>
         <body className="text-pretty">
           <Main />

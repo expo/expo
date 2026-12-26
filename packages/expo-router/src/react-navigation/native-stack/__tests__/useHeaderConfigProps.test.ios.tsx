@@ -38,10 +38,6 @@ jest.mock('../../native', () => ({
   useTheme: jest.fn(),
 }));
 
-jest.mock('../views/FontProcessor', () => ({
-  processFonts: jest.fn((families: (string | undefined)[]) => families),
-}));
-
 jest.mock('../../elements', () => {
   const MockedReact = require('react');
   const RN = require('react-native');
@@ -222,11 +218,13 @@ describe('titleColor', () => {
     expect(result.current.titleColor).toBe('orange');
   });
 
-  test('undefined when headerTransparent is true, so iOS 26 Liquid Glass can adapt it to content underneath', async () => {
+  test('uses a translucent header with system title color when headerTransparent is true', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(defaultProps({ headerTransparent: true }))
     );
     expect(result.current.titleColor).toBeUndefined();
+    expect(result.current.backgroundColor).toBe('transparent');
+    expect(result.current.translucent).toBe(true);
   });
 
   test('undefined when headerLargeTitleEnabled makes the background transparent, even when headerTransparent is false', async () => {
@@ -258,11 +256,6 @@ describe('titleColor', () => {
 // ─── backgroundColor ────────────────────────────────────────────────────────────
 
 describe('backgroundColor', () => {
-  test('defaults to transparent', async () => {
-    const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
-    expect(result.current.backgroundColor).toBe('transparent');
-  });
-
   test('headerStyle.backgroundColor overrides all', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(
@@ -276,18 +269,12 @@ describe('backgroundColor', () => {
     expect(result.current.backgroundColor).toBe('pink');
   });
 
-  test('transparent when headerBackground is set', async () => {
+  test('uses a transparent, translucent header when headerBackground is set', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(defaultProps({ headerBackground: () => <View /> }))
     );
     expect(result.current.backgroundColor).toBe('transparent');
-  });
-
-  test('transparent when headerTransparent is true', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerTransparent: true }))
-    );
-    expect(result.current.backgroundColor).toBe('transparent');
+    expect(result.current.translucent).toBe(true);
   });
 
   test('transparent when headerLargeTitleEnabled on iOS', async () => {
@@ -434,20 +421,6 @@ describe('hideShadow', () => {
 // ─── translucent ────────────────────────────────────────────────────────────────
 
 describe('translucent', () => {
-  test('true when headerBackground is set', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerBackground: () => <View /> }))
-    );
-    expect(result.current.translucent).toBe(true);
-  });
-
-  test('true when headerTransparent is true', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerTransparent: true }))
-    );
-    expect(result.current.translucent).toBe(true);
-  });
-
   test.each([
     { headerTransparent: undefined, expected: true },
     { headerTransparent: true, expected: true },
@@ -475,11 +448,6 @@ describe('translucent', () => {
       expect(result.current.translucent).toBe(expected);
     }
   );
-
-  test('true by default', async () => {
-    const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
-    expect(result.current.translucent).toBe(true);
-  });
 });
 
 // ─── backButtonDisplayMode ──────────────────────────────────────────────────────
@@ -519,6 +487,19 @@ describe('backButtonDisplayMode', () => {
       useHeaderConfigProps(defaultProps({ headerBackTitleStyle: { fontSize: 18 } }))
     );
     expect(result.current.backButtonDisplayMode).toBeUndefined();
+  });
+
+  test('keeps headerBackButtonDisplayMode when only letterSpacing is set', async () => {
+    const { result } = await renderHook(() =>
+      useHeaderConfigProps(
+        defaultProps({
+          headerBackButtonDisplayMode: 'minimal',
+          headerBackTitleStyle: { letterSpacing: 1 },
+        })
+      )
+    );
+    expect(result.current.backButtonDisplayMode).toBe('minimal');
+    expect(result.current.backTitleVisible).toBeUndefined();
   });
 
   test('falls back when headerBackButtonMenuEnabled is false', async () => {
@@ -701,6 +682,51 @@ describe('font properties', () => {
     const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
     expect(result.current.backTitleFontSize).toBeUndefined();
   });
+
+  test('letter spacing from headerTitleStyle, headerLargeTitleStyle and headerBackTitleStyle', async () => {
+    const { result } = await renderHook(() =>
+      useHeaderConfigProps(
+        defaultProps({
+          headerTitleStyle: { letterSpacing: -0.5 },
+          headerLargeTitleStyle: { letterSpacing: -0.9 },
+          headerBackTitleStyle: { letterSpacing: 1 },
+        })
+      )
+    );
+    expect(result.current).toMatchObject({
+      titleLetterSpacing: -0.5,
+      largeTitleLetterSpacing: -0.9,
+      backTitleLetterSpacing: 1,
+    });
+  });
+
+  test('letter spacing of 0 is passed through', async () => {
+    const { result } = await renderHook(() =>
+      useHeaderConfigProps(
+        defaultProps({
+          headerTitleStyle: { letterSpacing: 0 },
+          headerLargeTitleStyle: { letterSpacing: 0 },
+          headerBackTitleStyle: { letterSpacing: 0 },
+        })
+      )
+    );
+    expect(result.current).toMatchObject({
+      titleLetterSpacing: 0,
+      largeTitleLetterSpacing: 0,
+      backTitleLetterSpacing: 0,
+    });
+  });
+
+  test.each([true, false])(
+    'letter spacing is undefined when not set (Liquid Glass available: %s)',
+    async (liquidGlassAvailable) => {
+      mockedIsLiquidGlassAvailable.mockReturnValue(liquidGlassAvailable);
+      const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
+      expect(result.current.titleLetterSpacing).toBeUndefined();
+      expect(result.current.largeTitleLetterSpacing).toBeUndefined();
+      expect(result.current.backTitleLetterSpacing).toBeUndefined();
+    }
+  );
 });
 
 // ─── blurEffect ─────────────────────────────────────────────────────────────────
@@ -1025,7 +1051,7 @@ describe('processBarButtonItems', () => {
               {
                 type: 'button',
                 label: 'Btn',
-                labelStyle: { color: 'red', fontSize: 16 },
+                labelStyle: { color: 'red', fontSize: 16, letterSpacing: -0.4 },
                 onPress: jest.fn(),
               },
             ] as NativeStackHeaderItem[],
@@ -1035,6 +1061,7 @@ describe('processBarButtonItems', () => {
     const item = result.current.headerLeftBarButtonItems![0] as any;
     expect(item.titleStyle.color).toBe('red');
     expect(item.titleStyle.fontSize).toBe(16);
+    expect(item.titleStyle.letterSpacing).toBe(-0.4);
   });
 });
 

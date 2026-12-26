@@ -22,6 +22,7 @@ import {
   findFirstExisting,
   findXCFrameworkInDir,
   getBuildPlatformsFromProductPlatform,
+  applyManifestPatches,
 } from './SPMBuild';
 import type { SPMProduct, SPMTarget } from './SPMConfig.types';
 
@@ -32,6 +33,70 @@ import type { SPMProduct, SPMTarget } from './SPMConfig.types';
 describe('getBuildPlatformsFromProductPlatform', () => {
   it('expands iOS 16.4 to device and simulator build platforms', () => {
     assert.deepEqual(getBuildPlatformsFromProductPlatform('iOS("16.4")'), ['iOS', 'iOS Simulator']);
+  });
+});
+
+describe('applyManifestPatches', () => {
+  const dep = {
+    url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+    productName: 'libavif',
+    version: { exact: '1.0.0' },
+    manifestPatches: [
+      { find: 'dependencies: ["libaom"]', replace: 'dependencies: ["libdav1d"]' },
+      { find: '"src/codec_dav1d.c"', replace: '"src/codec_aom.c"' },
+    ],
+  };
+
+  it('applies each patch in order', () => {
+    assert.equal(
+      applyManifestPatches('dependencies: ["libaom"], exclude: ["src/codec_dav1d.c"]', dep),
+      'dependencies: ["libdav1d"], exclude: ["src/codec_aom.c"]'
+    );
+  });
+
+  it('throws when the manifest does not contain a find string', () => {
+    assert.throws(
+      () => applyManifestPatches('dependencies: ["libaom"]', dep),
+      /Update "manifestPatches" for libavif/
+    );
+  });
+
+  it('leaves the manifest unchanged when the package has no patches', () => {
+    const manifest = 'dependencies: ["libaom"]';
+    assert.equal(applyManifestPatches(manifest, { ...dep, manifestPatches: undefined }), manifest);
+  });
+
+  describe('agrees with the SwiftPM plugin on the shared fixture', () => {
+    type FixtureCase = {
+      name: string;
+      manifestPatches: { find: string; replace: string }[];
+    } & ({ expected: string } | { error: true });
+
+    // The test runs from both src/ and build/, so find the repo root rather than count levels.
+    let repoRoot = __dirname;
+    while (!fs.existsSync(path.join(repoRoot, 'packages', 'expo'))) {
+      const parent = path.dirname(repoRoot);
+      assert.notEqual(parent, repoRoot, `No packages/expo above ${__dirname}`);
+      repoRoot = parent;
+    }
+    const fixtures = path.join(
+      repoRoot,
+      'packages/expo/scripts/spm/__tests__/fixtures/manifest-patches'
+    );
+    const input = fs.readFileSync(path.join(fixtures, 'input.Package.swift'), 'utf8');
+    const cases: FixtureCase[] = fs.readJsonSync(path.join(fixtures, 'cases.json'));
+
+    for (const fixtureCase of cases) {
+      it(fixtureCase.name, () => {
+        const patch = () =>
+          applyManifestPatches(input, { ...dep, manifestPatches: fixtureCase.manifestPatches });
+        if ('error' in fixtureCase) {
+          assert.throws(patch, /does not contain/);
+        } else {
+          assert.equal(patch(), fs.readFileSync(path.join(fixtures, fixtureCase.expected), 'utf8'));
+        }
+      });
+    }
   });
 });
 
@@ -243,6 +308,16 @@ describe('buildXcodeBuildArgs', () => {
         cFlags.indexOf('-fdebug-prefix-map=/repo/packages/precompile'),
       `The per-target map must trail for clang: ${cFlags}`
     );
+  });
+
+  it('names the scheme after the SwiftPM package name of a scoped npm package', () => {
+    const args = buildXcodeBuildArgs(
+      { ...pkg, packageName: '@expo/ui' },
+      productWithTargets([{ type: 'swift', name: 'ExpoUI', path: 'ios' }]),
+      'Debug',
+      'iOS'
+    );
+    assert.equal(args[args.indexOf('-scheme') + 1], 'expo-ui');
   });
 
   describe('a target generated under .build/', () => {

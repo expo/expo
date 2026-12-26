@@ -2,10 +2,10 @@ import assert from 'assert';
 import type { Choice, Options, PromptObject } from 'prompts';
 import prompts from 'prompts';
 
-import { stripAnsi } from './ansi';
 import { AbortCommandError, CommandError } from './errors';
 import { event } from './events';
 import { isInteractive } from './interactive';
+import { withProgramStatus } from './programStatus';
 
 export type Question<V extends string = string> = PromptObject<V> & {
   optionsPerPage?: number;
@@ -35,19 +35,15 @@ export default async function prompt(
 ) {
   questions = Array.isArray(questions) ? questions : [questions];
   if (!isInteractive() && questions.length) {
-    let message = `Input is required, but 'npx expo' is in non-interactive mode.\n`;
-    if (nonInteractiveHelp) {
-      message += nonInteractiveHelp;
-    } else {
-      const question = questions[0]!;
-      const questionMessage =
-        typeof question.message === 'function'
-          ? question.message(undefined, {}, question)
-          : question.message;
-
-      message += `Required input:\n${(questionMessage || '').trim().replace(/^/gm, '> ')}`;
-    }
-    throw new CommandError('NON_INTERACTIVE', message);
+    throw createInputRequiredError(
+      `Input is required, but 'npx expo' is in non-interactive mode.`,
+      questions,
+      nonInteractiveHelp
+    );
+  }
+  const stdinEndedMessage = `Input is required, but stdin was closed.`;
+  if (process.stdin.readableEnded && questions.length) {
+    throw createInputRequiredError(stdinEndedMessage, questions, nonInteractiveHelp);
   }
 
   const kind =
@@ -57,33 +53,53 @@ export default async function prompt(
       : questions[0]?.type === 'confirm'
         ? 'permission'
         : 'question');
-  const msg =
-    typeof questions[0]?.message === 'string'
-      ? stripAnsi(questions[0].message)
-          ?.replace(/[\s\p{Cc}]+/gu, ' ')
-          .trim()
-      : undefined;
-  writeProgramStatus(
-    `state=blocked:app=expo:kind=${kind}${msg ? `:msg=${Buffer.from(msg).toString('base64')}` : ''}`
-  );
+  const msg = typeof questions[0]?.message === 'string' ? questions[0].message : undefined;
+  let removeStdinEndListener = () => {};
+  const stdinEnded = new Promise<never>((_, reject) => {
+    const onEnd = () => {
+      process.stdout.write('\n');
+      reject(createInputRequiredError(stdinEndedMessage, questions, nonInteractiveHelp));
+    };
+    process.stdin.once('end', onEnd);
+    removeStdinEndListener = () => process.stdin.off('end', onEnd);
+  });
   pauseInteractions();
   try {
-    const results = await prompts(questions, {
-      onCancel() {
-        throw new AbortCommandError();
-      },
-      ...options,
-    });
-
-    return results;
+    return await withProgramStatus({ state: 'blocked', kind, msg }, () =>
+      Promise.race([
+        prompts(questions, {
+          onCancel() {
+            throw new AbortCommandError();
+          },
+          ...options,
+        }),
+        stdinEnded,
+      ])
+    );
   } finally {
+    removeStdinEndListener();
     resumeInteractions();
-    writeProgramStatus('state=clear');
   }
 }
 
-function writeProgramStatus(body: string) {
-  process.stdout.write(`\x1b]7501;${body}\x1b\\`);
+function createInputRequiredError(
+  reason: string,
+  questions: Question[],
+  nonInteractiveHelp?: string
+): CommandError {
+  let message = `${reason}\n`;
+  if (nonInteractiveHelp) {
+    message += nonInteractiveHelp;
+  } else {
+    const question = questions[0]!;
+    const questionMessage =
+      typeof question.message === 'function'
+        ? question.message(undefined, {}, question)
+        : question.message;
+
+    message += `Required input:\n${(questionMessage || '').trim().replace(/^/gm, '> ')}`;
+  }
+  return new CommandError('NON_INTERACTIVE', message);
 }
 
 /**
