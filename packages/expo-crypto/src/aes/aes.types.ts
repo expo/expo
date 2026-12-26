@@ -85,7 +85,7 @@ export interface ArrayBufferDecryptOptions extends AESDecryptOptions {
 export type GCMNonceParam =
   | {
       /**
-       * Byte length of nonce to be generated.
+       * Byte length of nonce to be generated. On iOS, the maximum is 1024.
        * @default 12
        */
       length: number;
