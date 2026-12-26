@@ -53,11 +53,11 @@ export const ForumsLink = ({ isAPIPage, title }: { isAPIPage: boolean; title: st
   );
 };
 
-export const EditPageLink = ({ pathname }: { pathname: string }) => {
+export const EditPageLink = ({ filePath }: { filePath: string }) => {
   const intl = useIntl();
   return (
     <LI>
-      <A isStyled openInNewTab href={githubUrl(pathname)} className={LINK_CLASSES}>
+      <A isStyled openInNewTab href={githubUrl(filePath)} className={LINK_CLASSES}>
         <Edit05Icon aria-hidden="true" className={ICON_CLASSES} />
         <CALLOUT theme="secondary">{intl.formatMessage({ id: 'footerEditPage' })}</CALLOUT>
       </A>

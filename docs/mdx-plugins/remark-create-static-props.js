@@ -6,12 +6,21 @@ import { parse } from 'acorn';
 // of the client JS bundles.
 export default function createNextStaticProps(map) {
   return function transformer(tree, file) {
-    const apiSectionData = file.data?.apiSectionDataExpression;
-    const props = apiSectionData ? `{ ...(${map}), apiSectionData: ${apiSectionData} }` : map;
+    const overrides = [];
+    if (file.data?.filePath) {
+      overrides.push(`meta: { ...__props.meta, filePath: ${JSON.stringify(file.data.filePath)} }`);
+    }
+    if (file.data?.apiSectionDataExpression) {
+      overrides.push(`apiSectionData: ${file.data.apiSectionDataExpression}`);
+    }
+    const body =
+      overrides.length > 0
+        ? `{ const __props = ${map}; return { props: { ...__props, ${overrides.join(', ')} } }; }`
+        : `({ props: ${map} })`;
     tree.children.push({
       type: 'mdxjsEsm',
       data: {
-        estree: parse(`export const getStaticProps = () => ({ props: ${props} });`, {
+        estree: parse(`export const getStaticProps = () => ${body};`, {
           sourceType: 'module',
           ecmaVersion: 2022,
         }),
