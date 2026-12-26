@@ -6,7 +6,6 @@ import { createElement } from 'react';
 import { router, Slot, useLoaderData, type ErrorBoundaryProps } from '../../exports';
 import Stack from '../../layouts/Stack';
 import { Link } from '../../link/Link';
-import { defaultLoaderContextValue } from '../../loaders/LoaderContext';
 import { renderRouter } from '../../testing-library';
 
 // Testing Library's visibility matcher needs React Native Web's StyleSheet.
@@ -26,8 +25,6 @@ afterEach(async () => {
   jest.useRealTimers();
   await cleanup();
   delete globalThis.__EXPO_ROUTER_LOADER_DATA__;
-  defaultLoaderContextValue.client.clear();
-  defaultLoaderContextValue.store.reset();
   globalThis.fetch = originalFetch;
   fetchMock.mockReset();
   jest.restoreAllMocks();
@@ -344,4 +341,65 @@ it('preserves an encoded number sign in a dynamic loader path', async () => {
 
   await act(() => router.push('/users/a%23b'));
   expect(screen.getByText('User a#b')).toBeVisible();
+});
+
+it('requests the grouped index loader after navigating to its public URL', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: 'grouped-index' }),
+  });
+  let data: unknown;
+  await renderRouter({
+    _layout: { default: () => <Slot />, SuspenseFallback: () => null },
+    index: () => null,
+    '(group)/index': function GroupedIndex() {
+      data = useLoaderData();
+      return null;
+    },
+  });
+  jest.useRealTimers();
+
+  await act(() => router.push('/(group)'));
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/_expo/loaders/(group)/index',
+    expect.objectContaining({ signal: expect.any(AbortSignal) })
+  );
+  expect(data).toEqual({ data: 'grouped-index' });
+});
+
+it('requests a platform-specific catch-all loader without its source extension', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ data: 'platform-catch-all' }),
+  });
+  let data: unknown;
+  let selectedPlatform: string | undefined;
+  await renderRouter({
+    _layout: { default: () => <Slot />, SuspenseFallback: () => null },
+    index: () => null,
+    '(group)/platform/[...slug].web': function PlatformRoute() {
+      selectedPlatform = 'web';
+      data = useLoaderData();
+      return null;
+    },
+    '(group)/platform/[...slug]': function NativeRoute() {
+      selectedPlatform = 'native';
+      return null;
+    },
+  });
+  jest.useRealTimers();
+
+  await act(() => router.push('/platform/alpha/beta'));
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/_expo/loaders/(group)/platform/alpha/beta',
+    expect.objectContaining({ signal: expect.any(AbortSignal) })
+  );
+  expect(data).toEqual({ data: 'platform-catch-all' });
+  expect(selectedPlatform).toBe('web');
 });
