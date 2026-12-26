@@ -95,6 +95,19 @@ import { padding } from '@expo/ui/jetpack-compose/modifiers';
 <Button modifiers={[padding(16, 8, 16, 8)]}>Custom padding</Button>;
 ```
 
+### `statusBarsPadding()`
+
+Adds padding to avoid the status bar. On a [`ModalBottomSheet`](bottomsheet), it keeps the whole sheet below the status bar. Without it, only the content of the sheet avoids the status bar. Unlike `padding()` with the status bar height, it also consumes the inset, so the sheet does not add that height a second time.
+
+```tsx
+import { ModalBottomSheet } from '@expo/ui/jetpack-compose';
+import { statusBarsPadding } from '@expo/ui/jetpack-compose/modifiers';
+
+<ModalBottomSheet onDismissRequest={onDismiss} modifiers={[statusBarsPadding()]}>
+  {children}
+</ModalBottomSheet>;
+```
+
 ## Size
 
 Control the dimensions of a component.
