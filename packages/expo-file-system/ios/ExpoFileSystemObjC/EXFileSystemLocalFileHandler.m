@@ -1,6 +1,8 @@
 
 #import <ExpoFileSystem/EXFileSystemLocalFileHandler.h>
 #import <ExpoFileSystem/NSData+EXFileSystem.h>
+#import <sys/stat.h>
+#import <fts.h>
 
 @implementation EXFileSystemLocalFileHandler
 
@@ -36,16 +38,20 @@
   }
   
   // The path is pointing to the folder
-  NSArray *contents = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:nil];
-  NSEnumerator *contentsEnumurator = [contents objectEnumerator];
-  NSString *file;
   unsigned long long folderSize = 0;
-  while (file = [contentsEnumurator nextObject]) {
-    NSString *filePath = [path stringByAppendingPathComponent:file];
-    NSDictionary *fileAttributes = [[NSFileManager defaultManager] attributesOfItemAtPath:filePath error:nil];
-    folderSize += [EXFileSystemLocalFileHandler getFileSize:filePath attributes:fileAttributes];
+  char *const paths[] = {(char *)path.fileSystemRepresentation, NULL};
+  FTS *tree = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+  if (tree == NULL) {
+    return folderSize;
   }
-  
+  FTSENT *entry;
+  while ((entry = fts_read(tree)) != NULL) {
+    if (entry->fts_info == FTS_F || entry->fts_info == FTS_SL || entry->fts_info == FTS_DEFAULT) {
+      folderSize += entry->fts_statp->st_size;
+    }
+  }
+  fts_close(tree);
+
   return folderSize;
 }
 
