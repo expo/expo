@@ -150,8 +150,7 @@ class DisabledUpdatesController(
         override fun onSuccess() {
           continuation.resume(Unit)
         }
-      },
-      controllerScope
+      }
     )
     stateMachine.queueExecution(procedure)
   }
