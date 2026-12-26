@@ -1,6 +1,5 @@
 package expo.modules.updates
 
-import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -60,8 +59,7 @@ class EnabledUpdatesController(
   private var updatesConfiguration: UpdatesConfiguration,
   override val updatesDirectory: File
 ) : IUpdatesController, UpdatesInterface {
-  /** Keep the activity for [RelaunchProcedure] to relaunch the app. */
-  private var weakActivity: WeakReference<Activity>? = null
+  private val lastResumedActivity = LastResumedActivity()
   private val logger = UpdatesLogger(context.filesDir)
   override val eventManager: IUpdatesEventManager = UpdatesEventManager(logger)
 
@@ -165,7 +163,7 @@ class EnabledUpdatesController(
   }
 
   override fun onDidCreateReactInstance(reactContext: ReactContext) {
-    weakActivity = WeakReference(reactContext.currentActivity)
+    lastResumedActivity.track(reactContext)
   }
 
   override fun onReactInstanceException(exception: Exception): Boolean =
@@ -189,7 +187,7 @@ class EnabledUpdatesController(
   private fun relaunchReactApplication(shouldRunReaper: Boolean, callback: LauncherCallback) {
     val procedure = RelaunchProcedure(
       context,
-      weakActivity,
+      lastResumedActivity,
       updatesConfiguration,
       logger,
       database,

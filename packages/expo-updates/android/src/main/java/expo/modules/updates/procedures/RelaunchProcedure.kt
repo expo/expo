@@ -1,7 +1,7 @@
 package expo.modules.updates.procedures
 
-import android.app.Activity
 import android.content.Context
+import expo.modules.updates.LastResumedActivity
 import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.db.Reaper
 import expo.modules.updates.db.UpdatesDatabase
@@ -19,11 +19,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.lang.ref.WeakReference
 
-class RelaunchProcedure(
+class RelaunchProcedure internal constructor(
   private val context: Context,
-  private val weakActivity: WeakReference<Activity>?,
+  private val lastResumedActivity: LastResumedActivity,
   private val updatesConfiguration: UpdatesConfiguration,
   private val logger: UpdatesLogger,
   private val database: UpdatesDatabase,
@@ -72,8 +71,9 @@ class RelaunchProcedure(
 
     procedureScope.launch {
       withContext(Dispatchers.Main) {
-        reloadScreenManager?.show(weakActivity?.get())
-        reactHost.restart(weakActivity?.get(), "Restart from RelaunchProcedure")
+        val activity = lastResumedActivity.get()
+        reloadScreenManager?.show(activity)
+        reactHost.restart(activity, "Restart from RelaunchProcedure")
       }
     }
 
