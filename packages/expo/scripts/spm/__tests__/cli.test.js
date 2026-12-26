@@ -4,10 +4,15 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-jest.mock('child_process', () => ({ execFileSync: jest.fn(() => '') }));
+jest.mock('child_process', () => ({ execFileSync: jest.fn(() => ''), spawnSync: jest.fn() }));
 
-const { execFileSync } = require('child_process');
-const { generateModulesProvider, prebuiltMetadata, resolveExpoModules } = require('../cli');
+const { execFileSync, spawnSync } = require('child_process');
+const {
+  generateModulesProvider,
+  prebuiltMetadata,
+  resolveExpoModules,
+  runDumpPackages,
+} = require('../cli');
 
 function argvFor(options) {
   execFileSync.mockClear();
@@ -182,5 +187,33 @@ describe('resolveExpoModules', () => {
     const modules = [{ packageName: 'expo-camera', pods: [] }];
 
     expect(resolve(modules)).toEqual({ modules, extraDependencies: [], buildFromSource: [] });
+  });
+});
+
+describe('runDumpPackages', () => {
+  const roots = ['/modules/expo-haptics', '/modules/expo-camera'];
+
+  it('maps each root to the JSON its dump printed or to the error it failed with', () => {
+    spawnSync.mockReturnValueOnce({
+      status: 0,
+      stdout: JSON.stringify([
+        { root: roots[0], json: '{"name":"ExpoHaptics"}' },
+        {
+          root: roots[1],
+          error: { code: 1, stderr: 'error: Invalid manifest', message: 'failed' },
+        },
+      ]),
+    });
+    const dumps = runDumpPackages(roots);
+    expect(JSON.parse(spawnSync.mock.lastCall[2].input)).toEqual(roots);
+    expect(dumps.get(roots[0])).toEqual({ json: '{"name":"ExpoHaptics"}' });
+    const { error } = dumps.get(roots[1]);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({ message: 'failed', code: 1, stderr: 'error: Invalid manifest' });
+  });
+
+  it('returns no dumps when the batch fails, so each manifest is dumped on its own', () => {
+    spawnSync.mockReturnValueOnce({ status: 1, stdout: '' });
+    expect(runDumpPackages(roots).size).toBe(0);
   });
 });
