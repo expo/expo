@@ -14,7 +14,8 @@ import kotlin.reflect.full.memberFunctions
 class ComposeViewProp(
   name: String,
   anyType: AnyType,
-  val propertyGetter: (Any) -> Any?
+  val propertyGetter: (Any) -> Any?,
+  private val defaultValueProvider: (() -> Any?)? = null
 ) : AnyViewProp(name, anyType) {
   private var _isStateProp = false
 
@@ -32,7 +33,7 @@ class ComposeViewProp(
       if (onView is ComposeFunctionHolder<*>) {
         // Use current props state, not the initial props instance
         val currentProps = onView.propsMutableState.value
-        val result = copyPropsWithNewValue(prop, currentProps, converterContext)
+        val result = copyPropsWithNewValue(prop, currentProps, converterContext, defaultProps = props)
           ?: return@exceptionDecorator
         // Set the new props instance back to the onView
         (onView.propsMutableState as MutableState<Any?>).value = result
@@ -41,7 +42,7 @@ class ComposeViewProp(
 
       val mutableState = propertyGetter(props)
       if (mutableState is MutableState<*>) {
-        (mutableState as MutableState<Any?>).value = type.convert(prop, converterContext)
+        (mutableState as MutableState<Any?>).value = convertOrDefault(prop, converterContext)
       } else {
         logger.warn("⚠️ Property $name is not a MutableState in ${onView::class.java}")
       }
@@ -50,6 +51,15 @@ class ComposeViewProp(
 
   @PublishedApi
   internal fun copyPropsWithNewValue(prop: Any?, currentProps: Any, converterContext: ConverterContext): Any? {
+    return copyPropsWithNewValue(prop, currentProps, converterContext, defaultProps = null)
+  }
+
+  private fun copyPropsWithNewValue(
+    prop: Any?,
+    currentProps: Any,
+    converterContext: ConverterContext,
+    defaultProps: Any?
+  ): Any? {
     // TODO(@lukmccall): We should remove the copy call
     val copy = currentProps::class.memberFunctions.firstOrNull { it.name == "copy" }
     if (copy == null) {
@@ -58,7 +68,27 @@ class ComposeViewProp(
     }
     val instanceParam = copy.instanceParameter!!
     val newPropParam = copy.parameters.firstOrNull { it.name == name } ?: return null
-    return copy.callBy(mapOf(instanceParam to currentProps, newPropParam to type.convert(prop, converterContext)))
+    val convertedValue = convertOrDefault(prop, converterContext, defaultProps)
+    return copy.callBy(mapOf(instanceParam to currentProps, newPropParam to convertedValue))
+  }
+
+  private fun convertOrDefault(
+    prop: Any?,
+    converterContext: ConverterContext,
+    defaultProps: Any? = null
+  ): Any? {
+    val isNullValue = prop == null || (prop is Dynamic && prop.isNull)
+    if (isNullValue && !isNullable) {
+      val defaultValue = if (defaultProps != null) {
+        propertyGetter(defaultProps)
+      } else {
+        defaultValueProvider?.invoke()
+      }
+      if (defaultValue != null) {
+        return defaultValue
+      }
+    }
+    return type.convert(prop, converterContext)
   }
 
   fun asStateProp(): ComposeViewProp {

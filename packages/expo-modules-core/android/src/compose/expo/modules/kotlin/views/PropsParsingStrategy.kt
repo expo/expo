@@ -1,6 +1,7 @@
 package expo.modules.kotlin.views
 
 import android.util.Log
+import androidx.compose.runtime.MutableState
 import expo.modules.kotlin.types.AnyType
 import expo.modules.kotlin.types.descriptors.TypeDescriptor
 import expo.modules.kotlin.types.descriptors.toRawTypeDescriptor
@@ -44,6 +45,7 @@ sealed interface PropsParsingStrategy<Props : ComposeProps> {
     }
 
     override fun props(): Map<String, ComposeViewProp> {
+      val defaultProps = lazy { runCatching { createNewInstance() }.getOrNull() }
       return introspectableData.properties.associate { prop ->
         val propType = TypeDescriptor(
           typeInfo = prop.type.toRawTypeDescriptor(),
@@ -51,15 +53,18 @@ sealed interface PropsParsingStrategy<Props : ComposeProps> {
         )
 
         @Suppress("UNCHECKED_CAST")
+        val getter = prop::get as (Any) -> Any?
         prop.name to ComposeViewProp(
           prop.name,
           AnyType(propType),
-          prop::get as (Any) -> Any?
+          getter,
+          defaultValueProvider = { defaultProps.value?.let(getter) }
         )
       }
     }
 
     override fun unwrappedProps(): Map<String, ComposeViewProp> {
+      val defaultProps = lazy { runCatching { createNewInstance() }.getOrNull() }
       return introspectableData.properties.associate { prop ->
         val mutableStateType = (prop.type as? PTypeDescriptor.Concrete.Parameterized)
         requireNotNull(mutableStateType) {
@@ -73,10 +78,12 @@ sealed interface PropsParsingStrategy<Props : ComposeProps> {
         )
 
         @Suppress("UNCHECKED_CAST")
+        val getter = prop::get as (Any) -> Any?
         prop.name to ComposeViewProp(
           prop.name,
           AnyType(propType),
-          prop::get as (Any) -> Any?
+          getter,
+          defaultValueProvider = { (defaultProps.value?.let(getter) as? MutableState<*>)?.value }
         )
       }
     }
@@ -92,26 +99,32 @@ sealed interface PropsParsingStrategy<Props : ComposeProps> {
     }
 
     override fun props(): Map<String, ComposeViewProp> {
+      val defaultProps = lazy { runCatching { createNewInstance() }.getOrNull() }
       return propsClass.memberProperties.associate { prop ->
         val kType = prop.returnType
+        val getter: (Any) -> Any? = { self -> prop.getter.call(self) }
         prop.name to ComposeViewProp(
           prop.name,
           AnyType(kType.toTypeDescriptor()),
-          propertyGetter = { self -> prop.getter.call(self) }
+          propertyGetter = getter,
+          defaultValueProvider = { defaultProps.value?.let(getter) }
         )
       }
     }
 
     override fun unwrappedProps(): Map<String, ComposeViewProp> {
+      val defaultProps = lazy { runCatching { createNewInstance() }.getOrNull() }
       return propsClass.memberProperties.associate { prop ->
         val kType = prop.returnType.arguments.first().type
         requireNotNull(kType) {
           "Wrapped props must be of type MutableState<T>. Property ${prop.name} is not a valid wrapped prop because its return type is not parameterized."
         }
+        val getter: (Any) -> Any? = { self -> prop.getter.call(self) }
         prop.name to ComposeViewProp(
           prop.name,
           AnyType(kType.toTypeDescriptor()),
-          propertyGetter = { self -> prop.getter.call(self) }
+          propertyGetter = getter,
+          defaultValueProvider = { (defaultProps.value?.let(getter) as? MutableState<*>)?.value }
         )
       }
     }
