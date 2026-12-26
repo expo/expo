@@ -21,11 +21,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 static NSString * const kSnackRuntimeProjectId = @"933fd9c0-1666-11e7-afca-d980795c5824";
 
-static BOOL isEASUpdateHost(NSString * _Nullable host)
-{
-  return [host isEqualToString:@"u.expo.dev"] || [host isEqualToString:@"staging-u.expo.dev"];
-}
-
 @interface EXAppLoaderExpoUpdates ()
 
 @property (nonatomic, strong, nullable) NSURL *manifestUrl;
@@ -330,7 +325,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
     return;
   }
   _bundle = [NSData dataWithContentsOfURL:launcher.launchAssetUrl];
-  BOOL isEasUpdate = isEASUpdateHost(_httpManifestUrl.host);
+  BOOL isEasUpdate = [EXApiUtil isEASUpdateHost:_httpManifestUrl.host];
   if (!isEasUpdate && [EXAppLoaderExpoUpdates isHermesBundle:_bundle]) {
     EXManifestResource *manifestResource = [[EXManifestResource alloc] initWithManifestUrl:_httpManifestUrl originalUrl:_manifestUrl];
     _error = [manifestResource formatError:[NSError errorWithDomain:EXRuntimeErrorDomain code:0 userInfo:@{
@@ -399,8 +394,8 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 + (NSURL *)_httpUrlFromManifestUrl:(NSURL *)url
 {
   NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:YES];
-  // if scheme is exps or https, use https. Else default to http
-  if (components.scheme && ([components.scheme isEqualToString:@"exps"] || [components.scheme isEqualToString:@"https"])){
+  BOOL isExpoHost = [components.scheme isEqualToString:@"exp"] && [EXApiUtil isHttpsHost:components.host];
+  if (isExpoHost || [components.scheme isEqualToString:@"exps"] || [components.scheme isEqualToString:@"https"]) {
     components.scheme = @"https";
   } else {
     components.scheme = @"http";
@@ -816,10 +811,11 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   };
 
   NSMutableDictionary *requestHeadersMutable = [requestHeaders mutableCopy];
-  [requestHeadersMutable addEntriesFromDictionary:[self forwardedHeadersForURL:[[self class] _httpUrlFromManifestUrl:_manifestUrl]]];
+  NSURL *httpManifestUrl = [[self class] _httpUrlFromManifestUrl:_manifestUrl];
+  [requestHeadersMutable addEntriesFromDictionary:[self forwardedHeadersForURL:httpManifestUrl]];
 
   NSString *sessionSecret = [[EXSession sharedInstance] sessionSecret];
-  if (sessionSecret) {
+  if (sessionSecret && [EXApiUtil canSendSessionTo:httpManifestUrl]) {
     requestHeadersMutable[@"Expo-Session"] = sessionSecret;
   }
 

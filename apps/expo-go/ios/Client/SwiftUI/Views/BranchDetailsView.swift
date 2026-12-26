@@ -93,9 +93,9 @@ struct BranchDetailsView: View {
       return
     }
 
-    homeViewModel.openApp(url: update.manifestPermalink)
+    homeViewModel.openApp(url: update.launchURL)
     homeViewModel.addToRecentlyOpened(
-      url: update.manifestPermalink,
+      url: update.launchURL,
       name: "\(viewModel.projectName) - \(branchName)",
       iconUrl: nil
     )
