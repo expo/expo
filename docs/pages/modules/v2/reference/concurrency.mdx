@@ -157,7 +157,7 @@ When the isolation of a `@JS` function comes from another place than the functio
 
 In Swift, the `.availableInWorklets` option makes a module or a shared object class available in worklet runtimes, such as the UI runtime of `react-native-worklets`:
 
-- A module with `@ExpoModule(.availableInWorklets)` is available in worklet runtimes. Other modules are `undefined` there. The module object in a worklet runtime has only the `@JS` members of the module.
+- A module with `@ExpoModule(.availableInWorklets)` is available in worklet runtimes. Other modules are `undefined` there, and `Object.keys()` of `expo.modules` or of a package in `expo.packages` doesn't list them. The module object in a worklet runtime has only the `@JS` members of the module.
 - An instance of a shared object class that a worklet gets, for example an instance that the worklet captures, has the `@JS` members of its class only when the class has `@SharedObject(.availableInWorklets)`. A subclass inherits the option. The instance doesn't have the `@JS` members of a superclass without the option, also when its own class has it.
 
 When a worklet uses a module or an instance without the option, a warning shows in the native logs.

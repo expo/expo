@@ -103,7 +103,18 @@ internal class ExpoRuntimeInstaller {
         throw ReadOnlyExpoModulesPropertyException(propertyName)
       },
       getPropertyNames: { [weak appContext] in
-        return appContext?.getModuleNames() ?? []
+        guard let appContext else {
+          return []
+        }
+        if isMainRuntime {
+          return appContext.getModuleNames()
+        }
+        // A module without the `.availableInWorklets` option is `undefined` in this runtime, so its name is left out.
+        // Then `Object.keys(expo.modules)` lists only the modules that a worklet can use, and a spread of
+        // `expo.modules` doesn't log a warning for each other module.
+        return appContext.moduleRegistry.compactMap { holder in
+          type(of: holder.module)._isAvailableInWorklets ? holder.name : nil
+        }
       }
     )
 
@@ -176,7 +187,12 @@ internal class ExpoRuntimeInstaller {
     let packageObject = runtime.createObject()
 
     for exportName in package.exportNames {
-      packageObject.defineLazyProperty(exportName, options: .enumerable) {
+      // In a worklet runtime, only a module with the `.availableInWorklets` option has a value. The other exports
+      // are `undefined` there, so they aren't enumerable: `Object.keys` doesn't list them, and a spread of the package
+      // object doesn't read them. A direct read of a module without the option still logs a warning.
+      let moduleType = package.moduleHolder(named: exportName).map { type(of: $0.module) }
+      let isEnumerable = isMainRuntime || moduleType?._isAvailableInWorklets == true
+      packageObject.defineLazyProperty(exportName, options: isEnumerable ? .enumerable : []) {
         [weak appContext] (_: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue in
         guard let appContext, let package = appContext.package(named: packageName) else {
           return .undefined()

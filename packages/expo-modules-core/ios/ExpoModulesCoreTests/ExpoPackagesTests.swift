@@ -179,6 +179,16 @@ struct ExpoPackagesTests {
   }
 
   @Test
+  func `package lists only the modules with the availableInWorklets option in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    // `expo-audio` has two modules without the option and a shared object class.
+    #expect(try attachedRuntime.eval("Object.keys(expo.packages['expo-audio']).join(',')").asString() == "")
+    #expect(try attachedRuntime.eval("Object.keys({ ...expo.packages['expo-audio'] }).length").asInt() == 0)
+    #expect(try attachedRuntime.eval("Object.keys(expo.packages['other-audio']).join(',')").asString() == "Audio")
+  }
+
+  @Test
   func `package lists its modules and classes`() throws {
     let names = try runtime.eval("Object.keys(expo.packages['expo-audio']).join(',')").asString()
     #expect(names == "Audio,AudioModule,Player")
@@ -290,5 +300,13 @@ struct ExpoPackagesProviderTests {
     let attachedRuntime = JavaScriptRuntime()
     try appContext.attach(runtime: attachedRuntime)
     #expect(try attachedRuntime.eval("expo.packages['expo-player'].Player === undefined").asBool())
+  }
+
+  @Test
+  func `package lists its module but not its class in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    let names = try attachedRuntime.eval("Object.keys(expo.packages['expo-counter']).join(',')").asString()
+    #expect(names == "PackageCounterModule")
   }
 }
