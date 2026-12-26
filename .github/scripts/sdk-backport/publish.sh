@@ -33,7 +33,14 @@ if [[ -z "$url" ]]; then
   else
     "${git_auth[@]}" push --force-with-lease="$ref:" "$remote" "$tip:$ref"
   fi
-  RESOLVED_FILES=$(jq -r 'map("<code>" + (. | @html) + "</code>") | join(", ")' <<< "$FILES")
+  format_files() {
+    jq -r 'map("<code>" + (. | @html) + "</code>") | join(", ")' <<< "$1"
+  }
+  resolved=$(format_files "$FILES")
+  omitted=$(format_files "${OMITTED_FILES:-[]}")
+  if [[ -n "$omitted" ]]; then
+    checks="**Review required.** The bot omitted changes to $omitted because these paths are absent from the SDK. Check whether the changes belong elsewhere before merging. $checks"
+  fi
   cat > "$RUNNER_TEMP/body.md" <<BODY
 ## Why
 
@@ -41,7 +48,7 @@ Backport #$PR_NUMBER to \`$target\`. The cherry-pick of $MERGE_SHA had conflicts
 
 ## How
 
-Reapplied the conflicting hunks in $RESOLVED_FILES to the SDK version. Git applied the rest of the original change.
+Reapplied the change in $resolved to the SDK version. Review the conflict resolutions and any SDK-specific edits to newly added lines.
 
 (cherry picked from commit $MERGE_SHA)
 

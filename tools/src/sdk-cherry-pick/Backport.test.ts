@@ -233,6 +233,47 @@ describe('draft backports', () => {
     return { temp, repo };
   }
 
+  it('keeps missing SDK files absent and flags their changes for review alongside resolved hunks', async () => {
+    const { repo } = checkoutCandidate();
+    const base = git(repo, 'rev-parse', 'HEAD');
+    git(repo, 'checkout', '-q', '--detach', `${shas.conflict}^`);
+    commit(repo, { 'fixture.txt': 'old fixture\n' }, 'Add a fixture on main');
+    const source = commit(
+      repo,
+      {
+        'fixture.txt': 'new fixture\n',
+        'con`flict.txt': 'main\nunchanged line\nmainOnly();\n',
+        'clean.txt': 'clean\n',
+      },
+      'Update the fixture and implementation'
+    );
+    git(repo, 'checkout', '-q', '--detach', base);
+    const draft = await prepareDraftAsync(repo, source, 1, 'octocat', 'sdk-90', (_, files) => {
+      assert.deepEqual(
+        files.map(({ file }) => file),
+        ['con`flict.txt']
+      );
+      return {
+        replacements: [['resolved\n']],
+        adaptations: [
+          { file: 'con`flict.txt', original: 'mainOnly();', replacement: 'sdkEquivalent();' },
+        ],
+      };
+    });
+    assert.deepEqual(draft, {
+      rebuild: [],
+      resolvedFiles: ['con`flict.txt'],
+      omittedFiles: ['fixture.txt'],
+    });
+    assert.equal(git(repo, 'ls-tree', 'HEAD', '--', 'fixture.txt'), '');
+    assert.equal(
+      git(repo, 'show', 'HEAD:con`flict.txt'),
+      'resolved\nunchanged line\nsdkEquivalent();'
+    );
+    assert.equal(git(repo, 'show', 'HEAD:clean.txt'), 'clean');
+    assert.equal(git(repo, 'status', '--porcelain'), '');
+  });
+
   it('preserves the clean changes and publishes a resolved draft once', async () => {
     const { temp, repo } = checkoutCandidate();
     let base = git(repo, 'rev-parse', 'HEAD');
@@ -249,10 +290,10 @@ describe('draft backports', () => {
           files.map(({ file }) => file),
           ['con`flict.txt']
         );
-        return [['sdk fix\n']];
+        return { replacements: [['sdk fix\n']] };
       }
     );
-    assert.deepEqual(draft, { rebuild: [], resolvedFiles: ['con`flict.txt'] });
+    assert.deepEqual(draft, { rebuild: [], resolvedFiles: ['con`flict.txt'], omittedFiles: [] });
     assert.equal(git(repo, 'show', 'HEAD:con`flict.txt'), 'sdk fix\nunchanged line');
     assert.equal(git(repo, 'show', 'HEAD:clean.txt'), 'main');
     assert.match(git(repo, 'log', '-1', '--format=%B'), new RegExp(shas.conflict));
@@ -303,6 +344,7 @@ esac
             GITHUB_SERVER_URL: 'https://github.com',
             GITHUB_RUN_ID: '100',
             FILES: JSON.stringify(draft.resolvedFiles),
+            OMITTED_FILES: '["old<fixture>.tsx"]',
             REBUILD: 'skipped',
             EXISTING_PR: existing,
           },
@@ -324,6 +366,10 @@ esac
     fs.writeFileSync(failCreate, '');
     assert.throws(() => publish(''));
     assert.equal(git(fork, 'rev-parse', ref), pushed);
+    assert.match(
+      fs.readFileSync(path.join(temp, 'body.md'), 'utf8'),
+      /omitted.*old&lt;fixture&gt;\.tsx/i
+    );
     fs.unlinkSync(failCreate);
     git(repo, 'fetch', '-q', 'origin', 'sdk-93');
     git(repo, 'checkout', '-q', '--detach', advanced);
@@ -385,11 +431,27 @@ printf '%s' '{"result":"Applied the fix.","structured_output":{"replacements":[[
     assert.equal(git(repo, 'show', 'HEAD:con`flict.txt'), 'sdk fix\nunchanged line');
   });
 
+  it('rejects edits to unchanged SDK lines outside a conflict', async () => {
+    const { repo } = checkoutCandidate();
+    await assert.rejects(
+      prepareDraftAsync(repo, shas.conflict, 1, 'octocat', 'sdk-90', () => ({
+        replacements: [['resolved\n']],
+        adaptations: [
+          { file: 'con`flict.txt', original: 'unchanged line', replacement: 'modified' },
+        ],
+      })),
+      /Invalid adaptation/
+    );
+    assert.equal(git(repo, 'rev-parse', 'HEAD'), remoteBranch('sdk-90'));
+  });
+
   it('leaves the SDK tip alone when Claude declines or returns an invalid hunk', async () => {
     for (const answer of [null, [['<<<<<<< HEAD\n']], [['missing final newline']]]) {
       const { repo } = checkoutCandidate();
       await assert.rejects(
-        prepareDraftAsync(repo, shas.conflict, 1, 'octocat', 'sdk-90', () => answer),
+        prepareDraftAsync(repo, shas.conflict, 1, 'octocat', 'sdk-90', () => ({
+          replacements: answer,
+        })),
         answer === null ? /could not resolve every/ : /Invalid resolution/
       );
       assert.equal(git(repo, 'rev-parse', 'HEAD'), remoteBranch('sdk-90'));
