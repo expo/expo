@@ -354,4 +354,118 @@ struct JavaScriptCodableTupleTests {
     }
     #expect(try object.getProperty("pair").getArray().getValue(at: 1).getInt() == 2)
   }
+
+  @Test
+  func `encodes undefined when a tuple element encoder leaves its slot untouched`() throws {
+    let array = try encoded { slot in
+      try JavaScriptValue.encodeTuple(
+        (1, 2),
+        into: slot,
+        in: runtime,
+        { value, slot, runtime in try Int.encode(value, into: slot, in: runtime) },
+        { _, _, _ in }
+      )
+    }.getArray()
+    #expect(array.length == 2)
+    #expect(try array.getValue(at: 0).getInt() == 1)
+    #expect(try array.getValue(at: 1).isUndefined() == true)
+
+    let object = try encoded { slot in
+      try JavaScriptValue.encodeTuple(
+        (1, 2),
+        labels: ["a", "b"],
+        into: slot,
+        in: runtime,
+        { value, slot, runtime in try Int.encode(value, into: slot, in: runtime) },
+        { _, _, _ in }
+      )
+    }.getObject()
+    #expect(object.getProperty("a").getInt() == 1)
+    #expect(object.getProperty("b").isUndefined() == true)
+  }
+
+  @Test
+  func `releases a value written into a tuple slot before throwing`() throws {
+    struct EncodeFailure: Error {}
+    final class WeakHolder {
+      var value: JavaScriptWeakObject?
+    }
+    let holder = WeakHolder()
+    #expect(throws: EncodeFailure.self) {
+      _ = try encoded { slot in
+        try JavaScriptValue.encodeTuple(
+          (1, 2),
+          into: slot,
+          in: runtime,
+          { value, slot, runtime in try Int.encode(value, into: slot, in: runtime) },
+          { _, slot, runtime in
+            let object = runtime.createObject()
+            holder.value = JavaScriptWeakObject(runtime, object)
+            slot.emplace(object)
+            throw EncodeFailure()
+          }
+        )
+      }
+    }
+    runtime.collectGarbage { holder.value?.lock() == nil }
+    #expect((holder.value?.lock() == nil) == true)
+  }
+
+  @Test
+  func `encodes undefined when an array element encoder leaves its slot untouched`() throws {
+    let array = try encoded { slot in
+      try JavaScriptValue.encodeArray([1, 2], into: slot, in: runtime) { value, slot, runtime in
+        if value == 1 {
+          try Int.encode(value, into: slot, in: runtime)
+        }
+      }
+    }.getArray()
+    #expect(array.length == 2)
+    #expect(try array.getValue(at: 0).getInt() == 1)
+    #expect(try array.getValue(at: 1).isUndefined() == true)
+  }
+
+  @Test
+  func `releases a value written into an array slot before throwing`() throws {
+    struct EncodeFailure: Error {}
+    final class WeakHolder {
+      var value: JavaScriptWeakObject?
+    }
+    let holder = WeakHolder()
+    #expect(throws: EncodeFailure.self) {
+      _ = try encoded { slot in
+        try JavaScriptValue.encodeArray([1, 2], into: slot, in: runtime) { value, slot, runtime in
+          if value == 1 {
+            try Int.encode(value, into: slot, in: runtime)
+          } else {
+            let object = runtime.createObject()
+            holder.value = JavaScriptWeakObject(runtime, object)
+            slot.emplace(object)
+            throw EncodeFailure()
+          }
+        }
+      }
+    }
+    runtime.collectGarbage { holder.value?.lock() == nil }
+    #expect((holder.value?.lock() == nil) == true)
+  }
+
+  @Test
+  func `releases a value written into a slot before JavaScriptValue encoding throws`() throws {
+    struct EncodeFailure: Error {}
+    final class WeakHolder {
+      var value: JavaScriptWeakObject?
+    }
+    let holder = WeakHolder()
+    #expect(throws: EncodeFailure.self) {
+      _ = try JavaScriptValue.encoding(in: runtime) { slot in
+        let object = runtime.createObject()
+        holder.value = JavaScriptWeakObject(runtime, object)
+        slot.emplace(object)
+        throw EncodeFailure()
+      }
+    }
+    runtime.collectGarbage { holder.value?.lock() == nil }
+    #expect((holder.value?.lock() == nil) == true)
+  }
 }
