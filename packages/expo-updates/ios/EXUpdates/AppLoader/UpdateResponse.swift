@@ -34,6 +34,24 @@ public class UpdateDirective: NSObject {
     self.signingInfo = signingInfo
   }
 
+  /**
+   The top-level fields that the Expo Updates protocol defines for a directive. A code signature
+   covers the body of a response part but not the name of the part, and `fromJSONData` ignores
+   fields it does not read. A signed update manifest that also has `type` and `parameters` fields
+   would therefore pass as a signed directive if signed directives could have other fields.
+   */
+  static let signedDirectiveFields = ["type", "parameters", "extra"]
+
+  /**
+   Returns the top-level fields of a directive that a signed directive must not have, sorted.
+   */
+  static func unexpectedFieldsInSignedDirective(_ jsonData: Data) throws -> [String] {
+    guard let json = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
+      throw RemoteUpdateError.directiveParsingError
+    }
+    return json.keys.filter { !signedDirectiveFields.contains($0) }.sorted()
+  }
+
   static func fromJSONData(_ jsonData: Data) throws -> UpdateDirective {
     let jsonRaw = try JSONSerialization.jsonObject(with: jsonData)
     guard let json = jsonRaw as? [String: Any] else {

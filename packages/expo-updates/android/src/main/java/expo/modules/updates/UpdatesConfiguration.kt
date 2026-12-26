@@ -149,7 +149,11 @@ data class UpdatesConfiguration(
   )
 
   val codeSigningConfiguration: CodeSigningConfiguration? by lazy {
+    require(codeSigningCertificate != null || codeSigningMetadata.isNullOrEmpty()) {
+      "Code signing metadata requires a certificate. Set expo.modules.updates.CODE_SIGNING_CERTIFICATE and rebuild the app."
+    }
     codeSigningCertificate?.let {
+      require(it.isNotBlank()) { "The code signing certificate is empty. Supply a valid certificate and rebuild the app." }
       CodeSigningConfiguration(it, codeSigningMetadata, codeSigningIncludeManifestResponseCertificateChain, codeSigningAllowUnsignedManifests)
     }
   }

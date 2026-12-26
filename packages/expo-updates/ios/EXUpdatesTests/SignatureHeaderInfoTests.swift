@@ -12,6 +12,7 @@ struct SignatureHeaderInfoTests {
     #expect(codeSigningInfo.signature == "12345")
     #expect(codeSigningInfo.keyId == "test")
     #expect(codeSigningInfo.algorithm == CodeSigningAlgorithm.RSA_SHA256)
+    #expect(codeSigningInfo.hasAlgorithm)
   }
 
   @Test
@@ -20,6 +21,7 @@ struct SignatureHeaderInfoTests {
     #expect(codeSigningInfo.signature == "12345")
     #expect(codeSigningInfo.keyId == "root")
     #expect(codeSigningInfo.algorithm == CodeSigningAlgorithm.RSA_SHA256)
+    #expect(!codeSigningInfo.hasAlgorithm)
   }
 
   @Test

@@ -659,6 +659,19 @@ class FileDownloader(
       }
 
       if (signatureValidationResult.validationResult != ValidationResult.SKIPPED) {
+        val unexpectedFields = UpdateDirective.unexpectedFieldsInSignedDirective(body)
+        if (unexpectedFields.isNotEmpty()) {
+          throw codeSigningFailure(
+            "directive",
+            IOException(
+              "The signed directive has unexpected fields: ${unexpectedFields.joinToString()}. " +
+                "A signed directive may only have these fields: ${UpdateDirective.SIGNED_DIRECTIVE_FIELDS.joinToString()}. " +
+                "The response was probably built from a signed update manifest, or the update server sent a malformed directive. " +
+                "Check the directive part of the update server's response."
+            )
+          )
+        }
+
         val directiveForProjectInformation = UpdateDirective.fromJSONString(body)
         signatureValidationResult.expoProjectInformation?.let { expoProjectInformation ->
           if (expoProjectInformation.projectId != directiveForProjectInformation.signingInfo?.easProjectId ||
