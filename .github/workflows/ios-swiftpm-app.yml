@@ -103,14 +103,15 @@ jobs:
           path: |
             packages/precompile/.build/expo-modules-core/output/*/xcframeworks
             packages/precompile/.build/expo-modules-jsi/output/*/xcframeworks
-          key: ${{ runner.os }}-swiftpm-precompiled-rn-${{ steps.versions.outputs.react-native }}-xcode-${{ steps.versions.outputs.xcode }}-${{ hashFiles('packages/expo-modules-core/ios/**', 'packages/expo-modules-core/common/**', 'packages/expo-modules-core/package.json', 'packages/expo-modules-core/spm.config.json', 'packages/expo-modules-core/*.podspec', 'packages/expo-modules-jsi/apple/**', 'packages/expo-modules-jsi/package.json', 'packages/expo-modules-jsi/spm.config.json', 'tools/src/prebuilds/**', 'tools/src/commands/PrebuildPackages.ts') }}
+          key: ${{ runner.os }}-swiftpm-precompiled-ios-simulator-rn-${{ steps.versions.outputs.react-native }}-xcode-${{ steps.versions.outputs.xcode }}-${{ hashFiles('packages/expo-modules-core/ios/**', 'packages/expo-modules-core/common/**', 'packages/expo-modules-core/package.json', 'packages/expo-modules-core/spm.config.json', 'packages/expo-modules-core/*.podspec', 'packages/expo-modules-jsi/apple/**', 'packages/expo-modules-jsi/package.json', 'packages/expo-modules-jsi/spm.config.json', 'tools/src/prebuilds/**', 'tools/src/commands/PrebuildPackages.ts') }}
+      # The app is only built for the simulator, so the device slice would be built and never used.
       - name: 🏗️ Precompile ExpoModulesCore and ExpoModulesJSI
         if: steps.precompiled-cache.outputs.cache-hit != 'true'
         env:
           REACT_NATIVE_VERSION: ${{ steps.versions.outputs.react-native }}
         run: |
-          et prebuild -f Debug --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
-          et prebuild -f Release --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
+          et prebuild -f Debug -p 'iOS Simulator' --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
+          et prebuild -f Release -p 'iOS Simulator' --react-native-version "$REACT_NATIVE_VERSION" expo-modules-core expo-modules-jsi
       - name: 💾 Save precompiled ExpoModulesCore and ExpoModulesJSI
         if: steps.precompiled-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sdk-'))
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
