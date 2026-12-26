@@ -3,6 +3,7 @@
 package expo.modules.fetch
 
 import android.content.Context
+import android.net.Uri
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType
@@ -43,7 +44,7 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
     }
 
     if (url.startsWith(assetUrl)) {
-      val fileName = url.removePrefix(assetUrl)
+      val fileName = Uri.decode(url.removePrefix(assetUrl))
       val context = context.get() ?: throw FetchAndroidContextLostException()
       try {
         val responseBody = createAssetResponseBody(context, fileName)
@@ -59,7 +60,7 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
       }
     }
 
-    val filePath = url.substring(fileScheme.length)
+    val filePath = Uri.decode(url.substring(fileScheme.length))
     val file = File(filePath)
 
     if (!file.exists()) {
