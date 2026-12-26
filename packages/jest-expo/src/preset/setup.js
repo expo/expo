@@ -11,6 +11,7 @@ const path = require('path');
 const mockNativeModules = require('react-native/Libraries/BatchedBridge/NativeModules').default;
 const stackTrace = require('stacktrace-js');
 
+const { fileCallsNativeModule } = require('./fileCallsNativeModule');
 const {
   createMissingPackageError,
   createViewComponent,
@@ -256,19 +257,7 @@ function findCallerPackageDirectory(moduleName) {
     if (/[\\/]node_modules[\\/](?:@jest[\\/]|jest-[^\\/]+[\\/])/.test(line.fileName)) {
       return false;
     }
-    if (!fs.existsSync(line.fileName)) {
-      return false;
-    }
-    const fileContents = fs.readFileSync(line.fileName, { encoding: 'utf8' });
-    // Matches requireNativeModule<OptionalGeneric>("ModuleName")
-    const regexPattern = new RegExp(
-      `require(?:Optional)?NativeModule\\s*(?:<[^>]*>)?\\s*\\(\\s*['"]${moduleName}['"]\\s*\\)`
-    );
-
-    if (regexPattern.test(fileContents)) {
-      return true;
-    }
-    return false;
+    return fileCallsNativeModule(line.fileName, moduleName);
   });
   if (!filePath) {
     return null;
