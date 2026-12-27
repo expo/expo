@@ -291,7 +291,7 @@ final class StartupProcedure: StateMachineProcedure, AppLoaderTaskDelegate, AppL
         case is NoUpdateAvailableUpdateDirective:
           return false
         case is RollBackToEmbeddedUpdateDirective:
-          return false
+          return true
         default:
           NSException(name: .internalInconsistencyException, reason: "Unhandled update directive type").raise()
           return false
@@ -310,18 +310,37 @@ final class StartupProcedure: StateMachineProcedure, AppLoaderTaskDelegate, AppL
     } asset: { _, _, _, _ in
       // do nothing for now
     } success: { updateResponse in
-      self.remoteLoadStatus = updateResponse != nil ? .NewUpdateLoaded : .Idle
-      self.errorRecovery.notify(newRemoteLoadStatus: self.remoteLoadStatus)
+      RemoteAppLoader.processSuccessLoaderResult(
+        config: self.config,
+        logger: self.logger,
+        database: self.database,
+        selectionPolicy: self.selectionPolicy,
+        launchedUpdate: self.launchedUpdate(),
+        directory: self.updatesDirectory,
+        loaderTaskQueue: DispatchQueue(label: "expo.loader.LoaderTaskQueue"),
+        updateResponse: updateResponse,
+        priorError: nil
+      ) { updateToLaunch, error, _ in
+        self.controllerQueue.async {
+          self.finishLoadingRemoteUpdate(updateToLaunch, error: error)
+        }
+      }
     } error: { error in
-      self.logger.errorForLoadFailure(
+      self.finishLoadingRemoteUpdate(nil, error: error)
+    }
+    // swiftlint:enable force_unwrapping
+  }
+
+  private func finishLoadingRemoteUpdate(_ update: Update?, error: UpdatesError?) {
+    if let error {
+      logger.errorForLoadFailure(
         error,
         failed: .startupErrorRecoveryLoadFailed,
         unreachable: .startupErrorRecoveryLoadUnreachable
       )
-      self.remoteLoadStatus = .Idle
-      self.errorRecovery.notify(newRemoteLoadStatus: self.remoteLoadStatus)
     }
-    // swiftlint:enable force_unwrapping
+    remoteLoadStatus = update != nil ? .NewUpdateLoaded : .Idle
+    errorRecovery.notify(newRemoteLoadStatus: remoteLoadStatus)
   }
 
   func markFailedLaunchForLaunchedUpdate() {
