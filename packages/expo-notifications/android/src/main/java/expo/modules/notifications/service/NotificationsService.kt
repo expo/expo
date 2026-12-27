@@ -746,7 +746,11 @@ open class NotificationsService : BroadcastReceiver() {
   open fun onNotificationTriggered(context: Context, intent: Intent) {
     val identifier = intent.extras?.getString(IDENTIFIER_KEY)!!
     val schedulingDelegate = getSchedulingDelegate(context)
-    schedulingDelegate.triggerNotification(identifier)
+    if (System.currentTimeMillis() < intent.getLongExtra(TRIGGER_DATE_KEY, 0)) {
+      schedulingDelegate.getScheduledNotification(identifier)?.let(schedulingDelegate::scheduleNotification)
+    } else {
+      schedulingDelegate.triggerNotification(identifier)
+    }
   }
 
   open fun onRemoveScheduledNotifications(context: Context, intent: Intent) =
