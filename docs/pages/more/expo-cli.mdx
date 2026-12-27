@@ -144,7 +144,13 @@ You can develop without a network connection by using the `--offline` flag:
 
 <Terminal cmd={['$ npx expo start --offline']} />
 
-Offline will prevent the CLI from making network requests. If you don't use the flag and your computer has no internet connection, then offline support will automatically be enabled, it will just take a bit longer to verify the reachability.
+The `--offline` flag selects LAN mode. You cannot combine it with `--localhost` or `--host localhost`.
+
+To use a localhost development URL in offline mode, set `EXPO_OFFLINE=1` and pass `--localhost`. For example, on macOS or Linux:
+
+<Terminal cmd={['$ EXPO_OFFLINE=1 npx expo start --localhost']} />
+
+The CLI skips requests to Expo services that support offline mode. Your app can still make its own network requests.
 
 Expo CLI makes network requests to sign manifests with your user credentials to ensure sensitive information is sandboxed in reusable runtimes like Expo Go.
 
