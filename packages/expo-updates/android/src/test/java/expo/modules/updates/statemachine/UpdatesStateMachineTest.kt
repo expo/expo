@@ -11,7 +11,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
-import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -23,7 +22,8 @@ class UpdatesStateMachineTest {
   val temporaryFolder = TemporaryFolder()
 
   private class TestStateChangeEventManager : IUpdatesEventManager {
-    override var observer: WeakReference<IUpdatesEventManagerObserver>? = null
+    override fun setObserver(observer: IUpdatesEventManagerObserver) = Unit
+    override fun removeObserver(observer: IUpdatesEventManagerObserver) = Unit
     override fun sendStateMachineContextEvent(context: UpdatesStateContext) = Unit
   }
 
