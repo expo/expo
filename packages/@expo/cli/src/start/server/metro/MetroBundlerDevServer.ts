@@ -1794,6 +1794,15 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     await this.hmrServer!._registerEntryPoint(client, url, sendFn);
   }
 
+  private disconnectSsrHmrClients(revisionId: string) {
+    for (const [url, client] of this.ssrHmrClients) {
+      if (client.revisionIds.includes(revisionId)) {
+        this.hmrServer?.onClientDisconnect(client);
+        this.ssrHmrClients.delete(url);
+      }
+    }
+  }
+
   public async waitForTypeScriptAsync(): Promise<boolean> {
     if (!this.instance) {
       throw new Error('Cannot wait for TypeScript without a running server.');
@@ -2281,6 +2290,22 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         // TODO: Some bug in Metro/RSC causes this to break when changing imports in server components.
         // We should resolve the bug because it results in ~6x faster bundling to reuse the graph revision.
         if (environment === 'react-server') {
+          if (revPromise != null) {
+            // End the previous graph before initializing a new one so Metro does not leak
+            // old revisions and DeltaCalculators on each rebuild. Best-effort because a
+            // previous build may have failed or a concurrent request may have already ended it.
+            const previous = await revPromise.catch(() => null);
+            if (
+              previous &&
+              this.metro.getBundler().getRevisionByGraphId(previous.graphId) === revPromise
+            ) {
+              this.disconnectSsrHmrClients(previous.id);
+              await this.metro
+                .getBundler()
+                .endGraph(previous.graphId)
+                .catch(() => {});
+            }
+          }
           const props = await this.metro.getBundler().initializeGraph(
             // NOTE: Using absolute path instead of relative input path is a breaking change.
             // entryFile,
