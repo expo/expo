@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Fix release builds that embed an app extension keeping `NSLocalNetworkUsageDescription` and `_expo._tcp` in `Info.plist`. The config plugin now puts the strip build phase after the phase that copies the app extension, whatever the name of that phase and the order of the config plugins that change the Xcode project, such as `expo-widgets` and `expo-sharing`. ([#55208](https://github.com/expo/expo/pull/55208) by [@jaimeneto85](https://github.com/jaimeneto85))
+
 ## 59.0.3
 
 ### Patch Changes

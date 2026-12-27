@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Keep an update that can still launch as the fallback when deleting old updates. Previously, an update that failed to launch could take the last fallback slot, so after two failed updates in a row error recovery found no update to launch and crashed the app. ([#55888](https://github.com/expo/expo/pull/55888) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.2
 
 ### Patch Changes

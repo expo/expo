@@ -7,6 +7,7 @@ import type {
 } from './ExpoUpdatesModule.types';
 import type {
   Manifest,
+  ReloadScreenOptions,
   UpdatesNativeStateMachineContext,
   UpdateCheckResultNotAvailable,
   UpdatesLogEntry,
@@ -48,7 +49,7 @@ class ExpoUpdatesModule extends NativeModule<UpdatesEvents> implements UpdatesMo
     downloadProgress: 0,
   };
 
-  async reload(): Promise<void> {
+  async reload(_options?: ReloadScreenOptions | null): Promise<void> {
     if (typeof window !== 'undefined') window.location.reload(true);
   }
 
@@ -76,6 +77,19 @@ class ExpoUpdatesModule extends NativeModule<UpdatesEvents> implements UpdatesMo
   async fetchUpdateAsync(): Promise<UpdateFetchResultFailure> {
     return { isNew: false, manifest: undefined, isRollBackToEmbedded: false };
   }
+
+  setUpdateURLAndRequestHeadersOverride(
+    _configOverride: {
+      updateUrl: string;
+      requestHeaders: Record<string, string> | null;
+    } | null
+  ): void {}
+
+  setUpdateRequestHeadersOverride(_requestHeaders: Record<string, string> | null): void {}
+
+  async showReloadScreen(_options?: ReloadScreenOptions | null): Promise<void> {}
+
+  async hideReloadScreen(): Promise<void> {}
 }
 
 export default registerWebModule(ExpoUpdatesModule, 'ExpoUpdates');

@@ -31,6 +31,8 @@ import expo.modules.updatesinterface.UpdatesLogMessage
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Cache
 import okhttp3.Headers
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.MultipartReader
 import okhttp3.OkHttpClient
@@ -91,6 +93,11 @@ class FileDownloader(
     .connectTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
     .readTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
     .addInterceptor(CompressionInterceptor)
+    .apply {
+      if (configuration.manifestRequestHeaders.isNotEmpty()) {
+        addNetworkInterceptor(::keepManifestHeadersOnSameOrigin)
+      }
+    }
     .build()
 
   /**
@@ -871,6 +878,18 @@ class FileDownloader(
       }
     }
 
+  private fun keepManifestHeadersOnSameOrigin(chain: Interceptor.Chain): Response {
+    val request = chain.request()
+    val updateUrl = configuration.updateUrl.toString().toHttpUrlOrNull()
+    if (updateUrl != null && request.url.scheme == updateUrl.scheme && request.url.host == updateUrl.host && request.url.port == updateUrl.port) {
+      return chain.proceed(request)
+    }
+    val redirectRequest = request.newBuilder()
+      .apply { configuration.manifestRequestHeaders.keys.forEach { removeHeader(it) } }
+      .build()
+    return chain.proceed(redirectRequest)
+  }
+
   private fun getCache(): Cache {
     val cacheSize = 50 * 1024 * 1024 // 50 MiB
     return Cache(getCacheDirectory(), cacheSize.toLong())
@@ -1042,7 +1061,7 @@ class FileDownloader(
         }
       }
       .apply {
-        for ((key, value) in configuration.requestHeaders) {
+        for ((key, value) in configuration.requestHeaders + configuration.manifestRequestHeaders) {
           header(key, value)
         }
       }

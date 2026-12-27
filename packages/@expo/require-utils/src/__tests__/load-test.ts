@@ -211,4 +211,25 @@ describe('evalModule', () => {
       expect(stripTypeScriptTypes).toHaveBeenCalledWith(expect.any(String));
     });
   });
+
+  it('includes the worker threadId in temporary source map filenames', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const { threadId } = require('node:worker_threads') as typeof import('node:worker_threads');
+    const writeSpy = jest.spyOn(fs, 'writeFileSync').mockImplementation(() => {});
+    const unlinkSpy = jest.spyOn(fs, 'unlinkSync').mockImplementation(() => {});
+    try {
+      const sourceMap = JSON.stringify({ version: 3, sources: [], names: [], mappings: '' });
+      evalModule(`module.exports = { ok: true };`, path.join(basepath, 'eval-map.js'), {
+        cache: false,
+        sourceMap,
+      });
+      expect(writeSpy).toHaveBeenCalledWith(
+        expect.stringContaining(`require-utils-${process.pid}-${threadId}-eval-map.js.map`),
+        sourceMap
+      );
+    } finally {
+      writeSpy.mockRestore();
+      unlinkSpy.mockRestore();
+    }
+  });
 });

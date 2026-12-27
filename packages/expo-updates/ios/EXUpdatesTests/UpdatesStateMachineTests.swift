@@ -78,6 +78,146 @@ struct UpdatesStateMachineTests {
   }
 
   @Test
+  func `failed relaunch leaves state machine idle with pending update intact`() async throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("RelaunchProcedureTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    let logger = UpdatesLogger()
+    let database = UpdatesDatabase()
+    try database.databaseQueue.sync {
+      try database.openDatabase(inDirectory: tempDir, logger: logger)
+    }
+    defer {
+      database.databaseQueue.sync {
+        database.closeDatabase()
+      }
+      try? FileManager.default.removeItem(at: tempDir)
+    }
+
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigHasEmbeddedUpdateKey: false
+    ])
+    let eventManager = TestStateChangeEventManager()
+    let machine = UpdatesStateMachine(
+      logger: logger,
+      eventManager: eventManager,
+      validUpdatesStateValues: Set(UpdatesStateValue.allCases)
+    )
+    machine.processEventForTesting(.download)
+    machine.processEventForTesting(.downloadCompleteWithUpdate(manifest: ["id": "00000000-0000-0000-0000-000000000000"]))
+    #expect(machine.context.isUpdatePending == true)
+
+    let failed: Bool = await withCheckedContinuation { continuation in
+      let procedure = RelaunchProcedure(
+        database: database,
+        config: config,
+        selectionPolicy: SelectionPolicyFactory.filterAwarePolicy(withRuntimeVersion: "1.0", config: config),
+        controllerQueue: DispatchQueue(label: "expo.updates.relaunch.test"),
+        updatesDirectory: tempDir,
+        logger: logger,
+        shouldRunReaper: false,
+        triggerReloadCommandListenersReason: "test",
+        reloadScreenManager: nil,
+        getLaunchedUpdate: { nil },
+        setLauncher: { _ in },
+        requestStartErrorMonitoring: {},
+        successBlock: {
+          continuation.resume(returning: false)
+        },
+        errorBlock: { _ in
+          continuation.resume(returning: true)
+        }
+      )
+      machine.queueExecution(stateMachineProcedure: procedure)
+    }
+
+    #expect(failed == true)
+    #expect(machine.getStateForTesting() == .idle)
+    #expect(machine.context.isRestarting == false)
+    #expect(machine.context.restartCount == 0)
+    #expect(machine.context.isUpdatePending == true)
+
+    machine.processEventForTesting(.check)
+    #expect(machine.getStateForTesting() == .checking)
+  }
+
+  @Test
+  func `fetch update procedure reads launchedUpdate when run instead of at init`() async throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("FetchUpdateProcedureTests-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    let logger = UpdatesLogger()
+    let database = UpdatesDatabase()
+    try database.databaseQueue.sync {
+      try database.openDatabase(inDirectory: tempDir, logger: logger)
+    }
+    defer {
+      database.databaseQueue.sync {
+        database.closeDatabase()
+      }
+      try? FileManager.default.removeItem(at: tempDir)
+    }
+
+    let config = try UpdatesConfig.config(fromDictionary: [
+      UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "http://127.0.0.1:1",
+      UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+      UpdatesConfig.EXUpdatesConfigHasEmbeddedUpdateKey: false
+    ])
+    let laterUpdate = Update(
+      manifest: ManifestFactory.manifest(forManifestJSON: [:]),
+      config: config,
+      database: database,
+      updateId: UUID(),
+      scopeKey: config.scopeKey,
+      commitTime: Date(),
+      runtimeVersion: "1.0",
+      keep: true,
+      status: .StatusReady,
+      isDevelopmentMode: false,
+      assetsFromManifest: [],
+      url: config.updateUrl,
+      requestHeaders: [:]
+    )
+    var currentLaunchedUpdate: Update?
+    var callCount = 0
+    let machine = UpdatesStateMachine(
+      logger: logger,
+      eventManager: TestStateChangeEventManager(),
+      validUpdatesStateValues: Set(UpdatesStateValue.allCases)
+    )
+    var capturedProcedure: FetchUpdateProcedure?
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let procedure = FetchUpdateProcedure(
+        database: database,
+        config: config,
+        selectionPolicy: SelectionPolicyFactory.filterAwarePolicy(withRuntimeVersion: "1.0", config: config),
+        controllerQueue: DispatchQueue(label: "expo.updates.fetch.test"),
+        updatesDirectory: tempDir,
+        logger: logger,
+        getLaunchedUpdate: {
+          callCount += 1
+          return currentLaunchedUpdate
+        },
+        successBlock: { _ in
+          continuation.resume()
+        },
+        errorBlock: { _ in
+          continuation.resume()
+        }
+      )
+      capturedProcedure = procedure
+      #expect(callCount == 0)
+      currentLaunchedUpdate = laterUpdate
+      machine.queueExecution(stateMachineProcedure: procedure)
+    }
+
+    #expect(callCount >= 1)
+    #expect(capturedProcedure?.remoteAppLoader?.launchedUpdate?.updateId == laterUpdate.updateId)
+  }
+
+  @Test
   func `should handle startStartup and endStartup`() {
     let testStateChangeEventManager = TestStateChangeEventManager()
     let machine = UpdatesStateMachine(logger: UpdatesLogger(), eventManager: testStateChangeEventManager, validUpdatesStateValues: Set(UpdatesStateValue.allCases))
@@ -154,6 +294,10 @@ struct UpdatesStateMachineTests {
     let machine = UpdatesStateMachine(logger: UpdatesLogger(), eventManager: testStateChangeEventManager, validUpdatesStateValues: Set(UpdatesStateValue.allCases))
 
     machine.processEventForTesting(.download)
+    machine.processEventForTesting(.downloadCompleteWithUpdate(manifest: ["updateId": "0000-xxxx"]))
+    #expect(machine.context.downloadedManifest != nil)
+
+    machine.processEventForTesting(.download)
     #expect(machine.getStateForTesting() == .downloading)
 
     machine.processEventForTesting(.downloadCompleteWithRollback)
@@ -161,6 +305,7 @@ struct UpdatesStateMachineTests {
     #expect(machine.context.isDownloading == false)
     #expect(machine.context.downloadError == nil)
     #expect(machine.context.isUpdatePending == true)
+    #expect(machine.context.downloadedManifest == nil)
   }
 
   @Test

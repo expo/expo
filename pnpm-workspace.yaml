@@ -69,9 +69,9 @@ packageExtensions:
 
 allowBuilds:
   '@parcel/watcher': false
-  '@shopify/react-native-skia': true
   '@swc/core': true
   esbuild: true
+  react-native-skia: true
   sharp: true
   unrs-resolver: false
   workerd: true

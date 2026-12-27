@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <vector>
+#include <worklets/Compat/Holders.h>
 #include <worklets/Compat/StableApi.h>
 #include <worklets/SharedItems/Serializable/Serializable.h>
 #include <worklets/SharedItems/Serializable/SerializableWorklet.h>
@@ -126,6 +127,25 @@ static ExpoWorkletsSerializableHandle *serializableHandleFromSerializable(EXJava
   return (ExpoWorkletsSerializableHandle *)handle;
 }
 
+static std::shared_ptr<worklets::WorkletRuntime> extractWorkletRuntimeFromHolder(
+  jsi::Runtime &rt,
+  const jsi::Value &holderValue
+)
+{
+  if (!holderValue.isObject()) {
+    return nullptr;
+  }
+  try {
+    jsi::Object holder = holderValue.getObject(rt);
+    if (!holder.hasNativeState<worklets::WorkletRuntimeHolder>(rt)) {
+      return nullptr;
+    }
+    return worklets::getWorkletRuntimeFromHolder(rt, holder);
+  } catch (...) {
+    return nullptr;
+  }
+}
+
 static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::SerializableWorklet> worklet, NSArray *arguments)
 {
   std::vector<jsi::Value> convertedArgs;
@@ -153,8 +173,12 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   if (!value.isObject()) {
     return NO;
   }
-  jsi::Object obj = value.getObject(rt);
-  return obj.hasProperty(rt, "__serializableRef") && obj.hasNativeState(rt);
+  try {
+    jsi::Object obj = value.getObject(rt);
+    return obj.hasNativeState<worklets::SerializableJSRef>(rt) && obj.hasProperty(rt, "__serializableRef");
+  } catch (...) {
+    return NO;
+  }
 }
 
 - (nullable EXJavaScriptSerializable *)extractSerializableWithRuntimePointer:(void *)runtimePointer
@@ -167,7 +191,15 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   jsi::Runtime &rt = *reinterpret_cast<jsi::Runtime *>(runtimePointer);
   const jsi::Value &value = *reinterpret_cast<const jsi::Value *>(valuePointer);
 
-  auto serializable = worklets::extractSerializableOrThrow(rt, value);
+  std::shared_ptr<worklets::Serializable> serializable;
+  try {
+    serializable = worklets::extractSerializableOrThrow(rt, value);
+  } catch (const std::exception &error) {
+    NSLog(@"[ExpoModulesWorklets] Warning: Failed to extract serializable: %s", error.what());
+    return nil;
+  } catch (...) {
+    return nil;
+  }
 
   ExpoWorkletsSerializableHandle *handle = [[ExpoWorkletsSerializableHandle alloc] init];
   handle->serializable = serializable;
@@ -179,7 +211,13 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
 - (nullable id)workletRuntimeHandleForRawPointer:(void *)rawPointer
 {
   jsi::Runtime *jsiRuntime = reinterpret_cast<jsi::Runtime *>(rawPointer);
-  auto weakRuntime = worklets::WorkletRuntime::getWeakRuntimeFromJSIRuntime(*jsiRuntime);
+  std::weak_ptr<worklets::WorkletRuntime> weakRuntime;
+  try {
+    weakRuntime = worklets::WorkletRuntime::getWeakRuntimeFromJSIRuntime(*jsiRuntime);
+  } catch (...) {
+    NSLog(@"[ExpoModulesWorklets] Warning: Cannot create WorkletRuntimeHandle; the jsi::Runtime is not associated with a live worklet runtime");
+    return nil;
+  }
   auto locked = weakRuntime.lock();
   if (!locked) {
     NSLog(@"[ExpoModulesWorklets] Warning: Cannot create WorkletRuntimeHandle; the jsi::Runtime is not associated with a live worklet runtime");
@@ -194,7 +232,12 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
                                    dispatchTask:(const void * _Nullable * _Nonnull)dispatchTask
 {
   jsi::Runtime *jsiRuntime = reinterpret_cast<jsi::Runtime *>(runtimePointer);
-  auto weakRuntime = worklets::WorkletRuntime::getWeakRuntimeFromJSIRuntime(*jsiRuntime);
+  std::weak_ptr<worklets::WorkletRuntime> weakRuntime;
+  try {
+    weakRuntime = worklets::WorkletRuntime::getWeakRuntimeFromJSIRuntime(*jsiRuntime);
+  } catch (...) {
+    return nullptr;
+  }
   if (!weakRuntime.lock()) {
     return nullptr;
   }
@@ -208,12 +251,7 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   jsi::Runtime &rt = *reinterpret_cast<jsi::Runtime *>(runtimePointer);
   const jsi::Value &holderValue = *reinterpret_cast<const jsi::Value *>(holderPointer);
 
-  if (!holderValue.isObject()) {
-    return nullptr;
-  }
-
-  jsi::Object holder = holderValue.getObject(rt);
-  std::shared_ptr<worklets::WorkletRuntime> workletRuntime = worklets::getWorkletRuntimeFromHolder(rt, holder);
+  std::shared_ptr<worklets::WorkletRuntime> workletRuntime = extractWorkletRuntimeFromHolder(rt, holderValue);
   if (!workletRuntime) {
     return nullptr;
   }
@@ -228,11 +266,7 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   jsi::Runtime &rt = *reinterpret_cast<jsi::Runtime *>(runtimePointer);
   const jsi::Value &holderValue = *reinterpret_cast<const jsi::Value *>(holderPointer);
 
-  if (!holderValue.isObject()) {
-    return nil;
-  }
-  std::shared_ptr<worklets::WorkletRuntime> workletRuntime =
-    worklets::getWorkletRuntimeFromHolder(rt, holderValue.getObject(rt));
+  std::shared_ptr<worklets::WorkletRuntime> workletRuntime = extractWorkletRuntimeFromHolder(rt, holderValue);
   if (!workletRuntime) {
     return nil;
   }
@@ -263,9 +297,23 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
     return;
   }
 
-  workletRuntime->schedule([worklet, arguments](jsi::Runtime &rt) {
-    callWorklet(rt, worklet, arguments);
-  });
+  try {
+    workletRuntime->schedule([worklet, arguments](jsi::Runtime &rt) {
+      try {
+        callWorklet(rt, worklet, arguments);
+      } catch (const jsi::JSError &error) {
+        NSLog(@"[ExpoModulesWorklets] Error executing scheduled worklet: %s", error.getMessage().c_str());
+      } catch (const std::exception &error) {
+        NSLog(@"[ExpoModulesWorklets] Error executing scheduled worklet: %s", error.what());
+      } catch (...) {
+        NSLog(@"[ExpoModulesWorklets] Unknown error executing scheduled worklet");
+      }
+    });
+  } catch (const std::exception &error) {
+    NSLog(@"[ExpoModulesWorklets] Error scheduling worklet: %s", error.what());
+  } catch (...) {
+    NSLog(@"[ExpoModulesWorklets] Unknown error scheduling worklet");
+  }
 }
 
 - (void)executeWorkletWithRuntimeHandle:(id)runtimeHandle
@@ -290,9 +338,23 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
     return;
   }
 
-  workletRuntime->runSync([worklet, arguments](jsi::Runtime &rt) {
-    callWorklet(rt, worklet, arguments);
-  });
+  try {
+    workletRuntime->runSync([worklet, arguments](jsi::Runtime &rt) {
+      try {
+        callWorklet(rt, worklet, arguments);
+      } catch (const jsi::JSError &error) {
+        NSLog(@"[ExpoModulesWorklets] Error executing worklet: %s", error.getMessage().c_str());
+      } catch (const std::exception &error) {
+        NSLog(@"[ExpoModulesWorklets] Error executing worklet: %s", error.what());
+      } catch (...) {
+        NSLog(@"[ExpoModulesWorklets] Unknown error executing worklet");
+      }
+    });
+  } catch (const std::exception &error) {
+    NSLog(@"[ExpoModulesWorklets] Error executing worklet: %s", error.what());
+  } catch (...) {
+    NSLog(@"[ExpoModulesWorklets] Unknown error executing worklet");
+  }
 }
 
 - (BOOL)runSyncWithRuntimeHandle:(id)runtimeHandle block:(NS_NOESCAPE void (^)(void *runtimePointer))block
@@ -305,11 +367,18 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   if (!workletRuntime) {
     return NO;
   }
-  // A reference, because copying the block to the lambda would copy it to the heap on each call.
-  workletRuntime->runSync([&block](jsi::Runtime &rt) {
-    block(&rt);
-  });
-  return YES;
+  try {
+    // A reference, because copying the block to the lambda would copy it to the heap on each call.
+    workletRuntime->runSync([&block](jsi::Runtime &rt) {
+      block(&rt);
+    });
+    return YES;
+  } catch (const std::exception &error) {
+    NSLog(@"[ExpoModulesWorklets] Error running synchronously on worklet runtime: %s", error.what());
+    return NO;
+  } catch (...) {
+    return NO;
+  }
 }
 
 @end

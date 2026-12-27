@@ -441,4 +441,49 @@ describe(convertRequest, () => {
   ])('takes the origin of %s from the Host header', async (target, expected) => {
     await expect(convertRequestTarget(target)).resolves.toBe(expected);
   });
+
+  it('errors an incomplete body when the client disconnects after an early response', async () => {
+    let bodyRead!: Promise<string>;
+    let responded!: () => void;
+    const responseSent = new Promise<void>((resolve) => {
+      responded = resolve;
+    });
+    const server = http.createServer((request, response) => {
+      const webRequest = convertRequest(request, response);
+      // Respond before reading the upload, then read the body like a background task
+      response.statusCode = 202;
+      response.end(() => {
+        bodyRead = webRequest.text();
+        // Attach a noop rejection handler immediately to avoid an unhandled rejection before await
+        bodyRead.catch(() => {});
+        responded();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+
+    const clientRequest = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        method: 'POST',
+        headers: { 'Content-Length': 200_000 },
+      },
+      (response) => {
+        response.resume();
+      }
+    );
+    clientRequest.on('error', () => {});
+    clientRequest.write('z'.repeat(70_000));
+
+    try {
+      await responseSent;
+      clientRequest.destroy();
+      await expect(bodyRead).rejects.toThrow();
+    } finally {
+      clientRequest.destroy();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
 });

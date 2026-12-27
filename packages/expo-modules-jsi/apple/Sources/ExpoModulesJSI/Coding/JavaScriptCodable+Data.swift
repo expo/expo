@@ -90,12 +90,12 @@ internal func makeJavaScriptUint8Array(
   // Up to 8 KB, an array that the runtime allocates is faster: it needs no native buffer, finalizer, or
   // memory report. The runtime zeroes the memory first, though, and above that size this costs more.
   if expo.hasNativeTypedArraySupport() && data.count <= 8 * 1024 {
-    uint8Array = try capturingCppErrors {
+    uint8Array = try capturingCppErrors(in: runtimeHandle) {
       return JavaScriptValue(runtimeHandle, expo.createNativeSmallUint8Array(jsiRuntime, data.count, &memory))
     }
   } else {
     uint8Array = try runtime.withCachedFunction(.uint8Array) { (constructor: borrowing JavaScriptFunction) in
-      return try capturingCppErrors {
+      return try capturingCppErrors(in: runtimeHandle) {
         return JavaScriptValue(
           runtimeHandle,
           expo.createUint8Array(jsiRuntime, constructor.pointee, data.count, &memory)

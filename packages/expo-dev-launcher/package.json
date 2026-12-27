@@ -1,7 +1,7 @@
 {
   "name": "expo-dev-launcher",
   "title": "Expo Development Launcher",
-  "version": "59.0.3",
+  "version": "59.0.4",
   "description": "Pre-release version of the Expo development launcher package for testing.",
   "repository": {
     "type": "git",
@@ -12,6 +12,7 @@
     "build": "pnpm build:plugin",
     "build:plugin": "expo-build --base plugin cjs:src",
     "precompile-ios": "et prebuild-package-for-publish",
+    "test": "jest",
     "expo-module": "expo-module",
     "prepack": "expo-module prepack",
     "depscheck": "expo-module depscheck",

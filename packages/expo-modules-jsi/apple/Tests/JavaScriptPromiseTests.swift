@@ -1290,7 +1290,7 @@ struct JavaScriptPromiseTests {
           }
           queued.wait()
 
-          // `JavaScriptFunction.call()` throws `expo.CppError` directly (not `JavaScriptError`).
+          // `JavaScriptFunction.call()` throws a `JavaScriptError` carrying the engine's `jsi::JSError`.
           let thrower = try schedulerRuntime.eval("(() => { throw new Error('cpp boom'); })").getFunction()
           var caughtCppError: (any Error)?
           do {
@@ -1299,7 +1299,7 @@ struct JavaScriptPromiseTests {
             caughtCppError = error
           }
           let cppError = try #require(caughtCppError)
-          #expect(!(cppError is JavaScriptError))
+          #expect(cppError is JavaScriptError)
           cppErrorPromise.value.reject(cppError)
         }
         #expect(holder.count == 3)
@@ -1660,7 +1660,9 @@ struct JavaScriptPromiseTests {
       #expect(throws: Error.self) {
         _ = try JavaScriptPromise(runtime)
       }
-      #expect(runtime.longLivedObjects.count == 0)
+      // Dropping the thrown `JavaScriptError` on the JS thread batches its deregistration through
+      // `scheduleRelease`, so wait for the batch to drain before asserting the collection is empty.
+      try await waitUntilLongLivedObjectsCount(0, in: runtime)
 
       // Custom constructor that invokes executor and then throws must restore slots and register nothing.
       try runtime.eval(
@@ -1674,7 +1676,7 @@ struct JavaScriptPromiseTests {
       #expect(throws: Error.self) {
         _ = try JavaScriptPromise(runtime)
       }
-      #expect(runtime.longLivedObjects.count == 0)
+      try await waitUntilLongLivedObjectsCount(0, in: runtime)
 
       // Restoring Promise must allow subsequent deferred promises to capture their own handles cleanly.
       try runtime.eval("globalThis.Promise = globalThis.SavedNativePromise;")
@@ -1916,4 +1918,21 @@ private final class ThreadCounter: @unchecked Sendable {
 /// An error that holds another error, as a module exception holds its cause.
 private struct WrappingError: Error {
   let cause: any Error
+}
+
+private func waitUntilLongLivedObjectsCount(
+  _ expected: Int,
+  in runtime: JavaScriptRuntime,
+  sourceLocation: SourceLocation = #_sourceLocation
+) async throws {
+  let deadline = ContinuousClock.now + .seconds(5)
+  var lastCount = -1
+  while ContinuousClock.now < deadline {
+    lastCount = try await runtime.execute { runtime.longLivedObjects.count }
+    if lastCount == expected {
+      return
+    }
+    try await Task.sleep(for: .milliseconds(5))
+  }
+  #expect(lastCount == expected, sourceLocation: sourceLocation)
 }

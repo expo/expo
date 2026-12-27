@@ -401,4 +401,33 @@ describe('logMetroError', () => {
       })
     );
   });
+
+  it('normalizes non-object errors and non-string stack fields without throwing in logMetroError', async () => {
+    await expect(logMetroError('/app', { error: 'raw string rejection' })).resolves.toBeUndefined();
+    expect(LogBoxLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: 'raw string rejection' }),
+      })
+    );
+
+    const plainError: Record<string | symbol, unknown> = { status: 404, stack: 5 };
+    await expect(logMetroError('/app', { error: plainError })).resolves.toBeUndefined();
+    expect(LogBoxLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: expect.stringContaining('status: 404') }),
+        stack: [],
+      })
+    );
+    // Keep HAS_LOGGED_SYMBOL writable so other reporters can still assign it
+    expect(() => {
+      plainError[HAS_LOGGED_SYMBOL] = true;
+    }).not.toThrow();
+
+    await logMetroErrorAsync({ projectRoot: '/app', error: { status: 404 } as any });
+    expect(LogBoxLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        message: expect.objectContaining({ content: '{ status: 404 }' }),
+      })
+    );
+  });
 });

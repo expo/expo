@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.6
+
+### Patch Changes
+
+- [iOS] Stop `DatePicker` from calling `onDateChange` with the current time when it appears and `UIDatePicker` has a `minuteInterval`. ([#55912](https://github.com/expo/expo/pull/55912) by [@dileepapeiris](https://github.com/dileepapeiris))
+
 ## 59.0.5
 
 ### Patch Changes

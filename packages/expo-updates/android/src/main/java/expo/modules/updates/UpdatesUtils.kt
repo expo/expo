@@ -269,6 +269,9 @@ object UpdatesUtils {
     val parameterNamesAndValues = mutableMapOf<String, String?>()
     val parameter = PARAMETER_PATTERN.matcher(this)
     var s = this.indexOf(';')
+    if (s == -1) {
+      return null
+    }
     while (s < length) {
       parameter.region(s, length)
       require(parameter.lookingAt()) {

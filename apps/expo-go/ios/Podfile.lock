@@ -3078,7 +3078,7 @@ PODS:
     - Yoga
   - react-native-segmented-control (2.8.0):
     - React-Core
-  - react-native-skia (2.14.0):
+  - react-native-skia (2.15.7):
     - boost
     - DoubleConversion
     - fast_float
@@ -4706,7 +4706,7 @@ DEPENDENCIES:
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.1_@babel+core@7.29.7_@react-native+met_c4df8306d8237caf8f5a4925b5b6bd87/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.1_@babel+core@7.29.7_@react-nat_96ae493e4ea1e892e075c6507e9dad1a/node_modules/react-native-safe-area-context`)"
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control`)"
-  - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia`)"
+  - "react-native-skia (from `../../../node_modules/.pnpm/react-native-skia@2.15.7_react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@ba_bd2e4780b58b7e154e3c3ce0277e21e4/node_modules/react-native-skia`)"
   - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider`)"
   - react-native-view-shot (from `../modules/react-native-view-shot`)
   - react-native-webview (from `../modules/react-native-webview`)
@@ -5055,7 +5055,7 @@ EXTERNAL SOURCES:
   react-native-segmented-control:
     :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.1_@babel+core_704868f2116f6da94033000dd666d139/node_modules/@react-native-segmented-control/segmented-control"
   react-native-skia:
-    :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_2e0e18bcd600d7a53b227cbb8601d09b/node_modules/@shopify/react-native-skia"
+    :path: "../../../node_modules/.pnpm/react-native-skia@2.15.7_react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@ba_bd2e4780b58b7e154e3c3ce0277e21e4/node_modules/react-native-skia"
   react-native-slider:
     :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider"
   react-native-view-shot:
@@ -5311,7 +5311,7 @@ SPEC CHECKSUMS:
   react-native-pager-view: 974e27ca2e4cfa0d2cc88b488e70c5290e877444
   react-native-safe-area-context: 875738961814f73e7dff49811227a3f11f3f5f12
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
-  react-native-skia: bb2c90522b48315c88894c59a727355fff650876
+  react-native-skia: df07da182f47812a4366c04bf01f6a70074ad8e1
   react-native-slider: b5f191539c50759f9ea8f89e00d3159078587831
   react-native-view-shot: 1c7cec8bfac5080738bb0b253543bb23220b63d1
   react-native-webview: 0bb1839a7c44c66a6b37a5a2e818f434b2fd197d

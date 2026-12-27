@@ -192,6 +192,24 @@ private final class MacroChainLeaf: MacroChainMiddle {
   }
 }
 
+/// A class with the `.availableInWorklets` option whose subclass doesn't have it. No module registers it.
+@SharedObject(.availableInWorklets)
+private class MacroWorkletRoot: SharedObject {
+  @JS
+  func rootMethod() -> Int {
+    return 1
+  }
+}
+
+/// A class with the macro, without the `.availableInWorklets` option, whose superclass has the option.
+@SharedObject
+private final class MacroWorkletLeaf: MacroWorkletRoot {
+  @JS
+  func leafMethod() -> Int {
+    return 2
+  }
+}
+
 @ExpoModule(
   classes: [
     MacroCounter.self, MacroNamedCounter.self, MacroUnconstructableCounter.self, MacroSymbolList.self,
@@ -245,6 +263,66 @@ private struct MacroSharedObjectTests {
     register(MacroSharedObjectModule(appContext: appContext))
     #expect(try runtime.eval("typeof expo.modules.MacroSharedObjectModule.RenamedCounter").asString() == "function")
     #expect(try runtime.eval("'MacroNamedCounter' in expo.modules.MacroSharedObjectModule").asBool() == false)
+  }
+
+  @Test
+  func `constructing onto a non-object throws`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let threw = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.prototype.__native_constructor__.call(42, 1);
+          return false;
+        } catch (error) {
+          return true;
+        }
+      })()
+      """).asBool()
+    #expect(threw)
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+  }
+
+  @Test
+  func `constructing onto a frozen object throws without registering`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let code = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.call(Object.freeze(Object.create(Counter.prototype)), 1);
+          return 'no error';
+        } catch (error) {
+          return error.code;
+        }
+      })()
+      """).asString()
+    #expect(code == "ERR_NATIVE_INSTANCE_NOT_ATTACHABLE")
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+  }
+
+  @Test
+  func `constructing onto a Proxy throws without registering`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let registrySizeBefore = appContext.sharedObjectRegistry.size
+    let code = try runtime.eval(
+      """
+      (() => {
+        const Counter = expo.modules.MacroSharedObjectModule.MacroCounter;
+        try {
+          Counter.call(new Proxy(Object.create(Counter.prototype), {}), 1);
+          return 'no error';
+        } catch (error) {
+          return error.code;
+        }
+      })()
+      """).asString()
+    #expect(code == "ERR_NATIVE_INSTANCE_NOT_ATTACHABLE")
+    #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
   }
 
   @Test
@@ -647,6 +725,18 @@ private struct MacroSharedObjectTests {
     #expect(try runtime.eval("named.ping()").asString() == "pong")
     #expect(try attachedRuntime.eval("typeof named.ping").asString() == "undefined")
     #expect(try attachedRuntime.eval("Object.getPrototypeOf(named) === expo.SharedObject.prototype").asBool())
+  }
+
+  @Test
+  func `binds the members of a subclass without the availableInWorklets option only in the main runtime`() throws {
+    let leaf = MacroWorkletLeaf()
+    try runtime.global().setProperty("leaf", value: try MacroWorkletLeaf.encode(leaf, in: runtime))
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("leaf = expo.SharedObject.__resolveInWorklet(\(leaf.sharedObjectId))")
+
+    #expect(try runtime.eval("leaf.rootMethod() + leaf.leafMethod()").asInt() == 3)
+    #expect(try attachedRuntime.eval("leaf.rootMethod()").asInt() == 1)
+    #expect(try attachedRuntime.eval("typeof leaf.leafMethod").asString() == "undefined")
   }
 
   @Test

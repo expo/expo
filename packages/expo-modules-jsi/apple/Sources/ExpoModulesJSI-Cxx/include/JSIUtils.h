@@ -219,6 +219,10 @@ inline const jsi::Value valueFromError(jsi::IRuntime &runtime, const jsi::JSErro
   return jsi::Value(runtime, error.value());
 }
 
+inline std::string messageFromError(const jsi::JSError &error) {
+  return error.getMessage();
+}
+
 inline jsi::JSError errorFromValue(jsi::IRuntime &runtime, jsi::Value value) {
   return jsi::JSError(runtime, std::move(value));
 }
@@ -398,6 +402,49 @@ inline jsi::Value callFunction(jsi::IRuntime &runtime, const jsi::Function &func
 inline bool callFunctionInto(jsi::IRuntime &runtime, const jsi::Function &function, const jsi::Value *_Nullable args, size_t count, jsi::Value *_Nonnull result) {
   return expo::CppError::tryCatchSucceeded(runtime, [&] {
     *result = function.call(runtime, args, count);
+  });
+}
+
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::PropNameID &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::String &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyNamesInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = jsi::Value(object.getPropertyNames(runtime));
+  });
+}
+
+inline bool getValueAtIndexInto(
+  jsi::IRuntime &runtime,
+  const jsi::Array &array,
+  size_t index,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = array.getValueAtIndex(runtime, index);
   });
 }
 

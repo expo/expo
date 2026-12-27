@@ -39,6 +39,7 @@ public:
   int sqlite3_deserialize(const std::string &databaseName,
                           jni::alias_ref<jni::JArrayByte> serializedData);
   void sqlite3_update_hook(bool enabled);
+  void sqlite3_restrict_attach();
 
   static int sqlite3_backup(
       jni::alias_ref<jni::JClass> clazz,
@@ -65,6 +66,9 @@ private:
 
   static void OnUpdateHook(void *arg, int action, char const *databaseName,
                            char const *tableName, sqlite3_int64 rowId);
+
+  static int OnAuthorize(void *arg, int action, char const *fileName,
+                         char const *, char const *, char const *);
 
 private:
   friend HybridBase;

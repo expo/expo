@@ -11,6 +11,7 @@
     "**/vendor/**",
     "**/vendored/**",
     "**/__generated__/**",
+    "**/*.generated.*",
     "**/fixtures/**",
     "**/__fixtures__/**",
     "**/.expo/**",

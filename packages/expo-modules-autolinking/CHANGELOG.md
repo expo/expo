@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- [iOS] Move the Skia precompile config to `react-native-skia`, the new name of `@shopify/react-native-skia`. ([#55901](https://github.com/expo/expo/pull/55901) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.6
 
 ### Patch Changes

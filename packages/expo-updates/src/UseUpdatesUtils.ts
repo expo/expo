@@ -59,7 +59,7 @@ export const updatesStateFromContext: (
       : undefined;
   const downloadedUpdate = context?.downloadedManifest
     ? updateFromManifest(context?.downloadedManifest)
-    : context.rollback
+    : context.isUpdatePending && context.rollback
       ? updateFromRollback(context.rollback)
       : undefined;
   return {

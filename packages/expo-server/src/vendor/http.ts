@@ -112,6 +112,18 @@ export function convertRequest(req: http.IncomingMessage, res: http.ServerRespon
     }
   });
 
+  // Error the body when the client disconnects after an early response, because Node no longer does
+  const { socket } = req;
+  if (typeof socket?.once === 'function' && typeof socket.off === 'function') {
+    const onSocketClose = (): void => {
+      if (!req.complete && !req.destroyed) {
+        req.destroy();
+      }
+    };
+    socket.once('close', onSocketClose);
+    req.once('close', () => socket.off('close', onSocketClose));
+  }
+
   res.once('error', (err) => {
     if (err.name !== 'AbortError' && !controller.signal.aborted) {
       controller.abort(err);

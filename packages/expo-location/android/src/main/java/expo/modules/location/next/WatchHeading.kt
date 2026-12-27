@@ -147,7 +147,28 @@ class HeadingUpdatesSource(
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 }
 
-class HeadingWatchHandle(override val session: PausableWatchSession<WatchHeadingParameters, Heading>) : WatchHandle(HEADING_CHANGED)
+class HeadingWatchHandle(
+  override val session: PausableWatchSession<WatchHeadingParameters, Heading>,
+  private val refreshReferencePosition: () -> Unit
+) : WatchHandle(HEADING_CHANGED) {
+  fun withFilter(degrees: Double): HeadingWatchHandle {
+    val filter = validatedHeadingFilter(degrees)
+    session.stage { it.copy(filter = filter) }
+    return this
+  }
+
+  fun withTrueHeading(enabled: Boolean): HeadingWatchHandle {
+    session.stage { it.copy(trueHeading = enabled) }
+    return this
+  }
+
+  override fun restart(): Boolean {
+    if (session.stagedParameters.trueHeading) {
+      refreshReferencePosition()
+    }
+    return session.restart()
+  }
+}
 
 class HeadingUnavailableException :
   CodedException("This device has neither a rotation vector nor a geomagnetic rotation vector sensor, so it cannot report its heading. Catch this error where the app starts watching the heading, and hide compass features on this device")

@@ -43,7 +43,7 @@ struct JavaScriptObjectTests {
     let object = try runtime.eval("({ a: 1, 'café': 'two', c: true })").getObject()
     var names: [String] = []
     var numbers: [Double] = []
-    object.forEachProperty { name, value in
+    try object.forEachProperty { name, value in
       names.append(name)
       if value.isNumber() {
         numbers.append(value.getDouble())
@@ -59,19 +59,34 @@ struct JavaScriptObjectTests {
       "Object.create({ inherited: 1 }, { hidden: { value: 2, enumerable: false }, shown: { value: 3, enumerable: true } })"
     ).getObject()
     var names: [String] = []
-    object.forEachProperty { name, _ in
+    try object.forEachProperty { name, _ in
       names.append(name)
     }
     #expect(names == ["shown", "inherited"])
   }
 
   @Test
-  func `forEachProperty doesn't call the body for an empty object`() {
+  func `forEachProperty doesn't call the body for an empty object`() throws {
     var calls = 0
-    runtime.createObject().forEachProperty { _, _ in
+    try runtime.createObject().forEachProperty { _, _ in
       calls += 1
     }
     #expect(calls == 0)
+  }
+
+  @Test
+  func `forEachProperty throws JavaScriptError for throwing getter and Proxy ownKeys`() throws {
+    let getterObject = try runtime.eval("({ get boom() { throw new Error('getter-boom'); } })").getObject()
+    let getterError = #expect(throws: JavaScriptError.self) {
+      try getterObject.forEachProperty { _, _ in }
+    }
+    #expect(getterError?.message.contains("getter-boom") == true)
+
+    let proxy = try runtime.eval("new Proxy({}, { ownKeys() { throw new Error('keys-boom'); } })").getObject()
+    let proxyError = #expect(throws: JavaScriptError.self) {
+      try proxy.forEachProperty { _, _ in }
+    }
+    #expect(proxyError?.message.contains("keys-boom") == true)
   }
 
   // MARK: - Non-ASCII property names

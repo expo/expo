@@ -165,12 +165,12 @@ object UpdatesController {
     }
   }
 
-  internal fun setUpdatesEventManagerObserver(observer: WeakReference<IUpdatesEventManagerObserver>) {
-    singletonInstance?.eventManager?.observer = observer
+  internal fun setUpdatesEventManagerObserver(observer: IUpdatesEventManagerObserver) {
+    singletonInstance?.eventManager?.setObserver(observer)
     singletonInstance?.onEventListenerStartObserving()
   }
 
-  internal fun removeUpdatesEventManagerObserver() {
-    singletonInstance?.eventManager?.observer = null
+  internal fun removeUpdatesEventManagerObserver(observer: IUpdatesEventManagerObserver) {
+    singletonInstance?.eventManager?.removeObserver(observer)
   }
 }

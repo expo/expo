@@ -15,6 +15,7 @@ internal class NativeDatabaseBinding : Closeable {
   private val mHybridData: HybridData
 
   private var mUpdateListener: UpdateListener? = null
+  private var canAttach: ((fileName: String?) -> Boolean)? = null
 
   init {
     mHybridData = initHybrid()
@@ -41,6 +42,11 @@ internal class NativeDatabaseBinding : Closeable {
     sqlite3_update_hook(false)
   }
 
+  fun restrictAttach(canAttach: (fileName: String?) -> Boolean) {
+    this.canAttach = canAttach
+    sqlite3_restrict_attach()
+  }
+
   // region sqlite3 bindings
 
   external fun sqlite3_changes(): Int
@@ -58,6 +64,8 @@ internal class NativeDatabaseBinding : Closeable {
   external fun sqlite3_deserialize(databaseName: String, serializedData: ByteArray): Int
   private external fun sqlite3_update_hook(enabled: Boolean) // Keeps it private internally and uses `enableUpdateHook` publicly
 
+  private external fun sqlite3_restrict_attach()
+
   external fun convertSqlLiteErrorToString(): String
 
   // endregion
@@ -71,6 +79,10 @@ internal class NativeDatabaseBinding : Closeable {
   private fun onUpdate(action: Int, databaseName: String, tableName: String, rowId: Long) {
     mUpdateListener?.invoke(databaseName, tableName, action, rowId)
   }
+
+  @Suppress("unused")
+  @DoNotStrip
+  private fun isAttachAllowed(fileName: String?): Boolean = canAttach?.invoke(fileName) ?: true
 
   // endregion
 

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
+import { threadId } from 'node:worker_threads';
 
 import { annotateError, formatDiagnostic, type Diagnostic } from './codeframe';
 import { installSourceMapStackTrace } from './stacktrace';
@@ -138,7 +139,7 @@ function makeSourceMapTempPath(filename: string) {
   if (queryIdx >= 0) {
     basename = basename.slice(0, queryIdx);
   }
-  return path.join(os.tmpdir(), `require-utils-${process.pid}-${basename}.map`);
+  return path.join(os.tmpdir(), `require-utils-${process.pid}-${threadId}-${basename}.map`);
 }
 
 function stripSourceMappingURL(code: string): string {

@@ -68,13 +68,18 @@ public final class ClassDefinition: ObjectDefinition {
       // Build the native instance and pair it with `this` (returning a different object would drop
       // the prototype chain `new` set up). Prefer the macro-synthesized `_constructInstance`,
       // falling back to the DSL `Constructor` body.
+      let jsObject = try this.asObject()
       if let sharedObject = try sharedObjectType?._constructInstance(this: this, arguments: arguments, in: runtime) as? SharedObject {
-        appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
+        guard appContext.sharedObjectRegistry.tryAdd(native: sharedObject, javaScript: jsObject, inheritsBaseClass: true) != nil else {
+          throw JavaScriptClassNativeState.NotAttachableException(name)
+        }
       } else if let constructor {
         let result = try constructor.runBody(appContext, in: runtime, this: this, arguments: arguments)
 
         if let sharedObject = result as? SharedObject {
-          appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
+          guard appContext.sharedObjectRegistry.tryAdd(native: sharedObject, javaScript: jsObject, inheritsBaseClass: true) != nil else {
+            throw JavaScriptClassNativeState.NotAttachableException(name)
+          }
         }
       } else if sharedObjectType != nil {
         // Nothing built a native instance, so the object would reach JavaScript with no backing

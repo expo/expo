@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix `DeviceMotion` reporting `interval` in seconds instead of milliseconds. If your app converts this value on iOS, remove the conversion. ([#55911](https://github.com/expo/expo/pull/55911) by [@CJstate](https://github.com/CJstate))
+
 ## 59.0.0
 
 ### Major Changes

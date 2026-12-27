@@ -121,8 +121,11 @@ class CodeSigningConfiguration(
       var currStartIndex = 0
       while (true) {
         val startIndex = certificateChainInManifestResponse.indexOf(startDelimiter, currStartIndex)
-        val endIndex = certificateChainInManifestResponse.indexOf(endDelimiter, currStartIndex)
-        if (startIndex == -1 || endIndex == -1) {
+        if (startIndex == -1) {
+          break
+        }
+        val endIndex = certificateChainInManifestResponse.indexOf(endDelimiter, startIndex + startDelimiter.length)
+        if (endIndex == -1) {
           break
         }
         certificateStringList.add(certificateChainInManifestResponse.substring(startIndex, endIndex + endDelimiter.length))

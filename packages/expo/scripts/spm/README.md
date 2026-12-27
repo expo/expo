@@ -321,10 +321,13 @@ the part at runtime in one of these ways:
   module, app delegate subscriber, or React delegate handler of a debug-only
   package. Its empty Release flavor still imports, so only a runtime lookup
   tells whether the class is there. This is not available on `main` yet.
-- **The host checks `Bundle(identifier:)`.** Use it when the optional part is
-  a framework with no class to look up, such as a C library that the host
+- **The host calls `dlopen` with `RTLD_NOLOAD`.** Use it when the optional part
+  is a framework with no class to look up, such as a C library that the host
   loads by path. Example: expo-sqlite finds sqlite-vec with
-  `Bundle(identifier: "sqlite-vec")`. This is not available on `main` yet.
+  `dlopen("@rpath/vec.framework/vec", RTLD_LAZY | RTLD_NOLOAD)`. The app must
+  link the framework, because the lookup returns `NULL` for a framework that is
+  embedded but not linked. Do not use `Bundle(identifier:)`. When the framework
+  is missing, it reads the bundle of every loaded framework from disk.
 
 ### Known gaps
 

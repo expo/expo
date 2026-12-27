@@ -14489,11 +14489,6 @@ type GitHubRepositoryMutation {
   """
   scheduleGitHubRepositoryDeletion(githubRepositoryId: ID!): BackgroundJobReceipt!
 
-  """
-  Configure EAS by pushing a commit to the default branch which updates or creates app.json, eas.json, and installs necessary dependencies.
-  """
-  configureEAS(githubRepositoryId: ID!): BackgroundJobReceipt!
-
   createAndConfigureRepository(input: CreateAndConfigureRepositoryInput!): BackgroundJobReceipt!
 }
 

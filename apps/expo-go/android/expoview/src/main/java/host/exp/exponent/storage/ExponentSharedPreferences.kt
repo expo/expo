@@ -117,6 +117,7 @@ class ExponentSharedPreferences(val context: Context) {
     LAST_FATAL_ERROR_DATE_KEY("last_fatal_error_date_key"),
     LEGACY_AUTH_SESSION("expo_auth_session"),
     OKHTTP_CACHE_VERSION_KEY("okhttp_cache_version"),
-    HISTORY("history")
+    HISTORY("history"),
+    STORED_SESSIONS_REMOVED_KEY("stored_sessions_removed")
   }
 }

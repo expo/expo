@@ -68,6 +68,10 @@ function createBuildHost(baseDir, inputDir, outDir, typecheck) {
       declaration: true,
       declarationMap: false,
       noCheck: !typecheck,
+      // The build must not write `.tsbuildinfo`: `tsc -b` would treat the package as checked and skip it.
+      composite: false,
+      incremental: false,
+      tsBuildInfoFile: undefined,
       rootDir: path.resolve(baseDir, inputDir),
       outDir: path.resolve(baseDir, outDir),
     },

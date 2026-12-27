@@ -344,6 +344,44 @@ struct ClassDefinitionTests {
       ])
       #expect(result.getString() == "success")
     }
+
+    @Test
+    func `constructing onto a non-object throws`() throws {
+      let registrySizeBefore = appContext.sharedObjectRegistry.size
+      let threw = try runtime.eval(
+        """
+        (() => {
+          const FailingClass = expo.modules.ErrorTest.FailingClass;
+          try {
+            FailingClass.prototype.__native_constructor__.call(42, false);
+            return false;
+          } catch (error) {
+            return true;
+          }
+        })()
+        """).asBool()
+      #expect(threw)
+      #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+    }
+
+    @Test
+    func `constructing onto a frozen object throws without registering`() throws {
+      let registrySizeBefore = appContext.sharedObjectRegistry.size
+      let code = try runtime.eval(
+        """
+        (() => {
+          const FailingClass = expo.modules.ErrorTest.FailingClass;
+          try {
+            FailingClass.call(Object.freeze(Object.create(FailingClass.prototype)), false);
+            return 'no error';
+          } catch (error) {
+            return error.code;
+          }
+        })()
+        """).asString()
+      #expect(code == "ERR_NATIVE_INSTANCE_NOT_ATTACHABLE")
+      #expect(appContext.sharedObjectRegistry.size == registrySizeBefore)
+    }
   }
 }
 

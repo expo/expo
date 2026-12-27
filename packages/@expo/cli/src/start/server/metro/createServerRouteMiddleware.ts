@@ -13,6 +13,7 @@ import path from 'path';
 import resolveFrom from 'resolve-from';
 
 import { CommandError } from '../../../utils/errors';
+import { runWithServerRequestCleanup } from './ServerBundleRunner';
 import { fetchManifest } from './fetchRouterManifest';
 import { getErrorOverlayHtmlAsync } from './metroErrorInterface';
 import {
@@ -57,7 +58,7 @@ export function createRouteHandlerMiddleware(
     );
   }
 
-  return createRequestHandler(
+  const handler = createRequestHandler(
     { build: '', isDevelopment: true },
     {
       async getRoutesManifest() {
@@ -260,7 +261,7 @@ export function createRouteHandlerMiddleware(
       async getLoaderData(request, route) {
         const response = await options.executeLoaderAsync(route, new ImmutableRequest(request));
         const result = response ?? new Response(null, { status: 404 });
-        if (result.headers.has('Cache-Control')) {
+        if (result.status === 0 || result.headers.has('Cache-Control')) {
           return result;
         }
 
@@ -275,4 +276,8 @@ export function createRouteHandlerMiddleware(
       },
     }
   );
+
+  const wrapped: typeof handler = (req, res, next) =>
+    runWithServerRequestCleanup(() => handler(req, res, next));
+  return wrapped;
 }

@@ -153,5 +153,37 @@ struct UpdatesConfigOverrideTests {
       #expect(result == nil)
       #expect(UpdatesConfigOverride.load() == nil)
     }
+
+    @Test
+    func `setUpdateURLAndRequestHeadersOverride does not persist invalid override URL`() throws {
+      let tempDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("EnabledAppControllerOverrideTests-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+      defer {
+        UpdatesConfigOverrideTests.clearStoredConfiguration()
+        try? FileManager.default.removeItem(at: tempDir)
+      }
+
+      let config = try UpdatesConfig.config(fromDictionary: [
+        UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+        UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1.0",
+        UpdatesConfig.EXUpdatesConfigDisableAntiBrickingMeasures: true
+      ], configOverride: nil)
+      let controller = EnabledAppController(
+        config: config,
+        database: UpdatesDatabase(),
+        updatesDirectory: tempDir
+      )
+      let invalidOverride = UpdatesConfigOverride(
+        updateUrl: URL(string: "relative/path"),
+        requestHeaders: nil
+      )
+
+      #expect(throws: UpdatesConfigError.ExpoUpdatesConfigInvalidURLError("relative/path")) {
+        try controller.setUpdateURLAndRequestHeadersOverride(invalidOverride)
+      }
+      #expect(UpdatesConfigOverride.load() == nil)
+      #expect(controller.config.updateUrl.absoluteString == "https://example.com")
+    }
   }
 }

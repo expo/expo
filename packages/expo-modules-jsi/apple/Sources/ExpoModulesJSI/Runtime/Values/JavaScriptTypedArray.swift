@@ -166,8 +166,15 @@ public struct JavaScriptTypedArray: ~Copyable {
   /// passing a mismatched type reinterprets the bytes and is a programmer error.
   public func withUnsafeBufferPointer<T, R>(as type: T.Type, _ body: (UnsafeBufferPointer<T>) throws -> R) rethrows -> R
   {
+    precondition(_isPOD(T.self), "Typed array buffer can only be bound to trivial types, not '\(T.self)'")
     return try withUnsafeBytes { bytes in
-      try body(bytes.bindMemory(to: T.self))
+      if let baseAddress = bytes.baseAddress {
+        precondition(
+          Int(bitPattern: baseAddress) % MemoryLayout<T>.alignment == 0,
+          "Typed array buffer at byte offset \(byteOffset) is not aligned to \(MemoryLayout<T>.alignment) bytes for '\(T.self)'"
+        )
+      }
+      return try body(bytes.bindMemory(to: T.self))
     }
   }
 
@@ -176,18 +183,33 @@ public struct JavaScriptTypedArray: ~Copyable {
   public func withUnsafeMutableBufferPointer<T, R>(as type: T.Type, _ body: (UnsafeMutableBufferPointer<T>) throws -> R)
     rethrows -> R
   {
+    precondition(_isPOD(T.self), "Typed array buffer can only be bound to trivial types, not '\(T.self)'")
     return try withUnsafeMutableBytes { bytes in
-      try body(bytes.bindMemory(to: T.self))
+      if let baseAddress = bytes.baseAddress {
+        precondition(
+          Int(bitPattern: baseAddress) % MemoryLayout<T>.alignment == 0,
+          "Typed array buffer at byte offset \(byteOffset) is not aligned to \(MemoryLayout<T>.alignment) bytes for '\(T.self)'"
+        )
+      }
+      return try body(bytes.bindMemory(to: T.self))
     }
   }
 
   /// Returns a pointer to the first byte of the typed array's data — the beginning of the underlying
   /// ArrayBuffer, advanced by `byteOffset`. The pointer is tied to the ArrayBuffer retained by this
   /// value; it is only valid while this `JavaScriptTypedArray` is alive.
-  private func startPointer() -> UnsafeMutablePointer<UInt8> {
+  private func startPointer() -> UnsafeMutablePointer<UInt8>? {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
+    guard byteLength > 0 else {
+      return nil
+    }
+    let bufferSize = expo.arrayBufferSize(jsiRuntime, arrayBuffer)
+    precondition(
+      byteOffset <= bufferSize && byteLength <= bufferSize - byteOffset,
+      "TypedArray bounds exceed backing ArrayBuffer size"
+    )
     return expo.arrayBufferData(jsiRuntime, arrayBuffer).advanced(by: byteOffset)
   }
 

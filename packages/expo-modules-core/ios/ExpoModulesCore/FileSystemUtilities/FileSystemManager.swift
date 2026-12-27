@@ -23,6 +23,8 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
 
   var isScoped: Bool = false
 
+  private var readOnlyFiles: [URL] = []
+
   @objc
   public init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String, temporaryDirectory: String) {
     self.documentDirectory = documentDirectory
@@ -79,6 +81,7 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
     } else {
       self.init()
     }
+    readOnlyFiles = config.readOnlyFiles
     maybeInitAppGroupSharedDirectories(config.appGroupSharedDirectories)
   }
 
@@ -170,6 +173,7 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
     return FileSystemUtilities.localPathAccess(
       url,
       internalDirectories: directories.map { URL(fileURLWithPath: $0, isDirectory: true) },
+      readOnlyFiles: readOnlyFiles,
       scoped: isScoped
     )
   }

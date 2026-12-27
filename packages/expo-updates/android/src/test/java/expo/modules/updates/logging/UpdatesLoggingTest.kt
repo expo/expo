@@ -220,7 +220,6 @@ class UpdatesLoggingTest {
 
   @Test
   fun testNativeMethods() = runTest {
-    val asyncTestUtil = AsyncTestUtil()
     val filesDirectory = temporaryFolder.newFolder()
     val logger = UpdatesLogger(filesDirectory)
     logger.warn(UpdatesLogMessage.ReaperFailed, values = mapOf("cause" to "Test message"))
@@ -229,17 +228,7 @@ class UpdatesLoggingTest {
     val bundle = entries[0]
     Assert.assertEquals("Error reaping updates: Test message", bundle.getString("message"))
 
-    var rejected = false
-    asyncTestUtil.asyncMethodRunning = true
-    UpdatesModule.clearLogEntries(filesDirectory) { error ->
-      if (error != null) {
-        rejected = true
-        asyncTestUtil.asyncMethodRunning = false
-      }
-      asyncTestUtil.asyncMethodRunning = false
-    }
-    asyncTestUtil.waitForAsyncMethodToFinish("clearLogEntriesAsync timed out", 1000)
-    Assert.assertFalse(rejected)
+    UpdatesModule.clearLogEntries(filesDirectory)
 
     val entries2 = UpdatesModule.readLogEntries(
       filesDirectory,
@@ -256,15 +245,8 @@ class UpdatesLoggingTest {
     PersistentFileLog(EXPO_UPDATES_LOGGING_TAG, filesDirectory).appendEntry(futureEntry.asString()) { appended.countDown() }
     Assert.assertTrue(appended.await(1, TimeUnit.SECONDS))
 
-    val cleared = CountDownLatch(1)
-    var clearError: Exception? = null
-    UpdatesModule.clearLogEntries(filesDirectory) { error ->
-      clearError = error
-      cleared.countDown()
-    }
-    Assert.assertTrue(cleared.await(1, TimeUnit.SECONDS))
+    UpdatesModule.clearLogEntries(filesDirectory)
 
-    Assert.assertNull(clearError)
     Assert.assertEquals(emptyList<String>(), PersistentFileLog(EXPO_UPDATES_LOGGING_TAG, filesDirectory).readEntries())
   }
 

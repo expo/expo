@@ -15,10 +15,13 @@ extension JavaScriptValue {
     defer {
       pointer.deallocate()
     }
-    // The slot holds `undefined`, which owns nothing, until the encode writes over it, so it stays valid
-    // when the encode throws.
     expo.emplaceUndefined(pointer)
-    try encode(Slot(pointer))
+    do {
+      try encode(Slot(pointer))
+    } catch {
+      expo.destroyValues(pointer, 1)
+      throw error
+    }
     return JavaScriptValue(runtime, pointer.move())
   }
 

@@ -240,9 +240,9 @@ describe('package mocks of Expo Modules API 2.0', () => {
   });
 
   it('creates the views of a package without a mock', () => {
-    const { Button } = requireNative('@expo/ui');
+    const { LivePhotoView } = requireNative('expo-live-photo');
 
-    expect(Button.displayName).toBe('Button');
+    expect(LivePhotoView.displayName).toBe('LivePhotoView');
   });
 
   // Jest's `resetMocks` option calls `jest.resetAllMocks()` before each test.

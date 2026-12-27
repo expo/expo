@@ -51,6 +51,7 @@ data class UpdatesConfiguration(
   val maxUpdatesToKeep: Int = UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE,
   val useReactNativeHttpClient: Boolean = true,
   val hasUpdatesOverride: Boolean,
+  val manifestRequestHeaders: Map<String, String> = emptyMap(), // used only in Expo Go, sent only with the manifest request
 
   private val cachedOverrideMap: Map<String, Any>?
 ) {
@@ -145,7 +146,8 @@ data class UpdatesConfiguration(
     disableAntiBrickingMeasures = getDisableAntiBrickingMeasures(context, overrideMap),
     maxUpdatesToKeep = getMaxUpdatesToKeep(context, overrideMap),
     useReactNativeHttpClient = getUseReactNativeHttpClient(context, overrideMap),
-    hasUpdatesOverride = configOverride != null
+    hasUpdatesOverride = configOverride != null,
+    manifestRequestHeaders = overrideMap?.readValueCheckingType<Map<String, String>>(UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY) ?: emptyMap()
   )
 
   val codeSigningConfiguration: CodeSigningConfiguration? by lazy {
@@ -169,6 +171,7 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_SCOPE_KEY_KEY = "scopeKey"
     const val UPDATES_CONFIGURATION_UPDATE_URL_KEY = "updateUrl"
     const val UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY = "requestHeaders"
+    const val UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY = "manifestRequestHeaders"
     const val UPDATES_CONFIGURATION_RUNTIME_VERSION_KEY = "runtimeVersion"
     const val UPDATES_CONFIGURATION_CHECK_ON_LAUNCH_KEY = "checkOnLaunch"
     const val UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_KEY = "launchWaitMs"

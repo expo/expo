@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- Add `react-native-skia` 2.15.7, the new name of `@shopify/react-native-skia`, to the bundled native modules, and add an `expo-doctor` check that asks projects on the old name to migrate. ([#55901](https://github.com/expo/expo/pull/55901) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55901](https://github.com/expo/expo/pull/55901))
+  - expo-modules-autolinking@59.0.7
+  - @expo/fingerprint@0.23.1
+  - babel-preset-expo@59.0.6
+
 ## 59.0.6
 
 ### Patch Changes

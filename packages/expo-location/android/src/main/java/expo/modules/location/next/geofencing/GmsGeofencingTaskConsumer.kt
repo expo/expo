@@ -59,7 +59,7 @@ class GmsGeofencingTaskConsumer(
     val generation = requestGeneration.incrementAndGet()
     fun onRequestFailed(cause: Exception) {
       if (requestGeneration.compareAndSet(generation, generation + 1)) {
-        stopRequestAndReportError(cause)
+        removeGeofencesAndReportError(cause)
       }
     }
     geofencingClient.removeGeofences(currentPendingIntent).addOnFailureListener(::onRequestFailed)
@@ -91,7 +91,7 @@ class GmsGeofencingTaskConsumer(
     val event = intent?.let { GeofencingEvent.fromIntent(it) } ?: return
 
     if (event.hasError()) {
-      stopRequestAndReportError(ApiException(Status(event.errorCode)))
+      removeGeofencesAndReportError(ApiException(Status(event.errorCode)))
       return
     }
 
@@ -129,7 +129,7 @@ class GmsGeofencingTaskConsumer(
     }
   }
 
-  private fun stopRequestAndReportError(cause: Exception) {
+  private fun removeGeofencesAndReportError(cause: Exception) {
     val currentTask = task ?: return
     pendingIntent?.let { runCatching { geofencingClient.removeGeofences(it) } }
     val bundles = listOf(PersistableBundle().apply { putString("error", cause.toGeofencingErrorMessage()) })

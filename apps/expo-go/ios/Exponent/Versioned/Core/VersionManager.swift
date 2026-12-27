@@ -43,13 +43,19 @@ final class VersionManager: EXVersionManagerObjC {
     return getOrCreateAppContext()
   }
 
+  @objc
+  override func createFileRequestHandler() -> RCTFileRequestHandler {
+    return createScopedFileRequestHandler(appContext: getOrCreateAppContext())
+  }
+
   private func getOrCreateAppContext() -> AppContext {
     if let appContext {
       return appContext
     }
 
     let legacyModuleRegistry = createLegacyModuleRegistry(params: params, manifest: manifest)
-    let config = createAppContextConfig()
+    let localAssetPaths = localAssetPaths()
+    let config = createAppContextConfig(localAssetPaths: localAssetPaths)
     let appContext = AppContext(
       legacyModuleRegistry: legacyModuleRegistry,
       config: config
@@ -64,16 +70,12 @@ final class VersionManager: EXVersionManagerObjC {
 
     registerExpoModules(appContext)
 
-    let updatesKernelService = (params["services"] as? [AnyHashable: Any])?["EXUpdatesManager"] as? UpdatesBindingDelegate
-    let allowedLocalAssetPaths = updatesKernelService?.assetFilesMapForScopeKey(manifest.scopeKey())?.values
-      .compactMap { $0 as? String } ?? []
-
     let webViewDataStoreIdentifier = params["webViewDataStoreIdentifier"] as? UUID
       ?? ExperienceStorageScope.webViewDataStoreIdentifier(forScopeKey: manifest.scopeKey())
     let scope = WebViewScope(
       websiteDataStoreIdentifier: webViewDataStoreIdentifier,
       appContext: appContext,
-      allowedLocalAssetPaths: allowedLocalAssetPaths
+      allowedLocalAssetPaths: localAssetPaths
     )
     self.webViewScope = scope
     DispatchQueue.main.async {
@@ -184,7 +186,12 @@ final class VersionManager: EXVersionManagerObjC {
     }
   }
 
-  private func createAppContextConfig() -> AppContextConfig {
+  private func localAssetPaths() -> [String] {
+    let updatesKernelService = (params["services"] as? [AnyHashable: Any])?["EXUpdatesManager"] as? UpdatesBindingDelegate
+    return updatesKernelService?.assetFilesMapForScopeKey(manifest.scopeKey())?.values.compactMap { $0 as? String } ?? []
+  }
+
+  private func createAppContextConfig(localAssetPaths: [String]) -> AppContextConfig {
     guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
       let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
       let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
@@ -204,7 +211,8 @@ final class VersionManager: EXVersionManagerObjC {
       applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
       temporaryDirectory: URL(fileURLWithPath: temporaryDirectory, isDirectory: true),
       userDefaults: userDefaults,
-      keychainServicePrefix: keychainServicePrefix
+      keychainServicePrefix: keychainServicePrefix,
+      readOnlyFiles: localAssetPaths.compactMap { URL(string: $0) }.filter(\.isFileURL)
     )
   }
 }
