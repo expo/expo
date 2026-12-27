@@ -940,7 +940,7 @@ public final class FileDownloader {
     let manifestResponseInfo = manifestPartHeadersAndData.let { it in
       ResponsePartInfo(
         responseHeaderData: responseHeaderData,
-        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.optionalValue(forKey: "expo-signature")),
+        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.stringValueForCaseInsensitiveKey("expo-signature")),
         body: it.1
       )
     }
@@ -951,7 +951,7 @@ public final class FileDownloader {
     directivePartHeadersAndData.let { it in
       ResponsePartInfo(
         responseHeaderData: responseHeaderData,
-        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.optionalValue(forKey: "expo-signature")),
+        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.stringValueForCaseInsensitiveKey("expo-signature")),
         body: it.1
       )
     }

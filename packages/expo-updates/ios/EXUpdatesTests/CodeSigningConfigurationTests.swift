@@ -30,6 +30,19 @@ struct CodeSigningConfigurationTests {
     #expect(chainWithABunchOfNewlinesAndStuff.count == 2)
   }
 
+  @Test
+  func `separateCertificateChain handles end delimiter before begin delimiter`() {
+    let leafCert = getTestCertificate(TestCertificate.chainLeaf)
+    let malformed = "-----END CERTIFICATE-----\n" + leafCert
+    #expect(
+      CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: malformed) == [
+        leafCert.trimmingCharacters(in: .whitespacesAndNewlines)
+      ]
+    )
+    #expect(CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: "-----END CERTIFICATE-----").isEmpty)
+    #expect(CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: "-----BEGIN CERTIFICATE-----").isEmpty)
+  }
+
   // MARK: - createAcceptSignatureHeader
 
   @Suite("createAcceptSignatureHeader")
