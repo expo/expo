@@ -1,12 +1,11 @@
 import fs from 'node:fs';
 import * as nodeModule from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
 
 import { annotateError, formatDiagnostic, type Diagnostic } from './codeframe';
-import { installSourceMapStackTrace } from './stacktrace';
+import { installSourceMapStackTrace, registerSourceMap } from './stacktrace';
 import { toCommonJS } from './transform';
 import { transpile } from './typescript';
 
@@ -107,40 +106,6 @@ function toRealDirname(filePath: string): string {
   }
 }
 
-const hasModuleSourceMapsSupport = typeof nodeModule.setSourceMapsSupport === 'function';
-
-interface SourceMapsState {
-  enabled: boolean;
-  nodeModules?: boolean;
-  generatedCode?: boolean;
-}
-
-function getSourceMapsState(): SourceMapsState {
-  return typeof nodeModule.getSourceMapsSupport === 'function'
-    ? nodeModule.getSourceMapsSupport()
-    : { enabled: !!process.sourceMapsEnabled };
-}
-
-function setSourceMapsState(state: SourceMapsState): void {
-  if (hasModuleSourceMapsSupport) {
-    nodeModule.setSourceMapsSupport(state.enabled, {
-      nodeModules: state.nodeModules ?? false,
-      generatedCode: state.generatedCode ?? false,
-    });
-  } else {
-    process.setSourceMapsEnabled(state.enabled);
-  }
-}
-
-function makeSourceMapTempPath(filename: string) {
-  let basename = path.basename(filename);
-  const queryIdx = basename.search(/[?#]/);
-  if (queryIdx >= 0) {
-    basename = basename.slice(0, queryIdx);
-  }
-  return path.join(os.tmpdir(), `require-utils-${process.pid}-${basename}.map`);
-}
-
 function stripSourceMappingURL(code: string): string {
   return code.replace(/^[ \t]*\/\/[#@][ \t]+sourceMappingURL=.*$/gm, '');
 }
@@ -169,39 +134,16 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
     }
   }
 
-  let mapPath: string | undefined;
-  let priorSourceMapsState: SourceMapsState | undefined;
-  if (opts.sourceMap && !process.isBun) {
-    try {
-      mapPath = makeSourceMapTempPath(compileFilename);
-      fs.writeFileSync(mapPath, opts.sourceMap);
-    } catch (error: any) {
-      mapPath = undefined;
-      // If we fail to write the source map, we can still continue without it, but log a warning since it's likely a misconfiguration
-      console.warn(
-        `Warning: Failed to write source map for ${filename} to ${mapPath}. Source maps will be unavailable for this module.\n${error?.message || error}`
-      );
-    }
-
-    if (mapPath) {
-      inputCode = stripSourceMappingURL(code);
-      // NOTE(@kitten): This needs to be a plain absolute path because Node rejects file: URLs
-      // On Windows, it additionally needs to be a URL.pathname-like format (POSIX with a leading slash)
-      if (path.sep !== '/') {
-        mapPath = `/${mapPath.replaceAll(path.sep, '/')}`;
-      }
-      inputCode += `\n//# sourceMappingURL=${mapPath}`;
-
-      priorSourceMapsState = getSourceMapsState();
-      installSourceMapStackTrace();
-      setSourceMapsState({ enabled: true, nodeModules: true });
-    }
-  }
-
   const mod = Object.assign(new nodeModule.Module(compileFilename, parent), {
     filename: compileFilename,
     paths,
   });
+
+  if (opts.sourceMap && !process.isBun) {
+    inputCode = stripSourceMappingURL(code);
+    installSourceMapStackTrace();
+    registerSourceMap(compileFilename, mod, opts.sourceMap);
+  }
 
   const childIdx = parent?.children?.indexOf(mod) ?? -1;
   if (childIdx >= 0) {
@@ -226,22 +168,6 @@ function compileModule(code: string, filename: string, opts: ModuleOptions) {
       }
     }
     throw error;
-  } finally {
-    if (mapPath) {
-      // Node 24.22 and later lazily parse the source-map, at which point it'll be removed. Looking it up now, forces this to be done in time
-      try {
-        nodeModule.findSourceMap?.(compileFilename);
-      } catch {
-        /* noop */
-      }
-      // Restore, so subsequent requires of node_modules won't have their source-maps read
-      setSourceMapsState(priorSourceMapsState ?? { enabled: false });
-      try {
-        fs.unlinkSync(mapPath);
-      } catch {
-        /* noop */
-      }
-    }
   }
 }
 
