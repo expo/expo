@@ -49,12 +49,13 @@ internal protocol ErrorRecoveryDelegate: AnyObject {
  * (d) crash.
  *
  * Importantly, (b) and (c) will be taken out of the pipeline as soon as the first root view render
- * occurs. If any update modifies persistent state in a non-backwards-compatible way, it isn't
+ * occurs, unless an error is already being handled.
+ * If any update modifies persistent state in a non-backwards-compatible way, it isn't
  * safe to automatically roll back; we use the first root view render as a rough proxy for this
  * (assuming it's unlikely an app will make significant modifications to persisted state before its
  * initial render).
  *
- * Also, the error listener will be unregistered 10 seconds after content has appeared; we assume
+ * Also, the error listener will be unregistered 10 seconds after such a render; we assume
  * that by this point, expo-updates has had enough time to download a new update if there is one,
  * and so there is no more need to trigger the error recovery pipeline.
  *
@@ -307,7 +308,7 @@ public final class ErrorRecovery: NSObject {
   @objc private func handleContentDidAppear() {
     unregisterObservers()
     errorRecoveryQueue.async {
-      // JS can still render after a fatal error, but that launch has already been marked as failed
+      // JS can still render after a fatal error; that must not count as a successful launch
       if self.isRunning {
         return
       }
