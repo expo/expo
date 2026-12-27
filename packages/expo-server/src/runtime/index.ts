@@ -116,7 +116,7 @@ export function createRequestScope<F extends RequestContextFactory>(
     for (const updateHeaders of responseHeadersUpdates) {
       let headers: Headers = result.headers;
       if (typeof updateHeaders === 'function') {
-        headers = updateHeaders(result.headers) || headers;
+        headers = (await updateHeaders(result.headers)) || headers;
       } else if (updateHeaders instanceof Headers) {
         headers = updateHeaders;
       } else if (typeof updateHeaders === 'object' && updateHeaders) {

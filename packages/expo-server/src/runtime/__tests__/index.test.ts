@@ -235,4 +235,22 @@ describe('setResponseHeaders', () => {
     expect(result.status).toBe(204);
     expect(result.headers.get('X-Test')).toBe('1, 2');
   });
+
+  it('awaits async response header callbacks', async () => {
+    const run = createRequestScope(STORE, () => ({}));
+    const result = await run(async () => {
+      setResponseHeaders((async (headers: Headers) => {
+        await Promise.resolve();
+        headers.set('Vary', `${headers.get('Vary')}, Origin`);
+      }) as unknown as (headers: Headers) => void);
+      return new Response(null, {
+        status: 204,
+        headers: {
+          Vary: 'Accept',
+        },
+      });
+    });
+    expect(result.status).toBe(204);
+    expect(result.headers.get('Vary')).toBe('Accept, Origin');
+  });
 });

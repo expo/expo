@@ -50,7 +50,7 @@ import type {
 import { Log } from '../../../log';
 import { isPathInside } from '../../../utils/dir';
 import { env } from '../../../utils/env';
-import { CommandError } from '../../../utils/errors';
+import { CommandError, SilentError } from '../../../utils/errors';
 import { toPosixPath } from '../../../utils/filePath';
 import { getEnvFiles, reloadEnvFiles } from '../../../utils/nodeEnv';
 import { AndroidAppIdResolver } from '../../platforms/android/AndroidAppIdResolver';
@@ -84,6 +84,7 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
+import { ServerBundleRunner } from './ServerBundleRunner';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -158,6 +159,7 @@ interface BundleDirectResult {
   numModifiedFiles: number;
   lastModifiedDate: Date;
   nextRevId: string;
+  revisionOrder?: number;
   bundle: string;
   map: string;
   /** Defined for single-bundle output; artifacts carry these references in their own metadata. */
@@ -210,6 +212,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphs: Map<string, LoaderGraph> = new Map();
+  private serverBundleRunner: ServerBundleRunner | null = null;
+  private isClosingServer = false;
+  private nextRevisionOrder = 1;
   isReactServerComponentsEnabled?: boolean;
   isReactServerRoutesEnabled?: boolean;
 
@@ -850,6 +855,32 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private instanceMetroOptions: Partial<ExpoMetroOptions> = {};
   private serverOutputExtension: '.js' | '.cjs' = '.js';
 
+  private shouldRunBundleInWorker(
+    specificOptions: Partial<ExpoMetroOptions> = {},
+    extras: { hot?: boolean } = {}
+  ): boolean {
+    const isExporting = specificOptions.isExporting ?? this.instanceMetroOptions.isExporting;
+    if (isExporting || specificOptions.modulesOnly || extras.hot) {
+      return false;
+    }
+    const environment =
+      specificOptions.environment ??
+      (this.isReactServerComponentsEnabled ? 'react-server' : 'node');
+    return environment === 'node';
+  }
+
+  private getServerBundleRunner(): ServerBundleRunner {
+    if (this.isClosingServer) {
+      throw new Error('ServerBundleRunner has been closed.');
+    }
+    this.serverBundleRunner ??= new ServerBundleRunner({
+      projectRoot: this.projectRoot,
+      globalPrefix: this.metro?._config.transformer.globalPrefix ?? '',
+      requireCycleIgnorePatterns: this.metro?._config.resolver?.requireCycleIgnorePatterns,
+    });
+    return this.serverBundleRunner;
+  }
+
   private ssrLoadModule: SSRLoadModuleFunc = async (
     filePath,
     specificOptions = {},
@@ -867,6 +898,19 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       filePath ?? getEmptyModulePath(),
       specificOptions
     );
+    if (this.shouldRunBundleInWorker(specificOptions, extras)) {
+      const bundle = {
+        filename: contents.filename,
+        src: contents.src,
+        sourceMap: contents.map,
+        revisionOrder: contents.revisionOrder,
+      };
+      const runner = this.getServerBundleRunner();
+      if (specificOptions.isLoaderBundle) {
+        return (await runner.loadLoaderModule(bundle)) as any;
+      }
+      return (await runner.loadRenderModule(bundle)) as any;
+    }
     return contents.evaluate(extras);
   };
 
@@ -1322,6 +1366,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         debugEvent('env_reload', {});
         // Force reload the environment variables.
         reloadEnvFiles(this.projectRoot, mode);
+        this.serverBundleRunner?.invalidateAll();
       }
     );
   }
@@ -1672,8 +1717,14 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     }
     // Extend the close method to ensure that we clean up the local info.
     const originalClose = server.close.bind(server);
+    this.isClosingServer = false;
 
     server.close = (callback?: (err?: Error) => void) => {
+      this.isClosingServer = true;
+      const runner = this.serverBundleRunner;
+      this.serverBundleRunner = null;
+      // Terminate workers right away so open response streams cannot deadlock `originalClose`.
+      const closeRunnerPromise = runner?.close();
       return originalClose((err?: Error) => {
         this.instance = null;
         this.metro = null;
@@ -1681,7 +1732,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         this.hmrServer = null;
         this.ssrHmrClients = new Map();
         this.loaderGraphs.clear();
-        callback?.(err);
+        if (closeRunnerPromise) {
+          void closeRunnerPromise.finally(() => callback?.(err));
+        } else {
+          callback?.(err);
+        }
       });
     };
 
@@ -1922,12 +1977,19 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     filePath: string,
     { platform }: { platform: string }
   ): Promise<null | Record<string, Function> | Response> {
-    // TODO: Cache the evaluated function.
     try {
       const apiRoute = await this.bundleApiRoute(filePath, { platform });
 
       if (!apiRoute?.src) {
         return null;
+      }
+      if (this.shouldRunBundleInWorker({ platform })) {
+        return await this.getServerBundleRunner().loadRouteModule({
+          filename: apiRoute.filename,
+          src: apiRoute.src,
+          sourceMap: apiRoute.map,
+          revisionOrder: apiRoute.revisionOrder,
+        });
       }
       return evalMetroNoHandling(this.projectRoot, apiRoute.src, apiRoute.filename, apiRoute.map);
     } catch (error) {
@@ -2042,6 +2104,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 
       return undefined;
     } catch (error: any) {
+      if (this.isClosingServer && error instanceof SilentError) {
+        throw error;
+      }
       throw Object.assign(
         new CommandError(
           'LOADER_EXECUTION_FAILED',
@@ -2183,8 +2248,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     for (const { entryFilePath } of changedLoaderGraphs) {
       debugEvent('loader_graph_changed', { path: entryFilePath });
     }
-
-    this.clearServerModules();
 
     this.broadcastMessage('sendDevCommand', {
       name: 'loader-invalidate',
@@ -2380,6 +2443,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         options.getRunModuleStatement = getServerRunModuleStatement(resolvedEntryFilePath, options);
       }
 
+      // Assign right before serializing because Metro mutates graphs in place across updates.
+      const revisionOrder = this.nextRevisionOrder++;
+
       // TODO(@kitten): Yearns for a refactor. The typings here were and are questionable
       const bundle = await serializer(
         // NOTE: Using absolute path instead of relative input path is a breaking change.
@@ -2473,6 +2539,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           : delta.added.size + delta.modified.size + delta.deleted.size,
         lastModifiedDate: revision.date,
         nextRevId: revision.id,
+        revisionOrder,
         bundle: bundleCode,
         map: bundleMap,
         metadata,

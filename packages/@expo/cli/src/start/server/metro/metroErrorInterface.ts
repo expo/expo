@@ -9,7 +9,7 @@ import { convertEntryPointToRelative, getMetroServerRoot } from '@expo/config/pa
 import { parseWebBuildErrors } from '@expo/log-box-utils';
 import { resolveFrom } from '@expo/require-utils';
 import chalk from 'chalk';
-import { stripVTControlCharacters } from 'node:util';
+import { inspect, stripVTControlCharacters } from 'node:util';
 import path from 'path';
 import type { StackFrame } from 'stacktrace-parser';
 import { parse } from 'stacktrace-parser';
@@ -48,6 +48,20 @@ function formatPaths(config: { filePath: string | null; line?: number; col?: num
   );
 }
 
+function normalizeMetroError(error: unknown): Error & { [HAS_LOGGED_SYMBOL]?: boolean } {
+  if (typeof error === 'object' && error !== null) {
+    return error as Error & { [HAS_LOGGED_SYMBOL]?: boolean };
+  }
+  return new Error(String(error));
+}
+
+function formatMetroErrorMessage(error: Error): string {
+  if (typeof error.message === 'string') {
+    return error.message;
+  }
+  return inspect(error, { colors: false });
+}
+
 export async function logMetroErrorWithStack(
   projectRoot: string,
   {
@@ -57,30 +71,42 @@ export async function logMetroErrorWithStack(
   }: {
     stack: MetroStackFrame[];
     codeFrame?: CodeFrame;
-    error: Error & { [HAS_LOGGED_SYMBOL]?: boolean };
+    error: unknown;
   }
 ) {
-  if (error instanceof SilentError || error[HAS_LOGGED_SYMBOL]) {
+  const normalizedError = normalizeMetroError(error);
+  if (normalizedError instanceof SilentError || normalizedError[HAS_LOGGED_SYMBOL]) {
     return;
   }
-  error[HAS_LOGGED_SYMBOL] = true;
+  if (Object.isExtensible(normalizedError)) {
+    Object.defineProperty(normalizedError, HAS_LOGGED_SYMBOL, {
+      value: true,
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
 
-  event('server_error', { error: event.error(error), stack });
+  event('server_error', { error: event.error(normalizedError), stack });
 
   // process.stdout.write('\u001b[0m'); // Reset attributes
   // process.stdout.write('\u001bc'); // Reset the terminal
 
   Log.log();
-  Log.log(chalk.red('Metro error: ') + error.message);
+  Log.log(chalk.red('Metro error: ') + formatMetroErrorMessage(normalizedError));
   Log.log();
 
-  if (error instanceof CommandError) {
+  if (normalizedError instanceof CommandError) {
     return;
   }
 
   Log.log(
-    getStackAsFormattedLog(projectRoot, { stack, codeFrame, error, showCollapsedFrames: true })
-      .stack
+    getStackAsFormattedLog(projectRoot, {
+      stack,
+      codeFrame,
+      error: normalizedError,
+      showCollapsedFrames: true,
+    }).stack
   );
 }
 
@@ -228,20 +254,19 @@ export async function logMetroError(
   {
     error,
   }: {
-    error: Error & {
-      [HAS_LOGGED_SYMBOL]?: boolean;
-    };
+    error: unknown;
   }
 ) {
-  if (error instanceof SilentError || error[HAS_LOGGED_SYMBOL]) {
+  const normalizedError = normalizeMetroError(error);
+  if (normalizedError instanceof SilentError || normalizedError[HAS_LOGGED_SYMBOL]) {
     return;
   }
-  const stack = parseErrorStack(projectRoot, error.stack);
+  const stack = parseErrorStack(projectRoot, normalizedError.stack);
 
   const log = new LogBoxLog({
     level: 'static',
     message: {
-      content: error.message,
+      content: formatMetroErrorMessage(normalizedError),
       substitutions: [],
     },
     isComponentError: false,
@@ -252,20 +277,24 @@ export async function logMetroError(
 
   await new Promise((res) => log.symbolicate('stack', res));
 
-  logMetroErrorWithStack(projectRoot, {
+  await logMetroErrorWithStack(projectRoot, {
     stack: log.symbolicated?.stack?.stack ?? [],
     codeFrame: log.codeFrame,
-    error,
+    error: normalizedError,
   });
 }
 
 /** @returns the html required to render the static metro error as an SPA. */
-function logFromError({ error, projectRoot }: { error: Error; projectRoot: string }): LogBoxLog {
+function logFromError({ error, projectRoot }: { error: unknown; projectRoot: string }): LogBoxLog {
+  const normalizedError = normalizeMetroError(error);
   const data = parseWebBuildErrors({
-    error,
+    error: normalizedError,
     projectRoot,
     parseErrorStack,
   });
+  if (typeof data.message.content !== 'string') {
+    data.message.content = formatMetroErrorMessage(normalizedError);
+  }
   return new LogBoxLog(data as LogBoxLogData);
 }
 
@@ -354,13 +383,16 @@ export async function getErrorOverlayHtmlAsync({
 
 function parseErrorStack(
   projectRoot: string,
-  stack?: string
+  stack?: unknown
 ): (StackFrame & { collapse?: boolean })[] {
   if (stack == null) {
     return [];
   }
   if (Array.isArray(stack)) {
     return stack;
+  }
+  if (typeof stack !== 'string') {
+    return [];
   }
 
   const serverRoot = getMetroServerRoot(projectRoot);

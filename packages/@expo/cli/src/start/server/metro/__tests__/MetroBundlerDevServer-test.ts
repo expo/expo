@@ -526,6 +526,47 @@ describe('startAsync', () => {
       'http://127.0.0.1:3000'
     );
   });
+
+  it('closes any active server bundle runner immediately and rejects new ones on server.close()', async () => {
+    let finishOriginalClose: ((err?: Error) => void) | undefined;
+    let finishRunnerClose: (() => void) | undefined;
+    jest.mocked(instantiateMetroAsync).mockResolvedValueOnce({
+      metro: { _config: { transformer: {} }, _bundler: {} },
+      middleware: { use: jest.fn() },
+      server: {
+        listen: jest.fn(),
+        close: jest.fn((cb?: (err?: Error) => void) => {
+          finishOriginalClose = cb;
+        }),
+      },
+    } as any);
+
+    const devServer = await getStartedDevServer({ port: 3000 });
+    const mockClose = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRunnerClose = resolve;
+        })
+    );
+    devServer['serverBundleRunner'] = { close: mockClose } as any;
+
+    const onClosed = jest.fn();
+    devServer.getInstance()!.server.close(onClosed);
+
+    // Runner close starts before `originalClose` finishes so open streams cannot deadlock shutdown.
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    expect(() => devServer['getServerBundleRunner']()).toThrow(
+      'ServerBundleRunner has been closed.'
+    );
+
+    finishOriginalClose?.();
+    await Promise.resolve();
+    expect(onClosed).not.toHaveBeenCalled();
+
+    finishRunnerClose?.();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(onClosed).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('watchEnvironmentVariables', () => {
@@ -1068,6 +1109,27 @@ describe('loader graph invalidation', () => {
     recordLoaderGraph(devServer, '/app/index.tsx');
     changeFiles({ addedFiles: [['lib/other.ts']] });
     expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+  });
+
+  it('sends `loader-invalidate` without clearing the server module registry', async () => {
+    const { devServer, broadcastMessage, changeFiles } = await startDevServerWithFileWatcher();
+    recordLoaderGraph(devServer, '/app/index.tsx', { imports: ['/lib/data.ts'] });
+
+    const clearModules = jest.fn();
+    const globalObj = globalThis as Record<string, unknown>;
+    const previousClear = globalObj.__c;
+    globalObj.__c = clearModules;
+    try {
+      changeFiles({ modifiedFiles: [['lib/data.ts']] });
+      expect(broadcastMessage.mock.calls).toEqual([loaderInvalidate]);
+      expect(clearModules).not.toHaveBeenCalled();
+    } finally {
+      if (previousClear === undefined) {
+        delete globalObj.__c;
+      } else {
+        globalObj.__c = previousClear;
+      }
+    }
   });
 
   type FileChange = [canonicalPath: string, metadata?: { isSymlink: boolean }];
