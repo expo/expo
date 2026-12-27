@@ -31,8 +31,15 @@ function getBannerColors(type: 'load' | 'refresh') {
     : { color: '#ffffff', backgroundColor: '#404040' };
 }
 
+let isAgentBannerVisible = false;
+
 export function showLoading(message: string, type: 'load' | 'refresh') {
+  isAgentBannerVisible = false;
   const { color, backgroundColor } = getBannerColors(type);
+  showBanner(message, color, backgroundColor);
+}
+
+function showBanner(message: string, color: string, backgroundColor: string) {
   getDevLoadingView()?.showMessage(
     message,
     processColor(color),
@@ -42,6 +49,10 @@ export function showLoading(message: string, type: 'load' | 'refresh') {
 }
 
 export function hideLoading() {
+  // Updates end while changes are held, such as the first update of a lazy bundle.
+  if (isAgentBannerVisible) {
+    return;
+  }
   getDevLoadingView()?.hide();
 }
 
@@ -52,10 +63,29 @@ export function showDisconnectedBanner() {
   if (process.env.EXPO_OS === 'ios' && isRunningInExpoGo()) {
     return;
   }
+  isAgentBannerVisible = false;
   const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
   DevLoadingView.showMessage('Fast Refresh disconnected. Reload app to\u00A0reconnect.', 'error', {
     dismissButton: true,
   });
+}
+
+const AGENT_BANNER_MESSAGE = 'Agent is making changes';
+const AGENT_BANNER_TEXT_COLOR = '#ffffff';
+const AGENT_BANNER_BACKGROUND_COLOR = '#6d28d9';
+
+export function showAgentBanner() {
+  isAgentBannerVisible = true;
+  showBanner(AGENT_BANNER_MESSAGE, AGENT_BANNER_TEXT_COLOR, AGENT_BANNER_BACKGROUND_COLOR);
+}
+
+export function hideAgentBanner() {
+  // The dev server sends the resume command and Fast Refresh's `update-start` on separate sockets,
+  // so the "Refreshing..." message can already be in place of the agent banner.
+  if (isAgentBannerVisible) {
+    isAgentBannerVisible = false;
+    hideLoading();
+  }
 }
 
 export function resetErrorOverlay() {
