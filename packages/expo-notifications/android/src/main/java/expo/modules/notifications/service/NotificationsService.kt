@@ -20,6 +20,7 @@ import expo.modules.notifications.service.delegates.ExpoSchedulingDelegate
 import expo.modules.notifications.service.interfaces.HandlingDelegate
 import expo.modules.notifications.service.interfaces.PresentationDelegate
 import expo.modules.notifications.service.interfaces.SchedulingDelegate
+import java.util.Date
 import kotlin.concurrent.thread
 
 /**
@@ -339,9 +340,10 @@ open class NotificationsService : BroadcastReceiver() {
      *
      * @param context Context this is being called from
      * @param identifier Notification identifier
+     * @param triggerDate Date the notification is due, used to tell an early delivery from a due one
      * @return [PendingIntent] triggering [NotificationsService], triggering notification of given ID.
      */
-    fun createNotificationTrigger(context: Context, identifier: String): PendingIntent {
+    fun createNotificationTrigger(context: Context, identifier: String, triggerDate: Date? = null): PendingIntent {
       val intent = Intent(
         NOTIFICATION_EVENT_ACTION,
         getUriBuilder()
@@ -355,6 +357,7 @@ open class NotificationsService : BroadcastReceiver() {
         }
         intent.putExtra(EVENT_TYPE_KEY, TRIGGER_TYPE)
         intent.putExtra(IDENTIFIER_KEY, identifier)
+        triggerDate?.let { intent.putExtra(TRIGGER_DATE_KEY, it.time) }
       }
 
       // We're defaulting to the behaviour prior API 31 (mutable) even though Android recommends immutability
