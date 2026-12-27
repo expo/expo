@@ -743,10 +743,11 @@ open class NotificationsService : BroadcastReceiver() {
       intent.extras?.getParcelable(NOTIFICATION_REQUEST_KEY)!!
     )
 
-  open fun onNotificationTriggered(context: Context, intent: Intent) =
-    getSchedulingDelegate(context).triggerNotification(
-      intent.extras?.getString(IDENTIFIER_KEY)!!
-    )
+  open fun onNotificationTriggered(context: Context, intent: Intent) {
+    val identifier = intent.extras?.getString(IDENTIFIER_KEY)!!
+    val schedulingDelegate = getSchedulingDelegate(context)
+    schedulingDelegate.triggerNotification(identifier)
+  }
 
   open fun onRemoveScheduledNotifications(context: Context, intent: Intent) =
     getSchedulingDelegate(context).removeScheduledNotifications(
