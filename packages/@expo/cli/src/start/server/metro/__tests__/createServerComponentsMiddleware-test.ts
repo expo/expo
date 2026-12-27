@@ -1,3 +1,6 @@
+import { Log } from '../../../../log';
+import { evalMetroAndWrapFunctions } from '../../getStaticRenderFunctions';
+import { DirectBundleCache } from '../DirectBundleCache';
 import { createServerComponentsMiddleware } from '../createServerComponentsMiddleware';
 
 function setup() {
@@ -149,4 +152,104 @@ it('writes the registered export names into the production manifest', async () =
   expect(files.get('_expo/rsc/web/action-manifest.js').contents).toBe(
     'module.exports = ' + JSON.stringify(manifest)
   );
+});
+
+it('returns an empty 503 without logging when a server action bundle disposes during shutdown, and keeps 500 logging for live errors', async () => {
+  const logSpy = jest.spyOn(Log, 'log').mockImplementation(() => {});
+  const evaluateAction = jest.fn(() => ({ save: async () => {} }));
+  const cache = new DirectBundleCache<{
+    metadata: any;
+    evaluate: typeof evaluateAction;
+  }>();
+  const actionEntered = Promise.withResolvers<void>();
+  const releaseAction = Promise.withResolvers<void>();
+  let liveFailure: Error | null = null;
+
+  const rendererBundle = `
+    exports.renderRsc = async function (_args, opts) {
+      const { chunks } = opts.resolveClientEntry('./actions.ts', true);
+      await opts.loadServerModuleRsc(chunks[0]);
+      return new ReadableStream();
+    };
+  `;
+  const wrappedRenderer = evalMetroAndWrapFunctions<{ renderRsc: Function }>(
+    '/app',
+    rendererBundle,
+    '/app/rsc-renderer.js',
+    undefined,
+    false
+  );
+
+  const middleware = createServerComponentsMiddleware('/app', {
+    rscPath: '/_flight',
+    instanceMetroOptions: {
+      mode: 'development',
+      isExporting: false,
+      baseUrl: '',
+      routerRoot: 'app',
+      asyncRoutes: false,
+    },
+    useClientRouter: true,
+    routerOptions: {},
+    createModuleId: (file) => file,
+    ssrLoadModuleContents: (async (file: string) => {
+      if (liveFailure) {
+        throw liveFailure;
+      }
+      return await cache.getOrBuild({
+        graphId: file,
+        serializerKey: 'action',
+        cacheOutput: false,
+        getCurrentRevision: async () => null,
+        updateGraph: async () => ({ revision: { id: 'rev-1' } }),
+        serialize: async () => {
+          actionEntered.resolve();
+          await releaseAction.promise;
+          return {
+            metadata: {
+              reactServerReferences: ['file:///app/actions.ts'],
+              reactServerExportNames: { 'file:///app/actions.ts': ['save'] },
+            },
+            evaluate: evaluateAction,
+          };
+        },
+      });
+    }) as any,
+    ssrLoadModuleArtifacts: jest.fn() as any,
+    ssrLoadModule: jest.fn(async (file: string | null) => {
+      if (file?.endsWith('rsc-renderer.js')) {
+        return wrappedRenderer;
+      }
+      return { default: () => ({}) };
+    }) as any,
+  });
+
+  const makePost = () =>
+    middleware.handler.POST(
+      new Request('http://localhost/_flight/web/ACTION_./actions.ts/save.txt', {
+        method: 'POST',
+        headers: { 'expo-platform': 'web' },
+        body: '[]',
+      })
+    );
+
+  // 1. Disposing the cache while the nested action bundle is pending returns an empty 503 quietly
+  const shutdownResponsePromise = makePost();
+  await actionEntered.promise;
+  cache.dispose();
+  releaseAction.resolve();
+
+  const shutdownResponse = await shutdownResponsePromise;
+  expect(shutdownResponse.status).toBe(503);
+  expect(await shutdownResponse.text()).toBe('');
+  expect(logSpy).not.toHaveBeenCalled();
+  expect(evaluateAction).not.toHaveBeenCalled();
+
+  // 2. An ordinary error on a live server still logs via logMetroError and returns a 500 response
+  liveFailure = new Error('live action bundle error');
+  const liveResponse = await makePost();
+  expect(liveResponse.status).toBe(500);
+  expect(await liveResponse.text()).toContain('live action bundle error');
+  expect(logSpy).toHaveBeenCalled();
+  logSpy.mockRestore();
 });
