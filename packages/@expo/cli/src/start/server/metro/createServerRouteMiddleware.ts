@@ -14,6 +14,7 @@ import resolveFrom from 'resolve-from';
 
 import { CommandError } from '../../../utils/errors';
 import { runWithServerRequestCleanup } from './ServerBundleRunner';
+import { endResponseForDevServerShutdown, isDevServerShutdownError } from './devServerShutdown';
 import { fetchManifest } from './fetchRouterManifest';
 import { getErrorOverlayHtmlAsync } from './metroErrorInterface';
 import {
@@ -121,33 +122,25 @@ export function createRouteHandlerMiddleware(
         );
       },
       async getHtml(request, route) {
+        const { exp } = options.config;
+        const useServerRendering = exp.web?.output === 'server';
+        const immutableRequest = useServerRendering ? new ImmutableRequest(request) : undefined;
         try {
-          const { exp } = options.config;
-          const useServerRendering = exp.web?.output === 'server';
-
           const { content } = await options.getStaticPageAsync(
             request.url,
             route,
-            useServerRendering ? new ImmutableRequest(request) : undefined
+            immutableRequest
           );
           return content;
         } catch (error: any) {
           // Forward the Metro server response as-is. It won't be pretty, but at least it will be accurate.
-
+          let overlayHtml: string;
           try {
-            return new Response(
-              await getErrorOverlayHtmlAsync({
-                error,
-                projectRoot,
-                routerRoot: options.routerRoot,
-              }),
-              {
-                status: 500,
-                headers: {
-                  'Content-Type': 'text/html',
-                },
-              }
-            );
+            overlayHtml = await getErrorOverlayHtmlAsync({
+              error,
+              projectRoot,
+              routerRoot: options.routerRoot,
+            });
           } catch (staticError: any) {
             event('static_overlay_failed', { error: String(staticError?.message ?? staticError) });
             // Fallback error for when Expo Router is misconfigured in the project.
@@ -165,6 +158,12 @@ export function createRouteHandlerMiddleware(
               }
             );
           }
+          return new Response(overlayHtml, {
+            status: 500,
+            headers: {
+              'Content-Type': 'text/html',
+            },
+          });
         }
       },
       async handleRouteError(error) {
@@ -204,8 +203,8 @@ export function createRouteHandlerMiddleware(
         const resolvedFunctionPath = path.isAbsolute(route.file)
           ? route.file
           : path.join(options.appDir, route.file);
+        event('api_route_bundling', { path: event.path(resolvedFunctionPath) });
         try {
-          event('api_route_bundling', { path: event.path(resolvedFunctionPath) });
           return await options.bundleApiRoute(resolvedFunctionPath!);
         } catch (error: any) {
           return new Response(
@@ -237,15 +236,10 @@ export function createRouteHandlerMiddleware(
         const resolvedFunctionPath = path.isAbsolute(route.file)
           ? route.file
           : path.join(options.appDir, route.file);
+        event('middleware_bundling', { path: event.path(resolvedFunctionPath) });
+        let middlewareModule: any;
         try {
-          event('middleware_bundling', { path: event.path(resolvedFunctionPath) });
-          const middlewareModule = (await options.bundleApiRoute(resolvedFunctionPath!)) as any;
-
-          if ((middlewareModule.unstable_settings as MiddlewareSettings)?.matcher) {
-            warnInvalidMiddlewareMatcherSettings(middlewareModule.unstable_settings?.matcher);
-          }
-
-          return middlewareModule;
+          middlewareModule = await options.bundleApiRoute(resolvedFunctionPath!);
         } catch (error: any) {
           return new Response(
             'Failed to load middleware: ' + resolvedFunctionPath + '\n\n' + error.message,
@@ -257,6 +251,12 @@ export function createRouteHandlerMiddleware(
             }
           );
         }
+
+        if ((middlewareModule?.unstable_settings as MiddlewareSettings)?.matcher) {
+          warnInvalidMiddlewareMatcherSettings(middlewareModule.unstable_settings?.matcher);
+        }
+
+        return middlewareModule;
       },
       async getLoaderData(request, route) {
         const response = await options.executeLoaderAsync(route, new ImmutableRequest(request));
@@ -278,6 +278,14 @@ export function createRouteHandlerMiddleware(
   );
 
   const wrapped: typeof handler = (req, res, next) =>
-    runWithServerRequestCleanup(() => handler(req, res, next));
+    runWithServerRequestCleanup(() =>
+      handler(req, res, (error?: unknown) => {
+        if (isDevServerShutdownError(error)) {
+          endResponseForDevServerShutdown(res);
+          return;
+        }
+        next(error);
+      })
+    );
   return wrapped;
 }

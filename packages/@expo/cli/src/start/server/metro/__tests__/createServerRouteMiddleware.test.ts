@@ -2,13 +2,20 @@ import type { MiddlewareMatcher } from 'expo-server';
 import { createRequestHandler } from 'expo-server/adapter/http';
 import { ImmutableRequest } from 'expo-server/private';
 
+import { CommandError } from '../../../../utils/errors';
+import { DirectBundleCacheDisposedError } from '../DirectBundleCache';
 import { createRouteHandlerMiddleware } from '../createServerRouteMiddleware';
+import { runWithDevServerShutdownSignal } from '../devServerShutdown';
 import { fetchManifest } from '../fetchRouterManifest';
+import { getErrorOverlayHtmlAsync } from '../metroErrorInterface';
 import { warnInvalidMiddlewareMatcherSettings, warnInvalidWebOutput } from '../router';
 
 jest.mock('expo-server/adapter/http', () => ({ createRequestHandler: jest.fn() }));
 jest.mock('resolve-from', () => ({ silent: jest.fn(() => '/expo-router') }));
 jest.mock('../fetchRouterManifest', () => ({ fetchManifest: jest.fn() }));
+jest.mock('../metroErrorInterface', () => ({
+  getErrorOverlayHtmlAsync: jest.fn(async () => '<html>overlay</html>'),
+}));
 jest.mock('../router', () => ({
   ...jest.requireActual('../router'),
   warnInvalidWebOutput: jest.fn(),
@@ -61,6 +68,97 @@ describe(createRouteHandlerMiddleware, () => {
       );
     }
   );
+
+  it('destroys the response without calling outer next on shutdown errors, with or without cause', async () => {
+    const shutdownController = new AbortController();
+    const requestEntered = Promise.withResolvers<void>();
+    const releaseRequest = Promise.withResolvers<void>();
+
+    jest.mocked(createRequestHandler).mockReturnValueOnce((async (
+      _req: any,
+      _res: any,
+      next: (err?: unknown) => void
+    ) => {
+      requestEntered.resolve();
+      await releaseRequest.promise;
+      // Forward a plain error with NO cause to verify the AsyncLocalStorage shutdown signal path
+      next(new Error('replaced without cause'));
+    }) as any);
+
+    const middleware = createRouteHandlerMiddleware('/', {
+      appDir: '/app',
+      routerRoot: 'app',
+      getStaticPageAsync: jest.fn(),
+      bundleApiRoute: jest.fn(),
+      executeLoaderAsync: jest.fn(),
+      config: {
+        exp: {
+          name: 'test',
+          slug: 'test',
+          web: { output: 'server' },
+        },
+        pkg: {},
+        rootConfig: {},
+        staticConfigPath: null,
+        dynamicConfigPath: null,
+      },
+      headers: {},
+    } as unknown as Parameters<typeof createRouteHandlerMiddleware>[1]);
+
+    const openRes = {
+      writableEnded: false,
+      destroyed: false,
+      destroy: jest.fn(),
+    };
+    const outerNext = jest.fn();
+    const inFlight = runWithDevServerShutdownSignal(shutdownController.signal, () =>
+      middleware({} as any, openRes as any, outerNext)
+    );
+    await requestEntered.promise;
+    shutdownController.abort();
+    releaseRequest.resolve();
+    await inFlight;
+
+    expect(openRes.destroy).toHaveBeenCalledTimes(1);
+    expect(outerNext).not.toHaveBeenCalled();
+    expect(getErrorOverlayHtmlAsync).not.toHaveBeenCalled();
+  });
+
+  it('intercepts cause-wrapped DirectBundleCacheDisposedError in next() without calling outer next', async () => {
+    const wrappedError = new CommandError('API_ROUTE', 'failed', {
+      cause: new DirectBundleCacheDisposedError(),
+    });
+    jest.mocked(createRequestHandler).mockReturnValueOnce(((_req: any, _res: any, next: any) => {
+      next(wrappedError);
+    }) as any);
+
+    const middleware = createRouteHandlerMiddleware('/', {
+      appDir: '/app',
+      routerRoot: 'app',
+      getStaticPageAsync: jest.fn(),
+      bundleApiRoute: jest.fn(),
+      executeLoaderAsync: jest.fn(),
+      config: {
+        exp: { name: 'test', slug: 'test', web: { output: 'server' } },
+        pkg: {},
+        rootConfig: {},
+        staticConfigPath: null,
+        dynamicConfigPath: null,
+      },
+      headers: {},
+    } as unknown as Parameters<typeof createRouteHandlerMiddleware>[1]);
+
+    const openRes = {
+      writableEnded: false,
+      destroyed: false,
+      destroy: jest.fn(),
+    };
+    const outerNext = jest.fn();
+    await middleware({} as any, openRes as any, outerNext);
+    expect(openRes.destroy).toHaveBeenCalledTimes(1);
+    expect(outerNext).not.toHaveBeenCalled();
+    expect(getErrorOverlayHtmlAsync).not.toHaveBeenCalled();
+  });
 });
 
 describe(warnInvalidMiddlewareMatcherSettings, () => {

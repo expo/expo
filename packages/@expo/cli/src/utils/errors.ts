@@ -25,9 +25,10 @@ export class CommandError extends Error {
 
   constructor(
     public code: string,
-    message: string = ''
+    message: string = '',
+    options?: ErrorOptions
   ) {
-    super('');
+    super('', options);
     // If e.toString() was called to get `message` we don't want it to look
     // like "Error: Error:".
     if (message.startsWith(ERROR_PREFIX)) {
@@ -52,7 +53,11 @@ export class SilentError extends CommandError {
     const message =
       (typeof messageOrError === 'string' ? messageOrError : messageOrError?.message) ??
       'This error should fail silently in the CLI';
-    super('SILENT', message);
+    super(
+      'SILENT',
+      message,
+      messageOrError instanceof Error ? { cause: messageOrError } : undefined
+    );
     if (typeof messageOrError !== 'string') {
       // forward the props of the incoming error for tests or processes outside of expo-cli that use expo cli internals.
       this.stack = messageOrError?.stack ?? this.stack;

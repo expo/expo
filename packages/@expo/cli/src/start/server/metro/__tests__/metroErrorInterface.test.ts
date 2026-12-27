@@ -2,8 +2,15 @@ import { events } from '2g';
 import { vol } from 'memfs';
 
 import { Log } from '../../../../log';
+import { CommandError, SilentError } from '../../../../utils/errors';
 import * as interactive from '../../../../utils/interactive';
+import { DirectBundleCacheDisposedError } from '../DirectBundleCache';
 import { MetroTerminalReporter } from '../MetroTerminalReporter';
+import {
+  DevServerClosedError,
+  isDevServerShutdownError,
+  runWithDevServerShutdownSignal,
+} from '../devServerShutdown';
 import { LogBoxLog } from '../log-box/LogBoxLog';
 import {
   attachImportStackToRootMessage,
@@ -429,5 +436,79 @@ describe('logMetroError', () => {
         message: expect.objectContaining({ content: '{ status: 404 }' }),
       })
     );
+  });
+
+  it('suppresses logging and overlay work during dev server shutdown or for disposed errors', async () => {
+    const shutdownController = new AbortController();
+    shutdownController.abort();
+
+    // 1. Inside an aborted shutdown signal scope, even a plain error without cause is suppressed
+    const unrelatedError = new Error('wrapped without cause');
+    await runWithDevServerShutdownSignal(shutdownController.signal, async () => {
+      await logMetroError('/app', { error: unrelatedError });
+      await logMetroErrorWithStack('/app', { error: unrelatedError, stack: [] });
+      await logMetroErrorAsync({ projectRoot: '/app', error: unrelatedError });
+      const html = await getErrorOverlayHtmlAsync({
+        projectRoot: '/app',
+        routerRoot: 'app',
+        error: unrelatedError,
+      });
+      expect(html).toBe('');
+    });
+
+    // 2. Outside HTTP, DevServerClosedError, DirectBundleCacheDisposedError, and cause-wrapped errors are suppressed
+    const closed = new DevServerClosedError();
+    const disposed = new DirectBundleCacheDisposedError();
+    const wrappedClosed = new CommandError('API_ROUTE', 'failed', { cause: closed });
+    const wrappedCommand = new CommandError('API_ROUTE', 'failed', { cause: disposed });
+    const wrappedSilent = new SilentError(disposed);
+    for (const error of [closed, disposed, wrappedClosed, wrappedCommand, wrappedSilent]) {
+      expect(isDevServerShutdownError(error)).toBe(true);
+      await logMetroError('/app', { error });
+      await logMetroErrorWithStack('/app', { error, stack: [] });
+      await logMetroErrorAsync({ projectRoot: '/app', error });
+      await expect(
+        getErrorOverlayHtmlAsync({ projectRoot: '/app', routerRoot: 'app', error })
+      ).resolves.toBe('');
+    }
+
+    // 3. Cyclic cause chains terminate safely without throwing
+    const cyclicA = new Error('a') as Error & { cause?: unknown };
+    const cyclicB = new Error('b') as Error & { cause?: unknown };
+    cyclicA.cause = cyclicB;
+    cyclicB.cause = cyclicA;
+    expect(isDevServerShutdownError(cyclicA)).toBe(false);
+
+    expect(Log.log).not.toHaveBeenCalled();
+    expect(LogBoxLog).not.toHaveBeenCalled();
+    expect(events('metro')).not.toHaveBeenCalled();
+
+    // 4. MetroTerminalReporter suppresses bundle_build_failed and bundling_error during shutdown
+    const terminal = { log: jest.fn(), status: jest.fn(), persistStatus: jest.fn() };
+    const reporter = new MetroTerminalReporter('/app', terminal as any);
+    reporter.update({
+      type: 'bundle_build_started',
+      buildID: 'shutdown-build',
+      bundleDetails: {
+        entryFile: '/app/index.js',
+        platform: 'web',
+        bundleType: 'bundle',
+        dev: true,
+        minify: false,
+        customResolverOptions: {},
+        customTransformOptions: {},
+      },
+      isPrefetch: false,
+    });
+    jest.mocked(events('metro')).mockClear();
+
+    runWithDevServerShutdownSignal(shutdownController.signal, () => {
+      reporter.update({ type: 'bundle_build_failed', buildID: 'shutdown-build' });
+      reporter.update({ type: 'bundling_error', error: new Error('Metro ended') });
+    });
+
+    expect((reporter as any)._activeBundles.size).toBe(0);
+    expect(terminal.log).not.toHaveBeenCalled();
+    expect(events('metro')).not.toHaveBeenCalled();
   });
 });

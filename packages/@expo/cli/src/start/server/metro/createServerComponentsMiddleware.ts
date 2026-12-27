@@ -29,6 +29,7 @@ import {
   type ExpoMetroOptions,
   getMetroOptionsFromUrl,
 } from '../middleware/metroOptions';
+import { isDevServerShutdownError } from './devServerShutdown';
 import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metroErrorInterface';
 import { event } from './rscEvents';
 import { getServerEntryArtifact, persistServerArtifacts } from './serverArtifacts';
@@ -114,6 +115,10 @@ export function createServerComponentsMiddleware(
           routerOptions,
         });
       } catch (error: any) {
+        if (isDevServerShutdownError(error)) {
+          // Throw a 503 Response on shutdown because expo-server's rsc middleware logs non-Response errors
+          throw new Response(null, { status: 503 });
+        }
         // If you get a codeFrame error during SSR like when using a Class component in React Server Components, then this
         // will throw with:
         // {
