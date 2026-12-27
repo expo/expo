@@ -70,6 +70,7 @@ open class NotificationsService : BroadcastReceiver() {
     const val TEXT_INPUT_NOTIFICATION_RESPONSE_KEY = "textInputNotificationResponse"
     const val IDENTIFIERS_KEY = "identifiers"
     const val IDENTIFIER_KEY = "identifier"
+    const val TRIGGER_DATE_KEY = "triggerDate"
     const val NOTIFICATION_BEHAVIOR_KEY = "notificationBehavior"
     const val NOTIFICATIONS_KEY = "notifications"
     const val NOTIFICATION_REQUEST_KEY = "notificationRequest"
