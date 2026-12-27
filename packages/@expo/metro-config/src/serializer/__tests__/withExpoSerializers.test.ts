@@ -5,6 +5,7 @@ import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping';
 import { performance } from 'node:perf_hooks';
 import vm from 'node:vm';
 
+import { getDefaultConfig } from '../../ExpoMetroConfig';
 import * as graphAssets from '../../transform-worker/getAssets';
 import { createGranularChunkingStrategy } from '../chunking/createGranularChunkingStrategy';
 import { microBundle, projectRoot } from '../fork/__tests__/mini-metro';
@@ -16,9 +17,11 @@ import {
 import type { ExpoSerializerOptions } from '../fork/baseJSBundle';
 import { serializeServerBundleAsync } from '../serializeServerBundle';
 import { flattenSourceMap } from '../sourceMap';
-import type { SerialAsset, Serializer } from '../withExpoSerializers';
+import type { ExpoStockSerializerRecord, SerialAsset, Serializer } from '../withExpoSerializers';
 import {
+  EXPO_STOCK_SERIALIZER_SYMBOL,
   createSerializerFromSerialProcessors,
+  withExpoSerializers,
   withSerializerPlugins,
 } from '../withExpoSerializers';
 
@@ -3292,6 +3295,86 @@ describe('serializes', () => {
 
       expect(artifacts.length).toBe(1);
       expect(artifacts[0].metadata.loaderReferences).toEqual([]);
+    });
+  });
+
+  describe('stock serializer identity record', () => {
+    it('attaches a non-enumerable callback record on stock getDefaultConfig serializers', () => {
+      const config = getDefaultConfig(projectRoot);
+      const customSerializer = config.serializer.customSerializer as unknown as Record<
+        symbol,
+        ExpoStockSerializerRecord | undefined
+      >;
+      const record = customSerializer[EXPO_STOCK_SERIALIZER_SYMBOL];
+      expect(record).toBeDefined();
+      expect(record!.customSerializer).toBe(config.serializer.customSerializer);
+      expect(record!.getRunModuleStatement).toBe(config.serializer.getRunModuleStatement);
+      expect(record!.getModulesRunBeforeMainModule).toBe(
+        config.serializer.getModulesRunBeforeMainModule
+      );
+      expect(record!.processModuleFilter).toBe(config.serializer.processModuleFilter);
+      expect(record!.experimentalSerializerHook).toBe(config.serializer.experimentalSerializerHook);
+      expect(record!.isThirdPartyModule).toBe(config.serializer.isThirdPartyModule);
+      expect(record!.createModuleIdFactory).toBe(config.serializer.createModuleIdFactory);
+      expect(record!.getPolyfills).toBe(config.serializer.getPolyfills);
+      expect(record!.canCacheStaticArtifacts()).toBe(true);
+
+      // Reflects in-place mutation and object replacement on captured transformer.assetPlugins and serializer.getModulesRunBeforeMainModule
+      const mutableConfig = config as any;
+      (mutableConfig.transformer.assetPlugins as string[]).push('./mutated-plugin.js');
+      expect(record!.canCacheStaticArtifacts()).toBe(false);
+      (mutableConfig.transformer.assetPlugins as string[]).length = 0;
+      expect(record!.canCacheStaticArtifacts()).toBe(true);
+      mutableConfig.transformer = {
+        ...mutableConfig.transformer,
+        assetPlugins: ['./replaced-plugin.js'],
+      };
+      expect(record!.canCacheStaticArtifacts()).toBe(false);
+      mutableConfig.transformer = {
+        ...mutableConfig.transformer,
+        assetPlugins: [],
+      };
+      expect(record!.canCacheStaticArtifacts()).toBe(true);
+
+      const originalGetModulesRunBeforeMainModule = config.serializer.getModulesRunBeforeMainModule;
+      mutableConfig.serializer.getModulesRunBeforeMainModule = () => ['./custom-bootstrap.js'];
+      expect(record!.canCacheStaticArtifacts()).toBe(false);
+      mutableConfig.serializer.getModulesRunBeforeMainModule =
+        originalGetModulesRunBeforeMainModule;
+      expect(record!.canCacheStaticArtifacts()).toBe(true);
+      mutableConfig.serializer = {
+        ...mutableConfig.serializer,
+        getModulesRunBeforeMainModule: () => ['./replaced-bootstrap.js'],
+      };
+      expect(record!.canCacheStaticArtifacts()).toBe(false);
+
+      // Non-enumerable symbol is not copied by Object.assign and identity fails through a Proxy
+      const assigned = Object.assign(jest.fn(), config.serializer.customSerializer);
+      expect((assigned as any)[EXPO_STOCK_SERIALIZER_SYMBOL]).toBeUndefined();
+      const proxied = new Proxy(config.serializer.customSerializer!, {});
+      expect((proxied as any)[EXPO_STOCK_SERIALIZER_SYMBOL]?.customSerializer).not.toBe(proxied);
+    });
+
+    it('omits the stock record when pre-asset plugins or custom serializer wrappers are supplied', () => {
+      const withEmptyPlugins = getDefaultConfig(projectRoot, {
+        unstable_beforeAssetSerializationPlugins: [],
+      });
+      expect(
+        (withEmptyPlugins.serializer.customSerializer as any)[EXPO_STOCK_SERIALIZER_SYMBOL]
+      ).toBeUndefined();
+
+      const withCustom = withExpoSerializers({
+        projectRoot,
+        serializer: { customSerializer: jest.fn() as any },
+      } as any);
+      expect(
+        (withCustom.serializer.customSerializer as any)[EXPO_STOCK_SERIALIZER_SYMBOL]
+      ).toBeUndefined();
+
+      const withExtraProcessor = withSerializerPlugins({ projectRoot } as any, []);
+      expect(
+        (withExtraProcessor.serializer.customSerializer as any)[EXPO_STOCK_SERIALIZER_SYMBOL]
+      ).toBeUndefined();
     });
   });
 });

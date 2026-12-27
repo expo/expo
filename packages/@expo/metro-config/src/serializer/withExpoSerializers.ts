@@ -53,6 +53,26 @@ function getTreeShakeSerializer() {
 export type Serializer = NonNullable<ConfigT['serializer']['customSerializer']>;
 
 /**
+ * Snapshot of the stock serializer callbacks produced by `getDefaultConfig()`.
+ * Stored non-enumerably on the stock `customSerializer` function under
+ * `EXPO_STOCK_SERIALIZER_SYMBOL` so `@expo/cli` can verify exact callback identities before
+ * caching serialized dev bundles.
+ */
+export interface ExpoStockSerializerRecord {
+  readonly customSerializer: Serializer;
+  readonly getRunModuleStatement: unknown;
+  readonly getModulesRunBeforeMainModule: unknown;
+  readonly processModuleFilter: unknown;
+  readonly experimentalSerializerHook: unknown;
+  readonly isThirdPartyModule: unknown;
+  readonly createModuleIdFactory: unknown;
+  readonly getPolyfills: unknown;
+  readonly canCacheStaticArtifacts: () => boolean;
+}
+
+export const EXPO_STOCK_SERIALIZER_SYMBOL = Symbol.for('expo.metro.stockSerializer');
+
+/**
  * Single-bundle output. An object result carries the graph's references as `metadata`, like the JS
  * artifact of artifact output. A `string` result cannot carry them.
  */

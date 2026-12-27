@@ -31,7 +31,11 @@ import { getWatchFolders } from './getWatchFolders';
 import { getRewriteRequestUrl } from './rewriteRequestUrl';
 import type { JSModule } from './serializer/getCssDeps';
 import { isVirtualModule } from './serializer/sideEffects';
-import { withExpoSerializers } from './serializer/withExpoSerializers';
+import {
+  EXPO_STOCK_SERIALIZER_SYMBOL,
+  withExpoSerializers,
+  type ExpoStockSerializerRecord,
+} from './serializer/withExpoSerializers';
 import { getPostcssConfigHash } from './transform-worker/postcss';
 import { toPosixPath } from './utils/filePath';
 import { getPkgVersion } from './utils/getPkgVersion';
@@ -500,7 +504,39 @@ export function getDefaultConfig(
   // Expo defaults to the Node crawler and watcher, where Metro defaults to Watchman.
   (metroConfig.resolver as { useWatchman: boolean }).useWatchman = false;
 
-  return withExpoSerializers(metroConfig, { unstable_beforeAssetSerializationPlugins });
+  const hadCustomSerializer = metroConfig.serializer?.customSerializer != null;
+  const result = withExpoSerializers(metroConfig, { unstable_beforeAssetSerializationPlugins });
+  if (
+    !hadCustomSerializer &&
+    unstable_beforeAssetSerializationPlugins == null &&
+    result.serializer?.customSerializer
+  ) {
+    const stockGetModulesRunBeforeMainModule = result.serializer.getModulesRunBeforeMainModule;
+    const record: ExpoStockSerializerRecord = Object.freeze({
+      customSerializer: result.serializer.customSerializer,
+      getRunModuleStatement: result.serializer.getRunModuleStatement,
+      getModulesRunBeforeMainModule: stockGetModulesRunBeforeMainModule,
+      processModuleFilter: result.serializer.processModuleFilter,
+      experimentalSerializerHook: result.serializer.experimentalSerializerHook,
+      isThirdPartyModule: result.serializer.isThirdPartyModule,
+      createModuleIdFactory: result.serializer.createModuleIdFactory,
+      getPolyfills: result.serializer.getPolyfills,
+      canCacheStaticArtifacts: () => {
+        const capturedConfig = metroConfig as MetroConfig;
+        const assetPlugins = capturedConfig.transformer?.assetPlugins;
+        return (
+          capturedConfig.serializer?.getModulesRunBeforeMainModule ===
+            stockGetModulesRunBeforeMainModule &&
+          (assetPlugins == null || (Array.isArray(assetPlugins) && assetPlugins.length === 0))
+        );
+      },
+    });
+    Object.defineProperty(result.serializer.customSerializer, EXPO_STOCK_SERIALIZER_SYMBOL, {
+      enumerable: false,
+      value: record,
+    });
+  }
+  return result;
 }
 
 /** Use to access the Expo Metro transformer path */
