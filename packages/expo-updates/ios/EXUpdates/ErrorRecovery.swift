@@ -306,15 +306,23 @@ public final class ErrorRecovery: NSObject {
 
   @objc private func handleContentDidAppear() {
     unregisterObservers()
-    delegate?.markSuccessfulLaunchForLaunchedUpdate()
     errorRecoveryQueue.async {
+      // JS can still render after a fatal error, but that launch has already been marked as failed
+      if self.isRunning {
+        return
+      }
+      self.delegate?.markSuccessfulLaunchForLaunchedUpdate()
       self.rctContentHasAppeared = true
       // the launch now counts as "successful" so we don't want to roll back;
       // remove any extraneous tasks from the pipeline as such
       self.pipeline = self.pipeline.filter({ task in
         task == .waitForRemoteUpdate || task == .crash
       })
+      self.unsetRCTErrorHandlersAfterDelay()
     }
+  }
+
+  private func unsetRCTErrorHandlersAfterDelay() {
     // wait 10s before unsetting error handlers; even though we won't try to relaunch if our handlers
     // are triggered after now, we still want to give the app a reasonable window of time to start the
     // ErrorRecoveryTaskWaitForRemoteUpdate task and check for a new update is there is one

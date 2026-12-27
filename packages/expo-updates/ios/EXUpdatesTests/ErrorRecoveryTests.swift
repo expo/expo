@@ -122,6 +122,7 @@ struct ErrorRecoveryTests {
 
     errorRecovery.startMonitoring()
     NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
 
     #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
 
@@ -201,6 +202,7 @@ struct ErrorRecoveryTests {
 
     errorRecovery.startMonitoring()
     NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
     #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
 
     let error = NSError(domain: "wat", code: 1)
@@ -390,6 +392,7 @@ struct ErrorRecoveryTests {
 
     errorRecovery.startMonitoring()
     NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
     #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
 
     // if RCTContentDidAppear has already fired, we don't want to roll back to an older update
@@ -434,6 +437,41 @@ struct ErrorRecoveryTests {
   }
 
   @Test
+  func `NoRemoteUpdate_RCTContentDidAppearAfterError`() throws {
+    let (testQueue, errorRecovery) = setUp()
+    let mockDelegate = MockErrorRecoveryDelegate(
+      config: try UpdatesConfig.config(fromDictionary: [
+        UpdatesConfig.EXUpdatesConfigUpdateUrlKey: "https://example.com",
+        UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: "1",
+      ]),
+      relaunchCompletionParams: (nil, true)
+    )
+    mockDelegate.remoteLoadStatus = .Idle
+    errorRecovery.delegate = mockDelegate
+
+    errorRecovery.startMonitoring()
+    errorRecovery.handle(error: NSError(domain: "wat", code: 1))
+    NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
+
+    #expect(mockDelegate.verifyCount(.markFailedLaunchForLaunchedUpdate) == 1)
+    #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 0)
+
+    // should still fall back to the cached update instead of crashing
+    errorRecovery.notify(newRemoteLoadStatus: .Idle)
+    testQueue.flush()
+    testQueue.flush()
+    #expect(mockDelegate.verifyCount(.relaunch) == 1)
+    #expect(mockDelegate.verifyCount(.throwException) == 0)
+
+    // the update launched by the fallback counts as successful once it renders
+    errorRecovery.startMonitoring()
+    NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
+    #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
+  }
+
+  @Test
   func `NoRemoteUpdate_RCTContentDidAppear`() throws {
     let (testQueue, errorRecovery) = setUp()
     let mockDelegate = MockErrorRecoveryDelegate(
@@ -448,6 +486,7 @@ struct ErrorRecoveryTests {
 
     errorRecovery.startMonitoring()
     NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
     #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
 
     let error = NSError(domain: "wat", code: 1)
@@ -503,6 +542,7 @@ struct ErrorRecoveryTests {
 
     errorRecovery.startMonitoring()
     NotificationCenter.default.post(name: NSNotification.Name.RCTContentDidAppear, object: nil)
+    testQueue.flush()
     #expect(mockDelegate.verifyCount(.markSuccessfulLaunchForLaunchedUpdate) == 1)
 
     let error = NSError(domain: "wat", code: 1)
