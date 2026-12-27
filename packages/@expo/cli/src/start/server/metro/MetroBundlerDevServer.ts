@@ -167,6 +167,11 @@ interface BundleDirectResult {
   assets?: readonly BundleAssetWithFileHashes[];
 }
 
+type SerializedBundle = Pick<
+  BundleDirectResult,
+  'bundle' | 'map' | 'metadata' | 'artifacts' | 'assets'
+>;
+
 interface MetroModuleContentsResult extends BundleDirectResult {
   filename: string;
 }
@@ -210,6 +215,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphs: Map<string, LoaderGraph> = new Map();
+  private revisionBundles: WeakMap<GraphRevision, Map<string, SerializedBundle>> = new WeakMap();
   isReactServerComponentsEnabled?: boolean;
   isReactServerRoutesEnabled?: boolean;
 
@@ -1322,6 +1328,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         debugEvent('env_reload', {});
         // Force reload the environment variables.
         reloadEnvFiles(this.projectRoot, mode);
+        this.revisionBundles = new WeakMap();
       }
     );
   }
@@ -2241,11 +2248,13 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       });
     };
 
-    const revPromise = this.getMetroRevision(resolvedEntryFilePath, {
-      graphOptions,
-      transformOptions,
-      resolverOptions,
-    });
+    const getLatestRevision = () =>
+      this.getMetroRevision(resolvedEntryFilePath, {
+        graphOptions,
+        transformOptions,
+        resolverOptions,
+      });
+    const revPromise = getLatestRevision();
 
     bundlePerfLogger?.point('resolvingAndTransformingDependencies_start');
     bundlePerfLogger?.annotate({
@@ -2334,6 +2343,41 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         },
       });
       bundlePerfLogger?.point('resolvingAndTransformingDependencies_end');
+
+      const buildInfo = {
+        numModifiedFiles: delta.reset
+          ? delta.added.size + revision.prepend.length
+          : delta.added.size + delta.modified.size + delta.deleted.size,
+        lastModifiedDate: revision.date,
+        nextRevId: revision.id,
+      };
+
+      let revisionBundles: Map<string, SerializedBundle> | undefined;
+      const revisionBundleKey = JSON.stringify(serializerOptions);
+      if (
+        !this.instanceMetroOptions.isExporting &&
+        !getSourceUrl &&
+        // Every `react-server` request builds its own graph.
+        environment !== 'react-server'
+      ) {
+        // `updateGraph` returns an outdated revision to a request whose changes were picked up by a
+        // concurrent one, so look up the latest.
+        const latestRevision = (await getLatestRevision()) ?? revision;
+        revisionBundles = this.revisionBundles.get(latestRevision);
+        if (!revisionBundles) {
+          revisionBundles = new Map();
+          this.revisionBundles.set(latestRevision, revisionBundles);
+        }
+        const cachedBundle = revisionBundles.get(revisionBundleKey);
+        if (cachedBundle) {
+          this.metro._reporter.update({
+            buildID: getBuildID(buildNumber),
+            type: 'bundle_build_done',
+          });
+          return { ...buildInfo, ...cachedBundle };
+        }
+      }
+
       bundlePerfLogger?.point('serializingBundle_start');
 
       const shouldAddToIgnoreList = this.metro._shouldAddModuleToIgnoreList.bind(this.metro);
@@ -2467,22 +2511,18 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         metadata ??= getModuleReferences(revision.graph.dependencies.values(), isServer);
       }
 
-      const result = {
-        numModifiedFiles: delta.reset
-          ? delta.added.size + revision.prepend.length
-          : delta.added.size + delta.modified.size + delta.deleted.size,
-        lastModifiedDate: revision.date,
-        nextRevId: revision.id,
+      const serializedBundle: SerializedBundle = {
         bundle: bundleCode,
         map: bundleMap,
         metadata,
         ...exportResources,
       };
+      revisionBundles?.set(revisionBundleKey, serializedBundle);
       this.metro._reporter.update({
         buildID: getBuildID(buildNumber),
         type: 'bundle_build_done',
       });
-      return result;
+      return { ...buildInfo, ...serializedBundle };
     } catch (error: any) {
       // Mark the error so we know how to format and return it later.
       if (error) {

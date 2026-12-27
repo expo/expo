@@ -741,6 +741,101 @@ describe('API Route output warning', () => {
   );
 });
 
+describe('_bundleDirectAsync', () => {
+  const emptyDelta = { reset: false, added: new Map(), modified: new Map(), deleted: new Set() };
+
+  function createDevServerForBundling() {
+    const createRevision = (id: string) => ({
+      id,
+      date: new Date(0),
+      graphId: 'graph',
+      prepend: [],
+      graph: { dependencies: new Map(), transformOptions: { platform: 'web' } },
+    });
+    const devServer = createDevServerForStaticPageTests();
+    const initialRevision = createRevision('1');
+    const state = { latest: initialRevision, updated: initialRevision };
+    const update = jest.fn();
+    const serializer = jest.fn(async () => ({ code: `bundle ${state.latest.id}`, map: '{}' }));
+    devServer['metro'] = {
+      _config: {
+        projectRoot: '/app',
+        transformer: { asyncRequireModulePath: 'asyncRequire' },
+        serializer: { getModulesRunBeforeMainModule: () => [] },
+        server: {},
+      },
+      _reporter: { update },
+      _shouldAddModuleToIgnoreList: () => false,
+      _resolveRelativePath: async () => '/app/asyncRequire.js',
+      getNewBuildNumber: () => 1,
+      getBundler: () => ({
+        updateGraph: async () => ({ revision: state.updated, delta: emptyDelta }),
+      }),
+    } as any;
+    devServer['getMetroRevision'] = jest.fn(async () => state.latest) as any;
+    devServer['getMetroSerializer'] = jest.fn(() => serializer) as any;
+
+    return {
+      devServer,
+      serializer,
+      state,
+      update,
+      createRevision,
+      bundle: (serializerOptions = {}) =>
+        devServer['_bundleDirectAsync']('/app/index.js', {
+          transformOptions: {
+            dev: true,
+            minify: false,
+            platform: 'web',
+            customTransformOptions: { environment: 'client' },
+            type: 'module',
+            unstable_transformProfile: 'default',
+          },
+          resolverOptions: { customResolverOptions: {}, dev: true },
+          graphOptions: { lazy: false, shallow: false },
+          serializerOptions: serializerOptions as any,
+        }),
+    };
+  }
+
+  test('serializes an unchanged graph once per set of serializer options', async () => {
+    const { bundle, serializer, update } = createDevServerForBundling();
+    const first = await bundle();
+    expect(await bundle()).toEqual(first);
+    expect(serializer).toHaveBeenCalledTimes(1);
+    expect(update.mock.calls.map(([event]) => event.type)).toEqual([
+      'bundle_build_started',
+      'bundle_build_done',
+      'bundle_build_started',
+      'bundle_build_done',
+    ]);
+    await bundle({ excludeSource: true });
+    expect(serializer).toHaveBeenCalledTimes(2);
+  });
+
+  test('serializes again after the graph changes', async () => {
+    const { bundle, state, createRevision } = createDevServerForBundling();
+    await bundle();
+    state.latest = state.updated = createRevision('2');
+    expect(await bundle()).toMatchObject({ bundle: 'bundle 2' });
+  });
+
+  test('does not reuse an outdated bundle when a concurrent request updated the graph', async () => {
+    const { bundle, state, createRevision } = createDevServerForBundling();
+    await bundle();
+    state.latest = createRevision('2');
+    expect(await bundle()).toMatchObject({ bundle: 'bundle 2' });
+  });
+
+  test('serializes on every call while exporting', async () => {
+    const { bundle, devServer, serializer } = createDevServerForBundling();
+    devServer['instanceMetroOptions'].isExporting = true;
+    await bundle();
+    await bundle();
+    expect(serializer).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('getStaticPageAsync', () => {
   beforeEach(() => {
     jest.mocked(getConfig).mockReturnValue({
