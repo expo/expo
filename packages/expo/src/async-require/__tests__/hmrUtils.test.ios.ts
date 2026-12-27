@@ -46,11 +46,14 @@ test('hides the message', () => {
   expect(devLoadingView.hide).toHaveBeenCalled();
 });
 
-test('shows the agent banner in purple', () => {
-  showAgentBanner();
+test.each([
+  [undefined, 'Agent is making changes…'],
+  ['Claude', 'Claude is making changes…'],
+])('shows the agent banner in purple for agent %s', (agent, message) => {
+  showAgentBanner(agent);
 
   expect(devLoadingView.showMessage).toHaveBeenCalledWith(
-    'Agent is making changes',
+    message,
     processColor('#ffffff'),
     processColor('#6d28d9'),
     false
