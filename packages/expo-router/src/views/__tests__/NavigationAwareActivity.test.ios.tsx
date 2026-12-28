@@ -707,6 +707,110 @@ test('cleans up effects while preserving local state', async () => {
   expect(renderedValues.at(-1)).toBe(1);
 });
 
+describe('modals', () => {
+  test('keep the tab below a modal visible', async () => {
+    await renderRouter({
+      _layout: () => (
+        <Stack activityEnabled>
+          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        </Stack>
+      ),
+      '(tabs)/_layout': () => (
+        <Tabs activityEnabled>
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="other" />
+        </Tabs>
+      ),
+      '(tabs)/index': () => <View testID="index" />,
+      '(tabs)/other': () => <View testID="other" />,
+      modal: () => <View testID="modal" />,
+    });
+    await act(() => router.navigate('/other'));
+    await act(() => router.push('/modal'));
+
+    expectActivityModes({ index: ['hidden'], other: ['visible'], modal: ['visible'] });
+  });
+
+  test('keep the tab below stacked modals visible', async () => {
+    await renderRouter({
+      _layout: () => (
+        <Stack activityEnabled>
+          <Stack.Screen name="a" options={{ presentation: 'formSheet' }} />
+        </Stack>
+      ),
+      '(tabs)/_layout': () => (
+        <Tabs activityEnabled>
+          <Tabs.Screen name="index" />
+        </Tabs>
+      ),
+      '(tabs)/index': () => <View testID="index" />,
+      a: () => <View testID="a" />,
+      b: () => <View testID="b" />,
+    });
+    await act(() => router.push('/a'));
+    await act(() => router.push('/b'));
+
+    expectActivityModes({ index: ['visible'], a: ['visible'], b: ['visible'] });
+  });
+
+  test('do not count toward the stack depth', async () => {
+    await renderRouter({
+      _layout: () => (
+        <Stack activityEnabled>
+          <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        </Stack>
+      ),
+      index: () => <View testID="index" />,
+      b: () => <View testID="b" />,
+      c: () => <View testID="c" />,
+      modal: () => <View testID="modal" />,
+    });
+    await act(() => router.push('/b'));
+    await act(() => router.push('/modal'));
+    expectActivityModes({ index: ['visible'], b: ['visible'], modal: ['visible'] });
+
+    await act(() => router.back());
+    await act(() => router.push('/c'));
+    await act(() => router.push('/modal'));
+    expectActivityModes({ index: ['hidden'], b: ['visible'], c: ['visible'], modal: ['visible'] });
+  });
+
+  test('hide the tab below when they cover the full screen', async () => {
+    await renderRouter({
+      _layout: () => (
+        <Stack activityEnabled>
+          <Stack.Screen name="modal" options={{ presentation: 'fullScreenModal' }} />
+        </Stack>
+      ),
+      '(tabs)/_layout': () => (
+        <Tabs activityEnabled>
+          <Tabs.Screen name="index" />
+        </Tabs>
+      ),
+      '(tabs)/index': () => <View testID="index" />,
+      modal: () => <View testID="modal" />,
+    });
+    await act(() => router.push('/modal'));
+
+    expectActivityModes({ index: ['hidden'], modal: ['visible'] });
+  });
+
+  test('keep the screen below a JavaScript stack modal visible', async () => {
+    await renderRouter({
+      _layout: () => (
+        <JSStack activityEnabled={1}>
+          <JSStack.Screen name="modal" options={{ presentation: 'modal', animation: 'none' }} />
+        </JSStack>
+      ),
+      index: () => <View testID="index" />,
+      modal: () => <View testID="modal" />,
+    });
+    await act(() => router.push('/modal'));
+
+    expectActivityModes({ index: ['visible'], modal: ['visible'] });
+  });
+});
+
 test('throws outside a screen', async () => {
   await expect(
     async () => await render(<NavigationAwareActivity>content</NavigationAwareActivity>)

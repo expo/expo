@@ -245,6 +245,7 @@ export function useDescriptors<
     return (
       <NavigationActivityProvider
         key={route.key}
+        routeKey={route.key}
         activityThreshold={activityThreshold}
         // `false` also stops ancestor navigators from hiding this subtree.
         activityDisabled={screenActivityEnabled === false}>
