@@ -197,9 +197,10 @@ export interface DateTimePickerProps {
   is24Hour?: boolean;
   /**
    * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
-   * date", and the layout direction. Defaults to the device's language. This prop has no effect when
-   * `displayedComponents` is `'hourAndMinute'`.
+   * month and weekday names, the first day of the week, the digits, the headline date, the
+   * Material 3 texts such as "Select date", and the layout direction. Defaults to the app's
+   * language, which is the device's language unless the user picks one for the app in the system
+   * settings. This prop has no effect when `displayedComponents` is `'hourAndMinute'`.
    */
   locale?: string;
   /**
@@ -317,8 +318,10 @@ export interface DateRangePickerProps {
   elementColors?: DatePickerElementColors;
   /**
    * The language of the picker, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
-   * date", and the layout direction. Defaults to the device's language.
+   * month and weekday names, the first day of the week, the digits, the headline date, the
+   * Material 3 texts such as "Select date", and the layout direction. Defaults to the app's
+   * language, which is the device's language unless the user picks one for the app in the system
+   * settings.
    */
   locale?: string;
   /**
@@ -412,8 +415,10 @@ export interface DatePickerDialogProps {
   selectableDates?: { start?: Date; end?: Date };
   /**
    * The language of the dialog, as a BCP 47 language tag such as `'fr-FR'` or `'ar'`. It sets the
-   * month and weekday names, the digits, the headline date, the Material 3 texts such as "Select
-   * date", and the layout direction. Defaults to the device's language.
+   * month and weekday names, the first day of the week, the digits, the headline date, the
+   * Material 3 texts such as "Select date", the default button labels, and the layout direction.
+   * Defaults to the app's language, which is the device's language unless the user picks one for
+   * the app in the system settings.
    */
   locale?: string;
   onDateSelected?: (date: Date) => void;
@@ -458,12 +463,12 @@ export function DatePickerDialog(props: DatePickerDialogProps) {
 export interface DateRangePickerDialogProps extends Omit<DateRangePickerProps, 'modifiers'> {
   /**
    * The label for the button that confirms the selected range.
-   * Defaults to the system "Ok" string.
+   * Defaults to the system "Ok" string, in the language set by `locale`.
    */
   confirmButtonLabel?: string;
   /**
    * The label for the button that dismisses the dialog.
-   * Defaults to the system "Cancel" string.
+   * Defaults to the system "Cancel" string, in the language set by `locale`.
    */
   dismissButtonLabel?: string;
   /** The tint color to use on the picker elements and dialog buttons. */
