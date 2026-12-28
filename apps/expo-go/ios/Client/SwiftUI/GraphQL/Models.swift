@@ -156,6 +156,10 @@ struct AppUpdate: Identifiable, Codable, Equatable {
   let expoGoSDKVersion: String?
   let platform: String
   let manifestPermalink: String
+
+  var launchURL: String {
+    return updateLaunchURL(permalink: manifestPermalink)
+  }
 }
 
 struct Snack: Identifiable, Codable, Equatable {
@@ -270,7 +274,7 @@ struct SnacksListByName: Codable {
 
 extension App {
   func toExpoProject() -> ExpoProject {
-    let latestUpdateUrl = firstTwoBranches.first?.updates.first?.manifestPermalink
+    let latestUpdateUrl = firstTwoBranches.first?.updates.first?.launchURL
 
     return ExpoProject(
       id: id,
