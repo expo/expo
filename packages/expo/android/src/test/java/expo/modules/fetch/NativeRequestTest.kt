@@ -3,8 +3,16 @@
 package expo.modules.fetch
 
 import com.google.common.truth.Truth.assertThat
+import io.mockk.mockk
+import io.mockk.verifyOrder
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
 import org.junit.Test
+import java.io.IOException
+import java.net.URL
+import java.util.concurrent.AbstractExecutorService
+import java.util.concurrent.TimeUnit
 
 class NativeRequestTest {
   private val jsonMediaType = "application/json".toMediaTypeOrNull()
@@ -29,5 +37,30 @@ class NativeRequestTest {
     val body = buildRequestBody("POST", "hello".toByteArray(), jsonMediaType)
     assertThat(body).isNotNull()
     assertThat(body!!.contentLength()).isEqualTo(5L)
+  }
+
+  @Test
+  fun `the response starts before a request that fails immediately`() {
+    val response = mockk<NativeResponse>(relaxed = true)
+    val client = OkHttpClient.Builder()
+      .dispatcher(Dispatcher(SameThreadExecutor()))
+      .addInterceptor { throw IOException("denied") }
+      .build()
+
+    NativeRequest(mockk(relaxed = true), response).start(client, URL("https://example.test/"), NativeRequestInit(), null)
+
+    verifyOrder {
+      response.onStarted()
+      response.onFailure(any(), any())
+    }
+  }
+
+  private class SameThreadExecutor : AbstractExecutorService() {
+    override fun execute(command: Runnable) = command.run()
+    override fun shutdown() = Unit
+    override fun shutdownNow(): List<Runnable> = emptyList()
+    override fun isShutdown() = false
+    override fun isTerminated() = false
+    override fun awaitTermination(timeout: Long, unit: TimeUnit) = true
   }
 }

@@ -12,7 +12,8 @@ import EXManifests
 final class VersionManager: EXVersionManagerObjC {
   var appContext: AppContext?
   var legacyModuleRegistry: EXModuleRegistry?
-  private var hasRegisteredExpoModules = false
+  private var webViewScope: WebViewScope?
+  private var webViewSurfacePresenterObserver: WebViewSurfacePresenterObserver?
 
   let params: [AnyHashable: Any]
 
@@ -30,7 +31,6 @@ final class VersionManager: EXVersionManagerObjC {
     self.manifest = manifest
 
     configureReact(
-      enableTurboModules: true,
       fatalHandler: fatalHandler,
       logFunction: logFunction,
       logThreshold: logThreshold
@@ -43,17 +43,19 @@ final class VersionManager: EXVersionManagerObjC {
     return getOrCreateAppContext()
   }
 
+  @objc
+  override func createFileRequestHandler() -> RCTFileRequestHandler {
+    return createScopedFileRequestHandler(appContext: getOrCreateAppContext())
+  }
+
   private func getOrCreateAppContext() -> AppContext {
     if let appContext {
-      if !hasRegisteredExpoModules {
-        registerExpoModules(appContext)
-        hasRegisteredExpoModules = true
-      }
       return appContext
     }
 
     let legacyModuleRegistry = createLegacyModuleRegistry(params: params, manifest: manifest)
-    let config = createAppContextConfig()
+    let localAssetPaths = localAssetPaths()
+    let config = createAppContextConfig(localAssetPaths: localAssetPaths)
     let appContext = AppContext(
       legacyModuleRegistry: legacyModuleRegistry,
       config: config
@@ -67,15 +69,54 @@ final class VersionManager: EXVersionManagerObjC {
     appContext.constants = EXConstantsBinding(params: params)
 
     registerExpoModules(appContext)
-    hasRegisteredExpoModules = true
+
+    let webViewDataStoreIdentifier = params["webViewDataStoreIdentifier"] as? UUID
+      ?? ExperienceStorageScope.webViewDataStoreIdentifier(forScopeKey: manifest.scopeKey())
+    let scope = WebViewScope(
+      websiteDataStoreIdentifier: webViewDataStoreIdentifier,
+      appContext: appContext,
+      allowedLocalAssetPaths: localAssetPaths
+    )
+    self.webViewScope = scope
+    DispatchQueue.main.async {
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+    }
 
     return appContext
+  }
+
+  @objc
+  override func observeWebViewMounting(_ hostWrapper: ExpoHostWrapper) {
+    DispatchQueue.main.async { [weak self, weak hostWrapper] in
+      guard let self, let hostWrapper, let scope = self.webViewScope else {
+        return
+      }
+      WebViewScopeRegistry.setLastRegisteredScope(scope)
+      self.webViewSurfacePresenterObserver = WebViewScopeRegistry.observe(hostWrapper: hostWrapper, scope: scope)
+    }
   }
 
   /**
    Invalidates the app context when the bridge is about to be rebuilt.
    */
   override func invalidate() {
+    let observer = webViewSurfacePresenterObserver
+    let scope = webViewScope
+    webViewSurfacePresenterObserver = nil
+    webViewScope = nil
+    if observer != nil || scope != nil {
+      let cleanup = {
+        MainActor.assumeIsolated {
+          observer?.invalidate()
+          WebViewScopeRegistry.clearLastRegisteredScope(ifMatching: scope)
+        }
+      }
+      if Thread.isMainThread {
+        cleanup()
+      } else {
+        DispatchQueue.main.async(execute: cleanup)
+      }
+    }
     appContext = nil
     super.invalidate()
   }
@@ -85,8 +126,7 @@ final class VersionManager: EXVersionManagerObjC {
    */
   @objc
   override func extraModules() -> [Any] {
-    // Ideally if we don't initialize the app context here, but unfortunately there is no better place in bridge lifecycle
-    // that would work well for us (especially properly invalidating existing app context on reload).
+    self.appContext = nil
     let appContext = getOrCreateAppContext()
 
     guard let legacyModuleRegistry else {
@@ -96,7 +136,6 @@ final class VersionManager: EXVersionManagerObjC {
     let modules: [Any] = [
       EXAppState(),
       EXDisabledDevLoadingView(),
-      EXStatusBarManager(),
 
       // Adding the way to access the module registry from RCTBridgeModules.
       EXModuleRegistryHolderReactModule(moduleRegistry: legacyModuleRegistry),
@@ -147,20 +186,33 @@ final class VersionManager: EXVersionManagerObjC {
     }
   }
 
-  private func createAppContextConfig() -> AppContextConfig {
-    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any] else {
+  private func localAssetPaths() -> [String] {
+    let updatesKernelService = (params["services"] as? [AnyHashable: Any])?["EXUpdatesManager"] as? UpdatesBindingDelegate
+    return updatesKernelService?.assetFilesMapForScopeKey(manifest.scopeKey())?.values.compactMap { $0 as? String } ?? []
+  }
+
+  private func createAppContextConfig(localAssetPaths: [String]) -> AppContextConfig {
+    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
+      let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
+      let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
+      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String,
+      let temporaryDirectory = fileSystemDirectories["temporaryDirectory"] as? String else {
       fatalError("Missing file system directories in the params")
     }
-    guard let documentDirectory = fileSystemDirectories["documentDirectory"] as? String else {
-      fatalError("Missing document directory param")
+    guard let userDefaults = params["userDefaults"] as? UserDefaults else {
+      fatalError("Missing user defaults in the params")
     }
-    guard let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String else {
-      fatalError("Missing caches directory param")
+    guard let keychainServicePrefix = params["keychainServicePrefix"] as? String else {
+      fatalError("Missing keychain service prefix in the params")
     }
     return AppContextConfig(
-      documentDirectory: URL(fileURLWithPath: documentDirectory),
-      cacheDirectory: URL(fileURLWithPath: cacheDirectory),
-      appGroups: nil
+      scopedDocumentDirectory: URL(fileURLWithPath: documentDirectory, isDirectory: true),
+      cacheDirectory: URL(fileURLWithPath: cacheDirectory, isDirectory: true),
+      applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
+      temporaryDirectory: URL(fileURLWithPath: temporaryDirectory, isDirectory: true),
+      userDefaults: userDefaults,
+      keychainServicePrefix: keychainServicePrefix,
+      readOnlyFiles: localAssetPaths.compactMap { URL(string: $0) }.filter(\.isFileURL)
     )
   }
 }
@@ -169,12 +221,10 @@ final class VersionManager: EXVersionManagerObjC {
  Configures some React Native global options.
  */
 private func configureReact(
-  enableTurboModules: Bool,
   fatalHandler: @escaping (Error?) -> Void,
   logFunction: @escaping RCTLogFunction,
   logThreshold: RCTLogLevel
 ) {
-  RCTEnableTurboModule(enableTurboModules)
   RCTSetFatalHandler(fatalHandler)
   RCTSetLogThreshold(logThreshold)
   RCTSetLogFunction(logFunction)

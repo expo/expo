@@ -3,6 +3,7 @@ import { type PropsWithChildren, type ReactNode } from 'react';
 
 import { Header } from '~/ui/components/Header';
 import { Sidebar } from '~/ui/components/Sidebar/Sidebar';
+import { MAIN_CONTENT_ID, SkipToMainContentLink } from '~/ui/components/SkipToMainContentLink';
 
 import { LayoutScroll } from './LayoutScroll';
 
@@ -42,8 +43,14 @@ export function Layout({
 }: LayoutProps) {
   return (
     <>
+      <SkipToMainContentLink />
       <header className="fixed top-0 z-100 h-[60px] w-full">{header}</header>
-      <main className={mergeClasses('mt-15 flex items-stretch', 'max-md:max-h-[unset]')}>
+      <main
+        id={MAIN_CONTENT_ID}
+        className={mergeClasses(
+          'mt-15 flex items-stretch focus-visible:outline-none!',
+          'max-md:max-h-[unset]'
+        )}>
         {navigation && <nav className="basis-[256px] max-md:hidden">{navigation}</nav>}
         <LayoutScroll>
           <article

@@ -698,6 +698,25 @@ describe('loader', () => {
         }"
       `);
     });
+
+    it('keeps an exported function that the loader calls, without its export', () => {
+      const res = transformTest(
+        `
+      export function fetchPosts() {
+        return db.query();
+      }
+
+      export async function loader() {
+        return { posts: await fetchPosts() };
+      }
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toMatch(/^function fetchPosts\(\)/m);
+      expect(res.code).not.toMatch(/export function fetchPosts/);
+      expect(res.code).toContain('export async function loader()');
+    });
   });
 
   describe('edge cases', () => {
@@ -748,6 +767,232 @@ describe('loader', () => {
           });
         }"
       `);
+    });
+  });
+});
+
+describe('specifier exports', () => {
+  describe.each<BundleTypes>(['client', 'server'])('%s bundles', (bundleType: BundleTypes) => {
+    it('removes `export { loader }` and its local declaration', () => {
+      const res = transformTest(
+        `
+      function loader() {
+        return { data: 'test' };
+      }
+
+      export { loader };
+
+      export default function Index() {
+        return <div>Index</div>;
+      }
+    `,
+        { bundleType }
+      );
+
+      expect(res.metadata.performConstantFolding).toBe(true);
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).not.toMatch(/\bloader\b/);
+      expect(res.code).toContain('export default function Index()');
+    });
+
+    it('removes `export { getData as loader }` when only a type refers to `getData`', () => {
+      const res = transformTest(
+        `
+      import { useLoaderData } from 'expo-router';
+      import { readSecret } from './server-only';
+
+      const getData = async () => ({ secret: readSecret() });
+
+      export { getData as loader };
+
+      export default function Index() {
+        const data = useLoaderData<typeof getData>();
+        return <div>{data.secret}</div>;
+      }
+    `,
+        { bundleType, filename: '/app/index.tsx' }
+      );
+
+      expect(res.metadata.performConstantFolding).toBe(true);
+      expect(res.metadata.loaderReference).toBe('/app/index.tsx');
+      expect(res.code).not.toMatch(/\bgetData\b|\bloader\b|readSecret\(/);
+    });
+
+    it('removes a destructuring declaration that only `export { getData as loader }` uses', () => {
+      const res = transformTest(
+        `
+      import { readSecret } from './server-only';
+      const { getData } = readSecret();
+      export { getData as loader };
+      export default function Page() {
+        return null;
+      }
+    `,
+        { bundleType }
+      );
+
+      expect(res.code).not.toMatch(/\bgetData\b|readSecret\(/);
+      expect(res.code).toContain('export default function Page()');
+    });
+
+    it('removes only `loader` from `export { loader, other }`', () => {
+      const res = transformTest(
+        `
+      function loader() {
+        return { data: 'test' };
+      }
+      const other = 1;
+
+      export { loader, other };
+    `,
+        { bundleType }
+      );
+
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).not.toMatch(/\bloader\b/);
+      expect(res.code).toContain('export { other }');
+    });
+
+    it('keeps the local declaration when other code uses it', () => {
+      const res = transformTest(
+        `
+      function getData() {
+        return { data: 'test' };
+      }
+
+      export { getData as loader };
+
+      export default function Index() {
+        return <div>{getData().data}</div>;
+      }
+    `,
+        { bundleType }
+      );
+
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).not.toMatch(/\bloader\b/);
+      expect(res.code).toContain('function getData()');
+    });
+
+    it('removes `export { loader } from` re-exports', () => {
+      const res = transformTest(
+        `
+      export { loader } from './loader';
+      export { other } from './other';
+    `,
+        { bundleType }
+      );
+
+      expect(res.metadata.performConstantFolding).toBe(true);
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).not.toMatch(/\bloader\b/);
+      expect(res.code).toContain(`export { other } from './other';`);
+    });
+  });
+
+  describe('loader bundles', () => {
+    it('keeps only `loader` from `export { loader, other }`', () => {
+      const res = transformTest(
+        `
+      function loader() {
+        return { data: 'test' };
+      }
+      function other() {}
+
+      export { loader, other };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.metadata.performConstantFolding).toBe(true);
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).toContain('export { loader }');
+      expect(res.code).not.toMatch(/\bother\b/);
+    });
+
+    it('keeps `export { getData as loader } from` re-exports', () => {
+      const res = transformTest(
+        `
+      export { getData as loader, other } from './data';
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.metadata.loaderReference).toBe('/app/index');
+      expect(res.code).toContain(`export { getData as loader } from './data';`);
+    });
+
+    it('removes a local that two removed specifiers name', () => {
+      const res = transformTest(
+        `
+      const helper = 1;
+      function loader() {}
+      export { helper as x, helper as y, loader };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toContain('export { loader }');
+      expect(res.code).not.toMatch(/\bhelper\b/);
+    });
+
+    it.each([
+      ['function', 'export function getData() { return 1; }'],
+      ['const', 'export const getData = () => 1;'],
+    ])('keeps an exported %s that `export { getData as loader }` names', (_kind, declaration) => {
+      const res = transformTest(
+        `
+      ${declaration}
+      export { getData as loader };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toMatch(/^(function getData\(\)|const getData =)/m);
+      expect(res.code).not.toMatch(/export (function|const) getData/);
+      expect(res.code).toContain('export { getData as loader }');
+    });
+
+    it('keeps a specifier local that an exported variable named by `export { getData as loader }` uses', () => {
+      const res = transformTest(
+        `
+      const fetchPosts = async () => db.query();
+      export const getData = async () => ({ posts: await fetchPosts() });
+      export { fetchPosts, getData as loader };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toContain('const fetchPosts = async () => db.query();');
+      expect(res.code).toMatch(/^const getData = /m);
+      expect(res.code).toContain('export { getData as loader }');
+      expect(res.code).not.toMatch(/export \{[^}]*\bfetchPosts\b/);
+    });
+
+    it('keeps an exported variable that `export { getData as loader }` calls, without its export', () => {
+      const res = transformTest(
+        `
+      export const fetchPosts = async () => db.query();
+      export const getData = async () => ({ posts: await fetchPosts() });
+      export { getData as loader };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toMatch(/^const fetchPosts = async \(\) => db\.query\(\);/m);
+      expect(res.code).toMatch(/^const getData = /m);
+      expect(res.code).toContain('export { getData as loader }');
+    });
+
+    it('keeps the source order of the declarators in a split `export const`', () => {
+      const res = transformTest(
+        `
+      export const loader = () => meta, meta = { id: loader.length };
+    `,
+        { bundleType: 'loader' }
+      );
+
+      expect(res.code).toMatch(/^export const loader = \(\) => meta;\nconst meta = /m);
     });
   });
 });

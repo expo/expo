@@ -49,6 +49,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.blur.BlurRadiusSpec
+import androidx.compose.ui.graphics.blur.BlurStop
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -70,7 +73,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -147,7 +152,7 @@ internal enum class IntrinsicSizeType(val value: String) : Enumerable {
 
 @OptimizedRecord
 internal data class ComposeWidthParams(
-  @Field val width: Either<Int, IntrinsicSizeType>? = null
+  @Field val width: Either<Double, IntrinsicSizeType>? = null
 ) : Record
 
 @OptimizedRecord
@@ -233,7 +238,48 @@ internal data class AlphaParams(
 
 @OptimizedRecord
 internal data class BlurParams(
-  @Field val radius: Int = 0
+  @Field val radius: Int = 0,
+  @Field val blurRadiusSpec: BlurRadiusSpecRecord? = null,
+  @Field val edgeTreatment: BlurredEdgeTreatmentType = BlurredEdgeTreatmentType.RECTANGLE,
+  @Field val alpha: Float = 1f
+) : Record
+
+internal enum class BlurredEdgeTreatmentType(val value: String) : Enumerable {
+  RECTANGLE("rectangle"),
+  UNBOUNDED("unbounded")
+}
+
+internal enum class BlurRadiusSpecType(val value: String) : Enumerable {
+  UNIFORM("uniform"),
+  VERTICAL_GRADIENT("verticalGradient"),
+  HORIZONTAL_GRADIENT("horizontalGradient"),
+  LINEAR_GRADIENT("linearGradient"),
+  RADIAL_GRADIENT("radialGradient")
+}
+
+@OptimizedRecord
+internal data class BlurStopRecord(
+  @Field val fraction: Float = 0f,
+  @Field val radius: Float = 0f
+) : Record
+
+@OptimizedRecord
+internal data class DpOffsetRecord(
+  @Field val x: Float = 0f,
+  @Field val y: Float = 0f
+) : Record
+
+@OptimizedRecord
+internal data class BlurRadiusSpecRecord(
+  @Field val type: BlurRadiusSpecType = BlurRadiusSpecType.UNIFORM,
+  @Field val radius: Float = 0f,
+  @Field val startRadius: Float = 0f,
+  @Field val endRadius: Float = 0f,
+  @Field val stops: List<BlurStopRecord>? = null,
+  @Field val start: DpOffsetRecord? = null,
+  @Field val end: DpOffsetRecord? = null,
+  @Field val center: DpOffsetRecord? = null,
+  @Field val fallOffRadius: Float? = null
 ) : Record
 
 @OptimizedRecord
@@ -323,11 +369,14 @@ internal enum class SemanticRoleType(val value: String) : Enumerable {
 @OptimizedRecord
 internal data class ToggleableParams(
   @Field val value: Boolean = false,
-  @Field val role: SemanticRoleType? = null
+  @Field val role: SemanticRoleType? = null,
+  @Field val enabled: Boolean = true
 ) : Record
 
 internal enum class MenuAnchorType(val value: String) : Enumerable {
-  PRIMARY_NOT_EDITABLE("primaryNotEditable")
+  PRIMARY_NOT_EDITABLE("primaryNotEditable"),
+  PRIMARY_EDITABLE("primaryEditable"),
+  SECONDARY_EDITABLE("secondaryEditable")
 }
 
 internal data class MenuAnchorParams(
@@ -391,6 +440,34 @@ object ModifierRegistry {
 
       BuiltinShapeType.MATERIAL -> {
         shape.name?.toRoundedPolygon()?.toShape()
+      }
+    }
+  }
+
+  private fun DpOffsetRecord?.toDpOffset(): DpOffset =
+    this?.let { DpOffset(it.x.dp, it.y.dp) } ?: DpOffset.Unspecified
+
+  private fun resolveBlurRadiusSpec(spec: BlurRadiusSpecRecord): BlurRadiusSpec {
+    val stops = spec.stops?.map { BlurStop(it.fraction, it.radius.dp) }
+    return when (spec.type) {
+      BlurRadiusSpecType.UNIFORM -> BlurRadiusSpec.uniform(spec.radius.dp)
+      BlurRadiusSpecType.VERTICAL_GRADIENT ->
+        stops?.let { BlurRadiusSpec.verticalGradient(it) }
+          ?: BlurRadiusSpec.verticalGradient(spec.startRadius.dp, spec.endRadius.dp)
+      BlurRadiusSpecType.HORIZONTAL_GRADIENT ->
+        stops?.let { BlurRadiusSpec.horizontalGradient(it) }
+          ?: BlurRadiusSpec.horizontalGradient(spec.startRadius.dp, spec.endRadius.dp)
+      BlurRadiusSpecType.LINEAR_GRADIENT -> {
+        val start = spec.start.toDpOffset()
+        val end = spec.end.toDpOffset()
+        stops?.let { BlurRadiusSpec.linearGradient(start, end, it) }
+          ?: BlurRadiusSpec.linearGradient(start, end, spec.startRadius.dp, spec.endRadius.dp)
+      }
+      BlurRadiusSpecType.RADIAL_GRADIENT -> {
+        val center = spec.center.toDpOffset()
+        val fallOffRadius = spec.fallOffRadius?.dp ?: Dp.Unspecified
+        stops?.let { BlurRadiusSpec.radialGradient(it, center, fallOffRadius) }
+          ?: BlurRadiusSpec.radialGradient(spec.startRadius.dp, spec.endRadius.dp, center, fallOffRadius)
       }
     }
   }
@@ -496,13 +573,18 @@ object ModifierRegistry {
       if (width?.`is`(IntrinsicSizeType::class) == true) {
         Modifier.width(width.second().toComposeIntrinsicSize())
       } else {
-        Modifier.width((width?.first() ?: 0).dp)
+        Modifier.width((width?.first() ?: 0.0).dp)
       }
     }
 
     register("height") { map, _, appContext, _ ->
       val params = recordFromMap<HeightParams>(map, appContext)
       Modifier.height(params.height.dp)
+    }
+
+    register("universalLayout") { map, _, appContext, _ ->
+      val params = recordFromMap<UniversalLayoutParams>(map, appContext)
+      UniversalLayoutElement(params.toDimensions())
     }
 
     register("defaultMinSize") { map, _, appContext, _ ->
@@ -600,7 +682,16 @@ object ModifierRegistry {
 
     register("blur") { map, _, appContext, _ ->
       val params = recordFromMap<BlurParams>(map, appContext)
-      Modifier.blur(params.radius.dp)
+      val edgeTreatment = when (params.edgeTreatment) {
+        BlurredEdgeTreatmentType.RECTANGLE -> BlurredEdgeTreatment.Rectangle
+        BlurredEdgeTreatmentType.UNBOUNDED -> BlurredEdgeTreatment.Unbounded
+      }
+      val spec = params.blurRadiusSpec
+      if (spec == null) {
+        Modifier.blur(params.radius.dp, edgeTreatment)
+      } else {
+        Modifier.blur(resolveBlurRadiusSpec(spec), edgeTreatment, params.alpha)
+      }
     }
 
     // Glance-only modifier: Jetpack Compose has no equivalent, so it is a no-op here.
@@ -673,22 +764,45 @@ object ModifierRegistry {
     // Scope-dependent modifiers
     register("weight") { map, scope, appContext, _ ->
       val params = recordFromMap<WeightParams>(map, appContext)
-      scope?.rowScope?.run {
-        Modifier.weight(params.weight)
-      } ?: scope?.columnScope?.run {
-        Modifier.weight(params.weight)
-      } ?: Modifier
+      val weight = params.weight.takeIf { it.isFinite() && it > 0f }
+      // Prefer row, column, or box scope.
+      // Those parents ignore universal parent data, and Box has no weight.
+      when {
+        scope?.rowScope != null || scope?.columnScope != null ->
+          scope?.rowScope?.run {
+            weight?.let { Modifier.weight(it) }
+          } ?: scope?.columnScope?.run {
+            weight?.let { Modifier.weight(it) }
+          } ?: Modifier
+        scope?.boxScope != null -> Modifier
+        LocalUniversalStackAxis.current == UniversalStackAxis.Horizontal ||
+          LocalUniversalStackAxis.current == UniversalStackAxis.Vertical ->
+          weight?.let { UniversalWeightElement(it) } ?: Modifier
+        else -> Modifier
+      }
     }
 
     register("align") { map, scope, appContext, _ ->
       val params = recordFromMap<AlignParams>(map, appContext)
-      scope?.boxScope?.run {
-        params.alignment?.toAlignment()?.let { alignment -> Modifier.align(alignment) }
-      } ?: scope?.rowScope?.run {
-        params.alignment?.toVerticalAlignment()?.let { alignment -> Modifier.align(alignment) }
-      } ?: scope?.columnScope?.run {
-        params.alignment?.toHorizontalAlignment()?.let { alignment -> Modifier.align(alignment) }
-      } ?: Modifier
+      when {
+        scope?.boxScope != null ->
+          scope?.boxScope?.run {
+            params.alignment?.toAlignment()?.let { alignment -> Modifier.align(alignment) }
+          } ?: Modifier
+        scope?.rowScope != null ->
+          scope?.rowScope?.run {
+            params.alignment?.toVerticalAlignment()?.let { alignment -> Modifier.align(alignment) }
+          } ?: Modifier
+        scope?.columnScope != null ->
+          scope?.columnScope?.run {
+            params.alignment?.toHorizontalAlignment()?.let { alignment -> Modifier.align(alignment) }
+          } ?: Modifier
+        LocalUniversalStackAxis.current == UniversalStackAxis.Horizontal ->
+          UniversalAlignElement(vertical = params.alignment?.toVerticalAlignment())
+        LocalUniversalStackAxis.current == UniversalStackAxis.Vertical ->
+          UniversalAlignElement(horizontal = params.alignment?.toHorizontalAlignment())
+        else -> Modifier
+      }
     }
 
     register("matchParentSize") { _, scope, _, _ ->
@@ -709,12 +823,15 @@ object ModifierRegistry {
       val params = recordFromMap<SemanticsParams>(map, appContext)
       val type = params.contentType.toContentType()
       val description = params.contentDescription
-      if (type == null && description == null) {
+      if (type == null && description == null && !params.hideFromAccessibility) {
         Modifier
       } else {
         Modifier.semantics {
           type?.let { contentType = it }
           description?.let { contentDescription = it }
+          if (params.hideFromAccessibility) {
+            hideFromAccessibility()
+          }
         }
       }
     }
@@ -831,6 +948,7 @@ object ModifierRegistry {
       }
       Modifier.toggleable(
         value = params.value,
+        enabled = params.enabled,
         role = role,
         onValueChange = { eventDispatcher("toggleable", emptyMap()) }
       )
@@ -845,6 +963,8 @@ object ModifierRegistry {
         Modifier.menuAnchor(
           type = when (params.type) {
             MenuAnchorType.PRIMARY_NOT_EDITABLE -> ExposedDropdownMenuAnchorType.PrimaryNotEditable
+            MenuAnchorType.PRIMARY_EDITABLE -> ExposedDropdownMenuAnchorType.PrimaryEditable
+            MenuAnchorType.SECONDARY_EDITABLE -> ExposedDropdownMenuAnchorType.SecondaryEditable
           },
           enabled = params.enabled
         )
@@ -872,6 +992,10 @@ object ModifierRegistry {
 
     register("horizontalScroll") { _, _, _, _ ->
       Modifier.horizontalScroll(rememberScrollState())
+    }
+
+    register("scrollDismissesKeyboard") { _, _, _, _ ->
+      Modifier.scrollDismissesKeyboard()
     }
   }
 }

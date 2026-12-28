@@ -5,7 +5,7 @@ import type { ExpoBabelCaller } from '@expo/metro-config/build/babel-transformer
 import path from 'node:path';
 
 /** Determine which bundler is being used. */
-export function getBundler(caller?: any) {
+export function getBundler(caller?: any): 'metro' | 'webpack' | 'jest' | null {
   assertExpoBabelCaller(caller);
   if (!caller) return null;
   if (caller.bundler) return caller.bundler;
@@ -136,10 +136,13 @@ export function getBabelRuntimeVersion(caller?: any) {
   return babelRuntimeVersion ?? '^7.20.0';
 }
 
-export function getExpoRouterAbsoluteAppRoot(caller?: any): string {
+export function getExpoRouterAbsoluteAppRoot(caller?: any): string | null {
   assertExpoBabelCaller(caller);
   const rootModuleId = caller?.routerRoot ?? './app';
   const projectRoot = getPossibleProjectRoot(caller);
+  if (!projectRoot && !caller?.routerRoot) {
+    return null;
+  }
   const resolved = path.isAbsolute(rootModuleId)
     ? rootModuleId
     : path.join(projectRoot || '/', rootModuleId);
@@ -218,4 +221,64 @@ const REGEXP_REPLACE_SLASHES = /\\/g;
  */
 export function toPosixPath(filePath: string): string {
   return filePath.replace(REGEXP_REPLACE_SLASHES, '/');
+}
+
+const isTypeImportKind = (kind?: string | null) => kind === 'type' || kind === 'typeof';
+
+const TYPE_DECLARATIONS = new Set([
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+  'TypeAlias',
+  'InterfaceDeclaration',
+  'OpaqueType',
+]);
+
+/**
+ * Whether the local of `export { local }` or `export default local` in a "use server" file may be a
+ * React Server Function. Module namespace objects and types never are.
+ */
+export function isServerFunctionLocal(
+  program: NodePath<t.Program>,
+  name: string,
+  { isDefault = false }: { isDefault?: boolean } = {}
+): boolean {
+  let isAmbient = false;
+  let isType = false;
+  for (const statement of program.get('body')) {
+    const declaration = statement.isExportNamedDeclaration()
+      ? (statement.get('declaration') as NodePath<t.Declaration | null | undefined>)
+      : statement;
+    const { node } = declaration;
+    if (!node) {
+      continue;
+    } else if (TYPE_DECLARATIONS.has(node.type)) {
+      isType ||= (node as { id?: t.Identifier }).id?.name === name;
+    } else if (node.type === 'ImportDeclaration') {
+      const specifier = node.specifiers.find(({ local }) => local.name === name);
+      if (specifier) {
+        return !(
+          specifier.type === 'ImportNamespaceSpecifier' ||
+          isTypeImportKind(node.importKind) ||
+          (specifier.type === 'ImportSpecifier' && isTypeImportKind(specifier.importKind))
+        );
+      }
+    } else if (
+      'id' in node && node.id?.type === 'Identifier'
+        ? node.id.name === name
+        : Object.hasOwn(declaration.getBindingIdentifiers(), name)
+    ) {
+      // An ambient declaration has no value at runtime, but it may merge with one that does.
+      if (!('declare' in node && node.declare)) {
+        return true;
+      }
+      isAmbient = true;
+    }
+  }
+  // Types have no value declaration, and TypeScript may already have removed a type-only import.
+  const binding = program.scope.getBinding(name);
+  if (!binding) {
+    // An undeclared global, such as `export default fetch`, may hold a function.
+    return isDefault && !isAmbient && !isType && program.scope.hasGlobal(name);
+  }
+  return !isAmbient && !TYPE_DECLARATIONS.has(binding.path.node.type);
 }

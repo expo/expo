@@ -1,19 +1,26 @@
-import { orderRoutesByRouteNames } from '../../utils/orderRoutesByRouteNames';
+import isEqual from '../../../vendor/react-fast-compare';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
 import { attachRouteState, type RouteState } from './attachRouteState';
 import { createRouteFromAction } from './createRouteFromAction';
-import { extendRouter, type RouterExtensionContext } from './extendRouter';
+import {
+  extendRouter,
+  type RouterExtensionContext,
+  type RouterExtensionMembers,
+} from './extendRouter';
 import { getBrowserHistoryForHistoryChange } from './getBrowserHistoryForHistoryChange';
-import type {
-  CommonNavigationAction,
-  DefaultRouterOptions,
-  NavigationState,
-  ParamListBase,
-  Route,
-  Router,
-  RouterBrowserHistoryAction,
+import {
+  type CommonNavigationAction,
+  type DefaultRouterOptions,
+  type NavigationState,
+  type ParamListBase,
+  type Route,
+  type RouteReplacement,
+  type RouterConfigOptions,
+  RouterActionHandling,
+  type RouterBrowserHistoryAction,
 } from './types';
+import { isActionHandled } from './utils';
 
 export type TabActionType =
   | {
@@ -31,6 +38,18 @@ export type TabActionType =
   | {
       type: 'PUSH';
       payload: { name: string; params?: object; state?: RouteState };
+      source?: string;
+      target?: string;
+    }
+  | {
+      type: 'POP_TO';
+      payload: {
+        name: string;
+        params?: object;
+        path?: string;
+        merge?: boolean;
+        state?: RouteState;
+      };
       source?: string;
       target?: string;
     };
@@ -119,6 +138,17 @@ function clearFocusedPreloadedRoute<ParamList extends ParamListBase>(
   // cannot infer through the `Route` intersection.
   routes[state.index] = focusedRoute as typeof route;
   return { ...state, routes };
+}
+
+// A route that `getId` re-keys is a new route instance, so it must not keep the nested navigator
+// state of the previous ID.
+function withoutStaleState<T extends Route<string> & { state?: unknown }>(route: T, key: string) {
+  if (key === route.key) {
+    return route;
+  }
+
+  const { state, ...routeWithoutState } = route;
+  return routeWithoutState;
 }
 
 const addFallbackRouteIfEmpty = (
@@ -221,6 +251,10 @@ const getRouteHistory = (
   return history;
 };
 
+// Unvisited tabs use the same placeholder keys as their descriptors until navigation creates a route.
+const getHistoryRoutes = (routes: Route<string>[], routeNames: string[]) =>
+  routeNames.map((name) => routes.find((route) => route.name === name) ?? { name, key: name });
+
 export const ensureStateHistory = (
   state: TabNavigationState<ParamListBase>,
   backBehavior: BackBehavior,
@@ -231,11 +265,11 @@ export const ensureStateHistory = (
     return state as TabNavigationStateWithHistory;
   }
 
-  const routes = orderRoutesByRouteNames(state.routes, state.routeNames);
+  const routes = getHistoryRoutes(state.routes, state.routeNames);
   const focusedRoute = state.routes[state.index];
   const index = routes.findIndex((route) => route.key === focusedRoute?.key);
 
-  // `orderRoutesByRouteNames` drops undeclared routes, so the focused one can be missing from
+  // The declared routes can omit the focused route, so it can be missing from
   // `routes`. Keep it in history anyway, so the current route is always the last entry.
   const history =
     index === -1
@@ -291,7 +325,7 @@ const changeIndex = (
       params: backBehavior === 'fullHistory' ? currentRoute.params : undefined,
     });
   } else {
-    const routes = orderRoutesByRouteNames(state.routes, state.routeNames);
+    const routes = getHistoryRoutes(state.routes, state.routeNames);
     const orderedIndex = routes.findIndex((route) => route.key === state.routes[index]!.key);
     history = getRouteHistory(routes, orderedIndex, backBehavior, initialRouteName);
   }
@@ -312,6 +346,22 @@ function tabRouterExtension({
   TabActionType | CommonNavigationAction,
   TabRouterOptions
 >) {
+  const normalizeHistory = (state: TabNavigationState<ParamListBase>) => {
+    if (backBehavior === 'history' || backBehavior === 'fullHistory') {
+      return ensureStateHistory(state, backBehavior, initialRouteName);
+    }
+    const normalized = ensureStateHistory(
+      { ...state, history: undefined },
+      backBehavior,
+      initialRouteName
+    );
+    const history = [
+      ...normalized.history,
+      ...(state.history?.filter((item) => item.type !== 'route') ?? []),
+    ];
+    return isEqual(history, state.history) ? state : { ...state, history };
+  };
+
   const getBrowserHistoryForAction = (
     previous: TabNavigationState<ParamListBase>,
     next: TabNavigationState<ParamListBase>,
@@ -319,6 +369,7 @@ function tabRouterExtension({
   ): RouterBrowserHistoryAction | undefined => {
     switch (action.type) {
       case 'PUSH':
+      case 'POP_TO':
       case 'NAVIGATE':
       case 'JUMP_TO':
         // Selecting another tab is a new browser visit even if tab history removes a duplicate.
@@ -343,12 +394,119 @@ function tabRouterExtension({
     );
   };
 
+  // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
+  const getStateForDeclaredRoutes = (
+    inputState: TabNavigationState<ParamListBase>,
+    routeNames: string[],
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
+  ): TabNavigationState<ParamListBase> => {
+    const declaredRouteNames = new Set(routeNames);
+    // A navigator without routes still needs its fallback route.
+    const hasFallback = inputState.routes.length > 0 || routeNames.length === 0;
+    if (hasFallback && inputState.routes.every((route) => declaredRouteNames.has(route.name))) {
+      if (inputState.history != null && isArrayEqual(inputState.routeNames, routeNames)) {
+        return inputState;
+      }
+      return normalizeHistory(
+        isArrayEqual(inputState.routeNames, routeNames) ? inputState : { ...inputState, routeNames }
+      );
+    }
+    const state = ensureStateHistory(inputState, backBehavior, initialRouteName);
+    const survivingRoutes = state.routes.filter((route) => routeNames.includes(route.name));
+    const focusedKey = state.routes[state.index]?.key;
+    const focusedRouteRemoved = !survivingRoutes.some((route) => route.key === focusedKey);
+    const replacementTab =
+      focusedRouteRemoved && replacement && routeNames.includes(replacement.name)
+        ? addRouteIfMissing(survivingRoutes, replacement.name, () => ({
+            key: nextKey(replacement.name),
+            name: replacement.name,
+            params: replacement.params,
+          }))
+        : undefined;
+    const redirectParams = replacement?.redirect ? replacement.params : undefined;
+    const replacementRoutes =
+      replacementTab?.routes === survivingRoutes && redirectParams !== undefined
+        ? survivingRoutes.map((route, index) => {
+            if (index !== replacementTab.index) {
+              return route;
+            }
+
+            const currentId = getReplacementRouteId?.({ params: route.params });
+            const nextId = getReplacementRouteId?.({ params: redirectParams });
+            const key = currentId === nextId ? route.key : nextKey(route.name);
+            return { ...withoutStaleState(route, key), key, params: redirectParams };
+          })
+        : replacementTab?.routes;
+    const routes =
+      replacementRoutes ??
+      addFallbackRouteIfEmpty(survivingRoutes, routeNames, initialRouteName, nextKey);
+
+    if (routes.length === 0) {
+      return { ...state, routeNames, routes, index: -1, history: [] };
+    }
+
+    const focusedIndex = routes.findIndex((route) => route.key === focusedKey);
+    const index = replacementTab?.index ?? Math.max(focusedIndex, 0);
+    const routeKeys = routes.map((route) => route.key);
+    let history = state.history.filter(
+      (item) => item.type !== 'route' || routeKeys.includes(item.key)
+    );
+
+    if (focusedIndex === -1 && (backBehavior === 'history' || backBehavior === 'fullHistory')) {
+      const currentRoute = routes[index]!;
+      const nonRouteHistory = history.filter((item) => item.type !== 'route');
+      let routeHistory = history.filter((item) => item.type === 'route');
+
+      if (backBehavior === 'history') {
+        routeHistory = routeHistory.filter((item) => item.key !== currentRoute.key);
+      } else if (routeHistory[routeHistory.length - 1]?.key === currentRoute.key) {
+        routeHistory = routeHistory.slice(0, -1);
+      }
+
+      history = [
+        ...routeHistory,
+        {
+          type: TYPE_ROUTE,
+          key: currentRoute.key,
+          params: backBehavior === 'fullHistory' ? currentRoute.params : undefined,
+        },
+        ...nonRouteHistory,
+      ];
+    }
+
+    if (
+      backBehavior === 'firstRoute' ||
+      backBehavior === 'initialRoute' ||
+      backBehavior === 'order'
+    ) {
+      const orderedRoutes = getHistoryRoutes(routes, routeNames);
+      const orderedIndex = orderedRoutes.findIndex((route) => route.key === routes[index]!.key);
+      history = [
+        ...getRouteHistory(orderedRoutes, orderedIndex, backBehavior, initialRouteName),
+        ...history.filter((item) => item.type !== 'route'),
+      ];
+    } else if (!history.some((item) => item.type === 'route')) {
+      history = [
+        ...getRouteHistory(routes, index, backBehavior, initialRouteName),
+        ...history.filter((item) => item.type !== 'route'),
+      ];
+    }
+
+    return normalizeHistory({ ...state, history, routeNames, routes, index });
+  };
+
   // TODO: Simplify the action handling in this router.
-  const router: Omit<
-    Router<TabNavigationState<ParamListBase>, TabActionType | CommonNavigationAction>,
-    'shouldActionChangeFocus' | 'getStateForDeclaredRoutes'
+  const router: RouterExtensionMembers<
+    TabNavigationState<ParamListBase>,
+    TabActionType | CommonNavigationAction
   > = {
     normalizeState: clearFocusedPreloadedRoute,
+
+    shouldActionChangeFocus: (action) =>
+      action.type === 'POP_TO' || baseRouter.shouldActionChangeFocus(action),
+
+    getStateForDeclaredRoutes,
 
     getBrowserHistoryForAction,
 
@@ -371,7 +529,7 @@ function tabRouterExtension({
       const state = ensureStateHistory(inputState, backBehavior, initialRouteName);
 
       if (action.target && action.target !== state.key) {
-        return null;
+        return RouterActionHandling.Unhandled;
       }
 
       switch (action.type) {
@@ -379,110 +537,40 @@ function tabRouterExtension({
           const routeNames = action.payload.routeNames;
 
           if (isArrayEqual(state.routeNames, routeNames)) {
-            return { state, affectedRouteKey: state.routes[state.index]?.key };
-          }
-
-          const routes = addFallbackRouteIfEmpty(
-            state.routes.filter((route) => routeNames.includes(route.name)),
-            routeNames,
-            initialRouteName,
-            nextKey
-          );
-
-          if (routes.length === 0) {
             return {
-              state: {
-                ...state,
-                routeNames,
-                routes,
-                index: -1,
-                history: [],
-              },
-              affectedRouteKey: undefined,
+              state: normalizeHistory(state),
+              affectedRouteKey: state.routes[state.index]?.key,
             };
           }
 
-          const focusedKey = state.routes[state.index]?.key;
-          const focusedIndex = routes.findIndex((route) => route.key === focusedKey);
-          const index = Math.max(focusedIndex, 0);
-          const routeKeys = routes.map((route) => route.key);
-          let history = state.history.filter(
-            (item) => item.type !== 'route' || routeKeys.includes(item.key)
+          const replacement = action.payload.replacement;
+          const result = getStateForDeclaredRoutes(
+            state,
+            routeNames,
+            replacement,
+            replacement ? routeGetIdList[replacement.name] : undefined
           );
-
-          if (
-            focusedIndex === -1 &&
-            (backBehavior === 'history' || backBehavior === 'fullHistory')
-          ) {
-            const currentRoute = routes[index]!;
-            const nonRouteHistory = history.filter((item) => item.type !== 'route');
-            let routeHistory = history.filter((item) => item.type === 'route');
-
-            if (backBehavior === 'history') {
-              routeHistory = routeHistory.filter((item) => item.key !== currentRoute.key);
-            } else if (routeHistory[routeHistory.length - 1]?.key === currentRoute.key) {
-              routeHistory = routeHistory.slice(0, -1);
-            }
-
-            history = [
-              ...routeHistory,
-              {
-                type: TYPE_ROUTE,
-                key: currentRoute.key,
-                params: backBehavior === 'fullHistory' ? currentRoute.params : undefined,
-              },
-              ...nonRouteHistory,
-            ];
-          }
-
-          if (
-            backBehavior === 'firstRoute' ||
-            backBehavior === 'initialRoute' ||
-            backBehavior === 'order'
-          ) {
-            const orderedRoutes = orderRoutesByRouteNames(routes, routeNames);
-            const orderedIndex = orderedRoutes.findIndex(
-              (route) => route.key === routes[index]!.key
-            );
-            history = [
-              ...getRouteHistory(orderedRoutes, orderedIndex, backBehavior, initialRouteName),
-              ...history.filter((item) => item.type !== 'route'),
-            ];
-          } else if (!history.some((item) => item.type === 'route')) {
-            history = [
-              ...getRouteHistory(routes, index, backBehavior, initialRouteName),
-              ...history.filter((item) => item.type !== 'route'),
-            ];
-          }
-
-          return {
-            state: {
-              ...state,
-              history,
-              routeNames,
-              routes,
-              index,
-            },
-            affectedRouteKey: routes[index]!.key,
-          };
+          return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
         case 'PUSH':
+        case 'POP_TO':
         case 'REPLACE':
         case 'JUMP_TO':
         case 'NAVIGATE': {
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
+          const navigationPayload =
+            action.type === 'NAVIGATE' || action.type === 'POP_TO' ? action.payload : undefined;
+          const path = navigationPayload?.path;
           const { routes, index } = addRouteIfMissing(state.routes, action.payload.name, () => {
             const route = createRouteFromAction({
               action,
               key: nextKey(action.payload.name),
             });
-            return action.type === 'NAVIGATE' && action.payload.path != null
-              ? { ...route, path: action.payload.path }
-              : route;
+            return path != null ? { ...route, path } : route;
           });
 
           const updatedState = changeIndex(
@@ -503,7 +591,7 @@ function tabRouterExtension({
 
                 let params;
 
-                if (action.type === 'NAVIGATE' && action.payload.merge && currentId === nextId) {
+                if (navigationPayload?.merge && currentId === nextId) {
                   params =
                     action.payload.params !== undefined
                       ? {
@@ -515,14 +603,11 @@ function tabRouterExtension({
                   params = action.payload.params;
                 }
 
-                const path =
-                  action.type === 'NAVIGATE' && action.payload.path != null
-                    ? action.payload.path
-                    : route.path;
+                const nextPath = path ?? route.path;
 
                 const updatedRoute =
-                  params !== route.params || path !== route.path
-                    ? { ...route, key, path, params }
+                  params !== route.params || nextPath !== route.path
+                    ? { ...withoutStaleState(route, key), key, path: nextPath, params }
                     : route;
                 return attachRouteState(updatedRoute, action);
               }),
@@ -543,7 +628,7 @@ function tabRouterExtension({
         case 'REPLACE_PARAMS': {
           const actionResult = baseRouter.getStateForAction(state, action, options);
 
-          if (actionResult !== null) {
+          if (isActionHandled(actionResult)) {
             const nextState = actionResult.state;
             const index = nextState.index;
 
@@ -578,12 +663,12 @@ function tabRouterExtension({
 
         case 'GO_BACK': {
           if (backBehavior === 'none') {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const focusedRoute = state.routes[state.index];
           if (!focusedRoute) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
           let backTargetName: string | undefined;
 
@@ -617,7 +702,7 @@ function tabRouterExtension({
           }
 
           if (state.history.length === 1) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const previousHistoryItem = state.history[state.history.length - 2];
@@ -625,7 +710,7 @@ function tabRouterExtension({
           const index = state.routes.findLastIndex((route) => route.key === previousKey);
 
           if (index === -1) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           let routes = state.routes;
@@ -654,7 +739,7 @@ function tabRouterExtension({
 
         case 'PRELOAD': {
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const routeIndex = state.routes.findIndex((route) => route.name === action.payload.name);
@@ -682,7 +767,7 @@ function tabRouterExtension({
             const newRoute = attachRouteState(
               params !== route.params
                 ? {
-                    ...route,
+                    ...withoutStaleState(route, key),
                     key,
                     params,
                     ...(key !== route.key && { isPreloaded: true }),
@@ -722,7 +807,7 @@ function tabRouterExtension({
               );
             }
           } else {
-            const orderedRoutes = orderRoutesByRouteNames(routes, state.routeNames);
+            const orderedRoutes = getHistoryRoutes(routes, state.routeNames);
             const focusedKey = routes[state.index]?.key;
             const focusedIndex = orderedRoutes.findIndex((route) => route.key === focusedKey);
             const routeHistory =
@@ -747,7 +832,7 @@ function tabRouterExtension({
         default: {
           const result = baseRouter.getStateForAction(state, action, options);
 
-          if (result === null) {
+          if (!isActionHandled(result)) {
             return result;
           }
 

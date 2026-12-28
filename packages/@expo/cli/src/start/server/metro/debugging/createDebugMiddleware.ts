@@ -1,21 +1,30 @@
 import type { NextHandleFunction } from 'connect';
+import type { IncomingMessage } from 'http';
 import { WebSocketServer } from 'ws';
 
 import { env, envIsHeadless } from '../../../../utils/env';
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import {
+  isLocalRequest,
+  isMatchingOrigin,
+  shouldThrottleRemoteDevCall,
+} from '../../../../utils/net';
+import type { MetroTerminalReporter } from '../MetroTerminalReporter';
 import type { TerminalReporter } from '../TerminalReporter';
 import { event } from '../inspectorEvents';
+import { streamConsoleLogs } from './console/streamConsoleLogs';
 import { createHandlersFactory } from './createHandlersFactory';
 import { recordNetworkResponse } from './messageHandlers/NetworkResponse';
 
 interface DebugMiddleware {
   debugMiddleware: NextHandleFunction;
   debugWebsocketEndpoints: Record<string, WebSocketServer>;
+  expectReloads(): void;
+  close(): void;
 }
 
 interface DebugMiddlewareParams {
   serverBaseUrl: string;
-  reporter: TerminalReporter;
+  reporter: MetroTerminalReporter;
 }
 
 export function createDebugMiddleware({
@@ -41,8 +50,9 @@ export function createDebugMiddleware({
     //   },
     // },
     unstable_experiments: {
-      // Enable the Network tab in React Native DevTools
-      enableNetworkInspector: true,
+      // Labels the Network tab "Expo Network" (`unstable_enableNetworkPanel`). Drop it when
+      // using React Native's core Network panel.
+      enableNetworkInspector: !env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR,
       // Only enable opening the browser version of React Native DevTools when debugging.
       // This is useful when debugging the React Native DevTools by going to `/open-debugger` in the browser.
       enableOpenDebuggerRedirect: env.EXPO_DEBUG,
@@ -56,11 +66,23 @@ export function createDebugMiddleware({
   const debuggerWebsocketEndpoint = websocketEndpoints['/inspector/debug'] as WebSocketServer;
 
   // NOTE(cedric): add a temporary websocket to handle Network-related CDP events
-  websocketEndpoints['/inspector/network'] = createNetworkWebsocket(debuggerWebsocketEndpoint);
+  // TODO(ENG-28824): Remove endpoint and flag once all Expo networking modules
+  // report through core.
+  if (!env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR) {
+    websocketEndpoints['/inspector/network'] = createNetworkWebsocket(debuggerWebsocketEndpoint);
+  }
+
+  const consoleTargetWatcher = env.EXPO_UNSTABLE_CDP_LOGS
+    ? streamConsoleLogs({
+        serverBaseUrl,
+        deviceSocketServer: websocketEndpoints['/inspector/device'] as WebSocketServer,
+        reporter,
+      })
+    : null;
 
   // Explicitly limit debugger websocket to loopback requests
   debuggerWebsocketEndpoint.on('connection', (socket, request) => {
-    if (!isLocalSocket(request.socket) || !isMatchingOrigin(request, serverBaseUrl)) {
+    if (!isLocalRequest(request) || !isMatchingOrigin(request, serverBaseUrl)) {
       // NOTE: `socket.close` nicely closes the websocket, which will still allow incoming messages
       // `socket.terminate` instead forcefully closes down the socket
       socket.terminate();
@@ -69,15 +91,33 @@ export function createDebugMiddleware({
 
   return {
     debugMiddleware(req, res, next) {
-      // The debugger middleware is skipped entirely if the connection isn't a loopback request
-      if (isLocalSocket(req.socket)) {
+      if (isLocalRequest(req)) {
         return middleware(req, res, next);
-      } else {
+      } else if (!isOpenDebuggerLaunch(req)) {
         return next();
+      } else if (!isMatchingOrigin(req, serverBaseUrl)) {
+        res.writeHead(403).end();
+      } else if (shouldThrottleRemoteDevCall()) {
+        res.writeHead(429).end();
+      } else {
+        return middleware(req, res, next);
       }
     },
     debugWebsocketEndpoints: websocketEndpoints,
+    expectReloads() {
+      consoleTargetWatcher?.expectReloads();
+    },
+    close() {
+      consoleTargetWatcher?.close();
+    },
   };
+}
+
+function isOpenDebuggerLaunch(req: IncomingMessage): boolean {
+  return (
+    req.method === 'POST' &&
+    URL.parse(req.url ?? '/', 'http://localhost')?.pathname === '/open-debugger'
+  );
 }
 
 function createLogger(

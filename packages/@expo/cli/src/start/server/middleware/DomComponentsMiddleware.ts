@@ -2,8 +2,9 @@ import { convertEntryPointToRelative } from '@expo/config/paths';
 import path from 'path';
 import resolveFrom from 'resolve-from';
 
+import { isPathInside } from '../../../utils/dir';
 import { toPosixPath } from '../../../utils/filePath';
-import { fileURLToFilePath } from '../metro/createServerComponentsMiddleware';
+import { escapeHtml } from '../../../utils/html';
 import { DOM_POLYFILLS_SCRIPT } from './domPolyfills';
 import type { ExpoMetroOptions } from './metroOptions';
 import { createBundleUrlPath } from './metroOptions';
@@ -16,58 +17,61 @@ export const DOM_COMPONENTS_BUNDLE_DIR = 'www.bundle';
 type CreateDomComponentsMiddlewareOptions = {
   /** The absolute project root, used to resolve the `expo/dom/entry.js` path */
   projectRoot: string;
+  /** The absolute Metro server root. Defaults to `projectRoot`. */
+  serverRoot?: string;
 };
 
 export function createDomComponentsMiddleware(
-  { projectRoot }: CreateDomComponentsMiddlewareOptions,
+  { projectRoot, serverRoot }: CreateDomComponentsMiddlewareOptions,
   instanceMetroOptions: PickPartial<ExpoMetroOptions, 'mainModuleName' | 'platform' | 'bytecode'>
 ) {
+  const root = path.resolve(serverRoot ?? projectRoot);
+
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
-    if (!req.url) return next();
+    if (!req.url || (req.method !== 'GET' && req.method !== 'HEAD')) {
+      return next();
+    }
 
     const url = coerceUrl(req.url);
 
-    // Match `/_expo/@dom`.
+    // Match `/_expo/@dom` or `/_expo/@dom/...`.
     // This URL can contain additional paths like `/_expo/@dom/foo.js?file=...` to help the Safari dev tools.
-    if (!url.pathname.startsWith('/_expo/@dom')) {
+    if (url.pathname !== '/_expo/@dom' && !url.pathname.startsWith('/_expo/@dom/')) {
       return next();
     }
 
     const file = url.searchParams.get('file');
 
-    if (!file || !file.startsWith('file://')) {
+    if (!file) {
       res.statusCode = 400;
-      res.statusMessage = 'Invalid file path: ' + file;
-      return res.end();
+      return res.end('Invalid file path');
+    }
+
+    const generatedEntryPath = path.resolve(projectRoot, file);
+    if (!isPathInside(generatedEntryPath, root)) {
+      res.statusCode = 403;
+      return res.end('File path is outside the server root');
     }
 
     // NOTE(@kitten): Keep in sync with `src/export/exportDomComponents.ts`
     // Generate a unique entry file for the webview.
     const virtualEntry = resolveFrom(projectRoot, 'expo/dom/entry.js');
-    const generatedEntryPath = path.resolve(
-      file.startsWith('file://') ? fileURLToFilePath(file) : file
-    );
     // The relative import path will be used like URI so it must be POSIX.
     const relativeImport =
       './' + toPosixPath(path.relative(path.dirname(virtualEntry), generatedEntryPath));
-    // Create the script URL
-    const requestUrlBase = `http://${req.headers.host}`;
     // NOTE(@kitten): Keep in sync with `src/export/exportDomComponents.ts`
-    const metroUrl = new URL(
-      createBundleUrlPath({
-        ...instanceMetroOptions,
-        domRoot: encodeURI(relativeImport),
-        baseUrl: '/',
-        mainModuleName: convertEntryPointToRelative(projectRoot, virtualEntry),
-        bytecode: false,
-        platform: 'web',
-        isExporting: false,
-        engine: 'hermes',
-        // Required for ensuring bundler errors are caught in the root entry / async boundary and can be recovered from automatically.
-        lazy: true,
-      }),
-      requestUrlBase
-    ).toString();
+    const metroUrl = createBundleUrlPath({
+      ...instanceMetroOptions,
+      domRoot: encodeURI(relativeImport),
+      baseUrl: '/',
+      mainModuleName: convertEntryPointToRelative(projectRoot, virtualEntry),
+      bytecode: false,
+      platform: 'web',
+      isExporting: false,
+      engine: 'hermes',
+      // Required for ensuring bundler errors are caught in the root entry / async boundary and can be recovered from automatically.
+      lazy: true,
+    });
 
     res.statusCode = 200;
     // Return HTML file
@@ -97,7 +101,7 @@ export function getDomComponentHtml(src?: string, { title }: { title?: string } 
         <meta charset="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-        ${title ? `<title>${title}</title>` : ''}
+        ${title ? `<title>${escapeHtml(title)}</title>` : ''}
         <style id="expo-dom-component-style">
         /* These styles make the body full-height */
         html,
@@ -126,7 +130,7 @@ export function getDomComponentHtml(src?: string, { title }: { title?: string } 
           window.$$EXPO_DOM_HOST_OS = injectedObject.EXPO_DOM_HOST_OS;
           window.$$EXPO_INITIAL_PROPS = injectedObject.initialProps;
         </script>
-        ${src ? `<script crossorigin src="${src.replace(/^https?:/, '')}"></script>` : ''}
+        ${src ? `<script crossorigin src="${escapeHtml(src.replace(/^https?:/, ''))}"></script>` : ''}
     </body>
 </html>`;
 }

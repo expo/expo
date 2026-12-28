@@ -1,17 +1,33 @@
 import { requireNativeModule } from 'expo-modules-core';
 import React, { useMemo } from 'react';
-import { View, DevSettings, Platform, Clipboard, type Modal as ModalInterface } from 'react-native';
+import { View, DevSettings, Platform, Clipboard, Modal as RNModal } from 'react-native';
 // @ts-ignore
 import * as LogBoxData from 'react-native/Libraries/LogBox/Data/LogBoxData';
-// @ts-ignore
-import type LogBoxLog from 'react-native/Libraries/LogBox/Data/LogBoxLog';
-// @ts-ignore
-import RCTModalHostView from 'react-native/Libraries/Modal/RCTModalHostViewNativeComponent';
 
 import LogBoxPolyfillDOM from './logbox-dom-polyfill';
 import { getBaseUrl } from './utils/devServerEndpoints';
 
-const Modal = RCTModalHostView as typeof ModalInterface;
+// Touch Modal to register ModalHostView, then render the host view directly to avoid Modal's dev AppContainer toast.
+const Modal = (typeof RNModal === 'function'
+  ? 'ModalHostView'
+  : RNModal) as unknown as typeof RNModal;
+
+type RNLogBoxLog = {
+  symbolicated: unknown;
+  symbolicatedComponentStack: unknown;
+  componentCodeFrame: unknown;
+  level: unknown;
+  type: unknown;
+  message: unknown;
+  stack: unknown;
+  category: unknown;
+  componentStack: unknown;
+  componentStackType: unknown;
+  codeFrame: unknown;
+  isComponentError: unknown;
+  extraData: unknown;
+  count: unknown;
+};
 
 const Colors = {
   background: '#111113',
@@ -33,7 +49,7 @@ function LogBoxRNPolyfill(props: {
   onDismiss: (index: number) => void;
   onMinimize: () => void;
   onChangeSelectedIndex: (index: number) => void;
-  logs: any[];
+  logs: readonly RNLogBoxLog[];
   selectedIndex: number;
 }) {
   const logs = React.useMemo(() => {
@@ -160,7 +176,7 @@ function LogBoxInspectorContainer({
   selectedLogIndex,
   logs,
 }: {
-  logs: readonly LogBoxLog[];
+  logs: readonly RNLogBoxLog[];
   selectedLogIndex: number;
   isDisabled?: boolean;
 }) {
@@ -185,7 +201,7 @@ function LogBoxInspectorContainer({
       onDismiss={handleDismiss}
       onMinimize={handleMinimize}
       onChangeSelectedIndex={handleSetSelectedLog}
-      logs={logs as LogBoxLog[]}
+      logs={logs}
       selectedIndex={selectedLogIndex}
     />
   );

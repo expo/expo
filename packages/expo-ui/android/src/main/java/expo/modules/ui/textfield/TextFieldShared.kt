@@ -2,6 +2,7 @@ package expo.modules.ui.textfield
 
 import android.content.Context
 import android.graphics.Color
+import android.icu.text.BreakIterator
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -9,10 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -90,6 +93,7 @@ private fun String?.toKeyboardType(): KeyboardType = when (this) {
   "ascii" -> KeyboardType.Ascii
   "uri" -> KeyboardType.Uri
   "numberPassword" -> KeyboardType.NumberPassword
+  "passwordVisible" -> KeyboardType.PasswordVisible
   else -> KeyboardType.Text
 }
 
@@ -126,7 +130,7 @@ internal fun TextFieldTextStyleRecord?.toTextStyle(context: Context?): TextStyle
     color = colorToComposeColorOrNull(color) ?: androidx.compose.ui.graphics.Color.Unspecified,
     fontSize = fontSize?.sp ?: TextUnit.Unspecified,
     fontWeight = fontWeight?.toComposeFontWeight(),
-    fontFamily = context?.let { resolveFontFamily(fontFamily, it) },
+    fontFamily = context?.let { resolveFontFamily(fontFamily, it, fontWeight?.toComposeFontWeight()) },
     letterSpacing = letterSpacing?.sp ?: TextUnit.Unspecified,
     lineHeight = lineHeight?.sp ?: TextUnit.Unspecified,
     textAlign = textAlign?.toComposeTextAlign() ?: TextAlign.Unspecified
@@ -176,6 +180,7 @@ fun FunctionalComposableScope.rememberTextFieldCore(
   onSelectionChanged: (TextFieldSelectionPayload) -> Unit
 ): TextFieldCore {
   val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
   val focusRequester = remember { FocusRequester() }
   val state = value
 
@@ -185,7 +190,9 @@ fun FunctionalComposableScope.rememberTextFieldCore(
     selection.value = mapOf("start" to text.length, "end" to text.length)
   }
   focus.handle {
-    focusRequester.requestFocus()
+    if (focusRequester.requestFocus(FocusDirection.Enter)) {
+      keyboardController?.show()
+    }
   }
   blur.handle {
     focusManager.clearFocus()
@@ -258,12 +265,12 @@ fun FunctionalComposableScope.rememberTextFieldCore(
   val onValueChange: (TextFieldValue) -> Unit = { incoming ->
     val new = maxLength?.let { max ->
       if (incoming.text.length > max) {
-        val truncated = incoming.text.substring(0, max)
+        val truncated = incoming.text.truncateToMaxLength(max)
         incoming.copy(
           text = truncated,
           selection = TextRange(
-            incoming.selection.start.coerceAtMost(max),
-            incoming.selection.end.coerceAtMost(max)
+            incoming.selection.start.coerceAtMost(truncated.length),
+            incoming.selection.end.coerceAtMost(truncated.length)
           )
         )
       } else {
@@ -296,6 +303,24 @@ fun FunctionalComposableScope.rememberTextFieldCore(
   }
 
   return TextFieldCore(localValue.value, onValueChange, keyboardOptions, keyboardActions, modifier)
+}
+
+/**
+ * Cuts the text to at most [maxLength] UTF-16 code units, at the start of a character, so the cut
+ * never splits an emoji or a letter from its combining marks.
+ */
+internal fun String.truncateToMaxLength(maxLength: Int): String {
+  if (length <= maxLength) {
+    return this
+  }
+  val breaks = BreakIterator.getCharacterInstance()
+  breaks.setText(this)
+  val end = if (breaks.isBoundary(maxLength)) {
+    maxLength
+  } else {
+    breaks.preceding(maxLength)
+  }
+  return substring(0, end)
 }
 
 // endregion Shared core

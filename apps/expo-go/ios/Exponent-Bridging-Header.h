@@ -23,7 +23,6 @@
 #import "ExpoAppInstance.h"
 #import "EXAppState.h"
 #import "EXDisabledDevLoadingView.h"
-#import "EXStatusBarManager.h"
 #import "EXKernelDevKeyCommands.h"
 #import "ExpoGoReactNativeFactory.h"
 #import "EXUtil.h"

@@ -507,8 +507,10 @@ NS_ASSUME_NONNULL_BEGIN
 {
   // Dismiss the error view immediately so the user sees visible feedback
   // (the loading overlay below it) while the retry runs. If the retry
-  // fails, _showErrorWithType: re-adds the same _errorView object.
+  // fails, _showErrorWithType: re-adds the same _errorView object, but only
+  // when _contentView no longer points to it.
   [errorView removeFromSuperview];
+  _contentView = nil;
   [self refresh];
 }
 
@@ -697,7 +699,7 @@ NS_ASSUME_NONNULL_BEGIN
     // already showing, just update
     _errorView.type = type;
     _errorView.error = error;
-  } {
+  } else {
     [_contentView removeFromSuperview];
     if (!_errorView) {
       _errorView = [[EXErrorView alloc] initWithFrame:CGRectMake(0, 0, self.view.frame.size.width, self.view.frame.size.height)];

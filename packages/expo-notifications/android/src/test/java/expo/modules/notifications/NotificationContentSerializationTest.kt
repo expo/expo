@@ -16,6 +16,10 @@ import org.junit.Before
 const val mockData = "{\"key\":\"value\"}"
 
 class NotificationContentSerializationTest {
+  @Test
+  fun `builder normalizes an empty group to null`() {
+    assertNull(NotificationContent.Builder().setGroup("").build().group)
+  }
 
   @Before
   fun setup() {
@@ -57,6 +61,7 @@ class NotificationContentSerializationTest {
     }
 
     assertNotificationContentEquals(createSampleNotificationContent(), deserializedContent)
+    assertNull(deserializedContent.imageUri)
   }
 
   @Test
@@ -68,6 +73,33 @@ class NotificationContentSerializationTest {
 
     // Assert equality
     assertNotificationContentEquals(originalContent, deserializedContent)
+  }
+
+  @Test
+  fun testSerializationWithGroup() {
+    val originalContent = NotificationContent.Builder()
+      .setTitle("Grouped")
+      .setText("Body")
+      .setGroup("thread-1")
+      .build()
+
+    val deserializedContent = serializeAndDeserialize(originalContent)
+
+    assertNotificationContentEquals(originalContent, deserializedContent)
+    assertEquals("thread-1", deserializedContent.group)
+  }
+
+  @Test
+  fun testSerializationWithImage() {
+    val originalContent = NotificationContent.Builder()
+      .setTitle("With image")
+      .setImage(Uri.parse("file:///data/image.jpg"))
+      .build()
+
+    val deserializedContent = serializeAndDeserialize(originalContent)
+
+    assertNotificationContentEquals(originalContent, deserializedContent)
+    assertNotNull(deserializedContent.imageUri)
   }
 
   private fun createSampleNotificationContent(): NotificationContent {
@@ -110,5 +142,6 @@ class NotificationContentSerializationTest {
     assertEquals(expected.isAutoDismiss, actual.isAutoDismiss)
     assertEquals(expected.categoryId, actual.categoryId)
     assertEquals(expected.isSticky, actual.isSticky)
+    assertEquals(expected.group, actual.group)
   }
 }

@@ -1,52 +1,39 @@
-import { screen, within } from '@testing-library/react-native';
-import React from 'react';
-import { Text, View } from 'react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { type ComponentProps, useState } from 'react';
+import { Button, Text, View } from 'react-native';
 
 import { renderRouter } from '../../../testing-library';
 import Stack from '../../StackClient';
 
 jest.mock('react-native-screens', () => {
-  const actualScreens = jest.requireActual(
-    'react-native-screens'
-  ) as typeof import('react-native-screens');
+  const actualScreens: typeof import('react-native-screens') =
+    jest.requireActual('react-native-screens');
+  const { View }: typeof import('react-native') = jest.requireActual('react-native');
   return {
     ...actualScreens,
     ScreenStackItem: jest.fn((props) => <actualScreens.ScreenStackItem {...props} />),
-    ScreenStackHeaderLeftView: jest.fn((props) => (
-      <actualScreens.ScreenStackHeaderLeftView {...props} />
-    )),
-    ScreenStackHeaderRightView: jest.fn((props) => (
-      <actualScreens.ScreenStackHeaderRightView {...props} />
-    )),
+    ScreenStackHeaderLeftView: jest.fn((props) => <View testID="left-header" {...props} />),
+    ScreenStackHeaderRightView: jest.fn((props) => <View testID="right-header" {...props} />),
   };
 });
 
 jest.mock('@expo/ui/jetpack-compose', () => {
-  const { View }: typeof import('react-native') = jest.requireActual('react-native');
+  const { Text, View }: typeof import('react-native') = jest.requireActual('react-native');
 
-  const DropdownMenu = jest.fn((props) => (
-    <View testID="DropdownMenu" {...props} />
-  )) as unknown as jest.MockedFunction<React.FC<Record<string, unknown>>> & {
-    Trigger: jest.MockedFunction<React.FC<Record<string, unknown>>>;
-    Items: jest.MockedFunction<React.FC<Record<string, unknown>>>;
-  };
-  DropdownMenu.Trigger = jest.fn((props) => <View testID="DropdownMenu.Trigger" {...props} />);
-  DropdownMenu.Items = jest.fn((props) => <View testID="DropdownMenu.Items" {...props} />);
-
-  const DropdownMenuItem = jest.fn((props) => (
-    <View testID="DropdownMenuItem" {...props} />
-  )) as unknown as jest.MockedFunction<React.FC<Record<string, unknown>>> & {
-    Text: jest.MockedFunction<React.FC<Record<string, unknown>>>;
-    LeadingIcon: jest.MockedFunction<React.FC<Record<string, unknown>>>;
-    TrailingIcon: jest.MockedFunction<React.FC<Record<string, unknown>>>;
-  };
-  DropdownMenuItem.Text = jest.fn((props) => <View testID="DropdownMenuItem.Text" {...props} />);
-  DropdownMenuItem.LeadingIcon = jest.fn((props) => (
-    <View testID="DropdownMenuItem.LeadingIcon" {...props} />
-  ));
-  DropdownMenuItem.TrailingIcon = jest.fn((props) => (
-    <View testID="DropdownMenuItem.TrailingIcon" {...props} />
-  ));
+  const DropdownMenuItem = Object.assign(
+    jest.fn((props: ComponentProps<typeof View>) => <View testID="DropdownMenuItem" {...props} />),
+    {
+      Text: jest.fn((props: ComponentProps<typeof Text>) => (
+        <Text testID="DropdownMenuItem.Text" {...props} />
+      )),
+      LeadingIcon: jest.fn((props: ComponentProps<typeof View>) => (
+        <View testID="DropdownMenuItem.LeadingIcon" {...props} />
+      )),
+      TrailingIcon: jest.fn((props: ComponentProps<typeof View>) => (
+        <View testID="DropdownMenuItem.TrailingIcon" {...props} />
+      )),
+    }
+  );
 
   return {
     Host: jest.fn((props) => <View testID="Host" {...props} />),
@@ -54,14 +41,20 @@ jest.mock('@expo/ui/jetpack-compose', () => {
     HorizontalFloatingToolbar: jest.fn((props) => (
       <View testID="HorizontalFloatingToolbar" {...props} />
     )),
-    DropdownMenu,
+    DropdownMenuGroup: jest.fn((props) => <View testID="DropdownMenuGroup" {...props} />),
     DropdownMenuItem,
+    DropdownMenuPopup: jest.fn(({ children, expanded, ...props }) => (
+      <View testID="DropdownMenuPopup" {...props} {...{ expanded }}>
+        {expanded && children}
+      </View>
+    )),
+    Spacer: jest.fn((props) => <View testID="Spacer" {...props} />),
     Divider: jest.fn(() => <View testID="Divider" />),
     Icon: jest.fn((props) => <View testID="Icon" {...props} />),
     IconButton: jest.fn((props) => <View testID="IconButton" {...props} />),
     Badge: jest.fn((props) => <View testID="Badge" {...props} />),
     Box: jest.fn((props) => <View testID="Box" {...props} />),
-    Text: jest.fn((props) => <View testID="ComposeText" {...props} />),
+    Text: jest.fn((props) => <Text testID="ComposeText" {...props} />),
     RNHostView: jest.fn((props) => <View testID="RNHostView" {...props} />),
   };
 });
@@ -74,6 +67,7 @@ jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   padding: jest.fn((...args: number[]) => ({ type: 'padding', values: args })),
   imePadding: jest.fn(() => ({ type: 'imePadding' })),
   width: jest.fn((w: number) => ({ type: 'width', width: w })),
+  verticalScroll: jest.fn(() => ({ type: 'verticalScroll' })),
 }));
 
 jest.mock('../../../color', () => ({
@@ -107,23 +101,13 @@ jest.mock('react-native-safe-area-context', () => {
   return {
     SafeAreaInsetsContext,
     SafeAreaFrameContext,
-    SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
+    SafeAreaProvider: ({ children }: { children: import('react').ReactNode }) => children,
     useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
     useSafeAreaFrame: () => ({ x: 0, y: 0, width: 0, height: 0 }),
     initialWindowMetrics: {
       insets: { top: 0, bottom: 0, left: 0, right: 0 },
       frame: { x: 0, y: 0, width: 0, height: 0 },
     },
-  };
-});
-
-jest.mock('../../../toolbar/native', () => {
-  const { View }: typeof import('react-native') = jest.requireActual('react-native');
-  return {
-    RouterToolbarHost: jest.fn(({ children }) => (
-      <View testID="RouterToolbarHost">{children}</View>
-    )),
-    RouterToolbarItem: jest.fn((props) => <View testID="RouterToolbarItem" {...props} />),
   };
 });
 
@@ -142,12 +126,17 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
 describe('Stack.Toolbar Android integration tests', () => {
   describe('left/right placement from layout', () => {
     it.each(['left', 'right'] as const)(
       'renders Host > Row for %s toolbar with no headerBarButtonItems',
-      (placement) => {
-        renderRouter({
+      async (placement) => {
+        await renderRouter({
           _layout: () => (
             <Stack>
               <Stack.Screen name="index">
@@ -183,8 +172,8 @@ describe('Stack.Toolbar Android integration tests', () => {
       }
     );
 
-    it('renders both left and right toolbars simultaneously', () => {
-      renderRouter({
+    it('renders both left and right toolbars simultaneously', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -216,10 +205,52 @@ describe('Stack.Toolbar Android integration tests', () => {
       expect(MockedScreenStackHeaderRightView).toHaveBeenCalled();
     });
 
+    it('draws right toolbar buttons on a container in buttonContainerColor', async () => {
+      await renderRouter({
+        _layout: () => (
+          <Stack>
+            <Stack.Screen name="index">
+              <Stack.Toolbar placement="right" buttonContainerColor="#000000b3">
+                <Stack.Toolbar.Button icon={{ uri: 'search-icon' }} />
+              </Stack.Toolbar>
+            </Stack.Screen>
+          </Stack>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('IconButton').props.colors).toEqual({
+        containerColor: '#000000b3',
+        disabledContainerColor: '#000000b3',
+      });
+    });
+
+    it('draws left toolbar menu buttons on a container in buttonContainerColor', async () => {
+      await renderRouter({
+        _layout: () => (
+          <Stack>
+            <Stack.Screen name="index">
+              <Stack.Toolbar placement="left" buttonContainerColor="#000000b3">
+                <Stack.Toolbar.Menu icon={{ uri: 'menu-icon' }}>
+                  <Stack.Toolbar.MenuAction onPress={() => {}}>Action 1</Stack.Toolbar.MenuAction>
+                </Stack.Toolbar.Menu>
+              </Stack.Toolbar>
+            </Stack.Screen>
+          </Stack>
+        ),
+        index: () => <View testID="index" />,
+      });
+
+      expect(screen.getByTestId('IconButton').props.colors).toEqual({
+        containerColor: '#000000b3',
+        disabledContainerColor: '#000000b3',
+      });
+    });
+
     it.each(['left', 'right'] as const)(
       'asChild mode for %s placement renders children directly',
-      (placement) => {
-        renderRouter({
+      async (placement) => {
+        await renderRouter({
           _layout: () => (
             <Stack>
               <Stack.Screen name="index">
@@ -249,9 +280,9 @@ describe('Stack.Toolbar Android integration tests', () => {
   });
 
   it.each(['left', 'right'] as const)(
-    'renders menu with DropdownMenu inside %s toolbar',
-    (placement) => {
-      renderRouter({
+    'renders menu with DropdownMenuPopup inside %s toolbar',
+    async (placement) => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -270,53 +301,8 @@ describe('Stack.Toolbar Android integration tests', () => {
 
       const host = screen.getByTestId('Host');
       expect(host).toBeDefined();
-      expect(within(host).getByTestId('DropdownMenu')).toBeDefined();
+      expect(within(host).getByTestId('DropdownMenuPopup')).toBeDefined();
       expect(within(host).getByTestId('IconButton')).toBeDefined();
-
-      if (placement === 'left') {
-        expect(MockedScreenStackHeaderLeftView).toHaveBeenCalled();
-      } else {
-        expect(MockedScreenStackHeaderRightView).toHaveBeenCalled();
-      }
-    }
-  );
-
-  it('renders RouterToolbarHost for bottom toolbar', () => {
-    renderRouter({
-      index: () => (
-        <>
-          <Stack.Toolbar placement="bottom">
-            <Stack.Toolbar.Button icon={{ uri: 'icon' }} />
-          </Stack.Toolbar>
-          <View testID="index" />
-        </>
-      ),
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(screen.getByTestId('RouterToolbarHost')).toBeVisible();
-  });
-
-  it.each(['left', 'right'] as const)(
-    'renders %s toolbar from page with Host > Row wrapper',
-    (placement) => {
-      renderRouter({
-        _layout: () => <Stack />,
-        index: () => (
-          <>
-            <Stack.Toolbar placement={placement}>
-              <Stack.Toolbar.Button icon={{ uri: 'page-icon' }} />
-            </Stack.Toolbar>
-            <View testID="index" />
-          </>
-        ),
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-
-      const host = screen.getByTestId('Host');
-      expect(host).toBeDefined();
-      expect(within(host).getByTestId('Row')).toBeDefined();
 
       if (placement === 'left') {
         expect(MockedScreenStackHeaderLeftView).toHaveBeenCalled();
@@ -329,8 +315,8 @@ describe('Stack.Toolbar Android integration tests', () => {
   describe('badge support in left/right placement', () => {
     it.each(['left', 'right'] as const)(
       'renders Box with Badge when button has a Badge child in %s placement',
-      (placement) => {
-        renderRouter({
+      async (placement) => {
+        await renderRouter({
           _layout: () => (
             <Stack>
               <Stack.Screen name="index">
@@ -355,8 +341,8 @@ describe('Stack.Toolbar Android integration tests', () => {
       }
     );
 
-    it('renders dot badge when Badge has no children', () => {
-      renderRouter({
+    it('renders dot badge when Badge has no children', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -377,8 +363,8 @@ describe('Stack.Toolbar Android integration tests', () => {
       expect(screen.queryByTestId('ComposeText')).toBeNull();
     });
 
-    it('does not render Box when button has no Badge child', () => {
-      renderRouter({
+    it('does not render Box when button has no Badge child', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -400,9 +386,9 @@ describe('Stack.Toolbar Android integration tests', () => {
 
   describe('menu badge support in left/right placement', () => {
     it.each(['left', 'right'] as const)(
-      'renders Box with Badge when menu has a Badge child in %s placement',
-      (placement) => {
-        renderRouter({
+      'renders a badge Box next to the menu Box when menu has a Badge child in %s placement',
+      async (placement) => {
+        await renderRouter({
           _layout: () => (
             <Stack>
               <Stack.Screen name="index">
@@ -419,7 +405,8 @@ describe('Stack.Toolbar Android integration tests', () => {
         });
 
         expect(screen.getByTestId('index')).toBeVisible();
-        expect(screen.getByTestId('Box')).toBeDefined();
+        // One Box holds the menu trigger and popup. The other Box holds the badge.
+        expect(screen.getAllByTestId('Box')).toHaveLength(2);
         const badge = screen.getByTestId('Badge');
         expect(badge).toBeDefined();
         expect(within(badge).getByTestId('ComposeText')).toBeDefined();
@@ -427,8 +414,8 @@ describe('Stack.Toolbar Android integration tests', () => {
       }
     );
 
-    it('renders dot badge when menu Badge has no children', () => {
-      renderRouter({
+    it('renders dot badge when menu Badge has no children', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -450,8 +437,8 @@ describe('Stack.Toolbar Android integration tests', () => {
       expect(within(badge).queryByTestId('ComposeText')).toBeNull();
     });
 
-    it('folds the badge value into the icon contentDescription for TalkBack', () => {
-      renderRouter({
+    it('folds the badge value into the icon contentDescription for TalkBack', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -468,12 +455,12 @@ describe('Stack.Toolbar Android integration tests', () => {
       });
 
       expect(screen.getByTestId('index')).toBeVisible();
-      const icon = within(screen.getByTestId('Box')).getByTestId('Icon');
+      const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
       expect(icon.props.contentDescription).toBe('Notifications, 5');
     });
 
-    it('does not render Box when menu has no Badge child', () => {
-      renderRouter({
+    it('does not render a badge Box when menu has no Badge child', async () => {
+      await renderRouter({
         _layout: () => (
           <Stack>
             <Stack.Screen name="index">
@@ -489,7 +476,114 @@ describe('Stack.Toolbar Android integration tests', () => {
       });
 
       expect(screen.getByTestId('index')).toBeVisible();
-      expect(screen.queryByTestId('Box')).toBeNull();
+      // Only the Box that holds the menu trigger and popup.
+      expect(screen.getAllByTestId('Box')).toHaveLength(1);
     });
   });
+});
+
+it('shows, hides, and removes page toolbar items on their own header sides', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: function Home() {
+      const [left, setLeft] = useState(true);
+      const [right, setRight] = useState(true);
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          {left && (
+            <Stack.Toolbar placement="left">
+              <Stack.Toolbar.Button icon={{ uri: 'list' }} />
+              <Stack.Toolbar.Spacer />
+            </Stack.Toolbar>
+          )}
+          {right && (
+            <Stack.Toolbar placement="right" buttonContainerColor="purple">
+              <Stack.Toolbar.Button icon={{ uri: 'settings' }} hidden={hidden}>
+                <Stack.Toolbar.Label>Settings</Stack.Toolbar.Label>
+              </Stack.Toolbar.Button>
+            </Stack.Toolbar>
+          )}
+          <Text>Home</Text>
+          <Button title="Hide settings" onPress={() => setHidden(true)} />
+          <Button title="Remove right toolbar" onPress={() => setRight(false)} />
+          <Button title="Remove left toolbar" onPress={() => setLeft(false)} />
+        </>
+      );
+    },
+  });
+
+  expect(MockedScreenStackItem.mock.lastCall?.[0].headerConfig?.hidden).toBe(false);
+
+  const left = within(screen.getByTestId('left-header'));
+  expect(left.getByTestId('Icon').props.source).toEqual({ uri: 'list' });
+  expect(left.getByTestId('Row').children).toHaveLength(1);
+
+  const right = within(screen.getByTestId('right-header'));
+  expect(right.getByTestId('Icon').props).toMatchObject({
+    source: { uri: 'settings' },
+    contentDescription: 'Settings',
+  });
+  expect(right.queryByText('Settings')).toBeNull();
+  expect(right.getByTestId('IconButton').props.colors).toEqual({
+    containerColor: 'purple',
+    disabledContainerColor: 'purple',
+  });
+  expect(right.getByTestId('AnimatedItemContainer').props.visible).toBe(true);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'HIDE SETTINGS' }));
+  expect(right.getByTestId('AnimatedItemContainer').props.visible).toBe(false);
+  expect(left.getByTestId('AnimatedItemContainer').props.visible).toBe(true);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'REMOVE RIGHT TOOLBAR' }));
+  expect(screen.queryByTestId('right-header')).toBeNull();
+  expect(left.getByTestId('Icon').props.source).toEqual({ uri: 'list' });
+  expect(MockedScreenStackItem.mock.lastCall?.[0].headerConfig?.hidden).toBe(false);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'REMOVE LEFT TOOLBAR' }));
+  expect(screen.queryByTestId('left-header')).toBeNull();
+  expect(MockedScreenStackItem.mock.lastCall?.[0].headerConfig?.hidden).toBe(true);
+  expect(screen.getByText('Home')).toBeVisible();
+});
+
+it('opens an Android header menu and closes it after selecting an inline action', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: function Home() {
+      const [sort, setSort] = useState('Unsorted');
+      return (
+        <>
+          <Stack.Toolbar placement="right">
+            <Stack.Toolbar.Menu icon={{ uri: 'sort' }}>
+              <Stack.Toolbar.Menu title="Order by" inline>
+                <Stack.Toolbar.MenuAction onPress={() => setSort('Sorted by date')}>
+                  Date
+                </Stack.Toolbar.MenuAction>
+              </Stack.Toolbar.Menu>
+            </Stack.Toolbar.Menu>
+          </Stack.Toolbar>
+          <Text>{sort}</Text>
+        </>
+      );
+    },
+  });
+
+  const right = within(screen.getByTestId('right-header'));
+  expect(right.getByTestId('Icon').props.source).toEqual({ uri: 'sort' });
+  expect(right.getByTestId('DropdownMenuPopup').props.expanded).toBe(false);
+  expect(right.queryByText('Date')).toBeNull();
+
+  await fireEvent(right.getByTestId('IconButton'), 'click');
+
+  const popup = right.getByTestId('DropdownMenuPopup');
+  expect(popup.props.expanded).toBe(true);
+  const group = within(popup).getByTestId('DropdownMenuGroup');
+  const action = within(group).getByTestId('DropdownMenuItem');
+  expect(within(action).getByText('Date')).toBeVisible();
+
+  await fireEvent(action, 'click');
+
+  expect(screen.getByText('Sorted by date')).toBeVisible();
+  expect(right.getByTestId('DropdownMenuPopup').props.expanded).toBe(false);
+  expect(right.queryByText('Date')).toBeNull();
 });

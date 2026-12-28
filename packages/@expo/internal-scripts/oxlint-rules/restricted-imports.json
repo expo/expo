@@ -1,0 +1,38 @@
+[
+  {
+    "regex": "^fbjs(/|$)",
+    "message": "Use public APIs instead of Facebook's internal fbjs utilities."
+  },
+  {
+    "regex": "^metro(-|/|$)",
+    "message": "Direct imports from metro and metro-* bypass Expo's Metro version. Use @expo/metro-config or, where allowed, the matching @expo/metro subpath."
+  },
+  {
+    "regex": "^getenv(/|$)",
+    "message": "Read process.env directly or use boolish, int or string from @expo/env."
+  },
+  {
+    "regex": "^glob(/|$)",
+    "message": "Use node:fs glob when the supported Node versions allow it, or use tinyglobby."
+  },
+  {
+    "regex": "^lodash$",
+    "message": "Import the individual function from its subpath, for example lodash/isMatch."
+  },
+  {
+    "regex": "^micromatch(/|$)",
+    "message": "Use direct filename checks for simple matches or node:path matchesGlob for supported patterns."
+  },
+  {
+    "regex": "^node-fetch(/|$)",
+    "message": "Use global fetch where available or fetch-nodeshim for older Node versions."
+  },
+  {
+    "regex": "^node-forge(/|$)",
+    "message": "Use node:crypto for signing and @expo/pkcs12 for PKCS#12 files."
+  },
+  {
+    "regex": "^rimraf(/|$)",
+    "message": "Use rm from node:fs/promises or rmSync from node:fs with recursive and force as needed."
+  }
+]

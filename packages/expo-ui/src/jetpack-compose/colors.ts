@@ -156,6 +156,14 @@ export type MaterialColorsOptions = {
    * (Android 12+) or the static Material 3 baseline.
    */
   seedColor?: ColorValue;
+  /**
+   * Contrast level of the palette that `seedColor` generates, from `-1` to `1`.
+   * `0` is the standard contrast, `0.5` is medium contrast, and `1` is high contrast.
+   * Negative values reduce the contrast. Values outside the range are clamped.
+   * Has no effect without `seedColor`.
+   * @default 0
+   */
+  contrastLevel?: number;
 };
 
 /**
@@ -183,7 +191,7 @@ export const isDynamicColorAvailable: boolean = ExpoUIModule.isDynamicColorAvail
  */
 export const HostPaletteContext = createContext<MaterialColors | null>(null);
 
-// Cache the `scheme` + `seedColor` keyed palette to prevent sync calls to `getMaterialColors`.
+// Cache the `scheme` + `seedColor` + `contrastLevel` keyed palette to prevent sync calls to `getMaterialColors`.
 // https://github.com/expo/expo/issues/50477
 const seededPalettes = new Map<string, MaterialColors>();
 const MAX_SEEDED_PALETTES = 32;
@@ -194,13 +202,14 @@ const MAX_SEEDED_PALETTES = 32;
 export function getMaterialColors(options?: MaterialColorsOptions): MaterialColors {
   const scheme = options?.scheme;
   const seedColor = options?.seedColor;
+  const contrastLevel = options?.contrastLevel ?? 0;
   const isCacheable =
     (scheme === 'light' || scheme === 'dark') &&
     (typeof seedColor === 'string' || typeof seedColor === 'number');
   if (!isCacheable) {
     return ExpoUIModule.getMaterialColors(options ?? null);
   }
-  const key = `${scheme}:${seedColor}`;
+  const key = `${scheme}:${seedColor}:${contrastLevel}`;
   let palette = seededPalettes.get(key);
   if (!palette) {
     palette = ExpoUIModule.getMaterialColors(options) as MaterialColors;
@@ -215,7 +224,7 @@ export function getMaterialColors(options?: MaterialColorsOptions): MaterialColo
 /**
  * Returns the Material 3 color palette.
  * Call with no arguments inside a `<Host>` to get the palette that `<Host>` is themed with.
- * Pass `scheme` and/or `seedColor` to get a specific palette.
+ * Pass `scheme`, `seedColor`, or `contrastLevel` to get a specific palette.
  */
 export function useMaterialColors(options?: UseMaterialColorsOptions): MaterialColors {
   const hostPalette = useContext(HostPaletteContext);
@@ -225,12 +234,12 @@ export function useMaterialColors(options?: UseMaterialColorsOptions): MaterialC
     return hostPalette;
   }
   // If options are provided, resolve the colors from the native module.
-  const { colorScheme, seedColor } = options ?? {};
+  const { colorScheme, seedColor, contrastLevel } = options ?? {};
   const resolvedScheme: 'light' | 'dark' =
     colorScheme === 'light' || colorScheme === 'dark'
       ? colorScheme
       : systemScheme === 'dark'
         ? 'dark'
         : 'light';
-  return getMaterialColors({ scheme: resolvedScheme, seedColor });
+  return getMaterialColors({ scheme: resolvedScheme, seedColor, contrastLevel });
 }

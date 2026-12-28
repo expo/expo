@@ -1,0 +1,249 @@
+package expo.modules.ui
+
+import android.graphics.Color
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DismissibleDrawerSheet
+import androidx.compose.material3.DismissibleNavigationDrawer
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.PermanentDrawerSheet
+import androidx.compose.material3.PermanentNavigationDrawer
+import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
+import expo.modules.kotlin.types.Enumerable
+import expo.modules.kotlin.types.OptimizedRecord
+import expo.modules.kotlin.views.AsyncFunctionHandle
+import expo.modules.kotlin.views.ComposeProps
+import expo.modules.kotlin.views.FunctionalComposableScope
+import expo.modules.kotlin.views.OptimizedComposeProps
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
+
+enum class NavigationDrawerType(val value: String) : Enumerable {
+  MODAL("modal"),
+  DISMISSIBLE("dismissible"),
+  PERMANENT("permanent")
+}
+
+enum class DrawerValueValue(val value: String) : Enumerable {
+  CLOSED("closed"),
+  OPEN("open");
+
+  fun toComposeValue(): DrawerValue = if (this == OPEN) {
+    DrawerValue.Open
+  } else {
+    DrawerValue.Closed
+  }
+}
+
+@OptimizedRecord
+data class DrawerValueChangeEvent(
+  @Field val value: DrawerValueValue = DrawerValueValue.CLOSED
+) : Record
+
+@OptimizedComposeProps
+data class NavigationDrawerProps(
+  val type: NavigationDrawerType = NavigationDrawerType.MODAL,
+  val initialValue: DrawerValueValue = DrawerValueValue.CLOSED,
+  val gesturesEnabled: Boolean = true,
+  val scrimColor: Color? = null,
+  val modifiers: ModifierList = emptyList()
+) : ComposeProps
+
+@OptimizedComposeProps
+data class DrawerSheetProps(
+  val type: NavigationDrawerType = NavigationDrawerType.MODAL,
+  val drawerShape: ShapeRecord? = null,
+  val drawerContainerColor: Color? = null,
+  val drawerContentColor: Color? = null,
+  val drawerTonalElevation: Float? = null,
+  val windowInsets: PaddingValuesRecord? = null,
+  val modifiers: ModifierList = emptyList()
+) : ComposeProps
+
+@OptimizedRecord
+data class NavigationDrawerItemColorsRecord(
+  @Field val selectedContainerColor: Color? = null,
+  @Field val unselectedContainerColor: Color? = null,
+  @Field val selectedIconColor: Color? = null,
+  @Field val unselectedIconColor: Color? = null,
+  @Field val selectedTextColor: Color? = null,
+  @Field val unselectedTextColor: Color? = null,
+  @Field val selectedBadgeColor: Color? = null,
+  @Field val unselectedBadgeColor: Color? = null
+) : Record
+
+@OptimizedComposeProps
+data class NavigationDrawerItemProps(
+  val selected: Boolean = false,
+  val shape: ShapeRecord? = null,
+  val colors: NavigationDrawerItemColorsRecord = NavigationDrawerItemColorsRecord(),
+  val modifiers: ModifierList = emptyList()
+) : ComposeProps
+
+@Composable
+fun FunctionalComposableScope.NavigationDrawerContent(
+  props: NavigationDrawerProps,
+  open: AsyncFunctionHandle<Unit>,
+  close: AsyncFunctionHandle<Unit>,
+  onCurrentValueChange: (DrawerValueChangeEvent) -> Unit
+) {
+  val drawerContentSlot = findChildSlotView(view, "drawerContent")
+  val contentSlot = findChildSlotView(view, "content")
+  val drawerContent: @Composable () -> Unit = { drawerContentSlot?.renderSlot() }
+  val content: @Composable () -> Unit = { contentSlot?.renderSlot() }
+  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+
+  if (props.type == NavigationDrawerType.PERMANENT) {
+    PermanentNavigationDrawer(drawerContent = drawerContent, modifier = modifier, content = content)
+    return
+  }
+
+  val drawerState = rememberDrawerState(props.initialValue.toComposeValue())
+  val scope = rememberCoroutineScope()
+
+  open.handle {
+    try {
+      withContext(scope.coroutineContext) { drawerState.open() }
+    } catch (_: CancellationException) {
+      // A swipe, a newer call, or an unmount can cancel the animation.
+    }
+  }
+
+  close.handle {
+    try {
+      withContext(scope.coroutineContext) { drawerState.close() }
+    } catch (_: CancellationException) {
+      // A swipe, a newer call, or an unmount can cancel the animation.
+    }
+  }
+
+  // JS knows the first value from `initialValue`.
+  LaunchedEffect(drawerState) {
+    snapshotFlow { drawerState.currentValue }.drop(1).collect {
+      onCurrentValueChange(
+        DrawerValueChangeEvent(
+          if (it == DrawerValue.Open) {
+            DrawerValueValue.OPEN
+          } else {
+            DrawerValueValue.CLOSED
+          }
+        )
+      )
+    }
+  }
+
+  if (props.type == NavigationDrawerType.MODAL) {
+    ModalNavigationDrawer(
+      drawerContent = drawerContent,
+      modifier = modifier,
+      drawerState = drawerState,
+      gesturesEnabled = props.gesturesEnabled,
+      scrimColor = props.scrimColor.composeOrNull ?: DrawerDefaults.scrimColor,
+      content = content
+    )
+  } else {
+    DismissibleNavigationDrawer(
+      drawerContent = drawerContent,
+      modifier = modifier,
+      drawerState = drawerState,
+      gesturesEnabled = props.gesturesEnabled,
+      content = content
+    )
+  }
+}
+
+@Composable
+fun FunctionalComposableScope.DrawerSheetContent(props: DrawerSheetProps) {
+  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+  val shape = remember(props.drawerShape) { shapeFromShapeRecord(props.drawerShape) }
+  val layoutDirection = LocalLayoutDirection.current
+  val windowInsets = props.windowInsets?.toPaddingValues()?.let {
+    WindowInsets(
+      left = it.calculateLeftPadding(layoutDirection),
+      top = it.calculateTopPadding(),
+      right = it.calculateRightPadding(layoutDirection),
+      bottom = it.calculateBottomPadding()
+    )
+  } ?: DrawerDefaults.windowInsets
+  val children: @Composable ColumnScope.() -> Unit = {
+    Children(UIComposableScope(columnScope = this))
+  }
+
+  // Defaults match the default parameters of each Compose drawer sheet.
+  when (props.type) {
+    NavigationDrawerType.MODAL -> {
+      val containerColor = props.drawerContainerColor.composeOrNull ?: DrawerDefaults.modalContainerColor
+      val contentColor = props.drawerContentColor.composeOrNull ?: contentColorFor(containerColor)
+      val tonalElevation = props.drawerTonalElevation?.dp ?: DrawerDefaults.ModalDrawerElevation
+      ModalDrawerSheet(modifier, shape ?: DrawerDefaults.shape, containerColor, contentColor, tonalElevation, windowInsets, children)
+    }
+    NavigationDrawerType.DISMISSIBLE -> {
+      val containerColor = props.drawerContainerColor.composeOrNull ?: DrawerDefaults.standardContainerColor
+      val contentColor = props.drawerContentColor.composeOrNull ?: contentColorFor(containerColor)
+      val tonalElevation = props.drawerTonalElevation?.dp ?: DrawerDefaults.DismissibleDrawerElevation
+      DismissibleDrawerSheet(modifier, shape ?: RectangleShape, containerColor, contentColor, tonalElevation, windowInsets, children)
+    }
+    NavigationDrawerType.PERMANENT -> {
+      val containerColor = props.drawerContainerColor.composeOrNull ?: DrawerDefaults.standardContainerColor
+      val contentColor = props.drawerContentColor.composeOrNull ?: contentColorFor(containerColor)
+      val tonalElevation = props.drawerTonalElevation?.dp ?: DrawerDefaults.PermanentDrawerElevation
+      PermanentDrawerSheet(modifier, shape ?: RectangleShape, containerColor, contentColor, tonalElevation, windowInsets, children)
+    }
+  }
+}
+
+@Composable
+fun FunctionalComposableScope.NavigationDrawerItemContent(
+  props: NavigationDrawerItemProps,
+  onClick: () -> Unit
+) {
+  val labelSlot = findChildSlotView(view, "label")
+  val iconSlot = findChildSlotView(view, "icon")
+  val badgeSlot = findChildSlotView(view, "badge")
+  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+  val shape = remember(props.shape) { shapeFromShapeRecord(props.shape) }
+
+  val defaults = NavigationDrawerItemDefaults.colors()
+  val selectedTextColor = props.colors.selectedTextColor.composeOrNull ?: defaults.textColor(true).value
+  val unselectedTextColor = props.colors.unselectedTextColor.composeOrNull ?: defaults.textColor(false).value
+
+  NavigationDrawerItem(
+    label = { labelSlot?.renderSlot() },
+    selected = props.selected,
+    onClick = onClick,
+    modifier = modifier,
+    icon = iconSlot?.let { slot -> { slot.renderSlot() } },
+    badge = badgeSlot?.let { slot -> { slot.renderSlot() } },
+    // The Compose default is the `CornerFull` shape token.
+    shape = shape ?: CircleShape,
+    // Like in Compose, a badge without its own color uses the label color.
+    colors = NavigationDrawerItemDefaults.colors(
+      selectedContainerColor = props.colors.selectedContainerColor.composeOrNull ?: defaults.containerColor(true).value,
+      unselectedContainerColor = props.colors.unselectedContainerColor.composeOrNull ?: defaults.containerColor(false).value,
+      selectedIconColor = props.colors.selectedIconColor.composeOrNull ?: defaults.iconColor(true).value,
+      unselectedIconColor = props.colors.unselectedIconColor.composeOrNull ?: defaults.iconColor(false).value,
+      selectedTextColor = selectedTextColor,
+      unselectedTextColor = unselectedTextColor,
+      selectedBadgeColor = props.colors.selectedBadgeColor.composeOrNull ?: selectedTextColor,
+      unselectedBadgeColor = props.colors.unselectedBadgeColor.composeOrNull ?: unselectedTextColor
+    )
+  )
+}

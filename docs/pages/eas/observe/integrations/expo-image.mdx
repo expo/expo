@@ -1,21 +1,23 @@
 ---
 title: Expo Image integration
 sidebar_title: Expo Image
-description: Detect oversized images in your production app by enabling the Expo Image integration for EAS Observe.
+description: Detect oversized images and image load failures in your production app by enabling the Expo Image integration for Expo Observe.
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-[`expo-image`](/versions/latest/sdk/image/) ships an opt-in integration for EAS Observe that reports images decoded at a much larger size than the device's screen can display. Oversized images waste bandwidth and memory without improving visual quality. The integration logs an `expo-image.oversized` event for each one, so you can find them in production instead of auditing every screen by hand.
+[`expo-image`](/versions/latest/sdk/image/) ships an opt-in integration for Expo Observe that reports images decoded at a much larger size than the device's screen can display. Oversized images waste bandwidth and memory without improving visual quality. The integration logs an `expo-image.oversized` event for each one, so you can find them in production instead of auditing every screen by hand. With the `reportErrors` option, it also reports images that fail to load as errors, so a broken image URL in production does not go unnoticed.
 
 ## Prerequisites
 
 <Prerequisites>
-  <Requirement title="Expo SDK 57 or later">
-    The integration is available in `expo-image` version 57.0.2 and later.
+  <Requirement title="Expo SDK 59 or later">
+    The integration requires `expo-image` and `expo-observe` from Expo SDK 59 or later. Earlier
+    versions of `expo-observe` do not support third-party integrations, so the integration does not
+    start with them, and a development build prints a warning.
   </Requirement>
-  <Requirement title="An app already using EAS Observe">
+  <Requirement title="An app already using Expo Observe">
     Follow [Get started](/eas/observe/get-started/) to install `expo-observe` and create your first
     build. If `expo-observe` is not installed, the integration is a silent no-op.
   </Requirement>
@@ -43,14 +45,11 @@ No other setup is needed. Once enabled, the integration observes every image loa
 
 On every image load, the integration compares the image's decoded pixel size with the number of physical pixels on the device's screen. When the decoded area exceeds the screen's pixel count by more than the configured threshold, the integration logs an `expo-image.oversized` event with `warn` severity.
 
-The decoded size that the integration sees differs between platforms for images rendered with the `<Image>` component:
-
-- On Android, the `<Image>` component downscales images to the component's size at decode time, so a large source displayed in a small component is usually not reported.
-- On iOS, the integration reports the source's decoded size before `expo-image` downscales it for rendering, so a large source displayed in a small component is still reported, even with `allowDownscaling` enabled.
+For images rendered with the `<Image>` component, the integration checks the source's size before `expo-image` downscales it for rendering. A large source displayed in a small component is still reported, even with `allowDownscaling` enabled.
 
 Images loaded with the `useImage` hook or `Image.loadAsync` decode at the source's full size on both platforms by default. You can limit the decoded size with the `maxWidth` and `maxHeight` load options. This makes the reported image dimensions consistent across platforms.
 
-Each image URL is reported at most once per app session. Deduplication uses the sanitized URL, so with the default configuration, variants of one image that differ only in their query parameters (such as rotating signed URLs) produce a single event.
+Each image URL is reported at most once per configuration. When an `Observe.configure()` call changes the `expo-image` integration config, the set of reported URLs resets, so each URL can be reported again. A call that leaves the `expo-image` config unchanged does not reset it. Deduplication uses the sanitized URL, so with the default configuration, variants of one image that differ only in their query parameters (such as rotating signed URLs) produce a single event.
 
 **Event attributes:**
 
@@ -72,6 +71,28 @@ Events are dispatched off-device, so the integration sanitizes the image URL bef
 
 The `urlSanitized` attribute tells you whether sanitization changed the reported URL. URLs are reported in normalized (WHATWG) form, and normalization alone does not count as a change.
 
+## Load failures
+
+When `reportErrors` is set and the `<Image>` component fails to load a source, the integration reports a non-fatal error named `image.error`. The message starts with a code, followed by the sanitized URL, for example, `HttpClientError: Could not load the image at https://example.com/a.png (HTTP 404)`. The error also has the code in the `expo.error.code` attribute. It appears with your other errors in the **Errors** page. See [Error reporting](/eas/observe/errors/).
+
+| Code                     | Description                                                                 |
+| ------------------------ | --------------------------------------------------------------------------- |
+| `NetworkUnreachable`     | The device is offline, or the host cannot be found or reached.              |
+| `NetworkTimeout`         | The request timed out.                                                      |
+| `SecureConnectionFailed` | The TLS connection failed, for example because of an untrusted certificate. |
+| `HttpClientError`        | The server responded with a 4xx status. The message includes the status.    |
+| `HttpServerError`        | The server responded with a 5xx status. The message includes the status.    |
+| `FileNotFound`           | The local file does not exist.                                              |
+| `InvalidImageData`       | The response is not image data that can be decoded. Only reported on iOS.   |
+| `Unknown`                | Any other failure. The message names the native error.                      |
+
+- A load that is canceled, for example because the source changed or the view was removed, is not reported.
+- Each combination of code and sanitized URL is reported at most once per configuration.
+- The URL is sanitized the same way as for oversized images.
+- Failures of the `useImage` hook and `Image.loadAsync` are not reported. Their promises reject, so your code can handle them.
+
+Many load failures come from the network or the server, not from your code. To skip them, add their codes to the [`ignoredCodes`](#configuration) option.
+
 ## Configuration
 
 Pass a configuration object instead of `true` to tune when an image is reported:
@@ -83,6 +104,8 @@ Observe.configure({
   integrations: {
     'expo-image': {
       oversizeThreshold: 2,
+      reportErrors: true,
+      ignoredCodes: ['NetworkUnreachable', 'NetworkTimeout'],
     },
   },
 });
@@ -90,13 +113,15 @@ Observe.configure({
 
 - `oversizeThreshold`: An image is reported when its decoded pixel area exceeds the screen's physical pixel count by more than this factor. The default is `1.5`, which leaves room for a full-screen image plus 50% headroom.
 - `includeUrlParams`: Whether reported events include the image URL's query string and fragment. The default is `false`: the URL is truncated at them before it leaves the device, because query parameters often carry sensitive values such as signing tokens or API keys. Enable this only when your image URLs are safe to send off-device in full. Basic-auth credentials are always removed, regardless of this setting.
+- `reportErrors`: Whether image load failures are reported as `image.error` errors. The default is `false`.
+- `ignoredCodes`: Codes of the load failures that the integration does not report, when `reportErrors` is set. The default is `[]`.
 
 ## Fix oversized images
 
 - Serve images at a size close to their display size, for example by requesting resized variants from your image CDN.
 - When loading images with the [`useImage`](/versions/latest/sdk/image/#useimagesource-options-dependencies) hook, set the `maxWidth` and `maxHeight` load options to downscale the image at decode time while preserving its aspect ratio.
 
-## View events
+## View events and errors
 
 In the dashboard: open your project, navigate to [**Observe > Events**](https://expo.dev/accounts/[account]/projects/[project]/observe/events), and select the `expo-image.oversized` event to see individual reports with their attributes and sessions.
 
@@ -105,3 +130,5 @@ From the CLI:
 <Terminal cmd={['# Show oversized image events', '$ eas observe:events expo-image.oversized']} />
 
 For naming, severity, and attribute details shared by all events, see [User-defined events](/eas/observe/events/).
+
+To see load failures, open [**Observe > Errors**](https://expo.dev/accounts/[account]/projects/[project]/observe/errors) and select an `image.error` error, or run `eas observe:errors`.

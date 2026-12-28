@@ -1,5 +1,104 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55744](https://github.com/expo/expo/pull/55744))
+  - expo-web-browser@59.0.1
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709), [#51788](https://github.com/expo/expo/pull/51788))
+  - expo-constants@59.0.1
+  - expo-linking@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Updated dependencies. ([#54151](https://github.com/expo/expo/pull/54151), [#52560](https://github.com/expo/expo/pull/52560), [#52864](https://github.com/expo/expo/pull/52864), [#52860](https://github.com/expo/expo/pull/52860), [#52676](https://github.com/expo/expo/pull/52676), [#54302](https://github.com/expo/expo/pull/54302), [#53076](https://github.com/expo/expo/pull/53076), [#53087](https://github.com/expo/expo/pull/53087), [#54326](https://github.com/expo/expo/pull/54326), [#53900](https://github.com/expo/expo/pull/53900), [#53527](https://github.com/expo/expo/pull/53527), [#55229](https://github.com/expo/expo/pull/55229), [#53103](https://github.com/expo/expo/pull/53103), [#47524](https://github.com/expo/expo/pull/47524), [#52374](https://github.com/expo/expo/pull/52374))
+  - expo-crypto@59.0.0
+  - expo-application@59.0.0
+  - expo-linking@59.0.0
+  - expo-web-browser@59.0.0
+  - expo-constants@59.0.0
+
+## 58.0.14
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.13
+  - expo-linking@58.0.14
+
+## 58.0.13
+
+### Patch Changes
+
+- Updated dependencies. ([#51693](https://github.com/expo/expo/pull/51693))
+  - expo-application@58.1.2
+  - expo-crypto@58.0.7
+
+## 58.0.12
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.12
+  - expo-linking@58.0.13
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#51368](https://github.com/expo/expo/pull/51368), [#49784](https://github.com/expo/expo/pull/49784))
+  - expo-application@58.1.1
+  - expo-constants@58.0.11
+  - expo-linking@58.0.12
+
+## 58.0.10
+
+### Patch Changes
+
+- Updated dependencies. ([#51209](https://github.com/expo/expo/pull/51209), [#51136](https://github.com/expo/expo/pull/51136))
+  - expo-application@58.1.0
+  - expo-crypto@58.0.6
+
+## 58.0.9
+
+### Patch Changes
+
+- Updated dependencies. ([#51059](https://github.com/expo/expo/pull/51059), [#51077](https://github.com/expo/expo/pull/51077), [#51091](https://github.com/expo/expo/pull/51091))
+  - expo-web-browser@58.0.6
+  - expo-application@58.0.4
+  - expo-crypto@58.0.5
+  - expo-constants@58.0.10
+  - expo-linking@58.0.11
+
+## 58.0.8
+
+### Patch Changes
+
+- Updated dependencies. ([#50965](https://github.com/expo/expo/pull/50965))
+  - expo-web-browser@58.0.5
+
+## 58.0.7
+
+### Patch Changes
+
+- Updated dependencies. ([#50881](https://github.com/expo/expo/pull/50881))
+  - expo-application@58.0.3
+  - expo-crypto@58.0.4
+  - expo-linking@58.0.10
+  - expo-web-browser@58.0.4
+
 ## 58.0.6
 
 ### Patch Changes

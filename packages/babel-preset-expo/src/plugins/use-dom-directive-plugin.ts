@@ -3,10 +3,9 @@
  */
 import type { ConfigAPI, PluginObj } from '@babel/core';
 import crypto from 'node:crypto';
-import { basename } from 'node:path';
-import url from 'node:url';
+import { basename, relative as getRelativePath } from 'node:path';
 
-import { getIsProd, getPossibleProjectRoot } from '../common';
+import { getIsProd, getPossibleProjectRoot, toPosixPath } from '../common';
 
 export function expoUseDomDirectivePlugin(
   api: ConfigAPI & typeof import('@babel/core')
@@ -15,7 +14,7 @@ export function expoUseDomDirectivePlugin(
 
   const isProduction = api.caller(getIsProd);
   const platform = api.caller((caller) => (caller as any)?.platform);
-  const projectRoot = api.caller(getPossibleProjectRoot);
+  const possibleProjectRoot = api.caller(getPossibleProjectRoot);
 
   return {
     name: 'expo-use-dom-directive',
@@ -86,11 +85,11 @@ export function expoUseDomDirectivePlugin(
         const fileBasename = basename(filePath);
 
         if (
-          projectRoot &&
+          possibleProjectRoot &&
           // Detecting if the file is in the router root would be extensive as it would cause a more complex
           // cache key for each file. Instead, let's just check if the file is in the project root and is not a node_module,
           // then we can assert that users should not use `_layout` or `+api` with "use dom".
-          filePath.includes(projectRoot) &&
+          filePath.includes(possibleProjectRoot) &&
           !filePath.match(/node_modules/)
         ) {
           if (fileBasename.match(/^_layout\.[jt]sx?$/)) {
@@ -105,7 +104,8 @@ export function expoUseDomDirectivePlugin(
           }
         }
 
-        const outputKey = url.pathToFileURL(filePath).href;
+        const projectRoot = possibleProjectRoot || state.file.opts.root || '';
+        const outputKey = './' + toPosixPath(getRelativePath(projectRoot, filePath));
 
         // Removes all imports using babel API, that will disconnect import bindings from the program.
         // plugin-transform-typescript TSX uses the bindings to remove type imports.
@@ -127,7 +127,9 @@ export function expoUseDomDirectivePlugin(
           ${
             isProduction
               ? `const filePath = "${crypto.createHash('md5').update(outputKey).digest('hex')}.html";`
-              : `const filePath = "${fileBasename}?file=" + ${JSON.stringify(outputKey)};`
+              : `const filePath = ${JSON.stringify(`${encodeURIComponent(fileBasename)}?file=`)} + ${JSON.stringify(
+                  outputKey.split('/').map(encodeURIComponent).join('/')
+                )};`
           }
           const _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
             return React.createElement(WebView, { ref, ...props, filePath });

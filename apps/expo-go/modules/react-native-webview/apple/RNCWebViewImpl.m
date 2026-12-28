@@ -22,6 +22,10 @@ static NSString *const HistoryShimName = @"ReactNativeHistoryShim";
 static NSString *const MessageHandlerName = @"ReactNativeWebView";
 static NSURLCredential* clientAuthenticationCredential;
 static NSDictionary* customCertificatesForHost;
+static RNCWebViewScopeProvider sScopeProvider;
+
+@implementation RNCWebViewScopeConfig
+@end
 
 NSString *const CUSTOM_SELECTOR = @"_CUSTOM_SELECTOR_";
 
@@ -146,12 +150,11 @@ RCTAutoInsetsProtocol>
 #endif // !TARGET_OS_OSX
   BOOL _savedStatusBarHidden;
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000 /* __IPHONE_11_0 */
+#if !TARGET_OS_OSX
   UIScrollViewContentInsetAdjustmentBehavior _savedContentInsetAdjustmentBehavior;
-#endif
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* __IPHONE_13_0 */
   BOOL _savedAutomaticallyAdjustsScrollIndicatorInsets;
-#endif
+#endif // !TARGET_OS_OSX
+  BOOL _didWarnSharedCookiesDisabled;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -181,29 +184,28 @@ RCTAutoInsetsProtocol>
     _injectedJavaScriptBeforeContentLoaded = nil;
     _injectedJavaScriptBeforeContentLoadedForMainFrameOnly = YES;
     _enableApplePay = NO;
+#if !TARGET_OS_OSX
+    // Match the codegen prop defaults: with Fabric, updateProps only runs a
+    // conversion when the incoming prop differs from the default, so the
+    // implementation must start from the same values.
+    _decelerationRate = UIScrollViewDecelerationRateNormal;
+    _dataDetectorTypes = WKDataDetectorTypePhoneNumber;
+#endif // !TARGET_OS_OSX
 #if TARGET_OS_IOS
     _savedStatusBarStyle = RCTSharedApplication().statusBarStyle;
     _savedStatusBarHidden = RCTSharedApplication().statusBarHidden;
 #endif // TARGET_OS_IOS
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 110000 /* __IPHONE_11_0 */
+#if !TARGET_OS_OSX
     _savedContentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-#endif
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* __IPHONE_13_0 */
     _savedAutomaticallyAdjustsScrollIndicatorInsets = NO;
     _fraudulentWebsiteWarningEnabled = YES;
-#endif
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 140500 /* __IPHONE_13_0 */
     _textInteractionEnabled = YES;
-#endif
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 150000 /* iOS 15 */
     _mediaCapturePermissionGrantType = RNCWebViewPermissionGrantType_Prompt;
-#endif
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 160000 /* iOS 15 */
     if (@available(iOS 16.0, *)) {
       _editMenuInteraction = [[UIEditMenuInteraction alloc] initWithDelegate:self];
       [self addInteraction:_editMenuInteraction];
     }
-#endif
+#endif // !TARGET_OS_OSX
   }
 
 #if TARGET_OS_IOS
@@ -216,31 +218,28 @@ RCTAutoInsetsProtocol>
                                           selector:@selector(appWillResignActive)
                                               name:UIApplicationWillResignActiveNotification
                                             object:nil];
-  if (@available(iOS 12.0, *)) {
-    // Workaround for a keyboard dismissal bug present in iOS 12
-    // https://openradar.appspot.com/radar?id=5018321736957952
-    [[NSNotificationCenter defaultCenter]
-     addObserver:self
-     selector:@selector(keyboardWillHide)
-     name:UIKeyboardWillHideNotification object:nil];
-    [[NSNotificationCenter defaultCenter]
-     addObserver:self
-     selector:@selector(keyboardWillShow)
-     name:UIKeyboardWillShowNotification object:nil];
+  // Workaround for a keyboard dismissal bug present in iOS 12
+  // https://openradar.appspot.com/radar?id=5018321736957952
+  [[NSNotificationCenter defaultCenter]
+   addObserver:self
+   selector:@selector(keyboardWillHide)
+   name:UIKeyboardWillHideNotification object:nil];
+  [[NSNotificationCenter defaultCenter]
+   addObserver:self
+   selector:@selector(keyboardWillShow)
+   name:UIKeyboardWillShowNotification object:nil];
 
-    // Workaround for StatusBar appearance bug for iOS 12
-    // https://github.com/react-native-webview/react-native-webview/issues/62
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(showFullScreenVideoStatusBars)
-                                                 name:UIWindowDidBecomeVisibleNotification
-                                               object:nil];
+  // Workaround for StatusBar appearance bug for iOS 12
+  // https://github.com/react-native-webview/react-native-webview/issues/62
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(showFullScreenVideoStatusBars)
+                                               name:UIWindowDidBecomeVisibleNotification
+                                             object:nil];
 
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(hideFullScreenVideoStatusBars)
-                                                 name:UIWindowDidBecomeHiddenNotification
-                                               object:nil];
-
-  }
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(hideFullScreenVideoStatusBars)
+                                               name:UIWindowDidBecomeHiddenNotification
+                                             object:nil];
 #endif // TARGET_OS_IOS
   return self;
 }
@@ -311,9 +310,7 @@ RCTAutoInsetsProtocol>
 - (void)dealloc
 {
   [[NSNotificationCenter defaultCenter] removeObserver:self];
-  if (@available(iOS 11.0, *)) {
-    [self.webView.configuration.websiteDataStore.httpCookieStore removeObserver:self];
-  }
+  [self.webView.configuration.websiteDataStore.httpCookieStore removeObserver:self];
 }
 
 - (void)tappedMenuItem:(NSString *)eventType
@@ -429,14 +426,12 @@ RCTAutoInsetsProtocol>
     prefs.javaScriptEnabled = NO;
     _prefsUsed = YES;
   }
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* iOS 13 */
-  if (@available(iOS 13.0, *)) {
-    if (!_fraudulentWebsiteWarningEnabled) {
-        prefs.fraudulentWebsiteWarningEnabled = NO;
-        _prefsUsed = YES;
-    }
+#if !TARGET_OS_OSX
+  if (!_fraudulentWebsiteWarningEnabled) {
+      prefs.fraudulentWebsiteWarningEnabled = NO;
+      _prefsUsed = YES;
   }
-#endif
+#endif // !TARGET_OS_OSX
   if (_allowUniversalAccessFromFileURLs) {
     [wkWebViewConfig setValue:@TRUE forKey:@"allowUniversalAccessFromFileURLs"];
   }
@@ -448,53 +443,55 @@ RCTAutoInsetsProtocol>
     [prefs setValue:@TRUE forKey:@"javaScriptCanOpenWindowsAutomatically"];
     _prefsUsed = YES;
   }
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 140500 /* iOS 14.5 */
-  if (@available(iOS 14.5, *)) {
-    if (!_textInteractionEnabled) {
-      [prefs setValue:@FALSE forKey:@"textInteractionEnabled"];
-      _prefsUsed = YES;
-    }
+#if !TARGET_OS_OSX
+  if (!_textInteractionEnabled) {
+    [prefs setValue:@FALSE forKey:@"textInteractionEnabled"];
+    _prefsUsed = YES;
   }
-#endif
+#endif // !TARGET_OS_OSX
   if (_prefsUsed) {
     wkWebViewConfig.preferences = prefs;
   }
   if (_incognito) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+  } else if (_scopeConfig && _scopeConfig.useNonPersistentDataStore) {
+    wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
+  } else if (_scopeConfig.websiteDataStoreIdentifier != nil) {
+    if (@available(iOS 17.0, *)) {
+      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:_scopeConfig.websiteDataStoreIdentifier];
+    } else {
+      static dispatch_once_t ios16FallbackWarnToken;
+      dispatch_once(&ios16FallbackWarnToken, ^{
+        RCTLogWarn(@"Per-project WebView storage isolation requires iOS 17+; falling back to shared WebView storage on this iOS version.");
+      });
+      if (_cacheEnabled) {
+        wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+      }
+    }
   } else if (_cacheEnabled) {
     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
   }
   if(self.useSharedProcessPool) {
-    wkWebViewConfig.processPool = [[RNCWKProcessPoolManager sharedManager] sharedProcessPoolForScopeKey:self.scopeKey];
+    wkWebViewConfig.processPool = [[RNCWKProcessPoolManager sharedManager] sharedProcessPool];
   }
   wkWebViewConfig.userContentController = [WKUserContentController new];
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* iOS 13 */
-  if (@available(iOS 13.0, *)) {
-    WKWebpagePreferences *pagePrefs = [[WKWebpagePreferences alloc]init];
-    pagePrefs.preferredContentMode = _contentMode;
-    wkWebViewConfig.defaultWebpagePreferences = pagePrefs;
-  }
-#endif
+#if !TARGET_OS_OSX
+  WKWebpagePreferences *pagePrefs = [[WKWebpagePreferences alloc]init];
+  pagePrefs.preferredContentMode = _contentMode;
+  wkWebViewConfig.defaultWebpagePreferences = pagePrefs;
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 140000 /* iOS 14 */
-  if (@available(iOS 14.0, *)) {
-    if ([wkWebViewConfig respondsToSelector:@selector(limitsNavigationsToAppBoundDomains)]) {
-      if (_limitsNavigationsToAppBoundDomains) {
-        wkWebViewConfig.limitsNavigationsToAppBoundDomains = YES;
-      }
-    }
+  if (_limitsNavigationsToAppBoundDomains) {
+    wkWebViewConfig.limitsNavigationsToAppBoundDomains = YES;
   }
-#endif
+#endif // !TARGET_OS_OSX
 
   // Shim the HTML5 history API:
   [wkWebViewConfig.userContentController addScriptMessageHandler:[[RNCWeakScriptMessageDelegate alloc] initWithDelegate:self]
                                                             name:HistoryShimName];
   [self resetupScripts:wkWebViewConfig];
 
-  if(@available(macos 10.11, ios 9.0, *)) {
-    wkWebViewConfig.allowsAirPlayForMediaPlayback = _allowsAirPlayForMediaPlayback;
-  }
+  wkWebViewConfig.allowsAirPlayForMediaPlayback = _allowsAirPlayForMediaPlayback;
 
 #if !TARGET_OS_OSX
   wkWebViewConfig.allowsInlineMediaPlayback = _allowsInlineMediaPlayback;
@@ -567,23 +564,12 @@ RCTAutoInsetsProtocol>
     _webView.customUserAgent = _userAgent;
 
 #if !TARGET_OS_OSX
-    if ([_webView.scrollView respondsToSelector:@selector(setContentInsetAdjustmentBehavior:)]) {
-      _webView.scrollView.contentInsetAdjustmentBehavior = _savedContentInsetAdjustmentBehavior;
-    }
+    _webView.scrollView.contentInsetAdjustmentBehavior = _savedContentInsetAdjustmentBehavior;
+    _webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = _savedAutomaticallyAdjustsScrollIndicatorInsets;
 #endif  // !TARGET_OS_OSX
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* __IPHONE_13_0 */
-    if (@available(iOS 13.0, *)) {
-      _webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = _savedAutomaticallyAdjustsScrollIndicatorInsets;
-    }
-#endif
-
-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130300 || \
-    __IPHONE_OS_VERSION_MAX_ALLOWED >= 160400 || \
-    __TV_OS_VERSION_MAX_ALLOWED >= 160400
-    if (@available(macOS 13.3, iOS 16.4, tvOS 16.4, *))
+    if (@available(macOS 13.3, iOS 16.4, *))
       _webView.inspectable = _webviewDebuggingEnabled;
-#endif
 
     [self addSubview:_webView];
     [self setHideKeyboardAccessoryView: _savedHideKeyboardAccessoryView];
@@ -611,26 +597,21 @@ RCTAutoInsetsProtocol>
   _webView.allowsBackForwardNavigationGestures = _allowsBackForwardNavigationGestures;
 }
 
-#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130300 || \
-    __IPHONE_OS_VERSION_MAX_ALLOWED >= 160400 || \
-    __TV_OS_VERSION_MAX_ALLOWED >= 160400
 - (void)setWebviewDebuggingEnabled:(BOOL)webviewDebuggingEnabled {
   _webviewDebuggingEnabled = webviewDebuggingEnabled;
-  if (@available(macOS 13.3, iOS 16.4, tvOS 16.4, *))
+  if (@available(macOS 13.3, iOS 16.4, *))
       _webView.inspectable = _webviewDebuggingEnabled;
 }
-#endif
 
-#ifdef RCT_NEW_ARCH_ENABLED
 - (void)destroyWebView
-#else
-- (void)removeFromSuperview
-#endif
 {
   if (_webView) {
     [_webView.configuration.userContentController removeScriptMessageHandlerForName:HistoryShimName];
     [_webView.configuration.userContentController removeScriptMessageHandlerForName:MessageHandlerName];
     [_webView removeObserver:self forKeyPath:@"estimatedProgress"];
+    // WKHTTPCookieStore does not retain its observers; deregister before
+    // dropping the reference (dealloc can no longer do it once _webView is nil).
+    [_webView.configuration.websiteDataStore.httpCookieStore removeObserver:self];
     [_webView removeFromSuperview];
     if (@available(iOS 15.0, macOS 12.0, *)) {
         [_webView pauseAllMediaPlaybackWithCompletionHandler:nil];
@@ -650,10 +631,6 @@ RCTAutoInsetsProtocol>
       _onContentProcessDidTerminate(event);
     }
   }
-
-#ifndef RCT_NEW_ARCH_ENABLED
-  [super removeFromSuperview];
-#endif
 }
 
 #if TARGET_OS_IOS
@@ -770,17 +747,15 @@ RCTAutoInsetsProtocol>
 }
 #endif // !TARGET_OS_OSX
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 130000 /* __IPHONE_13_0 */
+#if !TARGET_OS_OSX
 - (void)setAutomaticallyAdjustsScrollIndicatorInsets:(BOOL)automaticallyAdjustsScrollIndicatorInsets{
   _savedAutomaticallyAdjustsScrollIndicatorInsets = automaticallyAdjustsScrollIndicatorInsets;
   if (_webView == nil) {
     return;
   }
-  if ([_webView.scrollView respondsToSelector:@selector(setAutomaticallyAdjustsScrollIndicatorInsets:)]) {
-    _webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = automaticallyAdjustsScrollIndicatorInsets;
-  }
+  _webView.scrollView.automaticallyAdjustsScrollIndicatorInsets = automaticallyAdjustsScrollIndicatorInsets;
 }
-#endif
+#endif // !TARGET_OS_OSX
 
 /**
  * This method is called whenever JavaScript running within the web view calls:
@@ -847,12 +822,134 @@ RCTAutoInsetsProtocol>
 }
 
 
+- (BOOL)isSharedCookiesEffective
+{
+  if (_sharedCookiesEnabled && _scopeConfig && _scopeConfig.disallowSharedCookies) {
+    if (!_didWarnSharedCookiesDisabled) {
+      _didWarnSharedCookiesDisabled = YES;
+      RCTLogWarn(@"sharedCookiesEnabled is disabled in Expo Go to keep WebView cookies isolated per project.");
+    }
+    return NO;
+  }
+  return _sharedCookiesEnabled;
+}
+
+- (nullable NSURL *)normalizedScopedFileURL:(NSURL *)url
+{
+  if (!url || !url.isFileURL) {
+    return nil;
+  }
+  if (!url.host.length) {
+    return url;
+  }
+  if ([url.host caseInsensitiveCompare:@"localhost"] != NSOrderedSame) {
+    return nil;
+  }
+  NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+  if (!components) {
+    return nil;
+  }
+  components.host = @"";
+  return components.URL;
+}
+
+- (BOOL)isFileURLAllowed:(NSURL *)url
+{
+  if (!url || !url.isFileURL) {
+    return YES;
+  }
+  if (_scopeConfig && _scopeConfig.canAccessFileURL) {
+    return _scopeConfig.canAccessFileURL(url);
+  }
+  return YES;
+}
+
+- (NSURL *)sanitizedReadAccessURLForFileURL:(NSURL *)fileURL
+                    allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
+{
+  if (!allowingReadAccessToURL) {
+    return fileURL;
+  }
+  NSURL *readAccessUrl = [RCTConvert NSURL:allowingReadAccessToURL];
+  if (!readAccessUrl) {
+    return fileURL;
+  }
+  if (!readAccessUrl.isFileURL) {
+    return readAccessUrl;
+  }
+  NSURL *normalizedReadAccessUrl = [self normalizedScopedFileURL:readAccessUrl];
+  if (normalizedReadAccessUrl && [self isFileURLAllowed:normalizedReadAccessUrl]) {
+    return normalizedReadAccessUrl;
+  }
+  RCTLogWarn(@"Blocked WebView allowingReadAccessToURL outside the project's storage scope: %@", readAccessUrl.path ?: readAccessUrl.absoluteString);
+  NSURL *parentDirectory = fileURL.URLByDeletingLastPathComponent;
+  if (parentDirectory && parentDirectory.isFileURL && [self isFileURLAllowed:parentDirectory]) {
+    return parentDirectory;
+  }
+  return fileURL;
+}
+
+- (nullable NSURL *)sanitizedHTMLBaseURL:(nullable NSURL *)baseURL
+{
+  if (!baseURL || !baseURL.isFileURL || !_scopeConfig) {
+    return baseURL;
+  }
+  NSURL *normalized = [self normalizedScopedFileURL:baseURL];
+  if (!normalized || ![self isFileURLAllowed:normalized]) {
+    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", baseURL.path ?: baseURL.absoluteString);
+    return nil;
+  }
+  NSString *path = normalized.path;
+  BOOL isDirectory = NO;
+  BOOL exists = path.length > 0 && [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
+  if (isDirectory) {
+    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
+  }
+  NSURL *parentDirectory = normalized.URLByDeletingLastPathComponent;
+  if (!exists && ![self isFileURLAllowed:parentDirectory]) {
+    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
+  }
+  if (exists && !isDirectory && ![self isFileURLAllowed:parentDirectory]) {
+    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", path);
+    return nil;
+  }
+  return normalized;
+}
+
+- (void)loadScopedFileURL:(NSURL *)fileURL
+                onWebView:(WKWebView *)webView
+  allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
+{
+  NSURL *normalizedFileURL = [self normalizedScopedFileURL:fileURL];
+  if (!normalizedFileURL || ![self isFileURLAllowed:normalizedFileURL]) {
+    [self reportBlockedFileURLError:fileURL];
+    return;
+  }
+  NSURL *readAccessUrl = [self sanitizedReadAccessURLForFileURL:normalizedFileURL
+                                         allowingReadAccessToURL:allowingReadAccessToURL];
+  [webView loadFileURL:normalizedFileURL allowingReadAccessToURL:readAccessUrl];
+}
+
+- (void)reportBlockedFileURLError:(NSURL *)url
+{
+  RCTLogWarn(@"Blocked WebView access to file URL outside the project's storage scope: %@", url.path ?: url.absoluteString);
+  if (_onLoadingError) {
+    NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+    [event addEntriesFromDictionary:@{
+      @"domain": NSURLErrorDomain,
+      @"code": @(NSURLErrorNoPermissionsToReadFile),
+      @"description": @"Access to file URL outside the project's storage scope is denied.",
+    }];
+    _onLoadingError(event);
+  }
+}
+
 - (void)visitSource
 {
   // Check for a static html source first
   NSString *html = [RCTConvert NSString:_source[@"html"]];
   if (html) {
-    NSURL *baseURL = [RCTConvert NSURL:_source[@"baseUrl"]];
+    NSURL *baseURL = [self sanitizedHTMLBaseURL:[RCTConvert NSURL:_source[@"baseUrl"]]];
     if (!baseURL) {
       baseURL = [NSURL URLWithString:@"about:blank"];
     }
@@ -874,7 +971,9 @@ RCTAutoInsetsProtocol>
 
   [self syncCookiesToWebView:^{
     // Add observer to sync cookies from webview to sharedHTTPCookieStorage
-    [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
+    if ([self isSharedCookiesEffective]) {
+      [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
+    }
 
     // Because of the way React works, as pages redirect, we actually end up
     // passing the redirect urls back here, so we ignore them if trying to load
@@ -886,6 +985,10 @@ RCTAutoInsetsProtocol>
     if (!request.URL) {
       // Clear the webview
       [webView loadHTMLString:@"" baseURL:nil];
+      return;
+    }
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      [self loadScopedFileURL:request.URL onWebView:webView allowingReadAccessToURL:allowingReadAccessToURL];
       return;
     }
     if (request.URL.host) {
@@ -1155,6 +1258,18 @@ RCTAutoInsetsProtocol>
   return [[NSMutableDictionary alloc] initWithDictionary: event];
 }
 
++ (void)setScopeProvider:(nullable RNCWebViewScopeProvider)scopeProvider {
+  @synchronized(self) {
+    sScopeProvider = [scopeProvider copy];
+  }
+}
+
++ (nullable RNCWebViewScopeProvider)scopeProvider {
+  @synchronized(self) {
+    return sScopeProvider;
+  }
+}
+
 + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential {
   clientAuthenticationCredential = credential;
 }
@@ -1281,9 +1396,7 @@ RCTAutoInsetsProtocol>
   const NSRect RCTSingleTextFieldFrame = NSMakeRect(0.0, 0.0, 275.0, 22.0);
   NSTextField *textField = [[NSTextField alloc] initWithFrame:RCTSingleTextFieldFrame];
   textField.cell.scrollable = YES;
-  if (@available(macOS 10.11, *)) {
-    textField.maximumNumberOfLines = 1;
-  }
+  textField.maximumNumberOfLines = 1;
   textField.stringValue = defaultText;
   [alert setAccessoryView:textField];
 
@@ -1299,7 +1412,7 @@ RCTAutoInsetsProtocol>
 #endif // !TARGET_OS_OSX
 }
 
-#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 150000 /* iOS 15 */
+#if !TARGET_OS_OSX
 /**
  * Media capture permissions (prevent multiple prompts)
  */
@@ -1359,6 +1472,14 @@ RCTAutoInsetsProtocol>
 
     WKNavigationType navigationType = navigationAction.navigationType;
     NSURLRequest *request = navigationAction.request;
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      NSURL *normalizedURL = [self normalizedScopedFileURL:request.URL];
+      if (!normalizedURL || ![self isFileURLAllowed:normalizedURL]) {
+        [self reportBlockedFileURLError:request.URL];
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+      }
+    }
     BOOL isTopFrame = [request.URL isEqual:request.mainDocumentURL];
     BOOL hasTargetFrame = navigationAction.targetFrame != nil;
 
@@ -1470,10 +1591,7 @@ RCTAutoInsetsProtocol>
         _onHttpError(httpErrorEvent);
       }
     }
-    NSString *disposition = nil;
-    if (@available(iOS 13, macOS 10.15, *)) {
-      disposition = [response valueForHTTPHeaderField:@"Content-Disposition"];
-    }
+    NSString *disposition = [response valueForHTTPHeaderField:@"Content-Disposition"];
     BOOL isAttachment = disposition != nil && [disposition hasPrefix:@"attachment"];
     if (isAttachment || !navigationResponse.canShowMIMEType) {
       if (_onFileDownload) {
@@ -1593,15 +1711,13 @@ didFinishNavigation:(WKNavigation *)navigation
 
 - (void)cookiesDidChangeInCookieStore:(WKHTTPCookieStore *)cookieStore
 {
-  if (@available(iOS 11.0, *)) {
-    if(_sharedCookiesEnabled) {
-      // Write all cookies from WKWebView back to sharedHTTPCookieStorage
-      [cookieStore getAllCookies:^(NSArray* cookies) {
-        for (NSHTTPCookie *cookie in cookies) {
-          [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookie:cookie];
-        }
-      }];
-    }
+  if([self isSharedCookiesEffective]) {
+    // Write all cookies from WKWebView back to sharedHTTPCookieStorage
+    [cookieStore getAllCookies:^(NSArray* cookies) {
+      for (NSHTTPCookie *cookie in cookies) {
+        [[NSHTTPCookieStorage sharedHTTPCookieStorage] setCookie:cookie];
+      }
+    }];
   }
 }
 
@@ -1630,6 +1746,10 @@ didFinishNavigation:(WKNavigation *)navigation
   NSURLRequest *request = [self requestForSource:self.source];
 
   if (request.URL && !_webView.URL.absoluteString.length) {
+    if (request.URL.isFileURL && _scopeConfig != nil) {
+      [self loadScopedFileURL:request.URL onWebView:_webView allowingReadAccessToURL:_allowingReadAccessToURL];
+      return;
+    }
     [_webView loadRequest:request];
   } else {
     [_webView reload];
@@ -1685,10 +1805,8 @@ didFinishNavigation:(WKNavigation *)navigation
   NSMutableSet *dataTypes = [NSMutableSet setWithArray:@[
     WKWebsiteDataTypeMemoryCache,
     WKWebsiteDataTypeOfflineWebApplicationCache,
+    WKWebsiteDataTypeFetchCache,
   ]];
-  if (@available(iOS 11.3, *)) {
-    [dataTypes addObject:WKWebsiteDataTypeFetchCache];
-  }
   if (includeDiskFiles) {
     [dataTypes addObjectsFromArray:@[
       WKWebsiteDataTypeDiskCache,
@@ -1810,9 +1928,7 @@ didFinishNavigation:(WKNavigation *)navigation
 }
 
 - (void)writeCookiesToWebView:(NSArray<NSHTTPCookie *>*)cookies completion:(void (^)(void))completion {
-  // The required cookie APIs only became available on iOS 11
-  if (@available(iOS 11.0, *)) {
-    if (_sharedCookiesEnabled) {
+  if (_sharedCookiesEnabled) {
       __weak WKWebView *webView = _webView;
       dispatch_async(dispatch_get_main_queue(), ^{
         dispatch_group_t group = dispatch_group_create();
@@ -1829,7 +1945,6 @@ didFinishNavigation:(WKNavigation *)navigation
         });
       });
       return;
-    }
   }
 
   if (completion) {
@@ -1838,6 +1953,12 @@ didFinishNavigation:(WKNavigation *)navigation
 }
 
 - (void)syncCookiesToWebView:(void (^)(void))completion {
+  if (![self isSharedCookiesEffective]) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
   NSArray<NSHTTPCookie *> *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies];
   [self writeCookiesToWebView:cookies completion:completion];
 }
@@ -1876,64 +1997,16 @@ didFinishNavigation:(WKNavigation *)navigation
   WKUserScript *userScript = [[WKUserScript alloc] initWithSource:html5HistoryAPIShimSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES];
   [wkWebViewConfig.userContentController addUserScript:userScript];
 
-  if(_sharedCookiesEnabled) {
+  if([self isSharedCookiesEffective]) {
     // More info to sending cookies with WKWebView
     // https://stackoverflow.com/questions/26573137/can-i-set-the-cookies-to-be-used-by-a-wkwebview/26577303#26577303
-    if (@available(iOS 11.0, *)) {
-      // Set Cookies in iOS 11 and above, initialize websiteDataStore before setting cookies
-      // See also https://forums.developer.apple.com/thread/97194
-      // check if websiteDataStore has not been initialized before
-      if(!_incognito && !_cacheEnabled) {
-        wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
-      }
-      [self syncCookiesToWebView:^{}];
-    } else {
-      NSMutableString *script = [NSMutableString string];
-
-      // Clear all existing cookies in a direct called function. This ensures that no
-      // javascript error will break the web content javascript.
-      // We keep this code here, if someone requires that Cookies are also removed within the
-      // the WebView and want to extends the current sharedCookiesEnabled option with an
-      // additional property.
-      // Generates JS: document.cookie = "key=; Expires=Thu, 01 Jan 1970 00:00:01 GMT;"
-      // for each cookie which is already available in the WebView context.
-      /*
-       [script appendString:@"(function () {\n"];
-       [script appendString:@"  var cookies = document.cookie.split('; ');\n"];
-       [script appendString:@"  for (var i = 0; i < cookies.length; i++) {\n"];
-       [script appendString:@"    if (cookies[i].indexOf('=') !== -1) {\n"];
-       [script appendString:@"      document.cookie = cookies[i].split('=')[0] + '=; Expires=Thu, 01 Jan 1970 00:00:01 GMT';\n"];
-       [script appendString:@"    }\n"];
-       [script appendString:@"  }\n"];
-       [script appendString:@"})();\n\n"];
-       */
-
-      // Set cookies in a direct called function. This ensures that no
-      // javascript error will break the web content javascript.
-      // Generates JS: document.cookie = "key=value; Path=/; Expires=Thu, 01 Jan 20xx 00:00:01 GMT;"
-      // for each cookie which is available in the application context.
-      [script appendString:@"(function () {\n"];
-      for (NSHTTPCookie *cookie in [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies]) {
-        [script appendFormat:@"document.cookie = %@ + '=' + %@",
-         RCTJSONStringify(cookie.name, NULL),
-         RCTJSONStringify(cookie.value, NULL)];
-        if (cookie.path) {
-          [script appendFormat:@" + '; Path=' + %@", RCTJSONStringify(cookie.path, NULL)];
-        }
-        if (cookie.expiresDate) {
-          [script appendFormat:@" + '; Expires=' + new Date(%f).toUTCString()",
-           cookie.expiresDate.timeIntervalSince1970 * 1000
-          ];
-        }
-        [script appendString:@";\n"];
-      }
-      [script appendString:@"})();\n"];
-
-      WKUserScript* cookieInScript = [[WKUserScript alloc] initWithSource:script
-                                                            injectionTime:WKUserScriptInjectionTimeAtDocumentStart
-                                                         forMainFrameOnly:YES];
-      [wkWebViewConfig.userContentController addUserScript:cookieInScript];
+    // Initialize websiteDataStore before setting cookies.
+    // See also https://forums.developer.apple.com/thread/97194
+    // check if websiteDataStore has not been initialized before
+    if(!_incognito && !_cacheEnabled) {
+      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
     }
+    [self syncCookiesToWebView:^{}];
   }
 
   if(_messagingEnabled){
@@ -1956,23 +2029,9 @@ didFinishNavigation:(WKNavigation *)navigation
 }
 
 - (NSURLRequest *)requestForSource:(id)json {
-  NSURLRequest *request = [RCTConvert NSURLRequest:self.source];
-
-  // If sharedCookiesEnabled we automatically add all application cookies to the
-  // http request. This is automatically done on iOS 11+ in the WebView constructor.
-  // Se we need to manually add these shared cookies here only for iOS versions < 11.
-  if (_sharedCookiesEnabled) {
-    if (@available(iOS 11.0, *)) {
-      // see WKWebView initialization for added cookies
-    } else if (request != nil) {
-      NSArray *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:request.URL];
-      NSDictionary<NSString *, NSString *> *cookieHeader = [NSHTTPCookie requestHeaderFieldsWithCookies:cookies];
-      NSMutableURLRequest *mutableRequest = [request mutableCopy];
-      [mutableRequest setAllHTTPHeaderFields:cookieHeader];
-      return mutableRequest;
-    }
-  }
-  return request;
+  // If sharedCookiesEnabled, application cookies are synced to the WKWebView
+  // cookie store during initialization (see resetupScripts).
+  return [RCTConvert NSURLRequest:self.source];
 }
 
 @end

@@ -65,6 +65,12 @@ export type MenuAction = {
    */
   image?: SFSymbol | ImageSourcePropType;
   /**
+   * The name of an image or symbol set in the app's asset catalog.
+   * Takes precedence over `image`.
+   * @platform ios
+   */
+  imageAssetName?: string;
+  /**
    * Tint color applied to the action's icon.
    *
    * Visually applied on Android via the leading `Icon`'s tint. On iOS, the
@@ -175,6 +181,17 @@ export interface MenuComponentProps {
    * Test identifier passed through to the trigger view.
    */
   testID?: string;
+  /**
+   * Accessibility label of the button that opens the menu on tap. The trigger's own label
+   * does not name this button, so set it to what VoiceOver should read.
+   * @platform ios
+   */
+  accessibilityLabel?: string;
+  /**
+   * Accessibility hint of the button that opens the menu on tap.
+   * @platform ios
+   */
+  accessibilityHint?: string;
   /**
    * Trigger view. Long-pressing or tapping (per `shouldOpenOnLongPress`) opens the menu.
    */

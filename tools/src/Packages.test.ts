@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import Module from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 
-import { getPackageByName } from './Packages';
+import { getPackageByName, Package } from './Packages';
 
 type ModuleWithResolveFilename = typeof Module & {
   _resolveFilename: (
@@ -60,5 +63,47 @@ describe('getPackageByName', () => {
   it('returns null for third-party scoped packages installed only under node_modules', () => {
     // @babel/core is reachable via the node_modules walk-up but is not a workspace package.
     assert.equal(getPackageByName('@babel/core'), null);
+  });
+});
+
+it('prefers an iOS podspec over an Apple podspec when neither is configured', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-podspec-'));
+  try {
+    for (const directory of ['ios', 'apple']) {
+      await fs.mkdir(path.join(root, directory));
+      await fs.writeFile(path.join(root, directory, 'Fixture.podspec'), '');
+    }
+    const pkg = new Package(root, { name: 'fixture', version: '1.0.0', scripts: {} });
+    assert.equal(pkg.podspecPath, 'ios/Fixture.podspec');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+describe('hasNativeTestsAsync (android)', () => {
+  it('excludes androidTest-only packages from local unit tests', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-android-tests-'));
+    try {
+      await fs.mkdir(path.join(root, 'android/src/androidTest'), { recursive: true });
+      const pkg = new Package(root, { name: 'fixture-inst', version: '1.0.0', scripts: {} });
+      assert.equal(await pkg.hasNativeTestsAsync('android'), false);
+      assert.equal(await pkg.hasNativeInstrumentationTestsAsync('android'), true);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('detects src/test and src/testDebug as local unit tests', async () => {
+    for (const dir of ['android/src/test', 'android/src/testDebug']) {
+      const root = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-android-tests-'));
+      try {
+        await fs.mkdir(path.join(root, dir), { recursive: true });
+        const pkg = new Package(root, { name: 'fixture-local', version: '1.0.0', scripts: {} });
+        assert.equal(await pkg.hasNativeTestsAsync('android'), true);
+        assert.equal(await pkg.hasNativeInstrumentationTestsAsync('android'), false);
+      } finally {
+        await fs.rm(root, { recursive: true, force: true });
+      }
+    }
   });
 });

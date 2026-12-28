@@ -1,4 +1,4 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import { Button, mergeClasses, useCopy } from '@expo/styleguide';
 import { TriangleDownIcon } from '@expo/styleguide-icons/custom/TriangleDownIcon';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
 import { MagicWand01Icon } from '@expo/styleguide-icons/outline/MagicWand01Icon';
@@ -17,7 +17,6 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useCopy } from '~/common/useCopy';
 import { Select } from '~/ui/components/Select';
 import { CALLOUT, HEADLINE } from '~/ui/components/Text';
 
@@ -71,9 +70,8 @@ export function AgentPrompt({
   const [isPromptVisible, setIsPromptVisible] = useState(false);
   const promptId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
-  const { copiedIsVisible, onCopyAsync } = useCopy(
-    () => prompt ?? selectedPromptText(contentRef.current)
-  );
+  const { copyStatus, onCopyAsync } = useCopy();
+  const copiedIsVisible = copyStatus === 'copied';
 
   const fromQuery = queryParam ? router?.query[queryParam] : undefined;
   const selectedId = queryParam
@@ -143,7 +141,9 @@ export function AgentPrompt({
             size="sm"
             leftSlot={<ClipboardIcon aria-hidden="true" className="icon-sm" />}
             className="w-40 shrink-0 justify-center max-sm:w-full"
-            onClick={() => void onCopyAsync()}>
+            onClick={() => {
+              void onCopyAsync(prompt ?? selectedPromptText(contentRef.current));
+            }}>
             {copiedIsVisible ? 'Copied!' : 'Copy prompt'}
           </Button>
         </div>

@@ -18,6 +18,7 @@ export default function NestedNestedIndex() {
       </Text>
       <Button
         title="Open modal"
+        testID="nested-open-modal"
         onPress={() => router.push('/examples/nested-stack/nested/modal')}
       />
     </ScrollView>

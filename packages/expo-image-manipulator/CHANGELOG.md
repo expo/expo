@@ -1,5 +1,60 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it.
+  [iOS] Move the Swift sources to `ios/ExpoImageManipulator` and the tests to `ios/ExpoImageManipulatorTests`.
+
+  ([#53912](https://github.com/expo/expo/pull/53912) by [@chrfalch](https://github.com/chrfalch))
+
+- [iOS] Invalid arguments now fail with different error codes. A `source` of the wrong type throws `ERR_UNION_CASE_MISMATCH` instead of `ERR_ARGUMENT_CAST`. A wrong number of arguments, such as `resize()` without options, throws `ERR_ARGUMENTS_RANGE_MISMATCH` instead of `ERR_INVALID_ARGS_NUMBER`. An invalid enum argument, such as an unsupported flip type, throws `ERR_ENUM_NO_SUCH_VALUE` instead of `ERR_ARGUMENT_CAST`. Any other argument or option of the wrong type, such as `rotate('90')`, `resize(null)`, or `saveAsync({ compress: null })`, now fails with an error that has no `code` and whose message starts with `TypeError:`, instead of `ERR_ARGUMENT_CAST`. ([#53062](https://github.com/expo/expo/pull/53062) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53062](https://github.com/expo/expo/pull/53062) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix the precompiled WebP coder linking libwebp 1.1.0, which is affected by CVE-2023-4863. It now links libwebp 1.6.0, and source builds require libwebp 1.3.2 or later. ([#53978](https://github.com/expo/expo/pull/53978) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#52062](https://github.com/expo/expo/pull/52062), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-image-loader@59.0.0
+
+## 58.0.15
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.14
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix `renderAsync()` rejecting with `JobCancellationException` when the context is released while the render is still pending, for example when a component using `useImageManipulator` unmounts mid-render. ([#50218](https://github.com/expo/expo/pull/50218) by [@dev-eyoungmin](https://github.com/dev-eyoungmin))
+
+## 58.0.13
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.12
+
+### Patch Changes
+
+- [iOS] Added missing `import UIKit` statements so the module builds from source with Swift Package Manager. ([#50961](https://github.com/expo/expo/pull/50961) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.11
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50881](https://github.com/expo/expo/pull/50881))
+  - expo-image-loader@58.0.3
+
 ## 58.0.10
 
 ### Patch Changes

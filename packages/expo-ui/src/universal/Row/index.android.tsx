@@ -1,5 +1,6 @@
 import { Row as ComposeRow } from '@expo/ui/jetpack-compose';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { UniversalAlignment } from '../types';
@@ -25,19 +26,22 @@ export function Row({
   modifiers: extraModifiers,
 }: RowProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('stretch', style);
 
   if (hidden) return null;
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress: disabled ? undefined : onPress, disabled, hidden, testID },
-    extraModifiers
+    extraModifiers,
+    { componentName: 'Row' }
   );
 
-  return (
+  return autoHost.render(
     <ComposeRow
       verticalAlignment={alignmentMap[alignment]}
       horizontalArrangement={spacing != null ? { spacedBy: spacing } : undefined}
+      resolvesChildPercentages
       modifiers={modifiers}>
       {children}
     </ComposeRow>

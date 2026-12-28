@@ -75,13 +75,6 @@ export function addCalendarListener(
   };
 }
 
-/**
- * @deprecated use subscription.remove() instead
- * */
-export function removeSubscription(subscription: EventSubscription) {
-  subscription.remove();
-}
-
 export default {
   getLocales(): [Locale, ...Locale[]] {
     const locales = getNavigatorLocales();

@@ -1,13 +1,16 @@
-import { getExpoV2Demo } from 'expo-v2-demo';
+import { requireOptionalNativeModule } from 'expo';
+import { DemoView, getExpoV2Demo } from 'expo-v2-demo';
+import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import Button from '../../components/Button';
 import HeadingText from '../../components/HeadingText';
 import MonoText from '../../components/MonoText';
 
 function describeExpoV2Demo(): string {
   const demo = getExpoV2Demo();
   if (!demo) {
-    return 'expoV2.modules.ExpoV2Demo is not installed';
+    return 'expo.modules.ExpoV2Demo is not installed';
   }
 
   try {
@@ -23,19 +26,40 @@ function describeExpoV2Demo(): string {
   }
 }
 
+function DemoViewExample() {
+  const [count, setCount] = useState(0);
+
+  if (!getExpoV2Demo()) {
+    return <MonoText>expo.modules.ExpoV2Demo is not installed</MonoText>;
+  }
+  return (
+    <>
+      <DemoView
+        style={styles.demoView}
+        title={`Pressed ${count} times`}
+        color={count % 2 === 0 ? 'lightblue' : 'orange'}
+      />
+      <Button title="Press" onPress={() => setCount((value) => value + 1)} />
+    </>
+  );
+}
+
 export default function ExpoModulesV2Screen() {
   return (
     <ScrollView style={styles.scrollView}>
       <HeadingText>ExpoV2Demo</HeadingText>
       <MonoText>{describeExpoV2Demo()}</MonoText>
 
-      <HeadingText>Runtime globals</HeadingText>
+      <HeadingText>Shared namespace</HeadingText>
       <MonoText>
         {[
-          `typeof expoV2.modules = ${typeof (globalThis as any).expoV2?.modules}`,
-          `typeof expo.modules = ${typeof (globalThis as any).expo?.modules}`,
+          `Object.keys(expo.modules) has ExpoV2Demo = ${Object.keys((globalThis as any).expo?.modules ?? {}).includes('ExpoV2Demo')}`,
+          `requireOptionalNativeModule('ExpoAsset') = ${typeof requireOptionalNativeModule('ExpoAsset')}`,
         ].join('\n')}
       </MonoText>
+
+      <HeadingText>DemoView</HeadingText>
+      <DemoViewExample />
     </ScrollView>
   );
 }
@@ -43,5 +67,9 @@ export default function ExpoModulesV2Screen() {
 const styles = StyleSheet.create({
   scrollView: {
     padding: 10,
+  },
+  demoView: {
+    height: 80,
+    marginBottom: 10,
   },
 });

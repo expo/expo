@@ -21,13 +21,6 @@
           }
         },
         {
-          "url": "https://github.com/SDWebImage/SDWebImageAVIFCoder.git",
-          "productName": "SDWebImageAVIFCoder",
-          "version": {
-            "exact": "0.12.0"
-          }
-        },
-        {
           "url": "https://github.com/SDWebImage/SDWebImageSVGCoder.git",
           "productName": "SDWebImageSVGCoder",
           "version": {
@@ -42,32 +35,29 @@
           }
         },
         {
-          "url": "https://github.com/SDWebImage/libavif-Xcode.git",
-          "productName": "libavif",
+          "url": "https://github.com/SDWebImage/libwebp-Xcode.git",
+          "productName": "libwebp",
           "version": {
-            "exact": "1.0.0"
+            "exact": "1.6.0"
           }
         }
       ],
+      "swiftLanguageVersions": ["6"],
       "targets": [
         {
           "type": "swift",
           "name": "ExpoImage",
-          "path": "ios",
-          "pattern": "**/*.swift",
           "dependencies": [
             "ReactNativeDependencies",
             "React",
             "Hermes",
             "expo-modules-core/ExpoModulesCore",
             "SDWebImage",
-            "SDWebImageAVIFCoder",
             "SDWebImageSVGCoder",
             "SDWebImageWebPCoder",
-            "libavif"
+            "libwebp"
           ],
-          "linkedFrameworks": ["Foundation", "UIKit"],
-          "exclude": ["Tests/**"]
+          "linkedFrameworks": ["Foundation", "UIKit"]
         }
       ]
     }

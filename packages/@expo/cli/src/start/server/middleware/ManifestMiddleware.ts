@@ -3,13 +3,13 @@ import { getConfig } from '@expo/config';
 import { resolveRelativeEntryPoint } from '@expo/config/paths';
 import { respond } from 'expo-server/adapter/http';
 import { posix } from 'node:path';
-import { resolve } from 'url';
 
 import { getActorDisplayName, getUserAsync } from '../../../api/user/user';
 import { isEnableHermesManaged } from '../../../export/exportHermes';
 import * as Log from '../../../log';
 import { env } from '../../../utils/env';
 import { toPosixPath } from '../../../utils/filePath';
+import type { ForwardedRequestInfo } from '../../../utils/net';
 import * as ProjectDevices from '../../project/devices';
 import type { UrlCreator } from '../UrlCreator';
 import { getRouterDirectoryModuleIdWithManifest, isExpoRouterApp } from '../metro/router';
@@ -25,7 +25,6 @@ import {
   createBundleUrlPathFromExpoConfig,
 } from './metroOptions';
 import { resolveGoogleServicesFile, resolveManifestAssets } from './resolveAssets';
-import type { ForwardedRequestInfo } from './resolveForwarded';
 import type { RuntimePlatform } from './resolvePlatform';
 import { parsePlatformHeader } from './resolvePlatform';
 import type { ServerNext, ServerRequest, ServerResponse } from './server.types';
@@ -308,7 +307,7 @@ export abstract class ManifestMiddleware<
           // without the `assets/` subpath redirect.
           return shouldUseRelativeManifestUrls
             ? toAssetUrlPath(assetPath)
-            : resolve(bundleUrl!.match(/^https?:\/\/.*?\//)![0], assetPath);
+            : bundleUrl!.match(/^https?:\/\/.*?\//)![0] + toAssetUrlPath(assetPath);
         }
         const assetUrlPath = 'assets/' + toAssetUrlPath(assetPath);
         return shouldUseRelativeManifestUrls

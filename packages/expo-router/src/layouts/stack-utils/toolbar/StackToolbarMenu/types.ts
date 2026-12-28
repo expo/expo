@@ -5,11 +5,13 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { LinkMenuActionProps } from '../../../../link/elements';
 import type { NativeStackHeaderItemButton } from '../../../../react-navigation/native-stack';
+import type { ToolbarAxisBehavior } from '../../../../toolbar/axisBehavior';
 import type { StackHeaderItemSharedProps } from '../shared';
 
 export interface StackToolbarMenuProps {
   /**
    * Accessibility label spoken by screen readers (TalkBack/VoiceOver).
+   * On iOS, enabled submenus in a bottom toolbar use their visible title.
    *
    * @see [Android — Compose accessibility for graphic elements](https://developer.android.com/develop/ui/compose/accessibility/api-defaults#graphic-elements) and [Apple — Supporting VoiceOver in your app](https://developer.apple.com/documentation/uikit/supporting-voiceover-in-your-app#Update-your-apps-accessibility) for more information.
    *
@@ -21,6 +23,22 @@ export interface StackToolbarMenuProps {
    * @platform ios
    */
   accessibilityHint?: string;
+  /**
+   * Controls whether this item can move into the vertical bar that iOS 27.1 shows on iPhone Duo.
+   * `automatic` lets the system decide from the item's content. `horizontalOnly` keeps the item in
+   * the horizontal bar and hides it when no horizontal bar is present. `verticalPreferred` prefers
+   * the vertical bar when both bars are present.
+   *
+   * On a bottom toolbar, `horizontalOnly` on one item keeps the whole toolbar horizontal.
+   *
+   * Android ignores this prop.
+   *
+   * @see [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/axisbehavior-swift.property) for more information.
+   *
+   * @default 'automatic'
+   * @platform ios 27.1+
+   */
+  axisBehavior?: ToolbarAxisBehavior;
   /**
    * Menu content - can include icons, labels, badges and menu actions.
    *
@@ -159,6 +177,15 @@ export interface StackToolbarMenuProps {
    */
   tintColor?: StackHeaderItemSharedProps['tintColor'];
   /**
+   * The color of the icon when `disabled` is `true`.
+   * In a nested menu, it also colors the label and the submenu arrow.
+   * When not set, the menu uses the disabled colors of Material 3.
+   * An icon with `iconRenderingMode` set to `'original'` keeps its own colors and ignores this prop.
+   *
+   * @platform android
+   */
+  disabledTintColor?: ColorValue;
+  /**
    * Optional title to show on top of the menu.
    *
    * @platform android
@@ -166,8 +193,10 @@ export interface StackToolbarMenuProps {
    */
   title?: string;
   /**
-   * Corner radius in dp for the dropdown menu container. Defaults to the Material3
-   * `MenuDefaults.shape` corner radius.
+   * Corner radius in dp for the dropdown menu container.
+   *
+   * @deprecated This prop has no effect. The Material 3 Expressive menu sets the corner shape of
+   * each group.
    *
    * @platform android
    */
@@ -214,9 +243,11 @@ export interface NativeToolbarMenuProps {
   label?: string;
   palette?: boolean;
   separateBackground?: boolean;
+  axisBehavior?: ToolbarAxisBehavior;
   style?: StyleProp<TextStyle>;
   title?: string;
   tintColor?: ColorValue;
+  disabledTintColor?: ColorValue;
   variant?: 'plain' | 'done' | 'prominent';
   elementSize?: 'auto' | 'small' | 'medium' | 'large';
   /** @platform android */

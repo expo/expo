@@ -65,29 +65,68 @@ if (NativeModules.EXDevLauncher) {
   }
 }
 
-// Fall back to ExponentConstants.manifest if we don't have one from Updates
-let rawAppConfig: ExpoConfig | null = null;
-if (ExponentConstants && ExponentConstants.manifest) {
-  const appConfig: object | string = ExponentConstants.manifest;
+// Fall back to ExponentConstants.manifest if we don't have one from Updates. It's read on first use,
+// because reading it from the native module converts the whole app config.
+let rawAppConfig: ExpoConfig | null | undefined;
+function getRawAppConfig(): ExpoConfig | null {
+  if (rawAppConfig === undefined) {
+    const appConfig: object | string | null | undefined = ExponentConstants?.manifest;
 
-  // On Android we pass the manifest in JSON form so this step is necessary
-  if (typeof appConfig === 'string') {
-    rawAppConfig = JSON.parse(appConfig);
-  } else {
-    rawAppConfig = appConfig as any;
+    if (!appConfig) {
+      rawAppConfig = null;
+    } else if (typeof appConfig === 'string') {
+      // On Android we pass the manifest in JSON form so this step is necessary
+      rawAppConfig = JSON.parse(appConfig);
+    } else {
+      rawAppConfig = appConfig as any;
+    }
   }
+  return rawAppConfig ?? null;
 }
 
 type RawManifest = UpdatesManifest | DevLauncherManifest | ExpoConfig;
-let rawManifest: RawManifest | null = rawUpdatesManifest ?? rawDevLauncherManifest ?? rawAppConfig;
+// `undefined` until the first read, so the embedded app config is read only when there's no other manifest.
+let rawManifest: RawManifest | null | undefined;
+function getRawManifest(): RawManifest | null {
+  if (rawManifest === undefined) {
+    rawManifest = rawUpdatesManifest ?? rawDevLauncherManifest ?? getRawAppConfig();
+  }
+  return rawManifest;
+}
 
-const { name, appOwnership, ...nativeConstants } = (ExponentConstants || {}) as any;
+const constants = {} as Constants;
 
-const constants: Constants = {
-  ...nativeConstants,
-  // Ensure this is null in bare workflow
-  appOwnership: appOwnership ?? null,
-};
+// Native constants are read on first access, because some of them, such as `systemFonts`, are expensive
+// to compute. The first access replaces the accessor with a data property that can be changed.
+for (const key of Object.keys(ExponentConstants ?? {})) {
+  if (key === 'name' || key === 'appOwnership') {
+    continue;
+  }
+  Object.defineProperty(constants, key, {
+    get() {
+      const value = ExponentConstants[key];
+      defineConstant(key, value);
+      return value;
+    },
+    set(value) {
+      defineConstant(key, value);
+    },
+    enumerable: true,
+    configurable: true,
+  });
+}
+
+// Ensure this is null in bare workflow
+constants.appOwnership = ExponentConstants?.appOwnership ?? null;
+
+function defineConstant(key: string, value: unknown) {
+  Object.defineProperty(constants, key, {
+    value,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
+}
 
 Object.defineProperties(constants, {
   /**
@@ -153,7 +192,7 @@ Object.defineProperties(constants, {
       // if running an embedded update, maybeManifest is a EmbeddedManifest which doesn't have
       // the expo config. Instead, the embedded expo-constants app.config should be used.
       if (ExpoUpdates && ExpoUpdates.isEmbeddedLaunch) {
-        return rawAppConfig;
+        return getRawAppConfig();
       }
 
       if (isExpoUpdatesManifest(maybeManifest)) {
@@ -202,7 +241,7 @@ Object.defineProperties(constants, {
   },
   __rawManifest_TEST: {
     get(): RawManifest | null {
-      return rawManifest;
+      return getRawManifest();
     },
     set(value: RawManifest | null) {
       rawManifest = value;
@@ -220,10 +259,11 @@ function isExpoUpdatesManifest(manifest: RawManifest): manifest is ExpoUpdatesMa
 }
 
 function getManifest(suppressWarning = false): RawManifest | null {
+  const rawManifest = getRawManifest();
   if (!rawManifest) {
     const invalidManifestType = rawManifest === null ? 'null' : 'undefined';
     if (
-      nativeConstants.executionEnvironment === ExecutionEnvironment.Bare &&
+      ExponentConstants?.executionEnvironment === ExecutionEnvironment.Bare &&
       Platform.OS !== 'web'
     ) {
       if (!suppressWarning) {
@@ -232,8 +272,8 @@ function getManifest(suppressWarning = false): RawManifest | null {
         );
       }
     } else if (
-      nativeConstants.executionEnvironment === ExecutionEnvironment.StoreClient ||
-      nativeConstants.executionEnvironment === ExecutionEnvironment.Standalone
+      ExponentConstants?.executionEnvironment === ExecutionEnvironment.StoreClient ||
+      ExponentConstants?.executionEnvironment === ExecutionEnvironment.Standalone
     ) {
       // If we somehow get here, this is a truly exceptional state to be in.
       // Constants.manifest should *always* be defined in those contexts.

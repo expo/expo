@@ -74,7 +74,13 @@ class ContentProviderFile(
   override fun getContentUri(appContext: AppContext): Uri = uri
 
   override fun outputStream(append: Boolean): OutputStream {
-    return context.contentResolver.openOutputStream(uri)
+    val mode = if (append) {
+      "wa"
+    } else {
+      // "w" alone does not truncate since Android 10, so a shorter write would keep the old tail.
+      "wt"
+    }
+    return context.contentResolver.openOutputStream(uri, mode)
       ?: throw Exceptions.IllegalStateException("Unable to open output stream for URI: $uri")
   }
 

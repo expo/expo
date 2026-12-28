@@ -4,31 +4,48 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimeInputColors
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
 import androidx.compose.material3.TimePickerLayoutType
 import androidx.compose.material3.TimePickerState
+import androidx.compose.material3.isInputValid
+import android.text.format.DateFormat
 import android.view.WindowManager
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
@@ -122,6 +139,8 @@ class DateTimePickerColorOverrides : Record {
 
   @Field val clockDialSelectedContentColor: AndroidColor? = null
 
+  @Field val clockDialContentColor: AndroidColor? = null
+
   @Field val clockDialUnselectedContentColor: AndroidColor? = null
 
   @Field val selectorColor: AndroidColor? = null
@@ -130,17 +149,25 @@ class DateTimePickerColorOverrides : Record {
 
   @Field val periodSelectorSelectedContainerColor: AndroidColor? = null
 
+  @Field val periodSelectorContainerColor: AndroidColor? = null
+
   @Field val periodSelectorUnselectedContainerColor: AndroidColor? = null
 
   @Field val periodSelectorSelectedContentColor: AndroidColor? = null
+
+  @Field val periodSelectorContentColor: AndroidColor? = null
 
   @Field val periodSelectorUnselectedContentColor: AndroidColor? = null
 
   @Field val timeSelectorSelectedContainerColor: AndroidColor? = null
 
+  @Field val timeSelectorContainerColor: AndroidColor? = null
+
   @Field val timeSelectorUnselectedContainerColor: AndroidColor? = null
 
   @Field val timeSelectorSelectedContentColor: AndroidColor? = null
+
+  @Field val timeSelectorContentColor: AndroidColor? = null
 
   @Field val timeSelectorUnselectedContentColor: AndroidColor? = null
 }
@@ -158,7 +185,9 @@ data class DateTimePickerProps(
   val variant: Variant = Variant.PICKER,
   val displayedComponents: DisplayedComponents = DisplayedComponents.DATE,
   val showVariantToggle: Boolean = true,
-  val is24Hour: Boolean = true,
+  val showTitle: Boolean = true,
+  val showHeadline: Boolean = true,
+  val is24Hour: Boolean? = null,
   val color: AndroidColor? = null,
   val elementColors: DateTimePickerColorOverrides = DateTimePickerColorOverrides(),
   val selectableDates: SelectableDatesRecord? = null,
@@ -170,6 +199,8 @@ data class DatePickerDialogProps(
   val initialDate: Long? = null,
   val variant: Variant = Variant.PICKER,
   val showVariantToggle: Boolean = true,
+  val showTitle: Boolean = true,
+  val showHeadline: Boolean = true,
   val confirmButtonLabel: String? = null,
   val dismissButtonLabel: String? = null,
   val color: AndroidColor? = null,
@@ -180,7 +211,9 @@ data class DatePickerDialogProps(
 @OptimizedComposeProps
 data class TimePickerDialogProps(
   val initialDate: Long? = null,
-  val is24Hour: Boolean = true,
+  val variant: Variant = Variant.PICKER,
+  val showVariantToggle: Boolean = false,
+  val is24Hour: Boolean? = null,
   val confirmButtonLabel: String? = null,
   val dismissButtonLabel: String? = null,
   val color: AndroidColor? = null,
@@ -318,17 +351,36 @@ fun buildTimePickerColors(
     containerColor = elementColors.containerColor.composeOrNull ?: defaults.containerColor,
     clockDialColor = elementColors.clockDialColor.composeOrNull ?: colorProp?.copy(alpha = 0.3f) ?: defaults.clockDialColor,
     clockDialSelectedContentColor = elementColors.clockDialSelectedContentColor.composeOrNull ?: defaults.clockDialSelectedContentColor,
-    clockDialUnselectedContentColor = elementColors.clockDialUnselectedContentColor.composeOrNull ?: defaults.clockDialUnselectedContentColor,
+    clockDialContentColor = (elementColors.clockDialContentColor ?: elementColors.clockDialUnselectedContentColor).composeOrNull ?: defaults.clockDialContentColor,
     selectorColor = elementColors.selectorColor.composeOrNull ?: colorProp ?: defaults.selectorColor,
     periodSelectorBorderColor = elementColors.periodSelectorBorderColor.composeOrNull ?: defaults.periodSelectorBorderColor,
     periodSelectorSelectedContainerColor = elementColors.periodSelectorSelectedContainerColor.composeOrNull ?: defaults.periodSelectorSelectedContainerColor,
-    periodSelectorUnselectedContainerColor = elementColors.periodSelectorUnselectedContainerColor.composeOrNull ?: defaults.periodSelectorUnselectedContainerColor,
+    periodSelectorContainerColor = (elementColors.periodSelectorContainerColor ?: elementColors.periodSelectorUnselectedContainerColor).composeOrNull ?: defaults.periodSelectorContainerColor,
     periodSelectorSelectedContentColor = elementColors.periodSelectorSelectedContentColor.composeOrNull ?: defaults.periodSelectorSelectedContentColor,
-    periodSelectorUnselectedContentColor = elementColors.periodSelectorUnselectedContentColor.composeOrNull ?: defaults.periodSelectorUnselectedContentColor,
+    periodSelectorContentColor = (elementColors.periodSelectorContentColor ?: elementColors.periodSelectorUnselectedContentColor).composeOrNull ?: defaults.periodSelectorContentColor,
     timeSelectorSelectedContainerColor = elementColors.timeSelectorSelectedContainerColor.composeOrNull ?: colorProp ?: defaults.timeSelectorSelectedContainerColor,
-    timeSelectorUnselectedContainerColor = elementColors.timeSelectorUnselectedContainerColor.composeOrNull ?: defaults.timeSelectorUnselectedContainerColor,
+    timeSelectorContainerColor = (elementColors.timeSelectorContainerColor ?: elementColors.timeSelectorUnselectedContainerColor).composeOrNull ?: defaults.timeSelectorContainerColor,
     timeSelectorSelectedContentColor = elementColors.timeSelectorSelectedContentColor.composeOrNull ?: defaults.timeSelectorSelectedContentColor,
-    timeSelectorUnselectedContentColor = elementColors.timeSelectorUnselectedContentColor.composeOrNull ?: defaults.timeSelectorUnselectedContentColor
+    timeSelectorContentColor = (elementColors.timeSelectorContentColor ?: elementColors.timeSelectorUnselectedContentColor).composeOrNull ?: defaults.timeSelectorContentColor
+  )
+}
+
+// Material 3 keeps its `TimePickerColors` to `TimeInputColors` conversion internal. This copies it.
+@Composable
+private fun androidx.compose.material3.TimePickerColors.toTimeInputColors(): TimeInputColors {
+  return TimeInputColors(
+    containerColor = containerColor,
+    periodSelectorBorderColor = periodSelectorBorderColor,
+    periodSelectorSelectedContainerColor = periodSelectorSelectedContainerColor,
+    periodSelectorContainerColor = periodSelectorContainerColor,
+    periodSelectorSelectedContentColor = periodSelectorSelectedContentColor,
+    periodSelectorContentColor = periodSelectorContentColor,
+    timeTextFieldColors = OutlinedTextFieldDefaults.colors(
+      focusedContainerColor = timeSelectorSelectedContainerColor,
+      unfocusedContainerColor = timeSelectorContainerColor,
+      focusedTextColor = timeSelectorSelectedContentColor,
+      unfocusedTextColor = timeSelectorContentColor
+    )
   )
 }
 
@@ -396,7 +448,7 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
     // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
     // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
     CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-      DatePicker(
+      MaterialDatePicker(
         modifier = if (displayMode == DisplayMode.Picker) {
           Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true)
         } else {
@@ -404,6 +456,8 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
         },
         state = state,
         showModeToggle = props.showVariantToggle,
+        showTitle = props.showTitle,
+        showHeadline = props.showHeadline,
         colors = colors
       )
     }
@@ -414,8 +468,9 @@ fun ExpoDatePickerDialogContent(props: DatePickerDialogProps, onDateSelected: (D
 @Composable
 fun ExpoTimePickerDialogContent(props: TimePickerDialogProps, onDateSelected: (DatePickerResult) -> Unit, onDismissRequest: () -> Unit) {
   val initialDate = props.initialDate
+  val is24Hour = props.is24Hour ?: DateFormat.is24HourFormat(LocalContext.current)
 
-  val state = remember(initialDate, props.is24Hour) {
+  val state = remember(initialDate, is24Hour) {
     val cal = Calendar.getInstance()
     if (initialDate != null) {
       cal.timeInMillis = initialDate
@@ -423,7 +478,7 @@ fun ExpoTimePickerDialogContent(props: TimePickerDialogProps, onDateSelected: (D
     TimePickerState(
       initialHour = cal.get(Calendar.HOUR_OF_DAY),
       initialMinute = cal.get(Calendar.MINUTE),
-      is24Hour = props.is24Hour
+      is24Hour = is24Hour
     )
   }
 
@@ -431,32 +486,83 @@ fun ExpoTimePickerDialogContent(props: TimePickerDialogProps, onDateSelected: (D
   val buttonColors = props.color.composeOrNull
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
+  var displayMode by remember(props.variant) {
+    mutableStateOf(
+      if (props.variant == Variant.INPUT) {
+        TimePickerDisplayMode.Input
+      } else {
+        TimePickerDisplayMode.Picker
+      }
+    )
+  }
+
+  val confirmButton = @Composable { enabled: Boolean ->
+    TextButton(onClick = {
+      val cal = Calendar.getInstance()
+      if (initialDate != null) {
+        cal.timeInMillis = initialDate
+      }
+      cal.set(Calendar.HOUR_OF_DAY, state.hour)
+      cal.set(Calendar.MINUTE, state.minute)
+      onDateSelected(DatePickerResult(date = cal.time.time))
+    }, enabled = enabled, colors = buttonColors) {
+      Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
+    }
+  }
+  val dismissButton = @Composable {
+    TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
+      Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
+    }
+  }
+
   AlertDialog(
     onDismissRequest = { onDismissRequest() },
     confirmButton = {
-      TextButton(onClick = {
-        val cal = Calendar.getInstance()
-        if (initialDate != null) {
-          cal.timeInMillis = initialDate
+      if (props.showVariantToggle) {
+        // `AlertDialog` has no slot for the toggle, so one row holds all the buttons.
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          TimePickerDialogDefaults.DisplayModeToggle(
+            onDisplayModeChange = {
+              if (displayMode == TimePickerDisplayMode.Input) {
+                // Drop invalid typed text, so the fields show the dial's time when the user comes back.
+                state.hourInput = state.hour
+                state.minuteInput = state.minute
+                displayMode = TimePickerDisplayMode.Picker
+              } else {
+                displayMode = TimePickerDisplayMode.Input
+              }
+            },
+            displayMode = displayMode
+          )
+          Spacer(Modifier.weight(1f))
+          dismissButton()
+          // `state.hour` keeps the last valid hour while the typed hour is invalid.
+          confirmButton(displayMode == TimePickerDisplayMode.Picker || state.isInputValid)
         }
-        cal.set(Calendar.HOUR_OF_DAY, state.hour)
-        cal.set(Calendar.MINUTE, state.minute)
-        onDateSelected(DatePickerResult(date = cal.time.time))
-      }, colors = buttonColors) {
-        Text(props.confirmButtonLabel ?: stringResource(android.R.string.ok))
+      } else {
+        confirmButton(true)
       }
     },
-    dismissButton = {
-      TextButton(onClick = { onDismissRequest() }, colors = buttonColors) {
-        Text(props.dismissButtonLabel ?: stringResource(android.R.string.cancel))
-      }
+    dismissButton = if (props.showVariantToggle) {
+      null
+    } else {
+      dismissButton
     },
+    containerColor = timePickerColors.containerColor,
     text = {
-      TimePicker(
-        state = state,
-        layoutType = TimePickerLayoutType.Vertical,
-        colors = timePickerColors
-      )
+      if (displayMode == TimePickerDisplayMode.Input) {
+        TimeInput(state = state, colors = timePickerColors.toTimeInputColors())
+      } else {
+        TimePicker(
+          state = state,
+          layoutType = TimePickerLayoutType.Vertical,
+          colors = timePickerColors
+        )
+      }
     }
   )
 }
@@ -506,12 +612,38 @@ fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
   // Material3's year-selector chevron tints from the ambient LocalContentColor (which defaults to
   // black), not `navigationContentColor`; bind the local so the chevron honors the navigation color.
   CompositionLocalProvider(LocalContentColor provides colors.navigationContentColor) {
-    DatePicker(
+    MaterialDatePicker(
       modifier = modifier,
       state = state,
       showModeToggle = props.showVariantToggle,
+      showTitle = props.showTitle,
+      showHeadline = props.showHeadline,
       colors = colors
     )
+  }
+}
+
+// Material 3 hides the title or headline when its slot is `null`. Its default slots pad themselves
+// with private constants, so branch on the call instead of copying them, keeping the defaults exact.
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MaterialDatePicker(
+  modifier: Modifier = Modifier,
+  state: DatePickerState,
+  showModeToggle: Boolean,
+  showTitle: Boolean,
+  showHeadline: Boolean,
+  colors: DatePickerColors
+) {
+  when {
+    showTitle && showHeadline ->
+      DatePicker(state = state, modifier = modifier, colors = colors, showModeToggle = showModeToggle)
+    showTitle ->
+      DatePicker(state = state, modifier = modifier, colors = colors, headline = null, showModeToggle = showModeToggle)
+    showHeadline ->
+      DatePicker(state = state, modifier = modifier, colors = colors, title = null, showModeToggle = showModeToggle)
+    else ->
+      DatePicker(state = state, modifier = modifier, colors = colors, title = null, headline = null, showModeToggle = showModeToggle)
   }
 }
 
@@ -519,8 +651,9 @@ fun ExpoDatePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
 @Composable
 fun ExpoTimePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, onDateSelected: (DatePickerResult) -> Unit) {
   val initialDate = props.initialDate
+  val is24Hour = props.is24Hour ?: DateFormat.is24HourFormat(LocalContext.current)
 
-  val state = remember(initialDate, props.is24Hour) {
+  val state = remember(initialDate, is24Hour) {
     val cal = Calendar.getInstance()
     cal.isLenient = false
     if (initialDate != null) {
@@ -529,7 +662,7 @@ fun ExpoTimePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
     TimePickerState(
       initialHour = cal.get(Calendar.HOUR_OF_DAY),
       initialMinute = cal.get(Calendar.MINUTE),
-      is24Hour = props.is24Hour
+      is24Hour = is24Hour
     )
   }
 
@@ -544,10 +677,15 @@ fun ExpoTimePicker(modifier: Modifier = Modifier, props: DateTimePickerProps, on
     onDateSelected(DatePickerResult(date = cal.time.time))
   }
 
-  TimePicker(
-    modifier = modifier,
-    state = state,
-    layoutType = TimePickerLayoutType.Vertical,
-    colors = buildTimePickerColors(props.elementColors, props.color.composeOrNull)
-  )
+  val colors = buildTimePickerColors(props.elementColors, props.color.composeOrNull)
+  if (props.variant == Variant.INPUT) {
+    TimeInput(modifier = modifier, state = state, colors = colors.toTimeInputColors())
+  } else {
+    TimePicker(
+      modifier = modifier,
+      state = state,
+      layoutType = TimePickerLayoutType.Vertical,
+      colors = colors
+    )
+  }
 }

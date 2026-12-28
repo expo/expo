@@ -6,8 +6,8 @@
       "allowMajor": true
     },
     "sdk-58": {
-      "publish": null,
-      "canary": "canary",
+      "publish": "latest",
+      "canary": null,
       "allowMajor": false
     }
   },

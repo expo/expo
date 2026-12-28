@@ -1,5 +1,5 @@
 import invariant from 'invariant';
-import React, { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { Image, View, ImageSourcePropType, HostComponent } from 'react-native';
 
 import RNCWebViewModule from './NativeRNCWebViewModule';
@@ -18,10 +18,12 @@ const resolveAssetSource = (source: ImageSourcePropType) => Image.resolveAssetSo
 // oxlint-disable-next-line @typescript-eslint/no-unnecessary-type-constraint
 const useWarnIfChanges = <T extends unknown>(value: T, name: string) => {
   const ref = useRef(value);
-  if (ref.current !== value) {
-    console.warn(`Changes to property ${name} do nothing after the initial render.`);
-    ref.current = value;
-  }
+  useEffect(() => {
+    if (ref.current !== value) {
+      console.warn(`Changes to property ${name} do nothing after the initial render.`);
+      ref.current = value;
+    }
+  }, [value, name]);
 };
 
 const WebViewComponent = forwardRef<unknown, MacOSWebViewProps>(
@@ -33,6 +35,7 @@ const WebViewComponent = forwardRef<unknown, MacOSWebViewProps>(
       useSharedProcessPool = true,
       injectedJavaScript,
       injectedJavaScriptBeforeContentLoaded,
+      injectedJavaScriptObject,
       startInLoadingState,
       onNavigationStateChange,
       onLoadStart,
@@ -166,6 +169,10 @@ const WebViewComponent = forwardRef<unknown, MacOSWebViewProps>(
       <NativeWebView
         key="webViewKey"
         {...otherProps}
+        // decelerationRate is iOS-only but may arrive through untyped props;
+        // the codegen spec types it as a Double, so forwarding the "normal" /
+        // "fast" string shortcuts would throw during Fabric prop conversion.
+        decelerationRate={undefined}
         javaScriptEnabled={javaScriptEnabled}
         cacheEnabled={cacheEnabled}
         useSharedProcessPool={useSharedProcessPool}
@@ -181,14 +188,13 @@ const WebViewComponent = forwardRef<unknown, MacOSWebViewProps>(
         onContentProcessDidTerminate={onContentProcessDidTerminate}
         injectedJavaScript={injectedJavaScript}
         injectedJavaScriptBeforeContentLoaded={injectedJavaScriptBeforeContentLoaded}
+        injectedJavaScriptObject={JSON.stringify(injectedJavaScriptObject)}
         allowsAirPlayForMediaPlayback={allowsAirPlayForMediaPlayback}
         allowsInlineMediaPlayback={allowsInlineMediaPlayback}
         allowsPictureInPictureMediaPlayback={allowsPictureInPictureMediaPlayback}
         incognito={incognito}
         mediaPlaybackRequiresUserAction={mediaPlaybackRequiresUserAction}
         ref={webViewRef}
-        // @ts-expect-error old arch only
-        source={sourceResolved}
         style={webViewStyles}
         {...nativeConfig?.props}
       />

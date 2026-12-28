@@ -112,6 +112,7 @@ class UpdatesConfigurationInstrumentationTest {
             putBoolean("expo.modules.updates.HAS_EMBEDDED_UPDATE", false)
             putBoolean("expo.modules.updates.CODE_SIGNING_INCLUDE_MANIFEST_RESPONSE_CERTIFICATE_CHAIN", true)
             putInt("expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP", 5)
+            putBoolean("expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT", false)
           }
         }
       }
@@ -122,6 +123,7 @@ class UpdatesConfigurationInstrumentationTest {
     Assert.assertEquals(false, config.hasEmbeddedUpdate)
     Assert.assertEquals(true, config.codeSigningIncludeManifestResponseCertificateChain)
     Assert.assertEquals(5, config.maxUpdatesToKeep)
+    Assert.assertEquals(false, config.useReactNativeHttpClient)
   }
 
   @Test

@@ -14,12 +14,6 @@ private const val defaultRecordingServiceTip =
 internal class AudioPermissionsException :
   CodedException("RECORD_AUDIO permission has not been granted")
 
-internal class NotificationPermissionsException :
-  CodedException(
-    "POST_NOTIFICATIONS permission has not been granted. This permission is required when using background recording (allowsBackgroundRecording: true). " +
-      "Request notification permissions using AudioModule.requestNotificationPermissionsAsync() before calling prepareRecording()."
-  )
-
 internal class GetAudioInputNotSupportedException :
   CodedException("Getting current audio input is not supported on devices running Android version lower than Android 9.0")
 
@@ -68,3 +62,6 @@ internal class AudioStreamInitializationException(message: String) :
   CodedException(message)
 
 internal class AudioStreamFileException(message: String) : CodedException(message)
+
+internal class AudioModuleNotFoundException :
+  CodedException("Cannot create the audio object because the ExpoAudio module is not installed in this app. Rebuild the app after installing expo-audio")

@@ -7,6 +7,7 @@ import type Bundler from '@expo/metro/metro/Bundler';
 import DeltaCalculator from '@expo/metro/metro/DeltaBundler/DeltaCalculator';
 import crypto from 'node:crypto';
 
+import { Log } from '../../../log';
 import { env } from '../../../utils/env';
 import { debugEvent } from './metroDebugEvents';
 
@@ -26,12 +27,20 @@ type CacheVaryPatchedBundler = Bundler & {
   __expoCacheVaryTransformFilePatched?: boolean;
 };
 
+const SHA1_HEX_PATTERN = /^[0-9a-f]{40}$/;
+
 // Duplicated from `@expo/metro-config/src/cache-vary/ambient.ts`.
 function readAmbientVaryValue(scheme: AmbientVaryScheme, name: string): string | undefined {
   switch (scheme) {
     case 'env':
       return process.env[name];
   }
+}
+
+function fingerprintAmbientValue(value: string | undefined): string {
+  // Match `@expo/metro-config/src/cache-vary/ambient.ts`: JSON framing separates unset from empty.
+  const input = value === undefined ? '' : JSON.stringify(value);
+  return crypto.createHash('sha1').update(input).digest('hex');
 }
 
 const isAmbientVaryScheme = (scheme: string): scheme is AmbientVaryScheme => scheme === 'env';
@@ -43,7 +52,96 @@ const embeddedVaryDims = (value: unknown): EmbeddedVaryDim[] | undefined => {
   return Array.isArray(dims) && dims.length > 0 ? dims : undefined;
 };
 
+function isStaleEmbeddedDim(dim: EmbeddedVaryDim, current: string | undefined): boolean {
+  return SHA1_HEX_PATTERN.test(dim.fp) && dim.fp !== fingerprintAmbientValue(current);
+}
+
 const _observedAmbientValues = new Map<string, ObservedAmbientValue>();
+let _hasWarnedDeltaScanFailure = false;
+
+function reportDeltaScanFailure(e: unknown): void {
+  const error = e instanceof Error ? e : new Error(String(e));
+  debugEvent('cache_vary_delta_scan_failed', {
+    error: debugEvent.error(error),
+  });
+  if (!_hasWarnedDeltaScanFailure) {
+    _hasWarnedDeltaScanFailure = true;
+    Log.warn(
+      `Failed to inspect Metro delta for environment cache invalidation; restart the dev server if environment variable changes do not take effect. (${error.message})`
+    );
+  }
+}
+
+function collectDeltaAmbientDims(
+  result: { added?: unknown; modified?: unknown } | null | undefined
+): Map<string, { scheme: AmbientVaryScheme; name: string; fps: Set<string> }> | null {
+  const deltaDims = new Map<
+    string,
+    { scheme: AmbientVaryScheme; name: string; fps: Set<string> }
+  >();
+  try {
+    for (const modules of [result?.added, result?.modified]) {
+      if (modules == null) {
+        continue;
+      }
+      for (const module of (modules as Map<string, unknown>).values()) {
+        const dims = embeddedVaryDims(module);
+        if (!dims) {
+          continue;
+        }
+        for (const dim of dims) {
+          if (!isAmbientVaryScheme(dim.scheme)) {
+            continue;
+          }
+          const id = dimId(dim);
+          let entry = deltaDims.get(id);
+          if (!entry) {
+            entry = { scheme: dim.scheme, name: dim.name, fps: new Set() };
+            deltaDims.set(id, entry);
+          }
+          entry.fps.add(dim.fp);
+        }
+      }
+    }
+  } catch (e) {
+    reportDeltaScanFailure(e);
+    return null;
+  }
+  return deltaDims;
+}
+
+function hasMismatchedGraphModule(
+  dependencies: unknown,
+  id: string,
+  current: string | undefined,
+  result: { added?: Map<string, unknown>; modified?: Map<string, unknown> } | null | undefined
+): boolean {
+  if (dependencies == null) {
+    return false;
+  }
+  try {
+    for (const [filePath, module] of dependencies as Iterable<[string, unknown]>) {
+      const dims = embeddedVaryDims(module);
+      if (
+        dims?.some(
+          (dim) =>
+            dimId(dim) === id &&
+            (isStaleEmbeddedDim(dim, current) ||
+              (!SHA1_HEX_PATTERN.test(dim.fp) &&
+                !result?.added?.has?.(filePath) &&
+                !result?.modified?.has?.(filePath)))
+        )
+      ) {
+        return true;
+      }
+    }
+  } catch (e) {
+    reportDeltaScanFailure(e);
+    // Stay conservatively dirty when Metro's graph cannot be inspected
+    return true;
+  }
+  return false;
+}
 
 export function withMetroCacheVary(config: MetroConfig): MetroConfig {
   if (env.EXPO_NO_CACHE_VARY) {
@@ -60,6 +158,7 @@ export function withMetroCacheVary(config: MetroConfig): MetroConfig {
 
 export function resetAmbientValueTracking(): void {
   _observedAmbientValues.clear();
+  _hasWarnedDeltaScanFailure = false;
 }
 
 export function patchTransformFileForCacheVary(bundler: Bundler): void {
@@ -110,6 +209,7 @@ export function patchTransformFileForCacheVary(bundler: Bundler): void {
 
 interface CacheVaryDeltaCalculator extends DeltaCalculator<unknown> {
   _expoSeenAmbient?: Map<string, string | undefined>;
+  _expoDirtyAmbient?: Set<string>;
 }
 
 export function patchGetDeltaForCacheVary(): void {
@@ -131,37 +231,137 @@ export function patchGetDeltaForCacheVary(): void {
     }
   ) {
     const modifiedAmbientDims = new Set<string>();
+    const unseenAmbientDims = new Set<string>();
+    const seen = (this._expoSeenAmbient ??= new Map());
+    const dirty = (this._expoDirtyAmbient ??= new Set());
 
-    try {
-      const seen = (this._expoSeenAmbient ??= new Map());
-      for (const [id, observed] of _observedAmbientValues) {
-        if (!seen.has(id)) {
-          seen.set(id, observed.value);
-        }
-        const current = readAmbientVaryValue(observed.scheme, observed.name);
+    for (const [id, observed] of _observedAmbientValues) {
+      const current = readAmbientVaryValue(observed.scheme, observed.name);
+      if (dirty.has(id)) {
+        modifiedAmbientDims.add(id);
+      } else if (!seen.has(id)) {
+        seen.set(id, observed.value);
         if (seen.get(id) !== current) {
           modifiedAmbientDims.add(id);
           seen.set(id, current);
+        } else {
+          unseenAmbientDims.add(id);
         }
-      }
-    } catch {
-      // Delta scans must not fail builds.
-    }
-
-    if (modifiedAmbientDims.size && this._graph.dependencies != null) {
-      const dependencies = this._graph.dependencies;
-      for (const [path, module] of dependencies) {
-        const dims = embeddedVaryDims(module);
-        if (dims?.some((dim) => modifiedAmbientDims.has(dimId(dim)))) {
-          debugEvent('cache_vary_module_retransform', {
-            path: debugEvent.path(path),
-            dimensions: dims.map(dimId).filter((dimension) => modifiedAmbientDims.has(dimension)),
-          });
-          this._modifiedFiles.add(path);
-        }
+      } else if (seen.get(id) !== current) {
+        modifiedAmbientDims.add(id);
+        seen.set(id, current);
       }
     }
 
-    return getDelta.call(this, options);
+    const dependencies = this._graph?.dependencies;
+    if ((modifiedAmbientDims.size > 0 || unseenAmbientDims.size > 0) && dependencies != null) {
+      try {
+        for (const [filePath, module] of dependencies) {
+          const dims = embeddedVaryDims(module);
+          if (!dims) {
+            continue;
+          }
+          const changedDimensions: string[] = [];
+          for (const dim of dims) {
+            const id = dimId(dim);
+            if (modifiedAmbientDims.has(id)) {
+              if (isAmbientVaryScheme(dim.scheme) && SHA1_HEX_PATTERN.test(dim.fp)) {
+                // Skip real-SHA1 modules that already match the current value (e.g. mixed-fingerprint recovery)
+                if (!isStaleEmbeddedDim(dim, readAmbientVaryValue(dim.scheme, dim.name))) {
+                  continue;
+                }
+                // Keep dirty until post-delta verification confirms the final graph agrees, even if
+                // Metro omits a retransformed module whose key stayed identical
+                dirty.add(id);
+                seen.delete(id);
+              }
+              changedDimensions.push(id);
+            } else if (
+              unseenAmbientDims.has(id) &&
+              isAmbientVaryScheme(dim.scheme) &&
+              isStaleEmbeddedDim(dim, readAmbientVaryValue(dim.scheme, dim.name))
+            ) {
+              changedDimensions.push(id);
+              modifiedAmbientDims.add(id);
+              dirty.add(id);
+              seen.delete(id);
+            }
+          }
+          if (changedDimensions.length > 0) {
+            debugEvent('cache_vary_module_retransform', {
+              path: debugEvent.path(filePath),
+              dimensions: changedDimensions,
+            });
+            this._modifiedFiles.add(filePath);
+          }
+        }
+      } catch (e) {
+        reportDeltaScanFailure(e);
+        for (const id of [...modifiedAmbientDims, ...unseenAmbientDims]) {
+          dirty.add(id);
+          seen.delete(id);
+        }
+      }
+    }
+
+    let result;
+    try {
+      result = await getDelta.call(this, options);
+    } catch (e) {
+      for (const id of modifiedAmbientDims) {
+        dirty.add(id);
+        seen.delete(id);
+      }
+      throw e;
+    }
+
+    // Seed this calculator's baseline from embedded fingerprints of modules just built so O(1)
+    // bundle cache hits that skip later getDelta() scans still detect env reloads, and keep mixed
+    // or mismatched dimensions dirty until a later scan confirms all graphed modules agree
+    const deltaDims = collectDeltaAmbientDims(result);
+    if (!deltaDims) {
+      // Clear cached baselines so the next delta re-inspects the graph if env changed mid-build
+      seen.clear();
+      return result;
+    }
+
+    const dimsToCheck = new Set<string>([...dirty, ...deltaDims.keys()]);
+    for (const id of dimsToCheck) {
+      const deltaEntry = deltaDims.get(id);
+      const observed = _observedAmbientValues.get(id);
+      const scheme = deltaEntry?.scheme ?? observed?.scheme;
+      const name = deltaEntry?.name ?? observed?.name;
+      if (!scheme || !name) {
+        dirty.delete(id);
+        continue;
+      }
+
+      const current = readAmbientVaryValue(scheme, name);
+      const currentFp = fingerprintAmbientValue(current);
+      const changedMidDelta = seen.has(id) && seen.get(id) !== current;
+
+      let hasMismatch = false;
+      if (deltaEntry) {
+        const realFps = [...deltaEntry.fps].filter((fp) => SHA1_HEX_PATTERN.test(fp));
+        if (realFps.length > 1 || realFps.some((fp) => fp !== currentFp)) {
+          hasMismatch = true;
+        }
+      }
+      if (!hasMismatch && (dirty.has(id) || (!options.reset && changedMidDelta))) {
+        hasMismatch = hasMismatchedGraphModule(this._graph?.dependencies, id, current, result);
+      }
+
+      if (hasMismatch) {
+        dirty.add(id);
+        seen.delete(id);
+      } else {
+        dirty.delete(id);
+        if (deltaEntry || !seen.has(id) || seen.get(id) === current) {
+          seen.set(id, current);
+        }
+      }
+    }
+
+    return result;
   };
 }

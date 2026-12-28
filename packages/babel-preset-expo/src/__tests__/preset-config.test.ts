@@ -51,7 +51,7 @@ describe('plugin list snapshots', () => {
     const keys = getPluginKeys({ name: 'metro', platform: 'ios', isDev: true });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -107,7 +107,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -135,9 +135,7 @@ describe('plugin list snapshots', () => {
         "expo-ui",
         "warn-on-deep-imports",
         "transform-react-jsx",
-        "fix-hermes-v1-async-arrow-non-simple-params",
-        "fix-hermes-v1-super-in-object-accessor",
-        "fix-hermes-v1-class-in-finally",
+        "fix-hermes-v1-async-arrow-rest-pattern",
         "transform-block-scoping",
         "transform-class-static-block",
         "transform-async-generator-functions",
@@ -158,7 +156,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -187,9 +185,7 @@ describe('plugin list snapshots', () => {
         "expo-ui",
         "transform-react-jsx",
         "transform-react-pure-annotations",
-        "fix-hermes-v1-async-arrow-non-simple-params",
-        "fix-hermes-v1-super-in-object-accessor",
-        "fix-hermes-v1-class-in-finally",
+        "fix-hermes-v1-async-arrow-rest-pattern",
         "transform-block-scoping",
         "transform-class-static-block",
         "transform-async-generator-functions",
@@ -205,7 +201,7 @@ describe('plugin list snapshots', () => {
     const keys = getPluginKeys({ name: 'metro', platform: 'web', isDev: true });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -250,7 +246,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -297,7 +293,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -341,7 +337,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",
@@ -387,7 +383,7 @@ describe('plugin list snapshots', () => {
     });
     expect(keys).toMatchInlineSnapshot(`
       [
-        "syntax-hermes-parser",
+        "syntax-flow-parser",
         "syntax-export-default-from",
         "syntax-dynamic-import",
         "syntax-nullish-coalescing-operator",

@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Test Suite Linking Redirect",
+    "slug": "test-suite-redirect",
+    "owner": "expo",
+    "extra": {
+      "eas": {
+        "projectId": "b7f98386-e6a5-451c-af5b-8faff0034dba"
+      }
+    }
+  }
+}

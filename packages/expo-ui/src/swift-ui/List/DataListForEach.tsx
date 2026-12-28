@@ -1,4 +1,3 @@
-import { requireNativeView } from 'expo';
 import { type ReactElement } from 'react';
 
 import {
@@ -7,8 +6,8 @@ import {
   type WindowChangeEvent,
 } from '../../recycling/useRecycledRows';
 import { type ViewEvent } from '../../types';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ListForEachProps<T> extends CommonViewModifierProps {
   /** Called with deleted indices from this group's `data` array. */
@@ -61,12 +60,9 @@ type NativeProps = CommonViewModifierProps &
     children: ReactElement;
   };
 
-const NativeList = requireNativeView<NativeProps>('ExpoUI', 'DataListForEachView');
-export const NativeSlot = requireNativeView<RecycledSlotProps>('ExpoUI', 'DataListForEachItemView');
-const NativePool = requireNativeView<{ children: ReactElement[] }>(
-  'ExpoUI',
-  'DataListForEachPoolView'
-);
+const NativeList = requireExpoUIView<NativeProps>('DataListForEachView');
+export const NativeSlot = requireExpoUIView<RecycledSlotProps>('DataListForEachItemView');
+const NativePool = requireExpoUIView<{ children: ReactElement[] }>('DataListForEachPoolView');
 
 /**
  * Renders a window of recycled rows inside List or Section.
@@ -79,7 +75,6 @@ export function DataListForEach<T>({
   children: renderItem,
   overscanCount,
   estimatedItemSize = 64,
-  modifiers,
   onDelete,
   onMove,
   ...props
@@ -96,9 +91,7 @@ export function DataListForEach<T>({
 
   return (
     <NativeList
-      {...props}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(props)}
       deleteEnabled={!!onDelete}
       moveEnabled={!!onMove}
       onDelete={

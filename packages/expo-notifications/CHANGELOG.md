@@ -1,5 +1,142 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709), [#52693](https://github.com/expo/expo/pull/52693))
+  - expo-constants@59.0.1
+  - @expo/image-utils@0.13.1
+
+## 59.0.2
+
+### Patch Changes
+
+- Add `image` to notification content, a local image file shown with a scheduled notification: as the large icon on Android, as an attachment on iOS. It's reported back in the content of scheduled and presented notifications. Until now a local notification on Android couldn't show an image. ([#51806](https://github.com/expo/expo/pull/51806) by [@zholmes1](https://github.com/zholmes1))
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix `getPermissionsAsync` blocking the async functions of other modules, such as `expo-secure-store`, until iOS returns the notification settings. ([#53509](https://github.com/expo/expo/pull/53509) by [@galangel](https://github.com/galangel))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `lifecycle-runtime` and the deprecated `lifecycle-common-java8` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Prevent duplicate notification responses when the activity is recreated in the same process. ([#49117](https://github.com/expo/expo/pull/49117) by [@sang88ho](https://github.com/sang88ho))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Accept `null` in `setRegistrationInfoAsync` so `setAutoServerRegistrationEnabledAsync(false)` resolves and clears stored registration info.
+
+  [Android] Reject `setAutoServerRegistrationEnabledAsync(false)` when the stored registration info cannot be deleted.
+
+  ([#54431](https://github.com/expo/expo/pull/54431) by [@emmanuelchucks](https://github.com/emmanuelchucks))
+
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+- Add `setNotificationCategoriesAsync` to replace all notification categories in one call on Android and iOS. Pass an empty array to remove all categories.
+
+  [Android] Store notification categories as JSON while continuing to read categories saved by earlier app versions. Older native versions cannot read categories saved after this upgrade. Register categories again after a native downgrade.
+
+  [Android] Remove the category methods and constants from `NotificationsService`, plus `CategoriesDelegate`, `ExpoCategoriesDelegate`, `NotificationsCategoriesSerializer`, and `ExpoNotificationsCategoriesSerializer`. Native integrations that use these APIs must update for the next SDK.
+
+  ([#40132](https://github.com/expo/expo/pull/40132) by [@vonovak](https://github.com/vonovak))
+
+- [iOS] Breaking change: `Notification.date` is now in milliseconds since the Unix epoch, as on Android. It was in seconds. If your app multiplies this value by 1000 on iOS, remove that conversion. ([#54663](https://github.com/expo/expo/pull/54663) by [@LouisRaverdy](https://github.com/LouisRaverdy))
+- [iOS] `Notification.date` and `getNextTriggerDateAsync` now return whole milliseconds, as on Android. ([#54673](https://github.com/expo/expo/pull/54673) by [@vonovak](https://github.com/vonovak))
+- Update Firebase Messaging to 26.0.1 on Android. ([#53217](https://github.com/expo/expo/pull/53217) by [@vonovak](https://github.com/vonovak))
+- [iOS] `requestPermissionsAsync` now resolves with the denied status, instead of rejecting with `ERR_PERMISSIONS_REQUEST_NOTIFICATIONS`, when the user denies the prompt in an iOS app on an Apple Silicon Mac ("Designed for iPad"). ([#52828](https://github.com/expo/expo/pull/52828) by [@LizunovSergey](https://github.com/LizunovSergey))
+- Deprecate `ExplicitlySupportedDevicePushToken`. Use `NativeDevicePushToken` instead. ([#54923](https://github.com/expo/expo/pull/54923) by [@vonovak](https://github.com/vonovak))
+- Deprecate `setNotificationCategoryAsync` and `deleteNotificationCategoryAsync` in favor of `setNotificationCategoriesAsync`. The existing methods remain functional. Register the complete category list with the bulk API. ([#53352](https://github.com/expo/expo/pull/53352) by [@vonovak](https://github.com/vonovak))
+- Remove the `abort-controller` dependency. The package now uses the global `AbortController` that React Native and web browsers provide. ([#54186](https://github.com/expo/expo/pull/54186) by [@v1rtl](https://github.com/v1rtl))
+- [Android] Fix importing `expo-notifications` throwing `Cannot find native module 'ExpoTopicSubscriptionModule'` in Expo Go. ([#52182](https://github.com/expo/expo/pull/52182) by [@fixfon](https://github.com/fixfon))
+- Behavior change: a push token listener added with `addPushTokenListener` is now called only when the token differs from the last one it received, on all platforms. Previously, it was called with every `onDevicePushToken` event, for example after each `getDevicePushTokenAsync()` call, even when the token was unchanged. Each listener keeps track of its own last token. ([#50875](https://github.com/expo/expo/pull/50875) by [@MxCrts](https://github.com/MxCrts))
+- Remove the Android ShortcutBadger dependency. On Android, `setBadgeCountAsync` now returns `false` for nonzero counts, and `getBadgeCountAsync` always returns `0`. Setting the count to `0` still dismisses all notifications. Badges from active notifications remain supported. ([#53271](https://github.com/expo/expo/pull/53271) by [@vonovak](https://github.com/vonovak))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#54326](https://github.com/expo/expo/pull/54326), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-application@59.0.0
+  - @expo/image-utils@0.13.0
+  - expo-constants@59.0.0
+
+## 58.1.6
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.13
+
+## 58.1.5
+
+### Patch Changes
+
+- Updated dependencies. ([#51693](https://github.com/expo/expo/pull/51693))
+  - expo-application@58.1.2
+
+## 58.1.4
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/image-utils@0.12.5
+  - expo-constants@58.0.12
+
+## 58.1.3
+
+### Patch Changes
+
+- [iOS] Fix a crash (`EXC_BAD_ACCESS` in `__RawDictionaryStorage.find`) when the JS notification handler responds while the same foreground notification times out or another one arrives, by handling `handleNotificationAsync` on the main queue. ([#51370](https://github.com/expo/expo/pull/51370) by [@GersonRocha9](https://github.com/GersonRocha9))
+- Updated dependencies. ([#51368](https://github.com/expo/expo/pull/51368), [#49784](https://github.com/expo/expo/pull/49784))
+  - expo-application@58.1.1
+  - expo-constants@58.0.11
+
+## 58.1.2
+
+### Patch Changes
+
+- Updated dependencies. ([#51209](https://github.com/expo/expo/pull/51209))
+  - expo-application@58.1.0
+
+## 58.1.1
+
+### Patch Changes
+
+- [Android] Add support for grouping notifications via `threadIdentifier`. ([#43388](https://github.com/expo/expo/pull/43388) by [@vonovak](https://github.com/vonovak))
+- [Android] Add `getExactAlarmPermissionsAsync` and `requestExactAlarmPermissionsAsync` to check and request the exact alarm permission. ([#50919](https://github.com/expo/expo/pull/50919) by [@vonovak](https://github.com/vonovak))
+- [Internal] [Android] Return notification permission responses as records instead of bundles. ([#51060](https://github.com/expo/expo/pull/51060) by [@vonovak](https://github.com/vonovak))
+- Updated dependencies. ([#51077](https://github.com/expo/expo/pull/51077))
+  - expo-application@58.0.4
+  - @expo/image-utils@0.12.4
+  - expo-constants@58.0.10
+
+## 58.1.0
+
+### Minor Changes
+
+- Add `enableRemoteNotifications` config plugin option. Set it to `false` to skip the APNs entitlement for apps that use only local notifications. Defaults to `true`. ([#50891](https://github.com/expo/expo/pull/50891) by [@netmaxt3r](https://github.com/netmaxt3r))
+
+### Patch Changes
+
+- Updated dependencies. ([#50391](https://github.com/expo/expo/pull/50391))
+  - @expo/image-utils@0.12.3
+
+## 58.0.11
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50881](https://github.com/expo/expo/pull/50881))
+  - expo-application@58.0.3
+
+## 58.0.10
+
+### Patch Changes
+
+- Allow native push token requests to retry after a transient failure while preserving shared in-flight requests. ([#50848](https://github.com/expo/expo/pull/50848) by [@JoaoPauloCMarra](https://github.com/JoaoPauloCMarra))
+- [Android] Fix notification action buttons going missing after an app update that changes R8 minification, until the app is opened again. ([#50799](https://github.com/expo/expo/pull/50799) by [@icoric4](https://github.com/icoric4))
+
 ## 58.0.9
 
 ### Patch Changes

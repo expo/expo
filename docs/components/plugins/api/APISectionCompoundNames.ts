@@ -21,7 +21,7 @@ export const getComponentPropertyChildren = (entry: GeneratedData): PropData[] =
   };
 
   if ('children' in entry) {
-    pushChildren(entry.children as PropData[] | undefined);
+    pushChildren(entry.children);
   }
   pushChildren(entry.type?.declaration?.children);
   entry.type?.types?.forEach(type => {

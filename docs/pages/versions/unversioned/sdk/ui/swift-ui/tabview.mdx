@@ -277,7 +277,11 @@ function Page({ label, color }: { label: string; color: string }) {
 
 ### Bottom tab bar
 
-Use `tabViewStyle({ type: 'automatic' })` for the SwiftUI default tab bar. Each tab's `label` and `systemImage` populate the bar item. Use the [`badge`](modifiers/#badgevalue) modifier on a tab to attach a badge to its bar item.
+Use `tabViewStyle({ type: 'automatic' })` for the SwiftUI default tab bar. Set `label` for the tab title. Use the [`badge`](modifiers/#badgevalue) modifier to add a badge to the tab.
+
+Use `systemImage` for an SF Symbol or `assetName` for an image in your app's asset catalog. For example, replace `systemImage="tray.fill"` with `assetName="InboxIcon"` to use an image set named `InboxIcon`. If you set both props, `assetName` takes precedence.
+
+Expo Go can't load custom `assetName` icons. To test them, use a [development build](/develop/development-builds/introduction/) that includes the image set in your app's asset catalog. If the image set is missing, the tab shows no icon.
 
 > **Note:** For routed bottom-tab navigation across full-screen routes, use [`expo-router/native-tabs`](/router/advanced/native-tabs/) instead.
 

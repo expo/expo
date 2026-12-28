@@ -4,7 +4,7 @@ React Native Lab is where we put our latest copy of React Native (as a Git submo
 
 ## React Native submodule
 
-The `react-native` directory is a Git submodule whose origin is `expo/react-native`. We keep it on the latest `sdk-*` branch, and our `sdk-*` branches are based on upstream React Native releases.
+From the `expo/expo` root, run `git submodule update --init react-native-lab/react-native` to check out the pinned commit of [Expo's React Native fork](https://github.com/expo/react-native). The `sdk-*` branches are based on upstream React Native releases.
 
 ### Making changes to React Native
 

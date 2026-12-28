@@ -1,10 +1,17 @@
 import React, { useCallback, useDeferredValue, useMemo } from 'react';
-import { View } from 'react-native';
-import type { TabsHostProps } from 'react-native-screens';
+import { View, type ViewProps } from 'react-native';
+import { Tabs, type TabsHostProps, type TabsScreenProps } from 'react-native-screens';
 
 import { useTheme } from '../react-navigation/native';
 import type { NativeTabOptions, NativeTabsViewProps } from './types';
 import { useAwaitedScreensIcon } from './utils/icon';
+
+// `Tabs.Screen` spreads extra props onto its native view, which accepts `ViewProps`,
+// but `TabsScreenProps` does not declare the ones we pass.
+// TODO(ENG-28105): Drop `nativeID` once the route key moves to `screenKey`.
+export const TabsScreen = Tabs.Screen as React.ComponentType<
+  TabsScreenProps & Pick<ViewProps, 'nativeID' | 'pointerEvents'>
+>;
 
 export function useSelectedScreenKey({
   focusedIndex,
@@ -36,9 +43,9 @@ export function useOnTabSelectedHandler(
 ): NonNullable<TabsHostProps['onTabSelected']> {
   return useCallback<NonNullable<TabsHostProps['onTabSelected']>>(
     ({ nativeEvent: { selectedScreenKey, provenance, actionOrigin } }) => {
-      // Treat anything other than a JS-driven echo as a native action so the
-      // navigator emits `tabPress` and dispatches `JUMP_TO`.
-      const isNativeAction = actionOrigin !== 'programmatic-js';
+      // Screens 5 uses camelCase for the JavaScript echo. The Screens 4 types only include kebab-case.
+      const origin: string = actionOrigin;
+      const isNativeAction = origin !== 'programmatic-js' && origin !== 'programmaticJs';
       onTabChange({ selectedKey: selectedScreenKey, provenance, isNativeAction });
     },
     [onTabChange]
@@ -78,7 +85,11 @@ export interface InternalTabScreenProps {
 }
 
 export function useSharedScreenProps(props: InternalTabScreenProps) {
-  const { options, isFocused, name } = props;
+  const {
+    options: { hiddenTitle, ...options },
+    isFocused,
+    name,
+  } = props;
   const title = options.title ?? name;
   const {
     ios: nativeIosOverrides,
@@ -91,7 +102,10 @@ export function useSharedScreenProps(props: InternalTabScreenProps) {
   const selectedIcon = useAwaitedScreensIcon(options.selectedIcon);
 
   return {
-    options,
+    options: {
+      ...options,
+      tabBarItemAccessibilityLabel: options.tabBarItemAccessibilityLabel ?? hiddenTitle,
+    },
     // TODO(@ubax): https://linear.app/expo/issue/ENG-20736/remove-pointerevents-from-nativetabsview
     pointerEvents: (isFocused ? 'box-none' : 'none') as 'box-none' | 'none',
     title,

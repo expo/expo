@@ -10,11 +10,20 @@ import { addPlatformSupport } from './addPlatformSupport';
 import { ensureSafeModuleName } from './appleFrameworks';
 import { createExampleApp } from './createExampleApp';
 import { ALL_FEATURES, filterFeaturesByPlatforms, resolveFeatures } from './features';
+import { assertSupportedLocalSdk, getLocalSdkMajorVersion } from './localSdk';
+import {
+  MODULES_API_VERSIONS,
+  assertModulesApiSupportedBySdk,
+  resolveModulesApi,
+  resolveModulesApiByPlatform,
+  type ModulesApiByPlatform,
+} from './modulesApi';
 import {
   PACKAGE_MANAGERS,
   installDependencies,
   formatRunCommand,
   resolvePackageManager,
+  shouldCreatePnpmWorkspace,
   type PackageManagerName,
 } from './packageManager';
 import {
@@ -26,20 +35,24 @@ import {
   getPlatformPrompt,
   getSlugPrompt,
   getSubstitutionDataPrompts,
+  isNativePlatform,
   type Platform,
 } from './prompts';
 import { copyFileSnippets } from './snippets';
 import { eventCreateExpoModule, getTelemetryClient, logEventAsync } from './telemetry';
 import {
   buildAugmentedData,
+  copyPnpmWorkspaceFiles,
   copyTemplateFiles,
-  downloadPackageAsync,
-  handleSuffix,
+  createSubstitutionData,
   slugToAndroidPackage,
+  withTemplateAsync,
 } from './templateUtils';
 import type { CommandOptions, Feature, LocalSubstitutionData, SubstitutionData } from './types';
 import { buildDefaultsWarning } from './utils/defaults';
 import { isInteractive } from './utils/env';
+import { UserError } from './utils/errors';
+import { withFileRollback, type WriteFile } from './utils/files';
 import { findGitHubEmail, findMyName } from './utils/git';
 import { findGitHubUserFromEmail, guessRepoUrl } from './utils/github';
 import { newStep } from './utils/ora';
@@ -285,6 +298,12 @@ function resolveModuleName(rawName: string): string {
  * @param options An options object for `commander`.
  */
 async function main(target: string | undefined, options: CommandOptions) {
+  const sdkVersion = options.local ? getLocalSdkMajorVersion(CWD) : null;
+  assertSupportedLocalSdk(sdkVersion, options.ignoreCompatibilityCheck, true);
+  if (!options.platform?.length || options.platform.some(isNativePlatform)) {
+    assertModulesApiSupportedBySdk(options.modulesApi, sdkVersion);
+  }
+
   const interactive = isInteractive();
   if (!interactive) {
     debug('Running in non-interactive mode');
@@ -293,7 +312,7 @@ async function main(target: string | undefined, options: CommandOptions) {
   const slug = await askForPackageSlugAsync(target, options.local, options);
   const targetDir = options.local
     ? await getCorrectLocalDirectory(target || slug)
-    : path.join(CWD, target || slug);
+    : path.resolve(CWD, target || slug);
 
   if (!targetDir) {
     return;
@@ -311,7 +330,6 @@ async function main(target: string | undefined, options: CommandOptions) {
     console.log();
   }
 
-  await fs.promises.mkdir(targetDir, { recursive: true });
   await confirmTargetDirAsync(targetDir, options);
 
   options.target = targetDir;
@@ -322,22 +340,45 @@ async function main(target: string | undefined, options: CommandOptions) {
   // Make one line break between prompts and progress logs
   console.log();
 
-  const packagePath = options.source
-    ? path.resolve(CWD, options.source)
-    : await downloadPackageAsync(targetDir, options.local);
+  await withTemplateAsync(
+    {
+      source: options.source ? path.resolve(CWD, options.source) : undefined,
+      isLocal: options.local,
+      sdkVersion,
+    },
+    async (templatePath) => {
+      await logEventAsync(eventCreateExpoModule(packageManager, options));
+      // A module without native code doesn't use the Expo Modules API.
+      const modulesApi: ModulesApiByPlatform = data.project.platforms.some(isNativePlatform)
+        ? resolveModulesApiByPlatform(
+            resolveModulesApi(options.modulesApi, templatePath, sdkVersion),
+            data.project.features,
+            data.project.platforms
+          )
+        : { apple: 'v1', android: 'v1' };
 
-  await logEventAsync(eventCreateExpoModule(packageManager, options));
-
-  await newStep('Creating the module from template files', async (step) => {
-    await createModuleFromTemplate(packagePath, targetDir, data);
-    step.succeed('Created the module from template files');
-  });
-  if (options.local && options.barrel) {
-    await newStep('Generating barrel file', async (step) => {
-      await generateBarrelFileAsync(targetDir, data as LocalSubstitutionData);
-      step.succeed('Generated barrel file (index.ts)');
-    });
-  } else if (!options.local && options.barrel) {
+      await withFileRollback(async (writeFile) => {
+        await newStep('Creating the module from template files', async (step) => {
+          await createModuleFromTemplate(
+            templatePath,
+            targetDir,
+            data,
+            modulesApi,
+            packageManager,
+            writeFile
+          );
+          step.succeed('Created the module from template files');
+        });
+        if (options.local && options.barrel) {
+          await newStep('Generating barrel file', async (step) => {
+            await generateBarrelFileAsync(targetDir, data as LocalSubstitutionData, writeFile);
+            step.succeed('Generated barrel file (index.ts)');
+          });
+        }
+      });
+    }
+  );
+  if (!options.local && options.barrel) {
     console.warn(
       chalk.yellow(
         'Warning: The --barrel flag only applies to local modules (--local). It will be ignored.'
@@ -358,11 +399,6 @@ async function main(target: string | undefined, options: CommandOptions) {
     });
   }
 
-  if (!options.source) {
-    // Files in the downloaded tarball are wrapped in `package` dir.
-    // We should remove it after all.
-    await fs.promises.rm(packagePath, { recursive: true, force: true });
-  }
   if (!options.local && data.type !== 'local') {
     if (!options.withReadme) {
       await fs.promises.rm(path.join(targetDir, 'README.md'), { force: true });
@@ -438,16 +474,28 @@ async function resolvePackageManagerAsync(
 async function createModuleFromTemplate(
   templatePath: string,
   targetPath: string,
-  data: SubstitutionData | LocalSubstitutionData
+  data: SubstitutionData | LocalSubstitutionData,
+  modulesApi: ModulesApiByPlatform,
+  packageManager: PackageManagerName,
+  writeFile: WriteFile
 ) {
   const snippetsDir = path.join(templatePath, 'snippets');
-  const augmentedData = await buildAugmentedData(snippetsDir, data);
-  await copyTemplateFiles(templatePath, targetPath, augmentedData, {
-    platforms: data.project.platforms,
-    platformsOnly: false,
-    moduleType: data.type,
-  });
-  await copyFileSnippets(snippetsDir, data.project.features, data, targetPath);
+  const augmentedData = await buildAugmentedData(snippetsDir, data, modulesApi);
+  await copyTemplateFiles(
+    templatePath,
+    targetPath,
+    augmentedData,
+    {
+      platforms: data.project.platforms,
+      platformsOnly: false,
+      moduleType: data.type,
+    },
+    writeFile
+  );
+  await copyFileSnippets(snippetsDir, data.project.features, augmentedData, targetPath, writeFile);
+  if (data.type === 'standalone' && shouldCreatePnpmWorkspace(packageManager, targetPath)) {
+    await copyPnpmWorkspaceFiles(templatePath, targetPath, writeFile);
+  }
 }
 
 async function createGitRepositoryAsync(targetDir: string) {
@@ -558,24 +606,9 @@ async function askForSubstitutionDataAsync(
   const name = resolveModuleName(rawName);
   const projectPackage = options.package ?? promptedValues.package ?? slugToAndroidPackage(slug);
 
+  const project = { slug, name, package: projectPackage, platforms, features };
   if (isLocal) {
-    return {
-      project: {
-        slug,
-        name,
-        package: projectPackage,
-        moduleName: handleSuffix(name, 'Module'),
-        viewName: handleSuffix(name, 'View'),
-        swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
-        swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
-        composeViewName: handleSuffix(name, 'ComposeView'),
-        composeModifierName: handleSuffix(name, 'ComposeModifier'),
-        sharedObjectName: handleSuffix(name, 'Module') + 'SharedObject',
-        platforms,
-        features,
-      },
-      type: 'local',
-    };
+    return createSubstitutionData(project, null);
   }
 
   const description = options.description ?? promptedValues.description ?? 'My new module';
@@ -590,28 +623,13 @@ async function askForSubstitutionDataAsync(
   const license = options.license ?? promptedValues.license ?? 'MIT';
   const version = options.moduleVersion ?? promptedValues.version ?? '0.1.0';
 
-  return {
-    project: {
-      slug,
-      name,
-      version,
-      description,
-      package: projectPackage,
-      moduleName: handleSuffix(name, 'Module'),
-      viewName: handleSuffix(name, 'View'),
-      swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
-      swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
-      composeViewName: handleSuffix(name, 'ComposeView'),
-      composeModifierName: handleSuffix(name, 'ComposeModifier'),
-      sharedObjectName: handleSuffix(name, 'Module') + 'SharedObject',
-      platforms,
-      features,
-    },
+  return createSubstitutionData(project, {
+    version,
+    description,
     author: `${authorName} <${authorEmail}> (${authorUrl})`,
     license,
     repo,
-    type: 'standalone',
-  };
+  });
 }
 
 /**
@@ -663,27 +681,12 @@ async function getSubstitutionDataFromOptions(
 
   debug(`Non-interactive mode: name="${name}", package="${projectPackage}"`);
 
+  const project = { slug, name, package: projectPackage, platforms, features };
   if (isLocal) {
     const warning = buildDefaultsWarning(defaults);
     if (warning) process.stderr.write(chalk.yellow(warning) + '\n');
 
-    return {
-      project: {
-        slug,
-        name,
-        package: projectPackage,
-        moduleName: handleSuffix(name, 'Module'),
-        viewName: handleSuffix(name, 'View'),
-        swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
-        swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
-        composeViewName: handleSuffix(name, 'ComposeView'),
-        composeModifierName: handleSuffix(name, 'ComposeModifier'),
-        sharedObjectName: handleSuffix(name, 'Module') + 'SharedObject',
-        platforms,
-        features,
-      },
-      type: 'local',
-    };
+    return createSubstitutionData(project, null);
   }
 
   const description = options.description ?? 'My new module';
@@ -714,28 +717,13 @@ async function getSubstitutionDataFromOptions(
     process.stderr.write(chalk.yellow(warning) + '\n');
   }
 
-  return {
-    project: {
-      slug,
-      name,
-      version,
-      description,
-      package: projectPackage,
-      moduleName: handleSuffix(name, 'Module'),
-      viewName: handleSuffix(name, 'View'),
-      swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
-      swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
-      composeViewName: handleSuffix(name, 'ComposeView'),
-      composeModifierName: handleSuffix(name, 'ComposeModifier'),
-      sharedObjectName: handleSuffix(name, 'Module') + 'SharedObject',
-      platforms,
-      features,
-    },
+  return createSubstitutionData(project, {
+    version,
+    description,
     author: `${authorName} <${authorEmail}> (${authorUrl})`,
     license,
     repo,
-    type: 'standalone',
-  };
+  });
 }
 
 /**
@@ -743,7 +731,10 @@ async function getSubstitutionDataFromOptions(
  * In non-interactive mode, automatically continues (assumes intent to overwrite).
  */
 async function confirmTargetDirAsync(targetDir: string, options: CommandOptions): Promise<void> {
-  const files = await fs.promises.readdir(targetDir);
+  const files = await fs.promises.readdir(targetDir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
   if (files.length === 0) {
     return;
   }
@@ -782,7 +773,8 @@ async function confirmTargetDirAsync(targetDir: string, options: CommandOptions)
  */
 async function generateBarrelFileAsync(
   targetPath: string,
-  data: LocalSubstitutionData
+  data: LocalSubstitutionData,
+  writeFile: WriteFile
 ): Promise<void> {
   const {
     moduleName,
@@ -821,7 +813,7 @@ async function generateBarrelFileAsync(
     );
   }
   lines.push(`export * from './src/${name}.types';`, '');
-  await fs.promises.writeFile(path.join(targetPath, 'index.ts'), lines.join('\n'), 'utf8');
+  await writeFile(path.join(targetPath, 'index.ts'), lines.join('\n'));
 }
 
 /**
@@ -921,14 +913,25 @@ program
   )
   .option(
     '--features <features...>',
-    `Feature examples to include in the module. Use "all" to include all features, or specify any of: ${ALL_FEATURES.join(', ')}.`
+    `Feature examples to include in the module. Use "all" for all examples except SwiftUI and Compose, or specify any of: ${ALL_FEATURES.join(', ')}.`
   )
-  .option('--full-example', 'Include all available feature examples.', false)
+  .option('--full-example', 'Include all feature examples except SwiftUI and Compose.', false)
+  .addOption(
+    new Option(
+      '--modules-api <version>',
+      'Version of the Expo Modules API to use in the native code. Defaults to v2, or to v1 when the template or the Expo SDK of the project does not support v2. A platform uses v1 when v2 does not support a selected feature on it.'
+    ).choices([...MODULES_API_VERSIONS])
+  )
   .addOption(
     new Option(
       '--package-manager <manager>',
       `Package manager to use. Available values: ${PACKAGE_MANAGERS.join(', ')}.`
     ).choices([...PACKAGE_MANAGERS])
+  )
+  .option(
+    '--ignore-compatibility-check',
+    "Create a local module even if the project's Expo SDK is older than the template supports.",
+    false
   )
   .action(main);
 
@@ -947,9 +950,20 @@ program
     '--features <features...>',
     `Override best-effort feature detection. Values: ${ALL_FEATURES.join(', ')}.`
   )
+  .addOption(
+    new Option(
+      '--modules-api <version>',
+      'Version of the Expo Modules API to use in the new native code. Defaults to the version of the existing native code. A module without native code defaults to v2, or to v1 when the template or the Expo SDK of the project does not support v2. A platform uses v1 when v2 does not support a feature of the module on it.'
+    ).choices([...MODULES_API_VERSIONS])
+  )
   .option(
     '-s, --source <source_dir>',
     'Local path to the template. By default it downloads `expo-module-template` from NPM.'
+  )
+  .option(
+    '--ignore-compatibility-check',
+    "Add platforms to a local module even if the project's Expo SDK is older than the template supports.",
+    false
   )
   .action(addPlatformSupport);
 
@@ -960,5 +974,8 @@ program.hook('postAction', async () => {
 const isInProcessUnitTest =
   !!process.env.JEST_WORKER_ID && !process.argv[1]?.includes('create-expo-module');
 if (!isInProcessUnitTest) {
-  program.parse(process.argv);
+  program.parseAsync(process.argv).catch((error) => {
+    console.error(error instanceof UserError ? chalk.red(error.message) : error);
+    process.exit(1);
+  });
 }

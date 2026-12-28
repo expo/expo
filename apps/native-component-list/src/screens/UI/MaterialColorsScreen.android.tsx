@@ -47,20 +47,32 @@ const SEED_PRESETS: SeedPreset[] = [
 
 const COLOR_SCHEMES: ColorSchemeOption[] = ['auto', 'light', 'dark'];
 
+const CONTRAST_LEVELS = [-1, 0, 0.5, 1];
+
+const PRIMARY_OVERRIDE = { primary: '#00897BFF', onPrimary: '#FFFFFFFF' } as const;
+
 export default function MaterialColorsScreen() {
   const [colorScheme, setColorScheme] = useState<ColorSchemeOption>('auto');
   const [seedColor, setSeedColor] = useState<string | undefined>(undefined);
+  const [overridePrimary, setOverridePrimary] = useState(false);
+  const [contrastLevel, setContrastLevel] = useState(0);
 
   return (
     <Host
       style={{ flex: 1 }}
       colorScheme={colorScheme === 'auto' ? undefined : colorScheme}
-      seedColor={seedColor}>
+      seedColor={seedColor}
+      contrastLevel={contrastLevel}
+      colorOverrides={overridePrimary ? PRIMARY_OVERRIDE : undefined}>
       <Content
         colorScheme={colorScheme}
         seedColor={seedColor}
+        overridePrimary={overridePrimary}
+        contrastLevel={contrastLevel}
         setColorScheme={setColorScheme}
         setSeedColor={setSeedColor}
+        setOverridePrimary={setOverridePrimary}
+        setContrastLevel={setContrastLevel}
       />
     </Host>
   );
@@ -69,13 +81,21 @@ export default function MaterialColorsScreen() {
 function Content({
   colorScheme,
   seedColor,
+  overridePrimary,
+  contrastLevel,
   setColorScheme,
   setSeedColor,
+  setOverridePrimary,
+  setContrastLevel,
 }: {
   colorScheme: ColorSchemeOption;
   seedColor: string | undefined;
+  overridePrimary: boolean;
   setColorScheme: (s: ColorSchemeOption) => void;
   setSeedColor: (s: string | undefined) => void;
+  setOverridePrimary: (value: boolean) => void;
+  contrastLevel: number;
+  setContrastLevel: (value: number) => void;
 }) {
   const colors = useMaterialColors();
 
@@ -130,6 +150,35 @@ function Content({
           );
         })}
       </FlowRow>
+
+      <Text style={{ fontSize: 16, fontWeight: '600' }}>Contrast level</Text>
+      <Text>Applies only with a seed color.</Text>
+      <SingleChoiceSegmentedButtonRow>
+        {CONTRAST_LEVELS.map((level) => (
+          <SegmentedButton
+            key={level}
+            selected={contrastLevel === level}
+            onClick={() => setContrastLevel(level)}>
+            <SegmentedButton.Label>
+              <Text>{String(level)}</Text>
+            </SegmentedButton.Label>
+          </SegmentedButton>
+        ))}
+      </SingleChoiceSegmentedButtonRow>
+
+      <Text style={{ fontSize: 16, fontWeight: '600' }}>Color overrides</Text>
+      <SingleChoiceSegmentedButtonRow>
+        {[false, true].map((option) => (
+          <SegmentedButton
+            key={String(option)}
+            selected={overridePrimary === option}
+            onClick={() => setOverridePrimary(option)}>
+            <SegmentedButton.Label>
+              <Text>{option ? 'Teal primary' : 'None'}</Text>
+            </SegmentedButton.Label>
+          </SegmentedButton>
+        ))}
+      </SingleChoiceSegmentedButtonRow>
 
       <Text style={{ fontSize: 16, fontWeight: '600' }}>Compose components</Text>
       <Text>These native buttons inherit the palette from Host.</Text>

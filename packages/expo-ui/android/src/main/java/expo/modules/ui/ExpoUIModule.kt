@@ -2,11 +2,16 @@
 
 package expo.modules.ui
 
+import android.os.Handler
 import android.os.Looper
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.LayoutDirection
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -32,6 +37,10 @@ import expo.modules.ui.graphics.ImageLoader
 import expo.modules.ui.icon.IconView
 import expo.modules.ui.image.ImageView
 import expo.modules.ui.menu.DropdownMenuContent
+import expo.modules.ui.menu.DropdownMenuGroupContent
+import expo.modules.ui.menu.DropdownMenuGroupProps
+import expo.modules.ui.menu.DropdownMenuPopupContent
+import expo.modules.ui.menu.DropdownMenuPopupProps
 import expo.modules.ui.menu.DropdownMenuProps
 import expo.modules.ui.menu.DropdownMenuItemContent
 import expo.modules.ui.menu.DropdownMenuItemProps
@@ -52,38 +61,33 @@ import expo.modules.ui.menu.ExposedDropdownMenuBoxContent
 import expo.modules.ui.menu.ExposedDropdownMenuBoxProps
 import expo.modules.ui.menu.ExposedDropdownMenuContent
 import expo.modules.ui.menu.ExposedDropdownMenuProps
+import expo.modules.ui.menu.SelectableDropdownMenuItemContent
+import expo.modules.ui.menu.SelectableDropdownMenuItemProps
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 
 class ExpoUIModule : Module() {
-  var okHttpClient: OkHttpClient? = null
-    private set
-  var imageLoader: ImageLoader? = null
-    private set
+  private val imageLoaderDelegate = lazy {
+    val context = requireNotNull(appContext.reactContext) {
+      "ExpoUIModule requires an active React context"
+    }
+    ImageLoader(context, appContext.okHttpClient)
+  }
+  val imageLoader: ImageLoader by imageLoaderDelegate
 
   override fun definition() = ModuleDefinition {
     Name("ExpoUI")
-
-    OnCreate {
-      val context = requireNotNull(appContext.reactContext) {
-        "ExpoUIModule requires an active React context"
-      }
-      okHttpClient = appContext.createOkHttpClientBuilder().build()
-      imageLoader = ImageLoader(context, requireNotNull(okHttpClient))
-    }
 
     OnDestroy {
       // `RNHostView` publishes its content origin into a process-global registry keyed by view tag.
       // Tags restart in the next app context, so an entry whose view was never torn down would be
       // read by an unrelated view after a reload.
       NativeStatePropsGetter().clearAllContentOrigins()
+      // React Native destroys modules on a background thread, but `ZeroContentOrigins` is UI-thread only.
+      Handler(Looper.getMainLooper()).post { ZeroContentOrigins.clear() }
 
-      imageLoader?.close()
-      imageLoader = null
-      okHttpClient?.dispatcher?.executorService?.shutdown()
-      okHttpClient?.connectionPool?.evictAll()
-      okHttpClient?.cache?.close()
-      okHttpClient = null
+      if (imageLoaderDelegate.isInitialized()) {
+        imageLoader.close()
+      }
     }
 
     // MARK: - Observable State
@@ -157,6 +161,15 @@ class ExpoUIModule : Module() {
     Constant("ToggleButtonIconSize") {
       return@Constant ToggleButtonDefaults.IconSize.value
     }
+    Constant("NavigationDrawerItemPadding") {
+      val padding = NavigationDrawerItemDefaults.ItemPadding
+      return@Constant mapOf(
+        "start" to padding.calculateStartPadding(LayoutDirection.Ltr).value,
+        "top" to padding.calculateTopPadding().value,
+        "end" to padding.calculateEndPadding(LayoutDirection.Ltr).value,
+        "bottom" to padding.calculateBottomPadding().value
+      )
+    }
 
     Constant("isDynamicColorAvailable") {
       return@Constant isDynamicColorSupported
@@ -175,7 +188,7 @@ class ExpoUIModule : Module() {
       val isDark = resolvedScheme == ExpoColorScheme.DARK
       val seedArgb = options?.seedColor?.composeOrNull?.toArgb()
       val colorScheme = if (seedArgb != null) {
-        seedColorScheme(seedArgb, isDark)
+        seedColorScheme(seedArgb, isDark, options?.contrastLevel)
       } else {
         resolvedScheme.toColorScheme(context)
       }
@@ -183,6 +196,19 @@ class ExpoUIModule : Module() {
     }
 
     View(RNHostView::class) {
+      // `RNHostView` moves its React child into a wrapper. Report that child, or Fabric does not
+      // find it and skips `removeViewAt`.
+      GroupView<RNHostView> {
+        GetChildCount { view ->
+          if (view.hostedChild != null) {
+            1
+          } else {
+            0
+          }
+        }
+        GetChildViewAt { view, _ -> view.hostedChild }
+      }
+
       // Also consumed by `ExpoViewShadowNode` in C++, which marks the shadow node with the
       // `RootNodeKind` trait so `measure()` reports positions relative to this view. Kotlin reads
       // the same prop to decide whether this view dispatches its subtree's touches, so the
@@ -226,6 +252,14 @@ class ExpoUIModule : Module() {
     //endregion Views use expo-modules-core DSL for uncommon features
 
     //region Expo UI views
+
+    ExpoUIView<BackHandlerProps>("BackHandlerView") {
+      val onBack by Event<Unit>()
+
+      Content { props ->
+        BackHandlerContent(props) { onBack(Unit) }
+      }
+    }
 
     ExpoUIView<ModalBottomSheetViewProps>("ModalBottomSheetView") {
       val hide by AsyncFunction()
@@ -356,18 +390,29 @@ class ExpoUIModule : Module() {
     }
 
     ExpoUIView<SliderProps>("SliderView") {
-      Events("onValueChange", "onValueChangeFinished")
+      val onValueChange by Event<SliderValueChangedEvent>()
+      val onValueChangeFinished by Event<Unit>()
 
       Content { props ->
-        SliderContent(props)
+        SliderContent(props, { onValueChange(it) }, { onValueChangeFinished(it) })
+      }
+    }
+
+    ExpoUIView<RangeSliderProps>("RangeSliderView") {
+      val onValueChange by Event<RangeSliderRange>()
+      val onValueChangeFinished by Event<Unit>()
+
+      Content { props ->
+        RangeSliderContent(props, { onValueChange(it) }, { onValueChangeFinished(it) })
       }
     }
 
     ExpoUIView<VerticalSliderProps>("VerticalSliderView") {
-      Events("onValueChange", "onValueChangeFinished")
+      val onValueChange by Event<SliderValueChangedEvent>()
+      val onValueChangeFinished by Event<Unit>()
 
       Content { props ->
-        VerticalSliderContent(props)
+        VerticalSliderContent(props, { onValueChange(it) }, { onValueChangeFinished(it) })
       }
     }
 
@@ -440,11 +485,33 @@ class ExpoUIModule : Module() {
       }
     }
 
+    ExpoUIView<DropdownMenuPopupProps>("DropdownMenuPopupView") {
+      val onDismissRequest by Event<Unit>()
+
+      Content { props ->
+        DropdownMenuPopupContent(props) { onDismissRequest(Unit) }
+      }
+    }
+
+    ExpoUIView<DropdownMenuGroupProps>("DropdownMenuGroupView") {
+      Content { props ->
+        DropdownMenuGroupContent(props)
+      }
+    }
+
     ExpoUIView<DropdownMenuItemProps>("DropdownMenuItemView") {
       val onItemPressed by Event<Unit>()
 
       Content { props ->
         DropdownMenuItemContent(props) { onItemPressed(Unit) }
+      }
+    }
+
+    ExpoUIView<SelectableDropdownMenuItemProps>("SelectableDropdownMenuItemView") {
+      val onItemPressed by Event<Unit>()
+
+      Content { props ->
+        SelectableDropdownMenuItemContent(props) { onItemPressed(Unit) }
       }
     }
 
@@ -481,6 +548,12 @@ class ExpoUIModule : Module() {
     ExpoUIView<CircularWavyProgressIndicatorProps>("CircularWavyProgressIndicatorView") {
       Content { props ->
         CircularWavyProgressIndicatorContent(props)
+      }
+    }
+
+    ExpoUIView<CompositionLocalProviderProps>("CompositionLocalProviderView") {
+      Content { props ->
+        CompositionLocalProviderContent(props)
       }
     }
 
@@ -530,6 +603,34 @@ class ExpoUIModule : Module() {
       }
     }
 
+    ExpoUIView<SplitButtonLayoutProps>("SplitButtonLayoutView") {
+      Content { props ->
+        SplitButtonLayoutContent(props)
+      }
+    }
+
+    ExpoUIView<SplitButtonLeadingButtonProps>("SplitButtonLeadingButtonView") {
+      val onButtonPressed by Event<Unit>()
+
+      Content { props ->
+        SplitButtonLeadingButtonContent(props) { onButtonPressed(Unit) }
+      }
+    }
+
+    ExpoUIView<SplitButtonTrailingButtonProps>("SplitButtonTrailingButtonView") {
+      val onCheckedChange by Event<SplitButtonCheckedChangeEvent>()
+
+      Content { props ->
+        SplitButtonTrailingButtonContent(props) { onCheckedChange(it) }
+      }
+    }
+
+    ExpoUIView<TopAppBarProps>("TopAppBarView") {
+      Content { props ->
+        TopAppBarContent(props)
+      }
+    }
+
     ExpoUIView<HorizontalFloatingToolbarProps>("HorizontalFloatingToolbarView") {
       Content { props ->
         HorizontalFloatingToolbarContent(props)
@@ -564,6 +665,47 @@ class ExpoUIModule : Module() {
           onScrollInProgressChange = { onScrollInProgressChange(it) },
           onDragInteraction = { onDragInteraction(it) }
         )
+      }
+    }
+
+    ExpoUIView<ListDetailPaneScaffoldProps>("ListDetailPaneScaffoldView") {
+      val navigateTo by AsyncFunction<ListDetailPaneScaffoldRoleValue, String?>()
+      val navigateBack by AsyncFunction<BackNavigationBehaviorValue?>()
+      val onScaffoldValueChange by Event<ListDetailPaneScaffoldValueChangeEvent>()
+      val onCurrentDestinationChange by Event<ListDetailPaneScaffoldDestinationItem>()
+
+      Content { props ->
+        ListDetailPaneScaffoldContent(
+          props = props,
+          navigateTo = navigateTo,
+          navigateBack = navigateBack,
+          onScaffoldValueChange = { onScaffoldValueChange(it) },
+          onCurrentDestinationChange = { onCurrentDestinationChange(it) }
+        )
+      }
+    }
+
+    ExpoUIView<NavigationDrawerProps>("NavigationDrawerView") {
+      val open by AsyncFunction()
+      val close by AsyncFunction()
+      val onCurrentValueChange by Event<DrawerValueChangeEvent>()
+
+      Content { props ->
+        NavigationDrawerContent(props, open, close) { onCurrentValueChange(it) }
+      }
+    }
+
+    ExpoUIView<DrawerSheetProps>("DrawerSheetView") {
+      Content { props ->
+        DrawerSheetContent(props)
+      }
+    }
+
+    ExpoUIView<NavigationDrawerItemProps>("NavigationDrawerItemView") {
+      val onButtonPressed by Event<Unit>()
+
+      Content { props ->
+        NavigationDrawerItemContent(props) { onButtonPressed(Unit) }
       }
     }
 

@@ -4,6 +4,7 @@ import expo.modules.updates.events.IUpdatesEventManager
 import expo.modules.updates.events.IUpdatesEventManagerObserver
 import expo.modules.updates.logging.UpdatesLogReader
 import expo.modules.updates.logging.UpdatesLogger
+import org.json.JSONObject
 import org.junit.Assert
 import org.junit.Rule
 import org.junit.Test
@@ -11,7 +12,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
-import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -23,7 +23,8 @@ class UpdatesStateMachineTest {
   val temporaryFolder = TemporaryFolder()
 
   private class TestStateChangeEventManager : IUpdatesEventManager {
-    override var observer: WeakReference<IUpdatesEventManagerObserver>? = null
+    override fun setObserver(observer: IUpdatesEventManagerObserver) = Unit
+    override fun removeObserver(observer: IUpdatesEventManagerObserver) = Unit
     override fun sendStateMachineContextEvent(context: UpdatesStateContext) = Unit
   }
 
@@ -96,5 +97,22 @@ class UpdatesStateMachineTest {
       "Failed to download remote update: HTTP 502",
       machine.context.downloadError?.message
     )
+  }
+
+  @Test
+  fun `downloadCompleteWithRollback clears a previously downloaded manifest`() {
+    val filesDirectory = temporaryFolder.newFolder()
+    val machine = createMachine(filesDirectory)
+
+    machine.processEventTest(UpdatesStateEvent.Download())
+    machine.processEventTest(UpdatesStateEvent.DownloadCompleteWithUpdate(JSONObject("""{"id":"0000-xxxx"}""")))
+    Assert.assertNotNull(machine.context.downloadedManifest)
+
+    machine.processEventTest(UpdatesStateEvent.Download())
+    machine.processEventTest(UpdatesStateEvent.DownloadCompleteWithRollback())
+
+    Assert.assertEquals(UpdatesStateValue.Idle, machine.getState())
+    Assert.assertTrue(machine.context.isUpdatePending)
+    Assert.assertNull(machine.context.downloadedManifest)
   }
 }

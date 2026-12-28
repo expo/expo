@@ -10,6 +10,9 @@ jest.mock('../../utils/nodeEnv', () => ({
   loadEnvFiles: jest.fn(),
 }));
 jest.mock('../../utils/errors', () => ({ logCmdError: jest.fn() }));
+jest.mock('../../utils/interactive', () => ({
+  isInteractive: jest.fn(() => false),
+}));
 jest.mock('../prebuildAsync.js', () => ({ prebuildAsync: jest.fn(async () => {}) }), {
   virtual: true,
 });
@@ -32,6 +35,9 @@ const { getConfigEnvMode } = require('../../utils/nodeEnv') as {
 const { prebuildAsync } = require('../prebuildAsync.js') as {
   prebuildAsync: jest.Mock;
 };
+const { isInteractive } = require('../../utils/interactive') as {
+  isInteractive: jest.Mock;
+};
 
 beforeEach(() => {
   getConfigEnvMode.mockReturnValue('development');
@@ -52,4 +58,50 @@ it('uses the production mode from __EXPO_CONFIG_MODE', async () => {
   await expoPrebuild([]);
 
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'production' });
+});
+
+it('reports working while prebuilding and done after', async () => {
+  const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  let writesWhilePrebuilding: unknown[][] = [];
+  isInteractive.mockReturnValue(true);
+  prebuildAsync.mockImplementationOnce(async () => {
+    writesWhilePrebuilding = [...write.mock.calls];
+    return {};
+  });
+
+  try {
+    await expoPrebuild([]);
+
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
+    expect(writesWhilePrebuilding).toEqual([
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
+    ]);
+    expect(write.mock.calls).toEqual([
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
+      ['\x1b]7501;state=done:app=expo:msg=RmluaXNoZWQgcHJlYnVpbGQ=\x1b\\'],
+    ]);
+  } finally {
+    write.mockRestore();
+    isInteractive.mockReturnValue(false);
+  }
+});
+
+it('reports no done when a guard is declined', async () => {
+  const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  isInteractive.mockReturnValue(true);
+  prebuildAsync.mockResolvedValueOnce(null);
+
+  try {
+    await expoPrebuild([]);
+
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
+    expect(write.mock.calls).toEqual([
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
+    ]);
+  } finally {
+    write.mockRestore();
+    isInteractive.mockReturnValue(false);
+  }
 });

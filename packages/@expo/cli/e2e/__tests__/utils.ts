@@ -227,6 +227,7 @@ export async function getLoadedModulesAsync(statement: string): Promise<string[]
   return loadedModules
     .map((value) => toPosixPath(path.relative(repoRoot, value)))
     .filter((value) => !value.includes('/ms-vscode.js-debug/')) // Ignore injected vscode debugger scripts
+    .filter((value) => !value.includes('/.pnpm/')) // Ignore injected vscode debugger scripts
     .sort();
 }
 
@@ -244,6 +245,10 @@ export function getHtml(html: string) {
 
 export function getRouterE2ERoot(): string {
   return path.join(__dirname, '../../../../../apps/router-e2e');
+}
+
+export function getServerTesterRoot(): string {
+  return path.join(__dirname, '../../../../../apps/server-tester');
 }
 
 export function getHtmlHelpers(outputDir: string) {

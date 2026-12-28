@@ -1,19 +1,28 @@
-#if !TARGET_OS_MACCATALYST && EXPO_UNSTABLE_LOG_BOX
+#if SWIFT_PACKAGE
+#import <ExpoLogBoxSettings/ExpoLogBoxSettings.h>
+#endif
+
+#if !TARGET_OS_MACCATALYST && EXPO_UNSTABLE_LOG_BOX && (!SWIFT_PACKAGE || (!TARGET_OS_TV && __has_include(<UIKit/UIKit.h>)))
 
 #import <objc/runtime.h>
 #import <React/RCTBridgeModule.h>
 #import <React/RCTBundleManager.h>
 #import <React/RCTRedBox.h>
 #import <React/RCTUtils.h>
-// ExpoLogBoxScreenProvider is a Swift @objc class in the sibling ExpoLogBox target.
-// Under SwiftPM the generated interface header is exposed to this dependent Clang
-// target; the CocoaPods build uses the double-quoted form.
+#if SWIFT_PACKAGE
+// Defined in ExpoLogBoxSwiftBridge.m.
+extern "C" UIViewController *ExpoLogBoxMakeHostingController(NSString *message,
+                                                             NSArray<RCTJSStackFrame *> *stack,
+                                                             NSURL *bundleURL);
+#else
+// ExpoLogBoxScreenProvider is a Swift @objc class in this pod's Swift sources.
 #if __has_include(<ExpoLogBox/ExpoLogBox-Swift.h>)
 #import <ExpoLogBox/ExpoLogBox-Swift.h>
 #elif __has_include(<ExpoLogBox-Swift.h>)
 #import <ExpoLogBox-Swift.h>
 #else
 #import "ExpoLogBox-Swift.h"
+#endif
 #endif
 
 @implementation RCTRedBox (WithExpoLogBox)
@@ -55,9 +64,18 @@
   // See: https://github.com/react/react-native/blob/11f9a7f4491eb1b01955298851d5a87a3bb311cc/packages/react-native/React/CoreModules/RCTRedBox.mm#L181-L185
   dispatch_async(dispatch_get_main_queue(), ^{
     NSURL *bundleURL = self.overrideBundleURL ?: self.bundleManager.bundleURL;
+#if SWIFT_PACKAGE
+    UIViewController *expoRedBox = ExpoLogBoxMakeHostingController(message, stack, bundleURL);
+    if (expoRedBox == nil) {
+      // After the swizzle, this selector holds the original RCTRedBox implementation.
+      [self showErrorMessageWithExpoLogBox:message withParsedStack:stack isUpdate:isUpdate errorCookie:errorCookie];
+      return;
+    }
+#else
     UIViewController *expoRedBox = [ExpoLogBoxScreenProvider makeHostingControllerWithMessage:message
                                                                                        stack:stack
                                                                                    bundleURL:bundleURL];
+#endif
     [RCTKeyWindow().rootViewController presentViewController:expoRedBox animated:YES completion:nil];
   });
 }

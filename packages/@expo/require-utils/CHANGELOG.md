@@ -1,5 +1,31 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Fix server stack traces in development pointing at the wrong source file on Node 24.22 and later. Server bundle source maps are now read before their temporary files are removed, and loader bundles are marked in their bundle URL so Metro symbolicates them against the right bundle. ([#52102](https://github.com/expo/expo/pull/52102) by [@brentvatne](https://github.com/brentvatne))
+- Support the TypeScript 7.1 `typescript/sync` entrypoint alongside the previous `typescript/unstable/sync` ([#52831](https://github.com/expo/expo/pull/52831) by [@kitten](https://github.com/kitten))
+
+## 58.0.4
+
+### Patch Changes
+
+- Fix missing `followSymlinks` case for direct-file Node candidate resolution, which would previously ignore a `followSymlinks: true` option. ([#51535](https://github.com/expo/expo/pull/51535) by [@kitten](https://github.com/kitten))
+
+## 58.0.3
+
+### Patch Changes
+
+- Support TypeScript 7.1 for transpiling TS modules. ([#51076](https://github.com/expo/expo/pull/51076) by [@kitten](https://github.com/kitten))
+- Export `nativeResolveFrom`, which resolves a module with Node's own resolution, including `package.json:exports`, and returns `null` when Node can't resolve it. ([#51080](https://github.com/expo/expo/pull/51080) by [@huntie](https://github.com/huntie))
+- Fix `expo start` exiting on Node before v22.14.0 when an API route calls `console.log`. Stack frames whose source map fails to load are printed without source mapping instead of throwing. ([#51089](https://github.com/expo/expo/pull/51089) by [@robhogan](https://github.com/robhogan))
+- Switch TypeScript 7.0 fallback transpilation (stripTypeScriptTypes) to `importInterop: 'babel'` ([#51076](https://github.com/expo/expo/pull/51076) by [@kitten](https://github.com/kitten))
+
 ## 58.0.2
 
 ### Patch Changes

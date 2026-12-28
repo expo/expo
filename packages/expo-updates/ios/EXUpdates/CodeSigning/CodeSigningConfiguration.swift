@@ -4,6 +4,7 @@
 
 import Foundation
 import CommonCrypto
+import ExpoStructuredHeaders
 
 internal struct CodeSigningMetadataFields {
   static let KeyIdFieldKey = "keyid"
@@ -33,6 +34,7 @@ public final class CodeSigningConfiguration: NSObject {
   private var algorithmFromMetadata: CodeSigningAlgorithm
   private var includeManifestResponseCertificateChain: Bool
   private var allowUnsignedManifests: Bool
+  private let acceptSignatureHeader: String
 
   internal required init(
     embeddedCertificateString: String,
@@ -41,21 +43,26 @@ public final class CodeSigningConfiguration: NSObject {
     allowUnsignedManifests: Bool
   ) throws {
     self.embeddedCertificateString = embeddedCertificateString
-    self.keyIdFromMetadata = metadata[CodeSigningMetadataFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId
-    self.algorithmFromMetadata = try CodeSigningAlgorithm.parseFromString(metadata[CodeSigningMetadataFields.AlgorithmFieldKey])
+    let keyId = metadata[CodeSigningMetadataFields.KeyIdFieldKey] ?? SignatureHeaderInfo.DefaultKeyId
+    let algorithm = try CodeSigningAlgorithm.parseFromString(metadata[CodeSigningMetadataFields.AlgorithmFieldKey])
+    self.keyIdFromMetadata = keyId
+    self.algorithmFromMetadata = algorithm
     self.includeManifestResponseCertificateChain = includeManifestResponseCertificateChain
     self.allowUnsignedManifests = allowUnsignedManifests
-  }
-
-  /**
-   * String escaping is defined by https://www.rfc-editor.org/rfc/rfc8941.html#section-3.3.3
-   */
-  private static func escapeStructuredHeaderStringItem(_ str: String) -> String {
-    return str.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    let header: StructuredDictionary = [
+      "sig": true,
+      "keyid": .string(keyId),
+      "alg": .string(algorithm.rawValue)
+    ]
+    do {
+      self.acceptSignatureHeader = try StructuredHeaders.serialize(header)
+    } catch {
+      throw CodeSigningError.AcceptSignatureHeaderSerializationError(cause: error)
+    }
   }
 
   internal func createAcceptSignatureHeader() -> String {
-    return "sig, keyid=\"\(CodeSigningConfiguration.escapeStructuredHeaderStringItem(keyIdFromMetadata))\", alg=\"\(CodeSigningConfiguration.escapeStructuredHeaderStringItem(algorithmFromMetadata.rawValue))\""
+    return acceptSignatureHeader
   }
 
   internal func validateSignature(
@@ -102,7 +109,7 @@ public final class CodeSigningConfiguration: NSObject {
       // note that a mismatched algorithm doesn't fail early. it still tries to verify the signature with the
       // algorithm specified in the configuration
       if signatureHeaderInfo.algorithm != self.algorithmFromMetadata {
-        logger.warn(message: "Key with alg=\(signatureHeaderInfo.algorithm) from signature does not match client configuration algorithm, continuing")
+        logger.warn(.systemCodeSigningAlgorithmMismatch, values: ["alg": "\(signatureHeaderInfo.algorithm)"])
       }
 
       certificateChain = try CertificateChain(certificateStrings: [embeddedCertificateString])
@@ -138,8 +145,8 @@ public final class CodeSigningConfiguration: NSObject {
     if SecKeyVerifySignature(publicKey, .rsaSignatureDigestPKCS1v15SHA256, hashBytes as CFData, signatureData as CFData, &error) {
       return true
     }
-    if let error = error, (error.takeRetainedValue() as Error as NSError).code != errSecVerifyFailed {
-      throw CodeSigningError.SecurityFrameworkSecKeyVerificationError(cause: error.takeRetainedValue())
+    if let cfError = error?.takeRetainedValue(), (cfError as Error as NSError).code != errSecVerifyFailed {
+      throw CodeSigningError.SecurityFrameworkSecKeyVerificationError(cause: cfError)
     }
     return false
   }
@@ -147,20 +154,17 @@ public final class CodeSigningConfiguration: NSObject {
   internal static func separateCertificateChain(certificateChainInManifestResponse: String) -> [String] {
     let startDelimiter = "-----BEGIN CERTIFICATE-----"
     let endDelimiter = "-----END CERTIFICATE-----"
-    var certificateStringList = [] as [String]
+    var certificateStringList: [String] = []
 
     var currStartIndex = certificateChainInManifestResponse.startIndex
-    while true {
-      let startIndex = certificateChainInManifestResponse.firstIndex(of: startDelimiter, startingAt: currStartIndex)
-      let endIndex = certificateChainInManifestResponse.firstIndex(of: endDelimiter, startingAt: currStartIndex)
-
-      if let startIndex = startIndex, let endIndex = endIndex {
-        let newEndIndex = certificateChainInManifestResponse.index(endIndex, offsetBy: endDelimiter.count)
-        certificateStringList.append(String(certificateChainInManifestResponse[startIndex..<newEndIndex]))
-        currStartIndex = newEndIndex
-      } else {
+    while let startIndex = certificateChainInManifestResponse.firstIndex(of: startDelimiter, startingAt: currStartIndex) {
+      let endSearchStartIndex = certificateChainInManifestResponse.index(startIndex, offsetBy: startDelimiter.count)
+      guard let endIndex = certificateChainInManifestResponse.firstIndex(of: endDelimiter, startingAt: endSearchStartIndex) else {
         break
       }
+      let newEndIndex = certificateChainInManifestResponse.index(endIndex, offsetBy: endDelimiter.count)
+      certificateStringList.append(String(certificateChainInManifestResponse[startIndex..<newEndIndex]))
+      currStartIndex = newEndIndex
     }
 
     return certificateStringList

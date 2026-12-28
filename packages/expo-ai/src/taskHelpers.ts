@@ -55,7 +55,6 @@ function validateInput(
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export async function summarizeAsync<const T extends readonly ObjectSchema[]>(
   input: string,
@@ -85,7 +84,6 @@ export async function summarizeAsync<const T extends readonly ObjectSchema[]>(
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export async function categorizeAsync<
   const C extends readonly [string, ...string[]],

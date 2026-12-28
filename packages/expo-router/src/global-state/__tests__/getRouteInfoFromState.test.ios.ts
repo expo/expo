@@ -202,32 +202,6 @@ describe('getRouteInfoFromState', () => {
     expect(result.pathname).toBe('/settings');
   });
 
-  it('groups are filtered from pathname but kept in segments', () => {
-    const result = getRouteInfoFromState({
-      routes: [
-        {
-          name: '__root',
-          state: {
-            routes: [
-              {
-                name: '(tabs)',
-                state: {
-                  routes: [{ name: 'feed' }],
-                  index: 0,
-                },
-              },
-            ],
-            index: 0,
-          },
-        },
-      ],
-      index: 0,
-    });
-
-    expect(result.segments).toEqual(['(tabs)', 'feed']);
-    expect(result.pathname).toBe('/feed');
-  });
-
   it('decodes URI-encoded params', () => {
     const result = getRouteInfoFromState({
       routes: [
@@ -572,7 +546,7 @@ describe('getRouteInfoFromState', () => {
       ],
     });
 
-    expect(result.params['__proto__']).toBe('x');
+    expect(Reflect.get(result.params, '__proto__')).toBe('x');
     expect(result.pathnameWithParams).toBe('/post?__proto__=x');
   });
 

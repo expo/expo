@@ -3,9 +3,10 @@ name: CLI
 on:
   push:
     branches: [main, 'sdk-*']
-    paths:
+    paths: &trigger_paths
       - .github/workflows/cli.yml
       - apps/router-e2e/**
+      - apps/server-tester/**
       - packages/@expo/cli/**
       - packages/@expo/metro-runtime/**
       - packages/@expo/metro-config/src/**
@@ -24,28 +25,10 @@ on:
       - packages/expo-server/**
       - '!**.md'
   pull_request:
-    paths:
-      - .github/workflows/cli.yml
-      - apps/router-e2e/**
-      - packages/@expo/cli/**
-      - packages/@expo/metro-runtime/**
-      - packages/@expo/metro-config/src/**
-      - packages/@expo/config/src/**
-      - packages/@expo/config-plugins/src/**
-      - packages/@expo/env/src/**
-      - packages/@expo/json-file/src/**
-      - packages/@expo/package-manager/src/**
-      - packages/@expo/prebuild-config/src/**
-      - packages/@expo/router-server/**
-      - packages/@expo/log-box/**
-      - packages/@expo/metro-file-map/**
-      - packages/eslint-config-expo/**
-      - packages/eslint-plugin-expo/**
-      - packages/expo-router/**
-      - packages/expo-server/**
-      - '!**.md'
+    paths: *trigger_paths
   schedule:
     - cron: 0 14 * * *
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -57,7 +40,11 @@ env:
 
 jobs:
   install-e2e-debian:
-    if: github.event_name != 'schedule' || github.repository == 'expo/expo'
+    if: >-
+      (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
     container: node:24-bookworm
     strategy:
@@ -100,7 +87,11 @@ jobs:
           E2E_INSTALL_PM: ${{ matrix.pm }}
 
   fallback-watcher-windows:
-    if: github.event_name != 'schedule' || github.repository == 'expo/expo'
+    if: >-
+      (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: windows-2022
     timeout-minutes: 25
     steps:
@@ -135,8 +126,13 @@ jobs:
         run: pnpm exec jest src/watchers/__tests__/FallbackWatcher.test.ts --runInBand
 
   jest-ubuntu:
-    if: github.event_name != 'schedule' || github.repository == 'expo/expo'
+    if: >-
+      (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -182,9 +178,13 @@ jobs:
 
   jest-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
+    # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
+    # `ENOENT: no such file or directory, mkdir '\\?'`.
     runs-on: windows-2022
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -197,6 +197,9 @@ jobs:
       # Change the Expo E2E project directory to the same drive as the repository,
       # allowing to run Expo from source (avoiding Metro's multi-drive limitation)
       EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
+      # No test reads the expo-sqlite inspector web UI, and its export crashes on some Windows runs
+      # (exit code 0xC0000005).
+      EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI: '1'
     steps:
       - name: 🪟 Setup Windows
         shell: bash
@@ -245,8 +248,13 @@ jobs:
         run: pnpm test:e2e --max-workers 1 --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
   playwright-ubuntu:
-    if: github.event_name != 'schedule' || github.repository == 'expo/expo'
+    if: >-
+      (github.event_name != 'schedule' || github.repository == 'expo/expo') &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -303,19 +311,23 @@ jobs:
         working-directory: packages/@expo/cli
         run: pnpm test:playwright --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
-      - name: 🗄️ Upload playwright report
+      - name: 🗄️ Upload Playwright test results
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: playwright-report-ubuntu-${{ matrix.shard }}
-          path: packages/@expo/cli/playwright-report/
+          name: playwright-test-results-ubuntu-${{ matrix.shard }}
+          path: packages/@expo/cli/test-results/
           retention-days: 30
 
   playwright-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
+    # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
+    # `ENOENT: no such file or directory, mkdir '\\?'`.
     runs-on: windows-2022
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -330,6 +342,9 @@ jobs:
       # Change the Expo E2E project directory to the same drive as the repository,
       # allowing to run Expo from source (avoiding Metro's multi-drive limitation)
       EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
+      # No test reads the expo-sqlite inspector web UI, and its export crashes on some Windows runs
+      # (exit code 0xC0000005).
+      EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI: '1'
     steps:
       - name: 🪟 Setup Windows
         shell: bash
@@ -390,10 +405,10 @@ jobs:
         working-directory: packages/@expo/cli
         run: pnpm test:playwright --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
-      - name: 🗄️ Upload playwright report
+      - name: 🗄️ Upload Playwright test results
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: playwright-report-windows-${{ matrix.shard }}
-          path: packages/@expo/cli/playwright-report/
+          name: playwright-test-results-windows-${{ matrix.shard }}
+          path: packages/@expo/cli/test-results/
           retention-days: 30

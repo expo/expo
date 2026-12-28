@@ -34,9 +34,9 @@ describe(validateConfig, () => {
       `"\`android.targetSdkVersion\` needs to be at least version 31."`
     );
     expect(() =>
-      validateConfig({ android: { kotlinVersion: '1.3.0' } })
+      validateConfig({ android: { kotlinVersion: '2.3.20' } })
     ).toThrowErrorMatchingInlineSnapshot(
-      `"\`android.kotlinVersion\` needs to be at least version 1.6.10."`
+      `"\`android.kotlinVersion\` needs to be at least version 2.3.21."`
     );
     expect(() =>
       validateConfig({ ios: { deploymentTarget: '9.0' } })
@@ -139,6 +139,135 @@ describe(validateConfig, () => {
     expect(() => {
       validateConfig({ ios: { extraPods: [{}] } });
     }).toThrow();
+  });
+
+  it('should validate ios.swiftPackages', () => {
+    const swiftPackage = {
+      url: 'https://github.com/apple/swift-collections.git',
+      version: '1.1.4',
+      products: ['Collections', 'DequeModule'],
+    };
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [swiftPackage] } });
+    }).not.toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, version: '2.0.0-beta.1+42' }] } });
+    }).not.toThrow();
+
+    for (const version of ['^1.2.0', '~> 1.2.0', '1.2', 'main']) {
+      expect(() => {
+        validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, version }] } });
+      }).toThrow(
+        `\`ios.swiftPackages[0]\` has the version "${version}", which is not an exact version. React Native pins each Swift package to one exact version.`
+      );
+    }
+    const { products: _, ...withoutProducts } = swiftPackage;
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [withoutProducts] } });
+    }).toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [] }] } });
+    }).toThrow('`ios.swiftPackages[0]` lists no `products`.');
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [''] }] } });
+    }).toThrow(
+      '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
+    );
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, url: '' }] } });
+    }).toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, branch: 'main' }] } });
+    }).toThrow();
+  });
+
+  it('should accept only an exact SemVer version in ios.swiftPackages', () => {
+    const withVersion = (version: string) => ({
+      ios: {
+        swiftPackages: [
+          { url: 'https://github.com/apple/swift-collections.git', version, products: ['A'] },
+        ],
+      },
+    });
+    for (const version of ['1.2.3', '1.2.3-beta.1', '1.2.3+build.5', '0.0.0-0a.b-c']) {
+      expect(() => validateConfig(withVersion(version))).not.toThrow();
+    }
+    for (const version of ['01.2.3', '1.02.3', '1.2.3-01', '1.2.3-beta..1', '1.2.3-', '1.2.3+']) {
+      expect(() => validateConfig(withVersion(version))).toThrow();
+    }
+  });
+
+  it('should explain a missing or non-string version in ios.swiftPackages', () => {
+    for (const version of [undefined, 1.2]) {
+      expect(() =>
+        validateConfig({
+          ios: {
+            swiftPackages: [
+              { url: 'https://github.com/apple/swift-collections.git', version, products: ['A'] },
+            ],
+          },
+        })
+      ).toThrow(
+        '`ios.swiftPackages[0]` has no `version` string. React Native pins each Swift package to one exact version.'
+      );
+    }
+  });
+
+  it('should accept only a URL or a Git SSH address as the url in ios.swiftPackages', () => {
+    const withUrl = (url: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] },
+    });
+    for (const url of [
+      'https://github.com/acme/Kit.git',
+      'ssh://git@github.com/acme/Kit.git',
+      'git@github.com:acme/Kit.git',
+    ]) {
+      expect(() => validateConfig(withUrl(url))).not.toThrow();
+    }
+    for (const url of ['https://[broken/Kit.git', 'github.com/acme/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).toThrow(
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git".`
+      );
+    }
+  });
+
+  it('should accept a Git SSH address without a user as the url in ios.swiftPackages, but not a local path', () => {
+    const withUrl = (url: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] },
+    });
+    for (const url of ['192.0.2.1:org/Kit.git', 'host:org/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).not.toThrow();
+    }
+    for (const url of ['/vendor/Kit.git', '/vendor/a:b/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).toThrow(
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL`
+      );
+    }
+  });
+
+  it.each([
+    ['https://127.0.0.1/Kit With Spaces.git', 'which contains whitespace.'],
+    ['https://example.com//', 'which ends without a package name.'],
+    ['https://github.com/acme/.git', 'which ends without a package name.'],
+  ])('should reject the url %s in ios.swiftPackages', (url, problem) => {
+    expect(() =>
+      validateConfig({ ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] } })
+    ).toThrow(`\`ios.swiftPackages[0]\` has the url "${url}", ${problem}`);
+  });
+
+  it('should reject characters in ios.swiftPackages that Package.swift cannot hold unescaped', () => {
+    const withPackage = (url: string, product: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: [product] }] },
+    });
+    const url = 'https://github.com/apple/swift-collections.git';
+    for (const unsafe of ['"', '\\', '\n', '\u0000', '\u007f']) {
+      expect(() => validateConfig(withPackage(`${url}${unsafe}`, 'Collections'))).toThrow(
+        '`ios.swiftPackages[0]` has a `url` that contains a double quote, a backslash or a control character.'
+      );
+      expect(() => validateConfig(withPackage(url, `Collections${unsafe}`))).toThrow(
+        '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
+      );
+    }
   });
 
   it('should validate ios.enableSceneSupport', () => {
@@ -257,30 +386,6 @@ describe(validateConfig, () => {
 });
 
 describe('shared config resolution', () => {
-  it('should throw when useHermesV1 is false without buildReactNativeFromSource', () => {
-    expect(() => validateConfig({ useHermesV1: false })).toThrow(
-      '`useHermesV1`: false requires `buildReactNativeFromSource` to be `true`'
-    );
-  });
-
-  it('should validate useHermesV1 with buildReactNativeFromSource', () => {
-    expect(() =>
-      validateConfig({ useHermesV1: false, buildReactNativeFromSource: true })
-    ).not.toThrow();
-  });
-
-  it('should throw for android-specific useHermesV1 without buildReactNativeFromSource', () => {
-    expect(() => validateConfig({ android: { useHermesV1: false } })).toThrow(
-      '`useHermesV1`: false requires `buildReactNativeFromSource` to be `true` for Android.'
-    );
-  });
-
-  it('should throw for ios-specific useHermesV1 without buildReactNativeFromSource', () => {
-    expect(() => validateConfig({ ios: { useHermesV1: false } })).toThrow(
-      '`useHermesV1`: false requires `buildReactNativeFromSource` to be `true` for iOS.'
-    );
-  });
-
   it('should validate top-level buildReactNativeFromSource', () => {
     expect(() => validateConfig({ buildReactNativeFromSource: true })).not.toThrow();
   });
@@ -293,70 +398,19 @@ describe('shared config resolution', () => {
     expect(() =>
       validateConfig({
         buildReactNativeFromSource: true,
-        useHermesV1: false,
         reactNativeReleaseLevel: 'experimental',
         android: {
           minSdkVersion: 24,
         },
         ios: {
           deploymentTarget: '16.4',
-          useHermesV1: false,
         },
-      })
-    ).not.toThrow();
-  });
-
-  it('should allow platform-specific buildReactNativeFromSource to satisfy useHermesV1: false', () => {
-    expect(() =>
-      validateConfig({
-        useHermesV1: false,
-        android: { buildReactNativeFromSource: true },
-        ios: { buildReactNativeFromSource: true },
       })
     ).not.toThrow();
   });
 });
 
 describe(resolveConfigValue, () => {
-  describe('useHermesV1 resolution', () => {
-    it('returns undefined when not set anywhere', () => {
-      const config: PluginConfigType = {};
-      expect(resolveConfigValue(config, 'android', 'useHermesV1')).toBeUndefined();
-      expect(resolveConfigValue(config, 'ios', 'useHermesV1')).toBeUndefined();
-    });
-
-    it('returns top-level value when platform-specific not set', () => {
-      const config: PluginConfigType = { useHermesV1: true };
-      expect(resolveConfigValue(config, 'android', 'useHermesV1')).toBe(true);
-      expect(resolveConfigValue(config, 'ios', 'useHermesV1')).toBe(true);
-    });
-
-    it('returns platform-specific value when set (overrides top-level)', () => {
-      const config: PluginConfigType = {
-        useHermesV1: true,
-        android: { useHermesV1: false },
-      };
-      expect(resolveConfigValue(config, 'android', 'useHermesV1')).toBe(false);
-      expect(resolveConfigValue(config, 'ios', 'useHermesV1')).toBe(true);
-    });
-
-    it('returns platform-specific false even when top-level is true', () => {
-      const config: PluginConfigType = {
-        useHermesV1: true,
-        ios: { useHermesV1: false },
-      };
-      expect(resolveConfigValue(config, 'ios', 'useHermesV1')).toBe(false);
-    });
-
-    it('returns platform-specific value when only platform-specific is set', () => {
-      const config: PluginConfigType = {
-        android: { useHermesV1: true },
-      };
-      expect(resolveConfigValue(config, 'android', 'useHermesV1')).toBe(true);
-      expect(resolveConfigValue(config, 'ios', 'useHermesV1')).toBeUndefined();
-    });
-  });
-
   describe('buildReactNativeFromSource resolution', () => {
     it('returns top-level value when platform-specific not set', () => {
       const config: PluginConfigType = { buildReactNativeFromSource: true };

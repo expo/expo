@@ -7,13 +7,16 @@ import {
   type CommonNavigationAction,
   extendRouterActions,
   type ParamListBase,
+  RouterActionHandling,
   type RouterConfigOptions,
+  StackActions,
   TabActions,
   type TabActionHelpers,
   type TabActionType,
   type TabNavigationState,
   TabRouter,
 } from '../index';
+import { expectHandled } from './__fixtures__/expectHandled';
 
 describe('state without router metadata', () => {
   const options: RouterConfigOptions = {
@@ -33,10 +36,8 @@ describe('state without router metadata', () => {
   });
 
   test('handled actions return tab type and history', () => {
-    const result = TabRouter({}).getStateForAction(
-      createState(0),
-      TabActions.jumpTo('baz'),
-      options
+    const result = expectHandled(
+      TabRouter({}).getStateForAction(createState(0), TabActions.jumpTo('baz'), options)
     );
 
     expect(result?.state).toMatchObject({ type: 'tab', history: expect.any(Array) });
@@ -44,10 +45,12 @@ describe('state without router metadata', () => {
 
   test('complete RESET state gets tab type and rebuilt history', () => {
     const state = createState();
-    const result = TabRouter({}).getStateForAction(
-      state,
-      CommonActions.reset({ ...state, index: 0, routes: [state.routes[0]!] }),
-      options
+    const result = expectHandled(
+      TabRouter({}).getStateForAction(
+        state,
+        CommonActions.reset({ ...state, index: 0, routes: [state.routes[0]!] }),
+        options
+      )
     );
 
     expect(result?.state).toMatchObject({
@@ -65,7 +68,7 @@ describe('state without router metadata', () => {
       options
     );
 
-    expect(result).toBeNull();
+    expect(result).toBe(RouterActionHandling.Unhandled);
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('The RESET action payload must contain a complete navigation state.')
     );
@@ -82,10 +85,12 @@ describe('state without router metadata', () => {
   test('preserves drawer type when used by DrawerRouter', () => {
     const state = { ...createState(0), type: 'drawer' as const };
     // DrawerRouter delegates to TabRouter with the structurally compatible drawer state.
-    const result = TabRouter({}).getStateForAction(
-      state as unknown as TabNavigationState<ParamListBase>,
-      TabActions.jumpTo('baz'),
-      options
+    const result = expectHandled(
+      TabRouter({}).getStateForAction(
+        state as unknown as TabNavigationState<ParamListBase>,
+        TabActions.jumpTo('baz'),
+        options
+      )
     );
 
     expect(result?.state.type).toBe('drawer');
@@ -139,13 +144,17 @@ test('handles empty tab states', () => {
     routeGetIdList: {},
   });
 
-  const emptyState = router.getStateForAction(
-    state,
-    { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: [] } },
-    emptyOptions
-  )!.state;
+  const emptyState = expectHandled(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: [] } },
+      emptyOptions
+    )
+  ).state;
   expect(emptyState).toMatchObject({ index: -1, routes: [], history: [] });
-  expect(router.getStateForAction(emptyState, CommonActions.goBack(), emptyOptions)).toBeNull();
+  expect(router.getStateForAction(emptyState, CommonActions.goBack(), emptyOptions)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test.each([
@@ -160,7 +169,7 @@ test.each([
   };
   const state = createTabState(options);
 
-  const result = router.getStateForAction(state, action, options)!.state;
+  const result = expectHandled(router.getStateForAction(state, action, options)).state;
 
   expect(result.routes).toEqual([
     { key: 'bar-test', name: 'bar' },
@@ -185,9 +194,40 @@ test('returns the selected route key when selecting an existing route', () => {
     history: [{ type: 'route' as const, key: 'bar-key' }],
   };
 
-  const result = router.getStateForAction(state, CommonActions.navigate('baz'), options);
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('baz'), options)
+  );
 
   expect(result?.affectedRouteKey).toBe('baz-key');
+});
+
+test('popTo selects an existing tab and keeps its child state', () => {
+  const router = TabRouter({});
+  const options: RouterConfigOptions = {
+    routeNames: ['bar', 'baz'],
+    routeGetIdList: {},
+  };
+  const childState = createInitialState({ routeNames: ['child'], parentChain: 'baz' });
+  const state: TabNavigationState<ParamListBase> = {
+    ...createTabState(options),
+    history: [{ type: 'route', key: 'bar-key' }],
+    routes: [
+      { key: 'bar-key', name: 'bar' },
+      { key: 'baz-key', name: 'baz', params: { saved: true }, state: childState },
+    ],
+  };
+  const popTo = StackActions.popTo('baz', { value: 42 }, { merge: true });
+  const action = { ...popTo, payload: { ...popTo.payload, path: '/baz' } };
+
+  const result = expectHandled(router.getStateForAction(state, action, options));
+
+  expect(result.affectedRouteKey).toBe('baz-key');
+  expect(result.state.index).toBe(1);
+  expect(result.state.routes[1]).toMatchObject({
+    params: { saved: true, value: 42 },
+    path: '/baz',
+  });
+  expect(result.state.routes[1]?.state).toBe(childState);
 });
 
 test('attaches trusted state when selecting an existing route', () => {
@@ -206,13 +246,15 @@ test('attaches trusted state when selecting an existing route', () => {
     history: [{ type: 'route' as const, key: 'bar-key' }],
   };
 
-  const result = router.getStateForAction(
-    state,
-    {
-      type: 'JUMP_TO',
-      payload: { name: 'baz', state: childState },
-    },
-    options
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      {
+        type: 'JUMP_TO',
+        payload: { name: 'baz', state: childState },
+      },
+      options
+    )
   );
 
   expect(result?.state.routes[1]?.state).toEqual({ routes: [{ name: 'child' }] });
@@ -233,13 +275,44 @@ test('returns the regenerated route key when the route ID changes', () => {
     history: [{ type: 'route' as const, key: 'bar-key' }],
   };
 
-  const result = router.getStateForAction(
-    state,
-    CommonActions.navigate('baz', { id: 'two' }),
-    options
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('baz', { id: 'two' }), options)
   );
 
   expect(result?.affectedRouteKey).toBe('baz:tab-0');
+});
+
+test.each([
+  CommonActions.navigate('baz', { id: 'two' }),
+  CommonActions.preload('baz', { id: 'two' }),
+])('$type drops the nested state of a route re-keyed for a new ID', (action) => {
+  const router = TabRouter({});
+  const options: RouterConfigOptions = {
+    routeNames: ['bar', 'baz'],
+    routeGetIdList: { baz: ({ params }) => params?.id as string | undefined },
+  };
+  const state = {
+    ...createTabState(options),
+    routes: [
+      { key: 'bar-key', name: 'bar' },
+      {
+        key: 'baz-one',
+        name: 'baz',
+        params: { id: 'one' },
+        state: { routes: [{ name: 'child', params: { id: 'one' } }] },
+      },
+    ],
+    history: [{ type: 'route' as const, key: 'bar-key' }],
+  };
+
+  const result = expectHandled(router.getStateForAction(state, action, options));
+
+  expect(result?.state.routes[1]).toEqual({
+    key: 'baz:tab-0',
+    name: 'baz',
+    params: { id: 'two' },
+    ...(action.type === 'PRELOAD' ? { isPreloaded: true } : { path: undefined }),
+  });
 });
 
 test('returns the preloaded route key while focus differs', () => {
@@ -257,7 +330,9 @@ test('returns the preloaded route key while focus differs', () => {
     history: [{ type: 'route' as const, key: 'bar-key' }],
   };
 
-  const result = router.getStateForAction(state, CommonActions.preload('baz'), options);
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.preload('baz'), options)
+  );
 
   expect(result?.state.index).toBe(0);
   expect(result?.affectedRouteKey).toBe('baz-key');
@@ -279,13 +354,15 @@ test('attaches trusted state when preloading an unfocused route', () => {
     history: [{ type: 'route' as const, key: 'bar-key' }],
   };
 
-  const result = router.getStateForAction(
-    state,
-    {
-      type: 'PRELOAD',
-      payload: { name: 'baz', state: childState },
-    },
-    options
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      {
+        type: 'PRELOAD',
+        payload: { name: 'baz', state: childState },
+      },
+      options
+    )
   );
 
   expect(result?.state.index).toBe(0);
@@ -300,13 +377,15 @@ test('attaches trusted state when preloading an absent route', () => {
   };
   const childState = { routes: [{ name: 'child' }], __internal__routerActionState: true as const };
 
-  const result = router.getStateForAction(
-    createTabState(options),
-    {
-      type: 'PRELOAD',
-      payload: { name: 'baz', state: childState },
-    },
-    options
+  const result = expectHandled(
+    router.getStateForAction(
+      createTabState(options),
+      {
+        type: 'PRELOAD',
+        payload: { name: 'baz', state: childState },
+      },
+      options
+    )
   );
 
   expect(result?.state.index).toBe(0);
@@ -334,7 +413,7 @@ test('returns the history destination key on go back', () => {
     ],
   };
 
-  const result = router.getStateForAction(state, CommonActions.goBack(), options);
+  const result = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options));
 
   expect(result?.affectedRouteKey).toBe('bar-key');
 });
@@ -347,11 +426,13 @@ test('PRELOAD mints an absent declared route without changing focus', () => {
   };
   const state = createTabState(options);
 
-  const result = router.getStateForAction(
-    state,
-    { type: 'PRELOAD', payload: { name: 'baz', params: { value: 2 } } },
-    options
-  )!;
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      { type: 'PRELOAD', payload: { name: 'baz', params: { value: 2 } } },
+      options
+    )
+  );
 
   expect(result.state.routes).toEqual([
     { key: 'bar-test', name: 'bar' },
@@ -367,11 +448,13 @@ test('navigation re-keys a preloaded route when the route ID changes', () => {
     routeNames: ['bar', 'baz'],
     routeGetIdList: { baz: ({ params }) => params?.id as string | undefined },
   };
-  const preloadedState = router.getStateForAction(
-    createTabState(options),
-    { type: 'PRELOAD', payload: { name: 'baz', params: { id: 'one' } } },
-    options
-  )!.state;
+  const preloadedState = expectHandled(
+    router.getStateForAction(
+      createTabState(options),
+      { type: 'PRELOAD', payload: { name: 'baz', params: { id: 'one' } } },
+      options
+    )
+  ).state;
   // PRELOAD returns a full tab state, but the Router interface also permits partial states.
   const state = {
     ...preloadedState,
@@ -380,11 +463,9 @@ test('navigation re-keys a preloaded route when the route ID changes', () => {
     ),
   } as TabNavigationState<ParamListBase>;
 
-  const result = router.getStateForAction(
-    state,
-    CommonActions.navigate('baz', { id: 'two' }),
-    options
-  )!;
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('baz', { id: 'two' }), options)
+  );
 
   expect(result.state.routes[result.state.index!]!.key).toBe('baz:tab-1');
 });
@@ -401,10 +482,8 @@ test('PRELOAD rebuilds history when re-keying the focused route', () => {
     history: [{ type: 'route', key: 'baz-one' }],
   };
 
-  const result = router.getStateForAction(
-    state,
-    CommonActions.preload('baz', { id: 'two' }),
-    options
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.preload('baz', { id: 'two' }), options)
   );
 
   expect(result?.state.routes).toEqual([{ key: 'baz:tab-0', name: 'baz', params: { id: 'two' } }]);
@@ -425,11 +504,9 @@ test('PRELOAD marks a re-keyed unfocused route', () => {
     ],
   };
 
-  const result = router.getStateForAction(
-    state,
-    CommonActions.preload('baz', { id: 'two' }),
-    options
-  )!;
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.preload('baz', { id: 'two' }), options)
+  );
 
   const preloadedRoute = result.state.routes[1]!;
   expect(preloadedRoute.key).toBe('baz:tab-0');
@@ -439,11 +516,9 @@ test('PRELOAD marks a re-keyed unfocused route', () => {
 test('focusing a preloaded tab clears its marker', () => {
   const router = TabRouter({});
   const options: RouterConfigOptions = { routeNames: ['bar', 'baz'], routeGetIdList: {} };
-  const preloaded = router.getStateForAction(
-    createTabState(options),
-    CommonActions.preload('baz'),
-    options
-  )!.state;
+  const preloaded = expectHandled(
+    router.getStateForAction(createTabState(options), CommonActions.preload('baz'), options)
+  ).state;
 
   const focused = router.getStateForRouteFocus(preloaded, preloaded.routes[1]!.key);
 
@@ -454,11 +529,9 @@ test('PRELOAD of the focused tab does not set the marker', () => {
   const router = TabRouter({});
   const options: RouterConfigOptions = { routeNames: ['bar'], routeGetIdList: {} };
 
-  const result = router.getStateForAction(
-    createTabState(options),
-    CommonActions.preload('bar'),
-    options
-  )!;
+  const result = expectHandled(
+    router.getStateForAction(createTabState(options), CommonActions.preload('bar'), options)
+  );
 
   expect(result.state.routes[0]!.isPreloaded).toBeUndefined();
 });
@@ -485,11 +558,9 @@ test.each<['history' | 'fullHistory']>([['history'], ['fullHistory']])(
     };
 
     // PRELOAD returns a full tab state, but the Router interface also permits partial states.
-    const preloaded = router.getStateForAction(
-      state,
-      CommonActions.preload('baz', { id: 'two' }),
-      options
-    )!.state as TabNavigationState<ParamListBase>;
+    const preloaded = expectHandled(
+      router.getStateForAction(state, CommonActions.preload('baz', { id: 'two' }), options)
+    ).state as TabNavigationState<ParamListBase>;
 
     // The last history entry must stay the focused route, otherwise `goBack` reads the wrong target.
     expect(preloaded.history).toEqual([
@@ -500,9 +571,10 @@ test.each<['history' | 'fullHistory']>([['history'], ['fullHistory']])(
         params: backBehavior === 'fullHistory' ? { id: 'two' } : undefined,
       },
     ]);
-    expect(router.getStateForAction(preloaded, CommonActions.goBack(), options)!.state.index).toBe(
-      0
-    );
+    expect(
+      expectHandled(router.getStateForAction(preloaded, CommonActions.goBack(), options)).state
+        .index
+    ).toBe(0);
   }
 );
 
@@ -527,11 +599,9 @@ test('fullHistory back behavior keeps earlier params snapshots when PRELOAD re-k
     ],
   };
 
-  const preloaded = router.getStateForAction(
-    state,
-    CommonActions.preload('baz', { id: 'two' }),
-    options
-  )!.state;
+  const preloaded = expectHandled(
+    router.getStateForAction(state, CommonActions.preload('baz', { id: 'two' }), options)
+  ).state;
 
   expect(preloaded.history).toEqual([
     { type: 'route', key: 'baz:tab-0', params: { id: 'one', page: 1 } },
@@ -548,10 +618,12 @@ test('actions do not mint undeclared routes', () => {
   };
   const state = createTabState(options);
 
-  expect(router.getStateForAction(state, CommonActions.navigate('baz'), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.navigate('baz'), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
   expect(
     router.getStateForAction(state, { type: 'PRELOAD', payload: { name: 'baz' } }, options)
-  ).toBeNull();
+  ).toBe(RouterActionHandling.Unhandled);
 });
 
 test.each<['firstRoute' | 'initialRoute' | 'order', string | undefined, string]>([
@@ -574,16 +646,17 @@ test.each<['firstRoute' | 'initialRoute' | 'order', string | undefined, string]>
     routes: [{ key: 'qux-key', name: 'qux' }],
   };
 
-  const result = router.getStateForAction(state, CommonActions.goBack(), options)!.state;
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.goBack(), options)
+  ).state;
 
   expect(result.routes.map((route) => route.name)).toEqual(['qux', name]);
   expect(result.routes[result.index!]).toEqual({ key: `${name}:0`, name });
 });
 
-test.each<['firstRoute' | 'initialRoute' | 'order', string | undefined, string]>([
+test.each<['firstRoute' | 'initialRoute', string | undefined, string]>([
   ['firstRoute', undefined, 'bar'],
   ['initialRoute', 'baz', 'baz'],
-  ['order', undefined, 'baz'],
 ])('%s PRELOAD inserts the back target into history', (backBehavior, initialRouteName, name) => {
   const router = TabRouter({ backBehavior, initialRouteName });
   const options: RouterConfigOptions = {
@@ -599,48 +672,83 @@ test.each<['firstRoute' | 'initialRoute' | 'order', string | undefined, string]>
     routeNames: options.routeNames,
     routes: [{ key: 'qux-key', name: 'qux' }],
   };
-  const state = router.getStateForAction(
-    focusedState,
-    { type: 'PRELOAD', payload: { name } },
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  const state = expectHandled(
+    router.getStateForAction(focusedState, { type: 'PRELOAD', payload: { name } }, options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
     { type: 'route', key: `${name}:0` },
     { type: 'route', key: 'qux-key' },
   ]);
 
-  const result = router.getStateForAction(state, CommonActions.goBack(), options)!;
+  const result = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options));
 
   expect(result.state.routes[result.state.index!]!.name).toBe(name);
   expect(result.state.history).toEqual([{ type: 'route', key: `${name}:0` }]);
+});
+
+test('order PRELOAD inserts the back target and keeps the unvisited tab in history', () => {
+  const router = TabRouter({ backBehavior: 'order' });
+  const options: RouterConfigOptions = {
+    routeNames: ['bar', 'baz', 'qux'],
+    routeGetIdList: {},
+  };
+  const focusedState: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'tab',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: options.routeNames,
+    routes: [{ key: 'qux-key', name: 'qux' }],
+  };
+  const state = expectHandled(
+    router.getStateForAction(focusedState, { type: 'PRELOAD', payload: { name: 'baz' } }, options)
+  ).state as TabNavigationState<ParamListBase>;
+
+  // The unvisited `bar` tab stays in history under its placeholder key.
+  expect(state.history).toEqual([
+    { type: 'route', key: 'bar' },
+    { type: 'route', key: 'baz:0' },
+    { type: 'route', key: 'qux-key' },
+  ]);
+
+  const result = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options));
+
+  expect(result.state.routes[result.state.index!]!.name).toBe('baz');
+  expect(result.state.history).toEqual([
+    { type: 'route', key: 'bar' },
+    { type: 'route', key: 'baz:0' },
+  ]);
 });
 
 test('gets state on route names change', () => {
   const router = TabRouter({});
 
   expect(
-    router.getStateForAction(
-      {
-        index: 0,
-        key: 'navigator:tab',
-        routeNames: ['bar', 'baz', 'qux'],
-        routes: [
-          { key: 'bar-test', name: 'bar' },
-          { key: 'baz-test', name: 'baz', params: { answer: 42 } },
-          { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
-        ],
-        history: [{ type: 'route', key: 'bar-test' }],
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-      },
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'baz', 'foo', 'fiz'] } },
-      {
-        routeNames: ['qux', 'baz', 'foo', 'fiz'],
-        routeGetIdList: {},
-      }
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          index: 0,
+          key: 'navigator:tab',
+          routeNames: ['bar', 'baz', 'qux'],
+          routes: [
+            { key: 'bar-test', name: 'bar' },
+            { key: 'baz-test', name: 'baz', params: { answer: 42 } },
+            { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
+          ],
+          history: [{ type: 'route', key: 'bar-test' }],
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+        },
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'baz', 'foo', 'fiz'] } },
+        {
+          routeNames: ['qux', 'baz', 'foo', 'fiz'],
+          routeGetIdList: {},
+        }
+      )
+    ).state
   ).toEqual({
     index: 0,
     key: 'navigator:tab',
@@ -659,26 +767,28 @@ test('gets state on route names change', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        index: 0,
-        key: 'navigator:tab',
-        routeNames: ['bar', 'baz'],
-        routes: [
-          { key: 'bar-test', name: 'bar' },
-          { key: 'baz-test', name: 'baz', params: { answer: 42 } },
-        ],
-        history: [{ type: 'route', key: 'bar-test' }],
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-      },
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['foo', 'fiz'] } },
-      {
-        routeNames: ['foo', 'fiz'],
-        routeGetIdList: {},
-      }
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          index: 0,
+          key: 'navigator:tab',
+          routeNames: ['bar', 'baz'],
+          routes: [
+            { key: 'bar-test', name: 'bar' },
+            { key: 'baz-test', name: 'baz', params: { answer: 42 } },
+          ],
+          history: [{ type: 'route', key: 'bar-test' }],
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+        },
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['foo', 'fiz'] } },
+        {
+          routeNames: ['foo', 'fiz'],
+          routeGetIdList: {},
+        }
+      )
+    ).state
   ).toEqual({
     index: 0,
     key: 'navigator:tab',
@@ -695,27 +805,29 @@ test('preserves focused route on route names change', () => {
   const router = TabRouter({});
 
   expect(
-    router.getStateForAction(
-      {
-        index: 1,
-        key: 'navigator:tab',
-        routeNames: ['bar', 'baz', 'qux'],
-        routes: [
-          { key: 'bar-test', name: 'bar' },
-          { key: 'baz-test', name: 'baz', params: { answer: 42 } },
-          { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-      },
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'foo', 'fiz', 'baz'] } },
-      {
-        routeNames: ['qux', 'foo', 'fiz', 'baz'],
-        routeGetIdList: {},
-      }
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          index: 1,
+          key: 'navigator:tab',
+          routeNames: ['bar', 'baz', 'qux'],
+          routes: [
+            { key: 'bar-test', name: 'bar' },
+            { key: 'baz-test', name: 'baz', params: { answer: 42 } },
+            { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+        },
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'foo', 'fiz', 'baz'] } },
+        {
+          routeNames: ['qux', 'foo', 'fiz', 'baz'],
+          routeGetIdList: {},
+        }
+      )
+    ).state
   ).toEqual({
     index: 0,
     key: 'navigator:tab',
@@ -738,27 +850,29 @@ test('falls back to first route if route is removed on route names change', () =
   const router = TabRouter({});
 
   expect(
-    router.getStateForAction(
-      {
-        index: 1,
-        key: 'navigator:tab',
-        routeNames: ['bar', 'baz', 'qux'],
-        routes: [
-          { key: 'bar-test', name: 'bar' },
-          { key: 'baz-test', name: 'baz', params: { answer: 42 } },
-          { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-      },
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'foo', 'fiz'] } },
-      {
-        routeNames: ['qux', 'foo', 'fiz'],
-        routeGetIdList: {},
-      }
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          index: 1,
+          key: 'navigator:tab',
+          routeNames: ['bar', 'baz', 'qux'],
+          routes: [
+            { key: 'bar-test', name: 'bar' },
+            { key: 'baz-test', name: 'baz', params: { answer: 42 } },
+            { key: 'qux-test', name: 'qux', params: { name: 'Jane' } },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+        },
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'foo', 'fiz'] } },
+        {
+          routeNames: ['qux', 'foo', 'fiz'],
+          routeGetIdList: {},
+        }
+      )
+    ).state
   ).toEqual({
     index: 0,
     key: 'navigator:tab',
@@ -769,6 +883,222 @@ test('falls back to first route if route is removed on route names change', () =
     routeKeySeq: 0,
     type: 'tab',
   });
+});
+
+test('getStateForDeclaredRoutes shows the fallback route when every route is removed', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:tab-3', name: 'qux' }],
+    history: [{ type: 'route', key: 'qux:tab-3' }],
+  });
+});
+
+test('render and ROUTE_NAMES_CHANGED add the fallback route to a navigator that has no routes', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: -1,
+    routeNames: [],
+    routes: [],
+    history: [],
+  };
+
+  const expected = {
+    stale: false,
+    routeKeySeq: 2,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:tab-1', name: 'home' }],
+    history: [{ type: 'route', key: 'home:tab-1' }],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(expected);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home'] } },
+        { routeNames: ['home'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual(expected);
+});
+
+test('render and ROUTE_NAMES_CHANGED move a removed focused tab to the first route in history', () => {
+  const router = TabRouter({ backBehavior: 'history' });
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 2,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+      { key: 'qux-test', name: 'qux' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'qux-test' },
+    ],
+  };
+
+  const expected = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['bar', 'baz'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'bar-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual(expected);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'baz'] } },
+        { routeNames: ['bar', 'baz'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual(expected);
+});
+
+test('getStateForDeclaredRoutes applies the params of a redirect to an existing tab', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['profile', 'private'],
+    routes: [
+      { key: 'profile-test', name: 'profile', params: { id: 'old' } },
+      { key: 'private-test', name: 'private' },
+    ],
+    history: [
+      { type: 'route', key: 'profile-test' },
+      { type: 'route', key: 'private-test' },
+    ],
+  };
+
+  const result = router.getStateForDeclaredRoutes(state, ['profile'], {
+    name: 'profile',
+    params: { id: 'new' },
+    redirect: true,
+  });
+
+  expect(result.index).toBe(0);
+  expect(result.routes).toEqual([{ key: 'profile-test', name: 'profile', params: { id: 'new' } }]);
+});
+
+test('rekeys an existing redirect tab when its getId changes', () => {
+  const router = TabRouter({ backBehavior: 'fullHistory' });
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['profile', 'private'],
+    routes: [
+      {
+        key: 'profile:tab-0',
+        name: 'profile',
+        params: { id: 'old' },
+        isPreloaded: true,
+        state: {
+          stale: false,
+          routeKeySeq: 1,
+          key: 'navigator:tab-0',
+          index: 0,
+          routeNames: ['details'],
+          routes: [{ key: 'details:tab-0-0', name: 'details' }],
+        },
+      },
+      { key: 'private:tab-1', name: 'private' },
+    ],
+    history: [
+      { type: 'route', key: 'profile:tab-0', params: { id: 'old' } },
+      { type: 'route', key: 'private:tab-1' },
+    ],
+  };
+  const config: RouterConfigOptions = {
+    routeNames: ['profile'],
+    routeGetIdList: { profile: ({ params }) => params?.id },
+  };
+  const replacement = { name: 'profile', params: { id: 'new' }, redirect: true };
+
+  const rendered = router.getStateForDeclaredRoutes(
+    state,
+    config.routeNames,
+    replacement,
+    config.routeGetIdList.profile
+  );
+
+  expect(rendered.index).toBe(0);
+  expect(rendered.routes).toEqual([
+    { key: 'profile:tab-3', name: 'profile', params: { id: 'new' } },
+  ]);
+  expect(rendered.history).toEqual([
+    { type: 'route', key: 'profile:tab-3', params: { id: 'new' } },
+  ]);
+  expect(
+    router.getStateForDeclaredRoutes(
+      state,
+      config.routeNames,
+      replacement,
+      ({ params }) => params?.id
+    )
+  ).toEqual(rendered);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: config.routeNames, replacement } },
+        config
+      )
+    )
+  ).toEqual({ state: rendered, affectedRouteKey: 'profile:tab-3' });
 });
 
 test('falls back to the first surviving route in state order', () => {
@@ -787,14 +1117,16 @@ test('falls back to the first surviving route in state order', () => {
     index: 1,
   };
 
-  const result = router.getStateForAction(
-    state,
-    {
-      type: 'ROUTE_NAMES_CHANGED',
-      payload: { routeNames: options.routeNames },
-    },
-    options
-  )!.state;
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      {
+        type: 'ROUTE_NAMES_CHANGED',
+        payload: { routeNames: options.routeNames },
+      },
+      options
+    )
+  ).state;
 
   expect(result.routes[result.index!]!.name).toBe('bar');
 });
@@ -808,11 +1140,13 @@ test('returns the same tab state when route names already match', () => {
   const state = createTabState(options);
 
   expect(
-    router.getStateForAction(
-      state,
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'baz'] } },
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'baz'] } },
+        options
+      )
+    ).state
   ).toBe(state);
 });
 
@@ -822,7 +1156,7 @@ test.each<[Parameters<typeof TabRouter>[0]['backBehavior'], string[]]>([
   ['order', ['qux-test', 'baz-test']],
   ['history', ['bar-test', 'baz-test']],
   ['fullHistory', ['bar-test', 'baz-test']],
-  ['none', ['bar-test', 'baz-test']],
+  ['none', ['baz-test']],
 ])(
   'keeps route order and focus on an order-only change with backBehavior: %s',
   (backBehavior, expectedHistory) => {
@@ -846,11 +1180,13 @@ test.each<[Parameters<typeof TabRouter>[0]['backBehavior'], string[]]>([
     };
 
     expect(
-      router.getStateForAction(
-        state,
-        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'baz', 'bar'] } },
-        { ...options, routeNames: ['qux', 'baz', 'bar'] }
-      )?.state
+      expectHandled(
+        router.getStateForAction(
+          state,
+          { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux', 'baz', 'bar'] } },
+          { ...options, routeNames: ['qux', 'baz', 'bar'] }
+        )
+      ).state
     ).toMatchObject({
       index: 1,
       routeNames: ['qux', 'baz', 'bar'],
@@ -887,11 +1223,13 @@ test.each<['history' | 'fullHistory', string[]]>([
     };
 
     expect(
-      router.getStateForAction(
-        state,
-        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'qux'] } },
-        { ...options, routeNames: ['bar', 'qux'] }
-      )?.state
+      expectHandled(
+        router.getStateForAction(
+          state,
+          { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'qux'] } },
+          { ...options, routeNames: ['bar', 'qux'] }
+        )
+      ).state
     ).toMatchObject({
       index: 0,
       history: expectedHistory.map((key) => ({ type: 'route', key })),
@@ -907,23 +1245,25 @@ test('handles navigate action', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar'],
-        routes: [
-          { key: 'baz', name: 'baz', params: { color: 'tomato' } },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'bar' }],
-      },
-      CommonActions.navigate('baz', { answer: 42 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar'],
+          routes: [
+            { key: 'baz', name: 'baz', params: { color: 'tomato' } },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'bar' }],
+        },
+        CommonActions.navigate('baz', { answer: 42 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -947,23 +1287,25 @@ test('merges params on navigate when specified', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar'],
-        routes: [
-          { key: 'baz', name: 'baz', params: { color: 'tomato' } },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'bar' }],
-      },
-      CommonActions.navigate('baz', { answer: 42 }, { merge: true }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar'],
+          routes: [
+            { key: 'baz', name: 'baz', params: { color: 'tomato' } },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'bar' }],
+        },
+        CommonActions.navigate('baz', { answer: 42 }, { merge: true }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -1004,7 +1346,7 @@ test("doesn't navigate to nonexistent screen", () => {
       CommonActions.navigate('non-existent'),
       options
     )
-  ).toBeNull();
+  ).toBe(RouterActionHandling.Unhandled);
 
   expect(
     router.getStateForAction(
@@ -1024,7 +1366,7 @@ test("doesn't navigate to nonexistent screen", () => {
       CommonActions.navigate('foo', { answer: 42 }),
       options
     )
-  ).toBeNull();
+  ).toBe(RouterActionHandling.Unhandled);
 });
 
 test('ensures unique ID for navigate', () => {
@@ -1038,23 +1380,25 @@ test('ensures unique ID for navigate', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate('baz', { foo: 'a' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate('baz', { foo: 'a' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -1070,23 +1414,25 @@ test('ensures unique ID for navigate', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'bar' }],
-      },
-      CommonActions.navigate('bar', { foo: 'a' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'bar' }],
+        },
+        CommonActions.navigate('bar', { foo: 'a' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -1113,23 +1459,25 @@ test('handles jump to action', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      TabActions.jumpTo('bar'),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        TabActions.jumpTo('bar'),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -1173,7 +1521,7 @@ test("doesn't jump to nonexistent screen", () => {
       TabActions.jumpTo('foo', { answer: 42 }),
       options
     )
-  ).toBeNull();
+  ).toBe(RouterActionHandling.Unhandled);
 });
 
 test('ensures unique ID for jump to', () => {
@@ -1187,23 +1535,25 @@ test('ensures unique ID for jump to', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      TabActions.jumpTo('baz', { foo: 'a' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        TabActions.jumpTo('baz', { foo: 'a' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -1219,23 +1569,25 @@ test('ensures unique ID for jump to', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-        ],
-        history: [{ type: 'route', key: 'bar' }],
-      },
-      TabActions.jumpTo('bar', { foo: 'a' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+          ],
+          history: [{ type: 'route', key: 'bar' }],
+        },
+        TabActions.jumpTo('bar', { foo: 'a' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -1261,12 +1613,14 @@ test('replaces the focused route when the destination is the first tab', () => {
     routeGetIdList: {},
   };
   let state = createTabState(options);
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('bar'), options);
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('bar'), options)
+  );
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'baz:tab-0' },
@@ -1281,12 +1635,14 @@ test('replaces the focused route based on visit history instead of route order',
     routeGetIdList: {},
   };
   let state = createTabState(options);
-  state = router.getStateForAction(state, TabActions.jumpTo('foo'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('foo'), options))
     .state as TabNavigationState<ParamListBase>;
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options);
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  );
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'bar-test' },
@@ -1302,12 +1658,14 @@ test('only removes the latest visit when replacing with backBehavior: fullHistor
     routeGetIdList: {},
   };
   let state = createTabState(options);
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options);
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  );
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'bar-test' },
@@ -1323,18 +1681,21 @@ test('replaces the focused route with default backBehavior: firstRoute', () => {
     routeGetIdList: {},
   };
   let state = createTabState(options);
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options)!
-    .state as TabNavigationState<ParamListBase>;
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'bar-test' },
     { type: 'route', key: 'qux:tab-1' },
   ]);
-  expect(router.getStateForAction(nextState, CommonActions.goBack(), options)?.state.index).toBe(0);
+  expect(
+    expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
+  ).toBe(0);
 });
 
 test('replaces the focused route with backBehavior: order', () => {
@@ -1344,18 +1705,21 @@ test('replaces the focused route with backBehavior: order', () => {
     routeGetIdList: {},
   };
   let state = createTabState(options);
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options)!
-    .state as TabNavigationState<ParamListBase>;
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'bar-test' },
     { type: 'route', key: 'qux:tab-1' },
   ]);
-  expect(router.getStateForAction(nextState, CommonActions.goBack(), options)?.state.index).toBe(0);
+  expect(
+    expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
+  ).toBe(0);
 });
 
 test('replaces the focused route with backBehavior: initialRoute', () => {
@@ -1368,18 +1732,21 @@ test('replaces the focused route with backBehavior: initialRoute', () => {
     routeGetIdList: {},
   };
   let state = createTabState(options, 'baz');
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options)!
-    .state as TabNavigationState<ParamListBase>;
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'baz-test' },
     { type: 'route', key: 'qux:tab-1' },
   ]);
-  expect(router.getStateForAction(nextState, CommonActions.goBack(), options)?.state.index).toBe(0);
+  expect(
+    expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
+  ).toBe(0);
 });
 
 test('replaces the focused route with backBehavior: none', () => {
@@ -1390,12 +1757,15 @@ test('replaces the focused route with backBehavior: none', () => {
   };
   const state = createTabState(options);
 
-  const nextState = router.getStateForAction(state, TabActions.replace('qux'), options)!
-    .state as TabNavigationState<ParamListBase>;
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('qux'), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(nextState.index).toBe(1);
   expect(nextState.history).toEqual([{ type: 'route', key: 'qux:tab-0' }]);
-  expect(router.getStateForAction(nextState, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(nextState, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test('preserves history when replacing a tab with itself', () => {
@@ -1412,10 +1782,12 @@ test('preserves history when replacing a tab with itself', () => {
       { key: 'qux-test', name: 'qux' },
     ],
   };
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  const nextState = router.getStateForAction(state, TabActions.replace('baz'), options);
+  const nextState = expectHandled(
+    router.getStateForAction(state, TabActions.replace('baz'), options)
+  );
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'bar-test' },
@@ -1431,12 +1803,11 @@ test('preserves the navigator key across repeated replaces', () => {
   };
   const initialState = createTabState(options);
 
-  const replacedState = router.getStateForAction(initialState, TabActions.replace('baz'), options)!
-    .state as TabNavigationState<ParamListBase>;
-  const replacedAgainState = router.getStateForAction(
-    replacedState,
-    TabActions.replace('qux'),
-    options
+  const replacedState = expectHandled(
+    router.getStateForAction(initialState, TabActions.replace('baz'), options)
+  ).state as TabNavigationState<ParamListBase>;
+  const replacedAgainState = expectHandled(
+    router.getStateForAction(replacedState, TabActions.replace('qux'), options)
   );
 
   expect(replacedState.key).toBe(initialState.key);
@@ -1459,12 +1830,16 @@ test('handles back action with backBehavior: history', () => {
     ],
   };
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1479,10 +1854,12 @@ test('handles back action with backBehavior: history', () => {
     history: [{ type: 'route', key: 'bar-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1500,10 +1877,12 @@ test('handles back action with backBehavior: history', () => {
     ],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1538,12 +1917,16 @@ test('handles back action with backBehavior: fullHistory', () => {
     ],
   };
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1558,10 +1941,12 @@ test('handles back action with backBehavior: fullHistory', () => {
     history: [{ type: 'route', key: 'bar-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1579,10 +1964,12 @@ test('handles back action with backBehavior: fullHistory', () => {
     ],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1618,12 +2005,16 @@ test('handles back action with backBehavior: order', () => {
     ],
   };
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1641,10 +2032,12 @@ test('handles back action with backBehavior: order', () => {
     ],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1659,10 +2052,12 @@ test('handles back action with backBehavior: order', () => {
     history: [{ type: 'route', key: 'bar-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test('handles back action with backBehavior: initialRoute', () => {
@@ -1681,12 +2076,16 @@ test('handles back action with backBehavior: initialRoute', () => {
     ],
   };
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1701,10 +2100,12 @@ test('handles back action with backBehavior: initialRoute', () => {
     history: [{ type: 'route', key: 'bar-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1719,10 +2120,12 @@ test('handles back action with backBehavior: initialRoute', () => {
     history: [{ type: 'route', key: 'bar-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test('handles back action with backBehavior: initialRoute and initialRouteName', () => {
@@ -1746,12 +2149,16 @@ test('handles back action with backBehavior: initialRoute and initialRouteName',
     ],
   };
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1766,10 +2173,12 @@ test('handles back action with backBehavior: initialRoute and initialRouteName',
     history: [{ type: 'route', key: 'baz-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)?.state).toEqual({
+  expect(
+    expectHandled(router.getStateForAction(state, CommonActions.goBack(), options)).state
+  ).toEqual({
     stale: false,
     routeKeySeq: 0,
     type: 'tab',
@@ -1784,10 +2193,12 @@ test('handles back action with backBehavior: initialRoute and initialRouteName',
     history: [{ type: 'route', key: 'baz-test' }],
   });
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test('handles back action with backBehavior: none', () => {
@@ -1799,10 +2210,12 @@ test('handles back action with backBehavior: none', () => {
 
   let state = createTabState(options);
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
-  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBeNull();
+  expect(router.getStateForAction(state, CommonActions.goBack(), options)).toBe(
+    RouterActionHandling.Unhandled
+  );
 });
 
 test('updates route key history on navigate and jump to with backBehavior: history', () => {
@@ -1827,7 +2240,7 @@ test('updates route key history on navigate and jump to with backBehavior: histo
     type: 'tab',
   };
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1835,7 +2248,7 @@ test('updates route key history on navigate and jump to with backBehavior: histo
     { type: 'route', key: 'qux-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.navigate('bar'), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.navigate('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1844,7 +2257,7 @@ test('updates route key history on navigate and jump to with backBehavior: histo
     { type: 'route', key: 'bar-0' },
   ]);
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1853,7 +2266,7 @@ test('updates route key history on navigate and jump to with backBehavior: histo
     { type: 'route', key: 'baz-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1861,7 +2274,7 @@ test('updates route key history on navigate and jump to with backBehavior: histo
     { type: 'route', key: 'bar-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([{ type: 'route', key: 'qux-0' }]);
@@ -1935,7 +2348,7 @@ test('updates route key history on navigate and jump to with backBehavior: fullH
     type: 'tab',
   };
 
-  state = router.getStateForAction(state, TabActions.jumpTo('qux'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('qux'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1943,26 +2356,16 @@ test('updates route key history on navigate and jump to with backBehavior: fullH
     { type: 'route', key: 'qux-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.navigate('bar'), options)!
-    .state as TabNavigationState<ParamListBase>;
-
-  expect(state.history).toEqual([
-    { type: 'route', key: 'baz-0' },
-    { type: 'route', key: 'qux-0' },
-    { type: 'route', key: 'bar-0' },
-  ]);
-
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.navigate('bar'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
     { type: 'route', key: 'baz-0' },
     { type: 'route', key: 'qux-0' },
     { type: 'route', key: 'bar-0' },
-    { type: 'route', key: 'baz-0' },
   ]);
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1972,7 +2375,7 @@ test('updates route key history on navigate and jump to with backBehavior: fullH
     { type: 'route', key: 'baz-0' },
   ]);
 
-  state = router.getStateForAction(state, TabActions.jumpTo('baz'), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1982,7 +2385,17 @@ test('updates route key history on navigate and jump to with backBehavior: fullH
     { type: 'route', key: 'baz-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, TabActions.jumpTo('baz'), options))
+    .state as TabNavigationState<ParamListBase>;
+
+  expect(state.history).toEqual([
+    { type: 'route', key: 'baz-0' },
+    { type: 'route', key: 'qux-0' },
+    { type: 'route', key: 'bar-0' },
+    { type: 'route', key: 'baz-0' },
+  ]);
+
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -1991,7 +2404,7 @@ test('updates route key history on navigate and jump to with backBehavior: fullH
     { type: 'route', key: 'bar-0' },
   ]);
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
@@ -2012,58 +2425,56 @@ test('preserves params in history with backBehavior: fullHistory', () => {
     routeGetIdList: {},
   });
 
-  state = router.getStateForAction(
-    state,
-    CommonActions.navigate('baz', { value: 'first' }),
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  state = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('baz', { value: 'first' }), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.routes[1]!.params).toEqual({ value: 'first' });
   expect(state.history?.[1]!.params).toEqual({ value: 'first' });
 
-  state = router.getStateForAction(
-    state,
-    CommonActions.navigate('qux', { value: 'second' }),
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  state = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('qux', { value: 'second' }), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.routes[2]!.params).toEqual({ value: 'second' });
   expect(state.history?.[2]!.params).toEqual({ value: 'second' });
 
-  state = router.getStateForAction(
-    state,
-    CommonActions.setParams({ value: 'updated with setParams' }),
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  state = expectHandled(
+    router.getStateForAction(
+      state,
+      CommonActions.setParams({ value: 'updated with setParams' }),
+      options
+    )
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.routes[2]!.params).toEqual({ value: 'updated with setParams' });
   expect(state.history?.[2]!.params).toEqual({ value: 'updated with setParams' });
 
-  state = router.getStateForAction(
-    state,
-    CommonActions.replaceParams({ value: 'replaced params' }),
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  state = expectHandled(
+    router.getStateForAction(
+      state,
+      CommonActions.replaceParams({ value: 'replaced params' }),
+      options
+    )
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.routes[2]!.params).toEqual({ value: 'replaced params' });
   expect(state.history?.[2]!.params).toEqual({ value: 'replaced params' });
 
-  state = router.getStateForAction(
-    state,
-    CommonActions.navigate('baz', { value: 'updated' }),
-    options
-  )!.state as TabNavigationState<ParamListBase>;
+  state = expectHandled(
+    router.getStateForAction(state, CommonActions.navigate('baz', { value: 'updated' }), options)
+  ).state as TabNavigationState<ParamListBase>;
 
   expect(state.routes[1]!.params).toEqual({ value: 'updated' });
   expect(state.history?.[3]!.params).toEqual({ value: 'updated' });
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.index).toBe(2);
   expect(state.routes[2]!.params).toEqual({ value: 'replaced params' });
 
-  state = router.getStateForAction(state, CommonActions.goBack(), options)!
+  state = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options))
     .state as TabNavigationState<ParamListBase>;
 
   expect(state.index).toBe(1);
@@ -2143,27 +2554,29 @@ test('adds path on navigate if provided', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate({
-        name: 'bar',
-        path: '/foo/bar',
-      }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate({
+          name: 'bar',
+          path: '/foo/bar',
+        }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2183,32 +2596,34 @@ test('adds path on navigate if provided', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          {
-            key: 'bar',
-            name: 'bar',
-            path: '/foo/bar',
-          },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate({
-        name: 'bar',
-        params: { fruit: 'orange' },
-        path: '/foo/baz',
-      }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            {
+              key: 'bar',
+              name: 'bar',
+              path: '/foo/bar',
+            },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate({
+          name: 'bar',
+          params: { fruit: 'orange' },
+          path: '/foo/baz',
+        }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2241,24 +2656,26 @@ test("doesn't remove existing path on navigate if not provided", () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', path: '/foo/bar' },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate({ name: 'bar' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', path: '/foo/bar' },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate({ name: 'bar' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2286,24 +2703,26 @@ test("doesn't merge params on navigate to an existing screen", () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate('bar'),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate('bar'),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2323,24 +2742,26 @@ test("doesn't merge params on navigate to an existing screen", () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate('bar', { fruit: 'orange' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate('bar', { fruit: 'orange' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2360,24 +2781,26 @@ test("doesn't merge params on navigate to an existing screen", () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar' },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate('qux', { test: 12 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar' },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate('qux', { test: 12 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2405,27 +2828,29 @@ test('merges params on navigate to an existing screen if merge: true', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate({
-        name: 'bar',
-        merge: true,
-      }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate({
+          name: 'bar',
+          merge: true,
+        }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2445,28 +2870,30 @@ test('merges params on navigate to an existing screen if merge: true', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.navigate({
-        name: 'bar',
-        params: { fruit: 'orange' },
-        merge: true,
-      }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.navigate({
+          name: 'bar',
+          params: { fruit: 'orange' },
+          merge: true,
+        }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2494,24 +2921,26 @@ test("doesn't merge params on jump to an existing screen", () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      TabActions.jumpTo('bar'),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        TabActions.jumpTo('bar'),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2531,24 +2960,26 @@ test("doesn't merge params on jump to an existing screen", () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 1,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      TabActions.jumpTo('bar', { fruit: 'orange' }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 1,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        TabActions.jumpTo('bar', { fruit: 'orange' }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2578,24 +3009,26 @@ test('handles screen preloading', () => {
   };
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz', name: 'baz' },
-          { key: 'bar', name: 'bar', params: { answer: 42 } },
-          { key: 'qux', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz' }],
-      },
-      CommonActions.preload('qux'),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz', name: 'baz' },
+            { key: 'bar', name: 'bar', params: { answer: 42 } },
+            { key: 'qux', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz' }],
+        },
+        CommonActions.preload('qux'),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2612,24 +3045,26 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          { key: 'bar-test', name: 'bar', params: { answer: 42 } },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-      },
-      CommonActions.preload('bar', { answer: 43 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            { key: 'bar-test', name: 'bar', params: { answer: 42 } },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+        },
+        CommonActions.preload('bar', { answer: 43 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -2646,28 +3081,30 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-test-old',
-            name: 'bar',
-            params: { answer: 42, willBe: 'removed' },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-      },
-      CommonActions.preload('bar', { answer: 43 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-test-old',
+              name: 'bar',
+              params: { answer: 42, willBe: 'removed' },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+        },
+        CommonActions.preload('bar', { answer: 43 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -2684,28 +3121,30 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-test',
-            name: 'bar',
-            params: { answer: 42, willBe: 'overrode' },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-      },
-      CommonActions.preload('bar', { answer: 42 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-test',
+              name: 'bar',
+              params: { answer: 42, willBe: 'overrode' },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+        },
+        CommonActions.preload('bar', { answer: 42 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2726,28 +3165,30 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 0,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-test',
-            name: 'bar',
-            params: { answer: 42, willBe: 'merged' },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [{ type: 'route', key: 'baz-test' }],
-      },
-      CommonActions.navigate('qux'),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 0,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-test',
+              name: 'bar',
+              params: { answer: 42, willBe: 'merged' },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [{ type: 'route', key: 'baz-test' }],
+        },
+        CommonActions.navigate('qux'),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2771,31 +3212,33 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 2,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-test',
-            name: 'bar',
-            params: { answer: 42, willBe: 'merged' },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [
-          { type: 'route', key: 'baz-test' },
-          { type: 'route', key: 'qux-test' },
-        ],
-      },
-      CommonActions.goBack(),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 2,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-test',
+              name: 'bar',
+              params: { answer: 42, willBe: 'merged' },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [
+            { type: 'route', key: 'baz-test' },
+            { type: 'route', key: 'qux-test' },
+          ],
+        },
+        CommonActions.goBack(),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2816,31 +3259,33 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 2,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-some',
-            name: 'bar',
-            params: { answer: 42 },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [
-          { type: 'route', key: 'bar-some' },
-          { type: 'route', key: 'qux-test' },
-        ],
-      },
-      CommonActions.preload('bar', { answer: 42 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 2,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-some',
+              name: 'bar',
+              params: { answer: 42 },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [
+            { type: 'route', key: 'bar-some' },
+            { type: 'route', key: 'qux-test' },
+          ],
+        },
+        CommonActions.preload('bar', { answer: 42 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 0,
@@ -2864,31 +3309,33 @@ test('handles screen preloading', () => {
   });
 
   expect(
-    router.getStateForAction(
-      {
-        stale: false,
-        routeKeySeq: 0,
-        type: 'tab',
-        key: 'navigator:root',
-        index: 2,
-        routeNames: ['baz', 'bar', 'qux'],
-        routes: [
-          { key: 'baz-test', name: 'baz' },
-          {
-            key: 'bar-some',
-            name: 'bar',
-            params: { answer: 42 },
-          },
-          { key: 'qux-test', name: 'qux' },
-        ],
-        history: [
-          { type: 'route', key: 'bar-some' },
-          { type: 'route', key: 'qux-test' },
-        ],
-      },
-      CommonActions.preload('bar', { answer: 43 }),
-      options
-    )?.state
+    expectHandled(
+      router.getStateForAction(
+        {
+          stale: false,
+          routeKeySeq: 0,
+          type: 'tab',
+          key: 'navigator:root',
+          index: 2,
+          routeNames: ['baz', 'bar', 'qux'],
+          routes: [
+            { key: 'baz-test', name: 'baz' },
+            {
+              key: 'bar-some',
+              name: 'bar',
+              params: { answer: 42 },
+            },
+            { key: 'qux-test', name: 'qux' },
+          ],
+          history: [
+            { type: 'route', key: 'bar-some' },
+            { type: 'route', key: 'qux-test' },
+          ],
+        },
+        CommonActions.preload('bar', { answer: 43 }),
+        options
+      )
+    ).state
   ).toEqual({
     stale: false,
     routeKeySeq: 1,
@@ -2941,7 +3388,7 @@ describe('state without history', () => {
     const router = TabRouter({ backBehavior });
 
     for (const action of [CommonActions.navigate('qux'), TabActions.jumpTo('qux')]) {
-      const result = router.getStateForAction(createState(), action, options);
+      const result = expectHandled(router.getStateForAction(createState(), action, options));
 
       expect(result?.state.history?.map((item) => item.key)).toEqual(expectedKeys);
     }
@@ -2955,7 +3402,9 @@ describe('state without history', () => {
     'reconstructs the back target with backBehavior: %s',
     (backBehavior, initialRouteName, expectedName) => {
       const router = TabRouter({ backBehavior, initialRouteName });
-      const result = router.getStateForAction(createState(2), CommonActions.goBack(), options);
+      const result = expectHandled(
+        router.getStateForAction(createState(2), CommonActions.goBack(), options)
+      );
 
       expect(result && result.state.routes[result.state.index ?? -1]?.name).toBe(expectedName);
       expect(result?.state.history).toBeDefined();
@@ -2967,7 +3416,9 @@ describe('state without history', () => {
     (backBehavior) => {
       const router = TabRouter({ backBehavior });
 
-      expect(router.getStateForAction(createState(2), CommonActions.goBack(), options)).toBeNull();
+      expect(router.getStateForAction(createState(2), CommonActions.goBack(), options)).toBe(
+        RouterActionHandling.Unhandled
+      );
     }
   );
 
@@ -2977,7 +3428,7 @@ describe('state without history', () => {
     TabActions.replace('qux'),
   ])('handles $type', (action) => {
     const router = TabRouter({ backBehavior: 'history' });
-    const result = router.getStateForAction(createState(), action, options);
+    const result = expectHandled(router.getStateForAction(createState(), action, options));
 
     expect(result?.state.history).toBeDefined();
   });
@@ -2985,10 +3436,12 @@ describe('state without history', () => {
   test('handles ROUTE_NAMES_CHANGED', () => {
     const router = TabRouter({ backBehavior: 'history' });
     const routeNames = ['qux', 'baz', 'bar'];
-    const result = router.getStateForAction(
-      createState(),
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames } },
-      { ...options, routeNames }
+    const result = expectHandled(
+      router.getStateForAction(
+        createState(),
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames } },
+        { ...options, routeNames }
+      )
     );
 
     expect(result?.state.history).toBeDefined();
@@ -3041,12 +3494,12 @@ describe('state without history', () => {
       ),
     };
     // The action starts from a complete state and returns a complete state.
-    const navigatedState = router.getStateForAction(
-      stateWithParams,
-      TabActions.jumpTo('baz'),
-      options
-    )!.state;
-    const result = router.getStateForAction(navigatedState, CommonActions.goBack(), options);
+    const navigatedState = expectHandled(
+      router.getStateForAction(stateWithParams, TabActions.jumpTo('baz'), options)
+    ).state;
+    const result = expectHandled(
+      router.getStateForAction(navigatedState, CommonActions.goBack(), options)
+    );
 
     expect(result?.state.routes[0]!.params).toEqual({ answer: 42 });
   });
@@ -3079,12 +3532,12 @@ describe('state without history', () => {
     };
 
     // Going back must restore the params, not overwrite them with `undefined`.
-    const navigatedState = router.getStateForAction(
-      state,
-      TabActions.jumpTo('bar'),
-      options
-    )!.state;
-    const result = router.getStateForAction(navigatedState, CommonActions.goBack(), options);
+    const navigatedState = expectHandled(
+      router.getStateForAction(state, TabActions.jumpTo('bar'), options)
+    ).state;
+    const result = expectHandled(
+      router.getStateForAction(navigatedState, CommonActions.goBack(), options)
+    );
 
     expect(result?.state.routes[1]!.params).toEqual({ answer: 42 });
   });
@@ -3122,7 +3575,7 @@ describe('extended tab router', () => {
       TabRouter,
       (state, action: TabActionType | CommonNavigationAction | { type: 'CUSTOM' }) => {
         if (action.type !== 'CUSTOM') {
-          return undefined;
+          return RouterActionHandling.Delegate;
         }
         return {
           state: {
@@ -3134,10 +3587,9 @@ describe('extended tab router', () => {
       }
     )({});
 
-    const result = router.getStateForAction(state, { type: 'CUSTOM' }, options);
+    const result = expectHandled(router.getStateForAction(state, { type: 'CUSTOM' }, options));
 
-    expect(result).not.toBeNull();
-    expect(result!.state.routes[0]?.isPreloaded).toBe(true);
-    expect(result!.state.routes[1]?.isPreloaded).toBeUndefined();
+    expect(result.state.routes[0]?.isPreloaded).toBe(true);
+    expect(result.state.routes[1]?.isPreloaded).toBeUndefined();
   });
 });

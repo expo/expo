@@ -1,3 +1,4 @@
+import { events, flushEventLogger, type SerializedError } from '2g';
 import { AssertionError } from 'assert';
 import chalk from 'chalk';
 import { execSync } from 'child_process';
@@ -5,6 +6,14 @@ import { execSync } from 'child_process';
 import { exit, exception, warn } from '../log';
 
 const ERROR_PREFIX = 'Error: ';
+
+declare module '2g' {
+  interface EventRegistry {
+    'cli:error': { error: SerializedError };
+  }
+}
+
+const event = events('cli');
 
 /**
  * General error, formatted as a message in red text when caught by expo-cli (no stack trace is printed). Should be used in favor of `log.error()` in most cases.
@@ -16,9 +25,10 @@ export class CommandError extends Error {
 
   constructor(
     public code: string,
-    message: string = ''
+    message: string = '',
+    options?: ErrorOptions
   ) {
-    super('');
+    super('', options);
     // If e.toString() was called to get `message` we don't want it to look
     // like "Error: Error:".
     if (message.startsWith(ERROR_PREFIX)) {
@@ -43,7 +53,11 @@ export class SilentError extends CommandError {
     const message =
       (typeof messageOrError === 'string' ? messageOrError : messageOrError?.message) ??
       'This error should fail silently in the CLI';
-    super('SILENT', message);
+    super(
+      'SILENT',
+      message,
+      messageOrError instanceof Error ? { cause: messageOrError } : undefined
+    );
     if (typeof messageOrError !== 'string') {
       // forward the props of the incoming error for tests or processes outside of expo-cli that use expo cli internals.
       this.stack = messageOrError?.stack ?? this.stack;
@@ -52,20 +66,38 @@ export class SilentError extends CommandError {
   }
 }
 
-export function logCmdError(error: any): never {
+export async function logCmdError(error: any): Promise<never> {
   if (!(error instanceof Error)) {
     throw error;
   }
+  const { reportProgramResult } = require('./programStatus') as typeof import('./programStatus');
   if (error instanceof AbortCommandError || error instanceof SilentError) {
+    if (error instanceof SilentError) {
+      reportProgramResult({ state: 'error' });
+    }
     // Do nothing, this is used for prompts or other cases that were custom logged.
+    await flushEventLogger();
     process.exit(1);
-  } else if (
+  }
+  reportProgramResult({ state: 'error', msg: error.message });
+  event('error', { error: event.error(error) });
+  await flushEventLogger();
+  if (
     error instanceof CommandError ||
     error instanceof AssertionError ||
     error.name === 'ApiV2Error' ||
     error.name === 'ConfigError'
   ) {
     // Print the stack trace in debug mode only.
+    if (error instanceof CommandError && typeof error.exitCode === 'number') {
+      if (typeof error.signal === 'string') {
+        exception(error);
+        process.removeAllListeners(error.signal);
+        process.kill(process.pid, error.signal);
+        exit('', error.exitCode);
+      }
+      exit(error, error.exitCode);
+    }
     exit(error);
   }
 

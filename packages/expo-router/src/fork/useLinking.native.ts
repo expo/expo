@@ -2,17 +2,19 @@ import { type RefObject, use, useCallback, useEffect, useEffectEvent } from 'rea
 import { Linking } from 'react-native';
 
 import {
+  completeNavigationState,
   completeParsedState,
   createSeededRootState,
 } from '../global-state/createSeededNavigationState';
-import { getRouteInfoFromState } from '../global-state/getRouteInfoFromState';
+import { getRouteSegmentsFromState } from '../global-state/getRouteInfoFromState';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
+import { withLoadedLayouts } from '../layoutAnchor';
+import { getDevReloadNavigationState } from '../link/devReload';
 import {
   type LinkingOptions,
   getStateFromPath as getStateFromPathDefault,
   type NavigationContainerRef,
-  type NavigationState,
   type ParamListBase,
 } from '../react-navigation/native';
 import { ROOT_CHAIN } from '../react-navigation/routers/stateKeys';
@@ -67,14 +69,8 @@ export function useLinking(
     }
 
     if (linkingHandlers.length) {
-      console.error(
-        [
-          'Looks like you have configured linking in multiple places. This is likely an error since deep links should only be handled in one place to avoid conflicts. Make sure that:',
-          "- You don't have multiple NavigationContainers in the app",
-          '- Only a single instance of the root component is rendered',
-        ]
-          .join('\n')
-          .trim()
+      console.warn(
+        'Your app mounted a second time while the first instance was still handling deep links. This can happen during an Android Activity relaunch when a configuration change is not listed in `android:configChanges`. Expo Router keeps working, but the app state may reset.'
       );
     }
 
@@ -98,26 +94,31 @@ export function useLinking(
 
     const path = extractExpoPathFromURL(prefixes, url);
     if (path !== undefined) {
-      // TODO(@ubax): check if this is performant
       // TODO(@ubax): check if ref.current?.getRootState() can be replaced with the context read
-      const segments = getRouteInfoFromState(ref.current?.getRootState()).segments;
+      const segments = getRouteSegmentsFromState(ref.current?.getRootState());
       return getStateFromPath(path, config, segments);
     }
     return undefined;
   });
 
   const getInitialState = useCallback(() => {
+    const routeNode = routerConfig?.routeNode;
+    if (process.env.NODE_ENV === 'development') {
+      const devReloadState = getDevReloadNavigationState();
+      if (devReloadState && routeNode) {
+        return withLoadedLayouts(() => completeNavigationState(devReloadState, routeNode));
+      }
+    }
+
     const url = getInitialURL();
     const createInitialState = (url: string | null | undefined) => {
-      let parsedState;
-      if (url && (!filter || filter(url))) {
-        const path = getInitialPath(prefixes, url);
-        parsedState = getStateFromPath(path, config);
-      }
+      const shouldParseURL = url && (!filter || filter(url));
+      const parsedState = shouldParseURL
+        ? getStateFromPath(getInitialPath(prefixes, url), config)
+        : undefined;
 
-      const routeNode = routerConfig?.routeNode;
       return routeNode
-        ? createSeededRootState(parsedState, routeNode)
+        ? withLoadedLayouts(() => createSeededRootState(parsedState, routeNode))
         : completeParsedState(parsedState, ROOT_CHAIN);
     };
 
@@ -125,18 +126,7 @@ export function useLinking(
       return url.then(createInitialState);
     }
 
-    const state = createInitialState(url);
-
-    const thenable = {
-      then(onfulfilled?: (state: NavigationState | undefined) => void) {
-        return Promise.resolve(onfulfilled ? onfulfilled(state) : state);
-      },
-      catch() {
-        return thenable;
-      },
-    };
-
-    return thenable as PromiseLike<NavigationState | undefined>;
+    return createInitialState(url);
   }, [config, filter, getInitialURL, getStateFromPath, prefixes, routerConfig]);
 
   useEffect(() => {
@@ -156,7 +146,7 @@ export function useLinking(
           payload: {
             href: path,
             originalHref: url,
-            options: { event: 'NAVIGATE' },
+            options: { event: 'NAVIGATE', __internal__popToNavigator: true },
           },
         });
       }

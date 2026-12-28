@@ -1,3 +1,5 @@
+import type { PlatformName } from '@expo/platforms';
+
 import type { ExpoModuleConfig } from './ExpoModuleConfig';
 
 type Required<T, K extends keyof T> = T & { [P in K]-?: T[P] };
@@ -5,15 +7,7 @@ type Required<T, K extends keyof T> = T & { [P in K]-?: T[P] };
 type WithRequired<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>> & Required<T, K>;
 
 // NOTE(@kitten): Our code has never guaranteed this to be exhaustive, hence the `| (string & {})` addition
-export type SupportedPlatform =
-  | 'apple'
-  | 'ios'
-  | 'android'
-  | 'web'
-  | 'macos'
-  | 'tvos'
-  | 'devtools'
-  | (string & {});
+export type SupportedPlatform = PlatformName | 'apple' | 'devtools' | (string & {});
 
 export type PackageRevision = {
   name: string;
@@ -21,7 +15,12 @@ export type PackageRevision = {
   version: string;
   config?: ExpoModuleConfig;
   duplicates?: PackageRevision[];
+  /** Whether the package was found in the app's `nativeModulesDir` (local modules). */
+  isLocal?: boolean;
 };
+
+/** Name of the package that local modules and inline modules are exported in. It can't be the name of an npm package. */
+export const LOCAL_PACKAGE_NAME = '$local';
 
 export type SearchResults = {
   [moduleName: string]: PackageRevision;
@@ -74,7 +73,27 @@ export interface ModuleIosConfig {
   class: string;
 }
 export interface ModuleDescriptorIos extends CommonNativeModuleDescriptor {
+  /**
+   * Name of the package that the modules declared with the `@ExpoModule` macro are exported in, when it differs
+   * from `packageName`. Local modules use `LOCAL_PACKAGE_NAME`.
+   */
+  exportedPackageName?: string;
   modules: ModuleIosConfig[];
+  /**
+   * The modules from `modules` that `scan-packages` found, so they're declared with the `@ExpoModule` macro
+   * (Expo Modules API 2.0). The generated modules provider also lists these modules by package in `packages`.
+   */
+  expoModules?: ModuleIosConfig[];
+  /**
+   * Names of the `@SharedObject` classes that `scan-packages` found. The generated modules provider lists them by
+   * package in `packages`, next to the modules.
+   */
+  expoSharedObjects?: string[];
+  /**
+   * Names of the `@ExpoView` classes that `scan-packages` found. The generated modules provider lists them by
+   * package in `packages`, next to the modules.
+   */
+  expoViews?: string[];
   pods: ModuleIosPodspecInfo[];
   flags: Record<string, any> | undefined;
   swiftModuleNames: string[];
@@ -189,6 +208,7 @@ export type RawAppleModuleConfig = {
 export type RawModuleConfigApple = {
   /**
    * Names of Swift native modules classes to put to the generated modules provider file.
+   * Declaring it, even empty, disables `@ExpoModule` scanning for the package.
    */
   modules?: (string | RawAppleModuleConfig)[];
 
@@ -315,6 +335,38 @@ export interface RawExpoModuleConfig {
    * List of core features that this module requires.
    */
   coreFeatures?: string[];
+
+  /**
+   * Configuration for `expo-modules typegen`.
+   */
+  typegen?: {
+    /**
+     * Path to the generated TypeScript file, relative to the package directory.
+     * Defaults to `src/package.generated.ts`.
+     */
+    output?: string;
+    /**
+     * Custom TypeScript type mappings for native types that `typegen` doesn't scan in this package,
+     * keyed by their Swift spelling (for example `CGPoint`, `ImageRef`, or `SharedRef<UIImage>`).
+     * Each entry is either an inline TypeScript type string or an import descriptor.
+     */
+    types?: Record<
+      string,
+      | string
+      | {
+          /**
+           * Module specifier to import the type from, such as `expo-image` or `./types`.
+           * Emitted unchanged in the generated file, so relative paths resolve from the generated
+           * output file rather than `expo-module.config.json`.
+           */
+          from: string;
+          /** Exported TypeScript name to import. Defaults to the unqualified native type name. */
+          name?: string;
+          /** Local TypeScript alias to import under when the exported name conflicts with another type. */
+          as?: string;
+        }
+    >;
+  };
 
   /**
    * DevTools-specific config.

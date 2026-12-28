@@ -2,6 +2,7 @@ import path from 'path';
 
 import { toPosixPath } from './filePath';
 
+/** @param {ReadableStream<Uint8Array> | import('node:stream/web').ReadableStream<Uint8Array>} stream */
 export const streamToString = async (stream) => {
   const decoder = new TextDecoder();
   const reader = stream.getReader();
@@ -38,15 +39,21 @@ export async function renderJsxToFlightStringAsync(jsx, throwOnError = true) {
   });
 }
 
+/**
+ * @param {import('react').ReactNode} jsx
+ * @param {{ onError?: (error: unknown) => void }} [options]
+ */
 export function renderJsxToReadableStream(jsx, { onError } = {}) {
   const { renderToReadableStream } = require('react-server-dom-webpack/server');
+  /** @type {string[]} */
   const clientBoundaries = [];
   const bundlerConfig = new Proxy(
     {},
     {
       get(_target, encodedId) {
+        if (typeof encodedId !== 'string') return undefined;
         clientBoundaries.push(encodedId);
-        const [file, name = ''] = encodedId.split('#');
+        const [file = '', name = ''] = encodedId.split('#');
         return {
           // HACK: To keep tests somewhat agnostic to the runtime environment, we'll make them relative to
           // the current working directory. It'd be better to have a stable value to test against though.

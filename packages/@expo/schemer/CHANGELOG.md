@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.5.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Updated dependencies. ([#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/schema-utils@59.0.0
+
+## 2.4.2
+
+### Patch Changes
+
+- Updated dependencies. ([#51635](https://github.com/expo/expo/pull/51635))
+  - @expo/schema-utils@58.0.2
+
 ## 2.4.1
 
 ### Patch Changes

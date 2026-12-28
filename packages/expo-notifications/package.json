@@ -1,6 +1,6 @@
 {
   "name": "expo-notifications",
-  "version": "58.0.9",
+  "version": "59.0.3",
   "description": "Provides an API to fetch push notification tokens and to present, schedule, receive, and respond to notifications.",
   "keywords": [
     "expo",
@@ -41,18 +41,17 @@
   },
   "dependencies": {
     "@expo/image-utils": "workspace:^",
-    "abort-controller": "^3.0.0",
     "badgin": "^1.1.5",
     "expo-application": "workspace:~",
     "expo-constants": "workspace:~"
   },
   "devDependencies": {
-    "@types/jest": "^29.2.1",
+    "@expo/internal-scripts": "workspace:*",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
-    "expo-module-scripts": "workspace:*",
-    "memfs": "^3.2.0"
+    "memfs": "^3.6.0"
   },
   "peerDependencies": {
     "expo": "*",

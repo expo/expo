@@ -26,6 +26,7 @@ public class DevMenuManager: NSObject {
 
   var window: DevMenuWindow?
   var fabWindow: DevMenuFABWindow?
+  private(set) var onboardingContentHeight: CGFloat?
   private var isNavigatingHome = false
   private var didHandleInitialContentAppear = false
 
@@ -187,24 +188,7 @@ public class DevMenuManager: NSObject {
   }
 
   func openJSInspector() {
-    // The bundle URL is the address this device reached the development server on, unlike the
-    // manifest URL, which carries the `exp` scheme and may omit the port the bundle was served on.
-    guard let bundleURL = currentBundleURL else {
-      return
-    }
-    let isServed = bundleURL.scheme == "http" || bundleURL.scheme == "https" || bundleURL.scheme == "exps" || bundleURL.scheme == "exp"
-    var components = URLComponents()
-    components.scheme = bundleURL.scheme == "https" || bundleURL.scheme == "exps" ? "https" : "http"
-    components.host = isServed ? bundleURL.host : "localhost"
-    components.port = isServed ? bundleURL.port : 8081
-    components.path = "/_expo/debugger"
-    components.queryItems = [
-      URLQueryItem(name: "applicationId", value: Bundle.main.bundleIdentifier ?? "")
-    ]
-    guard let url = components.url else { return }
-    let request = NSMutableURLRequest(url: url)
-    request.httpMethod = "PUT"
-    URLSession.shared.dataTask(with: request as URLRequest).resume()
+    EXKernel.sharedInstance().visibleApp.appManager.selectDevMenuItem(withKey: "dev-remote-debug")
   }
 
   func toggleFastRefresh() {
@@ -301,6 +285,14 @@ public class DevMenuManager: NSObject {
 
   @objc func setOnboardingFinished(_ finished: Bool) {
     DevMenuPreferences.isOnboardingFinished = finished
+  }
+
+  func setOnboardingContentHeight(_ height: CGFloat?) {
+    guard onboardingContentHeight != height else {
+      return
+    }
+    onboardingContentHeight = height
+    window?.invalidateSheetDetents()
   }
 
   @objc func getMotionGestureEnabled() -> Bool {

@@ -88,7 +88,7 @@ export function test(t) {
       i18n.locale = Localization.getLocales()[0].languageCode;
 
       const expoPredictedLangTag = Localization.getLocales()[0].languageCode;
-      const translation = i18n.translations[expoPredictedLangTag];
+      const translation = i18n.translations[expoPredictedLangTag] ?? en;
 
       t.expect(translation[target]).toBe(i18n.t(target));
     });

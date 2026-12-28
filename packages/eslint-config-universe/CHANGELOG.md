@@ -1,5 +1,11 @@
 # Changelog
 
+## 16.2.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 16.1.2
 
 ### Patch Changes

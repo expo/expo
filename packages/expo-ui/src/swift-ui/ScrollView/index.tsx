@@ -1,7 +1,5 @@
-import { requireNativeView } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Scroll phase emitted by the `onScrollPhaseChange(...)` modifier. Mirrors
@@ -44,10 +42,7 @@ export interface ScrollViewProps extends CommonViewModifierProps {
   showsIndicators?: boolean;
 }
 
-const ScrollViewNativeView: React.ComponentType<ScrollViewProps> = requireNativeView(
-  'ExpoUI',
-  'ScrollViewComponent'
-);
+const ScrollViewNativeView = requireExpoUIView<ScrollViewProps>('ScrollViewComponent');
 
 /**
  * SwiftUI `ScrollView` wrapper. To control scroll position, pair this with the
@@ -56,13 +51,5 @@ const ScrollViewNativeView: React.ComponentType<ScrollViewProps> = requireNative
  * in `withAnimation(...)` from `@expo/ui/swift-ui` for an animated one.
  */
 export function ScrollView(props: ScrollViewProps) {
-  const { modifiers, ...restProps } = props;
-
-  return (
-    <ScrollViewNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <ScrollViewNativeView {...withModifiers(props)} />;
 }

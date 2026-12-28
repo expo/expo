@@ -56,7 +56,7 @@ func userInfoToQueryString(_ userInfo: [String: NSSecureCoding]?) -> String {
 
 func prefixDeepLink(fragment: String) -> String {
   // This can happen when an NSUserActivity href is used to activate the app.
-  if fragment.starts(with: "/") {
+  if fragment.hasPrefix("/") {
     let schemes = InfoPlist.bundleURLSchemes()
     return "\(schemes[0]):/\(fragment)"
   }

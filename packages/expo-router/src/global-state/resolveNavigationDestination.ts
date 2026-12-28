@@ -1,10 +1,12 @@
-import isEqual from 'react-fast-compare';
-
-import { findRouteNodeByName, getValidInitialRouteName, type RouteNode } from '../Route';
+import isEqual from '../../vendor/react-fast-compare';
+import type { RouteNode } from '../Route';
 import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
-import { matchDynamicName } from '../matchers';
-import { appendInternalExpoRouterParams, type InternalExpoRouterParams } from '../navigationParams';
+import {
+  appendInternalExpoRouterParams,
+  INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  type InternalExpoRouterParams,
+} from '../navigationParams';
 import { createInitialState } from '../react-navigation/core/createInitialState';
 import type {
   NavigationAction,
@@ -15,8 +17,11 @@ import type {
 } from '../react-navigation/routers';
 import type { RouteState } from '../react-navigation/routers/attachRouteState';
 import { createRouteKeyMinter, getChainFromRouteKey } from '../react-navigation/routers/stateKeys';
+import { isActionHandled } from '../react-navigation/routers/utils';
+import { findRouteNodeByName, getValidInitialRouteName } from '../routeNode';
 import { sortRoutesWithInitial } from '../sortRoutes';
-import type { RouterRegistry } from './routerRegistry';
+import { getSingularId } from '../utils/getSingularId';
+import type { RouterRegistry, RouterRegistryEntry } from './routerRegistry';
 
 type DestinationAction = NavigationAction & {
   payload: {
@@ -56,7 +61,7 @@ export function resolveNavigationDestination({
   action,
   withAnchor = false,
   internalParams = {},
-}: Options): DestinationAction {
+}: Options): DestinationAction | undefined {
   if (!supportedActionTypes.has(action.type)) {
     throw new Error(`Unsupported destination action type: ${action.type}`);
   }
@@ -65,22 +70,40 @@ export function resolveNavigationDestination({
   let current = navigationState;
   let node = routeNode;
   let descended = false;
+  const isPreload = action.type === 'PRELOAD';
+  const isOrdinaryPreload =
+    isPreload && internalParams[INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME] === undefined;
 
   while (true) {
     const targetRoute = getFocusedRoute(target);
-    const currentRoute =
-      current.type === 'tab' && action.type === 'PRELOAD'
-        ? current.routes.find((route) => route.name === targetRoute?.name)
-        : current.routes[current.index];
-    const childNode = findDestinationNode(node, targetRoute?.name);
     const childTarget = targetRoute?.state;
+    const entry = registry.get(current.key);
+    const isStackPreload = isOrdinaryPreload && (current.type ?? entry?.type) === 'stack';
+    // A configured ID can match a covered stack layout or a different dynamic path.
+    const matchedStackLayout =
+      isStackPreload && targetRoute && childTarget
+        ? getActiveStackPreloadRoute(current, targetRoute, entry)
+        : undefined;
+    const currentRoute =
+      matchedStackLayout ??
+      (isPreload && current.type === 'tab'
+        ? current.routes.find((route) => route.name === targetRoute?.name)
+        : current.routes[current.index]);
+    const canReuseFocusedLayout =
+      targetRoute &&
+      currentRoute &&
+      routesMatch(targetRoute, currentRoute) &&
+      (!isStackPreload ||
+        entry?.getRouteId?.(targetRoute.name, targetRoute.params ?? {}) ===
+          entry?.getRouteId?.(currentRoute.name, currentRoute.params));
+    const childNode = findDestinationNode(node, targetRoute?.name);
     const childState = currentRoute?.state;
 
     if (
       !targetRoute ||
       !childNode ||
       !currentRoute ||
-      !routesMatch(targetRoute, currentRoute) ||
+      (!matchedStackLayout && !canReuseFocusedLayout) ||
       !childTarget ||
       childState?.stale !== false ||
       !registry.has(childState.key)
@@ -99,9 +122,7 @@ export function resolveNavigationDestination({
         params: appendInternalExpoRouterParams(childRoute.params, internalParams),
       },
     };
-    if (
-      getSelectedRoute(registry.get(childState.key)?.reduce(childState, probeAction)) === undefined
-    ) {
+    if (getSelection(registry.get(childState.key)?.reduce(childState, probeAction)) === undefined) {
       break;
     }
 
@@ -120,6 +141,7 @@ export function resolveNavigationDestination({
     targetState: target,
     navigationState: current,
     routeNode: node,
+    rootRouteNode: routeNode,
     registry,
     action: resolvedAction,
     withAnchor,
@@ -127,34 +149,67 @@ export function resolveNavigationDestination({
   });
 }
 
+function getActiveStackPreloadRoute(
+  state: NavigationState,
+  target: PartialRoute<Route<string>>,
+  entry: RouterRegistryEntry | undefined
+) {
+  const result = entry?.reduce(state, {
+    type: 'PRELOAD',
+    payload: { name: target.name, params: target.params ?? {} },
+  });
+  const selectedKey = getSelection(result)?.route.key;
+  return state.routes.slice(0, state.index + 1).find((route) => route.key === selectedKey);
+}
+
 function createResolvedAction({
   targetState,
   navigationState,
   routeNode,
+  rootRouteNode,
   registry,
   action,
   withAnchor = false,
   internalParams = {},
-}: Omit<Options, 'action'> & { action: DestinationAction }): DestinationAction {
+}: Omit<Options, 'action'> & {
+  action: DestinationAction;
+  rootRouteNode: RouteNode;
+}): DestinationAction | undefined {
   const targetRoute = getFocusedRoute(targetState);
   if (!targetRoute) {
     return action;
   }
 
   const params = appendInternalExpoRouterParams(targetRoute.params, internalParams) ?? {};
+  const childTarget = targetRoute.state;
+  const childNode = findDestinationNode(routeNode, targetRoute.name);
+  const { pop, ...actionPayload } = action.payload;
+  const shouldPop =
+    pop === true &&
+    shouldPopTo({ targetRoute, navigationState, routeNode, rootRouteNode, childNode });
   const payload = {
-    ...action.payload,
+    ...actionPayload,
+    ...(shouldPop ? { pop } : undefined),
     name: targetRoute.name,
     params,
+    // The stack reuses a prepared layout only when its nested route matches this target.
+    ...(childTarget && { preloadTarget: childTarget }),
     ...(targetRoute.path !== undefined ? { path: targetRoute.path } : undefined),
   };
   const baseAction = { ...action, payload };
-  const result = registry.get(navigationState.key)?.reduce(navigationState, baseAction);
-  const selectedRoute = getSelectedRoute(result);
-  const childTarget = targetRoute.state;
-  const childNode = findDestinationNode(routeNode, targetRoute.name);
+  const entry = registry.get(navigationState.key);
+  // A rejection at any level rejects the whole navigation, so no parent focuses this navigator.
+  if (entry?.isRejectedNavigation?.(baseAction)) {
+    return undefined;
+  }
+  const result = entry?.reduce(navigationState, baseAction);
+  const selectedRoute = getSelection(result)?.route;
 
   if (!childTarget || !childNode) {
+    return baseAction;
+  }
+  // The nested state of a blocked route does not apply to its `redirectTo` route.
+  if (selectedRoute && selectedRoute.name !== targetRoute.name) {
     return baseAction;
   }
 
@@ -166,12 +221,18 @@ function createResolvedAction({
     targetState: childTarget,
     navigationState: selectedRoute?.state,
     routeNode: childNode,
+    rootRouteNode,
     registry,
     withAnchor,
     internalParams,
     parentChain,
     previewKey: action.payload.__internal__PreviewKey,
+    // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.
+    pop: pop === true || action.type === 'POP_TO',
   });
+  if (!childState) {
+    return undefined;
+  }
 
   return {
     ...baseAction,
@@ -186,21 +247,26 @@ function resolveState({
   targetState,
   navigationState,
   routeNode,
+  rootRouteNode,
   registry,
   withAnchor,
   internalParams,
   parentChain,
   previewKey,
+  pop,
 }: {
   targetState: PartialState<NavigationState>;
   navigationState: NavigationState | PartialState<NavigationState> | undefined;
   routeNode: RouteNode;
+  rootRouteNode: RouteNode;
   registry: RouterRegistry;
   withAnchor: boolean;
   internalParams: InternalExpoRouterParams;
   parentChain: string;
   previewKey?: string;
-}): NavigationState {
+  /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
+  pop?: boolean;
+}): NavigationState | undefined {
   if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
@@ -214,20 +280,25 @@ function resolveState({
     targetState: targetState as ResultState,
     navigationState,
     routeNode,
+    rootRouteNode,
     registry,
     action: {
       type: 'NAVIGATE',
-      payload: { __internal__PreviewKey: previewKey },
+      payload: { __internal__PreviewKey: previewKey, ...(pop ? { pop } : undefined) },
     },
     withAnchor,
     internalParams,
   });
+  if (!action) {
+    return undefined;
+  }
   const result = registry.get(navigationState.key)?.reduce(navigationState, action);
-  if (result?.state.stale !== false || getSelectedRoute(result) === undefined) {
+  const selection = getSelection(result);
+  if (!selection) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
 
-  return isEqual(result.state, navigationState) ? navigationState : result.state;
+  return isEqual(selection.state, navigationState) ? navigationState : selection.state;
 }
 
 function createDestinationState(
@@ -323,11 +394,44 @@ function routesMatch(
     return false;
   }
 
-  const dynamic = matchDynamicName(targetRoute.name);
   return (
-    !dynamic ||
-    (targetRoute.params as Record<string, unknown> | undefined)?.[dynamic.name] ===
-      (currentRoute.params as Record<string, unknown> | undefined)?.[dynamic.name]
+    getSingularId(targetRoute.name, { params: targetRoute.params }) ===
+    getSingularId(currentRoute.name, { params: currentRoute.params })
+  );
+}
+
+/**
+ * Whether a `pop` request should apply to the target in this navigator. This follows React
+ * Navigation's `getActionFromState`, which incoming links used before: the root layout's navigator
+ * pops only to a route that holds a navigator, and every navigator below it pops to the target
+ * screen too. Stacks pop to the last route with the target's name, so for a dynamic route that
+ * route must also have the target's params; otherwise the link pushes a new instance instead of
+ * taking over another one.
+ */
+function shouldPopTo({
+  targetRoute,
+  navigationState,
+  routeNode,
+  rootRouteNode,
+  childNode,
+}: {
+  targetRoute: PartialRoute<Route<string>>;
+  navigationState: NavigationState;
+  routeNode: RouteNode;
+  rootRouteNode: RouteNode;
+  childNode: RouteNode | null | undefined;
+}) {
+  const isRootLayoutNavigator =
+    routeNode === rootRouteNode && targetRoute.name !== INTERNAL_SLOT_NAME;
+  const holdsNavigator = targetRoute.state !== undefined || (childNode?.children.length ?? 0) > 0;
+  if (isRootLayoutNavigator && !holdsNavigator) {
+    return false;
+  }
+  const popTarget = navigationState.routes.findLast((route) => route.name === targetRoute.name);
+  return (
+    !popTarget ||
+    getSingularId(targetRoute.name, { params: targetRoute.params }) ===
+      getSingularId(popTarget.name, { params: popTarget.params })
   );
 }
 
@@ -335,19 +439,17 @@ function findDestinationNode(routeNode: RouteNode, routeName: string | undefined
   return routeName === INTERNAL_SLOT_NAME ? routeNode : findRouteNodeByName(routeNode, routeName);
 }
 
-function getSelectedRoute(
-  result:
-    | {
-        state: NavigationState | PartialState<NavigationState>;
-        affectedRouteKey: string | undefined;
-      }
-    | null
-    | undefined
-) {
-  if (result?.state.stale !== false || result.affectedRouteKey === undefined) {
+function getSelection(result: ReturnType<RouterRegistryEntry['reduce']> | undefined) {
+  if (
+    result === undefined ||
+    !isActionHandled(result) ||
+    result.state.stale !== false ||
+    result.affectedRouteKey === undefined
+  ) {
     return undefined;
   }
-  return result.state.routes.find((route) => route.key === result.affectedRouteKey);
+  const route = result.state.routes.find((route) => route.key === result.affectedRouteKey);
+  return route && { state: result.state, route };
 }
 
 function markState<T extends NavigationState>(state: T): T & RouteState {

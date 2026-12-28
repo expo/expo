@@ -11,6 +11,7 @@ import com.facebook.react.bridge.JSBundleLoader
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.build.ReactBuildConfig
+import com.facebook.react.devsupport.DevSupportManagerBase
 import com.facebook.react.devsupport.DevSupportManagerFactory
 import com.facebook.react.defaults.DefaultComponentsRegistry
 import com.facebook.react.defaults.DefaultTurboModuleManagerDelegate
@@ -21,6 +22,8 @@ import com.facebook.react.runtime.ReactHostDelegate
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.runtime.hermes.HermesInstance
 import expo.modules.core.interfaces.ReactNativeHostHandler
+import expo.modules.devbanner.ExpoDevLoadingViewManager
+import expo.modules.v2.ExpoModulesV2ViewsPackage
 import java.lang.ref.WeakReference
 
 object ExpoReactHostFactory {
@@ -83,11 +86,13 @@ object ExpoReactHostFactory {
       get() = packageList
 
     override fun handleInstanceException(error: Exception) {
-      if (hostHandlers.isEmpty()) {
+      // Every handler sees the exception. One that no handler takes is rethrown, as React Native's
+      // default host delegate does, so the process ends and crash reporters record it.
+      val handled = hostHandlers
+        .map { handler -> handler.handleReactInstanceException(hostDelegateUseDeveloperSupport, error) }
+        .any { it }
+      if (!handled) {
         throw error
-      }
-      hostHandlers.forEach { handler ->
-        handler.onReactInstanceException(hostDelegateUseDeveloperSupport, error)
       }
     }
   }
@@ -112,7 +117,7 @@ object ExpoReactHostFactory {
 
       val reactHostDelegate = ExpoReactHostDelegate(
         WeakReference(context),
-        packageList,
+        packageList + ExpoModulesV2ViewsPackage(),
         jsMainModulePath,
         jsBundleAssetPath,
         jsBundleFilePath,
@@ -137,6 +142,10 @@ object ExpoReactHostFactory {
           useDevSupport = useDevSupport,
           devSupportManagerFactory = devSupportManagerFactory
         )
+
+      (reactHostImpl.devSupportManager as? DevSupportManagerBase)?.let { devSupportManager ->
+        devSupportManager.devLoadingViewManager = ExpoDevLoadingViewManager { devSupportManager.currentActivity }
+      }
 
       hostHandlers.forEach { handler ->
         handler.onDidCreateReactHost(context, reactHostImpl)

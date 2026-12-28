@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Animated, Platform, StyleSheet } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { getHeaderTitle, Header, SafeAreaProviderCompat, Screen } from '../../elements';
@@ -30,7 +30,6 @@ type Props = BottomTabNavigationConfig & {
   popNestedStackToTop: (routeKey: string) => void;
 };
 
-const EPSILON = 1e-5;
 const STATE_INACTIVE = 0;
 const STATE_TRANSITIONING_OR_BELOW_TOP = 1;
 const STATE_ON_TOP = 2;
@@ -47,7 +46,7 @@ const NAMED_TRANSITIONS_PRESETS = {
   },
 } as const;
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 const hasAnimation = (options: BottomTabNavigationOptions) => {
   const { animation, transitionSpec } = options;
@@ -70,9 +69,9 @@ export function BottomTabView(props: Props) {
     navigateToTab,
     popNestedStackToTop,
     safeAreaInsets,
-    detachInactiveScreens = Platform.OS === 'web' ||
-      Platform.OS === 'android' ||
-      Platform.OS === 'ios',
+    detachInactiveScreens = process.env.EXPO_OS === 'web' ||
+      process.env.EXPO_OS === 'android' ||
+      process.env.EXPO_OS === 'ios',
   } = props;
 
   const focusedRouteKey = state.routes[state.index]!.key;
@@ -80,12 +79,31 @@ export function BottomTabView(props: Props) {
   const previousRouteKeyRef = React.useRef(focusedRouteKey);
   const tabAnims = useAnimatedHashMap(state);
 
+  const [lastUpdate, setLastUpdate] = React.useState<{
+    current: string;
+    previous?: string;
+    animating: boolean;
+  }>({
+    current: focusedRouteKey,
+    animating: false,
+  });
+
+  if (lastUpdate.current !== focusedRouteKey) {
+    setLastUpdate({
+      current: focusedRouteKey,
+      previous: lastUpdate.current,
+      animating: true,
+    });
+  }
+
   React.useEffect(() => {
     const previousRouteKey = previousRouteKeyRef.current;
 
     const shouldPopPreviousToTop =
       previousRouteKey !== focusedRouteKey &&
       !!descriptors[previousRouteKey]?.options.popToTopOnBlur;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const animateToIndex = () => {
       if (previousRouteKey !== focusedRouteKey) {
@@ -116,7 +134,7 @@ export function BottomTabView(props: Props) {
 
             const toValue = index === state.index ? 0 : index >= state.index ? 1 : -1;
 
-            return Animated[spec.animation](tabAnims[route.key]!, {
+            return Animated[spec.animation](tabAnims[route.name]!, {
               ...spec.config,
               toValue,
               useNativeDriver,
@@ -134,12 +152,28 @@ export function BottomTabView(props: Props) {
             target: focusedRouteKey,
           });
         }
+
+        if (finished) {
+          // Delay clearing so the previous screen stays attached
+          // This will give time for any native logic to run
+          timer = setTimeout(() => {
+            setLastUpdate((update) =>
+              update.animating ? { ...update, animating: false } : update
+            );
+          }, 32);
+        }
       });
     };
 
     animateToIndex();
 
     previousRouteKeyRef.current = focusedRouteKey;
+
+    return () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
+    };
   }, [
     descriptors,
     focusedRouteKey,
@@ -235,23 +269,19 @@ export function BottomTabView(props: Props) {
           const { sceneStyle } =
             sceneStyleInterpolator?.({
               current: {
-                progress: tabAnims[route.key]!,
+                progress: tabAnims[route.name]!,
               },
             }) ?? {};
 
           const animationEnabled = hasAnimation(descriptor.options);
+          const isAnimatingRoute =
+            lastUpdate.animating &&
+            (lastUpdate.previous === route.key || lastUpdate.current === route.key);
+
           const activityState = isFocused
             ? STATE_ON_TOP // the screen is on top after the transition
-            : animationEnabled // is animation is not enabled, immediately move to inactive state
-              ? tabAnims[route.key]!.interpolate({
-                  inputRange: [0, 1 - EPSILON, 1],
-                  outputRange: [
-                    STATE_TRANSITIONING_OR_BELOW_TOP, // screen visible during transition
-                    STATE_TRANSITIONING_OR_BELOW_TOP,
-                    STATE_INACTIVE, // the screen is detached after transition
-                  ],
-                  extrapolate: 'extend',
-                })
+            : animationEnabled && isAnimatingRoute // if animation is not enabled, immediately move to inactive state
+              ? STATE_TRANSITIONING_OR_BELOW_TOP // screen visible during transition
               : STATE_INACTIVE;
 
           return (

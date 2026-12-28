@@ -1,6 +1,7 @@
 import { Slider as ComposeSlider } from '@expo/ui/jetpack-compose';
 import { testID as testIDModifier } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { SliderProps } from './types';
 
 export function Slider({
@@ -13,6 +14,7 @@ export function Slider({
   testID,
   modifiers,
 }: SliderProps) {
+  const autoHost = useAutoHost('fullWidth');
   // Android `steps` = number of discrete intervals between min and max.
   // Universal `step` = increment size. Convert: steps = (max - min) / step - 1.
   let steps: number | undefined;
@@ -27,7 +29,7 @@ export function Slider({
       ? (v: number) => onValueChange(Math.round((v - min) / step) * step + min)
       : onValueChange;
 
-  return (
+  return autoHost.render(
     <ComposeSlider
       value={value}
       onValueChange={handleValueChange}

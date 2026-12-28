@@ -1,5 +1,7 @@
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+
+import { useIsHydrated } from '~/common/useIsHydrated';
 
 import { SelectCard } from './SelectCard';
 
@@ -8,24 +10,11 @@ type DevelopmentMode = 'expo-go' | 'development-build';
 export function DevelopmentModeForm() {
   const router = useRouter();
   const { query, isReady } = router;
-  const [mode, setMode] = useState<DevelopmentMode | null>(null);
-
-  useEffect(
-    function queryDidUpdate() {
-      if (isReady) {
-        if (query.mode) {
-          setMode(query.mode as DevelopmentMode);
-        } else {
-          setMode('expo-go');
-        }
-      }
-    },
-    [query.mode, isReady]
-  );
+  const queryMode = query.mode ? (query.mode as DevelopmentMode) : 'expo-go';
+  const isQueryReady = useIsHydrated() && isReady;
+  const mode = isQueryReady ? queryMode : null;
 
   function onRadioChange(mode: DevelopmentMode) {
-    setMode(mode);
-
     void router.push(
       {
         query: {
@@ -39,7 +28,7 @@ export function DevelopmentModeForm() {
   }
 
   return (
-    <div className="flex flex-wrap gap-4">
+    <div role="group" aria-label="Development mode" className="flex flex-wrap gap-4">
       <SelectCard
         imgSrc="/static/images/get-started/expo-go.png"
         darkImgSrc="/static/images/get-started/expo-go-dark.png"

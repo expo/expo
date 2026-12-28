@@ -9,14 +9,15 @@ import { env, envIsWebcontainer } from '../../utils/env';
 import { CommandError } from '../../utils/errors';
 import { isInteractive } from '../../utils/interactive';
 import { openBrowserAsync } from '../../utils/open';
+import { withProgramStatus } from '../../utils/programStatus';
 import type { BaseResolveDeviceProps, PlatformManager } from '../platforms/PlatformManager';
 import { AsyncNgrok } from './AsyncNgrok';
 import { AsyncWsTunnel } from './AsyncWsTunnel';
 import { Bonjour } from './Bonjour';
-import DevToolsPluginManager from './DevToolsPluginManager';
 import { DevelopmentSession } from './DevelopmentSession';
 import type { CreateURLOptions } from './UrlCreator';
 import { UrlCreator } from './UrlCreator';
+import DevToolsPluginManager from './devtools/DevToolsPluginManager';
 import { debugEvent } from './events';
 import type { PlatformBundlers } from './platformBundlers';
 
@@ -126,6 +127,7 @@ export abstract class BundlerDevServer {
   protected bonjour: Bonjour | null = null;
   /** Http server and related info. */
   protected instance: DevServerInstance | null = null;
+  private isHeadless = false;
   /** Native platform interfaces for opening projects.  */
   private platformManagers: { [K in keyof PlatformManagers]?: PlatformManagers[K] | undefined } =
     {};
@@ -192,6 +194,7 @@ export abstract class BundlerDevServer {
       instance = await this.startImplementationAsync(options);
     }
 
+    this.isHeadless = !!options.headless;
     this.setInstance(instance);
     await this.postStartAsync(options);
     const url =
@@ -216,6 +219,9 @@ export abstract class BundlerDevServer {
   public async waitForTypeScriptAsync(): Promise<boolean> {
     return false;
   }
+
+  /** Shows a menu pinned under the terminal logs, or removes it when `message` is `null`. */
+  public setTerminalMenu(_message: string | null): void {}
 
   public abstract startTypeScriptServices(): Promise<void>;
 
@@ -331,6 +337,7 @@ export abstract class BundlerDevServer {
   protected async startBonjourAsync() {
     // This is used to make Expo Go open the project in either Expo Go, or the web browser.
     // Must come after ngrok (`startTunnelAsync`) setup.
+    if (this.isHeadless) return;
     if (!this.bonjour) {
       this.bonjour = new Bonjour(this.projectRoot, this.getInstance()?.location.port);
     }
@@ -376,6 +383,7 @@ export abstract class BundlerDevServer {
   /** Stop the running dev server instance. */
   async stopAsync() {
     const stoppedAt = Date.now();
+    const hadOwnedInstance = this.instance != null && !this.isHeadless;
     // Reset url creator
     this.urlCreator = undefined;
     // Keep `resolvedPort`: the manifest middleware still builds URLs until the server closes below.
@@ -425,7 +433,9 @@ export abstract class BundlerDevServer {
       }
     );
 
-    event('stop', { bundler: this.name, ms: Date.now() - stoppedAt });
+    if (hadOwnedInstance) {
+      event('stop', { bundler: this.name, ms: Date.now() - stoppedAt });
+    }
   }
 
   // TODO(@kitten): This should be created top-down rather than bottom up from implementors
@@ -471,7 +481,7 @@ export abstract class BundlerDevServer {
 
     // If we have an active WS tunnel instance, we always need to return the tunnel location.
     if (this.tunnel && this.tunnel instanceof AsyncWsTunnel) {
-      return this.getUrlCreator().constructUrl();
+      return this.getUrlCreator().constructUrl({ scheme: 'http' });
     }
 
     const { location } = instance;
@@ -528,7 +538,10 @@ export abstract class BundlerDevServer {
 
     const runtime = this.isTargetingNative() ? (this.isDevClient ? 'custom' : 'expo') : 'web';
     const manager = await this.getPlatformManagerAsync(launchTarget);
-    return manager.openAsync({ runtime }, resolver);
+    return withProgramStatus(
+      { state: 'working', msg: `Opening on ${launchTarget === 'simulator' ? 'iOS' : 'Android'}` },
+      () => manager.openAsync({ runtime }, resolver)
+    );
   }
 
   /** Open the dev server in a runtime. */

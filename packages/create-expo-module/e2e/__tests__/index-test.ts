@@ -3,6 +3,7 @@ import path from 'path';
 
 import {
   createFakeProject,
+  createLocalTemplateAsync,
   createTestPath,
   ensureFolderExists,
   execute,
@@ -13,13 +14,15 @@ import {
   getTestPath,
   projectRoot,
   readJson,
+  runScriptPassing,
 } from './utils';
 
-/** Absolute path to the local expo-module-template package */
-const localTemplatePath = path.resolve(__dirname, '../../../expo-module-template');
+const localTemplateRoot = getTemporaryPath();
+let localTemplatePath: string;
 
 beforeAll(async () => {
   ensureFolderExists(projectRoot);
+  localTemplatePath = await createLocalTemplateAsync(localTemplateRoot);
 });
 
 afterAll(async () => {
@@ -27,6 +30,7 @@ afterAll(async () => {
   if (fs.existsSync(projectRoot)) {
     await fs.promises.rm(projectRoot, { recursive: true, force: true });
   }
+  await fs.promises.rm(localTemplateRoot, { recursive: true, force: true });
 });
 
 describe('CLI flags', () => {
@@ -73,7 +77,7 @@ describe('--platform option', () => {
     expectFileExists(projectName, 'expo-module.config.json');
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
 
     // Platform directories should reflect the selected platforms
@@ -106,8 +110,8 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
     expectFileExists(projectName, 'ios');
@@ -136,8 +140,8 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
 
     // Both platform directories should be present
     expectFileExists(projectName, 'ios');
@@ -200,7 +204,7 @@ describe('--platform option', () => {
 
     const moduleConfig = readJson(projectName, 'expo-module.config.json');
     expect(moduleConfig.platforms).toEqual(['android']);
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.android).toBeUndefined();
     expect(moduleConfig.apple).toBeUndefined();
 
     // android/ should exist, ios/ should not
@@ -233,8 +237,8 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple', 'android', 'web']);
-    expect(moduleConfig.apple).toBeDefined();
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
+    expect(moduleConfig.android).toBeUndefined();
   });
 
   it('warns about and ignores invalid values when mixed with valid ones', async () => {
@@ -255,7 +259,7 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['apple']);
-    expect(moduleConfig.apple).toBeDefined();
+    expect(moduleConfig.apple).toBeUndefined();
     expect(moduleConfig.android).toBeUndefined();
   });
 
@@ -263,7 +267,16 @@ describe('--platform option', () => {
     const fakeProject = createFakeProject('local-platform-project');
 
     await executePassing(
-      ['my-module', '--local', '--platform', 'android', '--source', localTemplatePath],
+      [
+        'my-module',
+        '--local',
+        '--platform',
+        'android',
+        '--source',
+        localTemplatePath,
+        '--package-manager',
+        'pnpm',
+      ],
       { cwd: fakeProject }
     );
 
@@ -272,12 +285,15 @@ describe('--platform option', () => {
       'expo-module.config.json'
     );
     expect(moduleConfig.platforms).toEqual(['android']);
-    expect(moduleConfig.android).toBeDefined();
+    expect(moduleConfig.android).toBeUndefined();
     expect(moduleConfig.apple).toBeUndefined();
 
     // android/ should exist, ios/ should not
     expectFileExists('local-platform-project/modules/my-module', 'android');
     expectFileNotExists('local-platform-project/modules/my-module', 'ios');
+
+    // Local modules never get their own pnpm-workspace.yaml
+    expectFileNotExists('local-platform-project/modules/my-module', 'pnpm-workspace.yaml');
 
     // Web stub should be present
     expect(
@@ -312,6 +328,8 @@ describe('non-interactive module creation', () => {
       'https://github.com/test',
       '--repo',
       'https://github.com/test/ci-module',
+      '--package-manager',
+      'pnpm',
     ]);
 
     // Check essential files exist
@@ -333,6 +351,23 @@ describe('non-interactive module creation', () => {
 
     // The module should be built (TypeScript compiled)
     expectFileExists(projectName, 'build');
+
+    // The template's lint and test setup should work with its dependencies
+    await runScriptPassing(projectName, 'lint');
+    fs.mkdirSync(getTestPath(projectName, 'src/__tests__'));
+    fs.writeFileSync(
+      getTestPath(projectName, 'src/__tests__/smoke-test.ts'),
+      [
+        `import { Platform } from 'react-native';`,
+        ``,
+        `it('runs with the jest-expo preset', () => {`,
+        `  expect(Platform.OS).toBe('ios');`,
+        `});`,
+        ``,
+      ].join('\n')
+    );
+    const testResult = await runScriptPassing(projectName, 'test');
+    expect(testResult.stderr).toMatch(/Tests:\s+1 passed/);
   });
 
   it('warns when target directory is not empty but continues', async () => {
@@ -601,6 +636,8 @@ describe('add-platform-support', () => {
       `expo.modules.${slug.replace(/-/g, '')}`,
       '--platform',
       ...platforms,
+      '--modules-api',
+      'v1',
       '--source',
       localTemplatePath,
     ];
@@ -803,7 +840,7 @@ export default requireNativeModule<NativeModuleShape>('ExpoImage');
       path.join(modulePath, 'ios', 'ApsNameFallbackModule.swift'),
       'utf-8'
     );
-    expect(swiftContent).toContain('Name("ExpoImage")');
+    expect(swiftContent).toContain('@ExpoModule("ExpoImage")');
   });
 
   it('aborts when the requested platform is already supported', async () => {
@@ -905,5 +942,33 @@ export default requireNativeModule<NativeModuleShape>('ExpoImage');
     const ktContent = fs.readFileSync(path.join(pkgDir, moduleKt), 'utf-8');
     expect(ktContent).toContain('View(');
     expect(ktContent).not.toContain('AsyncFunction(');
+  });
+});
+
+describe('standalone SharedObject imports', () => {
+  it('installs and builds outside an Expo app', async () => {
+    const projectName = 'shared-object-standalone';
+    await executePassing([
+      projectName,
+      '--no-example',
+      '--name',
+      'DependencyProbe',
+      '--package-manager',
+      'npm',
+      '--author-name',
+      'Test',
+      '--author-email',
+      'test@example.com',
+      '--author-url',
+      'https://example.com',
+      '--repo',
+      'https://example.com/module',
+      '--features',
+      'SharedObject',
+      '--source',
+      localTemplatePath,
+    ]);
+
+    expectFileExists(projectName, 'build/DependencyProbeModuleSharedObject.d.ts');
   });
 });

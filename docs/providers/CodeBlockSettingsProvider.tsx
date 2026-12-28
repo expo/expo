@@ -1,7 +1,5 @@
-import { Themes } from '@expo/styleguide';
+import { Themes, useLocalStorage } from '@expo/styleguide';
 import { createContext, type Dispatch, type PropsWithChildren, useContext } from 'react';
-
-import { useLocalStorage } from '~/common/useLocalStorage';
 
 type CodeBlockSettingsContextType = {
   preferredTheme: Themes;
@@ -21,10 +19,12 @@ export function CodeBlockSettingsProvider({ children }: PropsWithChildren) {
   const [preferredTheme, setPreferredTheme] = useLocalStorage({
     defaultValue: Themes.AUTO,
     name: 'CODEBLOCK_THEME',
+    prefix: '@expo-docs/useLocalStorage/',
   });
   const [wordWrap, setWordWrap] = useLocalStorage({
     defaultValue: false,
     name: 'CODEBLOCK_WORDWRAP',
+    prefix: '@expo-docs/useLocalStorage/',
   });
 
   return (

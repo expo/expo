@@ -1,5 +1,90 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Do not log the Android media library permission warning in Expo Go on iOS. ([#55577](https://github.com/expo/expo/pull/55577) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.2
+
+### Patch Changes
+
+- [Android] `Asset.getWidth()` and `Asset.getHeight()` return `0` when the media store does not know the asset size, as on iOS. Before, they rejected the promise. ([#55487](https://github.com/expo/expo/pull/55487) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Add a `Package.swift` for the React Native image loader, so React Native's Swift Package Manager autolinking can build it. A `react-native.config.js` points React Native at it. ([#55009](https://github.com/expo/expo/pull/55009) by [@chrfalch](https://github.com/chrfalch))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Add the `MediaLibrary` namespace with `getPermissions`, `requestPermissions`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. Deprecate the top-level `getPermissionsAsync`, `requestPermissionsAsync`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. ([#53581](https://github.com/expo/expo/pull/53581) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Allow album names with punctuation and emoji (for example "17.–24. May" or "Tom & Jerry") in `Album.create()`, which threw "Invalid relative path". ([#54843](https://github.com/expo/expo/pull/54843) by [@devonik](https://github.com/devonik))
+- [iOS] Restore React Native Image support for photo-library asset URLs by linking the image loader as a separate React Native pod. ([#52744](https://github.com/expo/expo/pull/52744) by [@kitten](https://github.com/kitten))
+
+## 58.0.12
+
+### Patch Changes
+
+- Restore `accessPrivileges` on the `PermissionResponse` returned by `getPermissionsAsync`, `requestPermissionsAsync`, and `usePermissions`. ([#52053](https://github.com/expo/expo/pull/52053) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.11
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.10
+
+### Patch Changes
+
+- [iOS] Add `Query.contains()` and `AssetField.MEDIA_SUBTYPES` to filter assets by `MediaSubtype`, for example screenshots or Live Photos. ([#51515](https://github.com/expo/expo/pull/51515) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.9
+
+### Patch Changes
+
+- [iOS] Add `mediaSubtypes` to `AssetInfo` and `AssetMetadata`, so `Asset.getInfo()` and `Query.exeForMetadata()` return an asset's subtypes. ([#51514](https://github.com/expo/expo/pull/51514) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Add the `animation` and `screenRecording` media subtypes. ([#51513](https://github.com/expo/expo/pull/51513) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.8
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.7
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.6
+
+### Patch Changes
+
+- [Android] Fix assets moved with `Album.create` (with `moveAssets` set to `true`) or `album.add` sometimes disappearing from the media library. The file was moved, but its MediaStore entry was deleted, so it only showed up again after a rescan, with a new ID. ([#50817](https://github.com/expo/expo/pull/50817) by [@devonik](https://github.com/devonik))
+
+## 58.0.5
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
 ## 58.0.4
 
 ### Patch Changes

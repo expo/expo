@@ -16,6 +16,17 @@ module Pod
       Kernel.warn(*args)
     end
   end
+
+  # The scan reads Podfile.properties.json from here, which is the app's ios dir once the dump runs.
+  class Config
+    def self.instance
+      @instance ||= new
+    end
+
+    def installation_root
+      Dir.pwd
+    end
+  end
 end
 
 class String

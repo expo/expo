@@ -25,9 +25,10 @@ public enum CheckAutomaticallyConfig: Int {
   }
 }
 
-public enum UpdatesConfigError: Error, Sendable, LocalizedError {
+public enum UpdatesConfigError: Error, Sendable, LocalizedError, Equatable {
   case ExpoUpdatesConfigPlistError
   case ExpoUpdatesConfigMissingURLError
+  case ExpoUpdatesConfigInvalidURLError(String)
   case ExpoUpdatesMissingRuntimeVersionError
   case ExpoUpdatesInvalidMaxUpdatesToKeepError
 
@@ -37,6 +38,8 @@ public enum UpdatesConfigError: Error, Sendable, LocalizedError {
       return "Expo.plist not found in bundle or invalid"
     case .ExpoUpdatesConfigMissingURLError:
       return "Config for expo-updates missing URL"
+    case let .ExpoUpdatesConfigInvalidURLError(url):
+      return "Config for expo-updates invalid URL: \(url)"
     case .ExpoUpdatesMissingRuntimeVersionError:
       return "Config for expo-updates missing runtime version"
     case .ExpoUpdatesInvalidMaxUpdatesToKeepError:
@@ -52,6 +55,26 @@ public enum UpdatesConfigurationValidationResult {
   case InvalidMissingURL
   case InvalidMissingRuntimeVersion
   case InvalidMaxUpdatesToKeep
+
+  /**
+   The `reason` value of the configuration log entries, the same on iOS and Android.
+   */
+  var logReason: String {
+    switch self {
+    case .Valid:
+      return "valid"
+    case .InvalidNotEnabled:
+      return "notEnabled"
+    case .InvalidPlistError:
+      return "invalidPlist"
+    case .InvalidMissingURL:
+      return "missingUrl"
+    case .InvalidMissingRuntimeVersion:
+      return "missingRuntimeVersion"
+    case .InvalidMaxUpdatesToKeep:
+      return "invalidMaxUpdatesToKeep"
+    }
+  }
 }
 
 /**
@@ -74,6 +97,7 @@ public final class UpdatesConfig: NSObject {
   public static let EXUpdatesConfigScopeKeyKey = "EXUpdatesScopeKey"
   public static let EXUpdatesConfigUpdateUrlKey = "EXUpdatesURL"
   public static let EXUpdatesConfigRequestHeadersKey = "EXUpdatesRequestHeaders"
+  public static let EXUpdatesConfigManifestRequestHeadersKey = "EXUpdatesManifestRequestHeaders"
   public static let EXUpdatesConfigLaunchWaitMsKey = "EXUpdatesLaunchWaitMs"
   public static let EXUpdatesConfigCheckOnLaunchKey = "EXUpdatesCheckOnLaunch"
   public static let EXUpdatesConfigRuntimeVersionKey = "EXUpdatesRuntimeVersion"
@@ -100,6 +124,8 @@ public final class UpdatesConfig: NSObject {
   public let originalEmbeddedUpdateUrl: URL
   public let requestHeaders: [String: String]
   public let originalEmbeddedRequestHeaders: [String: String]
+  // used only in Expo Go, sent only with the manifest request
+  public let manifestRequestHeaders: [String: String]
   public let launchWaitMs: Int
   public let checkOnLaunch: CheckAutomaticallyConfig
   public let codeSigningConfiguration: CodeSigningConfiguration?
@@ -123,6 +149,7 @@ public final class UpdatesConfig: NSObject {
     originalEmbeddedUpdateUrl: URL,
     requestHeaders: [String: String],
     originalEmbeddedRequestHeaders: [String: String],
+    manifestRequestHeaders: [String: String],
     launchWaitMs: Int,
     checkOnLaunch: CheckAutomaticallyConfig,
     codeSigningConfiguration: CodeSigningConfiguration?,
@@ -142,6 +169,7 @@ public final class UpdatesConfig: NSObject {
     self.originalEmbeddedUpdateUrl = originalEmbeddedUpdateUrl
     self.requestHeaders = requestHeaders
     self.originalEmbeddedRequestHeaders = originalEmbeddedRequestHeaders
+    self.manifestRequestHeaders = manifestRequestHeaders
     self.launchWaitMs = launchWaitMs
     self.checkOnLaunch = checkOnLaunch
     self.codeSigningConfiguration = codeSigningConfiguration
@@ -251,9 +279,15 @@ public final class UpdatesConfig: NSObject {
     configOverride: UpdatesConfigOverride?
   ) throws -> UpdatesConfig {
     guard let updateUrl = getUpdateUrl(fromDictionary: config, configOverride: configOverride) else {
+      if let rawUrl: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey), !rawUrl.isEmpty {
+        throw UpdatesConfigError.ExpoUpdatesConfigInvalidURLError(rawUrl)
+      }
       throw UpdatesConfigError.ExpoUpdatesConfigMissingURLError
     }
     guard let originalEmbeddedUpdateUrl = getOriginalEmbeddedUpdateUrl(fromDictionary: config) else {
+      if let rawUrl: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey), !rawUrl.isEmpty {
+        throw UpdatesConfigError.ExpoUpdatesConfigInvalidURLError(rawUrl)
+      }
       throw UpdatesConfigError.ExpoUpdatesConfigMissingURLError
     }
     let scopeKey = config.optionalValue(forKey: EXUpdatesConfigScopeKeyKey) ?? UpdatesConfig.normalizedURLOrigin(url: updateUrl)
@@ -323,6 +357,7 @@ public final class UpdatesConfig: NSObject {
       originalEmbeddedUpdateUrl: originalEmbeddedUpdateUrl,
       requestHeaders: requestHeaders,
       originalEmbeddedRequestHeaders: originalEmbeddedRequestHeaders,
+      manifestRequestHeaders: config.optionalValue(forKey: EXUpdatesConfigManifestRequestHeadersKey) ?? [:],
       launchWaitMs: launchWaitMs,
       checkOnLaunch: checkOnLaunch,
       codeSigningConfiguration: codeSigningConfiguration,
@@ -435,21 +470,35 @@ public final class UpdatesConfig: NSObject {
     return config.optionalValue(forKey: EXUpdatesConfigHasEmbeddedUpdateKey) ?? true
   }
 
+  internal static func isValidUpdateUrl(_ url: URL) -> Bool {
+    guard let scheme = url.scheme, !scheme.isEmpty,
+      let host = url.host, !host.isEmpty else {
+      return false
+    }
+    return true
+  }
+
   private static func getUpdateUrl(
     fromDictionary config: [String: Any],
     configOverride: UpdatesConfigOverride?
   ) -> URL? {
     if getDisableAntiBrickingMeasures(fromDictionary: config),
       let updateUrl = configOverride?.updateUrl {
-      return updateUrl
+      if isValidUpdateUrl(updateUrl) {
+        return updateUrl
+      }
+      print("Invalid update URL override, falling back to embedded updateUrl - override updateUrl: \(updateUrl.absoluteString)")
     }
     return getOriginalEmbeddedUpdateUrl(fromDictionary: config)
   }
 
   private static func getOriginalEmbeddedUpdateUrl(fromDictionary config: [String: Any]) -> URL? {
-    return config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey).let { it in
-      URL(string: it)
+    guard let urlString: String = config.optionalValue(forKey: EXUpdatesConfigUpdateUrlKey),
+      let url = URL(string: urlString),
+      isValidUpdateUrl(url) else {
+      return nil
     }
+    return url
   }
 
   private static func getRequestHeaders(

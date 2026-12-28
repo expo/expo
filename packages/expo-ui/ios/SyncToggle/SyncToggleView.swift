@@ -3,21 +3,23 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class SyncToggleProps: UIBaseViewProps {
-  @Field var isOn: ObservableState?
-  @Field var label: String?
-  @Field var systemImage: String?
-  @Field var onIsOnChangeSync: WorkletCallback?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct SyncToggleProps {
+  var isOn: ObservableState?
+  var label: String?
+  var systemImage: String?
+  var onIsOnChangeSync: WorkletCallback?
 }
 
-internal struct SyncToggleView: ExpoSwiftUI.View {
-  @ObservedObject var props: SyncToggleProps
-
-  init(props: SyncToggleProps) {
-    self.props = props
+@ExpoView<SyncToggleProps>
+public struct SyncToggleView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
-  var body: some View {
+  @ViewBuilder
+  private var content: some View {
     if let state = props.isOn {
       StatefulToggle(state: state, props: props)
     }
@@ -26,7 +28,7 @@ internal struct SyncToggleView: ExpoSwiftUI.View {
 
 private struct StatefulToggle: View {
   @ObservedObject var state: ObservableState
-  @ObservedObject var props: SyncToggleProps
+  let props: SyncToggleProps
 
   var body: some View {
     let isOn = state.binding(false)

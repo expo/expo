@@ -10,30 +10,10 @@
 
 @interface RNCWKProcessPoolManager() {
   WKProcessPool *_sharedProcessPool;
-  NSMutableDictionary<NSString *, WKProcessPool *> *_pools;
 }
 @end
 
 @implementation RNCWKProcessPoolManager
-
-- (instancetype)init
-{
-  if (self = [super init]) {
-    _pools = [NSMutableDictionary new];
-  }
-  return self;
-}
-
-- (WKProcessPool *)sharedProcessPoolForScopeKey:(NSString *)scopeKey
-{
-  if (!scopeKey) {
-    return [self sharedProcessPool];
-  }
-  if (!_pools[scopeKey]) {
-    _pools[scopeKey] = [[WKProcessPool alloc] init];
-  }
-  return _pools[scopeKey];
-}
 
 + (id) sharedManager {
   static RNCWKProcessPoolManager *_sharedManager = nil;

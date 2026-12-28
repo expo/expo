@@ -10,6 +10,6 @@
 @interface RNCWKProcessPoolManager : NSObject
 
 + (instancetype) sharedManager;
-- (WKProcessPool *)sharedProcessPoolForScopeKey:(NSString *)scopeKey;
+- (WKProcessPool *)sharedProcessPool;
 
 @end

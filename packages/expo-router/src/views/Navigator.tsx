@@ -4,17 +4,13 @@
 import * as React from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  getValidInitialRouteName,
-  ScreenErrorBoundaryContext,
-  useContextKey,
-  useRouteNode,
-} from '../Route';
+import { ScreenErrorBoundaryContext, useContextKey, useRouteNode } from '../Route';
 import { GuardContextProvider } from '../layouts/GuardContext';
 import { StackRouter } from '../layouts/StackClient';
 import { useFilterScreenChildren } from '../layouts/withLayoutContext';
 import type { RouterFactory } from '../react-navigation/native';
 import { useNavigationBuilder } from '../react-navigation/native';
+import { getValidInitialRouteName } from '../routeNode';
 import { createStandardRouterNavigator, type NavigatorContentProps } from '../standard-navigation';
 import { useSortedScreens } from '../useScreens';
 import { Screen } from './Screen';
@@ -57,13 +53,8 @@ export type NavigatorProps<T extends UseNavigationBuilderRouter> = {
  * @hidden
  */
 export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRouter>({
-  screenOptions,
   children,
-  activityEnabled,
-  activityDefaultThreshold = 2,
-  router,
-  routerOptions,
-  unstable_screenErrorBoundary,
+  ...props
 }: NavigatorProps<T>) {
   const contextKey = useContextKey();
   const node = useRouteNode();
@@ -80,6 +71,41 @@ export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRou
 
   const sortedScreens = useSortedScreens(screens ?? [], guardedRedirects);
 
+  // useNavigationBuilder requires at least one screen to be defined otherwise it will throw.
+  if (!sortedScreens.length && !guardedRedirects.size) {
+    console.warn(`Navigator at "${contextKey}" has no children.`);
+    return null;
+  }
+
+  return (
+    <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
+      {sortedScreens.length ? (
+        <NavigatorContent {...props} sortedScreens={sortedScreens}>
+          {nonScreenChildren}
+        </NavigatorContent>
+      ) : null}
+    </GuardContextProvider>
+  );
+}
+
+// A separate component, so `useNavigationBuilder` runs inside `GuardContextProvider` and reads the
+// routes that failing guards block.
+function NavigatorContent<T extends UseNavigationBuilderRouter>({
+  screenOptions,
+  children,
+  activityEnabled,
+  activityDefaultThreshold = 2,
+  router,
+  routerOptions,
+  unstable_screenErrorBoundary,
+  sortedScreens,
+}: Omit<NavigatorProps<T>, 'children'> & {
+  children: React.ReactNode;
+  sortedScreens: React.ReactNode[];
+}) {
+  const contextKey = useContextKey();
+  const node = useRouteNode();
+
   router ||= StackRouter as unknown as T;
 
   const navigation = useNavigationBuilder(
@@ -88,24 +114,12 @@ export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRou
       // Used for getting the parent with navigation.getParent('/normalized/path')
       ...routerOptions,
       id: contextKey,
-      children: sortedScreens || [<Screen key="default" />],
+      children: sortedScreens,
       activityEnabled,
       screenOptions,
       initialRouteName: getValidInitialRouteName(node),
     },
     { activityDefaultThreshold }
-  );
-
-  // useNavigationBuilder requires at least one screen to be defined otherwise it will throw.
-  if (!sortedScreens.length) {
-    console.warn(`Navigator at "${contextKey}" has no children.`);
-    return null;
-  }
-
-  const content = (
-    <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
-      {nonScreenChildren}
-    </GuardContextProvider>
   );
 
   return (
@@ -117,10 +131,10 @@ export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRou
       }}>
       {unstable_screenErrorBoundary ? (
         <ScreenErrorBoundaryContext value={unstable_screenErrorBoundary}>
-          {content}
+          {children}
         </ScreenErrorBoundaryContext>
       ) : (
-        content
+        children
       )}
     </NavigatorContext.Provider>
   );

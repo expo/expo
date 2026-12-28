@@ -25,6 +25,9 @@ $expo_updates_create_updates_resources = false
 prepare_react_native_project!
 
 target 'Expo Go' do
+  # stripe-react-native resolves stripe-ios through Swift Package Manager, which requires dynamic frameworks.
+  use_frameworks! :linkage => :dynamic
+
   pod 'CocoaLumberjack', '~> 3.5.3'
   pod 'MBProgressHUD', '~> 1.2.0'
 
@@ -54,13 +57,11 @@ target 'Expo Go' do
     ],
     exclude: [
       'expo-app-intents',
-      'expo-app-metrics',
       'expo-module-template',
       'expo-dev-launcher',
       'expo-dev-client',
       'expo-dev-menu',
       'expo-dev-menu-interface',
-      'expo-maps',
       'expo-network-addons',
       'expo-insights',
       'expo-splash-screen',
@@ -141,14 +142,6 @@ target 'Expo Go' do
 
       target_installation_result.native_target.build_configurations.each do |config|
         config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.4'
-      end
-
-      # On iOS, the Stripe dependency StripePaymentsUI can't seem to find a header that should be there.
-      if pod_name == 'StripePaymentsUI'
-        target_installation_result.native_target.build_configurations.each do |config|
-          config.build_settings['HEADER_SEARCH_PATHS'] ||= ['$(inherited)']
-          config.build_settings['HEADER_SEARCH_PATHS'] << '"$(PODS_ROOT)/Headers/Public/StripePayments"'
-        end
       end
 
       if pod_name.end_with?('EXUpdates')

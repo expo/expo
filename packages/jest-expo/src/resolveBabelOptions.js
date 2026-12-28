@@ -17,6 +17,7 @@ const BABEL_CONFIG_NAMES = [
   'babel.config.mts',
 ];
 
+/** @param {string} projectRoot */
 function resolveBabelrcName(projectRoot) {
   // Check for various babel config files in the project root
   return BABEL_CONFIG_NAMES.find((configFileName) => {
@@ -28,6 +29,7 @@ function resolveBabelrcName(projectRoot) {
 const loadBabelConfig = (function () {
   const cache = new Map();
 
+  /** @param {{ projectRoot: string, enableBabelRCLookup?: boolean, extendsBabelConfigPath?: string | null }} options */
   return function _getBabelRC({ projectRoot, enableBabelRCLookup = true, extendsBabelConfigPath }) {
     let result = cache.get(projectRoot);
     if (result == null) {
@@ -52,7 +54,8 @@ const loadBabelConfig = (function () {
           });
           result.presets = [babelPresetPath];
         } catch (error) {
-          if (error.code === 'MODULE_NOT_FOUND') {
+          if (error instanceof Error && 'code' in error && error.code === 'MODULE_NOT_FOUND') {
+            // @ts-ignore Some E2E environments provide the preset directly.
             result.presets = [require('babel-preset-expo')];
           } else {
             throw error;
@@ -78,7 +81,7 @@ function resolveBabelOptions(projectRoot = process.cwd()) {
     configFile: true,
     extends: babelConfigOpts.exts,
     presets: babelConfigOpts.presets,
-    caller: { name: 'metro', bundler: 'metro', platform: 'ios' },
+    caller: { name: 'metro', bundler: 'jest', platform: 'ios' },
   };
 }
 

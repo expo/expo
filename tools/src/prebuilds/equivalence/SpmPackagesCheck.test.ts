@@ -228,6 +228,15 @@ describe('parseOtoolLibraries', () => {
       '/usr/lib/libc++.1.dylib',
     ]);
   });
+
+  it('keeps an install name that holds spaces', () => {
+    assert.deepEqual(
+      parseOtoolLibraries(
+        '\t/My Frameworks/SDWebImage.framework/SDWebImage (compatibility version 0.0.0, current version 0.0.0)\n'
+      ),
+      ['/My Frameworks/SDWebImage.framework/SDWebImage']
+    );
+  });
 });
 
 describe('assertSpmPackagesResolved (B5)', () => {
@@ -392,6 +401,72 @@ describe('assertSpmPackagesResolved (B5)', () => {
   it('returns nothing for a product that declares no SPM packages', () => {
     const { input } = makeLayout();
     assert.deepEqual(assertSpmPackagesResolved({ ...input, spmPackages: [] }, linkedCorrectly), []);
+  });
+});
+
+describe('assertSpmPackagesResolved — a dependency with an autolinkWhen gate', () => {
+  const gated = (input: SpmPackagesCheckInput): SpmPackagesCheckInput => ({
+    ...input,
+    spmPackages: input.spmPackages.map((dependency) => ({
+      ...dependency,
+      autolinkWhen: { podfileProperty: 'expo-image.disable-sdwebimage', disabledValue: 'true' },
+    })),
+  });
+
+  it('fails when the product binary links the gated dependency directly', () => {
+    const { input } = makeLayout();
+    const diagnostic = find(
+      assertSpmPackagesResolved(gated(input), linkedCorrectly),
+      'runtime-link'
+    );
+
+    assert.equal(diagnostic.status, 'fail');
+    assert.match(diagnostic.message, /@rpath\/SDWebImage\.framework\/SDWebImage/);
+    assert.match(diagnostic.message, /autolinkWhen/);
+    assert.match(diagnostic.message, new RegExp(SIMULATOR));
+  });
+
+  it('fails when the product binary links the gated dependency through another path', () => {
+    const { input } = makeLayout();
+    const loaderPath = OTOOL_TEXT.replace(
+      '@rpath/SDWebImage.framework/SDWebImage',
+      '@loader_path/Frameworks/SDWebImage.framework/SDWebImage'
+    );
+    const diagnostic = find(
+      assertSpmPackagesResolved(gated(input), linkedEverywhere(loaderPath)),
+      'runtime-link'
+    );
+
+    assert.equal(diagnostic.status, 'fail');
+    assert.match(diagnostic.message, /@loader_path\/Frameworks\/SDWebImage\.framework\/SDWebImage/);
+  });
+
+  for (const installName of [
+    'SDWebImage.framework/SDWebImage',
+    '@rpath/SDWebImage.framework/Versions/A/SDWebImage',
+    '/My Frameworks/SDWebImage.framework/SDWebImage',
+  ]) {
+    it(`fails when the product binary links the gated dependency as ${installName}`, () => {
+      const { input } = makeLayout();
+      const otoolText = OTOOL_TEXT.replace('@rpath/SDWebImage.framework/SDWebImage', installName);
+      const diagnostic = find(
+        assertSpmPackagesResolved(gated(input), linkedEverywhere(otoolText)),
+        'runtime-link'
+      );
+
+      assert.equal(diagnostic.status, 'fail');
+      assert.ok(diagnostic.message.includes(installName), diagnostic.message);
+    });
+  }
+
+  it('passes when no slice of the product binary links the gated dependency', () => {
+    const { input } = makeLayout();
+    const diagnostic = find(
+      assertSpmPackagesResolved(gated(input), linkedEverywhere(OTOOL_WITHOUT_DEPENDENCY)),
+      'runtime-link'
+    );
+
+    assert.equal(diagnostic.status, 'pass');
   });
 });
 

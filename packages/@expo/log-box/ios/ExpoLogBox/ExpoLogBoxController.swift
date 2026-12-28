@@ -1,13 +1,25 @@
-#if canImport(UIKit) && EXPO_UNSTABLE_LOG_BOX
+#if canImport(UIKit) && (EXPO_UNSTABLE_LOG_BOX || (canImport(ExpoLogBoxSettings) && !os(tvOS)))
 
 import UIKit
 import WebKit
 import React
+#if canImport(ExpoLogBoxSettings)
+import ExpoLogBoxSettings
+#endif
 
 @objc public class ExpoLogBoxScreenProvider: NSObject {
     @objc public static func makeHostingController(message: String?, stack: [RCTJSStackFrame]?, bundleURL: URL?) -> UIViewController {
         return ExpoLogBoxController(message: message, stack:stack, bundleURL: bundleURL)
     }
+
+#if canImport(ExpoLogBoxSettings)
+    // A SwiftPM sync turns the log box on, but only `setup-apple-spm.js update` adds the phase
+    // that copies ExpoLogBox.bundle into the app.
+    @objc public static var hasResources: Bool {
+        return ExpoLogBoxSettings.develop
+            || Bundle.main.url(forResource: "ExpoLogBox", withExtension: "bundle") != nil
+    }
+#endif
 }
 
 struct Colors {
@@ -66,19 +78,26 @@ class ExpoLogBoxController: UIViewController, ExpoLogBoxNativeActionsProtocol {
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
-#if EXPO_DEVELOP_LOG_BOX
-        // TODO: In the @expo/log-box add `pnpm dev` which will return the same as
-        // http://localhost:8081/_expo/@dom/logbox-polyfill-dom.tsx?file=file:///user/repos/expo/expo/packages/@expo/log-box/src/logbox-polyfill-dom.tsx
-        // let myURL = URL(string:"http://localhost:8082/_expo/@dom/logbox-polyfill-dom.tsx?file=file:///Users/krystofwoldrich/repos/expo/expo/packages/@expo/log-box/src/logbox-polyfill-dom.tsx")
-        let myURL = URL(string:"http://localhost:8090")
-        let myRequest = URLRequest(url: myURL!)
-        webView.load(myRequest)
+#if canImport(ExpoLogBoxSettings)
+        let loadsFromDevServer = ExpoLogBoxSettings.develop
+#elseif EXPO_DEVELOP_LOG_BOX
+        let loadsFromDevServer = true
 #else
-        let bundleURL = Bundle.main.url(forResource: "ExpoLogBox", withExtension: "bundle")
-        let bundle = Bundle(url: bundleURL!)
-        let url = bundle!.url(forResource: "index", withExtension: "html")
-        webView.loadFileURL(url!, allowingReadAccessTo: url!.deletingLastPathComponent())
+        let loadsFromDevServer = false
 #endif
+        if loadsFromDevServer {
+            // TODO: In the @expo/log-box add `pnpm dev` which will return the same as
+            // http://localhost:8081/_expo/@dom/logbox-polyfill-dom.tsx?file=file:///user/repos/expo/expo/packages/@expo/log-box/src/logbox-polyfill-dom.tsx
+            // let myURL = URL(string:"http://localhost:8082/_expo/@dom/logbox-polyfill-dom.tsx?file=file:///Users/krystofwoldrich/repos/expo/expo/packages/@expo/log-box/src/logbox-polyfill-dom.tsx")
+            let myURL = URL(string:"http://localhost:8090")
+            let myRequest = URLRequest(url: myURL!)
+            webView.load(myRequest)
+        } else {
+            let bundleURL = Bundle.main.url(forResource: "ExpoLogBox", withExtension: "bundle")
+            let bundle = Bundle(url: bundleURL!)
+            let url = bundle!.url(forResource: "index", withExtension: "html")
+            webView.loadFileURL(url!, allowingReadAccessTo: url!.deletingLastPathComponent())
+        }
     }
 
     func onReload() {

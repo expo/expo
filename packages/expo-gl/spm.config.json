@@ -1,0 +1,59 @@
+{
+  "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "products": [
+    {
+      "name": "ExpoGL",
+      "podName": "ExpoGL",
+      "platforms": ["iOS(\"16.4\")"],
+      "externalDependencies": [
+        "ReactNativeDependencies",
+        "React",
+        "Hermes",
+        "expo-modules-core/ExpoModulesCore"
+      ],
+      "swiftLanguageVersions": ["5"],
+      "targets": [
+        {
+          "type": "cpp",
+          "name": "ExpoGLCommon",
+          "moduleName": "ExpoGL",
+          "dependencies": ["Hermes", "React", "ReactNativeDependencies"],
+          "linkedFrameworks": ["OpenGLES"]
+        },
+        {
+          "type": "cpp",
+          "name": "ExpoGLObjC",
+          "moduleName": "ExpoGL",
+          "dependencies": [
+            "Hermes",
+            "React",
+            "ReactNativeDependencies",
+            "expo-modules-core/ExpoModulesCore",
+            "ExpoGLCommon"
+          ],
+          "linkedFrameworks": [
+            "AVFoundation",
+            "AVKit",
+            "CoreGraphics",
+            "CoreVideo",
+            "Foundation",
+            "OpenGLES",
+            "UIKit"
+          ]
+        },
+        {
+          "type": "swift",
+          "name": "ExpoGL",
+          "dependencies": [
+            "Hermes",
+            "React",
+            "ReactNativeDependencies",
+            "expo-modules-core/ExpoModulesCore",
+            "ExpoGLObjC"
+          ],
+          "linkedFrameworks": ["Foundation", "OpenGLES", "QuartzCore", "UIKit"]
+        }
+      ]
+    }
+  ]
+}

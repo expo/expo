@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 58.0.3
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.2
+
+### Patch Changes
+
+- Add a Jest mock for the Android-only `ExpoIntentLauncher` native module, so importing `expo-intent-launcher` under the `jest-expo/android` preset no longer throws `Cannot find native module 'ExpoIntentLauncher'`. ([#50796](https://github.com/expo/expo/pull/50796) by [@Abdulrahman3fify](https://github.com/Abdulrahman3fify))
+
 ## 58.0.1
 
 ### Patch Changes

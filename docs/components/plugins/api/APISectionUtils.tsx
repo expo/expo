@@ -1,6 +1,6 @@
 import { mergeClasses } from '@expo/styleguide';
 import { slug } from 'github-slugger';
-import { type ComponentType, type ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, createContext, useContext } from 'react';
 import { type Components } from 'react-markdown';
 
 import { HeadingType } from '~/common/headingManager';
@@ -12,10 +12,11 @@ import {
   BOLD,
   CALLOUT,
   CODE,
-  createPermalinkedComponent,
   H4,
   LI,
   OL,
+  PermalinkedText,
+  RawH3,
   UL,
 } from '~/ui/components/Text';
 
@@ -38,7 +39,9 @@ import {
   nonLinkableTypes,
   omittableTypes,
   packageLinks,
+  packagesWithoutReplaceableTypes,
   replaceableTypes,
+  replaceableTypesByPackage,
   sdkVersionHardcodedTypeLinks,
 } from './APIStaticData';
 import { ELEMENT_SPACING, STYLES_OPTIONAL, STYLES_SECONDARY } from './styles';
@@ -105,18 +108,34 @@ export const mdComponentsNoValidation: Components = {
   a: ({ href, children }) => <A href={href}>{children}</A>,
 };
 
-const renderWithLink = ({
-  name,
-  type,
-  typePackage,
-  sdkVersion,
-}: {
+type APISectionPackageContextValue = {
+  packageNames: string[];
+  typeNames: ReadonlySet<string>;
+};
+
+export const APISectionPackageContext = createContext<APISectionPackageContextValue>({
+  packageNames: [],
+  typeNames: new Set(),
+});
+
+const GLOBAL_TYPE_DOCS_ORIGIN = 'https://developer.mozilla.org/';
+const GLOBAL_TYPE_PACKAGE = 'typescript';
+
+type TypeLinkProps = {
   name: string;
   type?: string;
   typePackage?: string;
   sdkVersion: string;
-}) => {
-  const replacedName = replaceableTypes[name] ?? name;
+};
+
+const TypeLink = ({ name, type, typePackage, sdkVersion }: TypeLinkProps) => {
+  const { packageNames, typeNames } = useContext(APISectionPackageContext);
+  const skipReplacement = packageNames.some(packageName =>
+    packagesWithoutReplaceableTypes.includes(packageName)
+  );
+  const packageReplacements = typePackage ? replaceableTypesByPackage[typePackage] : undefined;
+  const replacedName =
+    packageReplacements?.[name] ?? (skipReplacement ? name : (replaceableTypes[name] ?? name));
 
   if (name.includes('.')) {
     return name;
@@ -135,10 +154,16 @@ const renderWithLink = ({
 
   const hardcodedHref =
     sdkVersionHardcodedTypeLinks[sdkVersion]?.[replacedName] ?? hardcodedTypeLinks[replacedName];
+  const isPageTypeNamedLikeGlobal =
+    typeNames.has(name) &&
+    typePackage !== undefined &&
+    typePackage !== GLOBAL_TYPE_PACKAGE &&
+    !!hardcodedHref?.startsWith(GLOBAL_TYPE_DOCS_ORIGIN);
+  const linkHref = isPageTypeNamedLikeGlobal ? undefined : hardcodedHref;
 
-  if (hardcodedHref || !nonLinkableTypes.includes(replacedName)) {
+  if (linkHref || !nonLinkableTypes.includes(replacedName)) {
     return (
-      <A href={hardcodedHref ?? `#${replacedName.toLowerCase()}`} key={`type-link-${replacedName}`}>
+      <A href={linkHref ?? `#${replacedName.toLowerCase()}`} key={`type-link-${replacedName}`}>
         {replacedName}
         {type === 'array' && '[]'}
       </A>
@@ -147,6 +172,10 @@ const renderWithLink = ({
 
   return replacedName + (type === 'array' ? '[]' : '');
 };
+
+const renderWithLink = (props: TypeLinkProps) => (
+  <TypeLink key={`type-link-${props.name}`} {...props} />
+);
 
 const renderUnion = (types: TypeDefinitionData[], { sdkVersion }: { sdkVersion: string }) =>
   types
@@ -236,7 +265,7 @@ export const resolveTypeName = (
         return renderWithLink({
           name: elementType.name,
           type,
-          typePackage: typeDefinition.package,
+          typePackage: elementType.package,
           sdkVersion,
         });
       } else if (type === 'array') {
@@ -485,8 +514,8 @@ export const getAllTagData = (tagName: string, comment?: CommentData) =>
           content: [
             {
               kind: 'text',
-              text: '`' + tag.name + '`',
-            } as CommentContentData,
+              text: tag.name.includes('`') ? tag.name : '`' + tag.name + '`',
+            },
           ],
         };
       }
@@ -542,24 +571,21 @@ export const getCommentContent = (content: CommentContentData[]) => {
     .trim();
 };
 
-const getMonospaceHeader = (
-  element: ComponentType<any>,
-  baseNestingLevel: number,
-  className?: string
-) => {
-  return createPermalinkedComponent(element, {
-    baseNestingLevel,
-    sidebarType: HeadingType.INLINE_CODE,
-    className,
-  });
+type CodeHeadingProps = Omit<
+  ComponentProps<typeof PermalinkedText>,
+  'BaseComponent' | 'options'
+> & {
+  baseNestingLevel: number;
 };
 
-export function getCodeHeadingWithBaseNestingLevel(
-  baseNestingLevel: number,
-  Element: ComponentType<any>,
-  className?: string
-) {
-  return getMonospaceHeader(Element, baseNestingLevel, className);
+export function CodeHeading({ baseNestingLevel, ...props }: CodeHeadingProps) {
+  return (
+    <PermalinkedText
+      BaseComponent={RawH3}
+      options={{ baseNestingLevel, sidebarType: HeadingType.INLINE_CODE }}
+      {...props}
+    />
+  );
 }
 
 export const getComponentName = (name?: string, children: PropData[] = []) => {

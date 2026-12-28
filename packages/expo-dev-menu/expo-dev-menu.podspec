@@ -48,8 +48,6 @@ Pod::Spec.new do |s|
     ]
   }
 
-  s.xcconfig = { 'GCC_PREPROCESSOR_DEFINITIONS' => 'EX_DEV_MENU_ENABLED=1', 'OTHER_SWIFT_FLAGS' => '-DEX_DEV_MENU_ENABLED' }
-
   s.user_target_xcconfig = {
     "HEADER_SEARCH_PATHS" => "\"${PODS_CONFIGURATION_BUILD_DIR}/expo-dev-menu/Swift Compatibility Header\"",
   }
@@ -108,37 +106,12 @@ Pod::Spec.new do |s|
 
   s.test_spec 'Tests' do |test_spec|
     test_spec.requires_app_host = false
-    test_spec.source_files = 'ios/Tests/**/*'
+    test_spec.source_files = 'ios/EXDevMenuTests/**/*'
     test_spec.dependency 'React-CoreModules'
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
     test_spec.dependency 'ExpoModulesTestCore'
-    test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++'
-    }
     test_spec.platforms = {
       :ios => '16.4'
-    }
-    test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++'
-    }
-  end
-
-  s.test_spec 'UITests' do |test_spec|
-    test_spec.requires_app_host = true
-    test_spec.source_files = 'ios/UITests/**/*'
-    test_spec.dependency 'React-CoreModules'
-    test_spec.dependency 'ReactAppDependencyProvider'
-    test_spec.dependency 'React'
-    # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
-    test_spec.dependency 'ExpoModulesTestCore'
-    test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++'
-    }
-    test_spec.platforms = {
-      :ios => '16.4'
-    }
-    test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++'
     }
   end
 

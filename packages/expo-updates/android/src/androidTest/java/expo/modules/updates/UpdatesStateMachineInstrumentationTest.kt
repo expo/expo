@@ -15,7 +15,6 @@ import org.json.JSONObject
 import org.junit.Assert
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.lang.ref.WeakReference
 import java.lang.reflect.Field
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -80,9 +79,12 @@ class UpdatesStateMachineInstrumentationTest {
   // Test classes
   class TestStateChangeEventManager : IUpdatesEventManager {
     var lastContext: UpdatesStateContext? = null
-    override var observer: WeakReference<IUpdatesEventManagerObserver>? = null
+    var sendCount = 0
+    override fun setObserver(observer: IUpdatesEventManagerObserver) = Unit
+    override fun removeObserver(observer: IUpdatesEventManagerObserver) = Unit
     override fun sendStateMachineContextEvent(context: UpdatesStateContext) {
       lastContext = context
+      sendCount++
     }
   }
 
@@ -254,6 +256,38 @@ class UpdatesStateMachineInstrumentationTest {
     machine.processEventTest(UpdatesStateEvent.DownloadCompleteUnavailable())
     Assert.assertEquals(UpdatesStateValue.Idle, machine.getState())
     Assert.assertEquals(1.0, testStateChangeEventManager.lastContext!!.downloadProgress, 0.001)
+  }
+
+  @Test
+  fun test_downloadProgressIsSentOncePerOnePercentStep() {
+    val testStateChangeEventManager = TestStateChangeEventManager()
+    val machine = UpdatesStateMachine(logger, testStateChangeEventManager, UpdatesStateValue.entries.toSet())
+
+    machine.processEventTest(UpdatesStateEvent.Download())
+    val assetCount = 556
+    for (asset in 0 until assetCount) {
+      for (chunk in 1..4) {
+        machine.processEventTest(UpdatesStateEvent.DownloadProgress((asset + chunk / 4.0) / assetCount))
+      }
+    }
+
+    Assert.assertEquals(101, testStateChangeEventManager.sendCount)
+    Assert.assertEquals(1.0, testStateChangeEventManager.lastContext!!.downloadProgress, 0.0)
+  }
+
+  @Test
+  fun test_downloadProgressIsOneWhenADownloadCompletes() {
+    val testStateChangeEventManager = TestStateChangeEventManager()
+    val machine = UpdatesStateMachine(logger, testStateChangeEventManager, UpdatesStateValue.entries.toSet())
+
+    machine.processEventTest(UpdatesStateEvent.Download())
+    machine.processEventTest(UpdatesStateEvent.DownloadProgress(0.5))
+    machine.processEventTest(UpdatesStateEvent.DownloadCompleteWithUpdate(JSONObject("{\"updateId\":\"0000-xxxx\"}")))
+    Assert.assertEquals(1.0, testStateChangeEventManager.lastContext!!.downloadProgress, 0.0)
+
+    machine.processEventTest(UpdatesStateEvent.Download())
+    machine.processEventTest(UpdatesStateEvent.DownloadCompleteWithRollback())
+    Assert.assertEquals(1.0, testStateChangeEventManager.lastContext!!.downloadProgress, 0.0)
   }
 
   @Test

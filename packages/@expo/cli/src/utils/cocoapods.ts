@@ -1,5 +1,6 @@
 import type { PackageJSONConfig } from '@expo/config';
 import { getPackageJson } from '@expo/config';
+import { IOSConfig } from '@expo/config-plugins';
 import JsonFile from '@expo/json-file';
 import * as PackageManager from '@expo/package-manager';
 import chalk from 'chalk';
@@ -7,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 
 import * as Log from '../log';
+import { setupSwiftPMAsync } from '../prebuild/setupSwiftPM';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';
@@ -147,6 +149,12 @@ function isPodFolderCreated(projectRoot: string): boolean {
 // TODO: Same process but with app.config changes + default plugins.
 // This will ensure the user is prompted for extra setup.
 export async function maybePromptToSyncPodsAsync(projectRoot: string) {
+  if (IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)) {
+    // Xcode resolves packages before any build phase runs, so a native module added or removed
+    // since the last sync fails the next build unless the package list is synced first.
+    await setupSwiftPMAsync(projectRoot, { install: true });
+    return;
+  }
   if (!doesProjectUseCocoaPods(projectRoot)) {
     // Project does not use CocoaPods
     return;

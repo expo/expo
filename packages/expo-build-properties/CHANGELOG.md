@@ -1,5 +1,60 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [Android] Apps now use OkHttp 5 by default. **android/app/build.gradle** adds `com.squareup.okhttp3:okhttp` and `com.squareup.okhttp3:okhttp-urlconnection` 5.5.1 when `expo.useOkHttp5` is `true` in **android/gradle.properties**, and Gradle uses that version in place of the OkHttp 4 version that React Native depends on. OkHttp 5 enables fast fallback (Happy Eyeballs) by default.
+
+  A library that does not work with OkHttp 5 can fail to build or fail at runtime. To stay on OkHttp 4, set `android.useOkHttp5` to `false` in the `expo-build-properties` config plugin, or set `expo.useOkHttp5=false` in **android/gradle.properties**.
+
+  ([#55615](https://github.com/expo/expo/pull/55615) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] The `ios.swiftPackages` docs say that apps build with Swift Package Manager unless the app config sets `ios.useCocoaPods` to `true`. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+
+## 59.0.0
+
+### Major Changes
+
+- [Android] Reject an `android.kotlinVersion` lower than 2.3.21, the Kotlin version that React Native pins. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Deprecate `useHermesV1`. React Native 0.88 and newer always use Hermes V1, so the option has no effect. Prebuild now shows a warning when the option is set and no longer writes `hermesV1Enabled` or `expo.useHermesV1`. ([#53312](https://github.com/expo/expo/pull/53312) by [@Kudo](https://github.com/Kudo))
+- [iOS] Add `ios.swiftPackages` to link Swift packages into an app that builds with Swift Package Manager. Each entry names the package `url`, an exact `version`, and the `products` to link. expo-build-properties writes the list to `apple.swiftPackages` in Podfile.properties.json, and the Expo SwiftPM plugin adds each package and product to the app. To remove every package, set `ios.swiftPackages` to `[]`. ([#54618](https://github.com/expo/expo/pull/54618) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [iOS] Fix the `usePrecompiledModules` description. The option writes the `EXPO_USE_PRECOMPILED_MODULES` key to `Podfile.properties.json`. It does not set the environment variable. ([#54984](https://github.com/expo/expo/pull/54984) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Breaking change: the `EX_DEV_CLIENT_NETWORK_INSPECTOR` environment variable and Podfile property no longer turn off the Network Inspector of `expo-dev-launcher`. Every Debug build now compiles the inspector, and the `EXDevClientNetworkInspector` key in **Info.plist** turns it off at runtime. If your app sets `EX_DEV_CLIENT_NETWORK_INSPECTOR` to `false` and does not use `expo-build-properties`, add `EXDevClientNetworkInspector` to **Info.plist** as a Boolean set to `NO`. Otherwise, the inspector is on again in Debug builds. `pod install` prints a warning when the property is `false` and no app **Info.plist** sets the key.
+
+  `expo-build-properties` sets that key to `false` when `ios.networkInspector` is `false`, removes it when the option is `true`, and leaves it unchanged when the option is not set.
+
+  ([#54609](https://github.com/expo/expo/pull/54609) by [@chrfalch](https://github.com/chrfalch))
+
+- Updated dependencies. ([#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/schema-utils@59.0.0
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#51635](https://github.com/expo/expo/pull/51635))
+  - @expo/schema-utils@58.0.2
+
+## 58.0.10
+
+### Patch Changes
+
+- Bump `semver` to `^7.7.4`. ([#50391](https://github.com/expo/expo/pull/50391) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.0.9
 
 ### Patch Changes
@@ -47,6 +102,10 @@ _This version does not introduce any user-facing changes._
 _This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
+
+### 🎉 New features
+
+- Add Android GIF and WebP image support build properties: `android.gifEnabled`, `android.webpEnabled`, and `android.webpAnimated`. ([#45269](https://github.com/expo/expo/pull/45269) by [@shubh73](https://github.com/shubh73))
 
 ### 🐛 Bug fixes
 
@@ -185,7 +244,6 @@ _This version does not introduce any user-facing changes._
 ### 🎉 New features
 
 - Expose a typed config plugin function ([#44098](https://github.com/expo/expo/pull/44098) by [@zoontek](https://github.com/zoontek))
-- Add Android GIF and WebP image support build properties: `android.gifEnabled`, `android.webpEnabled`, and `android.webpAnimated`. ([#45269](https://github.com/expo/expo/pull/45269) by [@shubh73](https://github.com/shubh73))
 
 ### 💡 Others
 

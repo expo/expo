@@ -1,9 +1,9 @@
-import { spawnAsync as spawnAppleScriptAsync } from '@expo/osascript';
 import assert from 'assert';
 import chalk from 'chalk';
 import fs from 'fs';
 import path from 'path';
 
+import * as Log from '../../../log';
 import { delayAsync, waitForActionAsync } from '../../../utils/delay';
 import { CommandError } from '../../../utils/errors';
 import { isInteractive } from '../../../utils/interactive';
@@ -208,19 +208,19 @@ export class AppleDeviceManager extends DeviceManager<SimControl.Device> {
   }
 
   async activateWindowAsync() {
-    await ensureSimulatorAppRunningAsync(this.device);
-
-    // If we're in interactive mode, we can attempt to focus the Simulator app.
-    // In non-interactive mode, we should assume this is an agent and not attempt to focus the Simulator app since it doesn't need focus.
-    if (isInteractive()) {
-      // TODO: Focus the individual window
-      await spawnAppleScriptAsync([
-        `if application "Simulator" is running then`,
-        `tell application "Simulator" to activate`,
-        `else if application "DeviceHub" is running then`,
-        `tell application "DeviceHub" to activate`,
-        `end if`,
-      ]);
+    const interactive = isInteractive();
+    try {
+      // In non-interactive mode, avoid focusing the Simulator app since an agent doesn't need focus.
+      await ensureSimulatorAppRunningAsync(this.device, {
+        focus: interactive,
+      });
+    } catch (error: any) {
+      event('simulator_open_failed', { error: event.error(error as Error) });
+      if (interactive) {
+        Log.warn(
+          `Unable to open the iOS Simulator or DeviceHub app (${error.message}). Continuing without opening the window.`
+        );
+      }
     }
   }
 

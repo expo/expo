@@ -1,8 +1,9 @@
-import { requireNativeView } from 'expo';
+import { type ReactNode } from 'react';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
+import { Slot } from '../SlotView';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ContentUnavailableViewProps extends CommonViewModifierProps {
   /**
@@ -19,21 +20,19 @@ export interface ContentUnavailableViewProps extends CommonViewModifierProps {
    * Description of why the content is not available.
    */
   description?: string;
+
+  /**
+   * Controls shown below the description, such as a `Button` that tries again.
+   */
+  actions?: ReactNode;
 }
 
-const ContentUnavailableViewNativeView: React.ComponentType<ContentUnavailableViewProps> =
-  requireNativeView('ExpoUI', 'ContentUnavailableView');
+type NativeContentUnavailableViewProps = Omit<ContentUnavailableViewProps, 'actions'> & {
+  children?: ReactNode;
+};
 
-function transformContentUnavailableViewProps(
-  props: ContentUnavailableViewProps
-): ContentUnavailableViewProps {
-  const { modifiers, ...restProps } = props;
-  return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
-  };
-}
+const ContentUnavailableViewNativeView =
+  requireExpoUIView<NativeContentUnavailableViewProps>('ContentUnavailableView');
 
 /**
  * Displays a native Swift UI ContentUnavailableView.
@@ -41,5 +40,10 @@ function transformContentUnavailableViewProps(
  * @platform tvos 17.0+
  */
 export function ContentUnavailableView(props: ContentUnavailableViewProps) {
-  return <ContentUnavailableViewNativeView {...transformContentUnavailableViewProps(props)} />;
+  const { actions, ...restProps } = props;
+  return (
+    <ContentUnavailableViewNativeView {...withModifiers(restProps)}>
+      {actions != null ? <Slot name="actions">{actions}</Slot> : null}
+    </ContentUnavailableViewNativeView>
+  );
 }

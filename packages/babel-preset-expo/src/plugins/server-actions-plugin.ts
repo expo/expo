@@ -12,7 +12,12 @@ import type { ConfigAPI, types as t, NodePath, PluginObj, PluginPass } from '@ba
 import { relative as getRelativePath } from 'node:path';
 import url from 'node:url';
 
-import { createAddNamedImportOnce, getPossibleProjectRoot, toPosixPath } from '../common';
+import {
+  createAddNamedImportOnce,
+  getPossibleProjectRoot,
+  isServerFunctionLocal,
+  toPosixPath,
+} from '../common';
 
 const debug = require('debug')('expo:babel:server-actions');
 
@@ -49,6 +54,11 @@ export function reactServerActionsPlugin(
   let addReactImport: () => t.Identifier;
   let wrapBoundArgs: (expr: t.Expression) => t.Expression;
   let getActionModuleId: () => string;
+  // Locals already registered, with the statement that registers them, and the local that each
+  // default export alias holds.
+  let registeredLocals: Set<string>;
+  let defaultAliases: Map<string, string>;
+  let registerExport: (identifier: t.Identifier, exported?: t.Identifier | t.StringLiteral) => void;
 
   const extractInlineActionToTopLevel = (
     path: FnPath,
@@ -247,6 +257,8 @@ export function reactServerActionsPlugin(
       assertExpoMetadata(file.metadata);
       file.metadata.extractedActions = [];
       file.metadata.isModuleMarkedWithUseServerDirective = false;
+      registeredLocals = new Set();
+      defaultAliases = new Map();
 
       const addNamedImportOnce = createAddNamedImportOnce(t);
 
@@ -276,6 +288,46 @@ export function reactServerActionsPlugin(
       wrapBoundArgs = (expr) => {
         const wrapperFn = t.cloneNode(defineBoundArgsWrapperHelper());
         return t.callExpression(wrapperFn, [t.arrowFunctionExpression([], expr)]);
+      };
+
+      // NOTE(@kitten): Like React's loaders, register each local once, under the first name that
+      // exports it, after the module body runs, when every export is initialized.
+      registerExport = (identifier, exported = identifier) => {
+        const local = defaultAliases.get(identifier.name) ?? identifier.name;
+        if (registeredLocals.has(local)) {
+          return;
+        }
+        registeredLocals.add(local);
+        const exportedName = t.isIdentifier(exported) ? exported.name : exported.value;
+        const call = t.callExpression(addReactImport(), [
+          identifier,
+          t.stringLiteral(getActionModuleId()),
+          t.stringLiteral(exportedName),
+        ]);
+        // Like React's loaders, only register exports that are functions.
+        file.path.pushContainer(
+          'body',
+          t.ifStatement(
+            t.logicalExpression(
+              '&&',
+              t.binaryExpression(
+                '===',
+                t.unaryExpression('typeof', t.cloneNode(identifier)),
+                t.stringLiteral('function')
+              ),
+              // NOTE(@kitten): An inline action already registered itself, and a reference that
+              // React's `bind` returned cannot be registered again.
+              t.binaryExpression(
+                '!==',
+                t.memberExpression(t.cloneNode(identifier), t.identifier('$$typeof')),
+                t.callExpression(t.memberExpression(t.identifier('Symbol'), t.identifier('for')), [
+                  t.stringLiteral('react.server.reference'),
+                ])
+              )
+            ),
+            t.expressionStatement(call)
+          )
+        );
       };
     },
 
@@ -309,6 +361,8 @@ export function reactServerActionsPlugin(
 
         path.replaceWith(getReplacement());
         assertExpoMetadata(state.file.metadata);
+        // The hoisted `export var _$$INLINE_ACTION` registers itself.
+        registeredLocals.add(extractedIdentifier.name);
         state.file.metadata.extractedActions.push({
           localName: tlb?.identifier.name,
           exportedName: extractedIdentifier.name,
@@ -330,24 +384,40 @@ export function reactServerActionsPlugin(
         }
 
         const freeVariables = getFreeVariables(path);
-        const { extractedIdentifier, getReplacement } = extractInlineActionToTopLevel(path, state, {
-          freeVariables,
-          body: path.node.body,
-        });
+        const { inserted, extractedIdentifier, getReplacement } = extractInlineActionToTopLevel(
+          path,
+          state,
+          {
+            freeVariables,
+            body: path.node.body,
+          }
+        );
 
         const tlb = getTopLevelBinding(path);
         if (tlb) {
-          // we're at the top level, and we might be enclosed within a `export` decl.
-          // we have to keep the export in place, because it might be used elsewhere,
-          // so we can't just remove this node.
-          // replace the function decl with a (hopefully) equivalent var declaration
-          // `var [name] = $$INLINE_ACTION_{N}`
-
-          const bindingKind = 'var';
-          const [inserted] = path.replaceWith(
-            t.variableDeclaration(bindingKind, [t.variableDeclarator(fnId, extractedIdentifier)])
-          );
-          tlb.scope.registerBinding(bindingKind, inserted);
+          // A function declaration is initialized when the module starts, so declare the action
+          // and its binding first, and keep an export of it in place. Imports are hoisted anyway.
+          const program = tlb.scope.path as NodePath<t.Program>;
+          const hoisted = inserted.node;
+          inserted.remove();
+          if (path.parentPath.isExportNamedDeclaration()) {
+            path.parentPath.replaceWith(
+              t.exportNamedDeclaration(null, [
+                t.exportSpecifier(t.cloneNode(fnId), t.cloneNode(fnId)),
+              ])
+            );
+          } else {
+            path.remove();
+          }
+          const statements = [
+            hoisted,
+            t.variableDeclaration('var', [
+              t.variableDeclarator(t.cloneNode(fnId), t.cloneNode(extractedIdentifier)),
+            ]),
+          ];
+          for (const declaration of program.unshiftContainer('body', statements)) {
+            program.scope.registerDeclaration(declaration);
+          }
         } else {
           // note: if we do this *after* adding the new declaration, the bindings get messed up
           path.remove();
@@ -361,6 +431,8 @@ export function reactServerActionsPlugin(
           });
         }
         assertExpoMetadata(state.file.metadata);
+        // The hoisted `export var _$$INLINE_ACTION` registers itself.
+        registeredLocals.add(extractedIdentifier.name);
         state.file.metadata.extractedActions.push({
           localName: tlb?.identifier.name,
           exportedName: extractedIdentifier.name,
@@ -389,6 +461,8 @@ export function reactServerActionsPlugin(
 
         assertExpoMetadata(state.file.metadata);
         path.replaceWith(getReplacement());
+        // The hoisted `export var _$$INLINE_ACTION` registers itself.
+        registeredLocals.add(extractedIdentifier.name);
         state.file.metadata.extractedActions.push({
           localName: tlb?.identifier.name,
           exportedName: extractedIdentifier.name,
@@ -403,101 +477,30 @@ export function reactServerActionsPlugin(
           return;
         }
 
-        // Convert `export default function foo() {}` to `function foo() {}; export { foo as default }`
-        if (path.node.declaration) {
-          if (t.isFunctionDeclaration(path.node.declaration)) {
-            let { id } = path.node.declaration;
-            if (id == null) {
-              const moduleScope = path.scope.getProgramParent();
-              const extractedIdentifier = moduleScope.generateUidIdentifier('$$INLINE_ACTION');
-              id = extractedIdentifier;
-              // Transform `async function () {}` to `async function $$INLINE_ACTION() {}`
-              path.node.declaration.id = extractedIdentifier;
-            }
-            const exportedSpecifier = t.exportSpecifier(id, t.identifier('default'));
-            path.replaceWith(path.node.declaration);
-            path.insertAfter(t.exportNamedDeclaration(null, [exportedSpecifier]));
-          } else {
-            // Convert anonymous function expressions to named function expressions and export them as default.
-            // export default foo = async () => {}
-            // vvv
-            // const foo = async () => {}
-            // (() => _registerServerReference(foo, "file:///unknown", "default"))();
-            // export { foo as default };
-
-            if (
-              t.isAssignmentExpression(path.node.declaration) &&
-              t.isArrowFunctionExpression(path.node.declaration.right)
-            ) {
-              if (!t.isIdentifier(path.node.declaration.left)) {
-                throw path.buildCodeFrameError(
-                  `Expected an assignment to an identifier but found ${path.node.declaration.left.type}.`
-                );
-              }
-              const { left, right } = path.node.declaration;
-              const id = left;
-              const exportedSpecifier = t.exportSpecifier(id, t.identifier('default'));
-              // Replace `export default foo = async () => {}` with `const foo = async () => {}`
-              path.replaceWith(t.variableDeclaration('var', [t.variableDeclarator(id, right)]));
-              // Insert `(() => _registerServerReference(foo, "file:///unknown", "default"))();`
-              path.insertAfter(t.exportNamedDeclaration(null, [exportedSpecifier]));
-            } else if (
-              t.isArrowFunctionExpression(path.node.declaration) &&
-              path.node.declaration
-            ) {
-              // export default async () => {}
-              // Give the function a name
-              // const $$INLINE_ACTION = async () => {}
-              const moduleScope = path.scope.getProgramParent();
-              const extractedIdentifier = moduleScope.generateUidIdentifier('$$INLINE_ACTION');
-
-              // @ts-expect-error: Transform `export default async () => {}` to `const $$INLINE_ACTION = async () => {}`
-              path.node.declaration = t.variableDeclaration('var', [
-                t.variableDeclarator(extractedIdentifier, path.node.declaration),
-              ]);
-              // Strip the `export default`
-              path.replaceWith(path.node.declaration);
-
-              // export { $$INLINE_ACTION as default }
-              const exportedSpecifier = t.exportSpecifier(
-                extractedIdentifier,
-                t.identifier('default')
-              );
-              path.insertAfter(t.exportNamedDeclaration(null, [exportedSpecifier]));
-            } else if (
-              // Match `export default foo;`
-              t.isIdentifier(path.node.declaration)
-            ) {
-              // Ensure the `path.node.declaration` is a function or a variable for a function.
-              const binding = path.scope.getBinding(path.node.declaration.name);
-
-              const isServerActionType =
-                t.isFunctionDeclaration(binding?.path.node ?? path.node.declaration) ||
-                t.isArrowFunctionExpression(binding?.path.node ?? path.node.declaration) ||
-                // `const foo = async () => {}`
-                (t.isVariableDeclarator(binding?.path.node) &&
-                  t.isArrowFunctionExpression(binding?.path.node.init));
-              if (isServerActionType) {
-                // Convert `export default foo;` to `export { foo as default };`
-                const exportedSpecifier = t.exportSpecifier(
-                  path.node.declaration,
-                  t.identifier('default')
-                );
-                path.replaceWith(t.exportNamedDeclaration(null, [exportedSpecifier]));
-              }
-            } else {
-              // Unclear when this happens.
-              throw path.buildCodeFrameError(
-                `Cannot create server action. Expected a assignment expression but found ${path.node.declaration.type}.`
-              );
-            }
+        const { declaration } = path.node;
+        if (t.isFunctionDeclaration(declaration) || t.isClassDeclaration(declaration)) {
+          // `export default function foo() {}` binds `foo`, so register it in place. Name an anonymous one.
+          declaration.id ??= path.scope.getProgramParent().generateUidIdentifier('$$INLINE_ACTION');
+          registerExport(declaration.id, t.identifier('default'));
+          state.file.metadata.extractedActions.push({
+            localName: declaration.id.name,
+            exportedName: 'default',
+          });
+        } else if (t.isExpression(declaration)) {
+          // `export { name }` exports a live binding, but `export default` exports the value at this
+          // point, so alias it: `var _default = foo; export { _default as default };`
+          const alias = path.scope.getProgramParent().generateUidIdentifier('default');
+          if (t.isIdentifier(declaration)) {
+            defaultAliases.set(alias.name, declaration.name);
           }
-        } else {
-          // TODO: Unclear when this happens.
-          throw path.buildCodeFrameError(
-            `Not implemented: 'export default' declarations in "use server" files. Try using 'export { name as default }' instead.`
+          path.insertBefore(
+            t.variableDeclaration('var', [t.variableDeclarator(alias, declaration)])
+          );
+          path.replaceWith(
+            t.exportNamedDeclaration(null, [t.exportSpecifier(alias, t.identifier('default'))])
           );
         }
+        // A type, such as `export default interface Props {}`, has no value.
       },
 
       ExportNamedDeclaration(path: NodePath<t.ExportNamedDeclaration>, state: PluginPass) {
@@ -511,44 +514,69 @@ export function reactServerActionsPlugin(
           return;
         }
 
+        // Convert `export { foo } from './bar'` to `import { foo as _foo } from './bar'; export { _foo as foo }`,
+        // so that re-exports are registered like local exports.
+        if (path.node.source) {
+          const moduleScope = path.scope.getProgramParent();
+          const reexports = path.node.specifiers
+            .filter(
+              (specifier): specifier is t.ExportSpecifier =>
+                t.isExportSpecifier(specifier) && specifier.exportKind !== 'type'
+            )
+            .map(({ local, exported }) => ({
+              local,
+              exported,
+              alias: moduleScope.generateUidIdentifier(local.name),
+            }));
+          if (!reexports.length) {
+            return;
+          }
+          const nodes: t.Statement[] = [
+            t.importDeclaration(
+              reexports.map(({ alias, local }) => t.importSpecifier(alias, local)),
+              t.cloneNode(path.node.source)
+            ),
+            t.exportNamedDeclaration(
+              null,
+              reexports.map(({ alias, exported }) =>
+                t.exportSpecifier(t.cloneNode(alias), exported)
+              )
+            ),
+          ];
+          // Keep `export * as ns from` for its own transform, and drop type-only specifiers.
+          path.node.specifiers = path.node.specifiers.filter(
+            (specifier) => !t.isExportSpecifier(specifier)
+          );
+          if (path.node.specifiers.length) {
+            nodes.push(path.node);
+          }
+          const [importDeclaration] = path.replaceWithMultiple(nodes);
+          if (importDeclaration) {
+            path.scope.registerDeclaration(importDeclaration);
+          }
+          return;
+        }
+
         // This can happen with `export {};` and TypeScript types.
         if (!path.node.declaration && !path.node.specifiers.length) {
           return;
         }
 
-        const actionModuleId = getActionModuleId();
-
-        const createRegisterCall = (
-          identifier: t.Identifier,
-          exported: t.Identifier | t.StringLiteral = identifier
-        ) => {
-          const exportedName = t.isIdentifier(exported) ? exported.name : exported.value;
-          const call = t.callExpression(addReactImport(), [
-            identifier,
-            t.stringLiteral(actionModuleId),
-            t.stringLiteral(exportedName),
-          ]);
-
-          // Wrap call with `;(() => { ... })();` to avoid issues with ASI
-          return t.expressionStatement(t.callExpression(t.arrowFunctionExpression([], call), []));
-        };
-
         if (path.node.specifiers.length > 0) {
           for (const specifier of path.node.specifiers) {
-            // `export * as ns from './foo';`
-            if (t.isExportNamespaceSpecifier(specifier)) {
-              throw path.buildCodeFrameError(
-                'Namespace exports for server actions are not supported. Re-export named actions instead: export { foo } from "./bar".'
-              );
-            } else if (t.isExportDefaultSpecifier(specifier)) {
-              // NOTE: This is handled by ExportDefaultDeclaration
-              // `export default foo;`
-              throw path.buildCodeFrameError(
-                'Internal error while extracting server actions. Expected `export default variable;` to be extracted. (ExportDefaultSpecifier in ExportNamedDeclaration)'
-              );
-            } else if (t.isExportSpecifier(specifier)) {
+            if (t.isExportSpecifier(specifier)) {
               // Skip TypeScript type re-exports (e.g., `export { type Foo }`)
               if (specifier.exportKind === 'type') {
+                continue;
+              }
+              const defaultLocal = defaultAliases.get(specifier.local.name);
+              if (
+                !isServerFunctionLocal(
+                  path.scope.getProgramParent().path as NodePath<t.Program>,
+                  defaultLocal ?? specifier.local.name,
+                  { isDefault: !!defaultLocal }
+                )
+              ) {
                 continue;
               }
 
@@ -559,17 +587,7 @@ export function reactServerActionsPlugin(
                 ? specifier.exported.name
                 : specifier.exported.value;
 
-              // if we're reexporting an existing action under a new name, we shouldn't register() it again.
-              if (
-                !state.file.metadata.extractedActions.some((info) => info.localName === localName)
-              ) {
-                // referencing the function's local identifier here *should* be safe (w.r.t. TDZ) because
-                // 1. if it's a `export async function foo() {}`, the declaration will be hoisted,
-                //    so it's safe to reference no matter how the declarations are ordered
-                // 2. if it's an `export const foo = async () => {}`, then the standalone `export { foo }`
-                //    has to follow the definition, so we can reference it right before the export decl as well
-                path.insertBefore(createRegisterCall(specifier.local, specifier.exported));
-              }
+              registerExport(specifier.local, specifier.exported);
 
               state.file.metadata.extractedActions.push({ localName, exportedName });
             }
@@ -586,22 +604,13 @@ export function reactServerActionsPlugin(
         const identifiers: t.Identifier[] = (() => {
           const innerPath = path.get('declaration');
           if (innerPath.isVariableDeclaration()) {
-            return innerPath.get('declarations').map((d) => {
-              // TODO: insert `typeof <identifier> === 'function'` check -- it's a variable, so it could be anything
-              const id = d.node.id;
-              if (!t.isIdentifier(id)) {
-                // TODO
-                throw innerPath.buildCodeFrameError('Unimplemented');
-              }
-              return id;
-            });
-          } else if (innerPath.isFunctionDeclaration()) {
-            if (!innerPath.get('async')) {
-              throw innerPath.buildCodeFrameError(
-                `Functions exported from "use server" files must be async.`
-              );
-            }
-            return [innerPath.get('id').node!];
+            return Object.values(innerPath.getBindingIdentifiers());
+          } else if (innerPath.isFunctionDeclaration() || innerPath.isClassDeclaration()) {
+            return [innerPath.node.id!];
+          } else if (innerPath.isTSEnumDeclaration() || innerPath.isTSModuleDeclaration()) {
+            // Enums and namespaces are values, unless they are ambient.
+            const { id, declare } = innerPath.node;
+            return t.isIdentifier(id) && !declare ? [id] : [];
           } else if (
             // TypeScript type exports
             innerPath.isTypeAlias() ||
@@ -615,7 +624,9 @@ export function reactServerActionsPlugin(
           }
         })();
 
-        path.insertAfter(identifiers.map((identifier) => createRegisterCall(identifier)));
+        for (const identifier of identifiers) {
+          registerExport(identifier);
+        }
 
         for (const identifier of identifiers) {
           state.file.metadata.extractedActions.push({
@@ -634,7 +645,7 @@ export function reactServerActionsPlugin(
       debug('extracted actions', file.metadata.extractedActions);
       const payload = {
         id: getActionModuleId(),
-        names: file.metadata.extractedActions.map((e) => e.exportedName),
+        names: [...new Set(file.metadata.extractedActions.map((e) => e.exportedName))],
       };
       const stashedData = 'rsc/actions: ' + JSON.stringify(payload);
       // Add comment for debugging the bundle, we use the babel metadata for accessing the data.
@@ -649,7 +660,7 @@ export function reactServerActionsPlugin(
 
       const outputKey = url.pathToFileURL(filePath).href;
 
-      file.metadata.reactServerActions = payload;
+      file.metadata.reactServerExportNames = payload.names;
       file.metadata.reactServerReference = outputKey;
     },
   };
@@ -779,7 +790,7 @@ const once = <T>(fn: () => T) => {
 };
 
 function assertExpoMetadata(metadata: any): asserts metadata is {
-  reactServerActions?: { id: string; names: string[] };
+  reactServerExportNames?: string[];
   reactServerReference?: string;
   extractedActions: ExtractedActionInfo[];
   isModuleMarkedWithUseServerDirective?: boolean;

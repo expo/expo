@@ -1,13 +1,15 @@
 ---
 title: Querying with EAS CLI
 sidebar_title: EAS CLI
-description: Query EAS Observe metrics, events, and sessions from the terminal with the eas observe commands.
+description: Query Expo Observe metrics, events, errors, and sessions from the terminal with the eas observe commands.
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-Everything the [EAS Observe dashboard](/eas/observe/dashboard/) shows is also available from the terminal. Use the `eas observe` commands to compare releases, investigate slow sessions, and pipe results into scripts.
+Everything the [Expo Observe dashboard](/eas/observe/dashboard/) shows is also available from the terminal. Use the `eas observe` commands to compare releases, investigate slow sessions, and pipe results into scripts.
+
+The same metrics, events, and sessions are available to AI agents through the [Expo Model Context Protocol (MCP) Server](/eas/observe/ai-agents/#option-1-expo-mcp-server).
 
 ## Prerequisites
 
@@ -15,7 +17,7 @@ Everything the [EAS Observe dashboard](/eas/observe/dashboard/) shows is also av
   <Requirement title="The EAS CLI">
     Follow the [instructions for installing the CLI](/eas/cli#installation).
   </Requirement>
-  <Requirement title="An app already using EAS Observe">
+  <Requirement title="An app already using Expo Observe">
     Follow [Get started](/eas/observe/get-started/) to install `expo-observe` and create your first
     build.
   </Requirement>
@@ -24,6 +26,10 @@ Everything the [EAS Observe dashboard](/eas/observe/dashboard/) shows is also av
     the current directory. Pass `--project-id` to query a project from anywhere, using an account
     that has access to it:
     <Terminal cmd={['$ eas observe:metrics-summary --project-id <project-id>']} />
+    Except for `observe:feedback:set-status`, the `eas observe` commands only read data. The [Runner
+    role](/accounts/account-types/#manage-access) on the account that owns the project is enough to
+    run them. `observe:feedback:set-status` changes the status of a feedback report, so it needs the
+    Developer role or above and a user login. Robot users cannot run it.
   </Requirement>
 </Prerequisites>
 
@@ -35,23 +41,31 @@ Some data is available only on certain plans. When your account's plan does not 
 
 ## Commands
 
-| Command                       | What it shows                                                       |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `eas observe:metrics-summary` | Aggregated statistics per app version, such as median, p90, and p99 |
-| `eas observe:metrics`         | Individual metric samples, ordered by value or time                 |
-| `eas observe:routes`          | Navigation metrics grouped by route name                            |
-| `eas observe:session`         | The full event timeline for one session                             |
-| `eas observe:events`          | User-defined events logged with `Observe.logEvent`                  |
-| `eas observe:versions`        | App versions with their build numbers and update IDs                |
+| Command                           | What it shows                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `eas observe:metrics-summary`     | Aggregated statistics per app version, such as median, p90, and p99                       |
+| `eas observe:metrics`             | Individual metric samples, ordered by value or time                                       |
+| `eas observe:routes`              | Navigation metrics grouped by route name                                                  |
+| `eas observe:session`             | The full event timeline for one session                                                   |
+| `eas observe:events`              | User-defined events logged with `Observe.logEvent`                                        |
+| `eas observe:errors`              | Errors grouped by fingerprint, or the occurrences of one error                            |
+| `eas observe:feedback`            | User feedback sent with `Observe.reportFeedback`, per feedback ID or as a list of reports |
+| `eas observe:feedback:view`       | One feedback report, looked up by ID                                                      |
+| `eas observe:feedback:set-status` | One feedback report, set to `new`, `reviewed`, or `done`                                  |
+| `eas observe:event`               | One metric, event, or error, looked up by ID                                              |
+| `eas observe:versions`            | App versions with their build numbers and update IDs                                      |
 
-Every command accepts these flags:
+Most commands accept the following flags.
 
 - `--platform android` or `--platform ios`: filter by platform. Both are included by default. Not available on `observe:session`, which already targets one session.
 - `--days <number>`: show data from the last N days.
 - `--start <ISO date>` and `--end <ISO date>`: set an explicit time range. Mutually exclusive with `--days`.
+- `--environment <name>`: filter by environment, such as `production`.
 - `--project-id <id>`: query a project without running inside its directory.
 - `--json`: machine-readable output. Implies `--non-interactive`.
 - `--non-interactive`: fail instead of prompting.
+
+Of these flags, `observe:event`, `observe:feedback:view`, and `observe:feedback:set-status` accept only `--project-id`, `--json`, and `--non-interactive`.
 
 When no time range is given, commands return the last 60 days.
 
@@ -59,14 +73,14 @@ When no time range is given, commands return the last 60 days.
 
 Startup metrics are collected automatically once the app is instrumented. See the [Metrics reference](/eas/observe/reference/metrics/) for what each one measures.
 
-| Name              | Metric                                               |
-| ----------------- | ---------------------------------------------------- |
-| `tti`             | Time to interactive                                  |
-| `ttr`             | Time to first render                                 |
-| `cold_launch`     | Cold launch time                                     |
-| `warm_launch`     | Warm launch time                                     |
-| `bundle_load`     | Bundle load time                                     |
-| `update_download` | [EAS Update download time](/eas/observe/eas-update/) |
+| Name              | Metric                                                |
+| ----------------- | ----------------------------------------------------- |
+| `tti`             | Time to interactive                                   |
+| `ttr`             | Time to first render                                  |
+| `cold_launch`     | Cold launch time                                      |
+| `warm_launch`     | Warm launch time                                      |
+| `bundle_load`     | Bundle load time                                      |
+| `update_download` | [Expo Update download time](/eas/observe/eas-update/) |
 
 Navigation metrics are per route. They require SDK 56 or later and one of the navigation integrations, either [Expo Router](/eas/observe/integrations/expo-router/) or [React Navigation](/eas/observe/integrations/react-navigation/).
 
@@ -129,8 +143,8 @@ Command flags:
 - `--sort <order>`: one of `oldest` (default), `newest`, `slowest`, or `fastest`.
 - `--limit <number>`: samples per page. Defaults to 10, capped at 100.
 - `--after <cursor>`: the `endCursor` from a previous run.
-- `--app-version <version>`: filter by app version.
-- `--update-id <id>`: filter by EAS Update ID.
+- `--app-version <version>` and `--build-number <number>`: filter to one release.
+- `--update-id <id>`: filter by Expo Update ID.
 
 When more results are available, the command prints the flag needed to fetch the next page. JSON output adds `sessionId`, `easClientId`, and any custom params attached to the sample.
 
@@ -157,7 +171,7 @@ Command flags:
 - `--stat <name>`: one of `median`, `p90`, or `count`.
 - `--route-name <name>`: filter by route name. Repeat the flag for several routes.
 - `--app-version <version>` and `--build-number <number>`: filter to one release.
-- `--update-id <id>`: filter by EAS Update ID.
+- `--update-id <id>`: filter by Expo Update ID.
 - `--limit <number>`: routes per page. Defaults to 50, capped at 200.
 - `--after <cursor>`: the `endCursor` from a previous run.
 
@@ -210,11 +224,112 @@ Command flags:
 
 - `--all-events`: list every event instead of the name summary. Cannot be combined with an event name.
 - `--session-id <id>`: filter to one session. For the full timeline, including metrics, use `observe:session`.
-- `--app-version <version>`: filter by app version.
-- `--update-id <id>`: filter by EAS Update ID.
+- `--app-version <version>` and `--build-number <number>`: filter to one release.
+- `--update-id <id>`: filter by Expo Update ID.
 - `--limit <number>` and `--after <cursor>`: paginate the results.
 
 Querying a name that has no events prints the available names for the same time range, which makes typos easy to spot.
+
+## `eas observe:errors`
+
+Shows [errors](/eas/observe/errors/) grouped by fingerprint, with event, user, and session counts for each.
+
+<Terminal
+  cmd={[
+    '# Fatal errors from the last 7 days',
+    '$ eas observe:errors --severity fatal --days 7',
+    '',
+    '# Occurrences of one error, with stack traces',
+    '$ eas observe:errors --fingerprint <fingerprint>',
+  ]}
+/>
+
+Command flags:
+
+- `--fingerprint <fingerprint>`: show the occurrences of one error, with stack traces. The fingerprint is in the first column of the grouped output.
+- `--severity <level>`: one of `fatal` or `error`. Ignored with `--fingerprint`.
+- `--app-version <version>` and `--build-number <number>`: filter to one release.
+- `--update-id <id>`: filter by Expo Update ID.
+- `--limit <number>`: occurrences per page. Defaults to 10, capped at 100. Requires `--fingerprint`.
+- `--after <cursor>`: the `endCursor` from a previous run. Requires `--fingerprint`.
+
+## `eas observe:feedback`
+
+Shows [user feedback](/eas/observe/feedback/) sent with `Observe.reportFeedback`. With no arguments, it lists each feedback ID with its counts of reports, messages, and ratings, its average rating, and when it was last seen. Pass a feedback ID to list its reports.
+
+> **info** `observe:feedback`, `observe:feedback:view`, and `observe:feedback:set-status` require EAS CLI 28.5.0 or later.
+
+<Terminal
+  cmd={[
+    '# Feedback IDs with report counts and average ratings',
+    '$ eas observe:feedback --days 7',
+    '',
+    '# Reports of one feedback ID',
+    '$ eas observe:feedback checkout',
+    '',
+    '# Reports with a message and a rating of 1 on a 1 to 5 scale',
+    '$ eas observe:feedback checkout --has-message --rating 1 --rating-scale 1-5',
+    '',
+    '# New reports across all feedback IDs',
+    '$ eas observe:feedback --status new',
+  ]}
+/>
+
+Command flags:
+
+- `--all-reports`: list the reports of every feedback ID instead of the summary. Cannot be combined with a feedback ID.
+- `--has-message` and `--has-rating`: only reports with a message, or only reports with a rating. `--no-has-message` returns reports with a rating and no message, and `--no-has-rating` returns reports without a rating.
+- `--rating <number>`: only reports with this rating. Matches every scale unless `--rating-scale` is set.
+- `--rating-scale <min-max>`: only reports rated on this scale, such as `1-5` or `0-1`.
+- `--status <status>`: one of `new`, `reviewed`, or `done`.
+- `--session-id <id>`: only reports sent in one session.
+- `--attribute <key=value>`: reports must match every attribute you specify. Use this flag up to 5 times, or 4 times with a feedback ID. Each key can appear only once.
+- `--app-version <version>` and `--build-number <number>`: filter to one release.
+- `--update-id <id>`: filter by Expo Update ID.
+- `--limit <number>`: reports per page. Defaults to 20, capped at 100.
+- `--after <cursor>`: the `endCursor` from a previous run.
+
+Without a feedback ID, `--all-reports` or any report filter lists reports across all feedback IDs. The report filters are `--has-message`, `--has-rating`, `--rating`, `--rating-scale`, `--status`, `--session-id`, and `--attribute`. Other filters, such as `--app-version`, still show a summary when used alone.
+
+`--limit` and `--after` require a feedback ID, `--all-reports`, or a report filter. Use the report IDs in the list with `observe:feedback:view` and `observe:feedback:set-status`.
+
+## `eas observe:feedback:view`
+
+Shows one feedback report by its ID, with the full message, the rating, the status and notes, the device and app details, and the attributes that the app attached.
+
+<Terminal cmd={['$ eas observe:feedback:view <report-id>']} />
+
+The report ID is a required positional argument. When the report has a session ID, the output ends with the `eas observe:session` command that shows the timeline of that session.
+
+## `eas observe:feedback:set-status`
+
+Sets the status of a feedback report, as the dashboard does: `new` (nobody acted on it), `reviewed` (seen, with work left to do), or `done` (no more work is necessary). `reviewed` and `done` record who set them and when.
+
+<Terminal
+  cmd={[
+    '# Mark a report as done, with notes',
+    '$ eas observe:feedback:set-status <report-id> done --notes "Fixed in 1.2.0"',
+    '',
+    '# Move a report back to new',
+    '$ eas observe:feedback:set-status <report-id> new',
+  ]}
+/>
+
+The report ID and the status are required positional arguments.
+
+Command flags:
+
+- `--notes <text>`: notes for `reviewed` or `done`, up to 2048 characters. Pass `""` to remove the saved notes. Leave the flag out to keep them.
+
+Setting the status to `new` clears the notes and the record of who set the previous status and when. This command needs the Developer role or above and a user login. Robot users cannot run it.
+
+## `eas observe:event`
+
+Shows one metric sample, event, or error by its ID.
+
+<Terminal cmd={['$ eas observe:event <event-id>']} />
+
+The event ID is a required positional argument. IDs are included in the `--json` output of `observe:metrics`, `observe:events`, and `observe:session`, and in the occurrences from `observe:errors --fingerprint`.
 
 ## `eas observe:versions`
 
@@ -230,7 +345,7 @@ Lists the app versions in the field with their build numbers, update IDs, and ev
   ]}
 />
 
-The table shows app version, first seen, events, users, builds, and updates. JSON output returns the full hierarchy, with EAS Build and update details nested under each version.
+The table shows app version, first seen, events, users, builds, and updates. JSON output returns the full hierarchy, with Expo Build and update details nested under each version.
 
 ## Common workflows
 
@@ -257,6 +372,20 @@ The table shows app version, first seen, events, users, builds, and updates. JSO
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric update_download --days 7']} />
 
+**Triage new user feedback:**
+
+<Terminal
+  cmd={[
+    '$ eas observe:feedback --all-reports --status new',
+    '',
+    '# Then read one of the reports returned above and mark it as reviewed',
+    '$ eas observe:feedback:view <report-id>',
+    '$ eas observe:feedback:set-status <report-id> reviewed --notes "Planned for 1.3.0"',
+  ]}
+/>
+
 **Gate a script or CI job on a metric:**
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric tti --json --non-interactive']} />
+
+In an [Expo Workflows](/eas/workflows/introduction/) job, the job already has an `EXPO_TOKEN`, so you do not need to log in. Set [`permissions`](/eas/workflows/syntax/#permissions) to `role: runner` to limit the job to the access the `eas observe` commands need. In other CI services, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the Runner role and set its access token as the `EXPO_TOKEN` environment variable.

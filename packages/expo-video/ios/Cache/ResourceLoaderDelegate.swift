@@ -357,7 +357,7 @@ final class ResourceLoaderDelegate: NSObject, AVAssetResourceLoaderDelegate, URL
   }
 
   private func isSupported(mimeType: String?) -> Bool {
-    return mimeType?.starts(with: "video/") ?? false
+    return mimeType?.hasPrefix("video/") ?? false
   }
 
   private func createUrlRequest() -> URLRequest {

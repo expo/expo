@@ -30,6 +30,9 @@ import kotlin.coroutines.Continuation;
  * Refactoring this class may require a migration strategy for the data stored in SharedPreferences.
  */
 public class NotificationContent implements Parcelable, Serializable, INotificationContent {
+  // Legacy parcels have a sticky byte (0 or 1) in place of the version.
+  private static final byte PARCEL_VERSION_WITH_IMAGE = 2;
+
   private String mTitle;
   private String mText;
   private String mSubtitle;
@@ -44,6 +47,8 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
   private boolean mAutoDismiss;
   private String mCategoryId;
   private boolean mSticky;
+  private String mGroup;
+  private Uri mImage;
 
   protected NotificationContent() {
   }
@@ -98,6 +103,12 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
   @Nullable
   @Override
   public Object getImage(@NonNull Context context, @NonNull Continuation<? super Bitmap> $completion) {
+    if (mImage != null) {
+      Bitmap image = ExpoNotificationBuilder.largeIconFromUri(context, mImage);
+      if (image != null) {
+        return image;
+      }
+    }
     return ExpoNotificationBuilder.largeIconFromManifest(context);
   }
 
@@ -134,8 +145,18 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     return mCategoryId;
   }
   
+  @Nullable
+  public String getGroup() {
+    return mGroup;
+  }
+
   public boolean isSticky() {
     return mSticky;
+  }
+
+  @Nullable
+  public Uri getImageUri() {
+    return mImage;
   }
 
   @Override
@@ -164,7 +185,13 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     mColor = (Number) in.readSerializable();
     mAutoDismiss = in.readByte() == 1;
     mCategoryId = in.readString();
-    mSticky = in.readByte() == 1;
+    byte versionOrSticky = in.readByte();
+    boolean hasImageField = versionOrSticky == PARCEL_VERSION_WITH_IMAGE;
+    mSticky = (hasImageField ? in.readByte() : versionOrSticky) == 1;
+    mGroup = in.readString();
+    if (hasImageField) {
+      mImage = in.readParcelable(getClass().getClassLoader());
+    }
   }
 
   @Override
@@ -182,7 +209,10 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     dest.writeSerializable(mColor);
     dest.writeByte((byte) (mAutoDismiss ? 1 : 0));
     dest.writeString(mCategoryId);
+    dest.writeByte(PARCEL_VERSION_WITH_IMAGE);
     dest.writeByte((byte) (mSticky ? 1 : 0));
+    dest.writeString(mGroup);
+    dest.writeParcelable(mImage, 0);
   }
 
   //                                           EXPONOTIFCONTENT02
@@ -210,6 +240,8 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     out.writeByte(mAutoDismiss ? 1 : 0);
     out.writeObject(mCategoryId != null ? mCategoryId.toString() : null);
     out.writeByte(mSticky ? 1 : 0);
+    out.writeObject(mGroup);
+    out.writeObject(mImage == null ? null : mImage.toString());
   }
 
   private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -257,6 +289,17 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
       mCategoryId = new String(categoryIdString);
     }
     mSticky = in.readByte() == 1;
+    try {
+      mGroup = (String) in.readObject();
+    } catch (java.io.OptionalDataException | java.io.EOFException e) {
+      // Backward compatibility: old serialized data won't have this field
+    }
+    try {
+      String imageUri = (String) in.readObject();
+      mImage = imageUri == null ? null : Uri.parse(imageUri);
+    } catch (java.io.OptionalDataException | java.io.EOFException e) {
+      // Backward compatibility: old serialized data won't have this field
+    }
   }
 
   private void readObjectNoData() throws ObjectStreamException {
@@ -351,6 +394,17 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     
     public Builder setSticky(boolean sticky) {
       content.mSticky = sticky;
+      return this;
+    }
+
+    public Builder setGroup(String group) {
+      // An empty group would be nameless. iOS also reports it as null.
+      content.mGroup = group == null || group.isEmpty() ? null : group;
+      return this;
+    }
+
+    public Builder setImage(Uri image) {
+      content.mImage = image;
       return this;
     }
 

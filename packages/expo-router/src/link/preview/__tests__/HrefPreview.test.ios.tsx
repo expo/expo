@@ -1,23 +1,17 @@
-import { screen } from '@testing-library/react-native';
-import { useEffect, type PropsWithChildren } from 'react';
-import { View, Text } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act as reactAct, use, useEffect, type PropsWithChildren } from 'react';
+import { Button, View, Text } from 'react-native';
 import { ScreenStackItem as _ScreenStackItem } from 'react-native-screens';
 
+import { unstable_useIsNavigating } from '../../../exports';
 import { useCompositionOption } from '../../../fork/native-stack/composition-options';
-import {
-  useGlobalSearchParams,
-  useLocalSearchParams,
-  usePathname,
-  useRouter,
-  useSegments,
-} from '../../../hooks';
+import { useGlobalSearchParams, useLocalSearchParams, useRouter } from '../../../hooks';
+import { router } from '../../../imperative-api';
 import { Stack } from '../../../layouts/Stack';
 import type { NavigationProp } from '../../../react-navigation/native';
 import { renderRouter } from '../../../testing-library';
 import { useNavigation } from '../../../useNavigation';
-import { Redirect } from '../../Redirect';
 import { ZoomTransitionEnabler } from '../../zoom/ZoomTransitionEnabler';
-import { usePreventZoomTransitionDismissal } from '../../zoom/usePreventZoomTransitionDismissal';
 import { ZoomTransitionTargetContext } from '../../zoom/zoom-transition-context';
 import { HrefPreview } from '../HrefPreview';
 import { LinkZoomTransitionEnabler } from '../native';
@@ -46,44 +40,7 @@ const ScreenStackItem = _ScreenStackItem as jest.MockedFunction<typeof _ScreenSt
 afterEach(() => {
   ScreenStackItem.mockClear();
   MockedLinkZoomTransitionEnabler.mockClear();
-});
-
-it.each([
-  { visible: 'foo', hidden: 'bar' },
-  { visible: 'bar', hidden: 'foo' },
-])('renders preview for $visible href', async ({ visible, hidden }) => {
-  renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href={`/${visible}`} />
-      </View>
-    ),
-    foo: () => <View testID="foo" />,
-    bar: () => <View testID="bar" />,
-  });
-
-  expect(screen.getByTestId(visible)).toBeVisible();
-  expect(screen.queryByTestId(hidden)).toBeFalsy();
-});
-
-it.each([
-  { visible: 'foo', hidden: 'foo/bar' },
-  { visible: 'foo/bar', hidden: 'foo' },
-])('renders preview for $visible in nested stack href', async ({ visible, hidden }) => {
-  renderRouter({
-    _layout: () => <Stack />,
-    index: () => (
-      <View testID="index">
-        <HrefPreview href={`/${visible}`} />
-      </View>
-    ),
-    'foo/_layout': () => <Stack />,
-    'foo/index': () => <View testID="foo" />,
-    'foo/bar': () => <View testID="foo/bar" />,
-  });
-
-  expect(screen.getByTestId(visible)).toBeVisible();
-  expect(await screen.queryByTestId(hidden)).toBeFalsy();
+  jest.useRealTimers();
 });
 
 it.each([
@@ -104,7 +61,7 @@ it.each([
         </View>
       );
     };
-    renderRouter({
+    await renderRouter({
       index: () => (
         <View testID="index">
           <HrefPreview href={`/${paramA}/${paramB}`} />
@@ -120,71 +77,6 @@ it.each([
     expect(screen.getByTestId('global-paramB')).toHaveTextContent(paramB);
   }
 );
-
-it('renders correct preview for relative path', () => {
-  renderRouter(
-    {
-      index: () => <View testID="index" />,
-      'inner/_layout': () => <Stack />,
-      'inner/index': () => (
-        <View testID="inner">
-          <HrefPreview href="../foo" />
-        </View>
-      ),
-      foo: () => <View testID="foo" />,
-      bar: () => <View testID="bar" />,
-    },
-    { initialUrl: '/inner' }
-  );
-
-  expect(screen.getByTestId('inner')).toBeVisible();
-  expect(screen.getByTestId('foo')).toBeVisible();
-  expect(screen.queryByTestId('bar')).toBeFalsy();
-});
-
-it('usePathname() returns the correct path', async () => {
-  const FooComponent = () => {
-    const pathname = usePathname();
-    return (
-      <View>
-        <Text testID="pathname">{pathname}</Text>
-      </View>
-    );
-  };
-  renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/foo" />
-      </View>
-    ),
-    foo: FooComponent,
-  });
-
-  expect(screen.getByTestId('pathname')).toBeVisible();
-  expect(screen.getByTestId('pathname')).toHaveTextContent('/foo');
-});
-
-it('useSegments() returns the correct path', async () => {
-  const FooComponent = () => {
-    const segments = useSegments();
-    return (
-      <View>
-        <Text testID="segments">{JSON.stringify(segments)}</Text>
-      </View>
-    );
-  };
-  renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/foo" />
-      </View>
-    ),
-    foo: FooComponent,
-  });
-
-  expect(screen.getByTestId('segments')).toBeVisible();
-  expect(screen.getByTestId('segments')).toHaveTextContent(JSON.stringify(['foo']));
-});
 
 describe('useNavigation in preview', () => {
   let consoleWarnSpy: jest.SpyInstance;
@@ -205,7 +97,7 @@ describe('useNavigation in preview', () => {
       }, []);
       return <View testID="nav-setter">{children}</View>;
     };
-    renderRouter({
+    await renderRouter({
       index: () => (
         <NavigationSetter>
           <HrefPreview href="/preview" />
@@ -228,10 +120,10 @@ describe('useNavigation in preview', () => {
       }, []);
       return <View testID="nav-setter">{children}</View>;
     };
-    renderRouter({
+    await renderRouter({
       index: () => (
         <View testID="index">
-          <HrefPreview href="/preview" />,
+          <HrefPreview href="/preview" />
         </View>
       ),
       preview: () => <NavigationSetter />,
@@ -258,38 +150,6 @@ describe('useRouter in preview', () => {
     consoleWarnSpy.mockRestore();
   });
 
-  it('Redirect should redirect in host view', async () => {
-    renderRouter({
-      index: () => (
-        <View testID="index">
-          <Redirect href="/foo" />
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: () => <View testID="preview" />,
-      foo: () => <View testID="foo" />,
-    });
-
-    expect(screen.getByTestId('foo')).toBeVisible();
-    expect(screen.queryByTestId('index')).toBeFalsy();
-    expect(consoleWarnSpy).not.toHaveBeenCalled();
-  });
-
-  it('Redirect should not redirect in preview', async () => {
-    renderRouter({
-      index: () => (
-        <View testID="index">
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: () => <Redirect href="/foo" />,
-      foo: () => <View testID="foo" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(screen.queryByTestId('foo')).toBeFalsy();
-  });
-
   it('router.push should not push in preview', async () => {
     const ComponentWithPush = () => {
       const router = useRouter();
@@ -298,7 +158,7 @@ describe('useRouter in preview', () => {
       }, [router]);
       return <View testID="component-with-push" />;
     };
-    renderRouter({
+    await renderRouter({
       index: () => (
         <View testID="index">
           <HrefPreview href="/preview" />
@@ -315,20 +175,161 @@ describe('useRouter in preview', () => {
       "router.push should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
     );
   });
-});
 
-it('Renders not found for not existing href', async () => {
-  renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/preview" />
-      </View>
-    ),
-    '+not-found': () => <View testID="not-found" />,
-    foo: () => <View testID="foo" />,
+  it('keeps the host screen and history when the preview hook navigates', async () => {
+    await renderRouter({
+      _layout: () => <Stack />,
+      index: () => (
+        <>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </>
+      ),
+      preview: function Preview() {
+        const router = useRouter();
+        return (
+          <Button
+            title="Open About from preview"
+            accessibilityLabel="Open About from preview"
+            onPress={() => router.navigate('/about')}
+          />
+        );
+      },
+      about: () => <Text>About</Text>,
+    });
+
+    await fireEvent.press(screen.getByLabelText('Open About from preview'));
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('About', { includeHiddenElements: true })).toBeNull();
+    expect(router.canGoBack()).toBe(false);
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.navigate should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
   });
 
-  expect(screen.getByTestId('not-found')).toBeVisible();
+  it('keeps the host history when a previewed screen calls Back', async () => {
+    await renderRouter({
+      _layout: () => <Stack />,
+      index: () => <Text>Home</Text>,
+      details: function Details() {
+        const { back } = useRouter();
+        return (
+          <>
+            <Text>Details</Text>
+            <Button title="Host Back" accessibilityLabel="Host Back" onPress={() => back()} />
+            <HrefPreview href="/preview" />
+          </>
+        );
+      },
+      preview: function Preview() {
+        const { back } = useRouter();
+        useEffect(() => {
+          back();
+        }, [back]);
+        return <Text>Preview content</Text>;
+      },
+    });
+
+    await act(() => router.push('/details'));
+    expect(screen.getByText('Preview content')).toBeVisible();
+    expect(screen.getByText('Details')).toBeVisible();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.back should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
+
+    await fireEvent.press(screen.getByLabelText('Host Back'));
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('Preview content', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('keeps the host screen when useRouter tries to replace from a preview', async () => {
+    await renderRouter({
+      index: () => (
+        <View>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </View>
+      ),
+      preview: function Preview() {
+        const router = useRouter();
+        return <Button title="Replace from preview" onPress={() => router.replace('/target')} />;
+      },
+      target: () => <Text>Target</Text>,
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Replace from preview' }));
+
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('Target', { includeHiddenElements: true })).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.replace should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
+  });
+
+  it('ignores a hook transition mode change from a previewed screen', async () => {
+    const details = Promise.withResolvers<string>();
+    const root = await renderRouter({
+      _layout: {
+        default: function Layout() {
+          return (
+            <>
+              <Text testID="pending">{String(unstable_useIsNavigating())}</Text>
+              <Stack />
+            </>
+          );
+        },
+        SuspenseFallback: () => <Text>Loading details</Text>,
+      },
+      index: () => (
+        <>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </>
+      ),
+      preview: function Preview() {
+        const previewRouter = useRouter();
+        return (
+          <Button
+            title="Enable transitions from preview"
+            onPress={() => previewRouter.setTransitionMode('always')}
+          />
+        );
+      },
+      details: function Details() {
+        return <Text>{use(details.promise)}</Text>;
+      },
+    });
+
+    try {
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Enable transitions from preview' })
+      );
+      expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        "router.setTransitionMode should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+      );
+
+      const navigation = reactAct(() => router.push('/details'));
+      try {
+        expect(screen.getByText('Loading details')).toBeVisible();
+        expect(screen.getByTestId('pending')).toHaveTextContent('false');
+        expect(screen.queryByText('Home')).toBeNull();
+      } finally {
+        await act(() => details.resolve('Details'));
+        await navigation;
+      }
+
+      expect(screen.getByText('Details')).toBeVisible();
+      await act(() => router.back());
+      expect(screen.getByText('Home')).toBeVisible();
+    } finally {
+      await root.unmount();
+      router.setTransitionMode('preload-only');
+    }
+  });
 });
 
 describe('Setting Stack.Screen options in preview', () => {
@@ -342,9 +343,9 @@ describe('Setting Stack.Screen options in preview', () => {
     consoleWarnSpy.mockRestore();
   });
 
-  it('can use Stack.Screen inside screen presented in HrefPreview', () => {
+  it('can use Stack.Screen inside screen presented in HrefPreview', async () => {
     const headerTitle = jest.fn(() => null);
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack screenOptions={{ headerTitle }} />,
       index: () => (
         <View testID="index">
@@ -368,13 +369,13 @@ describe('Setting Stack.Screen options in preview', () => {
 });
 
 describe('Stack Composition API', () => {
-  it('does not throw when useCompositionOption is directly called inside HrefPreview', () => {
+  it('does not throw when useCompositionOption is directly called inside HrefPreview', async () => {
     function PreviewScreen() {
       useCompositionOption({ title: 'Direct Hook Title' });
       return <View testID="preview" />;
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: () => (
         <View testID="index">
@@ -388,13 +389,13 @@ describe('Stack Composition API', () => {
     expect(screen.getByTestId('preview')).toBeVisible();
   });
 
-  it('does not set options when useCompositionOption is directly called inside HrefPreview', () => {
+  it('does not set options when useCompositionOption is directly called inside HrefPreview', async () => {
     function PreviewScreen() {
       useCompositionOption({ title: 'Direct Hook Title' });
       return <View testID="preview" />;
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: () => (
         <View testID="index">
@@ -447,8 +448,8 @@ describe('Stack Composition API', () => {
 
   it.each(cases)(
     'does not throw when $name is used inside HrefPreview',
-    ({ component: CompositionComponent }) => {
-      renderRouter({
+    async ({ component: CompositionComponent }) => {
+      await renderRouter({
         _layout: () => <Stack />,
         index: () => (
           <View testID="index">
@@ -469,8 +470,8 @@ describe('Stack Composition API', () => {
 
   it.each(cases)(
     'does not set options when $name is used inside HrefPreview',
-    ({ component: CompositionComponent }) => {
-      renderRouter({
+    async ({ component: CompositionComponent }) => {
+      await renderRouter({
         _layout: () => <Stack />,
         index: () => (
           <View testID="index">
@@ -492,64 +493,8 @@ describe('Stack Composition API', () => {
   );
 });
 
-describe('usePreventZoomTransitionDismissal in preview', () => {
-  let consoleWarnSpy: jest.SpyInstance;
-
-  beforeEach(() => {
-    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    consoleWarnSpy.mockRestore();
-  });
-
-  it('does not throw when called inside HrefPreview', () => {
-    function PreviewScreen() {
-      usePreventZoomTransitionDismissal();
-      return <View testID="preview" />;
-    }
-
-    renderRouter({
-      _layout: () => <Stack />,
-      index: () => (
-        <View testID="index">
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: PreviewScreen,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(screen.getByTestId('preview')).toBeVisible();
-    expect(consoleWarnSpy).not.toHaveBeenCalled();
-  });
-
-  it('does not throw with dismissalBoundsRect option', () => {
-    function PreviewScreen() {
-      usePreventZoomTransitionDismissal({
-        unstable_dismissalBoundsRect: { minX: 0, maxX: 100, minY: 0, maxY: 200 },
-      });
-      return <View testID="preview" />;
-    }
-
-    renderRouter({
-      _layout: () => <Stack />,
-      index: () => (
-        <View testID="index">
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: PreviewScreen,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(screen.getByTestId('preview')).toBeVisible();
-    expect(consoleWarnSpy).not.toHaveBeenCalled();
-  });
-});
-
 describe('ZoomTransitionEnabler in preview', () => {
-  it('does not render LinkZoomTransitionEnabler', () => {
+  it('does not render LinkZoomTransitionEnabler', async () => {
     const routeWithZoomParams = {
       key: 'preview-key',
       name: 'preview',
@@ -567,7 +512,7 @@ describe('ZoomTransitionEnabler in preview', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: () => (
         <View testID="index">
@@ -582,7 +527,7 @@ describe('ZoomTransitionEnabler in preview', () => {
     expect(MockedLinkZoomTransitionEnabler).not.toHaveBeenCalled();
   });
 
-  it('does not call addEnabler or setDismissalBoundsRect', () => {
+  it('does not call addEnabler or setDismissalBoundsRect', async () => {
     const addEnabler = jest.fn();
     const removeEnabler = jest.fn();
     const setDismissalBoundsRect = jest.fn();
@@ -613,7 +558,7 @@ describe('ZoomTransitionEnabler in preview', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: () => (
         <View testID="index">

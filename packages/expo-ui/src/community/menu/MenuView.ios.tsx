@@ -3,16 +3,30 @@ import * as React from 'react';
 import { Button } from '../../swift-ui/Button';
 import { ContextMenu } from '../../swift-ui/ContextMenu';
 import { Host } from '../../swift-ui/Host';
+import { Image } from '../../swift-ui/Image';
+import { Label } from '../../swift-ui/Label';
 import { Menu } from '../../swift-ui/Menu';
 import { RNHostView } from '../../swift-ui/RNHostView';
 import { Section } from '../../swift-ui/Section';
 import { Toggle } from '../../swift-ui/Toggle';
-import { disabled as disabledModifier, tint as tintModifier } from '../../swift-ui/modifiers';
+import {
+  accessibilityHint as accessibilityHintModifier,
+  accessibilityLabel as accessibilityLabelModifier,
+  disabled as disabledModifier,
+  tint as tintModifier,
+} from '../../swift-ui/modifiers';
 import type { ModifierConfig } from '../../types';
 import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEvent } from './types';
 
 function actionId(action: MenuAction): string {
   return action.id ?? action.title;
+}
+
+function assetLabel(title: string, assetName: string | undefined): React.ReactElement | undefined {
+  if (!assetName) {
+    return undefined;
+  }
+  return <Label title={title} icon={<Image assetName={assetName} />} />;
 }
 
 function makeEvent(action: MenuAction): NativeActionEvent {
@@ -27,9 +41,12 @@ function renderAction(
     return null;
   }
 
-  const { subactions, displayInline, state, attributes, image, imageColor, title } = action;
+  const { subactions, displayInline, state, attributes, image, imageAssetName, imageColor, title } =
+    action;
   const key = actionId(action);
-  const systemImage = typeof image === 'string' ? image : undefined;
+  const label = assetLabel(title, imageAssetName);
+  const systemImage = !label && typeof image === 'string' ? image : undefined;
+  const labelProps = label ? { children: label } : { label: title, systemImage };
   // `tint` is what SwiftUI's system `Menu` honors for an item's leading SF
   // Symbol, for both `Toggle` and `Button` items.
   const tintMod = imageColor ? tintModifier(imageColor) : null;
@@ -47,7 +64,7 @@ function renderAction(
     // headers, so we don't forward `imageColor` here. Leaf `Button`s below
     // tint via `.tint`, which does take effect.
     return (
-      <Menu key={key} label={title} systemImage={systemImage}>
+      <Menu key={key} label={label ?? title} systemImage={systemImage}>
         {children}
       </Menu>
     );
@@ -63,8 +80,7 @@ function renderAction(
     return (
       <Toggle
         key={key}
-        label={title}
-        systemImage={systemImage}
+        {...labelProps}
         isOn={state === 'on'}
         onIsOnChange={fire}
         modifiers={modifiers.length > 0 ? modifiers : undefined}
@@ -84,8 +100,7 @@ function renderAction(
   return (
     <Button
       key={key}
-      label={title}
-      systemImage={systemImage}
+      {...labelProps}
       role={attributes?.destructive ? 'destructive' : undefined}
       modifiers={modifiers.length > 0 ? modifiers : undefined}
       onPress={fire}
@@ -100,8 +115,18 @@ let warnedShowNoop = false;
  * Uses SwiftUI `Menu` for tap triggers and `ContextMenu` for long-press triggers.
  */
 export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuComponentRef> }) {
-  const { ref, actions, onPressAction, shouldOpenOnLongPress, title, style, children, testID } =
-    props;
+  const {
+    ref,
+    actions,
+    onPressAction,
+    shouldOpenOnLongPress,
+    title,
+    style,
+    children,
+    testID,
+    accessibilityLabel,
+    accessibilityHint,
+  } = props;
 
   // SwiftUI `Menu`/`ContextMenu` expose no programmatic open API, so `show()`
   // can't do anything on iOS. Surface that as a one-time dev warning instead of
@@ -121,26 +146,33 @@ export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuCompo
     []
   );
 
+  const menuModifiers: ModifierConfig[] = [];
+  if (accessibilityLabel) menuModifiers.push(accessibilityLabelModifier(accessibilityLabel));
+  if (accessibilityHint) menuModifiers.push(accessibilityHintModifier(accessibilityHint));
+
   const items = actions.map((action) => renderAction(action, onPressAction));
   const body = title ? <Section title={title}>{items}</Section> : items;
 
   // RNHostView requires a single ReactElement; wrap in a fragment so callers
   // can pass any `ReactNode` (string, array, etc.).
   const trigger = (
-    <RNHostView matchContents>
+    <RNHostView matchContents boundedByHost>
       <>{children}</>
     </RNHostView>
   );
 
+  // Sized by Yoga like a `View`, so the trigger can fill or wrap in the space it is given.
   return (
-    <Host matchContents style={style} testID={testID} ignoreSafeArea="all">
+    <Host style={style} testID={testID} ignoreSafeArea="all">
       {shouldOpenOnLongPress ? (
         <ContextMenu>
           <ContextMenu.Trigger>{trigger}</ContextMenu.Trigger>
           <ContextMenu.Items>{body}</ContextMenu.Items>
         </ContextMenu>
       ) : (
-        <Menu label={trigger}>{body}</Menu>
+        <Menu label={trigger} modifiers={menuModifiers.length > 0 ? menuModifiers : undefined}>
+          {body}
+        </Menu>
       )}
     </Host>
   );

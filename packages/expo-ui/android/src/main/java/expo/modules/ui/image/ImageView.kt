@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntSize
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
@@ -94,43 +96,61 @@ class ImageView(context: Context, appContext: AppContext) :
     val (alpha) = props.alpha
     val (modifiers) = props.modifiers
 
+    val scale = contentScale.toComposeContentScale()
+    var targetSize by remember(source) { mutableStateOf<IntSize?>(null) }
     var loadedImage by remember(source) { mutableStateOf(ImageLoader.ImageResult()) }
 
-    LaunchedEffect(source) {
-      val resolvedUri = source?.resolveUri(context)
-      if (resolvedUri == null) {
-        val error = "Unable to resolve image source"
-        loadedImage = ImageLoader.ImageResult(error = error)
-        onError(ImageErrorEvent(error))
-        return@LaunchedEffect
-      }
+    targetSize?.let { size ->
+      LaunchedEffect(source, size, scale) {
+        val resolvedUri = source?.resolveUri(context)
+        if (resolvedUri == null) {
+          val error = "Unable to resolve image source"
+          loadedImage = ImageLoader.ImageResult(error = error)
+          onError(ImageErrorEvent(error))
+          return@LaunchedEffect
+        }
 
-      loadedImage = imageLoader.loadFromUri(resolvedUri).also { result ->
-        if (result.isSuccess) {
-          onLoad(Unit)
-        } else {
-          onError(ImageErrorEvent(result.error ?: "Failed to load image"))
+        loadedImage = imageLoader.loadFromUri(resolvedUri, size, scale).also { result ->
+          if (result.isSuccess) {
+            onLoad(Unit)
+          } else {
+            onError(ImageErrorEvent(result.error ?: "Failed to load image"))
+          }
         }
       }
     }
 
     val painter = loadedImage.imageVector?.let { rememberVectorPainter(it) }
-      ?: rememberDrawablePainter(loadedImage.drawable)
+      ?: rememberDrawablePainter(loadedImage.drawable, loadedImage.sourceSize)
       ?: remember { ColorPainter(androidx.compose.ui.graphics.Color.Transparent) }
 
     Image(
       painter = painter,
       contentDescription = contentDescription,
-      contentScale = contentScale.toComposeContentScale(),
+      contentScale = scale,
       alignment = alignment.toComposeAlignment(),
       colorFilter = tint?.compose?.let { ColorFilter.tint(it) },
       alpha = alpha.coerceIn(0f, 1f),
+      // Read constraints after size modifiers without blocking intrinsic measurements.
       modifier = ModifierRegistry.applyModifiers(
         modifiers,
         appContext,
         this@Content,
         globalEventDispatcher
-      )
+      ).layout { measurable, constraints ->
+        val image = measurable.measure(constraints)
+        layout(image.width, image.height) {
+          targetSize = if (constraints.hasBoundedWidth && constraints.hasBoundedHeight) {
+            IntSize(constraints.maxWidth.toBucket(), constraints.maxHeight.toBucket())
+          } else {
+            IntSize.Zero
+          }
+          image.place(0, 0)
+        }
+      }
     )
   }
 }
+
+// Round up so one decode covers every size in the bucket.
+private fun Int.toBucket(): Int = (this + 15) / 16 * 16

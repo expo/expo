@@ -4,11 +4,11 @@
 
 ## API Documentation
 
-You can find the API documentation for the beta release in the [Expo documentation](https://docs.expo.dev/versions/latest/sdk/brownfield/).
+You can find the API documentation in the [Expo documentation](https://docs.expo.dev/versions/latest/sdk/brownfield/).
 
 ## Installation in managed Expo projects
 
-For [managed](https://docs.expo.dev/archive/managed-vs-bare/) Expo projects, please follow the installation instructions in the [API documentation for the beta release](https://docs.expo.dev/versions/latest/sdk/brownfield/).
+For [managed](https://docs.expo.dev/archive/managed-vs-bare/) Expo projects, please follow the installation instructions in the [API documentation](https://docs.expo.dev/versions/latest/sdk/brownfield/).
 
 ## Installation in bare React Native projects
 
@@ -107,3 +107,5 @@ The mangling runs as part of `pod install` via a small Ruby shim and a Node work
 ## Contributing
 
 Contributions are very welcome! Please refer to guidelines described in the [contributing guide](https://github.com/expo/expo#contributing).
+
+See [E2E tests](./e2e/README.md) for the CLI and config plugin fixtures.

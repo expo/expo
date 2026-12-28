@@ -1,9 +1,4 @@
-import {
-  NativeModule,
-  isRunningInExpoGo,
-  requireNativeModule,
-  type PermissionResponse,
-} from 'expo';
+import { NativeModule, requireNativeModule, type PermissionResponse } from 'expo';
 import type { ProcessedColorValue } from 'react-native';
 
 import type {
@@ -12,7 +7,6 @@ import type {
   ExpoCalendarEvent,
   ExpoCalendarReminder,
 } from './ExpoCalendar.types';
-import ExpoGoCalendarNextStub from './ExpoGoCalendarNextStub';
 import type { Calendar, EntityTypes, Source } from './legacy/Calendar';
 
 declare class ExpoCalendarNextModule extends NativeModule {
@@ -48,6 +42,4 @@ declare class ExpoCalendarNextModule extends NativeModule {
   getSourcesSync(): Source[];
 }
 
-export default isRunningInExpoGo()
-  ? (ExpoGoCalendarNextStub as any as ExpoCalendarNextModule)
-  : requireNativeModule<ExpoCalendarNextModule>('CalendarNext');
+export default requireNativeModule<ExpoCalendarNextModule>('CalendarNext');

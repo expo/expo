@@ -3,8 +3,6 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class ToolbarViewProps: UIBaseViewProps {}
-
 private struct ToolbarContentView: View {
   @ObservedObject var props: SlotViewProps
   let content: SlotView
@@ -15,7 +13,8 @@ private struct ToolbarContentView: View {
     let children = props.children ?? []
 
     if children.contains(where: isItem) {
-      children.reduce(base) { view, child in
+      // The content slot's own body does not run here, so publish its zero content origin on the base.
+      children.reduce(AnyView(base.publishZeroContentOrigin(props.shadowNodeProxy))) { view, child in
         let childView: any View = child.childView
 
         guard let slot = child.childView as? SlotView, slot.props.name == "item" else {
@@ -41,15 +40,16 @@ private struct ToolbarItemLayer: View {
   }
 }
 
-internal struct ToolbarView: ExpoSwiftUI.View {
-  @ObservedObject var props: ToolbarViewProps
-
-  init(props: ToolbarViewProps) {
-    self.props = props
+@ExpoView<ExpoUIViewProps>
+public struct ToolbarView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props, appContext: appContext)
   }
 
-  var body: some View {
-    if let content = props.children?.slot("content") {
+  @ViewBuilder
+  private var content: some View {
+    if let content = children.slot("content") {
       ToolbarContentView(props: content.props, content: content, base: AnyView(baseContent))
     } else {
       baseContent
@@ -58,10 +58,7 @@ internal struct ToolbarView: ExpoSwiftUI.View {
 
   @ViewBuilder
   private var baseContent: some View {
-    ForEach(props.children?.withoutSlots() ?? [], id: \.id) { child in
-      let view: any View = child.childView
-      AnyView(view)
-    }
+    ForEach(children.withoutSlots()) { $0 }
   }
 }
 

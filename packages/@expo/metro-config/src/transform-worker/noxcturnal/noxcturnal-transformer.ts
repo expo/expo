@@ -2,13 +2,17 @@ import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import path from 'node:path';
 import type {
   DefinedNativePlugin,
+  SourceLocation,
   NodeView,
   NativePipeline,
   NativeTransformResult,
   PipelinePhase,
   PreflightPlan,
   PreflightTransforms,
+  Code,
+  NodePathView,
   PluginContext,
+  ScopedNodePath,
   TransformResult,
 } from 'noxcturnal';
 
@@ -22,7 +26,6 @@ import { getWebPreflightConfig } from './configs/web';
 import { getWebViewPreflightConfig } from './configs/webview';
 import { createCacheVaryMetadataPlugin } from './plugins/cache-vary';
 import { createCjsDetectionPlugin } from './plugins/cjs-detection';
-import { createClientServerDirectiveBoundaryPlugin } from './plugins/client-server-directive-boundary';
 import { createClientServerReferenceProxyPlugin } from './plugins/client-server-reference-proxy';
 import { createDeepReactNativeImportWarningsPlugin } from './plugins/deep-react-native-import-warnings';
 import { createDefinePlugin } from './plugins/define';
@@ -33,17 +36,21 @@ import { createExpoDomComponentPlugin } from './plugins/expo-dom-component';
 import { createExpoInlineManifestPlugin } from './plugins/expo-inline-manifest';
 import { createExpoRouterServerExportsPlugin } from './plugins/expo-router-server-exports';
 import { createExpoUiPlugin } from './plugins/expo-ui';
-import { createExpoWidgetsPlugin, hasExpoWidgets } from './plugins/expo-widgets';
-import { createFixHermesV1AsyncArrowNonSimpleParamsPlugin } from './plugins/fix-hermes-v1-async-arrow-non-simple-params';
-import { createFixHermesV1ClassInFinallyPlugin } from './plugins/fix-hermes-v1-class-in-finally';
-import { createFixHermesV1SuperInObjectAccessorPlugin } from './plugins/fix-hermes-v1-super-in-object-accessor';
+import {
+  createExpoWidgetsPlugin,
+  createExpoWidgetPreparationPlugin,
+  hasExpoWidgets,
+} from './plugins/expo-widgets';
+import { createFixHermesV1AsyncArrowRestPatternPlugin } from './plugins/fix-hermes-v1-async-arrow-rest-pattern';
 import { createImportMetaPlugin } from './plugins/import-meta';
-import { createInlineRequiresPlugin } from './plugins/inline-requires';
-import { createMetroDependencyPlugin } from './plugins/metro-dependency';
+import { createInlineRequiresPhases } from './plugins/inline-requires';
+import {
+  createMetroDependencyPlugin,
+  createMetroDependencyDiagnosticsPlugin,
+} from './plugins/metro-dependency';
 import type { MetroDependencyState } from './plugins/metro-dependency';
 import { createMetroEsmGlobalsPlugin } from './plugins/metro-esm-globals';
 import { createMetroLiveBindingsPlugin } from './plugins/metro-live-bindings';
-import { createModuleEligibilityPlugin } from './plugins/module-eligibility';
 import { createNativeEsmEligibilityPlugin } from './plugins/native-esm-eligibility';
 import { createPlatformSelectPlugin } from './plugins/platform-select';
 import { createProcessEnvPlugin } from './plugins/process-env';
@@ -51,10 +58,14 @@ import { createReactDisplayNamePlugin } from './plugins/react-display-name';
 import { createReactNativeCodegenEligibilityPlugin } from './plugins/react-native-codegen';
 import { createReactNativeWebPlugin } from './plugins/react-native-web';
 import { createReactServerClientProxyPlugin } from './plugins/react-server-client-proxy';
-import { createReactServerDirectiveBoundaryPlugin } from './plugins/react-server-directive-boundary';
 import { createReactServerModuleActionsPlugin } from './plugins/react-server-module-actions';
 
 export type Noxcturnal = typeof import('noxcturnal');
+
+// Published Noxcturnal types predate the projectRoot diagnostic option.
+type NoxcturnalTransformOptions = NonNullable<Parameters<Noxcturnal['transform']>[3]> & {
+  projectRoot: string;
+};
 
 export interface MetroDependencyShared {
   state?: MetroDependencyState;
@@ -62,28 +73,61 @@ export interface MetroDependencyShared {
   importedBindings?: Map<string, string>;
 }
 
-/** Boundary facts the server/client directive plugins share for one file.
+/** Boundary facts the React Server plugins share for one file.
  *
- * These plugins observe each other: the directive-boundary plugins must know
- * whether a proxy or module-level action was already emitted. Keeping that on
- * per-file plugin data rather than in a closure lets every plugin be defined once
- * and interned, so its plan and routes compile once for the process. */
+ * The environment-restricted plugins must know whether the file became a client proxy. Keeping
+ * that on per-file plugin data rather than in a closure lets every plugin be defined once and
+ * interned, so its plan and routes compile once for the process. */
 export interface ServerBoundaryShared {
   clientProxy: boolean;
-  moduleServerActions: boolean;
-  serverProxy: boolean;
-  handledDirectives: Set<number>;
 }
 
 export interface ExpoTransformPluginData {
+  ignoredRequires?: ReadonlySet<string>;
   input: NoxcturnalTransformInput;
   sourceFacts: NoxcturnalSourceFacts;
+  dependencyDiagnostics: Map<string, SourceLocation[]>;
   serverBoundary: ServerBoundaryShared;
   cacheVary: CacheVaryDim[];
 }
 
 export function sortedUniqueCaptureNames(captures: readonly NodeView[]): string[] {
   return [...new Set(captures.map((capture) => String(capture.name)))].sort();
+}
+
+export const CONFLICTING_DIRECTIVES_ERROR =
+  'Could not compile the file: it has both a "use client" and a "use server" directive. Keep one directive, and move the other code to its own file.';
+
+/**
+ * Whether the local of `export { local }` or `export default local` in a "use server" file may be a
+ * React Server Function. Module namespace objects, types, and ambient declarations never are.
+ */
+export function isServerFunctionLocal(path: ScopedNodePath, name: string): boolean {
+  const binding = path.scope.getBinding(name);
+  if (!binding || binding.global) return true;
+  return (
+    binding.spaces.includes('value') &&
+    !binding.ambient &&
+    binding.importKind !== 'type' &&
+    binding.path?.node.type !== 'ImportNamespaceSpecifier'
+  );
+}
+
+/** The program bindings that an exported declaration declares, such as `a` and `c` in `const { a, b: [c] } = obj`. */
+export function getDeclaredNames(path: NodePathView, declaration: NodePathView): string[] {
+  return path.context
+    .query({ bindings: [{ declarationId: declaration.id }] })
+    .bindings.map(({ name }) => name);
+}
+
+/** Join code with a separator, keeping structured fragments. */
+export function joinCode(path: NodePathView, items: readonly Code[], separator = ', '): Code {
+  const strings = Object.assign(
+    items.length ? ['', ...items.slice(1).map(() => separator), ''] : [''],
+    { raw: [] as string[] }
+  );
+  strings.raw = [...strings];
+  return path.context.code.template(strings as unknown as TemplateStringsArray, ...items);
 }
 
 export interface MetroPseudoGlobals {
@@ -119,12 +163,10 @@ function createExpoTransformPluginData(
   return {
     input,
     sourceFacts,
+    dependencyDiagnostics: new Map(),
     cacheVary: [],
     serverBoundary: {
       clientProxy: false,
-      moduleServerActions: false,
-      serverProxy: false,
-      handledDirectives: new Set(),
     },
   };
 }
@@ -135,7 +177,8 @@ export function metroPluginData(context: { pluginData: unknown }): MetroTransfor
 
 function createMetroTransformPluginData(
   input: NoxcturnalMetroTransformInput,
-  sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source)
+  sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source),
+  collectOnly = false
 ): MetroTransformPluginData {
   const hermesBytecode =
     getBaseProfile(input) === 'hermes-v1' && input.options.customTransformOptions?.bytecode === '1';
@@ -143,7 +186,7 @@ function createMetroTransformPluginData(
     ...createExpoTransformPluginData(input, sourceFacts),
     input,
     shared: {},
-    collectOnly: String(input.options.customTransformOptions?.optimize) === 'true',
+    collectOnly,
     normalizePseudoGlobals:
       input.options.minify &&
       !hermesBytecode &&
@@ -181,30 +224,37 @@ function needsServerExportsPhase(
   );
 }
 
+export interface MetroLiveInterop {
+  kind: 'default-interop' | 'namespace-interop';
+  local: string;
+  init: string;
+  lazy: boolean;
+  getter?: string;
+}
+
 export interface MetroLiveModule {
   source: string;
   requiredLocal: string;
   requireCall: string;
-  defaultLocal?: string;
-  namespaceLocal?: string;
-  afterImport: (
-    | { kind: 'statement'; code: string }
-    | { kind: 'default-interop'; code: string }
-    | { kind: 'namespace-interop'; code: string }
-  )[];
+  defaultInterop?: MetroLiveInterop;
+  namespaceInterop?: MetroLiveInterop;
+  afterImport: ({ kind: 'statement'; code: string } | MetroLiveInterop)[];
   exportAll: boolean;
-  referenced: boolean;
+  requiredLocalReferenced: boolean;
   defaultReferenced: boolean;
   namespaceReferenced: boolean;
-  sideEffect: boolean;
+  sideEffectImport: boolean;
+  explicitSideEffect?: boolean;
 }
 
 export interface MetroLiveBindingsState {
   sawEsm: boolean;
-  modules: Map<string, MetroLiveModule>;
-  moduleOrder: MetroLiveModule[];
+  modules: Map<string, MetroLiveModule | undefined>;
   importedBindings: Map<string, string>;
-  exportStatements: string[];
+  legacyImports: string[];
+  legacyDefaultExports: string[];
+  legacyExportAll: boolean;
+  exportStatements: (string | { exported: string; interop: MetroLiveInterop })[];
   deferredExports: (
     | { kind: 'specifier'; local: string; exported: string }
     | { kind: 'declaration'; name: string; assign: boolean }
@@ -229,6 +279,13 @@ export interface NoxcturnalTransformInput {
   source: string;
   projectRoot: string;
   options: JsTransformOptions;
+  /** Exact semver exposed to Babel as its caller's `babelRuntimeVersion`. */
+  enableBabelRuntime?: boolean | string;
+  /** Optional precomputed source classification. */
+  sourceFacts?: NoxcturnalSourceFacts;
+}
+
+export interface NoxcturnalBabelConfig {
   /** False when Metro is invoking a custom Babel transformer. */
   isDefaultExpoTransformer: boolean;
   /**
@@ -236,10 +293,6 @@ export interface NoxcturnalTransformInput {
    * preset recipe. Config filenames and source text are deliberately irrelevant.
    */
   hasNonDefaultBabelConfig?: boolean;
-  /** Exact semver exposed to Babel as its caller's `babelRuntimeVersion`. */
-  enableBabelRuntime?: boolean | string;
-  /** Optional precomputed source classification. */
-  sourceFacts?: NoxcturnalSourceFacts;
 }
 
 export interface NoxcturnalSourceFacts {
@@ -255,13 +308,7 @@ export interface NoxcturnalSourceFacts {
   hasPlatform: boolean;
   hasSelect: boolean;
   hasClass: boolean;
-  hasFinally: boolean;
-  hasSuper: boolean;
   hasAsync: boolean;
-  hasArrow: boolean;
-  hasAsyncArrowNonSimpleParamsCandidate: boolean;
-  hasClassInFinallyCandidate: boolean;
-  hasSuperInObjectAccessorCandidate: boolean;
   hasLetOrConst: boolean;
   hasStaticBlock: boolean;
   hasAsyncGenerator: boolean;
@@ -271,11 +318,10 @@ export interface NoxcturnalSourceFacts {
   hasSpread: boolean;
   hasSlash: boolean;
   hasJsxCandidate: boolean;
-  hasComments: boolean;
 }
 
 const SOURCE_SIGNAL =
-  /["']use (?:server|dom)["']|@flow\b|\bexport\b|\b(?:loader|generateMetadata)\b|\b(?:global|module|exports)\b|\b(?:process|Platform|__DEV__)\b|\btypeof\s+window\b|EXPO_PUBLIC_|select|\bclass\b|\bfinally\b|\bsuper\b|\basync(?:\s+function)?\s*\*|\basync\b|\bstatic\s*\{|#[A-Za-z_$][\w$]*/g;
+  /["']use (?:server|dom)["']|@flow\b|\bexport\b|\b(?:loader|generateMetadata)\b|\b(?:global|module|exports)\b|\b(?:process|Platform|__DEV__)\b|\btypeof\s+window\b|EXPO_PUBLIC_|select|\bclass\b|\basync(?:\s+function)?\s*\*|\basync\b|\bstatic\s*\{|#[A-Za-z_$][\w$]*/g;
 
 export function createNoxcturnalSourceFacts(source: string): NoxcturnalSourceFacts {
   const facts: NoxcturnalSourceFacts = {
@@ -293,17 +339,7 @@ export function createNoxcturnalSourceFacts(source: string): NoxcturnalSourceFac
     hasPlatform: false,
     hasSelect: false,
     hasClass: false,
-    hasFinally: false,
-    hasSuper: false,
     hasAsync: false,
-    hasArrow: source.includes('=>'),
-    hasAsyncArrowNonSimpleParamsCandidate: hasAsyncArrowNonSimpleParamsCandidate(source),
-    hasClassInFinallyCandidate: hasOrderedSignals(source, /\bfinally\b/g, /\bclass\b/g),
-    hasSuperInObjectAccessorCandidate: hasOrderedSignals(
-      source,
-      /\b(?:get|set)\b/g,
-      /\bsuper\s*(?:\.|\[)/g
-    ),
     hasLetOrConst: /\b(?:let|const)\b/.test(source),
     hasStaticBlock: false,
     hasAsyncGenerator: false,
@@ -313,7 +349,6 @@ export function createNoxcturnalSourceFacts(source: string): NoxcturnalSourceFac
     hasSpread: source.includes('...'),
     hasSlash: source.includes('/'),
     hasJsxCandidate: source.includes('<'),
-    hasComments: source.includes('/*') || source.includes('//'),
   };
   for (const match of source.matchAll(SOURCE_SIGNAL)) {
     const signal = match[0];
@@ -335,8 +370,6 @@ export function createNoxcturnalSourceFacts(source: string): NoxcturnalSourceFac
     else if (signal === 'EXPO_PUBLIC_') facts.hasPublicEnv = true;
     else if (signal === 'select') facts.hasSelect = true;
     else if (signal === 'class') facts.hasClass = true;
-    else if (signal === 'finally') facts.hasFinally = true;
-    else if (signal === 'super') facts.hasSuper = true;
     else if (signal.startsWith('async')) {
       facts.hasAsync = true;
       if (signal.includes('*')) facts.hasAsyncGenerator = true;
@@ -346,55 +379,12 @@ export function createNoxcturnalSourceFacts(source: string): NoxcturnalSourceFac
   return facts;
 }
 
-/**
- * Whether a left-hand signal occurs before a right-hand signal.
- *
- * Expressing this as `left[\s\S]*right` makes V8 retry the greedy middle from
- * every left-hand match when the right-hand signal is absent or near EOF. Large
- * generated bundles contain thousands of words such as `get`, so that shape is
- * quadratic. Two forward searches preserve the deliberately broad prerequisite
- * while making its worst case linear.
- */
-function hasOrderedSignals(source: string, left: RegExp, right: RegExp): boolean {
-  const leftMatch = left.exec(source);
-  if (leftMatch == null) return false;
-  right.lastIndex = leftMatch.index + leftMatch[0].length;
-  return right.test(source);
-}
-
-function hasAsyncArrowNonSimpleParamsCandidate(source: string): boolean {
-  let arrow = source.indexOf('=>');
-  let asyncSearchFrom = 0;
-  let asyncStart = -1;
-  while (arrow !== -1) {
-    for (let next = source.indexOf('async', asyncSearchFrom); next !== -1 && next < arrow; ) {
-      asyncStart = next;
-      asyncSearchFrom = next + 5;
-      next = source.indexOf('async', asyncSearchFrom);
-    }
-    if (
-      asyncStart !== -1 &&
-      !/[$\w]/.test(source[asyncStart - 1] ?? '') &&
-      !/[$\w]/.test(source[asyncStart + 5] ?? '')
-    ) {
-      const parameters = source.slice(asyncStart + 5, arrow).trim();
-      if (
-        !/^[$A-Z_a-z][$\w]*$/.test(parameters) &&
-        !/^\(\s*(?:[$A-Z_a-z][$\w]*\s*(?:,\s*[$A-Z_a-z][$\w]*\s*)*)?\)$/.test(parameters)
-      ) {
-        return true;
-      }
-    }
-    arrow = source.indexOf('=>', arrow + 2);
-  }
-  return false;
-}
-
 export interface NoxcturnalMetroTransformInput extends NoxcturnalTransformInput {
   config: {
     allowOptionalDependencies: boolean | { exclude: string[] };
     asyncRequireModulePath: string;
     globalPrefix: string;
+    dynamicDepsInPackages?: 'reject' | 'throwAtRuntime';
     unstable_compactOutput: boolean;
     unstable_dependencyMapReservedName?: string | null;
     unstable_disableNormalizePseudoGlobals?: boolean;
@@ -403,6 +393,13 @@ export interface NoxcturnalMetroTransformInput extends NoxcturnalTransformInput 
     unstable_disableModuleWrapping?: boolean;
     unstable_allowRequireContext?: boolean;
   };
+}
+
+/** The native compiler always lowers ESM; this selector only chooses Babel transforms. */
+export function getNoxcturnalTransformOptions(options: JsTransformOptions): JsTransformOptions {
+  return options.experimentalImportSupport === true
+    ? options
+    : { ...options, experimentalImportSupport: true };
 }
 
 let noxcturnal: Noxcturnal | undefined;
@@ -469,6 +466,12 @@ export function usesPublicEnvPlugin(input: NoxcturnalTransformInput): boolean {
   return !isNodeModule(input.filename) && environment !== 'node' && environment !== 'react-server';
 }
 
+export function resolveInputFilename(
+  input: Pick<NoxcturnalTransformInput, 'projectRoot' | 'filename'>
+): string {
+  return path.resolve(input.projectRoot, input.filename);
+}
+
 export function isPathInsideRoot(
   root: string,
   candidate: string,
@@ -489,19 +492,11 @@ function isInExpoRouterAppDirectory(input: NoxcturnalTransformInput): boolean {
   const absoluteRouterRoot = path.isAbsolute(routerRoot)
     ? routerRoot
     : path.join(input.projectRoot, routerRoot);
-  return isPathInsideRoot(absoluteRouterRoot, input.filename);
-}
-
-function isSupportedJavaScriptSource(filename: string): boolean {
-  return (
-    /\.(?:[cm]?[jt]s|jsx|tsx)$/.test(filename) ||
-    filename.startsWith('\0polyfill:') ||
-    /(?:^|[/\\])[^/\\?]+\?ctx=[^/\\]+$/.test(filename)
-  );
+  return isPathInsideRoot(absoluteRouterRoot, resolveInputFilename(input));
 }
 
 function getEarlyFallbackReason(
-  input: NoxcturnalTransformInput,
+  input: NoxcturnalTransformInput & NoxcturnalBabelConfig,
   allowProductionAppSource = false,
   sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source)
 ): string | null {
@@ -520,35 +515,10 @@ function getEarlyFallbackReason(
         return 'react-compiler-flow-source';
       }
     }
-    const directive = sourceFacts.directive;
-    if (
-      directive &&
-      !(
-        directive === 'dom' ||
-        directive === 'server' ||
-        (directive === 'client' && options.customTransformOptions?.environment === 'react-server')
-      )
-    ) {
-      return 'expo-directive';
-    }
   }
   if (!input.isDefaultExpoTransformer) return 'custom-babel-transformer';
   if (input.hasNonDefaultBabelConfig) return 'non-default-babel-config';
   if (options.type === 'asset') return 'asset';
-  if (!isSupportedJavaScriptSource(filename)) return 'unsupported-source-extension';
-  const directive = sourceFacts.directive;
-  if (
-    directive &&
-    !(
-      (directive === 'client' &&
-        (options.customTransformOptions?.environment == null ||
-          options.customTransformOptions?.environment === 'react-server')) ||
-      directive === 'dom' ||
-      directive === 'server'
-    )
-  ) {
-    return 'expo-directive';
-  }
   if (source.includes('worklet') && WORKLET_DIRECTIVE.test(source)) return 'worklets';
   if (mayAutoWorkletize(source)) {
     return 'worklets-candidate';
@@ -667,7 +637,7 @@ function createProfilePreflight(
     options.customTransformOptions?.environment == null;
   const isTypeScript = /\.(?:[cm]?ts|tsx)$/.test(input.filename);
   const hasExplicitJsxExtension = /\.(?:jsx|tsx)$/.test(input.filename);
-  const allowsJsx = /\.(?:[cm]?js|jsx|tsx)$/.test(input.filename);
+  const allowsJsx = !isTypeScript || hasExplicitJsxExtension;
   // Every JSX form contains `<`. This is only a lossless prerequisite for
   // avoiding a native call; the native preflight decides from the parsed AST
   // whether JSX is actually present.
@@ -729,6 +699,9 @@ function createProfilePreflight(
         : undefined,
     jsxImportSource: hasExplicitJsxExtension || mayContainJsx ? 'react' : undefined,
     helpers: helperPolicy(input),
+    // Metro can resolve the same package to different exports for import and require.
+    // Keep authored ESM imports distinct from compiler-injected runtime helpers.
+    injectedDependencies: 'require',
     // Metro's dependency pass still needs ordinary string literals. Compacting at
     // this boundary can turn them into template literals, so output compaction
     // remains a later consumer concern.
@@ -752,11 +725,10 @@ function createReactCompilerPreflight(input: NoxcturnalTransformInput): Prefligh
     return null;
   }
   return {
+    injectedDependencies: 'require',
     reactCompiler: {
       compilationMode: 'infer',
-      // babel-plugin-react-compiler defaults to critical errors in development;
-      // Babel preset Expo explicitly selects NONE in production.
-      panicThreshold: input.options.dev ? 'critical_errors' : 'none',
+      panicThreshold: 'none',
       target: '19',
       enableResetCacheOnSourceFileChanges: input.options.dev,
       // Noxcturnal adds the compiler's `use no memo` and `use no forget`
@@ -773,17 +745,12 @@ function parserMode(
   input: NoxcturnalTransformInput,
   sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source)
 ): 'auto' | 'jsx' | 'tsx' {
-  // Flow must first reach Noxcturnal's native Flow erasure. For otherwise plain
-  // JavaScript files, Babel accepts JSX regardless of whether the extension
-  // spells `.jsx`. JSX parsing is therefore an extension policy, not a
-  // source-text guess. TypeScript keeps Babel's `.ts`/`.tsx` distinction.
+  // Flow must first reach native Flow erasure. Metro's JavaScript inputs include
+  // virtual IDs and configured source extensions; Babel accepts JSX in those too.
+  // TypeScript keeps Babel's `.ts`/`.tsx` distinction.
   if (sourceFacts.hasFlowPragma) return 'auto';
   if (mayContainReactNativeCodegen(input.source)) return 'tsx';
-  return /\.(?:[cm]?js|jsx)$/.test(input.filename) ||
-    input.filename.startsWith('\0polyfill:') ||
-    /(?:^|[/\\])[^/\\?]+\?ctx=[^/\\]+$/.test(input.filename)
-    ? 'jsx'
-    : 'auto';
+  return /\.(?:[cm]?ts|tsx)$/.test(input.filename) ? 'auto' : 'jsx';
 }
 
 function fallbackReason(reason: string): string {
@@ -792,7 +759,7 @@ function fallbackReason(reason: string): string {
 
 const stableSourcePlugins = new Map<string, DefinedNativePlugin<any>>();
 const stableSourcePhases = new Map<string, PipelinePhase>();
-let metroInlineRequiresPhase: PipelinePhase | undefined;
+let metroInlineRequiresPhases: readonly PipelinePhase[] | undefined;
 
 function stableSourcePlugin(
   key: string,
@@ -808,32 +775,71 @@ function stableSourcePlugin(
 function stableSourcePhase(
   nox: Noxcturnal,
   keys: readonly string[],
-  plugins: readonly DefinedNativePlugin<any>[]
+  plugins: readonly DefinedNativePlugin<any>[],
+  name = 'expo-source'
 ): PipelinePhase {
-  const key = keys.join('\u001f');
+  const key = [name, ...keys].join('\u001f');
   const cached = stableSourcePhases.get(key);
   if (cached) return cached;
-  const phase = nox.definePipelinePhase({ name: 'expo-source', plugins });
+  const phase = nox.definePipelinePhase({ name, plugins });
   if (stableSourcePhases.size < 128) stableSourcePhases.set(key, phase);
   return phase;
 }
 
-function getMetroInlineRequiresPhase(nox: Noxcturnal): PipelinePhase {
-  return (metroInlineRequiresPhase ??= nox.definePipelinePhase({
-    name: 'metro-inline-requires',
-    requiresPrintedInput: true,
-    plugins: [createInlineRequiresPlugin(nox)],
-  }));
+function getMetroInlineRequiresPhases(nox: Noxcturnal): readonly PipelinePhase[] {
+  return (metroInlineRequiresPhases ??= createInlineRequiresPhases(nox));
+}
+
+const metroDependencyDiagnosticsPhases = new Map<string, PipelinePhase>();
+
+function needsDeepImportWarnings(input: NoxcturnalTransformInput): boolean {
+  return (
+    input.options.dev &&
+    !isNodeModule(input.filename) &&
+    String(input.options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true'
+  );
+}
+
+function getMetroDependencyDiagnosticsPhase(
+  nox: Noxcturnal,
+  input: NoxcturnalTransformInput
+): PipelinePhase | undefined {
+  const warnings = needsDeepImportWarnings(input);
+  // These signals only disable subscriptions. Escaped identifiers remain candidates,
+  // and native AST/scope checks still decide which requests receive diagnostics.
+  const escaped = input.source.includes('\\u');
+  const kinds = {
+    imports: escaped || input.source.includes('import') || input.source.includes('from'),
+    requires:
+      escaped || input.source.includes('require') || input.source.includes('__prefetchImport'),
+    workers: escaped || (input.source.includes('Worker') && input.source.includes('URL')),
+  };
+  const dependencies = kinds.imports || kinds.requires || kinds.workers;
+  if (!dependencies && !warnings) return;
+  const key = `${warnings}:${kinds.imports}:${kinds.requires}:${kinds.workers}`;
+  let phase = metroDependencyDiagnosticsPhases.get(key);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: `metro-source-dependency-diagnostics:${key}`,
+      plugins: [
+        ...(dependencies ? [createMetroDependencyDiagnosticsPlugin(nox, kinds)] : []),
+        ...(warnings ? [createDeepReactNativeImportWarningsPlugin(nox)] : []),
+      ],
+    });
+    metroDependencyDiagnosticsPhases.set(key, phase);
+  }
+  return phase;
 }
 
 function createPipeline(
   nox: Noxcturnal,
   input: NoxcturnalTransformInput,
   pluginData: ExpoTransformPluginData,
-  includeModuleEligibility = true
+  standalone = true
 ): NativePipeline {
   const { options } = input;
   const { sourceFacts } = pluginData;
+  const sourceDiagnostics = standalone ? getMetroDependencyDiagnosticsPhase(nox, input) : undefined;
   const baseProfile = getBaseProfile(input);
   const isHermesV1 = baseProfile === 'hermes-v1';
   const supportsModernSyntax = isHermesV1 || baseProfile === 'web';
@@ -845,26 +851,16 @@ function createPipeline(
   };
   // The complete Metro path folds the two read-only policy plugins into its
   // existing dependency batch. The isolated source-pipeline test adapter needs them here.
-  if (includeModuleEligibility) {
-    if (options.experimentalImportSupport) {
-      addPlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
-        createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
-      );
-    } else {
-      addPlugin(`eligibility:${supportsModernSyntax}:module-query`, () =>
-        createModuleEligibilityPlugin(nox, supportsModernSyntax)
-      );
-    }
+  if (standalone) {
+    addPlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
+      createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
+    );
     addPlugin('cjs-detection', () => createCjsDetectionPlugin(nox));
   }
-  if (isHermesV1 && sourceFacts.hasAsyncArrowNonSimpleParamsCandidate) {
-    addPlugin('async-arrow', () => createFixHermesV1AsyncArrowNonSimpleParamsPlugin(nox));
-  }
-  if (isHermesV1 && sourceFacts.hasClassInFinallyCandidate) {
-    addPlugin('class-finally', () => createFixHermesV1ClassInFinallyPlugin(nox));
-  }
-  if (isHermesV1 && sourceFacts.hasSuperInObjectAccessorCandidate) {
-    addPlugin('super-accessor', () => createFixHermesV1SuperInObjectAccessorPlugin(nox));
+  if (isHermesV1 && sourceFacts.hasAsync && sourceFacts.hasSpread) {
+    addPlugin('fix-hermes-v1-async-arrow-rest-pattern', () =>
+      createFixHermesV1AsyncArrowRestPatternPlugin(nox)
+    );
   }
   if (baseProfile === 'hermes-v0' || baseProfile === 'webview') {
     addPlugin('display-name', () => createReactDisplayNamePlugin(nox));
@@ -889,11 +885,8 @@ function createPipeline(
   if (input.source.includes('@expo/ui') && /from\s*["']@expo\/ui["']/.test(input.source)) {
     addPlugin(`expo-ui:${options.platform ?? ''}`, () => createExpoUiPlugin(nox, options.platform));
   }
-  if (
-    input.source.includes('widget') &&
-    /^[\t ]*["']widget["']/m.test(input.source) &&
-    hasExpoWidgets(input.projectRoot)
-  ) {
+  const widgetsEnabled = hasExpoWidgets(input.projectRoot);
+  if (widgetsEnabled) {
     addPlugin('expo-widgets', () => createExpoWidgetsPlugin(nox));
   }
   if (
@@ -919,13 +912,6 @@ function createPipeline(
     sourceFacts.hasPublicEnv
   ) {
     addPlugin('development-public-env', () => createDevelopmentPublicEnvPlugin(nox));
-  }
-  const needsDeepImportWarnings =
-    options.dev &&
-    !isNodeModule(input.filename) &&
-    String(options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true';
-  if (needsDeepImportWarnings && input.source.includes('react-native/')) {
-    addPlugin('deep-import-warnings', () => createDeepReactNativeImportWarningsPlugin(nox));
   }
   if (
     String(options.customTransformOptions?.transformImportMeta) !== 'false' &&
@@ -958,9 +944,6 @@ function createPipeline(
         stableSourcePlugin('react-server-module-actions', () =>
           createReactServerModuleActionsPlugin(nox)
         ),
-        stableSourcePlugin('react-server-directive-boundary', () =>
-          createReactServerDirectiveBoundaryPlugin(nox)
-        ),
         stableSourcePlugin('restricted-imports:client-only', () =>
           createEnvironmentRestrictedImportsPlugin(
             nox,
@@ -982,10 +965,23 @@ function createPipeline(
         stableSourcePlugin('client-server-reference-proxy', () =>
           createClientServerReferenceProxyPlugin(nox)
         ),
-        stableSourcePlugin('client-server-directive-boundary', () =>
-          createClientServerDirectiveBoundaryPlugin(nox)
-        ),
       ];
+  // Apply defines before select discards ranges that may contain define edits.
+  const selectIndex = sourcePluginKeys.findIndex((key) => key.startsWith('platform-select:'));
+  const sourcePhases =
+    selectIndex <= 0
+      ? plugins.length === 0
+        ? []
+        : [stableSourcePhase(nox, sourcePluginKeys, plugins)]
+      : [
+          stableSourcePhase(
+            nox,
+            sourcePluginKeys.slice(0, selectIndex),
+            plugins.slice(0, selectIndex),
+            'expo-source-defines'
+          ),
+          stableSourcePhase(nox, sourcePluginKeys.slice(selectIndex), plugins.slice(selectIndex)),
+        ];
   return nox.defineNativePipeline({
     phases: [
       ...(reactNativeCodegenEligibility == null
@@ -996,6 +992,7 @@ function createPipeline(
               plugins: [reactNativeCodegenEligibility],
             },
           ]),
+      ...(sourceDiagnostics ? [sourceDiagnostics] : []),
       ...(reactCompiler == null ? [] : [{ name: 'react-compiler', native: reactCompiler }]),
       ...(includeServerExportsPhase
         ? [
@@ -1020,34 +1017,72 @@ function createPipeline(
           ]
         : []),
       ...(native == null ? [] : [{ name: 'expo-language', native }]),
+      ...(widgetsEnabled
+        ? [
+            stableSourcePhase(
+              nox,
+              ['widget-preparation'],
+              [
+                stableSourcePlugin('widget-preparation', () =>
+                  createExpoWidgetPreparationPlugin(nox)
+                ),
+              ],
+              'expo-widget-preparation'
+            ),
+          ]
+        : []),
       // Type syntax must be erased before ordinary Expo visitors run. Besides
       // matching Babel's ordering, this lets the native language plan lower
       // the JavaScript emitted from TypeScript before Expo visitors observe it.
-      ...(plugins.length === 0 ? [] : [stableSourcePhase(nox, sourcePluginKeys, plugins)]),
-      ...(options.inlineRequires ? [getMetroInlineRequiresPhase(nox)] : []),
+      ...sourcePhases,
+      ...(standalone && options.inlineRequires ? getMetroInlineRequiresPhases(nox) : []),
     ],
   });
 }
 
 const metroModulePhases = new Map<string, PipelinePhase>();
-let metroScriptPhase: PipelinePhase | undefined;
-let metroEsmGlobalsPhase: PipelinePhase | undefined;
+const metroEsmSourcePhases = new Map<boolean, PipelinePhase>();
 
-function getMetroEsmGlobalsPhase(nox: Noxcturnal): PipelinePhase {
-  if (metroEsmGlobalsPhase) return metroEsmGlobalsPhase;
-  metroEsmGlobalsPhase = nox.definePipelinePhase({
-    name: 'metro-esm-pseudo-global-renames',
-    editEffect: 'bindings',
-    plugins: [createMetroEsmGlobalsPlugin(nox)],
-  });
-  return metroEsmGlobalsPhase;
+function getMetroEsmSourcePhase(
+  nox: Noxcturnal,
+  input: NoxcturnalMetroTransformInput
+): PipelinePhase {
+  const liveBindings = input.options.customTransformOptions?.liveBindings !== 'false';
+  let phase = metroEsmSourcePhases.get(liveBindings);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: 'metro-esm-before-inline-requires',
+      plugins: [createMetroLiveBindingsPlugin(nox, liveBindings, true)],
+    });
+    metroEsmSourcePhases.set(liveBindings, phase);
+  }
+  return phase;
+}
+
+let metroScriptPhase: PipelinePhase | undefined;
+const metroBindingPreparationPhases = new Map<boolean, PipelinePhase>();
+
+function getMetroBindingPreparationPhase(nox: Noxcturnal, collectOnly: boolean): PipelinePhase {
+  let phase = metroBindingPreparationPhases.get(collectOnly);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: `metro-module-bindings:${collectOnly}`,
+      editEffect: collectOnly ? 'none' : 'bindings',
+      plugins: [
+        stableSourcePlugin('cjs-detection', () => createCjsDetectionPlugin(nox)),
+        ...(!collectOnly ? [createMetroEsmGlobalsPlugin(nox)] : []),
+      ],
+    });
+    metroBindingPreparationPhases.set(collectOnly, phase);
+  }
+  return phase;
 }
 
 function getMetroModulePhase(nox: Noxcturnal, input: NoxcturnalMetroTransformInput): PipelinePhase {
   const baseProfile = getBaseProfile(input);
   const supportsModernSyntax = baseProfile === 'hermes-v1' || baseProfile === 'web';
   const liveBindings = input.options.customTransformOptions?.liveBindings !== 'false';
-  const key = `${supportsModernSyntax}:${input.options.experimentalImportSupport === true}:${liveBindings}`;
+  const key = `${supportsModernSyntax}:${liveBindings}`;
   const cached = metroModulePhases.get(key);
   if (cached) return cached;
   const phase = nox.definePipelinePhase({
@@ -1059,7 +1094,6 @@ function getMetroModulePhase(nox: Noxcturnal, input: NoxcturnalMetroTransformInp
       stableSourcePlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
         createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
       ),
-      stableSourcePlugin('cjs-detection', () => createCjsDetectionPlugin(nox)),
       createMetroDependencyPlugin(nox),
       createMetroLiveBindingsPlugin(nox, liveBindings),
     ],
@@ -1109,40 +1143,55 @@ function createFullMetroPipeline(
   input: NoxcturnalMetroTransformInput,
   pluginData: MetroTransformPluginData
 ): NativePipeline {
-  const preserveSourceComments =
-    pluginData.sourceFacts.hasComments &&
-    (!input.options.minify || input.config.minifierConfig?.output?.comments === true);
+  const inlineRequires = input.options.inlineRequires && !pluginData.collectOnly;
+  const isModule = input.options.type === 'module';
   const sourcePhases = [...createPipeline(nox, input, pluginData, false).phases];
-  if (!input.options.dev && !preserveSourceComments) {
+  if (isModule || needsDeepImportWarnings(input)) {
+    const position = sourcePhases[0]?.name === 'react-native-codegen-eligibility' ? 1 : 0;
+    const diagnostics = getMetroDependencyDiagnosticsPhase(nox, input);
+    if (diagnostics) sourcePhases.splice(position, 0, diagnostics);
+  }
+  if (!input.options.dev) {
     sourcePhases.push({
       name: 'metro-optimization',
       native: {
         optimize: {
           constantFolding: true,
           deadCodeElimination: true,
+          moduleContext: true,
         },
         comments: true,
       },
     });
   }
-  const compactPhases = input.config.unstable_compactOutput
-    ? [
-        {
-          name: 'metro-compact-output',
-          native: { compact: true },
-        } satisfies NativePipeline['phases'][number],
-      ]
-    : [];
+  if (isModule) {
+    sourcePhases.push(getMetroBindingPreparationPhase(nox, pluginData.collectOnly));
+  }
+  if (inlineRequires) {
+    if (isModule) sourcePhases.push(getMetroEsmSourcePhase(nox, input));
+    sourcePhases.push(...getMetroInlineRequiresPhases(nox));
+  }
+  sourcePhases.push(
+    input.options.type === 'script' ? getMetroScriptPhase(nox) : getMetroModulePhase(nox, input)
+  );
+  return createMetroOutputPipeline(nox, input, sourcePhases);
+}
+
+function createMetroOutputPipeline(
+  nox: Noxcturnal,
+  input: NoxcturnalMetroTransformInput,
+  phases: NativePipeline['phases']
+): NativePipeline {
   return nox.defineNativePipeline({
     phases: [
-      ...sourcePhases,
-      ...(input.options.type === 'module' &&
-      input.options.experimentalImportSupport === true &&
-      String(input.options.customTransformOptions?.optimize) !== 'true'
-        ? [getMetroEsmGlobalsPhase(nox)]
+      ...phases,
+      // `comments: false` strips. The default keeps them.
+      ...(input.options.minify
+        ? [{ name: 'metro-strip-comments', native: { comments: false } }]
         : []),
-      input.options.type === 'script' ? getMetroScriptPhase(nox) : getMetroModulePhase(nox, input),
-      ...compactPhases,
+      ...(input.config.unstable_compactOutput
+        ? [{ name: 'metro-compact-output', native: { compact: true } }]
+        : []),
     ],
   });
 }
@@ -1153,8 +1202,9 @@ function createFullMetroPipeline(
  * wrapper. A fallback never exposes partially edited source.
  */
 export function transformFileFullyWithNoxcturnalSync(
-  input: NoxcturnalMetroTransformInput
+  input: NoxcturnalMetroTransformInput & NoxcturnalBabelConfig
 ): NoxcturnalMetroTransformAttempt {
+  input = { ...input, options: getNoxcturnalTransformOptions(input.options) };
   const sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source);
   const earlyReason = getEarlyFallbackReason(input, true, sourceFacts);
   if (earlyReason) return { status: 'fallback', reason: earlyReason };
@@ -1165,17 +1215,62 @@ export function transformFileFullyWithNoxcturnalSync(
     return { status: 'fallback', reason: 'script-hashbang' };
   }
   const nox = loadNoxcturnal();
-  const pluginData = createMetroTransformPluginData(input, sourceFacts);
+  const pluginData = createMetroTransformPluginData(
+    input,
+    sourceFacts,
+    input.options.type === 'module' &&
+      String(input.options.customTransformOptions?.optimize) === 'true'
+  );
   const pipeline = createFullMetroPipeline(nox, input, pluginData);
-  const result = nox.transform(input.source, input.filename, pipeline, {
+  const transformOptions: NoxcturnalTransformOptions = {
+    projectRoot: input.projectRoot,
     parser: parserMode(input, sourceFacts),
     sourceMapMode: 'boundary',
     functionMap: true,
     pluginData,
-  });
+  };
+  const result = nox.transform(input.source, input.filename, pipeline, transformOptions);
   if (result.status !== 'complete') {
     return { status: 'fallback', reason: fallbackReason(result.reason) };
   }
+  return completeMetroTransform(nox, result);
+}
+
+export function transformAssetWithNoxcturnalSync(
+  input: NoxcturnalMetroTransformInput
+): Extract<NoxcturnalMetroTransformAttempt, { status: 'complete' }> {
+  const nox = loadNoxcturnal();
+  const pipeline = createMetroOutputPipeline(nox, input, [getMetroModulePhase(nox, input)]);
+  const transformOptions: NoxcturnalTransformOptions = {
+    projectRoot: input.projectRoot,
+    parser: 'jsx',
+    sourceMapMode: 'boundary',
+    functionMap: false,
+    pluginData: createMetroTransformPluginData(input),
+  };
+  const result = nox.transform(input.source, input.filename, pipeline, transformOptions);
+  if (result.status !== 'complete') {
+    throw new Error(
+      `Noxcturnal could not transform asset ${input.filename} because its generated module is unsupported (${result.reason}). Disable unstable_noxcturnalTransformWorker and report this error to Expo.`
+    );
+  }
+
+  // Generated JavaScript has no source locations in the original binary asset.
+  result.map = { ...result.map, mappings: '', names: [] };
+  const complete = completeMetroTransform(nox, result);
+  return {
+    ...complete,
+    dependencies: complete.dependencies.map((dependency) => ({
+      ...dependency,
+      data: { ...dependency.data, locs: [] },
+    })),
+  };
+}
+
+function completeMetroTransform(
+  nox: Noxcturnal,
+  result: NativeTransformResult
+): Extract<NoxcturnalMetroTransformAttempt, { status: 'complete' }> {
   const dependencies = result.metadata.dependencies;
   const dependencyMapName = result.metadata.dependencyMapName;
   if (!Array.isArray(dependencies) || typeof dependencyMapName !== 'string') {
@@ -1201,7 +1296,7 @@ export function transformFileFullyWithNoxcturnalSync(
 }
 
 export async function transformFileFullyWithNoxcturnal(
-  input: NoxcturnalMetroTransformInput
+  input: NoxcturnalMetroTransformInput & NoxcturnalBabelConfig
 ): Promise<NoxcturnalMetroTransformAttempt> {
   return transformFileFullyWithNoxcturnalSync(input);
 }
@@ -1211,24 +1306,27 @@ export async function transformFileFullyWithNoxcturnal(
  * The production worker only uses the complete Metro pipeline above.
  */
 export function transformNodeModuleWithNoxcturnalSync(
-  input: NoxcturnalTransformInput
+  input: NoxcturnalTransformInput & NoxcturnalBabelConfig
 ): NoxcturnalTransformAttempt {
+  input = { ...input, options: getNoxcturnalTransformOptions(input.options) };
   const sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source);
   const earlyReason = getEarlyFallbackReason(input, true, sourceFacts);
   if (earlyReason) return { status: 'fallback', reason: earlyReason };
 
   const nox = loadNoxcturnal();
   const pluginData = createExpoTransformPluginData(input, sourceFacts);
+  const transformOptions: NoxcturnalTransformOptions = {
+    projectRoot: input.projectRoot,
+    parser: parserMode(input, sourceFacts),
+    sourceMapMode: 'boundary',
+    functionMap: true,
+    pluginData,
+  };
   const result: TransformResult = nox.transform(
     input.source,
     input.filename,
     createPipeline(nox, input, pluginData),
-    {
-      parser: parserMode(input, sourceFacts),
-      sourceMapMode: 'boundary',
-      functionMap: true,
-      pluginData,
-    }
+    transformOptions
   );
   return result.status === 'complete'
     ? { status: 'complete', result }
@@ -1236,7 +1334,7 @@ export function transformNodeModuleWithNoxcturnalSync(
 }
 
 export async function transformNodeModuleWithNoxcturnal(
-  input: NoxcturnalTransformInput
+  input: NoxcturnalTransformInput & NoxcturnalBabelConfig
 ): Promise<NoxcturnalTransformAttempt> {
   return transformNodeModuleWithNoxcturnalSync(input);
 }

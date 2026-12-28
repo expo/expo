@@ -9,14 +9,21 @@ import type {
 import { Children, forwardRef, useMemo } from 'react';
 
 import { useContextKey, useRouteNode } from '../Route';
+import { resolveHref } from '../link/href';
 import { isNativeTabTrigger, convertTabPropsToOptions } from '../native-tabs/NativeTabTrigger';
 import type { EventMapBase, NavigationState } from '../react-navigation/native';
-import type { Href, PickPartial } from '../types';
+import type { PickPartial } from '../types';
 import type { ScreenProps } from '../useScreens';
 import { useSortedScreens } from '../useScreens';
-import { isProtectedReactElement, Protected } from '../views/Protected';
+import { shouldLinkExternally } from '../utils/url';
+import { isProtectedReactElement, Protected, type ProtectedProps } from '../views/Protected';
 import { isScreen, Screen } from '../views/Screen';
-import { GuardContextProvider, normalizeRouteName, type GuardedRedirects } from './GuardContext';
+import {
+  GuardContextProvider,
+  isProtectedRedirectRoute,
+  normalizeRouteName,
+  type GuardedRedirects,
+} from './GuardContext';
 
 export function useFilterScreenChildren<
   TOptions extends object = Record<string, any>,
@@ -39,7 +46,11 @@ export function useFilterScreenChildren<
     const screens: (ScreenProps<TOptions, TState, TEventMap> & { name: string })[] = [];
     const guardedRedirects: GuardedRedirects = new Map();
 
-    function flattenChild(child: ReactNode, exclude = false, redirectTo?: Href) {
+    function flattenChild(
+      child: ReactNode,
+      exclude = false,
+      redirectTo?: ProtectedProps['redirectTo']
+    ) {
       if (isScreen(child, contextKey)) {
         screens.push(child.props as ScreenProps<TOptions, TState, TEventMap> & { name: string });
         if (exclude) {
@@ -61,7 +72,19 @@ export function useFilterScreenChildren<
       }
 
       if (isProtectedReactElement(child)) {
-        const guardFails = !child.props.guard;
+        const protectedRedirectTo = child.props.redirectTo;
+        if (
+          protectedRedirectTo !== undefined &&
+          !isProtectedRedirectRoute(protectedRedirectTo) &&
+          shouldLinkExternally(resolveHref(protectedRedirectTo))
+        ) {
+          throw new Error(
+            `\`Protected\` in "app${contextKey}/_layout" requires an app route for \`redirectTo\`. ` +
+              'Open external URLs with `Linking.openURL`.'
+          );
+        }
+        // The outermost failing guard decides the redirect, so inner guards are not read.
+        const guardFails = !exclude && !child.props.guard;
         const excludeChildren = exclude || guardFails;
         const childRedirectTo = guardFails ? child.props.redirectTo : redirectTo;
         Children.forEach(child.props.children, (protectedChild) => {
@@ -189,14 +212,10 @@ export function withLayoutContext<
 
       const sorted = useSortedScreens(processed ?? [], guardedRedirects);
 
-      // Prevent throwing an error when there are no screens.
-      if (!sorted.length) {
-        return null;
-      }
-
       return (
         <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
-          <Nav {...props} id={contextKey} ref={ref} children={sorted} />
+          {/* The navigator throws when it has no screens. */}
+          {sorted.length ? <Nav {...props} id={contextKey} ref={ref} children={sorted} /> : null}
         </GuardContextProvider>
       );
     }),

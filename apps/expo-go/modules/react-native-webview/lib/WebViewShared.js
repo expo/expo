@@ -8,22 +8,18 @@ exports.useWebViewLogic =
     void 0;
 var _slicedToArray2 = _interopRequireDefault(require('@babel/runtime/helpers/slicedToArray'));
 var _asyncToGenerator2 = _interopRequireDefault(require('@babel/runtime/helpers/asyncToGenerator'));
-var _toConsumableArray2 = _interopRequireDefault(
-  require('@babel/runtime/helpers/toConsumableArray')
-);
 var _escapeStringRegexp = _interopRequireDefault(require('escape-string-regexp'));
 var _react = _interopRequireWildcard(require('react'));
 var _reactNative = require('react-native');
 var _WebView = _interopRequireDefault(require('./WebView.styles'));
 var _jsxRuntime = require('react/jsx-runtime');
-var _this = this,
-  _jsxFileName =
-    '/home/runner/work/react-native-webview/react-native-webview/src/WebViewShared.tsx';
+var _jsxFileName =
+  '/home/runner/work/react-native-webview/react-native-webview/packages/react-native-webview/src/WebViewShared.tsx';
 function _interopRequireWildcard(e, t) {
   if ('function' == typeof WeakMap)
     var r = new WeakMap(),
       n = new WeakMap();
-  return (_interopRequireWildcard = function _interopRequireWildcard(e, t) {
+  return (_interopRequireWildcard = function (e, t) {
     if (!t && e && e.__esModule) return e;
     var o,
       i,
@@ -44,73 +40,62 @@ function _interopRequireWildcard(e, t) {
   })(e, t);
 }
 var defaultOriginWhitelist = (exports.defaultOriginWhitelist = ['http://*', 'https://*']);
-var extractOrigin = function extractOrigin(url) {
+var extractOrigin = (url) => {
   var result = /^[A-Za-z][A-Za-z0-9+\-.]+:(\/\/)?[^/]*/.exec(url);
   return result === null ? '' : result[0];
 };
-var originWhitelistToRegex = function originWhitelistToRegex(originWhitelist) {
-  return `^${(0, _escapeStringRegexp.default)(originWhitelist).replace(/\\\*/g, '.*')}`;
-};
-var passesWhitelist = function passesWhitelist(compiledWhitelist, url) {
+var originWhitelistToRegex = (originWhitelist) =>
+  `^${(0, _escapeStringRegexp.default)(originWhitelist).replace(/\\\*/g, '.*')}`;
+var passesWhitelist = (compiledWhitelist, url) => {
   var origin = extractOrigin(url);
-  return compiledWhitelist.some(function (x) {
-    return new RegExp(x).test(origin);
-  });
+  return compiledWhitelist.some((x) => new RegExp(x).test(origin));
 };
-var compileWhitelist = function compileWhitelist(originWhitelist) {
-  return ['about:blank']
-    .concat((0, _toConsumableArray2.default)(originWhitelist || []))
-    .map(originWhitelistToRegex);
+var compileWhitelist = (originWhitelist) =>
+  ['about:blank', ...(originWhitelist || [])].map(originWhitelistToRegex);
+var createOnShouldStartLoadWithRequest = (
+  loadRequest,
+  originWhitelist,
+  onShouldStartLoadWithRequest
+) => {
+  return ({ nativeEvent }) => {
+    var shouldStart = true;
+    var url = nativeEvent.url,
+      lockIdentifier = nativeEvent.lockIdentifier;
+    if (!passesWhitelist(compileWhitelist(originWhitelist), url)) {
+      _reactNative.Linking.canOpenURL(url)
+        .then(
+          (function () {
+            var _ref = (0, _asyncToGenerator2.default)(function* (supported) {
+              if (supported) {
+                return _reactNative.Linking.openURL(url);
+              }
+              console.warn(`Can't open url: ${url}`);
+              return undefined;
+            });
+            return function (_x) {
+              return _ref.apply(this, arguments);
+            };
+          })()
+        )
+        .catch((e) => {
+          console.warn('Error opening URL: ', e);
+        });
+      shouldStart = false;
+    } else if (onShouldStartLoadWithRequest) {
+      shouldStart = onShouldStartLoadWithRequest(nativeEvent);
+    }
+    loadRequest(shouldStart, url, lockIdentifier);
+  };
 };
-var createOnShouldStartLoadWithRequest = (exports.createOnShouldStartLoadWithRequest =
-  function createOnShouldStartLoadWithRequest(
-    loadRequest,
-    originWhitelist,
-    onShouldStartLoadWithRequest
-  ) {
-    return function (_ref) {
-      var nativeEvent = _ref.nativeEvent;
-      var shouldStart = true;
-      var url = nativeEvent.url,
-        lockIdentifier = nativeEvent.lockIdentifier;
-      if (!passesWhitelist(compileWhitelist(originWhitelist), url)) {
-        _reactNative.Linking.canOpenURL(url)
-          .then(
-            (function () {
-              var _ref2 = (0, _asyncToGenerator2.default)(function* (supported) {
-                if (supported) {
-                  return _reactNative.Linking.openURL(url);
-                }
-                console.warn(`Can't open url: ${url}`);
-                return undefined;
-              });
-              return function (_x) {
-                return _ref2.apply(this, arguments);
-              };
-            })()
-          )
-          .catch(function (e) {
-            console.warn('Error opening URL: ', e);
-          });
-        shouldStart = false;
-      } else if (onShouldStartLoadWithRequest) {
-        shouldStart = onShouldStartLoadWithRequest(nativeEvent);
-      }
-      loadRequest(shouldStart, url, lockIdentifier);
-    };
-  });
-var defaultRenderLoading = (exports.defaultRenderLoading = function defaultRenderLoading() {
-  return (0, _jsxRuntime.jsx)(_reactNative.View, {
+exports.createOnShouldStartLoadWithRequest = createOnShouldStartLoadWithRequest;
+var defaultRenderLoading = () =>
+  (0, _jsxRuntime.jsx)(_reactNative.View, {
     style: _WebView.default.loadingOrErrorView,
     children: (0, _jsxRuntime.jsx)(_reactNative.ActivityIndicator, {}),
   });
-});
-var defaultRenderError = (exports.defaultRenderError = function defaultRenderError(
-  errorDomain,
-  errorCode,
-  errorDesc
-) {
-  return (0, _jsxRuntime.jsxs)(_reactNative.View, {
+exports.defaultRenderLoading = defaultRenderLoading;
+var defaultRenderError = (errorDomain, errorCode, errorDesc) =>
+  (0, _jsxRuntime.jsxs)(_reactNative.View, {
     style: _WebView.default.loadingOrErrorView,
     children: [
       (0, _jsxRuntime.jsx)(_reactNative.Text, {
@@ -131,24 +116,25 @@ var defaultRenderError = (exports.defaultRenderError = function defaultRenderErr
       }),
     ],
   });
-});
-var useWebViewLogic = (exports.useWebViewLogic = function useWebViewLogic(_ref3) {
-  var startInLoadingState = _ref3.startInLoadingState,
-    onNavigationStateChange = _ref3.onNavigationStateChange,
-    onLoadStart = _ref3.onLoadStart,
-    onLoad = _ref3.onLoad,
-    onLoadProgress = _ref3.onLoadProgress,
-    onLoadEnd = _ref3.onLoadEnd,
-    onError = _ref3.onError,
-    onLoadSubResourceError = _ref3.onLoadSubResourceError,
-    onHttpErrorProp = _ref3.onHttpErrorProp,
-    onMessageProp = _ref3.onMessageProp,
-    onOpenWindowProp = _ref3.onOpenWindowProp,
-    onRenderProcessGoneProp = _ref3.onRenderProcessGoneProp,
-    onContentProcessDidTerminateProp = _ref3.onContentProcessDidTerminateProp,
-    originWhitelist = _ref3.originWhitelist,
-    onShouldStartLoadWithRequestProp = _ref3.onShouldStartLoadWithRequestProp,
-    onShouldStartLoadWithRequestCallback = _ref3.onShouldStartLoadWithRequestCallback;
+exports.defaultRenderError = defaultRenderError;
+var useWebViewLogic = ({
+  startInLoadingState,
+  onNavigationStateChange,
+  onLoadStart,
+  onLoad,
+  onLoadProgress,
+  onLoadEnd,
+  onError,
+  onLoadSubResourceError,
+  onHttpErrorProp,
+  onMessageProp,
+  onOpenWindowProp,
+  onRenderProcessGoneProp,
+  onContentProcessDidTerminateProp,
+  originWhitelist,
+  onShouldStartLoadWithRequestProp,
+  onShouldStartLoadWithRequestCallback,
+}) => {
   var _useState = (0, _react.useState)(startInLoadingState ? 'LOADING' : 'IDLE'),
     _useState2 = (0, _slicedToArray2.default)(_useState, 2),
     viewState = _useState2[0],
@@ -159,28 +145,28 @@ var useWebViewLogic = (exports.useWebViewLogic = function useWebViewLogic(_ref3)
     setLastErrorEvent = _useState4[1];
   var startUrl = (0, _react.useRef)(null);
   var updateNavigationState = (0, _react.useCallback)(
-    function (event) {
-      onNavigationStateChange == null ? void 0 : onNavigationStateChange(event.nativeEvent);
+    (event) => {
+      onNavigationStateChange == null || onNavigationStateChange(event.nativeEvent);
     },
     [onNavigationStateChange]
   );
   var onLoadingStart = (0, _react.useCallback)(
-    function (event) {
+    (event) => {
       startUrl.current = event.nativeEvent.url;
-      onLoadStart == null ? void 0 : onLoadStart(event);
+      onLoadStart == null || onLoadStart(event);
       updateNavigationState(event);
     },
     [onLoadStart, updateNavigationState]
   );
   var onLoadingError = (0, _react.useCallback)(
-    function (event) {
+    (event) => {
       event.persist();
       if (onError) {
         onError(event);
       } else {
         console.warn('Encountered an error loading page', event.nativeEvent);
       }
-      onLoadEnd == null ? void 0 : onLoadEnd(event);
+      onLoadEnd == null || onLoadEnd(event);
       if (event.isDefaultPrevented()) {
         return;
       }
@@ -190,33 +176,33 @@ var useWebViewLogic = (exports.useWebViewLogic = function useWebViewLogic(_ref3)
     [onError, onLoadEnd]
   );
   var onLoadingSubResourceError = (0, _react.useCallback)(
-    function (event) {
-      onLoadSubResourceError == null ? void 0 : onLoadSubResourceError(event);
+    (event) => {
+      onLoadSubResourceError == null || onLoadSubResourceError(event);
     },
     [onLoadSubResourceError]
   );
   var onHttpError = (0, _react.useCallback)(
-    function (event) {
-      onHttpErrorProp == null ? void 0 : onHttpErrorProp(event);
+    (event) => {
+      onHttpErrorProp == null || onHttpErrorProp(event);
     },
     [onHttpErrorProp]
   );
   var onRenderProcessGone = (0, _react.useCallback)(
-    function (event) {
-      onRenderProcessGoneProp == null ? void 0 : onRenderProcessGoneProp(event);
+    (event) => {
+      onRenderProcessGoneProp == null || onRenderProcessGoneProp(event);
     },
     [onRenderProcessGoneProp]
   );
   var onContentProcessDidTerminate = (0, _react.useCallback)(
-    function (event) {
-      onContentProcessDidTerminateProp == null ? void 0 : onContentProcessDidTerminateProp(event);
+    (event) => {
+      onContentProcessDidTerminateProp == null || onContentProcessDidTerminateProp(event);
     },
     [onContentProcessDidTerminateProp]
   );
   var onLoadingFinish = (0, _react.useCallback)(
-    function (event) {
-      onLoad == null ? void 0 : onLoad(event);
-      onLoadEnd == null ? void 0 : onLoadEnd(event);
+    (event) => {
+      onLoad == null || onLoad(event);
+      onLoadEnd == null || onLoadEnd(event);
       var url = event.nativeEvent.url;
       if (_reactNative.Platform.OS !== 'android' || url === startUrl.current) {
         setViewState('IDLE');
@@ -226,53 +212,51 @@ var useWebViewLogic = (exports.useWebViewLogic = function useWebViewLogic(_ref3)
     [onLoad, onLoadEnd, updateNavigationState]
   );
   var onMessage = (0, _react.useCallback)(
-    function (event) {
-      onMessageProp == null ? void 0 : onMessageProp(event);
+    (event) => {
+      onMessageProp == null || onMessageProp(event);
     },
     [onMessageProp]
   );
   var onLoadingProgress = (0, _react.useCallback)(
-    function (event) {
+    (event) => {
       var progress = event.nativeEvent.progress;
       if (_reactNative.Platform.OS === 'android' && progress === 1) {
-        setViewState(function (prevViewState) {
-          return prevViewState === 'LOADING' ? 'IDLE' : prevViewState;
-        });
+        setViewState((prevViewState) => (prevViewState === 'LOADING' ? 'IDLE' : prevViewState));
       }
-      onLoadProgress == null ? void 0 : onLoadProgress(event);
+      onLoadProgress == null || onLoadProgress(event);
     },
     [onLoadProgress]
   );
   var onShouldStartLoadWithRequest = (0, _react.useMemo)(
-    function () {
-      return createOnShouldStartLoadWithRequest(
+    () =>
+      createOnShouldStartLoadWithRequest(
         onShouldStartLoadWithRequestCallback,
         originWhitelist,
         onShouldStartLoadWithRequestProp
-      );
-    },
+      ),
     [originWhitelist, onShouldStartLoadWithRequestProp, onShouldStartLoadWithRequestCallback]
   );
   var onOpenWindow = (0, _react.useCallback)(
-    function (event) {
-      onOpenWindowProp == null ? void 0 : onOpenWindowProp(event);
+    (event) => {
+      onOpenWindowProp == null || onOpenWindowProp(event);
     },
     [onOpenWindowProp]
   );
   return {
-    onShouldStartLoadWithRequest: onShouldStartLoadWithRequest,
-    onLoadingStart: onLoadingStart,
-    onLoadingProgress: onLoadingProgress,
-    onLoadingError: onLoadingError,
-    onLoadingSubResourceError: onLoadingSubResourceError,
-    onLoadingFinish: onLoadingFinish,
-    onHttpError: onHttpError,
-    onRenderProcessGone: onRenderProcessGone,
-    onContentProcessDidTerminate: onContentProcessDidTerminate,
-    onMessage: onMessage,
-    onOpenWindow: onOpenWindow,
-    viewState: viewState,
-    setViewState: setViewState,
-    lastErrorEvent: lastErrorEvent,
+    onShouldStartLoadWithRequest,
+    onLoadingStart,
+    onLoadingProgress,
+    onLoadingError,
+    onLoadingSubResourceError,
+    onLoadingFinish,
+    onHttpError,
+    onRenderProcessGone,
+    onContentProcessDidTerminate,
+    onMessage,
+    onOpenWindow,
+    viewState,
+    setViewState,
+    lastErrorEvent,
   };
-});
+};
+exports.useWebViewLogic = useWebViewLogic;

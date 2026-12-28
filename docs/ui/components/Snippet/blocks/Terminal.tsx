@@ -1,7 +1,7 @@
 import { mergeClasses } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import { TerminalSquareIcon } from '@expo/styleguide-icons/outline/TerminalSquareIcon';
-import { Language, Prism } from 'prism-react-renderer';
+import { Prism } from 'prism-react-renderer';
 import { useMemo, useSyncExternalStore } from 'react';
 
 import { CODE } from '~/ui/components/Text';
@@ -258,7 +258,7 @@ const PackageSelect = ({ managers, activeManager, onSelect, className }: Package
     )}
     ariaLabel="Select package manager"
     value={activeManager ?? managers[0]}
-    onValueChange={onSelect as (value: string) => void}
+    onValueChange={onSelect}
     options={managers.map(manager => ({
       id: manager,
       label: manager,
@@ -320,11 +320,7 @@ function cmdMapper(line: string, index: number) {
         <CODE
           className="border-none! bg-transparent! whitespace-pre text-default"
           dangerouslySetInnerHTML={{
-            __html: Prism.highlight(
-              line.slice(1).trim(),
-              Prism.languages['bash'],
-              'bash' as Language
-            ),
+            __html: Prism.highlight(line.slice(1).trim(), Prism.languages['bash'], 'bash'),
           }}
         />
       </div>

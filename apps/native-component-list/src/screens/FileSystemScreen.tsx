@@ -189,7 +189,11 @@ function FileSourcesSection({ setCurrentFile }: { setCurrentFile: (f: File) => v
       <ListButton
         title="Load asset file"
         onPress={() => {
-          const file = new File(Paths.bundle, 'expo-root.pem');
+          // `expo-root.pem` is an Android asset from expo-updates, the iOS app bundle does not have it.
+          const file = new File(
+            Paths.bundle,
+            Platform.OS === 'ios' ? 'Info.plist' : 'expo-root.pem'
+          );
           setCurrentFile(file);
           Alert.alert('Loaded asset', file.uri);
         }}
@@ -388,6 +392,25 @@ function FilePreviewSection({
           } catch (e: any) {
             Alert.alert('Error', e.message);
           }
+        }}
+      />
+      <SimpleActionDemo
+        title="Static preview capability (single file)"
+        action={withCurrentFile((file) => File.canPreview(file))}
+      />
+      <SimpleActionDemo
+        title="Preview collection at index 1 (iOS)"
+        action={async () => {
+          const files = await Promise.all([
+            writePreviewFixtureAsync('collection-first.txt', 'First item'),
+            writePreviewFixtureAsync('collection-second.pdf', previewPdfFixture),
+            writePreviewFixtureAsync('collection-third.txt', 'Third item'),
+          ]);
+          const available = await File.canPreview(files);
+          if (available) {
+            await File.preview(files, { initialIndex: 1 });
+          }
+          return { available, fileCount: files.length };
         }}
       />
     </>

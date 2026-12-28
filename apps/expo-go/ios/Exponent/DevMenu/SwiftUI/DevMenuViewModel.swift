@@ -32,6 +32,7 @@ class DevMenuViewModel: ObservableObject {
     loadData()
     checkOnboardingStatus()
     observeManifestChanges()
+    observeMenuWillShow()
     observeSnackEditingChanges()
   }
 
@@ -134,7 +135,10 @@ class DevMenuViewModel: ObservableObject {
 
   func toggleFastRefresh() {
     manager.toggleFastRefresh()
-    loadDevSettings()
+    // The app manager applies the toggle in a block on the main queue. Read the settings after that block runs.
+    DispatchQueue.main.async {
+      self.loadDevSettings()
+    }
   }
 
   func copyToClipboard(_ content: String) {
@@ -200,6 +204,15 @@ class DevMenuViewModel: ObservableObject {
         self?.loadAppInfo()
         self?.loadDevSettings()
         self?.updateSectionVisibility()
+      }
+      .store(in: &cancellables)
+  }
+
+  private func observeMenuWillShow() {
+    manager.menuWillShowPublisher
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self] in
+        self?.loadDevSettings()
       }
       .store(in: &cancellables)
   }

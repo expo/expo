@@ -3,10 +3,6 @@ import { Platform } from 'react-native';
 
 import ExpoSQLite from './ExpoSQLite';
 import { type NativeDatabase, type SQLiteOpenOptions } from './NativeDatabase';
-import {
-  registerDatabaseForDevToolsAsync,
-  unregisterDatabaseForDevToolsAsync,
-} from './SQLiteDevToolsClient';
 import { SQLiteSession } from './SQLiteSession';
 import type {
   SQLiteBindParams,
@@ -20,6 +16,14 @@ import { SQLiteTaggedQuery } from './SQLiteTaggedQuery';
 import { createDatabasePath } from './pathUtils';
 
 export type { SQLiteOpenOptions } from './NativeDatabase';
+
+function getDevToolsClient(): typeof import('./SQLiteDevToolsClient') | null {
+  // Keep require() inside `if (__DEV__)` so DevTools only loads in dev and Metro strips it from production bundles.
+  if (__DEV__) {
+    return require('./SQLiteDevToolsClient') as typeof import('./SQLiteDevToolsClient');
+  }
+  return null;
+}
 
 /**
  * A SQLite database.
@@ -42,8 +46,8 @@ export class SQLiteDatabase {
    * Close the database.
    */
   public closeAsync(): Promise<void> {
-    if (this.options.useNewConnection !== true) {
-      unregisterDatabaseForDevToolsAsync(this);
+    if (__DEV__ && this.options.useNewConnection !== true) {
+      getDevToolsClient()?.unregisterDatabaseForDevToolsAsync(this);
     }
     return this.nativeDatabase.closeAsync();
   }
@@ -63,8 +67,8 @@ export class SQLiteDatabase {
    *
    * @param databaseName The name of the current attached databases. The default value is `main` which is the default database name.
    */
-  public serializeAsync(databaseName: string = 'main'): Promise<Uint8Array> {
-    return this.nativeDatabase.serializeAsync(databaseName);
+  public async serializeAsync(databaseName: string = 'main'): Promise<Uint8Array> {
+    return toUint8Array(await this.nativeDatabase.serializeAsync(databaseName));
   }
 
   /**
@@ -162,6 +166,8 @@ export class SQLiteDatabase {
    *
    * > **Note:** This function is not supported on web.
    *
+   * > **Note:** This method runs on a new database connection, so connection settings made on the original database, such as `PRAGMA foreign_keys = ON`, do not apply inside the transaction.
+   *
    * @param task An async function to execute within a transaction. Any queries inside the transaction must be executed on the `txn` object.
    * The `txn` object has the same interfaces as the [`SQLiteDatabase`](#sqlitedatabase) object. You can use `txn` like a [`SQLiteDatabase`](#sqlitedatabase) object.
    *
@@ -237,8 +243,8 @@ export class SQLiteDatabase {
    * Close the database.
    */
   public closeSync(): void {
-    if (this.options.useNewConnection !== true) {
-      unregisterDatabaseForDevToolsAsync(this);
+    if (__DEV__ && this.options.useNewConnection !== true) {
+      getDevToolsClient()?.unregisterDatabaseForDevToolsAsync(this);
     }
     return this.nativeDatabase.closeSync();
   }
@@ -264,7 +270,7 @@ export class SQLiteDatabase {
    * @param databaseName The name of the current attached databases. The default value is `main` which is the default database name.
    */
   public serializeSync(databaseName: string = 'main'): Uint8Array {
-    return this.nativeDatabase.serializeSync(databaseName);
+    return toUint8Array(this.nativeDatabase.serializeSync(databaseName));
   }
 
   /**
@@ -608,8 +614,8 @@ export async function openDatabaseAsync(
   const nativeDatabase = new ExpoSQLite.NativeDatabase(databasePath, openOptions);
   await nativeDatabase.initAsync();
   const database = new SQLiteDatabase(databasePath, openOptions, nativeDatabase);
-  if (options?.useNewConnection !== true) {
-    registerDatabaseForDevToolsAsync(database);
+  if (__DEV__ && options?.useNewConnection !== true) {
+    getDevToolsClient()?.registerDatabaseForDevToolsAsync(database);
   }
   return database;
 }
@@ -618,6 +624,9 @@ export async function openDatabaseAsync(
  * Open a database.
  *
  * > **Note:** Running heavy tasks with this function can block the JavaScript thread and affect performance.
+ * > On web, this package starts the SQLite worker on the next turn.
+ * > While the worker is loading, this call throws immediately and does not block the main thread.
+ * > A later call works only after the worker has finished loading.
  *
  * @param databaseName The name of the database file to open.
  * @param options Open options.
@@ -634,8 +643,8 @@ export function openDatabaseSync(
   const nativeDatabase = new ExpoSQLite.NativeDatabase(databasePath, openOptions);
   nativeDatabase.initSync();
   const database = new SQLiteDatabase(databasePath, openOptions, nativeDatabase);
-  if (options?.useNewConnection !== true) {
-    registerDatabaseForDevToolsAsync(database);
+  if (__DEV__ && options?.useNewConnection !== true) {
+    getDevToolsClient()?.registerDatabaseForDevToolsAsync(database);
   }
   return database;
 }
@@ -801,4 +810,12 @@ class Transaction extends SQLiteDatabase {
     await nativeDatabase.initAsync();
     return new Transaction(db.databasePath, options, nativeDatabase);
   }
+}
+
+/**
+ * The native database hands serialized bytes over as a `Uint8Array` on iOS and as an `ArrayBuffer`
+ * on Android.
+ */
+function toUint8Array(data: Uint8Array | ArrayBuffer): Uint8Array {
+  return data instanceof Uint8Array ? data : new Uint8Array(data);
 }

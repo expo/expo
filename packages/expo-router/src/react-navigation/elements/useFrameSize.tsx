@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { use } from 'react';
-import { View, type LayoutChangeEvent, Platform } from 'react-native';
+import { type LayoutChangeEvent, type ViewInstance } from 'react-native';
 
 import useLatestCallback from '../../utils/useLatestCallback';
 import { useSyncExternalStoreWithSelector } from '../../utils/useSyncExternalStoreWithSelector';
@@ -43,7 +43,7 @@ export function useFrameSize<T>(selector: (frame: Frame) => T, throttle?: boolea
 type FrameSizeProviderProps = {
   initialFrame: Frame;
   render: (props: {
-    ref: React.RefObject<View | null>;
+    ref: React.RefObject<ViewInstance | null>;
     onLayout: (event: LayoutChangeEvent) => void;
   }) => React.ReactNode;
 };
@@ -124,10 +124,10 @@ export function FrameSizeProvider({ initialFrame, render }: FrameSizeProviderPro
     listeners.current.forEach((listener) => listener());
   });
 
-  const viewRef = React.useRef<View>(null);
+  const viewRef = React.useRef<ViewInstance>(null);
 
   React.useEffect(() => {
-    if (Platform.OS === 'web') {
+    if (process.env.EXPO_OS === 'web') {
       // We use ResizeObserver on web
       return;
     }
@@ -145,7 +145,7 @@ export function FrameSizeProvider({ initialFrame, render }: FrameSizeProviderPro
 
   return (
     <FrameContext.Provider value={context}>
-      {Platform.OS === 'web' ? <FrameSizeListenerWeb onChange={onChange} /> : null}
+      {process.env.EXPO_OS === 'web' ? <FrameSizeListenerWeb onChange={onChange} /> : null}
       {render({ ref: viewRef, onLayout })}
     </FrameContext.Provider>
   );
@@ -158,6 +158,10 @@ function FrameSizeListenerWeb({ onChange }: { onChange: (frame: Frame) => void }
 
   React.useEffect(() => {
     if (elementRef.current == null) {
+      return;
+    }
+
+    if (typeof elementRef.current.getBoundingClientRect !== 'function') {
       return;
     }
 

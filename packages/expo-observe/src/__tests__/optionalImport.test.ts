@@ -12,10 +12,8 @@ jest.mock('../integrations/expo-router/router', () => ({
     useRoute: jest.fn(),
     useNavigation: jest.fn(),
     useCurrentRouteInfo: jest.fn(),
-    unstable_navigationEvents: {
-      enable: jest.fn(),
-      addListener: jest.fn(() => ({ remove: jest.fn() })),
-    },
+    unstable_enablePerformanceIntegration: jest.fn(),
+    unstable_PerformanceObserver: jest.fn(),
   },
 }));
 jest.mock('../integrations/react-navigation/reactNavigation', () => ({
@@ -42,7 +40,7 @@ jest.mock('expo', () => ({
   NativeModule: class {},
   registerWebModule: jest.fn((ModuleClass) => new ModuleClass()),
 }));
-jest.mock('expo-app-metrics', () => ({
+jest.mock('../app-metrics', () => ({
   __esModule: true,
   default: {
     markInteractive: jest.fn(),

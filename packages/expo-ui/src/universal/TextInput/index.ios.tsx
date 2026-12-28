@@ -7,6 +7,7 @@ import {
   useNativeState,
 } from '@expo/ui/swift-ui';
 import {
+  accessibilityLabel as accessibilityLabelMod,
   autocorrectionDisabled,
   disabled as disabledMod,
   foregroundStyle,
@@ -24,6 +25,7 @@ import {
 import { useImperativeHandle, useRef } from 'react';
 import type { KeyboardTypeOptions, ReturnKeyTypeOptions } from 'react-native';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { TextInputProps } from './types';
 import {
@@ -61,6 +63,7 @@ export function TextInput({
   value,
   onChangeText,
   placeholder,
+  accessibilityLabel,
   autoFocus,
   editable: editableProp,
   multiline,
@@ -94,6 +97,7 @@ export function TextInput({
   selectTextOnFocus,
   modifiers: userModifiers,
 }: TextInputProps) {
+  const autoHost = useAutoHost('fullWidth', style);
   const editable = resolveEditable(editableProp, readOnly);
   const keyboardType = keyboardTypeProp ?? inputModeToKeyboardType(inputMode);
   const returnKeyType = returnKeyTypeProp ?? enterKeyHintToReturnKeyType(enterKeyHint);
@@ -149,8 +153,12 @@ export function TextInput({
 
   const modifiers: ModifierConfig[] = [
     ...(userModifiers ?? []),
-    ...transformToModifiers(style, {}, undefined, { textStyle }),
+    ...transformToModifiers(autoHost.style, {}, undefined, {
+      componentName: 'TextInput',
+      textStyle,
+    }),
   ];
+  if (accessibilityLabel !== undefined) modifiers.push(accessibilityLabelMod(accessibilityLabel));
   if (editable === false) modifiers.push(disabledMod(true));
   if (keyboardType) modifiers.push(keyboardTypeMod(mapKeyboardType(keyboardType)));
   if (autoCapitalize) {
@@ -180,7 +188,7 @@ export function TextInput({
   if (onContentSizeChange) modifiers.push(onGeometryChange(onContentSizeChange));
 
   if (secureTextEntry) {
-    return (
+    return autoHost.render(
       <SecureField
         ref={secureFieldRef}
         text={state}
@@ -200,7 +208,7 @@ export function TextInput({
     );
   }
 
-  return (
+  return autoHost.render(
     <TextField
       ref={textFieldRef}
       text={state}

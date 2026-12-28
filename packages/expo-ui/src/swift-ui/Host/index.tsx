@@ -2,10 +2,12 @@ import { requireNativeView } from 'expo';
 import type { Ref } from 'react';
 import { I18nManager, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
 
+import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
+import { resolveFitContents } from '../../utils/matchContents';
 import { useMergeRefs } from '../../utils/useMergeRefs';
-import { createViewModifierEventListener } from '../modifiers/utils';
-import { type CommonViewModifierProps } from '../types';
+import { type Alignment, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface HostProps extends CommonViewModifierProps {
   /**
@@ -14,6 +16,25 @@ export interface HostProps extends CommonViewModifierProps {
    * @default false
    */
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * When true, the host takes the size of its SwiftUI content, but not more than the free space in its
+   * parent. The content wraps or truncates to fit, and grows back when the space grows.
+   * Takes precedence over `matchContents`. Can be only set once on mount.
+   * @default false
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * The position of the SwiftUI content inside the host when their sizes differ. The sizes differ
+   * when the host is larger than its content, and while the content of a `matchContents` host
+   * animates to a new size. Setting it to the edge that the host is anchored to in its React
+   * Native layout keeps that edge still. For example, a host at the end of a row uses `'trailing'`.
+   * It also aligns the host's children with each other. Leading and trailing follow
+   * `layoutDirection`.
+   * @default 'topLeading'
+   */
+  alignment?: Alignment;
 
   /**
    * When true and no explicit size is provided, the host will use the viewport size as the proposed size for SwiftUI layout.
@@ -65,6 +86,8 @@ const HostNativeView: React.ComponentType<
   HostProps & {
     matchContentsVertical?: boolean;
     matchContentsHorizontal?: boolean;
+    fitContentsVertical?: boolean;
+    fitContentsHorizontal?: boolean;
     ref?: Ref<any>;
   }
 > = requireNativeView('ExpoUI', 'HostView');
@@ -75,22 +98,25 @@ const HostNativeView: React.ComponentType<
 export function Host(props: HostProps) {
   const {
     matchContents,
+    fitContents,
     onLayoutContent,
     ignoreSafeArea,
-    modifiers,
     layoutDirection,
     seedColor,
     ref,
+    children,
     ...restProps
   } = props;
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
+  useWarnIfNestedHost('SwiftUI');
+  const fit = resolveFitContents(fitContents);
 
   return (
     <TextInputHostProvider hostRef={hostRef}>
       <HostNativeView
-        modifiers={modifiers}
-        {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+        {...withModifiers(restProps)}
+        style={fit.style ? [fit.style, restProps.style] : restProps.style}
         matchContentsVertical={
           typeof matchContents === 'object' ? matchContents.vertical : matchContents
         }
@@ -103,9 +129,11 @@ export function Host(props: HostProps) {
         }
         ignoreSafeArea={ignoreSafeArea}
         seedColor={seedColor}
-        {...restProps}
-        ref={mergedRef}
-      />
+        fitContentsVertical={fit.vertical}
+        fitContentsHorizontal={fit.horizontal}
+        ref={mergedRef}>
+        <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
+      </HostNativeView>
     </TextInputHostProvider>
   );
 }

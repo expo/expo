@@ -3,29 +3,20 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class NavigationStackViewProps: UIBaseViewProps {
-  @Field var path: [String]?
-  var onPathChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct NavigationStackViewProps {
+  var path: [String]?
+  var onPathChange: (NavigationStackPathChangeEvent) -> Void
 }
 
-private struct NavigationDestinationContent: View {
-  @ObservedObject var props: NavigationStackViewProps
-  let value: String
-
-  var body: some View {
-    props.children?
-      .slots("destination")
-      .first { $0.extra("value", as: String.self) == value }
-  }
+@Record
+struct NavigationStackPathChangeEvent {
+  var path: [String] = []
 }
 
-internal struct NavigationStackView: ExpoSwiftUI.View {
-  @ObservedObject var props: NavigationStackViewProps
+@ExpoView<NavigationStackViewProps>
+public struct NavigationStackView: View {
   @State private var uncontrolledPath: [String] = []
-
-  init(props: NavigationStackViewProps) {
-    self.props = props
-  }
 
   private var pathBinding: Binding<[String]> {
     let props = props
@@ -39,25 +30,25 @@ internal struct NavigationStackView: ExpoSwiftUI.View {
         if props.path == nil {
           uncontrolled.wrappedValue = newPath
         }
-        props.onPathChange(["path": newPath])
+        props.onPathChange(NavigationStackPathChangeEvent(path: newPath))
       }
     )
   }
 
-  var body: some View {
+  public var body: some View {
     NavigationStack(path: pathBinding) {
       rootContent
         .navigationDestination(for: String.self) { value in
-          NavigationDestinationContent(props: props, value: value)
+          children
+            .slots("destination")
+            .first { $0.extra("value", as: String.self) == value }
         }
     }
+    .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
   @ViewBuilder
   private var rootContent: some View {
-    ForEach(props.children?.withoutSlot("destination") ?? [], id: \.id) { child in
-      let view: any View = child.childView
-      AnyView(view)
-    }
+    ForEach(children.withoutSlot("destination")) { $0 }
   }
 }

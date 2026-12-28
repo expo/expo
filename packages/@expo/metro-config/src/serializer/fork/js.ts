@@ -12,15 +12,24 @@
 import { addParamsToDefineCall } from '@expo/metro/metro-transform-plugins';
 import type { JsOutput } from '@expo/metro/metro-transform-worker';
 import type { MixedOutput, Module } from '@expo/metro/metro/DeltaBundler';
+import { inlineModuleIdReferences } from '@expo/metro/metro/DeltaBundler/Serializers/helpers/js';
+import type { SerializerOptions } from '@expo/metro/metro/DeltaBundler/types';
 import { isResolvedDependency } from '@expo/metro/metro/lib/isResolvedDependency';
+import { RESERVED_STRING } from '@expo/metro/metro/lib/reservedString';
 import assert from 'assert';
 import jscSafeUrl from 'jsc-safe-url';
 import path from 'path';
 
 import type { AsyncDependencyType } from '../../transform-worker/collect-dependencies';
 import { toPosixPath as normalizePathSeparatorsToPosix } from '../../utils/filePath';
+import type { AsyncModulePaths } from '../serializerAssets';
 
-export type Options = {
+const MODULE_ID_PLACEHOLDER = `${RESERVED_STRING}MODULE_ID`;
+
+export type Options = Pick<
+  SerializerOptions,
+  'unstable_getAsyncDependencyPath' | 'dependencyMapReservedName' | 'unstable_inlineDependencyMap'
+> & {
   createModuleId: (module: string) => number | string;
   dev: boolean;
   includeAsyncPaths: boolean;
@@ -28,23 +37,79 @@ export type Options = {
   serverRoot: string;
   sourceUrl?: string | null;
   splitChunks: boolean;
-  skipWrapping: boolean;
   computedAsyncModulePaths: Record<string, string> | null;
 };
 
 export function wrapModule(
   module: Module,
   options: Options
-): { src: string; paths: Record<string, string> } {
+): { src: string; paths: AsyncModulePaths } {
   const output = getJsOutput(module);
 
   if (output.type.startsWith('js/script')) {
     return { src: output.data.code, paths: {} };
   }
 
-  const { params, paths } = getModuleParams(module, options);
-  const src = addParamsToDefineCall(output.data.code, ...params);
+  const { params, paths, moduleId, dependencyIds } = getModuleParams(module, options);
+  const code = inlineModuleIdPlaceholder(output.data.code, moduleId);
+
+  if (options.unstable_inlineDependencyMap === true && options.dependencyMapReservedName != null) {
+    const inlinedCode = inlineModuleIdReferences(
+      code,
+      options.dependencyMapReservedName,
+      dependencyIds.map((id) => (id == null ? 'null' : id))
+    );
+    // `import()` reads `<dependencyMap>.paths`, so a module with async dependencies gets `{paths}`,
+    // even if `paths` is empty. Otherwise, in dev, `null` keeps the verbose name in its position.
+    const hasAsyncDependencies = Array.from(module.dependencies.values()).some(
+      (dependency) => dependency.data.data.asyncType != null
+    );
+    const inlinedParams: unknown[] = [moduleId];
+    if (hasAsyncDependencies) {
+      inlinedParams.push({ paths });
+    } else if (options.dev) {
+      inlinedParams.push(null);
+    }
+    inlinedParams.push(...params.slice(2));
+    return { src: addParamsToDefineCall(inlinedCode, ...inlinedParams), paths };
+  }
+
+  const src = addParamsToDefineCall(code, ...params);
   return { src, paths };
+}
+
+/**
+ * Replaces the module ID placeholder, which the transformer emits in
+ * `$SHBuiltin.moduleFactory(<placeholder>, factory)` under
+ * `unstable_staticHermesOptimizedRequire`, with the module's ID, right-padded to the placeholder's
+ * length so that the code after it keeps its columns and the module's source map stays valid. For
+ * module ID 42:
+ *
+ *   __d($SHBuiltin.moduleFactory(_$$_METRO_MODULE_ID, function (...) {...}));
+ *   __d($SHBuiltin.moduleFactory(42                 , function (...) {...}));
+ *
+ * Minified code puts the whole module on one line, so without the padding the entire module's
+ * mappings would be wrong.
+ *
+ * TODO: Import Metro's `inlineModuleIdPlaceholder` (https://github.com/react/metro/pull/2421,
+ * exported in https://github.com/react/metro/pull/2436) once `@expo/metro` includes both.
+ */
+function inlineModuleIdPlaceholder(code: string, moduleId: number | string): string {
+  const index = code.indexOf(MODULE_ID_PLACEHOLDER);
+  if (index === -1) {
+    return code;
+  }
+  const idStr = JSON.stringify(moduleId);
+  if (idStr.length > MODULE_ID_PLACEHOLDER.length) {
+    throw new Error(
+      `The module ID ${idStr} is longer than ${MODULE_ID_PLACEHOLDER}, so the bundler cannot write it into the Static Hermes module factory without breaking the source map. Use a createModuleIdFactory that returns shorter IDs, or turn off unstable_staticHermesOptimizedRequire.`
+    );
+  }
+  return (
+    code.slice(0, index) +
+    idStr.padEnd(MODULE_ID_PLACEHOLDER.length) +
+    code.slice(index + MODULE_ID_PLACEHOLDER.length)
+  );
 }
 
 export function getModuleParams(
@@ -59,11 +124,17 @@ export function getModuleParams(
     | 'dev'
     | 'projectRoot'
     | 'computedAsyncModulePaths'
+    | 'unstable_getAsyncDependencyPath'
   >
-): { params: any[]; paths: Record<string, string> } {
+): {
+  params: any[];
+  paths: AsyncModulePaths;
+  moduleId: number | string;
+  dependencyIds: (number | string | null)[];
+} {
   const moduleId = options.createModuleId(module.path);
 
-  const paths: { [moduleID: number | string]: any } = {};
+  const paths: AsyncModulePaths = {};
   let hasPaths = false;
 
   const dependencyMapArray = Array.from(module.dependencies.values()).map((dependency) => {
@@ -94,7 +165,21 @@ export function getModuleParams(
 
       dependency.data.data.asyncType != null
     ) {
-      if (options.includeAsyncPaths) {
+      if (options.unstable_getAsyncDependencyPath) {
+        // Prefer the callback: production exports also set sourceUrl.
+        if (options.includeAsyncPaths) {
+          const asyncPath = options.unstable_getAsyncDependencyPath(dependency, options);
+          if (asyncPath != null) {
+            assert(
+              typeof asyncPath === 'string' ||
+                (Array.isArray(asyncPath) && asyncPath.every((path) => typeof path === 'string')),
+              `Async path for ${dependency.absolutePath} must be a string or an array of strings.`
+            );
+            paths[id] = asyncPath;
+            hasPaths = true;
+          }
+        }
+      } else if (options.includeAsyncPaths) {
         if (options.sourceUrl) {
           hasPaths = true;
           // TODO: Only include path if the target is not in the bundle
@@ -125,10 +210,14 @@ export function getModuleParams(
             '.bundle?' +
             searchParams.toString();
         }
-      } else if (options.splitChunks && options.computedAsyncModulePaths != null) {
+      } else if (
+        (options.splitChunks ||
+          (dependency.data.data.asyncType as AsyncDependencyType) === 'worker') &&
+        options.computedAsyncModulePaths != null
+      ) {
         hasPaths = true;
         // A template string that we'll match and replace later when we know the content hash for a given path.
-        paths[id] = options.computedAsyncModulePaths[dependency.absolutePath];
+        paths[id] = options.computedAsyncModulePaths[dependency.absolutePath]!;
       }
     }
     return id;
@@ -150,7 +239,7 @@ export function getModuleParams(
     params.push(normalizePathSeparatorsToPosix(path.relative(options.projectRoot, module.path)));
   }
 
-  return { params, paths };
+  return { params, paths, moduleId, dependencyIds: dependencyMapArray };
 }
 
 export function getJsOutput(module: {

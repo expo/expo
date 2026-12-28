@@ -1,11 +1,11 @@
+import { TooltipContent, TooltipRoot, TooltipTrigger } from '@expo/styleguide';
 import { InfoCircleDuotoneIcon } from '@expo/styleguide-icons/duotone/InfoCircleDuotoneIcon';
 import { useState } from 'react';
 
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { TableHead, Row, Cell, Table, HeaderCell } from '~/ui/components/Table';
 import { FOOTNOTE } from '~/ui/components/Text';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 import { getThreeVersions } from './utils';
 
@@ -30,11 +30,8 @@ export const ReactNativeCompatibilityTable = () => {
           <HeaderCell>
             <div className="flex items-center gap-1.5">
               <span>Minimum Node.js version</span>
-              <Tooltip.Root
-                open={isTooltipOpen}
-                onOpenChange={setIsTooltipOpen}
-                delayDuration={100}>
-                <Tooltip.Trigger asChild>
+              <TooltipRoot open={isTooltipOpen} onOpenChange={setIsTooltipOpen} delayDuration={100}>
+                <TooltipTrigger asChild>
                   <button
                     type="button"
                     aria-label="More information about minimum Node.js version"
@@ -44,10 +41,9 @@ export const ReactNativeCompatibilityTable = () => {
                     className="inline-flex items-center justify-center rounded-full p-1 text-icon-secondary hover:text-icon-default focus:ring-2 focus:ring-link focus:ring-offset-1 focus:outline-none active:text-icon-default">
                     <InfoCircleDuotoneIcon aria-hidden="true" className="icon-xs" />
                   </button>
-                </Tooltip.Trigger>
-                <Tooltip.Content
+                </TooltipTrigger>
+                <TooltipContent
                   side="top"
-                  className="max-w-75"
                   sideOffset={8}
                   collisionPadding={{ left: 16, right: 16 }}>
                   <FOOTNOTE>
@@ -56,8 +52,8 @@ export const ReactNativeCompatibilityTable = () => {
                     compatible only with this version, but you should use the specified version or
                     higher.
                   </FOOTNOTE>
-                </Tooltip.Content>
-              </Tooltip.Root>
+                </TooltipContent>
+              </TooltipRoot>
             </div>
           </HeaderCell>
         </Row>

@@ -1,4 +1,6 @@
+import { getNavigationHrefFromState } from '../../global-state/getRouteInfoFromState';
 import { getMockConfig } from '../../testing-library';
+import { findFocusedRoute } from '../findFocusedRoute';
 import { getPathFromState } from '../getPathFromState';
 import { getStateFromPath } from '../getStateFromPath';
 import { getUrlWithReactNavigationConcessions, stripBaseUrl } from '../getStateFromPath-forks';
@@ -24,28 +26,129 @@ test('allows Expo Router route metadata', () => {
   ).not.toThrow();
 });
 
+test('preserves escaped slashes inside catch-all segments', () => {
+  const path = '/docs/a%2Fb/%2F/c%252Fd';
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+
+  expect(getStateFromPath(path, config)).toEqual({
+    routes: [{ name: 'Docs', path, params: { slug: ['a/b', '/', 'c%2Fd'] } }],
+  });
+});
+
+test('preserves a slash-only segment in an optional catch-all', () => {
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+
+  expect(getStateFromPath('/docs/%2F', config)).toEqual({
+    routes: [{ name: 'Docs', path: '/docs/%2F', params: { slug: ['/'] } }],
+  });
+});
+
+test('round-trips escaped catch-all segments', () => {
+  const path = '/docs/a%2Fb/%2F/%F0%9F%98%80/%252F';
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+  const state = getStateFromPath(path, config)!;
+
+  expect(state.routes[0]?.params).toEqual({ slug: ['a/b', '/', '😀', '%2F'] });
+  const serializedPath = getPathFromState(state, config);
+  expect(serializedPath).toBe(path);
+  expect(getStateFromPath(serializedPath, config)).toEqual({
+    routes: [
+      {
+        name: 'Docs',
+        path: '/docs/a%2Fb/%2F/%F0%9F%98%80/%252F',
+        params: { slug: ['a/b', '/', '😀', '%2F'] },
+      },
+    ],
+  });
+});
+
+test('round-trips escaped catch-all segments through a navigation href', () => {
+  const config = getMockConfig(['docs/[...slug]']);
+  const state = getStateFromPath('/docs/a%2Fb/c%252Fd', config)!;
+  const href = getNavigationHrefFromState(state);
+
+  expect(href).toBe('/docs/a%2Fb/c%252Fd');
+  expect(findFocusedRoute(getStateFromPath(href, config)!)?.params).toEqual({
+    slug: ['a/b', 'c%2Fd'],
+  });
+});
+
+test('serializes a lone surrogate in a catch-all array as a replacement character', () => {
+  const config = { screens: { Docs: { path: 'docs/*slug' } } };
+
+  expect(
+    getPathFromState({ routes: [{ name: 'Docs', params: { slug: ['\ud83d'] } }] }, config)
+  ).toBe('/docs/%EF%BF%BD');
+});
+
+test('keeps ancestor and child values separate when they reuse a dynamic param name', () => {
+  const state = getStateFromPath('/alpha/details/beta', {
+    screens: {
+      Root: {
+        path: '',
+        screens: {
+          '[team]': {
+            path: ':team',
+            screens: {
+              details: {
+                path: 'details',
+                screens: {
+                  '[team]': ':team',
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  expect(state).toMatchObject({
+    routes: [
+      {
+        name: 'Root',
+        state: {
+          routes: [
+            {
+              name: '[team]',
+              params: { team: 'alpha' },
+              state: {
+                routes: [
+                  {
+                    name: 'details',
+                    state: { routes: [{ name: '[team]', params: { team: 'beta' } }] },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ],
+  });
+});
+
 describe(stripBaseUrl, () => {
-  (
-    [
-      [
-        // Input
-        '/',
-        // Base Path
-        '',
-        // Result
-        '/',
-      ],
-      ['/one/two', '/one', '/two'],
-      ['/one/two', '/one/two', ''],
-      ['/one/two/', '/one/two', '/'],
-      ['///one/', '/one', '/'],
-      ['one/', '/one', 'one/'],
-      ['/a/b', '/one', '/a/b'],
-    ] as const
-  ).forEach(([path, baseUrl, result]) => {
-    it(`strips baseUrl "${path}"`, () => {
-      expect(stripBaseUrl(path, baseUrl)).toBe(result);
-    });
+  it.each([
+    { path: '/', baseUrl: '', result: '/' },
+    { path: '/one/two', baseUrl: '/one', result: '/two' },
+    { path: '/one/two', baseUrl: '/one/two', result: '' },
+    { path: '/one/two/', baseUrl: '/one/two', result: '/' },
+    { path: '///one/', baseUrl: '/one', result: '/' },
+    { path: 'one/', baseUrl: '/one', result: 'one/' },
+    { path: '/a/b', baseUrl: '/one', result: '/a/b' },
+    { path: '/menu', baseUrl: '/m', result: '/menu' },
+    { path: '/one/twothree', baseUrl: '/one/two', result: '/one/twothree' },
+    { path: '/m?foo=bar', baseUrl: '/m', result: '?foo=bar' },
+    { path: '/m#hash', baseUrl: '/m', result: '#hash' },
+    { path: '/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/menu', baseUrl: '/m/', result: '/menu' },
+    { path: '/m/', baseUrl: '/m/', result: '/' },
+    { path: '/m', baseUrl: '/m/', result: '' },
+    { path: '/one/two/three', baseUrl: '/one/two//', result: '/three' },
+    { path: '/menu', baseUrl: '/', result: '/menu' },
+  ])('returns "$result" for path "$path" with baseUrl "$baseUrl"', ({ path, baseUrl, result }) => {
+    expect(stripBaseUrl(path, baseUrl)).toBe(result);
   });
 });
 
@@ -103,6 +206,31 @@ describe('baseUrl', () => {
     });
     expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/expo/bar');
   });
+
+  it.each(['/menu', '/m/menu'])(
+    'resolves "%s" to the menu route when baseUrl is a string prefix of the route name',
+    (path) => {
+      process.env.EXPO_BASE_URL = '/m';
+      const config = getMockConfig(['_layout.tsx', 'menu.tsx', 'index.tsx']);
+
+      expect(getStateFromPath<object>(path, config)).toEqual({
+        routes: [
+          {
+            name: '__root',
+            state: {
+              routes: [
+                {
+                  name: 'menu',
+                  path: '/menu',
+                },
+              ],
+            },
+          },
+        ],
+      });
+      expect(getPathFromState(getStateFromPath<object>(path, config)!, config)).toBe('/m/menu');
+    }
+  );
 });
 
 describe(getUrlWithReactNavigationConcessions, () => {
@@ -254,10 +382,10 @@ it(`supports spaces`, () => {
 
 it(`matches against dynamic groups`, () => {
   /*
-   * This will match (app)/([user])/[user]/index with a user = '(explore)'
    * It may appear that '(explore)' is a group name but there is not value to match '[user]'
-   * So it doesn't match any routes in the '(explore)' group
    * Therefore, '(explore)' is used as the value for '[user]'
+   * (app)/(explore)/[user]/index and (app)/([user])/[user]/index match equally well,
+   * so the route listed first is used
    */
   expect(
     getStateFromPath(
@@ -291,7 +419,7 @@ it(`matches against dynamic groups`, () => {
               state: {
                 routes: [
                   {
-                    name: '([user])',
+                    name: '(explore)',
                     params: {
                       user: '(explore)',
                     },
@@ -437,31 +565,6 @@ it(`handles query params`, () => {
   });
 });
 
-it(`handles query params`, () => {
-  expect(
-    getStateFromPath('/?test=true&hello=world&array=1&array=2', getMockConfig(['index.tsx']))
-  ).toEqual({
-    routes: [
-      {
-        name: '__root',
-        state: {
-          routes: [
-            {
-              name: 'index',
-              params: {
-                array: ['1', '2'],
-                hello: 'world',
-                test: 'true',
-              },
-              path: '/?test=true&hello=world&array=1&array=2',
-            },
-          ],
-        },
-      },
-    ],
-  });
-});
-
 it(`matches routes with multiple spaces in path`, () => {
   expect(
     getStateFromPath('/hello%20beautiful%20world', {
@@ -476,6 +579,93 @@ it(`matches routes with multiple spaces in path`, () => {
         path: '/hello%20beautiful%20world',
       },
     ],
+  });
+});
+
+it('orders grouped copies of the same route when other routes are interleaved', () => {
+  const config = {
+    screens: {
+      '(z)/users/[id]': '(z)/users/:id',
+      '(z)/index': '(z)',
+      '(z)/posts/[slug]': '(z)/posts/:slug',
+      '(z)/posts/[id]': '(z)/posts/:id',
+      '(alpha)/users/[id]': '(alpha)/users/:id',
+      '(alpha)/index': '(alpha)',
+      '(alpha)/posts/[id]': '(alpha)/posts/:id',
+    },
+  };
+
+  expect(getStateFromPath('/users/42', config)).toEqual({
+    routes: [{ name: '(alpha)/users/[id]', params: { id: '42' }, path: '/users/42' }],
+  });
+  expect(getStateFromPath('/posts/42', config)).toEqual({
+    routes: [{ name: '(z)/posts/[slug]', params: { slug: '42' }, path: '/posts/42' }],
+  });
+  expect(getStateFromPath('/', config)).toEqual({
+    routes: [{ name: '(alpha)/index', path: '/' }],
+  });
+});
+
+it('keeps the existing group order when navigating from the ungrouped index', () => {
+  const config = {
+    screens: { '(z)/users/[id]': '(z)/users/:id', '(alpha)/users/[id]': '(alpha)/users/:id' },
+  };
+
+  expect(getStateFromPath('/users/42', config, [])).toEqual({
+    routes: [{ name: '(z)/users/[id]', params: { id: '42' }, path: '/users/42' }],
+  });
+});
+
+it('orders grouped copies for cold links with parentheses in a parameter value', () => {
+  const config = {
+    screens: { '(z)/users/[id]': '(z)/users/:id', '(alpha)/users/[id]': '(alpha)/users/:id' },
+  };
+
+  expect(getStateFromPath('/users/a(b)', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/users/[id]',
+    params: { id: 'a(b)' },
+  });
+});
+
+it('matches raw and encoded parenthesized parameters in the same group on cold links', () => {
+  const config = {
+    screens: { '(z)/users/[id]': '(z)/users/:id', '(alpha)/users/[id]': '(alpha)/users/:id' },
+  };
+
+  expect(getStateFromPath('/users/%2842%29', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/users/[id]',
+    params: { id: '(42)' },
+  });
+  expect(getStateFromPath('/users/(42)', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/users/[id]',
+    params: { id: '(42)' },
+  });
+  expect(getStateFromPath('/users/(z)', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/users/[id]',
+    params: { id: '(z)' },
+  });
+  expect(getStateFromPath('/(z)/users/(42)', config)?.routes[0]).toMatchObject({
+    name: '(z)/users/[id]',
+    params: { id: '(42)' },
+  });
+});
+
+it('distinguishes explicit groups from parenthesized catch-all parameters on cold links', () => {
+  const config = {
+    screens: { '(z)/[...rest]': '(z)/*rest', '(alpha)/[...rest]': '(alpha)/*rest' },
+  };
+
+  expect(getStateFromPath('/(z)/x', config)?.routes[0]).toMatchObject({
+    name: '(z)/[...rest]',
+    params: { rest: ['x'] },
+  });
+  expect(getStateFromPath('/(alpha)/x', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/[...rest]',
+    params: { rest: ['x'] },
+  });
+  expect(getStateFromPath('/%28alpha%29/x', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/[...rest]',
+    params: { rest: ['(alpha)', 'x'] },
   });
 });
 

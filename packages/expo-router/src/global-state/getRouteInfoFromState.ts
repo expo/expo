@@ -1,17 +1,17 @@
-import isEqual from 'react-fast-compare';
-
+import isEqual from '../../vendor/react-fast-compare';
 import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from '../constants';
-import { appendBaseUrl } from '../fork/getPathFromState-forks';
+import { appendBaseUrl, encodeCatchAllSegment } from '../fork/getPathFromState-forks';
 import { warnIfNestedParams } from '../navigationParams';
 import { isArrayEqual } from '../react-navigation/core/isArrayEqual';
 import type { NavigationState, PartialState } from '../react-navigation/native';
+import type { UnknownOutputParams } from '../types';
 import { safeDecodeURIComponent } from '../utils/url';
 import type { FocusedRouteState } from './types';
 
 export type UrlObject = {
   unstable_globalHref: string;
   pathname: string;
-  readonly params: Record<string, string | string[]>;
+  readonly params: UnknownOutputParams;
   searchParams: URLSearchParams;
   segments: string[];
   pathnameWithParams: string;
@@ -29,20 +29,40 @@ export const defaultRouteInfo: UrlObject = {
   isIndex: false,
 };
 
+function areRouteParamsEqual(a: UrlObject['params'], b: UrlObject['params']): boolean {
+  // useSearchParams iterates these keys in order.
+  return a === b || (isEqual(a, b) && isArrayEqual(Object.keys(a), Object.keys(b)));
+}
+
 export function areUrlObjectsEqual(a: UrlObject, b: UrlObject): boolean {
   return (
     a.pathname === b.pathname &&
     a.pathnameWithParams === b.pathnameWithParams &&
     a.unstable_globalHref === b.unstable_globalHref &&
     isArrayEqual(a.segments, b.segments) &&
-    isEqual(a.params, b.params)
+    areRouteParamsEqual(a.params, b.params)
   );
+}
+
+export function getRouteInfoWithSharedFields(previous: UrlObject, next: UrlObject): UrlObject {
+  if (previous === next || areUrlObjectsEqual(previous, next)) {
+    return previous;
+  }
+
+  const segments = isArrayEqual(previous.segments, next.segments)
+    ? previous.segments
+    : next.segments;
+  const params = areRouteParamsEqual(previous.params, next.params) ? previous.params : next.params;
+
+  return segments === next.segments && params === next.params
+    ? next
+    : { ...next, segments, params };
 }
 
 /**
  * A better typed version of `FocusedRouteState` that is easier to parse
  */
-type StrictState = (FocusedRouteState | NavigationState | PartialState<NavigationState>) & {
+export type StrictState = (FocusedRouteState | NavigationState | PartialState<NavigationState>) & {
   routes: {
     key?: string;
     name: string;
@@ -53,6 +73,14 @@ type StrictState = (FocusedRouteState | NavigationState | PartialState<Navigatio
 };
 
 export function getRouteInfoFromState(state?: StrictState): UrlObject {
+  return resolveRouteInfo(state, false);
+}
+
+export function getNavigationHrefFromState(state: StrictState): string {
+  return resolveRouteInfo(state, true).pathnameWithParams;
+}
+
+function resolveRouteInfo(state: StrictState | undefined, encodeCatchAll: boolean): UrlObject {
   if (!state) return defaultRouteInfo;
 
   const index = 'index' in state ? (state.index ?? 0) : 0;
@@ -76,7 +104,11 @@ export function getRouteInfoFromState(state?: StrictState): UrlObject {
 
   const { segments, params: mergedParams } = collectRouteState(route.state);
   const params = decodeParams(mergedParams);
-  const { pathname, pathParams } = resolvePathname(segments, params);
+  const { pathname, pathParams } = resolvePathname(
+    segments,
+    params,
+    encodeCatchAll ? mergedParams : undefined
+  );
   const { searchParams, pathnameWithParams } = serializeQueryAndHash(pathname, params, pathParams);
 
   return {
@@ -91,6 +123,38 @@ export function getRouteInfoFromState(state?: StrictState): UrlObject {
     // TODO: Remove this, it is not used anywhere
     isIndex: false,
   };
+}
+
+/** Collects focused route names without decoding params or serializing a URL. */
+export function getRouteSegmentsFromState(state?: StrictState): string[] {
+  if (!state) return [];
+
+  const index = 'index' in state ? (state.index ?? 0) : 0;
+  let route = state.routes[index]!;
+  warnIfNestedParams(route.params);
+
+  if (route.name === NOT_FOUND_ROUTE_NAME || route.name === SITEMAP_ROUTE_NAME) {
+    return [route.name];
+  }
+  if (route.name !== INTERNAL_SLOT_NAME) {
+    throw new Error(`Expected the first route to be ${INTERNAL_SLOT_NAME}, but got ${route.name}`);
+  }
+
+  const segments: string[] = [];
+  state = route.state;
+  while (state) {
+    route = state.routes['index' in state && state.index ? state.index : 0]!;
+    warnIfNestedParams(route.params);
+
+    const routeName = route.name.startsWith('/') ? route.name.slice(1) : route.name;
+    segments.push(...routeName.split('/'));
+    state = route.state;
+  }
+
+  if (segments[segments.length - 1] === 'index') {
+    segments.pop();
+  }
+  return segments;
 }
 
 function collectRouteState(state?: StrictState) {
@@ -133,7 +197,11 @@ function decodeParams(params: Record<string, unknown>): Record<string, unknown> 
   );
 }
 
-function resolvePathname(segments: readonly string[], params: Record<string, unknown>) {
+function resolvePathname(
+  segments: readonly string[],
+  params: Record<string, unknown>,
+  rawCatchAllParams?: Record<string, unknown>
+) {
   const resolvedSegments = segments
     .filter((segment) => !(segment.startsWith('(') && segment.endsWith(')')))
     .map((segment): { parts: string[]; paramName?: string } => {
@@ -156,6 +224,15 @@ function resolvePathname(segments: readonly string[], params: Record<string, unk
           paramName = paramName.slice(0, -1);
         }
 
+        // Catch-all state already contains decoded path segments.
+        const rawValues = rawCatchAllParams?.[paramName];
+        if (Array.isArray(rawValues)) {
+          return {
+            parts: rawValues.filter(isSerializableParam).map(encodeCatchAllSegment),
+            paramName,
+          };
+        }
+
         const values = params[paramName];
 
         // Catchall params are optional
@@ -171,7 +248,10 @@ function resolvePathname(segments: readonly string[], params: Record<string, unk
 
         // Optional params are optional
         return {
-          parts: isSerializableParam(value) && value ? [String(value)] : [],
+          parts:
+            isSerializableParam(value) && (value || typeof value === 'number')
+              ? [String(value)]
+              : [],
           paramName,
         };
       } else {
@@ -201,7 +281,8 @@ function serializeQueryAndHash(
         return [];
       } else if (Array.isArray(value)) {
         return value.filter(isSerializableParam).map((v) => [key, String(v)]);
-      } else if (!isSerializableParam(value)) {
+      } else if (value === undefined || !isSerializableParam(value)) {
+        // The web address keeps array entries and null as text.
         return [];
       }
       return [[key, String(value)]];

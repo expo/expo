@@ -20,10 +20,10 @@ jest.mock('react-native-screens', () => {
 const ScreenStackItem = _ScreenStackItem as jest.MockedFunction<typeof _ScreenStackItem>;
 
 describe('Stack composition components render count', () => {
-  it('initial render with composition components produces two ScreenStackItem calls', () => {
+  it('initial render with composition components produces two ScreenStackItem calls', async () => {
     const indexRender = jest.fn();
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: function Index() {
         indexRender();
@@ -52,11 +52,11 @@ describe('Stack composition components render count', () => {
     expect(finalProps.headerConfig?.blurEffect).toBe('regular');
   });
 
-  it('navigation to another screen does not rerender first screen', () => {
+  it('navigation to another screen does not rerender first screen', async () => {
     const indexRender = jest.fn();
     const detailRender = jest.fn();
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: function Index() {
         indexRender();
@@ -88,7 +88,7 @@ describe('Stack composition components render count', () => {
 
     jest.clearAllMocks();
 
-    act(() => router.push('/detail'));
+    await act(() => router.push('/detail'));
 
     expect(screen.getByTestId('detail')).toBeVisible();
 
@@ -97,20 +97,16 @@ describe('Stack composition components render count', () => {
     // Detail screen renders once
     expect(detailRender).toHaveBeenCalledTimes(1);
 
-    // ScreenStackItem calls after push:
-    // [0] index (nav state change), [1] detail (initial), [2] index (rerender), [3] detail (composition)
-    // TODO(@ubax): [2] is an extra ScreenStackItem call for index caused by the centralized
-    // composition registry — detail's registration triggers a navigator-level state update
-    // which re-renders ScreenStackItem for all routes, even though index's merged options are unchanged.
-    // This should not cause performance issues in practice, because the screen content is memoized,
-    // but we can optimize this in the future
-    expect(ScreenStackItem).toHaveBeenCalledTimes(4);
-    // Last call should have detail's composition options
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.title).toBe('Detail');
+    // Detail first renders with its route name, then with its composition title.
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Home',
+      'detail',
+      'Detail',
+    ]);
 
     jest.clearAllMocks();
 
-    act(() => router.back());
+    await act(() => router.back());
 
     expect(screen.getByTestId('index')).toBeVisible();
 
@@ -118,20 +114,15 @@ describe('Stack composition components render count', () => {
     expect(indexRender).not.toHaveBeenCalled();
     expect(detailRender).not.toHaveBeenCalled();
 
-    // ScreenStackItem called for navigation state update, but no composition re-registration
-    // [0] index (nav state update), [1] detail (nav state update)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(2);
-    // Index screen retains its previously merged composition options
-    const homeCall = ScreenStackItem.mock.calls.find(
-      (call) => call[0].headerConfig?.title === 'Home'
-    );
-    expect(homeCall).toBeDefined();
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Home',
+    ]);
   });
 
-  it('multiple composition components on same screen do not trigger extra renders', () => {
+  it('multiple composition components on same screen do not trigger extra renders', async () => {
     const indexRender = jest.fn();
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: function Index() {
         indexRender();
@@ -164,12 +155,12 @@ describe('Stack composition components render count', () => {
     expect(finalProps.headerConfig?.headerRightBarButtonItems).toHaveLength(1);
   });
 
-  it('unfocused screens with composition do not trigger extra renders on further navigation', () => {
+  it('unfocused screens with composition do not trigger extra renders on further navigation', async () => {
     const screenARender = jest.fn();
     const screenBRender = jest.fn();
     const screenCRender = jest.fn();
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: function ScreenA() {
         screenARender();
@@ -200,21 +191,22 @@ describe('Stack composition components render count', () => {
 
     // Navigate A -> B
     jest.clearAllMocks();
-    act(() => router.push('/screen-b'));
+    await act(() => router.push('/screen-b'));
     expect(screen.getByTestId('screenB')).toBeVisible();
     expect(screenARender).not.toHaveBeenCalled();
     expect(screenBRender).toHaveBeenCalledTimes(1);
 
-    // TODO(@ubax): Same todo as before - reduce number of renders
-    // ScreenStackItem calls after A -> B:
-    // [0] screen A (nav state), [1] screen B (initial), [2] screen A (rerender), [3] screen B (composition)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(4);
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.title).toBe('Screen B');
-    expect(ScreenStackItem.mock.calls[3]![0].headerConfig?.backTitle).toBe('Back to A');
+    // Screen B first renders with its route name, then with its composition title.
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Screen A',
+      'screen-b',
+      'Screen B',
+    ]);
+    expect(ScreenStackItem.mock.lastCall![0].headerConfig?.backTitle).toBe('Back to A');
 
     // Navigate B -> C
     jest.clearAllMocks();
-    act(() => router.push('/screen-c'));
+    await act(() => router.push('/screen-c'));
     expect(screen.getByTestId('screenC')).toBeVisible();
 
     // Neither A nor B should rerender when navigating to C
@@ -222,18 +214,13 @@ describe('Stack composition components render count', () => {
     expect(screenBRender).not.toHaveBeenCalled();
     expect(screenCRender).toHaveBeenCalledTimes(1);
 
-    // ScreenStackItem calls after B -> C:
-    // Screen C has no composition components, so no composition registration call
-    // [0] screen B (nav state), [1] screen C (initial), [2] screen B (rerender)
-    expect(ScreenStackItem).toHaveBeenCalledTimes(3);
-    // Find the screen C call — it should use the default route name as title
-    const screenCCall = ScreenStackItem.mock.calls.find(
-      (call) => call[0].headerConfig?.title === 'screen-c'
-    );
-    expect(screenCCall).toBeDefined();
+    expect(ScreenStackItem.mock.calls.map(([props]) => props.headerConfig?.title)).toEqual([
+      'Screen B',
+      'screen-c',
+    ]);
   });
 
-  it('local state changes do not trigger composition re-registration', () => {
+  it('local state changes do not trigger composition re-registration', async () => {
     const indexRender = jest.fn();
 
     function Index() {
@@ -248,7 +235,7 @@ describe('Stack composition components render count', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: Index,
     });
@@ -259,8 +246,8 @@ describe('Stack composition components render count', () => {
     jest.clearAllMocks();
 
     // Increment counter — triggers rerender of screen component
-    act(() => {
-      fireEvent.press(screen.getByTestId('increment'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('increment'));
     });
 
     expect(screen.getByTestId('count')).toHaveTextContent('1');
@@ -273,7 +260,7 @@ describe('Stack composition components render count', () => {
     expect(ScreenStackItem).not.toHaveBeenCalled();
   });
 
-  it('changed composition options DO trigger ScreenStackItem update', () => {
+  it('changed composition options DO trigger ScreenStackItem update', async () => {
     const indexRender = jest.fn();
 
     function Index() {
@@ -288,7 +275,7 @@ describe('Stack composition components render count', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: Index,
     });
@@ -303,8 +290,8 @@ describe('Stack composition components render count', () => {
     jest.clearAllMocks();
 
     // Change the title — composition options actually change
-    act(() => {
-      fireEvent.press(screen.getByTestId('changeTitle'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('changeTitle'));
     });
 
     expect(screen.getByTestId('title')).toHaveTextContent('Updated');
@@ -316,7 +303,7 @@ describe('Stack composition components render count', () => {
     expect(ScreenStackItem.mock.calls[0]![0].headerConfig?.title).toBe('Updated');
   });
 
-  it('conditionally removed composition component clears its options', () => {
+  it('conditionally removed composition component clears its options', async () => {
     function Index() {
       const [showBackButton, setShowBackButton] = useState(true);
       return (
@@ -333,7 +320,7 @@ describe('Stack composition components render count', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: Index,
     });
@@ -348,8 +335,8 @@ describe('Stack composition components render count', () => {
     jest.clearAllMocks();
 
     // Remove the BackButton component
-    act(() => {
-      fireEvent.press(screen.getByTestId('toggleBackButton'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('toggleBackButton'));
     });
 
     // ScreenStackItem should be called — unregister fires, registry changes
@@ -363,7 +350,7 @@ describe('Stack composition components render count', () => {
     expect(finalProps.headerConfig?.backTitle).toBeUndefined();
   });
 
-  it('switching composition suites mounts/unmounts components with minimal updates', () => {
+  it('switching composition suites mounts/unmounts components with minimal updates', async () => {
     const indexRender = jest.fn();
 
     function Index() {
@@ -396,7 +383,7 @@ describe('Stack composition components render count', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: Index,
     });
@@ -414,8 +401,8 @@ describe('Stack composition components render count', () => {
 
     // Switch to suite 1
     jest.clearAllMocks();
-    act(() => {
-      fireEvent.press(screen.getByTestId('nextSuite'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('nextSuite'));
     });
 
     // One screen render (state change), one batched ScreenStackItem update
@@ -430,8 +417,8 @@ describe('Stack composition components render count', () => {
 
     // Switch to suite 2
     jest.clearAllMocks();
-    act(() => {
-      fireEvent.press(screen.getByTestId('nextSuite'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('nextSuite'));
     });
 
     expect(indexRender).toHaveBeenCalledTimes(1);
@@ -444,7 +431,7 @@ describe('Stack composition components render count', () => {
     expect(suite2Props.headerConfig?.blurEffect).toBeUndefined();
   });
 
-  it('composition suite switch on top screen does not rerender screen below', () => {
+  it('composition suite switch on top screen does not rerender screen below', async () => {
     const indexRender = jest.fn();
     const detailRender = jest.fn();
 
@@ -487,7 +474,7 @@ describe('Stack composition components render count', () => {
       );
     }
 
-    renderRouter({
+    await renderRouter({
       _layout: () => <Stack />,
       index: Index,
       detail: Detail,
@@ -496,14 +483,14 @@ describe('Stack composition components render count', () => {
     expect(screen.getByTestId('index')).toBeVisible();
 
     // Navigate to detail
-    act(() => router.push('/detail'));
+    await act(() => router.push('/detail'));
     expect(screen.getByTestId('detail')).toBeVisible();
 
     jest.clearAllMocks();
 
     // Switch suite on detail screen
-    act(() => {
-      fireEvent.press(screen.getByTestId('toggleSuite'));
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('toggleSuite'));
     });
 
     // Index screen should NOT rerender — stack preserves screens, composition change is local

@@ -9,32 +9,31 @@ const { toPosixPath } = require('../filePath');
  *
  * @param {Record<string, string[]>} paths
  * @param {string} [prefix="<rootDir>"]
- * @return {Record<string, string>}
+ * @return {Record<string, string | string[]>}
  */
 function jestMappingFromTypescriptPaths(paths, prefix = '<rootDir>') {
+  /** @type {Record<string, string | string[]>} */
   const mapping = {};
 
-  for (const path in paths) {
+  for (const [path, targets] of Object.entries(paths)) {
     // Abort when path is just a wildcard
     if (path === '*') continue;
 
-    if (!paths[path].length) {
+    if (!targets.length) {
       console.warn(`Skipping empty typescript path map: ${path}`);
       continue;
     }
 
     const jestRegex = convertTypescriptMatchToJestRegex(path);
-    const jestTarget = paths[path].map((target) =>
-      convertTypescriptTargetToJestTarget(target, prefix)
-    );
+    const jestTarget = targets.map((target) => convertTypescriptTargetToJestTarget(target, prefix));
 
-    mapping[jestRegex] = jestTarget.length === 1 ? jestTarget[0] : jestTarget;
+    mapping[jestRegex] = jestTarget.length === 1 ? (jestTarget[0] ?? jestTarget) : jestTarget;
   }
 
   return mapping;
 }
 
-/** Convert a typescript match rule key to jest regex */
+/** @param {string} match */
 function convertTypescriptMatchToJestRegex(match) {
   const regex = match
     .split('/')
@@ -46,12 +45,16 @@ function convertTypescriptMatchToJestRegex(match) {
   return `^${regex}$`;
 }
 
-/** Convert a typescript match rule value to jest regex target */
+/** @param {string} target */
 function convertTypescriptTargetToJestTarget(target, prefix = '<rootDir>') {
   const segments = target.split('/').map((segment) => (segment.trim() === '*' ? '$1' : segment));
   return toPosixPath([prefix, ...segments].join(path.sep));
 }
 
+/**
+ * @param {import('jest').Config} jestConfig
+ * @param {string} configFile
+ */
 function mutateJestMappingFromConfig(jestConfig, configFile) {
   try {
     // The path to jsconfig.json or tsconfig.json is resolved relative to cwd
@@ -75,7 +78,11 @@ function mutateJestMappingFromConfig(jestConfig, configFile) {
     return true;
   } catch (error) {
     // If the user is not using typescript, we can safely ignore this error
-    if (error.code === 'MODULE_NOT_FOUND' || error.code === 'ENOENT') {
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (error.code === 'MODULE_NOT_FOUND' || error.code === 'ENOENT')
+    ) {
       return undefined;
     }
 
@@ -84,7 +91,11 @@ function mutateJestMappingFromConfig(jestConfig, configFile) {
   }
 }
 
-/** Try to add the `moduleNameMapper` configuration from the typescript `paths` configuration. */
+/**
+ * Try to add the `moduleNameMapper` configuration from the typescript `paths` configuration.
+ * @template {import('jest').Config} T
+ * @param {T} jestConfig
+ */
 function withTypescriptMapping(jestConfig) {
   const fromTsConfig = mutateJestMappingFromConfig(jestConfig, 'tsconfig.json');
   const fromJsConfig = !fromTsConfig

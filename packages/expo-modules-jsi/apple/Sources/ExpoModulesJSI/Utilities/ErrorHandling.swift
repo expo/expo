@@ -3,20 +3,49 @@ internal import jsi
 
 /// Gets the recently thrown `expo.CppError` that was not handled by Swift yet.
 private func getCurrentCppError() -> expo.CppError? {
-  if let current = expo.CppError.getCurrent() {
-    return current.move()
+  if expo.CppError.hasCurrent() {
+    return expo.CppError.takeCurrent()
   }
   return nil
 }
 
 /// Executes given block (calling potentially throwing C++ functions) and captures C++ exceptions
 /// thrown within the block passed to `expo::CppError::tryCatch` call in C++.
-internal func capturingCppErrors<R: ~Copyable>(_ block: () throws -> R) throws -> R {
+internal func capturingCppErrors<R: ~Copyable>(
+  in runtimeHandle: JavaScriptRuntimeHandle,
+  _ block: () throws -> R
+) throws -> R {
   let result: R = try block()
   if let cppError = getCurrentCppError() {
-    throw cppError
+    throw JavaScriptError(runtimeHandle, cppError.jsError)
   }
   return result
+}
+
+/// Captures a pending `expo.CppError` from script evaluation and throws `ScriptEvaluationError`
+/// directly, without registering a `JavaScriptError`.
+internal func capturingEvalCppErrors<R: ~Copyable>(_ block: () throws -> R) throws -> R {
+  let result: R = try block()
+  if let cppError = getCurrentCppError() {
+    throw ScriptEvaluationError(message: cppError.message)
+  }
+  return result
+}
+
+/// Drops the error that a C++ helper stored when it returned `false`, so that it doesn't reach a later
+/// call on this thread.
+@inline(__always)
+internal func discardCppError() {
+  _ = getCurrentCppError()
+}
+
+/// Throws the error that a C++ helper stored when it returned `false`.
+@inline(__always)
+internal func throwCppErrorUnlessSucceeded(_ succeeded: Bool, in runtimeHandle: JavaScriptRuntimeHandle) throws {
+  // A call that succeeded reads no thread-local storage.
+  if !succeeded, let cppError = getCurrentCppError() {
+    throw JavaScriptError(runtimeHandle, cppError.jsError)
+  }
 }
 
 /// Runs a Swift trampoline body called from a C++ host callback and forwards any thrown error
@@ -63,15 +92,13 @@ internal func forwardingSwiftErrorsToJS(
 internal func storeSwiftError(_ error: any Error, runtime: JavaScriptRuntime) {
   switch error {
   case let jsError as JavaScriptError:
-    // Relay the wrapped `jsi::JSError` directly so the thrown value reaches JS as-is, which may be
-    // an arbitrary value rather than an `Error` instance.
-    expo.CppError.setCurrent(jsError.toJSError())
+    if jsError.belongs(to: runtime) {
+      expo.CppError.setCurrent(jsError.toJSError())
+    } else {
+      expo.CppError.setCurrent(runtime.pointee, std.string(jsError.message))
+    }
   case let throwable as JavaScriptThrowable:
-    expo.CppError.setCurrent(JavaScriptError(runtime, from: throwable).toJSError())
-  case let cppError as expo.CppError:
-    // Re-thrown by `capturingCppErrors` when nested JSI work raised a JS error; relay
-    // the original so its `jsi::JSError` (with stack, code, custom properties) survives.
-    expo.CppError.setCurrent(cppError)
+    expo.CppError.setCurrent(JavaScriptError.makeJSError(from: throwable, in: runtime))
   default:
     expo.CppError.setCurrent(runtime.pointee, std.string(String(describing: error)))
   }

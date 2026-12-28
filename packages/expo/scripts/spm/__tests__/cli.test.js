@@ -27,12 +27,17 @@ function valueOf(argv, flag) {
 }
 
 describe('generateModulesProvider', () => {
-  it('always passes the target, app root and platform', () => {
+  it('always passes the target, app root and platforms', () => {
     const argv = argvFor({});
     expect(argv[1]).toBe('generate-modules-provider');
     expect(valueOf(argv, '--target')).toMatch(/ExpoModulesProvider\.swift$/);
     expect(valueOf(argv, '--app-root')).toBe(path.join(os.tmpdir(), 'app'));
     expect(valueOf(argv, '--platform')).toBe('apple');
+    expect(valueOf(argv, '--target-platform')).toBe('ios');
+  });
+
+  it('asks the generator to refuse an unusable Podfile properties file', () => {
+    expect(argvFor({})).toContain('--strict-podfile-properties');
   });
 
   it('passes the app target name, entitlements and Podfile properties when resolved', () => {
@@ -65,6 +70,21 @@ describe('generateModulesProvider', () => {
   it('keeps the variadic package list last', () => {
     const argv = argvFor({ targetName: 'minimalswiftpm' });
     expect(argv.slice(-3)).toEqual(['--packages', 'expo', 'expo-font']);
+  });
+
+  it('passes the Swift module name of each pod not named after its module', () => {
+    const argv = argvFor({
+      swiftModuleNamesByPod: new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ]),
+    });
+    expect(argv.slice(argv.indexOf('--swift-module-name'), argv.indexOf('--packages'))).toEqual([
+      '--swift-module-name',
+      'ProviderPod=PublicKit',
+      '--swift-module-name',
+      'expo-ui=ExpoUI',
+    ]);
   });
 
   // Commander rejects a variadic option with no value, so an app that excludes
@@ -105,7 +125,7 @@ describe('resolveExpoModules', () => {
   const resolve = (payload) => {
     execFileSync.mockClear();
     execFileSync.mockReturnValue(JSON.stringify(payload));
-    return resolveExpoModules('/app');
+    return resolveExpoModules('/app', '/app/ios');
   };
 
   it('returns the resolved modules and the extra pods declared beside them', () => {
@@ -115,22 +135,52 @@ describe('resolveExpoModules', () => {
     expect(resolve({ modules, extraDependencies, coreFeatures: [] })).toEqual({
       modules,
       extraDependencies,
+      buildFromSource: [],
     });
+  });
+
+  it('asks the resolver to refuse unusable extra pods', () => {
+    resolve({ modules: [] });
+    const [, argv] = execFileSync.mock.calls[0];
+    expect(argv).toContain('--strict-podfile-properties');
+  });
+
+  it('reads Podfile.properties.json from the native project, not the app package root', () => {
+    execFileSync.mockClear();
+    execFileSync.mockReturnValue(JSON.stringify({ modules: [] }));
+    resolveExpoModules('/app', '/app/ios');
+    const [, argv, options] = execFileSync.mock.calls[0];
+    expect(valueOf(argv, '--project-root')).toBe('/app/ios');
+    expect(options).toMatchObject({ cwd: '/app' });
   });
 
   // Every caller reads `extraDependencies.length`, so it is an array in every shape
   // the CLI answers with.
   it('reports no extra pods when the app declares none', () => {
-    expect(resolve({ modules: [] })).toEqual({ modules: [], extraDependencies: [] });
+    expect(resolve({ modules: [] })).toEqual({
+      modules: [],
+      extraDependencies: [],
+      buildFromSource: [],
+    });
     expect(resolve({ modules: [], extraDependencies: null })).toEqual({
       modules: [],
       extraDependencies: [],
+      buildFromSource: [],
     });
+  });
+
+  // The same option CocoaPods reads from this output, in autolinking_manager.rb.
+  it("returns the app's buildFromSource patterns", () => {
+    const configuration = { buildFromSource: ['expo-haptics', 'ExpoCamera.*'] };
+    expect(resolve({ modules: [], configuration }).buildFromSource).toEqual([
+      'expo-haptics',
+      'ExpoCamera.*',
+    ]);
   });
 
   it('reads the legacy top-level array as modules alone', () => {
     const modules = [{ packageName: 'expo-camera', pods: [] }];
 
-    expect(resolve(modules)).toEqual({ modules, extraDependencies: [] });
+    expect(resolve(modules)).toEqual({ modules, extraDependencies: [], buildFromSource: [] });
   });
 });

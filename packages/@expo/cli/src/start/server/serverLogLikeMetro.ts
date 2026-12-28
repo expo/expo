@@ -28,14 +28,35 @@ const CONSOLE_METHODS = [
   'debug',
 ] as const;
 
-type ConsoleMethod = (typeof CONSOLE_METHODS)[number];
+export type ConsoleMethod = (typeof CONSOLE_METHODS)[number];
+
+type ServerLogPrinter = (level: ConsoleMethod, data: unknown[]) => void;
+
+let serverLogPrinter: ServerLogPrinter | null = null;
+const originalConsoleMethods: Partial<Record<ConsoleMethod, (...args: any[]) => void>> = {};
+
+/** Sends console calls from server code to `printer`, in place of printing them like Metro. */
+export function setServerLogPrinter(printer: ServerLogPrinter | null): void {
+  serverLogPrinter = printer;
+}
 
 const groupStack: any = [];
 let collapsedGuardTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function logLikeMetro(
+export function printConsoleCall(
   originalLogFunction: (...args: any[]) => void,
   level: ConsoleMethod,
+  platform: string | null,
+  ...data: any[]
+) {
+  printConsoleCallWithChip(originalLogFunction, level, null, platform, ...data);
+}
+
+/** Prints like `printConsoleCall`, with the level chip's text set by the caller. */
+export function printConsoleCallWithChip(
+  originalLogFunction: (...args: any[]) => void,
+  level: ConsoleMethod,
+  chip: string | null,
   platform: string | null,
   ...data: any[]
 ) {
@@ -82,7 +103,7 @@ export function logLikeMetro(
       platform && platform !== 'BRIDGE' && platform !== 'NOBRIDGE' ? chalk.bold`${platform} ` : '';
     originalLogFunction(
       modePrefix +
-        color.bold(` ${logFunction.toUpperCase()} `) +
+        color.bold(` ${chip ?? logFunction.toUpperCase()} `) +
         ''.padEnd(groupStack.length * 2, ' '),
       ...data
     );
@@ -163,50 +184,75 @@ type ConsoleLogAugmented = typeof console.log & {
   __polyfilled?: typeof console.log;
 };
 
-function augmentLogsInternal(projectRoot: string) {
+function formatServerConsoleArgs(
+  projectRoot: string,
+  name: ConsoleMethod,
+  stack: string,
+  args: any[]
+): any[] {
+  const formattedArgs = [...args];
+  if (name === 'error' || name === 'warn') {
+    if (
+      formattedArgs.length === 2 &&
+      typeof formattedArgs[1] === 'string' &&
+      formattedArgs[1].trim().startsWith('at ')
+    ) {
+      // react-dom custom stacks which are always broken.
+      // A stack string like:
+      //    at div
+      //    at http://localhost:8081/node_modules/expo-router/node/render.bundle?platform=web&dev=true&hot=false&transform.engine=hermes&transform.routerRoot=app&resolver.environment=node&transform.environment=node:38008:27
+      //    at Background (http://localhost:8081/node_modules/expo-router/node/render.bundle?platform=web&dev=true&hot=false&transform.engine=hermes&transform.routerRoot=app&resolver.environment=node&transform.environment=node:151009:7)
+      const customStack = formattedArgs[1];
+
+      try {
+        // `error.stack` is already symbolicated by Node's source map support
+        // (registered by `@expo/require-utils` when the SSR bundle is compiled), so the
+        // parsed frames already point at original sources. We just reformat them.
+        const parsedStack = parseErrorStack(customStack);
+        formattedArgs[1] = '\n' + formatParsedStackLikeMetro(projectRoot, parsedStack, true);
+      } catch {
+        // If parsing fails, log the original stack.
+        formattedArgs.push('\n' + formatStackLikeMetro(projectRoot, customStack));
+      }
+    } else {
+      formattedArgs.push('\n' + formatStackLikeMetro(projectRoot, stack));
+    }
+  }
+  return formattedArgs;
+}
+
+/** Formats and prints a console call captured in a server bundle worker using the same pipeline as in-process logs. */
+export function logServerConsoleCall(
+  projectRoot: string,
+  name: ConsoleMethod,
+  args: any[],
+  stack?: string
+): void {
+  const originalFn = originalConsoleMethods[name] ?? console[name].bind(console);
+  const isServerLog = !!stack?.match(SERVER_STACK_MATCHER);
+  if (!isServerLog) {
+    originalFn(...args);
+    return;
+  }
+
+  const formattedArgs = formatServerConsoleArgs(projectRoot, name, stack!, args);
+  if (serverLogPrinter) {
+    serverLogPrinter(name, formattedArgs);
+  } else {
+    printConsoleCall(originalFn, name, 'λ', ...formattedArgs);
+  }
+}
+
+function augmentLogsInternal(projectRoot: string): void {
   const augmentLog = (name: ConsoleMethod, fn: ConsoleLogAugmented) => {
     if (fn.__polyfilled) {
       return fn;
     }
     const originalFn = fn.bind(console);
-    function logWithStack(...args: any[]) {
+    originalConsoleMethods[name] = originalFn;
+    function logWithStack(...args: any[]): void {
       const stack = new Error().stack;
-      // Check if the log originates from the server.
-      const isServerLog = !!stack?.match(SERVER_STACK_MATCHER);
-
-      if (isServerLog) {
-        if (name === 'error' || name === 'warn') {
-          if (
-            args.length === 2 &&
-            typeof args[1] === 'string' &&
-            args[1].trim().startsWith('at ')
-          ) {
-            // react-dom custom stacks which are always broken.
-            // A stack string like:
-            //    at div
-            //    at http://localhost:8081/node_modules/expo-router/node/render.bundle?platform=web&dev=true&hot=false&transform.engine=hermes&transform.routerRoot=app&resolver.environment=node&transform.environment=node:38008:27
-            //    at Background (http://localhost:8081/node_modules/expo-router/node/render.bundle?platform=web&dev=true&hot=false&transform.engine=hermes&transform.routerRoot=app&resolver.environment=node&transform.environment=node:151009:7)
-            const customStack = args[1];
-
-            try {
-              // `error.stack` is already symbolicated by Node's source map support
-              // (registered by `@expo/require-utils` when the SSR bundle is compiled), so the
-              // parsed frames already point at original sources. We just reformat them.
-              const parsedStack = parseErrorStack(customStack);
-              args[1] = '\n' + formatParsedStackLikeMetro(projectRoot, parsedStack, true);
-            } catch {
-              // If parsing fails, log the original stack.
-              args.push('\n' + formatStackLikeMetro(projectRoot, customStack));
-            }
-          } else {
-            args.push('\n' + formatStackLikeMetro(projectRoot, stack!));
-          }
-        }
-
-        logLikeMetro(originalFn, name, 'λ', ...args);
-      } else {
-        originalFn(...args);
-      }
+      logServerConsoleCall(projectRoot, name, args, stack);
     }
     logWithStack.__polyfilled = true;
     return logWithStack;

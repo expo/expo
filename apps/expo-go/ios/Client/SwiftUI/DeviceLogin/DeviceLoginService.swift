@@ -22,14 +22,15 @@ enum DeviceLoginService {
     return response.data
   }
 
-  static func poll(deviceCode: String, matchValue: String?) async throws -> TokenOutcome {
+  static func poll(deviceCode: String, matchValue: String?, timeout: TimeInterval? = nil) async throws -> TokenOutcome {
     let response: DeviceTokenResponse = try await RESTClient.shared.post(
       path: "auth/token",
       body: DeviceTokenRequest(
         clientId: clientId,
         deviceCode: deviceCode,
         matchValue: matchValue
-      )
+      ),
+      timeout: timeout
     )
     return TokenOutcome(payload: response.data)
   }

@@ -1,3 +1,5 @@
+import { PluginError } from '@expo/config-plugins';
+
 import * as Log from '../../../../log';
 import { ExpoMiddleware } from '../ExpoMiddleware';
 import type { ServerNext, ServerRequest, ServerResponse } from '../server.types';
@@ -25,6 +27,26 @@ describe('shouldHandleRequest', () => {
   it('returns true when the request url is `/`, or `/index.html`', () => {
     expect(middleware.shouldHandleRequest(asReq({ url: '/' }))).toBe(true);
     expect(middleware.shouldHandleRequest(asReq({ url: '/index.html' }))).toBe(true);
+  });
+
+  it('ignores the query and hash of the request url', () => {
+    expect(middleware.shouldHandleRequest(asReq({ url: '/?platform=ios' }))).toBe(true);
+    expect(middleware.shouldHandleRequest(asReq({ url: '/index.html#hash' }))).toBe(true);
+    expect(middleware.shouldHandleRequest(asReq({ url: '/foo?path=/index.html' }))).toBe(false);
+  });
+
+  it('matches the pathname of an absolute request url', () => {
+    expect(middleware.shouldHandleRequest(asReq({ url: 'http://localhost:8081/' }))).toBe(true);
+    expect(
+      middleware.shouldHandleRequest(asReq({ url: 'http://localhost:8081/index.html?a=1' }))
+    ).toBe(true);
+    expect(middleware.shouldHandleRequest(asReq({ url: 'http://localhost:8081/foo' }))).toBe(false);
+  });
+
+  it('does not throw for an invalid absolute request url', () => {
+    expect(() =>
+      middleware.shouldHandleRequest(asReq({ url: 'http://localhost:99999/' }))
+    ).not.toThrow();
   });
 });
 
@@ -65,7 +87,7 @@ describe('getHandler', () => {
   it(`returns error info in the response`, async () => {
     const middleware = new MockExpoMiddleware('/', ['/']);
     middleware.handleRequestAsync = jest.fn(async () => {
-      throw new Error('demo');
+      throw new PluginError('Failed to resolve plugin for module "foo"', 'PLUGIN_NOT_FOUND');
     });
 
     const handleAsync = middleware.getHandler();
@@ -98,7 +120,10 @@ describe('getHandler', () => {
 
     expect(next).not.toHaveBeenCalled();
     // Returns error info.
-    expect(res.end).toHaveBeenCalledWith(JSON.stringify({ error: 'Error: demo' }));
+    expect(JSON.parse(res.end.mock.calls[0][0])).toEqual({
+      error: 'PluginError: Failed to resolve plugin for module "foo"',
+      code: 'PLUGIN_NOT_FOUND',
+    });
     // Ensure the user sees the error in the terminal.
     expect(Log.exception).toHaveBeenCalled();
   });

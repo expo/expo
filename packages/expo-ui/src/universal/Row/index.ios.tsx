@@ -1,5 +1,6 @@
 import { HStack } from '@expo/ui/swift-ui';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { UniversalAlignment } from '../types';
 import type { RowProps } from './types';
@@ -29,18 +30,20 @@ export function Row({
   testID,
   modifiers: extraModifiers,
 }: RowProps) {
+  const autoHost = useAutoHost('stretch', style);
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress, onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
-    { frameAlignment: frameAlignmentMap[alignment] }
+    { componentName: 'Row', frameAlignment: frameAlignmentMap[alignment] }
   );
 
-  return (
+  return autoHost.render(
     <HStack
       alignment={alignmentMap[alignment]}
       spacing={spacing}
       modifiers={modifiers}
+      resolvesChildPercentages
       testID={testID}>
       {children}
     </HStack>

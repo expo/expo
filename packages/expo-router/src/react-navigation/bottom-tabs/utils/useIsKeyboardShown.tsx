@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { type EmitterSubscription, Keyboard, Platform } from 'react-native';
+import { type EmitterSubscription, Keyboard } from 'react-native';
 
 export function useIsKeyboardShown() {
   const [isKeyboardShown, setIsKeyboardShown] = React.useState(false);
@@ -11,7 +11,7 @@ export function useIsKeyboardShown() {
 
     let subscriptions: EmitterSubscription[];
 
-    if (Platform.OS === 'ios') {
+    if (process.env.EXPO_OS === 'ios') {
       subscriptions = [
         Keyboard.addListener('keyboardWillShow', handleKeyboardShow),
         Keyboard.addListener('keyboardWillHide', handleKeyboardHide),

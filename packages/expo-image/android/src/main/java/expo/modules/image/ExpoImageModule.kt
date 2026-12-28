@@ -25,6 +25,7 @@ import com.github.penfeizhou.animation.webp.WebPDrawable
 import expo.modules.image.blurhash.BlurhashEncoder
 import expo.modules.image.enums.ContentFit
 import expo.modules.image.enums.Priority
+import expo.modules.image.events.ImageLoadFailure
 import expo.modules.image.records.CachePolicy
 import expo.modules.image.records.ContentPosition
 import expo.modules.image.records.DecodeFormat
@@ -51,18 +52,23 @@ import java.io.FileOutputStream
 import java.net.URL
 
 class ExpoImageModule : Module() {
-  // Whether JS subscribed to `imageLoaded`. Skips the per-image-load bridge hop when nothing is
-  // listening
+  // Whether JS subscribed to `imageLoaded` and `imageLoadFailed`. Skips the per-image-load bridge
+  // hop when nothing is listening
   @Volatile
   private var hasImageLoadedListener = false
+
+  @Volatile
+  private var hasImageLoadFailedListener = false
 
   override fun definition() = ModuleDefinition {
     Name("ExpoImage")
 
-    Events("imageLoaded")
+    Events("imageLoaded", "imageLoadFailed")
 
     OnStartObserving("imageLoaded") { hasImageLoadedListener = true }
     OnStopObserving("imageLoaded") { hasImageLoadedListener = false }
+    OnStartObserving("imageLoadFailed") { hasImageLoadFailedListener = true }
+    OnStopObserving("imageLoadFailed") { hasImageLoadFailedListener = false }
 
     OnCreate {
       appContext.reactContext?.registerComponentCallbacks(ExpoImageComponentCallbacks)
@@ -451,5 +457,13 @@ class ExpoImageModule : Module() {
         "height" to height
       )
     )
+  }
+
+  fun emitImageLoadFailed(url: String, exception: GlideException?) {
+    if (!hasImageLoadFailedListener || url.isEmpty()) {
+      return
+    }
+    val failure = ImageLoadFailure.from(exception) ?: return
+    sendEvent("imageLoadFailed", failure.toEventPayload(url))
   }
 }

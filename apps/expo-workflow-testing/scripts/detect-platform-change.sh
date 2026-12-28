@@ -19,8 +19,8 @@
 
 set -euo pipefail
 
-EVENT_NAME="${1:?Missing event_name}"
-REPO="${2:?Missing repo}"
+EVENT_NAME="${1:-}"
+REPO="${2:-}"
 PR_NUMBER="${3:-}"
 RELEVANT_PATHS_REGEX="${4:?Missing relevant_paths_regex}"
 
@@ -28,35 +28,52 @@ echo "EVENT_NAME=$EVENT_NAME"
 echo "REPO=$REPO"
 echo "PR_NUMBER=$PR_NUMBER"
 
+run_both_platforms() {
+  echo "$1 — running both platforms"
+  set-output should_run_ios "true"
+  set-output should_run_android "true"
+  exit 0
+}
+
 if [ "$EVENT_NAME" != "pull_request" ]; then
-  echo "Not a pull request — running both platforms"
-  set-output should_run_ios "true"
-  set-output should_run_android "true"
-  exit 0
+  run_both_platforms "Not a pull request"
 fi
 
-if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "undefined" ]; then
-  echo "No PR number available — running both platforms"
-  set-output should_run_ios "true"
-  set-output should_run_android "true"
-  exit 0
+if [ -z "$REPO" ] || [ "$REPO" = "undefined" ] || [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "undefined" ]; then
+  run_both_platforms "No repo or PR number available"
 fi
 
-# Fetch changed files via GitHub API (works on public repos without auth)
+# Fetch changed files via GitHub API (uses GITHUB_TOKEN when present; fails open on errors/rate limits)
+fetch_page() {
+  if [ -n "${GITHUB_TOKEN:-}" ]; then
+    curl -sf -H "Authorization: Bearer $GITHUB_TOKEN" "$1"
+  else
+    curl -sf "$1"
+  fi
+}
+
 API_URL="https://api.github.com/repos/$REPO/pulls/$PR_NUMBER/files?per_page=100"
 echo "Fetching changed files: $API_URL"
 PAGE=1
 CHANGED_FILES=""
 while true; do
-  RESPONSE=$(curl -sf "${API_URL}&page=$PAGE" || echo "")
+  if ! RESPONSE=$(fetch_page "${API_URL}&page=$PAGE"); then
+    run_both_platforms "GitHub API request failed on page $PAGE"
+  fi
   if [ -z "$RESPONSE" ] || [ "$RESPONSE" = "[]" ]; then
     break
   fi
-  FILES=$(echo "$RESPONSE" | jq -r '.[].filename' 2>/dev/null || echo "")
+  if ! FILES=$(echo "$RESPONSE" | jq -r '.[].filename'); then
+    run_both_platforms "Failed to parse GitHub API response on page $PAGE"
+  fi
   if [ -z "$FILES" ]; then
     break
   fi
   CHANGED_FILES="${CHANGED_FILES}${FILES}"$'\n'
+  FILE_COUNT=$(echo "$RESPONSE" | jq 'length')
+  if [ "$FILE_COUNT" -lt 100 ]; then
+    break
+  fi
   PAGE=$((PAGE + 1))
 done
 

@@ -342,8 +342,12 @@ public class EnabledAppController: InternalAppControllerInterface, UpdatesInterf
     if !config.disableAntiBrickingMeasures {
       throw NotAllowedAntiBrickingMeasuresException()
     }
+    if let updateUrl = configOverride?.updateUrl, !UpdatesConfig.isValidUpdateUrl(updateUrl) {
+      throw UpdatesConfigError.ExpoUpdatesConfigInvalidURLError(updateUrl.absoluteString)
+    }
+    let newConfig = try UpdatesConfig.config(fromConfig: self.config, configOverride: configOverride)
     UpdatesConfigOverride.save(configOverride: configOverride)
-    self.config = try UpdatesConfig.config(fromConfig: self.config, configOverride: configOverride)
+    self.config = newConfig
   }
 
   public func setUpdateRequestHeadersOverride(_ requestHeaders: [String: String]?) throws {
@@ -353,7 +357,13 @@ public class EnabledAppController: InternalAppControllerInterface, UpdatesInterf
     ) {
       throw InvalidRequestHeadersOverrideException(requestHeaders)
     }
-    let configOverride = UpdatesConfigOverride.save(requestHeaders: requestHeaders)
-    self.config = try UpdatesConfig.config(fromConfig: self.config, configOverride: configOverride)
+    let pendingOverride = UpdatesConfigOverride(
+      updateUrl: UpdatesConfigOverride.load()?.updateUrl,
+      requestHeaders: requestHeaders
+    )
+    let finalOverride = (pendingOverride.updateUrl != nil || pendingOverride.requestHeaders != nil) ? pendingOverride : nil
+    let newConfig = try UpdatesConfig.config(fromConfig: self.config, configOverride: finalOverride)
+    UpdatesConfigOverride.save(configOverride: finalOverride)
+    self.config = newConfig
   }
 }

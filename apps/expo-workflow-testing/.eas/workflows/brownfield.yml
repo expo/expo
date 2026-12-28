@@ -20,7 +20,16 @@ on:
       - '!**/*.md'
       - '!**/__tests__/**'
       - '!**/__mocks__/**'
+      - '!**/ios/Tests/**'
+      - '!**/ios/WorkletsTests/**'
+      - '!**/ios/Benchmarks/**'
+      - '!**/apple/Tests/**'
+      - '!**/apple/Benchmarks/**'
+      - '!**/android/src/test/**'
+      - '!**/android/src/androidTest/**'
+      - '!**/android/src/testDebug/**'
   pull_request:
+    if: ${{ !startsWith(github.event.pull_request.head.ref, 'changeset-release/') }}
     paths:
       - apps/expo-workflow-testing/.eas/workflows/brownfield.yml
       - packages/expo-brownfield/**
@@ -33,6 +42,14 @@ on:
       - '!**/*.md'
       - '!**/__tests__/**'
       - '!**/__mocks__/**'
+      - '!**/ios/Tests/**'
+      - '!**/ios/WorkletsTests/**'
+      - '!**/ios/Benchmarks/**'
+      - '!**/apple/Tests/**'
+      - '!**/apple/Benchmarks/**'
+      - '!**/android/src/test/**'
+      - '!**/android/src/androidTest/**'
+      - '!**/android/src/testDebug/**'
 
 concurrency:
   group: ${{ workflow.filename }}-${{ github.ref }}
@@ -103,10 +120,51 @@ jobs:
         with:
           platform: ios
 
+  compilation_test_ios_swiftpm:
+    name: Compilation Test (iOS, Swift Package Manager)
+    needs: [detect_platform]
+    if: ${{ needs.detect_platform.outputs.should_run_ios == 'true' }}
+    runs_on: macos-large
+    # Pinned: a new Xcode can change the swiftinterface output that the prebuilt frameworks rewrite.
+    image: macos-tahoe-26.4-xcode-26.4
+    env:
+      EAS_USE_CACHE: '1'
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      - uses: eas/restore_build_cache
+        with:
+          platform: ios
+      # The tester app sets ios.useCocoaPods: true for the CocoaPods job. Set it to false to enable
+      # Swift Package Manager for this job.
+      - name: Use Swift Package Manager
+        working_directory: ../brownfield-tester/expo-app
+        run: |
+          node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync('app.json', 'utf8')); c.expo.ios.useCocoaPods = false; fs.writeFileSync('app.json', JSON.stringify(c, null, 2) + '\n');"
+      # SwiftPM prebuild needs the ExpoModulesJSI headers xcframework and the prebuilt Debug and
+      # Release frameworks of the debug-only dev-menu modules. The repository does not check them in.
+      - name: Prebuild the frameworks that SwiftPM needs
+        working_directory: ../..
+        run: |
+          bin/et prebuild -f Debug expo-modules-jsi
+          bin/et prebuild expo-dev-menu expo-dev-menu-interface
+      - name: Build iOS artifacts (Release)
+        working_directory: ../brownfield-tester/expo-app
+        run: |
+          npx expo prebuild --clean --platform ios
+          npx expo-brownfield build:ios --release --verbose
+      - name: Build iOS artifacts (Debug)
+        working_directory: ../brownfield-tester/expo-app
+        run: npx expo-brownfield build:ios --debug --verbose
+      - uses: eas/save_build_cache
+        with:
+          platform: ios
+
   notify_ios_failure:
     if: ${{ failure() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sdk-')) }}
     name: Notify iOS failure on Slack
-    after: [compilation_test_ios]
+    after: [compilation_test_ios, compilation_test_ios_swiftpm]
     steps:
       - run: |
           COMMIT_SHA="${{ github.sha }}"

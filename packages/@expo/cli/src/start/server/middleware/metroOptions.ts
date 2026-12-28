@@ -19,20 +19,23 @@ function toBoolStr(x: boolean): 'true' | 'false' {
 
 export type MetroEnvironment = 'node' | 'react-server' | 'client';
 
-export type ExpoMetroOptions = {
+export type ExpoMetroOptions = Pick<SerializerOptions, 'includeSourceMaps' | 'output'> & {
   platform: string;
   mainModuleName: string;
   mode: EnvironmentMode;
   minify?: boolean;
   environment?: MetroEnvironment;
-  serializerOutput?: 'static';
-  serializerIncludeMaps?: boolean;
+  entryFilename?: string;
+  outputDirectory?: string;
+  outputExtension?: string;
   lazy?: boolean;
   engine?: 'hermes';
   preserveEnvVars?: boolean;
   bytecode?: boolean;
   /** Enable async routes (route-based bundle splitting) in Expo Router. */
   asyncRoutes?: boolean;
+  /** The chunking strategy to use when `splitChunks` is enabled. */
+  chunkingStrategy?: 'granular' | 'legacy';
   /** Module ID relative to the projectRoot for the Expo Router app directory. */
   routerRoot?: string;
   /** Enable React compiler support in Babel. */
@@ -68,7 +71,11 @@ export type ExpoMetroOptions = {
 export type SerializerOptions = {
   includeSourceMaps?: boolean;
   output?: 'static';
+  entryFilename?: string;
+  outputDirectory?: string;
+  outputExtension?: string;
   splitChunks?: boolean;
+  chunkingStrategy?: 'granular' | 'legacy';
   usedExports?: boolean;
   exporting?: boolean;
 };
@@ -150,7 +157,21 @@ export function getMetroDirectBundleOptionsForExpoConfig(
     baseUrl: getBaseUrlFromExpoConfig(exp),
     routerRoot: getRouterDirectoryModuleIdWithManifest(projectRoot, exp),
     asyncRoutes: getAsyncRoutesFromExpoConfig(exp, options.mode, options.platform),
+    chunkingStrategy: getChunkingStrategyFromExpoConfig(exp),
   });
+}
+
+export function getChunkingStrategyFromExpoConfig(exp: ExpoConfig): 'granular' | 'legacy' {
+  const experiments = exp.experiments as
+    | (NonNullable<ExpoConfig['experiments']> & {
+        chunking?: { mode: 'granular' | 'legacy' };
+      })
+    | undefined;
+  return experiments?.chunking?.mode === 'granular' &&
+    !exp.experiments?.reactServerComponentRoutes &&
+    !exp.experiments?.reactServerFunctions
+    ? 'granular'
+    : 'legacy';
 }
 
 export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
@@ -160,8 +181,11 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
     mode,
     minify,
     environment,
-    serializerOutput,
-    serializerIncludeMaps,
+    output,
+    entryFilename,
+    outputDirectory,
+    outputExtension,
+    includeSourceMaps,
     bytecode,
     lazy,
     engine,
@@ -172,6 +196,7 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
     isExporting,
     inlineSourceMap,
     splitChunks,
+    chunkingStrategy,
     usedExports,
     reactCompiler,
     optimize,
@@ -198,12 +223,12 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
   let fakeSourceMapUrl: string | undefined;
 
   // TODO: Upstream support to Metro for passing custom serializer options.
-  if (serializerIncludeMaps != null || serializerOutput != null) {
+  if (includeSourceMaps != null || output != null) {
     fakeSourceUrl = new URL(
       createBundleUrlPath(options).replace(/^\//, ''),
       'http://localhost:8081'
     ).toString();
-    if (serializerIncludeMaps) {
+    if (includeSourceMaps) {
       fakeSourceMapUrl = fakeSourceUrl.replace('.bundle?', '.map?');
     }
   }
@@ -255,9 +280,13 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
     sourceUrl: fakeSourceUrl,
     serializerOptions: {
       splitChunks,
+      chunkingStrategy,
       usedExports: usedExports || undefined,
-      output: serializerOutput,
-      includeSourceMaps: serializerIncludeMaps,
+      output,
+      entryFilename,
+      outputDirectory,
+      outputExtension,
+      includeSourceMaps,
       exporting: isExporting || undefined,
       excludeSource: excludeSource ?? Server.DEFAULT_BUNDLE_OPTIONS.excludeSource,
     },
@@ -303,8 +332,8 @@ export function createBundleUrlSearchParams(options: ExpoMetroOptions): URLSearc
     mode,
     minify,
     environment,
-    serializerOutput,
-    serializerIncludeMaps,
+    output,
+    includeSourceMaps,
     lazy,
     bytecode,
     engine,
@@ -324,6 +353,7 @@ export function createBundleUrlSearchParams(options: ExpoMetroOptions): URLSearc
     runModule,
     hosted,
     liveBindings,
+    isLoaderBundle,
   } = withDefaults(options);
 
   const dev = String(mode !== 'production');
@@ -380,6 +410,9 @@ export function createBundleUrlSearchParams(options: ExpoMetroOptions): URLSearc
   if (hosted) {
     queryParams.append('transform.hosted', '1');
   }
+  if (isLoaderBundle) {
+    queryParams.append('transform.isLoaderBundle', 'true');
+  }
 
   if (environment) {
     queryParams.append('resolver.environment', environment);
@@ -399,11 +432,11 @@ export function createBundleUrlSearchParams(options: ExpoMetroOptions): URLSearc
   if (optimize) {
     queryParams.append('transform.optimize', String(optimize));
   }
-  if (serializerOutput) {
-    queryParams.append('serializer.output', serializerOutput);
+  if (output) {
+    queryParams.append('serializer.output', output);
   }
-  if (serializerIncludeMaps) {
-    queryParams.append('serializer.map', String(serializerIncludeMaps));
+  if (includeSourceMaps) {
+    queryParams.append('serializer.map', String(includeSourceMaps));
   }
   if (engine === 'hermes') {
     queryParams.append('unstable_transformProfile', 'hermes-stable');

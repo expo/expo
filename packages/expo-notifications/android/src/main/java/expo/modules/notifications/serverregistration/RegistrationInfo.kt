@@ -1,6 +1,9 @@
 package expo.modules.notifications.serverregistration
 
 import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
 
 open class RegistrationInfo(private val context: Context) {
@@ -18,9 +21,17 @@ open class RegistrationInfo(private val context: Context) {
   }
 
   fun set(registrationInfo: String?) {
-    nonBackedUpRegistrationInfoFile.delete()
-    registrationInfo?.let {
-      nonBackedUpRegistrationInfoFile.writeText(it)
+    val file = nonBackedUpRegistrationInfoFile
+    if (registrationInfo != null) {
+      file.writeText(registrationInfo)
+    } else {
+      try {
+        Os.remove(file.path)
+      } catch (e: ErrnoException) {
+        if (e.errno != OsConstants.ENOENT) {
+          throw e
+        }
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouteInfo } from '../global-state/useRouteInfo';
+import { useRouteInfoField } from '../global-state/useRouteInfo';
 
 /**
  * Returns the currently selected route location without search parameters. For example, `/acme?foo=bar` returns `/acme`.
@@ -20,5 +20,5 @@ import { useRouteInfo } from '../global-state/useRouteInfo';
  * ```
  */
 export function usePathname(): string {
-  return useRouteInfo().pathname;
+  return useRouteInfoField('pathname');
 }

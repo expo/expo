@@ -1,8 +1,12 @@
 'use strict';
 
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
+
+const { spmUpdateCommand } = require('../commands');
 
 /** A podspec with the given body lines. */
 const spec = (...body) => ['Pod::Spec.new do |s|', ...body, 'end', ''].join('\n');
@@ -13,6 +17,31 @@ const metadataEntry = (packageRoot, productName, fields = {}) => ({
   productName,
   ...fields,
 });
+
+/** How an error asks the user to update the app's packages; Expo apps have no `react-native` CLI. */
+const rerunSpmUpdate = `Then run \`${spmUpdateCommand()}\` from your app directory again.`;
+
+/** The key the prebuild pipeline sets to true in the root Info.plist of every Release stub. */
+const releaseStubMarker = '\t<key>ExpoReleaseStub</key>\n\t<true/>\n';
+
+/** Writes an XCFramework root Info.plist, in the XML format `plutil` keeps, with `entries` added. */
+function writeXCFrameworkInfoPlist(xcframework, entries = '') {
+  fs.mkdirSync(xcframework, { recursive: true });
+  fs.writeFileSync(
+    path.join(xcframework, 'Info.plist'),
+    [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+      '<plist version="1.0">',
+      '<dict>',
+      `${entries}\t<key>XCFrameworkFormatVersion</key>`,
+      '\t<string>1.0</string>',
+      '</dict>',
+      '</plist>',
+      '',
+    ].join('\n')
+  );
+}
 
 const tempDirs = [];
 
@@ -50,6 +79,12 @@ function captureConsole({ each = false } = {}) {
 const printed = (spy) => spy.mock.calls.map(([text]) => text).join('\n');
 
 /**
+ * Each warning a console spy printed. A sync prints all of its warnings in one call, one line
+ * apart; a warning that reports several entries puts a blank line between them.
+ */
+const printedWarnings = (spy) => printed(spy).split(/(?<!\n)\n(?=warning: )/);
+
+/**
  * Runs the plugin the way React Native does, for an app at `<tmp>/app` that
  * generates into `<tmp>/out`. `context` adds to or overrides those fields.
  */
@@ -62,6 +97,9 @@ function runPlugin(tmp, context = {}) {
     outputDir: path.join(tmp, 'out'),
     appRoot: path.join(tmp, 'app', 'ios'),
     projectRoot: path.join(tmp, 'app'),
+    // Fixtures that link real packages would otherwise resolve the repository's react-native, and
+    // the update command in every error would name that path.
+    reactNativeRoot: path.join(tmp, 'app', 'node_modules', 'react-native'),
     ...context,
   });
 }
@@ -76,13 +114,50 @@ function thrownBy(fn) {
   }
 }
 
+/**
+ * A git repository at `<parent>/<name>.git` holding `files`, by path, with its one commit
+ * tagged `tag`. Returns its file:// URL, which a shallow clone accepts.
+ */
+function makeGitRepo(parent, name, tag, files) {
+  const dir = path.join(parent, `${name}.git`);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [file, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(dir, file), content);
+  }
+  // Isolated from the developer's git config: signing or hooks there would break the commit.
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      stdio: 'pipe',
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      },
+    });
+  git('init', '--quiet');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'init');
+  git('tag', tag);
+  return pathToFileURL(dir).href;
+}
+
 module.exports = {
   captureConsole,
+  makeGitRepo,
   makeTempDir,
   metadataEntry,
   printed,
+  printedWarnings,
+  releaseStubMarker,
   removeTempDirs,
+  rerunSpmUpdate,
   runPlugin,
   spec,
   thrownBy,
+  writeXCFrameworkInfoPlist,
 };

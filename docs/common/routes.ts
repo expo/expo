@@ -9,8 +9,12 @@ import {
 import * as Utilities from '~/common/utilities';
 import { stripVersionFromPath } from '~/common/utilities';
 import { PageApiVersionContextType } from '~/providers/page-api-version';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 import { NavigationRoute, NavigationRouteWithSection } from '~/types/common';
+
+if (import.meta.webpackHot) {
+  import.meta.webpackHot.decline('~/public/static/constants/navigation.json');
+}
 
 export const getRoutes = (
   path: string,
@@ -154,30 +158,42 @@ export const isRouteActive = (
   return linkUrl === stripVersionFromPath(pathname) || linkUrl === stripVersionFromPath(asPath);
 };
 
+export const listsActivePage = (route: NavigationRoute, asPath?: string, pathname?: string) =>
+  (route.children ?? []).some(
+    child => child.type === 'page' && isRouteActive(child, asPath, pathname)
+  );
+
+export const containsActiveRoute = (
+  route: NavigationRoute,
+  asPath?: string,
+  pathname?: string
+): boolean =>
+  listsActivePage(route, asPath, pathname) ||
+  (route.children ?? []).some(child => containsActiveRoute(child, asPath, pathname));
+
 const DOCS_ROOT = 'https://docs.expo.dev';
 
-function getAncestorUrl(node: NavigationRoute): string {
-  if (!node.children) {
-    return DOCS_ROOT;
-  }
+function getPageUrl(href: string) {
+  return `${DOCS_ROOT}${href}/`;
+}
 
-  for (const child of node.children as NavigationRoute[]) {
-    if (!child || child.hidden) {
+function collectVisiblePages(nodes: NavigationRoute[] = [], pages: NavigationRoute[] = []) {
+  for (const node of nodes) {
+    if (!node || node.hidden) {
       continue;
     }
-    if (child.type === 'page' && child.href) {
-      if (child.isIndex) {
-        return `${DOCS_ROOT}${child.href}`;
-      }
+    if (node.type === 'page' && node.href) {
+      pages.push(node);
     }
-    if (child.children) {
-      const url = getAncestorUrl(child);
-      if (url !== DOCS_ROOT) {
-        return url;
-      }
-    }
+    collectVisiblePages(node.children, pages);
   }
-  return DOCS_ROOT;
+  return pages;
+}
+
+function getAncestorUrl(node: NavigationRoute): string {
+  const pages = collectVisiblePages(node.children);
+  const page = pages.find(child => child.isIndex) ?? pages[0];
+  return page ? getPageUrl(page.href) : DOCS_ROOT;
 }
 
 export function getBreadcrumbTrail(
@@ -198,7 +214,7 @@ export function getBreadcrumbTrail(
           return true;
         }
       } else if (node.children) {
-        trail.push({ name: node.name, node });
+        trail.push({ name: node.sidebarTitle ?? node.name, node });
         if (search(node.children)) {
           return true;
         }
@@ -219,7 +235,7 @@ export function getBreadcrumbTrail(
       }
 
       const url =
-        item.node.type === 'page' ? `${DOCS_ROOT}${item.node.href}` : getAncestorUrl(item.node);
+        item.node.type === 'page' ? getPageUrl(item.node.href) : getAncestorUrl(item.node);
 
       return { name: item.name, url };
     });

@@ -9,11 +9,9 @@ import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 
 import {
-  buildFeedbackSection,
+  buildAgentInstructions,
   buildPageSpecificNote,
-  shouldAppendAgentInstructions,
   urlPathFromHtmlPath,
-  wrapAgentInstructions,
 } from './agent-instructions.ts';
 import { buildNavigationSection } from './docs-navigation.ts';
 import {
@@ -26,6 +24,7 @@ import {
   insertAgentInstructionsAfterH1,
   type ResolvedMdxImport,
 } from './generate-markdown-pages-utils.ts';
+import { joinWrappedLinkText, rewriteDocsLinksToMarkdown } from './markdown-link-utils.ts';
 import { SCENE_PAGES } from './scene-page-manifest.ts';
 
 const outDir: string = workerData.outDir;
@@ -77,8 +76,9 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
   if (msg.type === 'task') {
     const htmlPath = msg.htmlPath!;
     const relHtmlPath = toPosixPath(path.relative(outDir, htmlPath));
+    const pathname = urlPathFromHtmlPath(relHtmlPath);
     const html = fs.readFileSync(htmlPath, 'utf-8');
-    let markdown = convertHtmlToMarkdown(html);
+    let markdown = convertHtmlToMarkdown(html, pathname);
 
     const sceneWarnings: string[] = [];
     const scenePage = SCENE_PAGES.find(page => page.htmlPath === relHtmlPath);
@@ -93,7 +93,7 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
         }
 
         const mdxContent = fs.readFileSync(absoluteMdxPath, 'utf-8');
-        const variantMarkdown = convertMdxInstructionToMarkdown(
+        const convertedMarkdown = convertMdxInstructionToMarkdown(
           mdxContent,
           (importPath, fromPath): ResolvedMdxImport | null => {
             const basePath = fromPath ? path.dirname(fromPath) : path.dirname(absoluteMdxPath);
@@ -111,6 +111,7 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
             visitedPaths: new Set([absoluteMdxPath]),
           }
         ).trim();
+        const variantMarkdown = rewriteDocsLinksToMarkdown(joinWrappedLinkText(convertedMarkdown));
 
         if (!variantMarkdown) {
           continue;
@@ -138,17 +139,11 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
 
     const mdxPath = findMdxSource(htmlPath, outDir, pagesDir);
     const frontmatter = mdxPath ? extractFrontmatter(mdxPath) : null;
-    const pathname = urlPathFromHtmlPath(relHtmlPath);
-    const instructionSections: string[] = [];
-    if (shouldAppendAgentInstructions(markdown)) {
-      instructionSections.push(buildFeedbackSection(pathname));
-    }
-    const navigationSection = buildNavigationSection(pathname);
-    if (navigationSection) {
-      instructionSections.push(navigationSection);
-    }
-    const agentInstructions =
-      instructionSections.length > 0 ? wrapAgentInstructions(instructionSections) : null;
+    const agentInstructions = buildAgentInstructions(
+      pathname,
+      markdown,
+      buildNavigationSection(pathname)
+    );
     const pageNote = buildPageSpecificNote(pathname);
 
     if (agentInstructions) {

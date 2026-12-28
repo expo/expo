@@ -11,7 +11,6 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.modules.intent.IntentModule
 import com.facebook.react.turbomodule.core.interfaces.TurboModule
 import expo.modules.manifests.core.Manifest
-import host.exp.exponent.kernel.KernelConstants
 import versioned.host.exp.exponent.modules.internal.ExponentIntentModule
 
 /** Package defining basic modules and view managers.  */
@@ -74,17 +73,5 @@ class ExpoTurboPackage(
 
   companion object {
     private val TAG = ExpoTurboPackage::class.java.simpleName
-
-    fun kernelExpoTurboPackage(manifest: Manifest, initialURL: String?): ExpoTurboPackage {
-      val kernelExperienceProperties = mutableMapOf(
-        KernelConstants.LINKING_URI_KEY to "exp://",
-        KernelConstants.IS_HEADLESS_KEY to false
-      ).apply {
-        if (initialURL != null) {
-          this[KernelConstants.INTENT_URI_KEY] = initialURL
-        }
-      }
-      return ExpoTurboPackage(kernelExperienceProperties, manifest)
-    }
   }
 }

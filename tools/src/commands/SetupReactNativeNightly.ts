@@ -71,7 +71,7 @@ async function main() {
  */
 async function addBareExpoOptionalPackagesAsync() {
   const bareExpoRoot = path.join(EXPO_DIR, 'apps', 'bare-expo');
-  const OPTIONAL_PKGS = ['@shopify/react-native-skia', 'lottie-react-native', 'react-native-maps'];
+  const OPTIONAL_PKGS = ['lottie-react-native', 'react-native-maps'];
 
   const packageJsonNCL = await JsonFile.readAsync(
     path.join(EXPO_DIR, 'apps', 'native-component-list', 'package.json')

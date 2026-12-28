@@ -1,6 +1,7 @@
 import type { PromptObject } from 'prompts';
 
 import type { Feature } from './features';
+import type { ModulesApi, ModulesApiByPlatform } from './modulesApi';
 import type { PackageManagerName } from './packageManager';
 import type { Platform } from './prompts';
 
@@ -30,27 +31,46 @@ export type CommandOptions = {
   features?: Feature[];
   fullExample?: boolean;
   packageManager?: PackageManagerName;
+  modulesApi?: ModulesApi;
+  ignoreCompatibilityCheck?: boolean;
+};
+
+/**
+ * Names of the native classes and JavaScript exports that the template generates.
+ */
+export type GeneratedNames = {
+  moduleName: string;
+  viewName: string;
+  swiftUIViewName: string;
+  swiftUIModifierName: string;
+  composeViewName: string;
+  composeModifierName: string;
+  sharedObjectName: string;
+};
+
+export type ProjectData = GeneratedNames & {
+  slug: string;
+  name: string;
+  package: string;
+  platforms: Platform[];
+  features: Feature[];
+};
+
+/**
+ * Project data of the rendered template, with the values that depend on the Expo Modules API
+ * version.
+ */
+export type TemplateProjectData = ProjectData & {
+  modulesApi: ModulesApiByPlatform;
 };
 
 /**
  * Represents an object that is passed to `ejs` when rendering the template.
  */
 export type SubstitutionData = {
-  project: {
-    slug: string;
-    name: string;
+  project: ProjectData & {
     version: string;
     description: string;
-    package: string;
-    moduleName: string;
-    viewName: string;
-    swiftUIViewName: string;
-    swiftUIModifierName: string;
-    composeViewName: string;
-    composeModifierName: string;
-    sharedObjectName: string;
-    platforms: Platform[];
-    features: Feature[];
   };
   author: string;
   license: string;
@@ -59,20 +79,7 @@ export type SubstitutionData = {
 };
 
 export type LocalSubstitutionData = {
-  project: {
-    slug: string;
-    name: string;
-    package: string;
-    moduleName: string;
-    viewName: string;
-    swiftUIViewName: string;
-    swiftUIModifierName: string;
-    composeViewName: string;
-    composeModifierName: string;
-    sharedObjectName: string;
-    platforms: Platform[];
-    features: Feature[];
-  };
+  project: ProjectData;
   type: 'local';
 };
 

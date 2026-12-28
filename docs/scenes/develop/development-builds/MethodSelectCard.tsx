@@ -13,7 +13,7 @@ type Props = {
 
 export function MethodSelectCard({ Icon, title, description, isSelected, onClick }: Props) {
   return (
-    <ButtonBase onClick={onClick}>
+    <ButtonBase aria-pressed={isSelected} onClick={onClick}>
       <div
         className={mergeClasses(
           'flex h-full w-68 flex-col overflow-hidden rounded-3xl border border-default shadow-xs transition-all',

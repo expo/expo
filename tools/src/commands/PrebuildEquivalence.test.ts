@@ -5,9 +5,6 @@ import { describe, it } from 'node:test';
 import path from 'path';
 
 import type { SpmPackagesCheckInput } from '../prebuilds/equivalence/SpmPackagesCheck';
-// oxfmt, the pre-commit formatter, sorts `../` before `./` and runs after `eslint --fix`,
-// so this is the only order that survives both tools.
-// eslint-disable-next-line import/order
 import {
   type ConfigRoots,
   type EquivalenceOptions,
@@ -536,10 +533,7 @@ describe('resolveProduct — third-party packages (B1 of review)', () => {
       resolveProduct(repoConfigRoots(), 'react-native-screens', {}).product.name,
       'RNScreens'
     );
-    assert.equal(
-      resolveProduct(repoConfigRoots(), '@shopify/react-native-skia', {}).product.name,
-      'RNSkia'
-    );
+    assert.equal(resolveProduct(repoConfigRoots(), 'react-native-skia', {}).product.name, 'RNSkia');
   });
 });
 

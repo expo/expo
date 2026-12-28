@@ -1,29 +1,52 @@
+import { matchDynamicName } from '../../matchers';
+import { hasParam, INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME } from '../../navigationParams';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
 import { attachRouteState, type RouteState } from './attachRouteState';
 import { createRouteFromAction } from './createRouteFromAction';
-import { extendRouter, type RouterExtensionContext } from './extendRouter';
-import type {
-  CommonNavigationAction,
-  DefaultRouterOptions,
-  NavigationState,
-  ParamListBase,
-  Route,
-  Router,
-  RouterBrowserHistoryAction,
-  NavigationAction,
+import {
+  extendRouter,
+  type RouterExtensionContext,
+  type RouterExtensionMembers,
+} from './extendRouter';
+import {
+  type CommonNavigationAction,
+  type DefaultRouterOptions,
+  type NavigationState,
+  type ParamListBase,
+  type PartialState,
+  type Route,
+  type RouteReplacement,
+  type RouterConfigOptions,
+  RouterActionHandling,
+  type RouterBrowserHistoryAction,
+  type NavigationAction,
 } from './types';
 
 export type StackActionType =
   | {
       type: 'REPLACE';
-      payload: { name: string; params?: object; state?: RouteState };
+      payload: {
+        name: string;
+        params?: object;
+        state?: RouteState;
+        path?: string;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
+      };
       source?: string;
       target?: string;
     }
   | {
       type: 'PUSH';
-      payload: { name: string; params?: object; state?: RouteState };
+      payload: {
+        name: string;
+        params?: object;
+        state?: RouteState;
+        path?: string;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
+      };
       source?: string;
       target?: string;
     }
@@ -45,11 +68,17 @@ export type StackActionType =
         params?: object;
         merge?: boolean;
         state?: RouteState;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
       };
       source?: string;
       target?: string;
     }
   | {
+      /**
+       * @deprecated A failing `Protected` guard without `redirectTo`, or with a route name
+       * `redirectTo`, removes its routes in the same render. This action will be removed in the future.
+       */
       type: 'REMOVE_ROUTES';
       payload: { routeNames: string[] };
     };
@@ -111,6 +140,84 @@ function reconcileStackRoutes<ParamList extends ParamListBase>(
   };
 }
 
+function findPreloadedRoute(
+  preloadedRoutes: NavigationState['routes'],
+  {
+    name,
+    params,
+    preloadTarget,
+  }: { name: string; params?: object; preloadTarget?: PartialState<NavigationState> },
+  id: string | undefined,
+  getId: RouterConfigOptions['routeGetIdList'][string]
+) {
+  return preloadedRoutes.find((route) => {
+    if (route.name !== name) {
+      return false;
+    }
+
+    const preloadedId = getId?.({ params: route.params });
+    if (id !== undefined || preloadedId !== undefined) {
+      return id === preloadedId;
+    }
+
+    return (
+      matchesPreloadedPathParams(route, { name, params }) &&
+      matchesPreloadedChild(route.state, preloadTarget)
+    );
+  });
+}
+
+function matchesPreloadedChild(
+  preparedState: RouteState | undefined,
+  targetState: PartialState<NavigationState> | undefined
+): boolean {
+  if (!targetState) {
+    return true;
+  }
+  const prepared = preparedState?.routes[preparedState.index ?? preparedState.routes.length - 1];
+  const requested = targetState.routes[targetState.index ?? targetState.routes.length - 1];
+  return (
+    !!prepared &&
+    !!requested &&
+    matchesPreloadedPathParams(prepared, requested) &&
+    matchesPreloadedChild(prepared.state, requested.state)
+  );
+}
+
+function matchesPreloadedPathParams(
+  prepared: { name: string; params?: object },
+  requested: { name: string; params?: object }
+): boolean {
+  if (prepared.name !== requested.name) {
+    return false;
+  }
+  return requested.name.split('/').every((segment) => {
+    const match = matchDynamicName(segment);
+    if (!match) {
+      return true;
+    }
+
+    // Route params are keyed by name, but values can have any type.
+    const preloaded = (prepared.params as Record<string, unknown> | undefined)?.[match.name];
+    const requestedParam = (requested.params as Record<string, unknown> | undefined)?.[match.name];
+    const preloadedSegments: unknown[] = Array.isArray(preloaded) ? preloaded : [preloaded];
+    const requestedSegments: unknown[] = Array.isArray(requestedParam)
+      ? requestedParam
+      : [requestedParam];
+    return (
+      preloadedSegments.length === requestedSegments.length &&
+      preloadedSegments.every(
+        (value, index) =>
+          normalizePathSegment(value) === normalizePathSegment(requestedSegments[index])
+      )
+    );
+  });
+}
+
+function normalizePathSegment(value: unknown) {
+  return typeof value === 'number' ? String(value) : value;
+}
+
 /** Uses the active index change, except NAVIGATE can create a visit without growing the stack. */
 export function getStackBrowserHistoryAction(
   previous: NavigationState,
@@ -134,11 +241,13 @@ export function getStackBrowserHistoryAction(
   if (delta > 0) {
     return { type: 'push' };
   }
-  if (delta < 0) {
+  const focusedRoute = next.routes[next.index];
+  // A stack with no route left has no entry to go back to.
+  if (delta < 0 && focusedRoute) {
     return {
       type: 'pop',
       count: -delta,
-      target: { navigatorKey: next.key, routeKey: next.routes[next.index]!.key },
+      target: { navigatorKey: next.key, routeKey: focusedRoute.key },
     };
   }
   return undefined;
@@ -249,8 +358,62 @@ function stackRouterExtension({
   CommonNavigationAction | StackActionType,
   StackRouterOptions
 >) {
+  // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
+  const getStateForDeclaredRoutes = (
+    state: StackNavigationState<ParamListBase>,
+    routeNames: string[],
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
+  ): StackNavigationState<ParamListBase> => {
+    const declaredRouteNames = new Set(routeNames);
+    const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
+    // A navigator without an active route still needs its fallback route.
+    const hasFallback = activeRoutes.length > 0 || routeNames.length === 0;
+    if (hasFallback && state.routes.every((route) => declaredRouteNames.has(route.name))) {
+      return isArrayEqual(state.routeNames, routeNames) ? state : { ...state, routeNames };
+    }
+    const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
+    const filteredPreloadedRoutes = preloadedRoutes.filter((route) =>
+      routeNames.includes(route.name)
+    );
+
+    const focusedRouteRemoved = !routeNames.includes(activeRoutes[state.index]?.name ?? '');
+    // The redirect goes back to its route when that route is the entry below the removed routes.
+    const isRedirectBelow =
+      replacement?.params === undefined && routes.at(-1)?.name === replacement?.name;
+    if (
+      replacement &&
+      routeNames.includes(replacement.name) &&
+      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved && !isRedirectBelow))
+    ) {
+      const id = getReplacementRouteId?.({ params: replacement.params });
+      // Like a push, the replacement takes over a preloaded route of the same name and ID.
+      const preloadedRoute = filteredPreloadedRoutes.find(
+        (route) =>
+          route.name === replacement.name &&
+          id === getReplacementRouteId?.({ params: route.params })
+      );
+      routes.push({
+        ...(preloadedRoute ?? { key: nextKey(replacement.name), name: replacement.name }),
+        params: replacement.params,
+      });
+    } else if (routes.length === 0 && routeNames.length > 0) {
+      const fallbackName =
+        initialRouteName !== undefined && routeNames.includes(initialRouteName)
+          ? initialRouteName
+          : routeNames[0]!;
+      const preloadedRoute = filteredPreloadedRoutes.find((route) => route.name === fallbackName);
+      routes.push(preloadedRoute ?? { key: nextKey(fallbackName), name: fallbackName });
+    }
+
+    return { ...reconcileStackRoutes(state, routes, filteredPreloadedRoutes), routeNames };
+  };
+
   const router: Omit<
-    Router<StackNavigationState<ParamListBase>, CommonNavigationAction | StackActionType>,
+    RouterExtensionMembers<
+      StackNavigationState<ParamListBase>,
+      CommonNavigationAction | StackActionType
+    >,
     'shouldActionChangeFocus'
   > = {
     normalizeState: markPreloadedRoutes,
@@ -260,22 +423,7 @@ function stackRouterExtension({
       return getStackBrowserHistoryAction(previous, next, { type: 'POP' });
     },
 
-    getStateForDeclaredRoutes(state, routeNames) {
-      const filteredState = baseRouter.getStateForDeclaredRoutes(state, routeNames);
-
-      if (filteredState === state || filteredState.routes.length === 0) {
-        return filteredState;
-      }
-
-      // Routes after `index` are preloaded, so the surviving prefix is the new active stack and its
-      // last entry is the top. The default rule would focus the bottom of the stack instead.
-      const declaredRouteNames = new Set(routeNames);
-      const survivingActiveCount = getStackRoutes(state).activeRoutes.filter((route) =>
-        declaredRouteNames.has(route.name)
-      ).length;
-
-      return { ...filteredState, index: Math.max(0, survivingActiveCount - 1) };
-    },
+    getStateForDeclaredRoutes,
 
     getStateForRouteFocus(state, key) {
       const { activeRoutes } = getStackRoutes(state);
@@ -303,35 +451,13 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
-          const filteredPreloadedRoutes = preloadedRoutes.filter((route) =>
-            routeNames.includes(route.name)
-          );
-
-          if (routes.length === 0) {
-            const fallbackName =
-              initialRouteName !== undefined && routeNames.includes(initialRouteName)
-                ? initialRouteName
-                : routeNames[0]!;
-
-            const preloadedIndex = filteredPreloadedRoutes.findIndex(
-              (route) => route.name === fallbackName
-            );
-            const fallbackRoute =
-              preloadedIndex === -1
-                ? {
-                    key: nextKey(fallbackName),
-                    name: fallbackName,
-                  }
-                : filteredPreloadedRoutes[preloadedIndex]!;
-
-            routes.push(fallbackRoute);
-          }
-
-          const result = {
-            ...reconcileStackRoutes(state, routes, filteredPreloadedRoutes),
+          const replacement = action.payload.replacement;
+          const result = getStateForDeclaredRoutes(
+            state,
             routeNames,
-          };
+            replacement,
+            replacement ? options.routeGetIdList[replacement.name] : undefined
+          );
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
@@ -342,24 +468,23 @@ function stackRouterExtension({
               : state.index;
 
           if (currentIndex === -1) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const getId = options.routeGetIdList[action.payload.name];
           const id = getId?.({ params: action.payload.params });
 
           // Re-use preloaded route if available
-          let route = preloadedRoutes.find(
-            (route) =>
-              route.name === action.payload.name && id === getId?.({ params: route.params })
-          );
+          let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
 
           if (!route) {
             route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
+          } else if (action.payload.params !== undefined) {
+            route = { ...route, params: action.payload.params };
           }
           route = attachRouteState(route, action);
 
@@ -378,7 +503,7 @@ function stackRouterExtension({
         case 'PUSH':
         case 'NAVIGATE': {
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const getId = options.routeGetIdList[action.payload.name];
@@ -403,10 +528,7 @@ function stackRouterExtension({
           }
 
           if (!route) {
-            route = preloadedRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
+            route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
           }
 
           if (route) {
@@ -533,7 +655,7 @@ function stackRouterExtension({
             return { state: result, affectedRouteKey: result.routes[result.index]?.key };
           }
 
-          return null;
+          return RouterActionHandling.Unhandled;
         }
 
         case 'POP_TO_TOP':
@@ -553,11 +675,11 @@ function stackRouterExtension({
               : state.index;
 
           if (currentIndex === -1) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           // If the route already exists, navigate to it
@@ -585,13 +707,15 @@ function stackRouterExtension({
           // If the route doesn't exist, remove the current route and add the new one
           if (index === -1) {
             // Re-use preloaded route if available
-            let route = preloadedRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
+            let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
 
             if (!route) {
               route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
+            } else if (action.payload.params !== undefined) {
+              const params = action.payload.merge
+                ? { ...route.params, ...action.payload.params }
+                : action.payload.params;
+              route = { ...route, params };
             }
             route = attachRouteState(route, action);
 
@@ -648,40 +772,26 @@ function stackRouterExtension({
             );
           }
 
-          return null;
+          return RouterActionHandling.Unhandled;
 
         case 'PRELOAD': {
           const getId = options.routeGetIdList[action.payload.name];
           const id = getId?.({ params: action.payload.params });
 
-          let route: Route<string> | undefined;
-
-          if (id !== undefined) {
-            route = activeRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
-          }
+          const isPreview = hasParam(
+            action.payload.params,
+            INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME
+          );
+          const route =
+            id === undefined || isPreview
+              ? undefined
+              : activeRoutes.findLast(
+                  (route) =>
+                    route.name === action.payload.name && id === getId?.({ params: route.params })
+                );
 
           if (route) {
-            return {
-              state: {
-                ...state,
-                routes: state.routes.map((r) => {
-                  if (r.key !== route?.key) {
-                    return r;
-                  }
-                  return attachRouteState(
-                    {
-                      ...r,
-                      params: action.payload.params,
-                    },
-                    action
-                  );
-                }),
-              },
-              affectedRouteKey: route.key,
-            };
+            return { state, affectedRouteKey: route.key };
           } else {
             const preloadedRoute = attachRouteState(
               createRouteFromAction({ action, key: nextKey(action.payload.name) }),
@@ -705,7 +815,7 @@ function stackRouterExtension({
         }
 
         default:
-          return baseRouter.getStateForAction(state, action, options);
+          return RouterActionHandling.Delegate;
       }
     },
 

@@ -1,7 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 #import <ExpoModulesCore/ExpoModulesCore.h>
-#import <Expo/RCTAppDelegateUmbrella.h>
+#import "RCTAppDelegateUmbrella.h"
 
 @protocol RCTHostDelegate;
 @protocol RCTHostRuntimeDelegate;

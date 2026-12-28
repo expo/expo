@@ -39,54 +39,27 @@ This guide explains how to use the [Expo Modules API](/modules/overview/) to cre
 
 <Step label="1">
 
-Create a local Expo module in your project:
+Create a local Expo module with the `ComposeView` feature example in your project:
 
-<Terminal cmd={['$ npx create-expo-module@latest --local my-ui']} />
+<Terminal
+  cmd={[
+    '$ npx create-expo-module@latest --local my-ui --platform android --features ComposeView',
+  ]}
+/>
+
+The `ComposeView` feature enables Jetpack Compose in the module's **android/build.gradle** and adds `expo-ui` and the Compose libraries as dependencies. The Expo Modules API 2.0 doesn't support Compose views yet. The command generates the native code for Android with the Module DSL and prints a warning.
 
 </Step>
 
 <Step label="2">
 
-Update your module's **android/build.gradle** to enable Jetpack Compose and depend on `expo-ui`. Comments in the following snippet mark the lines you add to the default scaffold:
+Delete the example view, because you replace it with your own view in the next steps:
 
-```groovy modules/my-ui/android/build.gradle
-// Pull in the Kotlin Compose compiler plugin classpath.
-buildscript {
-  repositories {
-    mavenCentral()
-  }
-  dependencies {
-    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
-  }
-}
-
-apply plugin: 'com.android.library'
-apply plugin: 'expo-module-gradle-plugin'
-apply plugin: 'org.jetbrains.kotlin.plugin.compose' // Apply the Compose compiler plugin.
-
-// ... group / version
-
-android {
-  // ... namespace, defaultConfig
-
-  // Turn on Jetpack Compose for this module.
-  buildFeatures {
-    compose true
-  }
-}
-
-// Depend on `expo-ui` plus the Compose libraries you use.
-dependencies {
-  if (findProject(':expo-ui') != null) {
-    implementation project(':expo-ui')
-  } else {
-    implementation 'expo.modules.ui:expo.modules.ui:+'
-  }
-  implementation 'androidx.compose.foundation:foundation-android:1.10.6'
-  implementation 'androidx.compose.ui:ui-android:1.10.6'
-  implementation 'androidx.compose.material3:material3:1.5.0-alpha17'
-}
-```
+<Terminal
+  cmd={[
+    '$ rm modules/my-ui/android/src/main/java/expo/modules/myui/MyUiComposeView.kt modules/my-ui/src/MyUiComposeView.tsx',
+  ]}
+/>
 
 </Step>
 
@@ -202,7 +175,7 @@ export function MyCustomView({
 
 <Step label="6">
 
-Export the component from your module's entry point:
+Create **modules/my-ui/index.ts** as the entry point for your module and export the component.
 
 ```ts modules/my-ui/index.ts
 export {
@@ -215,7 +188,7 @@ export {
 
 ### Using your custom component
 
-Your custom component now works with all built-in Expo UI modifiers:
+Rebuild the Android app with `npx expo run:android` to include the new native view. You can then use Expo UI modifiers with the component.
 
 ```tsx src/app/index.tsx
 import { Host, Text } from '@expo/ui/jetpack-compose';
@@ -306,8 +279,8 @@ class MyUiModule : Module() {
     Name("MyUi")
 
     OnCreate {
-      ModifierRegistry.register("customBorder") { map, _, _, _ ->
-        customBorderModifier(recordFromMap<CustomBorderParams>(map))
+      ModifierRegistry.register("customBorder") { map, _, converterContext, _ ->
+        customBorderModifier(recordFromMap<CustomBorderParams>(map, converterContext))
       }
     }
 
@@ -324,7 +297,7 @@ class MyUiModule : Module() {
 }
 ```
 
-The `register` lambda receives the raw map sent from JavaScript, the current `ComposableScope` (use it for scope-dependent modifiers like `weight` or `align`), the `AppContext`, and an event dispatcher. Most modifiers only need `map` and convert it via `recordFromMap<T>(map)`.
+The `register` lambda receives the raw map sent from JavaScript, the current `ComposableScope` (use it for scope-dependent modifiers like `weight` or `align`), a `ConverterContext`, and an event dispatcher. Most modifiers only need the map and the `ConverterContext`, which they pass to `recordFromMap<T>(map, converterContext)`.
 
 </Step>
 
@@ -362,6 +335,8 @@ export { customBorder } from './src/modifiers';
 </Step>
 
 ### Using custom modifiers
+
+Rebuild the Android app after registering the native modifier.
 
 Your custom modifier works with any Expo UI component:
 

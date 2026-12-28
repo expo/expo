@@ -1,3 +1,4 @@
+import { events } from '2g';
 import { vol } from 'memfs';
 
 import { envIsWebcontainer } from '../../../utils/env';
@@ -17,6 +18,11 @@ jest.mock('../../../utils/interactive', () => ({
   isInteractive: jest.fn(() => true),
 }));
 jest.mock(`../../../log`);
+jest.mock('2g', () => {
+  const actual = jest.requireActual('2g');
+  const event = Object.assign(jest.fn(), actual.events('devserver'));
+  return { ...actual, events: Object.assign(() => event, actual.events) };
+});
 jest.mock('../AsyncNgrok');
 jest.mock('../AsyncWsTunnel');
 jest.mock('../DevelopmentSession');
@@ -201,6 +207,22 @@ describe('startHeadlessAsync', () => {
       host: 'localhost',
     });
     expect(devServer.getUrlCreator().constructUrl({})).toBe('http://100.100.1.100:3000');
+    await devServer.stopAsync();
+    expect(events('devserver')).not.toHaveBeenCalledWith('stop', expect.anything());
+
+    await devServer.startAsync({ location: {}, port: 3000 });
+    await devServer.stopAsync();
+    expect(events('devserver')).toHaveBeenCalledWith('stop', expect.anything());
+  });
+
+  it(`does not announce a headless server over Bonjour`, async () => {
+    const devServer = new MockBundlerDevServer(
+      '/',
+      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+    );
+    await devServer.startAsync({ location: {}, port: 3000, headless: true });
+
+    expect(devServer['bonjour']).toBeNull();
   });
 });
 
@@ -261,6 +283,20 @@ describe('openPlatformAsync', () => {
         expect(url).toBe(platform === 'ios' ? 'mock-apple-url' : 'mock-android-url');
       });
     }
+
+    it(`reports working while opening an ${platform} project`, async () => {
+      const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const devServer = await getRunningServer();
+      const runtime = platform === 'ios' ? 'simulator' : 'emulator';
+      await devServer.openPlatformAsync(runtime);
+
+      const label = platform === 'ios' ? 'iOS' : 'Android';
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        `\x1b]7501;state=working:app=expo:msg=${Buffer.from(`Opening on ${label}`).toString('base64')}\x1b\\`,
+        `\x1b]7501;state=clear\x1b\\`,
+      ]);
+      write.mockRestore();
+    });
   }
 });
 
@@ -277,6 +313,7 @@ describe('stopAsync', () => {
     });
     const tunnel = server.getTunnel();
     const devSession = server.getTunnel();
+    expect(events('devserver')).not.toHaveBeenCalledWith('stop', expect.anything());
 
     // Ensure services were started.
     expect(tunnel?.startAsync).toHaveBeenCalled();
@@ -290,6 +327,13 @@ describe('stopAsync', () => {
     expect(tunnel?.stopAsync).toHaveBeenCalled();
     expect(devSession?.stopAsync).toHaveBeenCalled();
     expect(server.getInstance()).toBeNull();
+    expect(events('devserver')).toHaveBeenCalledWith('stop', {
+      bundler: 'fake',
+      ms: expect.any(Number),
+    });
+    jest.mocked(events('devserver')).mockClear();
+    await server.stopAsync();
+    expect(events('devserver')).not.toHaveBeenCalledWith('stop', expect.anything());
   });
 });
 
@@ -588,15 +632,16 @@ describe('getDevServerUrl', () => {
     expect(devServer.getDevServerUrl()).toBe('http://localhost:3000');
   });
 
-  it('returns proxy url for ws tunnel', async () => {
+  it('returns proxy url instead of the app scheme for ws tunnel', async () => {
     // Enable the auto-ws tunnel
     jest.mocked(envIsWebcontainer).mockReturnValue(true);
 
     const devServer = new MockMetroBundlerDevServer(
       '/',
-      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+      getPlatformBundlers('/', { web: { bundler: 'metro' } }),
+      { isDevClient: true }
     );
-    await devServer.startAsync({ location: { hostType: 'tunnel' } });
+    await devServer.startAsync({ location: { hostType: 'tunnel', scheme: 'myapp' } });
     expect(devServer.getDevServerUrl()).toBe('http://exp.ws-tunnel.dev');
     // Also return the proxied URL for localhost types, as webcontainers can't connect through `http://localhost` URLs
     expect(devServer.getDevServerUrl({ hostType: 'localhost' })).toBe('http://exp.ws-tunnel.dev');

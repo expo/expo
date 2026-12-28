@@ -36,6 +36,9 @@ struct DeviceAccountView: View {
             LoginView(
               loginViewModel: loginViewModel,
               onLoginSuccess: handleLoginSuccess,
+              onBrowserLogin: {
+                finishSignIn(await viewModel.signIn())
+              },
               onSSO: {
                 finishSignIn(await viewModel.ssoLogin())
               },

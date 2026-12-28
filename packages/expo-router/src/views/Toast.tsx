@@ -19,7 +19,7 @@ function useFadeIn() {
     Animated.timing(value, {
       toValue: 1,
       duration: 200,
-      useNativeDriver: true,
+      useNativeDriver: process.env.EXPO_OS !== 'web',
     }).start();
   }, []);
   return value;

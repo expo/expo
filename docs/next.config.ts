@@ -1,4 +1,4 @@
-import { withSentryConfig } from '@sentry/nextjs';
+import { withSentryConfig } from '@sentry/nextjs/config';
 import frontmatter from 'front-matter';
 import type { NextConfig } from 'next';
 import { event, error } from 'next/dist/build/output/log.js';
@@ -18,6 +18,7 @@ import packageJson from '~/package.json';
 import remarkApiSectionData from './mdx-plugins/remark-api-section-data.js';
 import remarkCodeTitle from './mdx-plugins/remark-code-title.js';
 import remarkCreateStaticProps from './mdx-plugins/remark-create-static-props.js';
+import remarkDiffBlockRaw from './mdx-plugins/remark-diff-block-raw.js';
 import remarkExportHeadings from './mdx-plugins/remark-export-headings.js';
 import remarkImageSize from './mdx-plugins/remark-image-size.js';
 import remarkLinkRewrite from './mdx-plugins/remark-link-rewrite.js';
@@ -49,7 +50,9 @@ const removeConsoleConfig =
 const nextConfig: NextConfig = {
   outputFileTracingRoot: join(__dirname),
   transpilePackages: [
-    '@expo/*',
+    '@expo/styleguide',
+    '@expo/styleguide-icons',
+    '@expo/styleguide-search-ui',
     '@radix-ui/react-dropdown-menu',
     '@radix-ui/react-select',
     'framer-motion',
@@ -61,11 +64,12 @@ const nextConfig: NextConfig = {
   },
   agentRules: false,
   experimental: {
-    optimizePackageImports: ['@expo/*', '@radix-ui/*', 'cmdk', 'framer-motion', 'prismjs'],
+    optimizePackageImports: ['cmdk', 'framer-motion', 'prismjs'],
     parallelServerCompiles: true,
     parallelServerBuildTraces: true,
     esmExternals: true,
     webpackBuildWorker: true,
+    agentUpgrade: false,
     // note(simek): would be nice enhancement, but it breaks the `@next/font` styles currently,
     // and results in font face swap on every page reload
     optimizeCss: false,
@@ -88,6 +92,19 @@ const nextConfig: NextConfig = {
           join(__dirname, 'empty-polyfill.js')
         )
       );
+
+      if (config.optimization?.splitChunks && typeof config.optimization.splitChunks === 'object') {
+        config.optimization.splitChunks.cacheGroups = {
+          ...config.optimization.splitChunks.cacheGroups,
+          webmcp: {
+            name: 'webmcp',
+            test: /[/\\]ui[/\\]components[/\\]WebMcpTools[/\\](WebMcpTools|tools|ToolError)\.tsx?$/,
+            chunks: 'initial',
+            enforce: true,
+            priority: 50,
+          },
+        };
+      }
     }
 
     // Add support for MDX with our custom loader
@@ -110,6 +127,7 @@ const nextConfig: NextConfig = {
               remarkExportHeadings,
               remarkLinkRewrite,
               remarkImageSize,
+              remarkDiffBlockRaw,
               remarkSDKCompatibility,
               remarkApiSectionData,
               [remarkCreateStaticProps, `{ meta: meta || {}, headings: headings || [] }`],
@@ -118,6 +136,12 @@ const nextConfig: NextConfig = {
           },
         },
       ],
+    });
+
+    config.module.rules.push({
+      test: /[/\\]@expo[/\\]styleguide-icons[/\\].+\.m?js$/,
+      enforce: 'pre',
+      use: [join(__dirname, 'scripts', 'optimize-icon-paths-loader.cjs')],
     });
 
     // Fix inline or browser MDX usage
@@ -228,10 +252,10 @@ const nextConfigWithSentry = withSentryConfig(nextConfig, {
   debug: false, // Set to `true` to enable debug logging if having issues with missing source maps
   widenClientFileUpload: true, // Upload a larger set of source maps for prettier stack traces (increases build time)
   sourcemaps: {
-    disable: false, // Set `true` to kill sourcemaps upload
+    upload: true,
     assets: ['out/**/*.js', 'out/**/*.js.map', '.next/**/*.js', '.next/**/*.js.map'], // Specify which files to upload
     ignore: ['**/node_modules/**'], // Files to exclude
-    deleteSourcemapsAfterUpload: true, // Delete source maps after upload to avoid publicly exposing them
+    delete: true, // Delete source maps after upload to avoid publicly exposing them
   },
 });
 

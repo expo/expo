@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Animated, Platform, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Animated, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 
 import { alpha } from '../../../../utils/color';
@@ -67,13 +67,11 @@ const GESTURE_VELOCITY_IMPACT = 0.3;
 const TRUE = 1;
 const FALSE = 0;
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 const hasOpacityStyle = (style: Animated.WithAnimatedValue<StyleProp<ViewStyle>>) => {
   if (style) {
-    const flattenedStyle = StyleSheet.flatten(style);
-
-    return 'opacity' in flattenedStyle && flattenedStyle.opacity != null;
+    return StyleSheet.flatten(style)?.opacity != null;
   }
 
   return false;
@@ -460,13 +458,13 @@ function Card({
     [gesture, gestureDirection, gestureEnabled]
   );
 
-  const { backgroundColor } = StyleSheet.flatten(contentStyle || {});
+  const backgroundColor = StyleSheet.flatten(contentStyle)?.backgroundColor;
 
   const isTransparent = typeof backgroundColor === 'string' ? alpha(backgroundColor) === 0 : false;
 
   return (
     <CardAnimationContext.Provider value={interpolationProps}>
-      {Platform.OS !== 'web' ? (
+      {process.env.EXPO_OS !== 'web' ? (
         <Animated.View
           style={{
             // This is a dummy style that doesn't actually change anything visually.

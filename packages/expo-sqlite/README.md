@@ -40,6 +40,22 @@ Run `npx pod-install` after installing the npm package.
 
 Contributions are very welcome! Please refer to guidelines described in the [contributing guide](https://github.com/expo/expo#contributing).
 
+### SQLite inspector
+
+The private `sqlite-inspector-webui` workspace ships inside `expo-sqlite`. Use `expo-sqlite` for [changesets](../../CONTRIBUTING.md#-recording-package-changes) that cover the inspector.
+
+Build the inspector from the repository root with `EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI` unset.
+
+```sh
+pnpm turbo run build:webui --filter=expo-sqlite
+```
+
+The [Turbo task](./turbo.json) compiles SQLite before bundling the inspector into `dev-plugin-dist/`. Running the bundler directly can pick up stale code from `build/`. The package's `pnpm build` alone omits the inspector.
+
+For local file viewing, open a database file in the browser. For connected database changes, run a development app with an open database, press Shift+M in Expo CLI and choose **Open expo-sqlite**.
+
+Select both `expo-sqlite` and `sqlite-inspector-webui` for [package checks](../../CONTRIBUTING.md#common-package-scripts). Checking the parent alone skips the inspector's tests, lint and typecheck.
+
 ### Updating bundled SQLite3
 
 To update bundled SQLite3 and SQLCipher source code under [`vendor/`](https://github.com/expo/expo/tree/main/packages/expo-sqlite/vendor), you can use the helper scripts:

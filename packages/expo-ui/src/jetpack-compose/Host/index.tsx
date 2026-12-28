@@ -6,12 +6,20 @@ import {
   type StyleProp,
   type ViewStyle,
   I18nManager,
+  processColor,
   useColorScheme as useRNColorScheme,
 } from 'react-native';
 
+import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
+import { resolveFitContents } from '../../utils/matchContents';
 import { useMergeRefs } from '../../utils/useMergeRefs';
-import { getMaterialColors, HostPaletteContext } from '../colors';
+import {
+  getMaterialColors,
+  HostPaletteContext,
+  type MaterialColors,
+  type RgbaHex,
+} from '../colors';
 import { type PrimitiveBaseProps } from '../layout';
 
 export interface HostProps extends PrimitiveBaseProps {
@@ -21,6 +29,14 @@ export interface HostProps extends PrimitiveBaseProps {
    * @default false
    */
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * When true, the host takes the size of its Jetpack Compose content, but not more than the free space in its
+   * parent. The content wraps or truncates to fit, and grows back when the space grows.
+   * Takes precedence over `matchContents`. Can be only set once on mount.
+   * @default false
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
    * Callback function that is triggered when the Jetpack Compose content completes its layout.
@@ -52,6 +68,23 @@ export interface HostProps extends PrimitiveBaseProps {
   seedColor?: ColorValue;
 
   /**
+   * Contrast level of the palette that `seedColor` generates, from `-1` to `1`.
+   * `0` is the standard contrast, `0.5` is medium contrast, and `1` is high contrast.
+   * Negative values reduce the contrast. Values outside the range are clamped.
+   * Has no effect without `seedColor`.
+   * @default 0
+   */
+  contrastLevel?: number;
+
+  /**
+   * Material 3 color roles that replace the matching roles of the palette from
+   * `colorScheme`, `seedColor`, and `contrastLevel`. Roles you omit keep their palette value.
+   * The overrides theme Compose children and are returned by `useMaterialColors()`
+   * in the same `#RRGGBBAA` form as the other roles.
+   */
+  colorOverrides?: Partial<MaterialColors>;
+
+  /**
    * The layout direction for the content.
    * Defaults to the current locale direction from I18nManager.
    */
@@ -74,6 +107,8 @@ export interface HostProps extends PrimitiveBaseProps {
 type NativeHostProps = Omit<HostProps, 'colorScheme'> & {
   matchContentsVertical?: boolean;
   matchContentsHorizontal?: boolean;
+  fitContentsVertical?: boolean;
+  fitContentsHorizontal?: boolean;
   colorScheme?: ColorSchemeName;
   seedColor?: ColorValue;
   ref?: Ref<any>;
@@ -87,30 +122,46 @@ const HostNativeView: React.ComponentType<NativeHostProps> = requireNativeView(
 export function Host(props: HostProps) {
   const {
     matchContents,
+    fitContents,
     modifiers,
     onLayoutContent,
     layoutDirection,
     colorScheme,
     seedColor,
+    contrastLevel,
+    colorOverrides,
     ref,
+    children,
     ...restProps
   } = props;
   const schemeString = colorScheme === 'light' || colorScheme === 'dark' ? colorScheme : undefined;
 
   const systemScheme = useRNColorScheme();
   const resolvedScheme = schemeString ?? (systemScheme === 'dark' ? 'dark' : 'light');
-  const palette = useMemo(
-    () => getMaterialColors({ scheme: resolvedScheme, seedColor }),
-    [resolvedScheme, seedColor]
+  // Key on the normalized values, not the object, so an inline `colorOverrides` object keeps
+  // the palette from `useMaterialColors()` reference-stable across re-renders.
+  const overridesKey = colorOverrides
+    ? JSON.stringify(normalizeColorOverrides(colorOverrides))
+    : null;
+  const normalizedOverrides = useMemo<Partial<MaterialColors> | undefined>(
+    () => (overridesKey ? JSON.parse(overridesKey) : undefined),
+    [overridesKey]
   );
+  const palette = useMemo(() => {
+    const basePalette = getMaterialColors({ scheme: resolvedScheme, seedColor, contrastLevel });
+    return normalizedOverrides ? { ...basePalette, ...normalizedOverrides } : basePalette;
+  }, [resolvedScheme, seedColor, contrastLevel, normalizedOverrides]);
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
+  useWarnIfNestedHost('Jetpack Compose');
+  const fit = resolveFitContents(fitContents);
 
   return (
     <HostPaletteContext.Provider value={palette}>
       <TextInputHostProvider hostRef={hostRef}>
         <HostNativeView
           {...restProps}
+          style={fit.style ? [fit.style, restProps.style] : restProps.style}
           modifiers={modifiers}
           matchContentsVertical={
             typeof matchContents === 'object' ? matchContents.vertical : matchContents
@@ -118,15 +169,41 @@ export function Host(props: HostProps) {
           matchContentsHorizontal={
             typeof matchContents === 'object' ? matchContents.horizontal : matchContents
           }
+          fitContentsVertical={fit.vertical}
+          fitContentsHorizontal={fit.horizontal}
           colorScheme={schemeString}
           seedColor={seedColor}
+          contrastLevel={contrastLevel}
+          colorOverrides={normalizedOverrides}
           onLayoutContent={onLayoutContent}
           layoutDirection={
             layoutDirection ?? (I18nManager.getConstants().isRTL ? 'rightToLeft' : 'leftToRight')
           }
-          ref={mergedRef}
-        />
+          ref={mergedRef}>
+          <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
+        </HostNativeView>
       </TextInputHostProvider>
     </HostPaletteContext.Provider>
   );
+}
+
+function normalizeColorOverrides(overrides: Partial<MaterialColors>): Partial<MaterialColors> {
+  const normalized: Partial<MaterialColors> = {};
+  for (const [role, color] of Object.entries(overrides) as [keyof MaterialColors, RgbaHex][]) {
+    const hex = color != null ? toRgbaHex(color) : null;
+    if (hex) {
+      normalized[role] = hex;
+    }
+  }
+  return normalized;
+}
+
+// `processColor` returns `0xAARRGGBB`; the palette uses `#RRGGBBAA` like native `toTokenMap()`.
+function toRgbaHex(color: RgbaHex): RgbaHex | null {
+  const argb = processColor(color);
+  if (typeof argb !== 'number') {
+    return null;
+  }
+  const rgba = ((argb << 8) | (argb >>> 24)) >>> 0;
+  return `#${rgba.toString(16).padStart(8, '0').toUpperCase()}`;
 }

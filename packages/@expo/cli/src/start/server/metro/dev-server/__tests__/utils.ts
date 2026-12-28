@@ -1,10 +1,10 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { parse } from 'node:url';
 import { promisify } from 'node:util';
 import type { ClientOptions } from 'ws';
 import { WebSocket } from 'ws';
 
+import { createWebSocketOriginValidator } from '../../../devServerOrigins';
 import { createMetroMiddleware } from '../createMetroMiddleware';
 
 export function withMetroServer(projectRoot = '/project'): {
@@ -22,6 +22,7 @@ export function withMetroServer(projectRoot = '/project'): {
         ({
           ready: () => Promise.resolve(),
         }) as any,
+      isAllowedOrigin: createWebSocketOriginValidator({ name: 'test', slug: 'test' }),
       serverBaseUrl: 'http://localhost',
     }
   );
@@ -41,7 +42,7 @@ export function withMetroServer(projectRoot = '/project'): {
 
   // Ensure the websockets can be tested
   server.on('upgrade', (request, socket, head) => {
-    const { pathname } = parse(request.url!);
+    const pathname = URL.parse(request.url!, 'file:')?.pathname;
     const endpoint =
       pathname != null
         ? metro.websocketEndpoints[pathname as keyof typeof metro.websocketEndpoints]

@@ -95,7 +95,7 @@ The file or directory does not need to exist — an error will be thrown from th
 - Creation, modification and deletion
 - Available properties, such as `type`, `size`, `creationDate`, and more
 - Ability to read and write files as streams or using the `FileHandle` class
-- Easy file download/upload using `downloadFileAsync` or `expo/fetch`
+- Easy file download/upload using `downloadFileAsync`, `file.upload()`, or `expo/fetch`
 - File previews using platform-native flows
 
 ## Examples
@@ -143,8 +143,10 @@ Using the built-in `pickFileAsync` or `pickDirectoryAsync` method on Android:
 import { File } from 'expo-file-system';
 
 try {
-  const file = new File.pickFileAsync();
-  console.log(file.textSync());
+  const result = await File.pickFileAsync();
+  if (!result.canceled) {
+    console.log(result.result.textSync());
+  }
 } catch (error) {
   console.error(error);
 }
@@ -187,7 +189,11 @@ await src.write(await response.bytes());
 
 <Collapsible summary="Previewing files">
 
-Use `File.preview()` to open a local file with the platform's file preview flow. File preview is currently supported on Android and iOS. On iOS, this presents Quick Look, which supports many common file types such as PDFs, images, text files, CSV files, and Office documents. On Android, this opens an `ACTION_VIEW` intent, so support depends on apps installed on the device that can handle the file's MIME type.
+Use `File.preview()` to open local files in the native viewer. Android opens an installed
+app that supports the file's MIME type. iOS uses Quick Look.
+
+`File.preview()` and `File.canPreview()` accept a `File` or an ordered `File[]`.
+For one file, you can also call `file.preview()` and `file.canPreview()` directly.
 
 ```ts example.ts
 import { File, Paths } from 'expo-file-system';
@@ -197,16 +203,40 @@ const file = await File.downloadFileAsync(
   new File(Paths.cache, 'sample.pdf')
 );
 
-if (await file.canPreview()) {
-  await file.preview({ title: 'Sample PDF' });
+if (await File.canPreview(file)) {
+  await File.preview(file, { title: 'Sample PDF' });
 }
 ```
 
-The `mimeType` option defaults to the file's `type` property. If the file extension does not identify the type correctly, pass `mimeType` explicitly, especially on Android where the MIME type is used to find compatible apps. When Android cannot resolve a MIME type, `canPreview()` resolves to `false` and `preview()` rejects.
+**Multiple files are supported on iOS only.** This example opens the notes first
+and lets the user navigate to the PDF:
 
-`canPreview()` rejects if the file is invalid or cannot be read. It resolves to `false` when the file does not exist or when the platform cannot preview it.
+```ts example.ts
+const notes = new File(Paths.cache, 'notes.txt');
+await notes.write('Notes about the PDF');
+const files = [file, notes];
 
-`preview()` resolves once the native preview has been presented or handed off to another app. It rejects if the file does not exist, cannot be read, or no preview is available. It does not wait for the user to dismiss the viewer.
+if (await File.canPreview(files)) {
+  await File.preview(files, { initialIndex: 1 });
+}
+```
+
+`initialIndex` is zero-based and defaults to `0`. An array with one file works on
+both platforms. On Android, passing multiple files makes `File.canPreview()`
+resolve to `false` and `File.preview()` reject.
+
+`File.preview()` rejects if you pass `title` or `mimeType` with multiple files.
+`File.canPreview()` rejects if you pass `mimeType` with multiple files.
+For a single file, `mimeType` defaults to the file's `type`. Pass it explicitly
+if the extension does not identify the type, particularly on Android.
+
+`File.canPreview()` resolves to `false` when the platform cannot preview, or when
+a checked file is missing or has an unsupported type. It rejects if it encounters
+an invalid or unreadable file. `File.preview()` rejects if any file cannot be
+previewed or `initialIndex` is invalid. Both methods reject empty arrays.
+
+Keep files available until the viewer closes. `File.preview()` resolves when the
+preview is presented or handed off to another app.
 
 If a share sheet is useful in your app, you can compose this with [`expo-sharing`](./sharing/) when previewing fails:
 
@@ -258,11 +288,64 @@ const file = new File(Paths.cache, 'file.txt');
 await file.write('Hello, world!');
 const formData = new FormData();
 formData.append('data', file);
-const response = await fetch('https://example.com', {
+const response = await fetch('https://example.com/api/upload', {
   method: 'POST',
   body: formData,
 });
 ```
+
+To receive this upload on a server, you can use an [Expo Router API route](/router/web/api-routes/). The following route reads the file from the `data` field and returns its name, type, and size:
+
+```ts src/app/api/upload+api.ts
+export async function POST(request: Request) {
+  const formData = await request.formData();
+  const [file] = formData.getAll('data');
+
+  if (!(file instanceof File)) {
+    return Response.json({ error: 'Expected a file in the "data" field.' }, { status: 400 });
+  }
+
+  return Response.json({ name: file.name, type: file.type, size: file.size });
+}
+```
+
+If you deploy the route with [Expo Hosting](/eas/hosting/introduction/), it runs with an [in-memory file system](/eas/hosting/reference/worker-runtime/#nodejs-compatibility). To keep uploaded files, send them to a storage service instead of writing them with `node:fs`.
+
+</Collapsible>
+
+<Collapsible summary="Uploading files with progress">
+
+Use [`file.upload()`](#uploadurl-options) to send a file to a server. The `onProgress` callback reports how many bytes the upload sent.
+
+> **info** On iOS, this example requires `expo-file-system` 58.0.16 or later. Earlier versions can crash the app when the upload starts.
+
+```ts example.ts
+import { File, Paths, UploadType } from 'expo-file-system';
+
+// This can be a file created, picked, or downloaded earlier.
+const file = new File(Paths.document, 'video.mp4');
+const controller = new AbortController();
+
+try {
+  const result = await file.upload('https://example.com/upload', {
+    uploadType: UploadType.MULTIPART,
+    fieldName: 'file',
+    onProgress: ({ bytesSent, totalBytes }) => {
+      console.log(`Uploaded ${Math.round((bytesSent / totalBytes) * 100)}%`);
+    },
+    signal: controller.signal,
+  });
+  console.log(result.status, result.body);
+} catch (error) {
+  console.error(error);
+}
+```
+
+To cancel the upload, call `controller.abort()`. The promise then rejects with an `AbortError`.
+
+The promise resolves for every response from the server, including error responses such as `400`. Check `result.status` before you use `result.body`.
+
+To read the upload state, or to start the upload later, use [`file.createUploadTask()`](#createuploadtaskurl-options). Then call `uploadAsync()` on the task.
 
 </Collapsible>
 
@@ -275,11 +358,11 @@ try {
   file.create();
   console.log(file.uri); // '${documentDirectory}/example.txt'
   const copiedFile = new File(Paths.cache, 'example-copy.txt');
-  file.copy(copiedFile);
+  await file.copy(copiedFile); // or `file.copySync(copiedFile);` for synchronous call
   console.log(copiedFile.uri); // '${cacheDirectory}/example-copy.txt'
-  file.move(Paths.cache);
+  await file.move(Paths.cache); // or `file.moveSync(Paths.cache);` for synchronous call
   console.log(file.uri); // '${cacheDirectory}/example.txt'
-  file.move(new Directory(Paths.cache, 'newFolder'));
+  await file.move(new Directory(Paths.cache, 'newFolder'));
   console.log(file.uri); // '${cacheDirectory}/newFolder/example.txt'
 } catch (error) {
   console.error(error);

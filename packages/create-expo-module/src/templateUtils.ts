@@ -6,15 +6,25 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { usesCompose, usesExpoUI, usesSwiftUI } from './features';
-import type { Platform } from './prompts';
+import { MIN_SUPPORTED_LOCAL_SDK } from './localSdk';
+import { getModulesApiV2Dir, type ModulesApiByPlatform } from './modulesApi';
+import type { NativePlatform, Platform } from './prompts';
 import {
   buildAppSnippets,
   buildModuleSnippets,
   buildViewSnippets,
   buildWebModuleSnippets,
 } from './snippets';
-import type { LocalSubstitutionData, SubstitutionData } from './types';
+import type {
+  GeneratedNames,
+  LocalSubstitutionData,
+  ProjectData,
+  SubstitutionData,
+  TemplateProjectData,
+} from './types';
 import { env } from './utils/env';
+import { UserError } from './utils/errors';
+import { writeFileAsync, type WriteFile } from './utils/files';
 import { newStep } from './utils/ora';
 import { extractLocalTarball } from './utils/tar';
 
@@ -48,24 +58,83 @@ export const LOCAL_EXCLUDED_FILES = new Set([
 ]);
 export const LOCAL_EXCLUDED_DIRS = new Set(['example', 'internal']);
 
+// pnpm settings for the module and its example app, copied by `copyPnpmWorkspaceFiles`. They're in
+// `snippets`, so that versions of the CLI that don't know these files never copy them.
+const PNPM_WORKSPACE_FILES: Record<string, string> = {
+  'pnpm-workspace.yaml': path.join('snippets', 'pnpm', 'pnpm-workspace.yaml'),
+  [path.join('example', 'pnpm-workspace.yaml')]: path.join(
+    'snippets',
+    'pnpm',
+    'example-pnpm-workspace.yaml'
+  ),
+};
+
 /**
  * Maps template top-level directory names to the platform name in `expo-module.config.json`.
  * Files under these directories are only copied when the corresponding platform is selected.
  */
-export const TEMPLATE_DIR_TO_PLATFORM: Record<string, Platform> = {
+export const TEMPLATE_DIR_TO_PLATFORM: Record<string, NativePlatform> = {
   ios: 'apple',
   android: 'android',
 };
+
+/** Template files outside those directories that are copied only with their platform too. */
+const TEMPLATE_FILE_TO_PLATFORM: Record<string, NativePlatform> = {
+  '$spm.config.json': 'apple',
+};
+
+/** Template files never written over one the module already has, which may list products the
+ * template does not. */
+const KEPT_TEMPLATE_FILES = new Set(['$spm.config.json']);
 
 export function getGeneratedWebStubSentinel(moduleName: string): string {
   return `${moduleName} is not available on the web platform`;
 }
 
-export function handleSuffix(name: string, suffix: string): string {
+function handleSuffix(name: string, suffix: string): string {
   if (name.endsWith(suffix)) {
     return name;
   }
   return `${name}${suffix}`;
+}
+
+/**
+ * Derives the generated class names from the native module name.
+ */
+function getGeneratedNames(name: string): GeneratedNames {
+  const moduleName = handleSuffix(name, 'Module');
+  return {
+    moduleName,
+    viewName: handleSuffix(name, 'View'),
+    swiftUIViewName: handleSuffix(name, 'SwiftUIView'),
+    swiftUIModifierName: handleSuffix(name, 'SwiftUIModifier'),
+    composeViewName: handleSuffix(name, 'ComposeView'),
+    composeModifierName: handleSuffix(name, 'ComposeModifier'),
+    sharedObjectName: `${moduleName}SharedObject`,
+  };
+}
+
+type StandaloneMetadata = Pick<SubstitutionData, 'author' | 'license' | 'repo'> &
+  Pick<SubstitutionData['project'], 'version' | 'description'>;
+
+/**
+ * Builds the template data of a local module, or of a standalone module when `metadata` is set.
+ * Generated names that `project` doesn't set are derived from the native module name.
+ */
+export function createSubstitutionData(
+  project: Omit<ProjectData, keyof GeneratedNames> & Partial<GeneratedNames>,
+  metadata: StandaloneMetadata | null
+): SubstitutionData | LocalSubstitutionData {
+  const projectData = { ...getGeneratedNames(project.name), ...project };
+  if (!metadata) {
+    return { project: projectData, type: 'local' };
+  }
+  const { version, description, ...packageMetadata } = metadata;
+  return {
+    project: { ...projectData, version, description },
+    ...packageMetadata,
+    type: 'standalone',
+  };
 }
 
 function lowerFirst(value: string): string {
@@ -164,18 +233,6 @@ export function normalizeNpmPackResult(result: unknown): unknown[] | null {
   }
 }
 
-/**
- * Gets expo SDK version major from the local package.json.
- */
-async function getLocalSdkMajorVersion(): Promise<string | null> {
-  const path = require.resolve('expo/package.json', { paths: [process.cwd()] });
-  if (!path) {
-    return null;
-  }
-  const { version } = require(path) ?? {};
-  return version?.split('.')[0] ?? null;
-}
-
 // The first SDK the CLI is versioned in lockstep with (CLI major == SDK major). Earlier releases
 // used an independent scheme (e.g. `1.x` for sdk-54, `2.x` for sdk-55) whose major doesn't map to
 // an SDK, so anything below this falls back to `latest`.
@@ -195,23 +252,22 @@ export function getTemplateDistTag(version: string | undefined): string {
 /**
  * Selects correct version of the template based on the SDK version and EXPO_BETA flag.
  *
- * - For local modules, the SDK is derived from the host project's `expo` dependency.
+ * - For local modules, `sdkVersion` is the host project's `expo` major. An SDK older than the
+ *   template supports (allowed only with `--ignore-compatibility-check`) uses this CLI's template,
+ *   because the older `sdk-<major>` tags use a legacy format.
  * - For standalone modules, the SDK is derived from the CLI's own version, so that
  *   `create-expo-module@sdk-XX` scaffolds an SDK XX module rather than always using `latest`.
  *
  * In both cases we fall back to `latest` when the SDK can't be determined.
  */
-async function getTemplateVersion(isLocal: boolean) {
+export function getTemplateVersion(isLocal: boolean, sdkVersion: number | null): string {
   if (env.EXPO_BETA) {
     return 'next';
   }
-  if (!isLocal) {
+  if (!isLocal || (sdkVersion != null && sdkVersion < MIN_SUPPORTED_LOCAL_SDK)) {
     return getTemplateDistTag(require('../package.json').version);
   }
-  try {
-    const sdkVersionMajor = await getLocalSdkMajorVersion();
-    return sdkVersionMajor ? `sdk-${sdkVersionMajor}` : 'latest';
-  } catch {
+  if (sdkVersion == null) {
     console.log();
     console.warn(
       chalk.yellow(
@@ -220,14 +276,19 @@ async function getTemplateVersion(isLocal: boolean) {
     );
     return 'latest';
   }
+  return `sdk-${sdkVersion}`;
 }
 
 /**
  * Downloads the template from NPM registry.
  */
-export async function downloadPackageAsync(targetDir: string, isLocal = false): Promise<string> {
+export async function downloadPackageAsync(
+  targetDir: string,
+  isLocal = false,
+  sdkVersion: number | null = null
+): Promise<string> {
   return await newStep('Downloading module template from npm', async (step) => {
-    const templateVersion = await getTemplateVersion(isLocal);
+    const templateVersion = getTemplateVersion(isLocal, sdkVersion);
     const packageName = 'expo-module-template';
     const tmpDir = path.join(os.tmpdir(), '.create-expo-module');
 
@@ -259,15 +320,50 @@ export async function downloadPackageAsync(targetDir: string, isLocal = false): 
   });
 }
 
+/** Uses a custom or downloaded template, cleaning up downloaded files when the action finishes. */
+export async function withTemplateAsync<T>(
+  options: { source?: string; isLocal: boolean; sdkVersion: number | null },
+  action: (templatePath: string) => Promise<T>
+): Promise<T> {
+  const { source, isLocal, sdkVersion } = options;
+  if (source) {
+    if (!fs.existsSync(source)) {
+      throw new UserError(
+        `❌ Template source directory does not exist: ${source}.\n` +
+          '   Check the --source path and try again.'
+      );
+    }
+    if (!fs.statSync(source).isDirectory()) {
+      throw new UserError(
+        `❌ Template source is not a directory: ${source}.\n` +
+          '   Pass the root directory of an expo-module-template package.'
+      );
+    }
+    return action(source);
+  }
+
+  const templateTempDir = await fs.promises.mkdtemp(
+    path.join(os.tmpdir(), 'create-expo-module-template-')
+  );
+  try {
+    const templatePath = await downloadPackageAsync(templateTempDir, isLocal, sdkVersion);
+    return await action(templatePath);
+  } finally {
+    await fs.promises.rm(templateTempDir, { recursive: true, force: true });
+  }
+}
+
 /**
  * Builds the augmented substitution data object by rendering all snippet slots.
- * Extracted from `createModuleFromTemplate` for reuse.
  */
 export async function buildAugmentedData(
   snippetsDir: string,
-  data: SubstitutionData | LocalSubstitutionData
+  substitutionData: SubstitutionData | LocalSubstitutionData,
+  modulesApi: ModulesApiByPlatform
 ) {
-  const features = data.project.features;
+  const { features } = substitutionData.project;
+  const project: TemplateProjectData = { ...substitutionData.project, modulesApi };
+  const data = { ...substitutionData, project };
 
   // Build view-level snippets first (used inside the View() block)
   const [viewSnippetsSwift, viewSnippetsKt] = await Promise.all([
@@ -277,8 +373,8 @@ export async function buildAugmentedData(
 
   // Build module-level snippets, passing the view snippets for injection
   const [moduleSnippetsSwift, moduleSnippetsKt] = await Promise.all([
-    buildModuleSnippets(snippetsDir, features, data, 'swift', viewSnippetsSwift),
-    buildModuleSnippets(snippetsDir, features, data, 'kt', viewSnippetsKt),
+    buildModuleSnippets(snippetsDir, features, data, 'swift', viewSnippetsSwift, modulesApi.apple),
+    buildModuleSnippets(snippetsDir, features, data, 'kt', viewSnippetsKt, modulesApi.android),
   ]);
 
   // Build web module snippets and helpers
@@ -343,26 +439,29 @@ export async function buildAugmentedData(
   };
 }
 
+export type AugmentedData = Awaited<ReturnType<typeof buildAugmentedData>>;
+
 /**
  * Copies template files to the target directory.
  */
 export async function copyTemplateFiles(
   templatePath: string,
   targetPath: string,
-  augmentedData: Awaited<ReturnType<typeof buildAugmentedData>>,
+  augmentedData: AugmentedData,
   options: {
     platforms: Platform[];
     platformsOnly?: boolean;
     moduleType: 'standalone' | 'local';
-  }
+  },
+  writeFile: WriteFile = writeFileAsync
 ): Promise<void> {
   const { platforms, platformsOnly = false, moduleType } = options;
   const files = await getFilesAsync(templatePath);
 
   for (const file of files) {
-    // Skip platform-specific directories when the platform was not selected.
     const topLevelDir = file.split(path.sep)[0] ?? '';
-    const requiredPlatform = TEMPLATE_DIR_TO_PLATFORM[topLevelDir];
+    const requiredPlatform =
+      TEMPLATE_DIR_TO_PLATFORM[topLevelDir] ?? TEMPLATE_FILE_TO_PLATFORM[file];
 
     if (platformsOnly) {
       if (!requiredPlatform || !platforms.includes(requiredPlatform)) continue;
@@ -373,20 +472,55 @@ export async function copyTemplateFiles(
       }
     }
 
-    const renderedRelativePath = ejs.render(file.replace(/^\$/, ''), augmentedData, {
-      openDelimiter: '{',
-      closeDelimiter: '}',
-      escape: (value: string) => value.replace(/\./g, path.sep),
-    });
-    const fromPath = path.join(templatePath, file);
-    const toPath = path.join(targetPath, renderedRelativePath);
+    const fromPath = getTemplateFileSource(templatePath, file, requiredPlatform, augmentedData);
+    const toPath = path.join(targetPath, renderTemplatePath(file, augmentedData));
+    if (KEPT_TEMPLATE_FILES.has(file) && fs.existsSync(toPath)) continue;
     const template = await fs.promises.readFile(fromPath, 'utf8');
-    const renderedContent = ejs.render(template, augmentedData);
+    await writeFile(toPath, ejs.render(template, augmentedData));
+  }
+}
 
-    if (!fs.existsSync(path.dirname(toPath))) {
-      await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
+/**
+ * Gets the source to render a template file from. The Expo Modules API 2.0 code of a platform uses
+ * the file's version in `snippets/v2` when there is one, which replaces the Module DSL module file.
+ */
+function getTemplateFileSource(
+  templatePath: string,
+  file: string,
+  platform: NativePlatform | undefined,
+  data: AugmentedData
+): string {
+  const v2File = path.join(getModulesApiV2Dir(templatePath), file);
+  if (platform && data.project.modulesApi[platform] === 'v2' && fs.existsSync(v2File)) {
+    return v2File;
+  }
+  return path.join(templatePath, file);
+}
+
+function renderTemplatePath(file: string, data: object): string {
+  return ejs.render(file.replace(/^\$/, ''), data, {
+    openDelimiter: '{',
+    closeDelimiter: '}',
+    escape: (value: string) => value.replace(/\./g, path.sep),
+  });
+}
+
+/**
+ * Copies the pnpm settings for the module and its example app. See `shouldCreatePnpmWorkspace`.
+ * Templates published before these files were added don't have them, and existing files are kept
+ * so that rerunning the command doesn't revert settings, e.g. from `pnpm approve-builds`.
+ */
+export async function copyPnpmWorkspaceFiles(
+  templatePath: string,
+  targetPath: string,
+  writeFile: WriteFile = writeFileAsync
+) {
+  for (const [file, source] of Object.entries(PNPM_WORKSPACE_FILES)) {
+    const fromPath = path.join(templatePath, source);
+    const toPath = path.join(targetPath, file);
+    if (fs.existsSync(fromPath) && fs.existsSync(path.dirname(toPath)) && !fs.existsSync(toPath)) {
+      await writeFile(toPath, await fs.promises.readFile(fromPath, 'utf8'));
     }
-    await fs.promises.writeFile(toPath, renderedContent, 'utf8');
   }
 }
 
@@ -397,24 +531,15 @@ export async function copyTemplateFiles(
 export async function updateWebStub(
   templatePath: string,
   targetDir: string,
-  data: SubstitutionData | LocalSubstitutionData
+  augmentedData: AugmentedData,
+  writeFile: WriteFile = writeFileAsync
 ): Promise<void> {
-  const snippetsDir = path.join(templatePath, 'snippets');
-  const augmentedData = await buildAugmentedData(snippetsDir, data);
-
-  // Template filename uses EJS: src/{%- project.moduleName %}.web.ts
   const templateRelFile = path.join('src', `{%- project.moduleName %}.web.ts`);
-  const renderedFileName = ejs.render(templateRelFile.replace(/^\$/, ''), augmentedData, {
-    openDelimiter: '{',
-    closeDelimiter: '}',
-    escape: (value: string) => value.replace(/\./g, path.sep),
-  });
-
   const fromPath = path.join(templatePath, templateRelFile);
-  const toPath = path.join(targetDir, renderedFileName);
+  const toPath = path.join(targetDir, renderTemplatePath(templateRelFile, augmentedData));
   if (fs.existsSync(toPath)) {
     const currentContent = await fs.promises.readFile(toPath, 'utf8');
-    const sentinel = getGeneratedWebStubSentinel(data.project.moduleName);
+    const sentinel = getGeneratedWebStubSentinel(augmentedData.project.moduleName);
     if (!currentContent.includes(sentinel)) {
       throw new Error(
         `Refusing to overwrite ${toPath} because it does not look like the generated web stub.\n` +
@@ -426,8 +551,5 @@ export async function updateWebStub(
   const template = await fs.promises.readFile(fromPath, 'utf8');
   const renderedContent = ejs.render(template, augmentedData);
 
-  if (!fs.existsSync(path.dirname(toPath))) {
-    await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
-  }
-  await fs.promises.writeFile(toPath, renderedContent, 'utf8');
+  await writeFile(toPath, renderedContent);
 }

@@ -1,4 +1,4 @@
-import { screen, fireEvent } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { createRequire } from 'node:module';
 
 import { axe, renderWithHeadings, renderWithTestRouter } from '~/common/test-utilities';
@@ -15,7 +15,9 @@ describe(PageHeader, () => {
     const linkElement = screen.getAllByRole('link', { hidden: false })[0];
     expect(linkElement.getAttribute('href')).toEqual('https://www.npmjs.com/package/expo-audio');
 
-    fireEvent.focus(linkElement);
+    act(() => {
+      linkElement.focus();
+    });
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 1000 });
     expect(tooltip).toBeInTheDocument();
     expect(tooltip).toHaveTextContent('View library in npm registry');
@@ -35,7 +37,9 @@ describe(PageHeader, () => {
       'https://github.com/expo/expo/tree/main/packages/expo-audio'
     );
 
-    fireEvent.focus(linkElement);
+    act(() => {
+      linkElement.focus();
+    });
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 1000 });
     expect(tooltip).toBeInTheDocument();
     expect(tooltip).toHaveTextContent('View source code on GitHub');
@@ -55,7 +59,9 @@ describe(PageHeader, () => {
       'https://github.com/expo/expo/tree/main/packages/expo-audio/CHANGELOG.md'
     );
 
-    fireEvent.focus(linkElement);
+    act(() => {
+      linkElement.focus();
+    });
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 1000 });
     expect(tooltip).toBeInTheDocument();
     expect(tooltip).toHaveTextContent('View library changelog on GitHub');
@@ -94,7 +100,9 @@ describe(PageHeader, () => {
       name: /more information about recommended version/i,
     });
 
-    fireEvent.focus(infoButton);
+    act(() => {
+      infoButton.focus();
+    });
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 1000 });
     expect(tooltip).toBeInTheDocument();
     expect(tooltip).toHaveTextContent(/compatible with the expo sdk version/i);
@@ -115,7 +123,9 @@ describe(PageHeader, () => {
       name: /more information about recommended version/i,
     });
 
-    fireEvent.focus(infoButton);
+    act(() => {
+      infoButton.focus();
+    });
     const tooltip = await screen.findByRole('tooltip', {}, { timeout: 1000 });
     expect(tooltip).toHaveTextContent(/compatible with the expo sdk version/i);
     expect(tooltip).toHaveTextContent(/library version included in expo go/i);

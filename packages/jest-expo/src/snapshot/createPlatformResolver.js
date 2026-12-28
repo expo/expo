@@ -1,8 +1,14 @@
 const path = require('path');
 
+/**
+ * @param {string} platform
+ * @param {{ isReactServer?: boolean }} [options]
+ * @returns {import('jest-snapshot').SnapshotResolver}
+ */
 module.exports = (platform, { isReactServer } = {}) => {
   const testDirectory = isReactServer ? '__rsc_tests__' : `__tests__`;
   const customPath = path.join(testDirectory, '__snapshots__');
+  /** @param {string | undefined} ext */
   const getExt = (ext) => `${ext}.${platform}`;
   return {
     resolveSnapshotPath: (testPath, snapshotExtension) => {

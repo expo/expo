@@ -22,8 +22,19 @@ plugins {
   id("expo-autolinking-settings")
 }
 
-extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
-  ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)
+def isNativeUnitTests = providers.gradleProperty("expo.nativeUnitTests").map { it.toBoolean() }.getOrElse(false)
+
+if (isNativeUnitTests) {
+  // ReactPlugin reads autolinking.json at apply time even when autolinkLibrariesWithApp() is skipped.
+  def autolinkingJson = new File(rootDir, "build/generated/autolinking/autolinking.json")
+  if (!autolinkingJson.exists()) {
+    autolinkingJson.parentFile.mkdirs()
+    autolinkingJson.text = '{"dependencies":{}}'
+  }
+} else {
+  extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
+    ex.autolinkLibrariesFromCommand(expoAutolinking.rnConfigCommand)
+  }
 }
 expoAutolinking.useExpoModules()
 
@@ -36,10 +47,14 @@ project(":expo-modules-test-core").projectDir = new File("../../../packages/expo
 
 include ':app'
 
-include ':macrobenchmark'
-project(':macrobenchmark').projectDir = new File('../macrobenchmark')
+if (!isNativeUnitTests) {
+  include ':macrobenchmark'
+  project(':macrobenchmark').projectDir = new File('../macrobenchmark')
+}
 
 includeBuild(expoAutolinking.reactNativeGradlePlugin)
 
-// Custom ktlint rules loaded by Spotless (see `customRuleSets` in build.gradle)
-includeBuild("../../../packages/expo-ktlint-rules")
+if (!isNativeUnitTests) {
+  // Custom ktlint rules loaded by Spotless (see `customRuleSets` in build.gradle)
+  includeBuild("../../../packages/expo-ktlint-rules")
+}

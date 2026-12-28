@@ -30,11 +30,13 @@ export default function NestedStackIndex() {
       />
       <Button
         title="Filtered params"
+        testID="nested-stack-filtered-params"
         description="Open [userId]/[accountId]?firstName=Ada&tab=posts with accountId and firstName filtered"
         onPress={() => router.push('/examples/nested-stack/42/acct-123?firstName=Ada&tab=posts')}
       />
       <Button
         title="Nested → modal"
+        testID="nested-stack-nested"
         description="Push into a nested stack that opens a modal"
         onPress={() => router.push('/examples/nested-stack/nested')}
       />

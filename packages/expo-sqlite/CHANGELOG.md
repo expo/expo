@@ -1,5 +1,102 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+- [Android] Fixed the default database directory in Expo Go. It is now in the project document directory, as on iOS. ([#55470](https://github.com/expo/expo/pull/55470) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.2
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+- Fix closing a database with many unfinalized statements taking quadratic time when `finalizeUnusedStatementsBeforeClosing` is on. With 20 000 statements, `closeSync()` took about 2 s and could block the main thread on app reload. ([#53179](https://github.com/expo/expo/pull/53179) by [@LizunovSergey](https://github.com/LizunovSergey))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Implement `Enumerable` on `SQLAction`. ([#53938](https://github.com/expo/expo/pull/53938) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly. ([#54585](https://github.com/expo/expo/pull/54585) by [@chrfalch](https://github.com/chrfalch))
+- Avoid importing the package barrel in `expo-sqlite/kv-store` and `expo-sqlite/localStorage/install` so unused `./hooks` and `./WebConfiguration` modules (and `expo-asset` on web) are not pulled into bundles. ([#54504](https://github.com/expo/expo/pull/54504) by [@cliffordfajardo](https://github.com/cliffordfajardo))
+- Reduce the size of the native library on Android. ([#52401](https://github.com/expo/expo/pull/52401) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Honor `enableFTS`, `useSQLCipher` and `customBuildFlags` when building with Swift Package Manager. ([#54601](https://github.com/expo/expo/pull/54601) by [@chrfalch](https://github.com/chrfalch))
+- Ship the sqlite-vec framework on iOS, so the `withSQLiteVecExtension` option bundles the extension when `expo-sqlite` builds from source and `bundledExtensions['sqlite-vec']` has a library path. Precompiled `expo-sqlite` builds do not include sqlite-vec yet. ([#54604](https://github.com/expo/expo/pull/54604) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Link and embed the sqlite-vec framework under Swift Package Manager when `expo.sqlite.withSQLiteVecExtension` is `"true"`. ([#54611](https://github.com/expo/expo/pull/54611) by [@chrfalch](https://github.com/chrfalch))
+- Fix `SQLiteProvider` skipping re-renders when only `children` change. Re-import the database when `assetSource` changes, and keep it open when a new object has the same contents. ([#45099](https://github.com/expo/expo/pull/45099) by [@vladlenskiy](https://github.com/vladlenskiy))
+- [iOS][Android] Fix every later transaction on a connection failing with `cannot commit transaction - SQL statements in progress` after a statement fails with `database is locked`, by resetting the statement when its run fails. ([#51413](https://github.com/expo/expo/pull/51413) by [@expo-bot](https://github.com/expo-bot))
+- [iOS][Android] Fix `finalizeAsync()` and `finalizeSync()` not reporting the earlier error of a failed `run()`, by resetting the statement only when the run fails with `database is locked`. ([#53339](https://github.com/expo/expo/pull/53339) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- Exclude the DevTools plugin client and `@expo/devtools` from production bundles. ([#54503](https://github.com/expo/expo/pull/54503) by [@cliffordfajardo](https://github.com/cliffordfajardo))
+- Fix corrupted BLOB values returned by `getAllAsync` and `getAllSync` on web. ([#55047](https://github.com/expo/expo/pull/55047) by [@chrfalch](https://github.com/chrfalch))
+- [Web] The SQLite worker now loads its WebAssembly module on the next turn, without opening the database files. A synchronous call throws immediately until that load finishes. If the load fails, the next synchronous call asks the worker to try again and returns at once. After the worker has loaded, a synchronous call waits up to 15 seconds instead of stopping after a fixed number of pauses. ([#53213](https://github.com/expo/expo/pull/53213) by [@Kudo](https://github.com/Kudo))
+
+## 58.0.14
+
+### Patch Changes
+
+- [iOS] Register the `NativeStatement` and `NativeSession` classes through `@ExpoModule(classes:)`. ([#52136](https://github.com/expo/expo/pull/52136) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.13
+
+### Patch Changes
+
+- Fixed `getFirstSync()` and sync `for...of` so they mark the cursor as moved. A later `getFirstSync()` or `getAllSync()` throws until `resetSync()`, matching the async APIs. ([#47989](https://github.com/expo/expo/pull/47989) by [@tsushanth](https://github.com/tsushanth))
+
+## 58.0.12
+
+### Patch Changes
+
+- [iOS] Remove the module class declarations from `expo-module.config.json`. Autolinking now detects the `@ExpoModule`-annotated classes. ([#49784](https://github.com/expo/expo/pull/49784) by [@tsapeta](https://github.com/tsapeta))
+- [Web] Fix statement finalization and failed-close recovery, same as #50121 on Android and iOS. ([#51293](https://github.com/expo/expo/pull/51293) by [@Kudo](https://github.com/Kudo))
+- [Web] Add `configureWeb()` with a `wasmURL` option to load a custom SQLite WebAssembly build, for example one built with FTS enabled. ([#51294](https://github.com/expo/expo/pull/51294) by [@Kudo](https://github.com/Kudo))
+- [Web] Fix `isInTransactionAsync()` returning `undefined` instead of `false` outside a transaction. ([#51356](https://github.com/expo/expo/pull/51356) by [@Kudo](https://github.com/Kudo))
+- [Web] Fix synchronous calls that lost the SQLite error message or failed on results longer than 255 bytes. ([#51330](https://github.com/expo/expo/pull/51330) by [@Kudo](https://github.com/Kudo))
+- [iOS] Fixed database paths with whitespace, non-ASCII characters, `#` or `?`, both as plain paths and as `file://` URIs such as App Group containers. `importDatabaseFromAssetAsync` with `forceOverwrite` now also removes the `-journal`, `-wal` and `-shm` files so a stale write-ahead log is not replayed over the imported copy, and a database that an earlier release created under a percent-encoded name on iOS 17, tvOS 17 or macOS 14 and later is moved to the decoded path on first open. ([#43939](https://github.com/expo/expo/pull/43939) by [@nickrugge](https://github.com/nickrugge))
+
+## 58.0.11
+
+### Patch Changes
+
+- [Internal] Bump `react-native-web` to `~0.21.4`. ([#51260](https://github.com/expo/expo/pull/51260) by [@zoontek](https://github.com/zoontek))
+- Preserve statement error codes and messages when queries run concurrently on Android and iOS, and format Android SQLite error codes as numbers. ([#51082](https://github.com/expo/expo/pull/51082) by [@savv](https://github.com/savv))
+- [Android] Migrate to the Expo Modules API 2.0. Reloading the app now closes the databases that are still open, and `lastInsertRowId` is no longer truncated to 32 bits. ([#51208](https://github.com/expo/expo/pull/51208) by [@lukmccall](https://github.com/lukmccall))
+
+## 58.0.10
+
+### Patch Changes
+
+- [iOS] Speed up binding parameters and reading rows by converting them through typed values instead of `Any`. Reading rows is up to about 3.3 times faster and inserts up to about 2.8 times faster in the native benchmarks.
+
+  A `bigint` bind parameter now binds as a 64-bit integer instead of `NULL`. It still reads back as a number, with the same precision loss above 2^53 as other integer columns.
+
+  `onDatabaseChange` no longer drops the event for a row id above 2^53.
+
+  ([#50894](https://github.com/expo/expo/pull/50894) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.9
+
+### Patch Changes
+
+- [Android][iOS] Fixed database closing failure with FTS ([#38168](https://github.com/expo/expo/issues/38168)). ([#50121](https://github.com/expo/expo/pull/50121) by [@savv](https://github.com/savv))
+
+## 58.0.8
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
 ## 58.0.7
 
 ### Patch Changes

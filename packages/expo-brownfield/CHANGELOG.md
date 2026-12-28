@@ -1,5 +1,112 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Require `ios.useCocoaPods: false` to enable Swift Package Manager so only new projects created with `create-expo-app` use it by default, while existing projects keep CocoaPods until they opt in. ([#55690](https://github.com/expo/expo/pull/55690) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#55615](https://github.com/expo/expo/pull/55615), [#55690](https://github.com/expo/expo/pull/55690))
+  - expo-build-properties@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix the `The signature of "React.xcframework" cannot be verified` build error in the host app with React Native 0.89.1. `build:ios` now keeps the relative symlinks of the React Native XCFrameworks when it copies them. ([#55587](https://github.com/expo/expo/pull/55587) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] Make `build:ios` fail when the brownfield framework contains nested frameworks, which the App Store rejects, and print the XCFrameworks that the host app must embed. ([#54997](https://github.com/expo/expo/pull/54997) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Support Swift Package Manager projects in `build:ios`. ([#54996](https://github.com/expo/expo/pull/54996) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Errors that suggest CocoaPods now say to set `"ios": { "useCocoaPods": true }`, because `experiments.swiftPackageManager` is removed. ([#54389](https://github.com/expo/expo/pull/54389) by [@chrfalch](https://github.com/chrfalch))
+- Support Swift Package Manager in `npx expo prebuild`. Prebuild marks the framework target with `EXPO_SPM_INHERIT_APP_WIRING` and does not edit `ios/Podfile`. `expo-brownfield build:ios` still needs CocoaPods. ([#54991](https://github.com/expo/expo/pull/54991) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389))
+  - expo-build-properties@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [tvOS] Build tvOS XCFrameworks when the Podfile declares `platform :tvos`. ([#46450](https://github.com/expo/expo/pull/46450) by [@josefnorlin-svt](https://github.com/josefnorlin-svt))
+
+### Patch Changes
+
+- Remove the obsolete iOS `sourceURL(for:)` override. ([#52766](https://github.com/expo/expo/pull/52766) by [@vonovak](https://github.com/vonovak))
+- [Internal] Compile the Gradle plugin with Kotlin 2.3.21. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Use `kotlin { compilerOptions }` in the generated `build.gradle.kts`. Kotlin 2.3 makes `kotlinOptions` an error. ([#52979](https://github.com/expo/expo/pull/52979) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Release the React host through `RCTRootViewFactory.reactHost` instead of key-value coding. The generated target now enables the `ImportObjcForwardDeclarations` Swift feature. ([#54215](https://github.com/expo/expo/pull/54215) by [@alanjhughes](https://github.com/alanjhughes))
+- Stop prebuild with an error when Swift Package Manager is enabled, because expo-brownfield needs CocoaPods. ([#54983](https://github.com/expo/expo/pull/54983) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- Replace glob with Node glob for template tarball discovery. ([#52774](https://github.com/expo/expo/pull/52774) by [@kitten](https://github.com/kitten))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Reduce the overhead of calling the throwing `as…()` conversions of `JavaScriptValue` and `JavaScriptUnownedValue` from another module. `JavaScriptValue.TypeError` is now `@frozen`. ([#52477](https://github.com/expo/expo/pull/52477) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#53699](https://github.com/expo/expo/pull/53699), [#54984](https://github.com/expo/expo/pull/54984), [#53312](https://github.com/expo/expo/pull/53312), [#52688](https://github.com/expo/expo/pull/52688), [#54509](https://github.com/expo/expo/pull/54509), [#54609](https://github.com/expo/expo/pull/54609), [#54326](https://github.com/expo/expo/pull/54326), [#54302](https://github.com/expo/expo/pull/54302), [#55010](https://github.com/expo/expo/pull/55010), [#52934](https://github.com/expo/expo/pull/52934), [#55229](https://github.com/expo/expo/pull/55229), [#54618](https://github.com/expo/expo/pull/54618))
+  - expo-build-properties@59.0.0
+  - @expo/env@2.7.0
+  - expo-manifests@59.0.0
+
+## 58.0.16
+
+### Patch Changes
+
+- Updated dependencies. ([#51946](https://github.com/expo/expo/pull/51946))
+  - @expo/env@2.5.3
+
+## 58.0.15
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.14
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-build-properties@58.0.11
+
+## 58.0.13
+
+### Patch Changes
+
+- [iOS][Internal] Define `ExpoBrownfieldModule` and `ExpoBrownfieldStateModule` with the `@ExpoModule`, `@SharedObject`, `@JS` and `@Event` macros instead of the module definition DSL. ([#51381](https://github.com/expo/expo/pull/51381) by [@tsapeta](https://github.com/tsapeta))
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Make `JavaScriptValue` a non-copyable struct. This is a breaking change for Swift code that uses `JavaScriptValue` directly:
+
+  - Values are moved, not shared. Pass them as `borrowing` or `consuming` parameters, and call `copy()` where a second owned value is needed.
+  - `JavaScriptValue.undefined` and `JavaScriptValue.null` are functions now: write `.undefined()` and `.null()`.
+  - A `JavaScriptValue` can no longer be an argument or a result of a `Function`, `AsyncFunction`, `Property` or `Field` definition. Declare the function with the `@JS` macro instead (in an `@ExpoModule` or `@SharedObject` class) and take the value as `borrowing JavaScriptValue`, or use a typed argument.
+  - To keep a value in an array, an escaping closure or another place that takes copyable types only, wrap it with `value.ref()` and read it back with `take()` or `withUnwrappedValue(_:)`.
+  - `JavaScriptArray.init(_:items:)`, `JavaScriptArray.enumerated()`, `JavaScriptArray.filter(_:)` and `JavaScriptValuesBuffer.copying(in:values:)` with an array of values are removed. Use the parameter pack initializer, `forEach`, `forEachIndexed`, `reduce`, or the `[JavaScriptValue.Ref]` overload.
+
+  ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+
+- [iOS] Remove the module class declarations from `expo-module.config.json`. Autolinking now detects the `@ExpoModule`-annotated classes. ([#49784](https://github.com/expo/expo/pull/49784) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#51321](https://github.com/expo/expo/pull/51321))
+  - @expo/env@2.5.2
+
+## 58.0.12
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#50391](https://github.com/expo/expo/pull/50391))
+  - expo-build-properties@58.0.10
+
+## 58.0.10
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
 ## 58.0.9
 
 ### Patch Changes

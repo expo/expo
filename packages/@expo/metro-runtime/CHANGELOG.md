@@ -1,5 +1,83 @@
 # Changelog
 
+## 59.0.3
+
+### Patch Changes
+
+- [Internal] Report unhandled promise rejections through global `ErrorUtils` instead of importing `react-native/Libraries/Core/ExceptionsManager`. ([#55600](https://github.com/expo/expo/pull/55600) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#55599](https://github.com/expo/expo/pull/55599), [#55602](https://github.com/expo/expo/pull/55602))
+  - @expo/log-box@59.0.3
+
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55516](https://github.com/expo/expo/pull/55516))
+  - @expo/log-box@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#55274](https://github.com/expo/expo/pull/55274))
+  - @expo/log-box@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Internal] Add a `resolveModuleExports` option to the React Server Components renderer to filter the module exports that `__webpack_require__` returns. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52762](https://github.com/expo/expo/pull/52762), [#54434](https://github.com/expo/expo/pull/54434), [#52322](https://github.com/expo/expo/pull/52322), [#53663](https://github.com/expo/expo/pull/53663), [#55229](https://github.com/expo/expo/pull/55229), [#54609](https://github.com/expo/expo/pull/54609))
+  - @expo/log-box@59.0.0
+
+## 58.0.15
+
+### Patch Changes
+
+- Keep the `expo.builtin` marker on the global `fetch` wrapper, so code can detect `expo/fetch` in Expo Router apps. ([#51545](https://github.com/expo/expo/pull/51545) by [@cwoolum](https://github.com/cwoolum))
+- Updated dependencies. ([#51868](https://github.com/expo/expo/pull/51868))
+  - @expo/log-box@58.0.13
+
+## 58.0.14
+
+### Patch Changes
+
+- Updated dependencies. ([#51260](https://github.com/expo/expo/pull/51260))
+  - @expo/log-box@58.0.12
+
+## 58.0.13
+
+### Patch Changes
+
+- [Internal] Import React Native internals from `react-native/unstable-internals-do-not-use`. ([#50860](https://github.com/expo/expo/pull/50860) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#50860](https://github.com/expo/expo/pull/50860))
+  - @expo/log-box@58.0.11
+
+## 58.0.12
+
+### Patch Changes
+
+- Updated dependencies. ([#50976](https://github.com/expo/expo/pull/50976))
+  - @expo/log-box@58.0.10
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#50458](https://github.com/expo/expo/pull/50458))
+  - @expo/log-box@58.0.9
+
+## 58.0.10
+
+### Patch Changes
+
+- Updated dependencies. ([#49529](https://github.com/expo/expo/pull/49529))
+  - @expo/log-box@58.0.8
+
 ## 58.0.9
 
 ### Patch Changes

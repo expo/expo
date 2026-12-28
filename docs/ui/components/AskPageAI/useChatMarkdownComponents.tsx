@@ -1,12 +1,22 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import { Button, copyToClipboardAsync, mergeClasses } from '@expo/styleguide';
 import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
-import type { AnchorHTMLAttributes, ComponentType, MouseEvent } from 'react';
-import { useMemo, useState, useEffect } from 'react';
+import type { AnchorHTMLAttributes, ComponentType, MouseEvent, ReactNode } from 'react';
+import { cloneElement, isValidElement, useMemo, useState, useEffect } from 'react';
 import type { Components } from 'react-markdown';
 
-import { cleanCopyValue, getCodeBlockDataFromChildren } from '~/common/code-utilities';
+import {
+  cleanCopyValue,
+  getCodeBlockDataFromChildren,
+  isPrismLanguageSupported,
+} from '~/common/code-utilities';
 import { markdownComponents as docsMarkdownComponents } from '~/ui/components/Markdown';
+
+function withPlainTextCode(children: ReactNode) {
+  return isValidElement<{ className?: string }>(children)
+    ? cloneElement(children, { className: 'language-text' })
+    : children;
+}
 
 type UseChatMarkdownComponentsOptions = {
   onNavigate: (event?: MouseEvent<HTMLAnchorElement>) => void;
@@ -28,10 +38,13 @@ export function useChatMarkdownComponents({ onNavigate }: UseChatMarkdownCompone
     const PreComponent = (docsMarkdownComponents.pre as ComponentType<any>) ?? 'pre';
 
     const ChatPre: ComponentType<any> = preProps => {
-      const { value } = useMemo(
+      const { value, language } = useMemo(
         () => getCodeBlockDataFromChildren(preProps.children, preProps.className),
         [preProps.children, preProps.className]
       );
+      const codeChildren = isPrismLanguageSupported(language)
+        ? preProps.children
+        : withPlainTextCode(preProps.children);
       const codeToCopy = useMemo(() => cleanCopyValue(value ?? ''), [value]);
       const [copied, setCopied] = useState(false);
 
@@ -51,13 +64,15 @@ export function useChatMarkdownComponents({ onNavigate }: UseChatMarkdownCompone
         if (!codeToCopy) {
           return;
         }
-        void navigator.clipboard?.writeText(codeToCopy);
+        void copyToClipboardAsync(codeToCopy);
         setCopied(true);
       };
 
       return (
         <div className="relative" data-selection-copy-ignore>
-          <PreComponent {...preProps} className={mergeClasses('px-3 py-2', preProps.className)} />
+          <PreComponent {...preProps} className={mergeClasses('px-3 py-2', preProps.className)}>
+            {codeChildren}
+          </PreComponent>
           <Button
             type="button"
             theme="quaternary"
@@ -183,6 +198,6 @@ export function useChatMarkdownComponents({ onNavigate }: UseChatMarkdownCompone
         </AnchorComponent>
       ),
       pre: ChatPre,
-    } as Components;
+    };
   }, [onNavigate]);
 }

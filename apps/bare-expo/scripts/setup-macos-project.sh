@@ -20,7 +20,7 @@ remove_dependencies() {
 echo " ☛  Ensuring macOS project is setup..."
 
 echo " Removing macOS incompatible dependencies..."
-remove_dependencies "react-native-svg"
+remove_dependencies "react-native-reanimated" "react-native-svg"
 
 echo " Copying macOS patches..."
 cp -r ./scripts/fixtures/macos/patches/* ../../patches/
@@ -100,11 +100,11 @@ else
     echo " ⚠️  Attempting to install react-native-macos@$RN_MINOR_VERSION..."
     # These versions are explicitly chosen, so opt out of the workspace minimumReleaseAge
     # policy — it would reject any react-native-macos release younger than 24 hours.
-    if ! pnpm add "react-native-macos@$RN_MINOR_VERSION" --silent --config.minimum-release-age=0; then
+    if ! pnpm add "react-native-macos@$RN_MINOR_VERSION" --silent --ignore-scripts --config.minimum-release-age=0; then
         echo "⚠️  Failed to install react-native-macos@$RN_MINOR_VERSION, falling back to latest version"
         # Manually extract the last react-native-macos version (highest) from npm because we can't rely on the @latest tag
         latest_version=$(npm view react-native-macos versions --json | jq -r '.[-1]')
-        if ! pnpm add "react-native-macos@$latest_version" --config.minimum-release-age=0; then
+        if ! pnpm add "react-native-macos@$latest_version" --ignore-scripts --config.minimum-release-age=0; then
             echo " ❌ Could not install react-native-macos@$latest_version; the macOS project cannot be set up without it. See the pnpm error above."
             exit 1
         fi
@@ -124,6 +124,21 @@ else
     # resolves the pin.
     tmp_file=$(mktemp) && jq --arg v "$EXPECTED_REACT_VERSION" '.dependencies.react = $v' package.json > "$tmp_file" && mv "$tmp_file" package.json
 fi
+
+echo " Excluding react-native-macos from minimumReleaseAge in pnpm-workspace.yaml..."
+# The `pnpm add` calls above skip the policy, but the root install verifies the lockfile against it
+# and fails with ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION for releases younger than 24 hours.
+node -e "
+  const fs = require('fs');
+  const workspaceFile = '../../pnpm-workspace.yaml';
+  const yaml = fs.readFileSync(workspaceFile, 'utf8');
+  if (!yaml.includes('minimumReleaseAgeExclude:')) throw new Error('minimumReleaseAgeExclude not found in ' + workspaceFile);
+  const entries = ['react-native-macos', \"'@react-native-macos/*'\"]
+    .filter((e) => !yaml.includes('  - ' + e + '\n'))
+    .map((e) => '  - ' + e + '\n')
+    .join('');
+  fs.writeFileSync(workspaceFile, yaml.replace('minimumReleaseAgeExclude:\n', 'minimumReleaseAgeExclude:\n' + entries));
+"
 
 echo " Running pnpm from root..."
 cd ../../

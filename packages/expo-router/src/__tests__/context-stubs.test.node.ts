@@ -127,4 +127,13 @@ describe('requireContextWithOverrides', () => {
     expect(ctx('modal').default).toBe(MockModal);
     expect(ctx.keys()).toContain('modal');
   });
+
+  it('keeps a ./+native-intent.tsx override key when the directory has no +native-intent file', () => {
+    const nativeIntent = { redirectSystemPath: () => '/' };
+    const ctx = requireContextWithOverrides(appDir, { './+native-intent.tsx': nativeIntent });
+
+    const nativeIntentKeys = ctx.keys().filter((key) => normalizeKey(key) === '+native-intent');
+    expect(nativeIntentKeys).toEqual(['./+native-intent.tsx']);
+    expect(ctx('./+native-intent.tsx')).toBe(nativeIntent);
+  });
 });

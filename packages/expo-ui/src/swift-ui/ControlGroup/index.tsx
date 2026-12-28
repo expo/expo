@@ -1,10 +1,9 @@
-import { requireNativeView } from 'expo';
-import { type ReactNode, type ComponentType } from 'react';
+import { type ReactNode } from 'react';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ControlGroupProps extends CommonViewModifierProps {
   /**
@@ -35,13 +34,10 @@ type NativeControlGroupProps = Omit<ControlGroupProps, 'label'> & {
   label?: string;
 };
 
-const ControlGroupNativeView: ComponentType<NativeControlGroupProps> = requireNativeView(
-  'ExpoUI',
-  'ControlGroupView'
-);
+const ControlGroupNativeView = requireExpoUIView<NativeControlGroupProps>('ControlGroupView');
 
 export function ControlGroup(props: ControlGroupProps) {
-  const { label, children, systemImage, modifiers, ...rest } = props;
+  const { label, children, systemImage, ...rest } = props;
 
   const isStringLabel = typeof label === 'string';
 
@@ -49,9 +45,7 @@ export function ControlGroup(props: ControlGroupProps) {
     <ControlGroupNativeView
       label={isStringLabel ? label : undefined}
       systemImage={systemImage}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...rest}>
+      {...withModifiers(rest)}>
       {!isStringLabel && label != null ? <Slot name="label">{label}</Slot> : null}
       {children}
     </ControlGroupNativeView>

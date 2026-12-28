@@ -11,13 +11,10 @@ import android.text.TextUtils
 import android.util.LruCache
 import expo.modules.manifests.core.Manifest
 import host.exp.exponent.analytics.EXL
-import host.exp.exponent.generated.ExponentBuildConstants
 import host.exp.exponent.kernel.ExponentUrls
-import host.exp.exponent.kernel.KernelProvider
 import host.exp.exponent.storage.ExponentSharedPreferences
 import host.exp.exponent.utils.ColorParser
 import host.exp.expoview.R
-import org.apache.commons.io.IOUtils
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
@@ -105,44 +102,6 @@ class ExponentManifest @Inject constructor(
     }
   }
 
-  private fun getLocalKernelManifestAndAssetRequestHeaders(): ManifestAndAssetRequestHeaders = try {
-    val manifestAndAssetRequestHeaders = JSONObject(ExponentBuildConstants.getBuildMachineKernelManifestAndAssetRequestHeaders())
-    val manifest = manifestAndAssetRequestHeaders.getJSONObject("manifest")
-    val assetRequestHeaders = manifestAndAssetRequestHeaders.getJSONObject("assetRequestHeaders")
-    manifest.put(MANIFEST_IS_VERIFIED_KEY, true)
-    ManifestAndAssetRequestHeaders(Manifest.fromManifestJson(manifest), assetRequestHeaders)
-  } catch (e: JSONException) {
-    throw RuntimeException("Can't get local manifest: $e")
-  }
-
-  private fun getEmbeddedKernelManifest(): Manifest? = try {
-    val inputStream = context.assets.open(EMBEDDED_KERNEL_MANIFEST_ASSET)
-    val jsonString = IOUtils.toString(inputStream)
-    val manifest = JSONObject(jsonString)
-    manifest.put(MANIFEST_IS_VERIFIED_KEY, true)
-    Manifest.fromManifestJson(manifest)
-  } catch (e: Exception) {
-    KernelProvider.instance.handleError(e)
-    null
-  }
-
-  fun getKernelManifestAndAssetRequestHeaders(): ManifestAndAssetRequestHeaders {
-    val manifestAndAssetRequestHeaders: ManifestAndAssetRequestHeaders
-    val log: String
-    if (exponentSharedPreferences.shouldUseEmbeddedKernel()) {
-      log = "Using embedded Expo kernel manifest"
-      manifestAndAssetRequestHeaders = ManifestAndAssetRequestHeaders(getEmbeddedKernelManifest()!!, JSONObject())
-    } else {
-      log = "Using local Expo kernel manifest"
-      manifestAndAssetRequestHeaders = getLocalKernelManifestAndAssetRequestHeaders()
-    }
-    if (!hasShownKernelManifestLog) {
-      hasShownKernelManifestLog = true
-      EXL.d(TAG, log + ": " + manifestAndAssetRequestHeaders.manifest.toString())
-    }
-    return manifestAndAssetRequestHeaders
-  }
-
   companion object {
     private val TAG = ExponentManifest::class.java.simpleName
 
@@ -196,10 +155,7 @@ class ExponentManifest @Inject constructor(
     private const val MAX_BITMAP_SIZE = 192
     private const val REDIRECT_SNIPPET = "exp.host/--/to-exp/"
     private const val ANONYMOUS_SCOPE_KEY_PREFIX = "@anonymous/"
-    private const val EMBEDDED_KERNEL_MANIFEST_ASSET = "kernel-manifest.json"
     private const val EXPONENT_SERVER_HEADER = "Exponent-Server"
-
-    private var hasShownKernelManifestLog = false
 
     fun isAnonymousExperience(manifest: Manifest): Boolean {
       return try {

@@ -55,7 +55,11 @@ export default function ScrollViewVerticalExample() {
 
 ### Horizontal scroll view
 
-Use the `axes` prop to scroll horizontally.
+Use `axes="horizontal"` to scroll horizontally. Pair `scrollTargetBehavior('viewAligned')` on `ScrollView` with `scrollTargetLayout()` on the stack so the scroll view snaps to individual items.
+
+The `limitBehavior` option of `scrollTargetBehavior` controls how far the scroll view can move after a swipe. Use `'alwaysByOne'` to limit the target to one neighboring item, or `'never'` to allow longer jumps. On iOS 17 and tvOS 17, `'alwaysByOne'` and `'alwaysByFew'` fall back to `'always'`.
+
+> **info** Both modifiers are available starting in iOS 17 and tvOS 17. On older versions, they have no effect.
 
 <ComponentExample
   title="ScrollViewHorizontalExample.tsx"
@@ -73,13 +77,21 @@ import {
 import {
   frame,
   foregroundStyle,
+  scrollTargetBehavior,
+  scrollTargetLayout,
 } from '@expo/ui/swift-ui/modifiers';
 
 export default function ScrollViewHorizontalExample() {
   return (
     <Host style={{ flex: 1 }}>
-      <ScrollView axes="horizontal">
-        <HStack spacing={8}>
+      <ScrollView
+        axes="horizontal"
+        modifiers={[
+          scrollTargetBehavior('viewAligned', {
+            limitBehavior: 'alwaysByOne',
+          }),
+        ]}>
+        <HStack spacing={8} modifiers={[scrollTargetLayout()]}>
           {Array.from({ length: 20 }, (_, i) => (
             <RoundedRectangle
               key={i}

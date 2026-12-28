@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isRunningInExpoGo } from 'expo';
 import { Checkbox } from 'expo-checkbox';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { useObserve } from 'expo-observe';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
@@ -20,6 +20,9 @@ import PlatformTouchable from '../components/PlatformTouchable';
 import { createQueryString, getScreenIdForLinking } from './getScreenIdForLinking';
 
 const supportsGlass = isLiquidGlassAvailable();
+const useObserve: typeof import('expo-observe').useObserve = isRunningInExpoGo()
+  ? () => ({ markInteractive: () => {} })
+  : require('expo-observe').useObserve;
 const SELECTION_STORAGE_KEY = 'test-suite:selected-modules';
 
 function ListItem({

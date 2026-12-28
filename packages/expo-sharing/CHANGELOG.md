@@ -1,5 +1,112 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-plugins@59.0.4
+  - @expo/config-types@59.0.3
+
+## 59.0.3
+
+### Patch Changes
+
+- [Android] Return both the text and the attachment when an app shares one item with `EXTRA_TEXT` and `EXTRA_STREAM`. Text shared with a MIME type other than `text/plain` is no longer dropped, and neither is styled text (for example from `ShareCompat.IntentBuilder.setHtmlText()`). URL captions attached to a stream do not fetch metadata or prevent the attachment from resolving. ([#51646](https://github.com/expo/expo/pull/51646) by [@juliusmarminge](https://github.com/juliusmarminge))
+- Updated dependencies. ([#55739](https://github.com/expo/expo/pull/55739), [#51012](https://github.com/expo/expo/pull/51012))
+  - @expo/config-plugins@59.0.3
+  - @expo/plist@0.11.1
+
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-plugins@59.0.2
+  - @expo/config-types@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389), [#54991](https://github.com/expo/expo/pull/54991))
+  - @expo/config-plugins@59.0.1
+  - @expo/config-types@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- [Android] Migrate to the Expo Modules API 2.0. ([#53854](https://github.com/expo/expo/pull/53854) by [@barthap](https://github.com/barthap))
+- [iOS] Fix a crash on iPad when `shareAsync()` is called while an earlier share sheet is still on screen. ([#54075](https://github.com/expo/expo/pull/54075) by [@beqramo](https://github.com/beqramo))
+- [iOS] Fix Xcode 27 refusing to open the project when another extension target, such as the `expo-widgets` target, also has an `Info.plist`. ([#53205](https://github.com/expo/expo/pull/53205) by [@behenate](https://github.com/behenate))
+- Store files shared into the app in a unique directory for each file, with a safe file name. Files with the same name no longer replace each other. `clearSharedPayloads()` now deletes these files, and files older than 24 hours are deleted when new shared files are processed. On iOS, the files are now in the app group's `Library/Caches/expo-sharing` directory. `useIncomingShare()` now also clears its returned payloads when you call `clearSharedPayloads()`. ([#51839](https://github.com/expo/expo/pull/51839) by [@behenate](https://github.com/behenate))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52788](https://github.com/expo/expo/pull/52788), [#52929](https://github.com/expo/expo/pull/52929), [#54627](https://github.com/expo/expo/pull/54627), [#54179](https://github.com/expo/expo/pull/54179), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/plist@0.11.0
+  - @expo/config-types@59.0.0
+
+## 58.0.20
+
+### Patch Changes
+
+- Updated dependencies. ([#51986](https://github.com/expo/expo/pull/51986))
+  - @expo/config-plugins@58.0.10
+
+## 58.0.19
+
+### Patch Changes
+
+- [Android] Classify `text/*` attachments that reach the URI parser as `file` instead of `text`, since their value is a content URI. This covers multi-file shares and single-file shares whose intent MIME type is not `text/plain`. Resolved `contentType` is unchanged. ([#51648](https://github.com/expo/expo/pull/51648) by [@juliusmarminge](https://github.com/juliusmarminge))
+
+## 58.0.18
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config-plugins@58.0.9
+
+## 58.0.17
+
+### Patch Changes
+
+- Updated dependencies. ([#50536](https://github.com/expo/expo/pull/50536))
+  - @expo/config-types@58.0.3
+  - @expo/config-plugins@58.0.8
+
+## 58.0.16
+
+### Patch Changes
+
+- Updated dependencies. ([`0bf5424`](https://github.com/expo/expo/commit/0bf54244ba22f2953bd6e187e39b8d7206f10eb4))
+  - @expo/config-plugins@58.0.7
+
+## 58.0.15
+
+### Patch Changes
+
+- Updated dependencies. ([#51080](https://github.com/expo/expo/pull/51080))
+  - @expo/config-plugins@58.0.6
+
+## 58.0.14
+
+### Patch Changes
+
+- Updated dependencies. ([#50955](https://github.com/expo/expo/pull/50955), [#50391](https://github.com/expo/expo/pull/50391))
+  - @expo/config-plugins@58.0.5
+
+## 58.0.13
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
 ## 58.0.12
 
 ### Patch Changes

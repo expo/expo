@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import * as TaskManager from 'expo-task-manager';
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BodyText } from '../components/BodyText';
 import Button from '../components/Button';
@@ -77,12 +77,14 @@ export default function TaskManagerScreen() {
           title="Go to background location screen"
           onPress={() => router.push('/apis/backgroundlocation')}
         />
-        <Button
-          style={styles.button}
-          buttonStyle={{ backgroundColor: 'green' }}
-          title="Go to geofencing screen"
-          onPress={() => router.push('/apis/geofencing')}
-        />
+        {Platform.OS !== 'android' && (
+          <Button
+            style={styles.button}
+            buttonStyle={{ backgroundColor: 'green' }}
+            title="Go to geofencing screen"
+            onPress={() => router.push('/apis/geofencing')}
+          />
+        )}
         <Button
           style={styles.button}
           buttonStyle={{ backgroundColor: 'green' }}

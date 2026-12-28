@@ -1,17 +1,29 @@
 ---
 title: Error reporting
 sidebar_title: Errors
-description: Record JavaScript errors and native crashes from your app and investigate stack traces in the EAS Observe dashboard.
+description: Record JavaScript errors and native crashes from your app and investigate stack traces in the Expo Observe dashboard.
+hasVideoLink: true
 ---
 
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
+import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-> **important** Error reporting in EAS Observe is in [preview](/more/release-statuses/#preview) and requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later. Source maps for EAS Update and more are still to come.
+> **important** Error reporting in Expo Observe requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later.
 
-The `expo-observe` library records JavaScript errors and native crashes from your app alongside its performance metrics. Errors are persisted on-device, batched, and dispatched on the next flush. They appear in the **Errors** page of the EAS Observe dashboard.
+The `expo-observe` library records JavaScript errors and native crashes from your app alongside its performance metrics. Errors are persisted on-device, batched, and dispatched on the next flush. They appear in the **Errors** page of the Expo Observe dashboard.
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={209}
+  title="The agentic guide to Expo Observe"
+  description="Read a stack trace and follow the session timeline to see what happened before a crash."
+  className="mb-4"
+/>
 
 <ContentSpotlight
-  alt="The Errors page of the EAS Observe dashboard, showing the crash-free sessions chart and the list of distinct errors."
+  alt="The Errors page of the Expo Observe dashboard, showing the crash-free sessions chart and the list of distinct errors."
   src="/static/images/expo-observe/observe-errors-light.webp"
   darkSrc="/static/images/expo-observe/observe-errors-dark.webp"
 />
@@ -89,15 +101,23 @@ async function handleSync() {
 
 `reportError` accepts any thrown value. An `Error` contributes its name, message, and stack trace. Any other value (a string, a plain object, a number) is stringified into the message without a stack trace.
 
+To add context to one error, pass `attributes`. They support the same value types as [event attributes](/eas/observe/events/#attach-attributes). When an error attribute and a global attribute share a key, the error attribute takes precedence.
+
+```tsx
+Observe.reportError(error, {
+  attributes: { 'api.operation': 'syncCart', 'http.status': 503 },
+});
+```
+
 Avoid Personally Identifiable Information (PII) in error messages. Everything you report is visible in the dashboard and is dispatched off-device.
 
 ## Native crashes
 
 A native crash terminates the app before your JavaScript can react to it, so the report is written on the device and dispatched the next time the app launches. Native crashes are recorded automatically on Android and iOS with `expo-observe` 57.0.21 or later, and no setup is required. They appear with the **Native** source in the dashboard.
 
-On Android, EAS Observe records uncaught Java and Kotlin exceptions, including the `Caused by` chain. On Android 11 and later, it also reads the crash records the operating system keeps for your app, which covers crashes in native code such as `SIGSEGV` and `SIGABRT`.
+On Android, Expo Observe records uncaught Java and Kotlin exceptions, including the `Caused by` chain. On Android 11 and later, it also reads the crash records the operating system keeps for your app, which covers crashes in native code such as `SIGSEGV` and `SIGABRT`.
 
-On iOS, EAS Observe uses MetricKit to collect the crash reports the system produces for your app. These cover Mach exceptions such as `EXC_BAD_ACCESS` and `EXC_BREAKPOINT`, and Unix signals such as `SIGSEGV`, `SIGBUS`, and `SIGTRAP`. On iOS 17 and later, they also cover uncaught Objective-C and Swift exceptions.
+On iOS, Expo Observe uses MetricKit to collect the crash reports the system produces for your app. These cover Mach exceptions such as `EXC_BAD_ACCESS` and `EXC_BREAKPOINT`, and Unix signals such as `SIGSEGV`, `SIGBUS`, and `SIGTRAP`. On iOS 17 and later, they also cover uncaught Objective-C and Swift exceptions.
 
 > **Note:** Native crashes are not recorded on tvOS or on the iOS Simulator. Application Not Responding (ANR) events and out-of-memory terminations are not recorded on either platform.
 
@@ -106,7 +126,7 @@ On iOS, EAS Observe uses MetricKit to collect the crash reports the system produ
 Click an error in the list to open its details. The page shows how often the error occurs, how many users it affects, when it was first and last seen, and how it splits across platforms.
 
 <ContentSpotlight
-  alt="The error details page of the EAS Observe dashboard, showing the stack trace of a native crash and the session records that preceded it."
+  alt="The error details page of the Expo Observe dashboard, showing the stack trace of a native crash and the session records that preceded it."
   src="/static/images/expo-observe/observe-error-details-light.webp"
   darkSrc="/static/images/expo-observe/observe-error-details-dark.webp"
 />
@@ -123,11 +143,11 @@ The agent uses the prompt to map the stack trace onto your source and to pull mo
 
 ## Symbolicated stack traces
 
-In a production app, your JavaScript is bundled and minified. Stack traces point at line and column positions in the generated bundle, not in your source files. A source map translates those positions back. When a source map is stored for a build, the dashboard shows the original file, line, and column for each frame, and links the build the error came from next to the stack trace.
+In a production app, your JavaScript is bundled and minified. Stack traces point at line and column positions in the generated bundle, not in your source files. A source map translates those positions back. When a source map is stored for a build or an update, the dashboard shows the original file, line, and column for each frame, and links the build or the update the error came from next to the stack trace.
 
-If no source map is stored for the build, the dashboard shows the reported stack trace as-is. Frames then reference positions in the minified bundle, such as `index.android.bundle:1:481231`, and are difficult to map back to your code.
+If no source map is stored for the build or the update, the dashboard shows the reported stack trace as-is. Frames then reference positions in the minified bundle, such as `index.android.bundle:1:481231`, and are difficult to map back to your code.
 
-### Upload source maps with EAS Build
+### Upload source maps with Expo Build
 
 To store a source map for each build, set `uploadSourceMaps` to `true` in the build profile in **eas.json**:
 
@@ -141,17 +161,166 @@ To store a source map for each build, set `uploadSourceMaps` to `true` in the bu
 }
 ```
 
-With this setting, EAS Build uploads the source map produced when your app's JavaScript is bundled. Symbolication then works for every error reported from that build. No changes to your app code are required.
+With this setting, Expo Build uploads the source map produced when your app's JavaScript is bundled. Symbolication then works for every error reported from that build. No changes to your app code are required.
 
-> **Note**: Source map upload requires EAS CLI version 22.0.0 or later and only works for builds that run on EAS Build servers. Local builds created with `eas build --local` do not upload source maps.
+> **info** Source map upload requires EAS CLI version 22.0.0 or later and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload source maps.
 
 The source code embedded in the source map (`sourcesContent`) is removed before upload. Only file names and position mappings are stored. If the upload fails, the build still completes and shows a warning in the build logs.
 
+### Upload source maps with Expo Update
+
+> **info** Source map upload for updates requires EAS CLI version 24.9.0 or later.
+
+To store source maps for an update, pass `--upload-source-maps` to `eas update` command:
+
+<Terminal cmd={['$ eas update --upload-source-maps']} />
+
+With this flag, EAS CLI uploads the Android and iOS source maps produced when your update's JavaScript is bundled, so JavaScript stack traces from that update are symbolicated.
+
 ### Native stack traces
 
-Source maps only apply to JavaScript. Native stack traces are not symbolicated in the dashboard.
+Source maps only apply to JavaScript. Native frames need the debug symbols of the native binary instead.
 
-On Android, frames from Java and Kotlin exceptions already carry the class, method, and line number. On iOS, frames are resolved to symbol names on the device where the crash happened, so you see function names but no file names or line numbers. A frame that cannot be resolved is shown as a binary name and an offset, such as `MyApp + 19160`.
+On Android, frames from Java and Kotlin exceptions carry the class, method, and line number. When R8 minifies a release build, it renames classes and methods, so a frame reads like `k5.run(r8-map-id-cd52f585…:500)`. R8 is on for release builds when `android.enableMinifyInReleaseBuilds` is `true` in **android/gradle.properties**, which is the default in new projects. To see the original names for these frames, upload the R8 mapping file of the build to Expo Observe.
+
+On iOS, the device resolves frames in system libraries to symbol names. The dashboard shows frames in your app and its bundled frameworks as a binary name and an offset, such as `MyApp + 19160`. To see function names, files, and lines for these frames, upload the app's debug symbol (dSYM) files to Expo Observe.
+
+> **info** Native crash symbolication on iOS requires `expo-observe` 57.0.25 or later for SDK 57, and 58.0.5 or later for SDK 58. Crash reports from earlier versions do not include the universally unique identifiers (UUIDs) of the binaries, which Expo Observe needs to find the debug symbols.
+
+#### Upload debug symbols with Expo Build
+
+To store the debug symbols of each build, set `uploadDebugSymbols` to `true` in the `android` and `ios` objects of the build profile in **eas.json**:
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "android": {
+        "uploadDebugSymbols": true
+      },
+      "ios": {
+        "uploadDebugSymbols": true
+      }
+    }
+  }
+}
+```
+
+With this setting, Expo Build uploads the R8 mapping file of an Android build, or the dSYM files of an iOS build, when the build finishes. The upload appears in [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols), and its **Uploaded by** column links to the build. Expo Observe then uses these files to symbolicate native crashes from that build.
+
+> **info** Debug symbol upload requires EAS CLI 28.3.0 or later for Android (28.1.0 or later for iOS) and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
+
+If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning and skips the upload when R8 is off and there is no mapping file, when the build writes more than one mapping file, or when the mapping file is larger than 256 MiB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
+
+#### About debug symbols
+
+On Android, R8 writes a mapping file, **mapping.txt**, that maps the renamed classes and methods back to the original ones. The header of the file has an ID, `pg_map_id`, and R8 writes the same ID into each renamed frame as `r8-map-id-<ID>`. Expo Observe uses this ID to find the matching mapping file. The ID changes when the code changes, so upload the mapping file of each build you release.
+
+On iOS, when Xcode builds your app for release, it writes the debug information of each binary to a separate **.dSYM** bundle. There is one bundle for the app and one for each framework that Xcode compiles. A prebuilt framework, such as Hermes, has no bundle in the archive. Expo Observe provides the debug symbols of the Hermes builds that React Native publishes, so Hermes frames are symbolicated without an upload. If your app builds Hermes from source, or uses another prebuilt framework, download its dSYM from the framework's publisher and add it to the **.zip** file you upload. A binary and its dSYM share a UUID. Each native crash report lists the UUIDs of the binaries in its stack trace, and Expo Observe uses them to find the matching dSYM files.
+
+Every build produces new UUIDs, so upload the dSYM files of each build you release.
+
+On both platforms, symbolication happens when you view a crash, so an upload also applies to earlier crashes.
+
+#### Find the debug symbols
+
+To upload the debug symbols yourself, first find them.
+
+##### Android
+
+Gradle writes the mapping file to **android/app/build/outputs/mapping/release/mapping.txt**. For a build with a product flavor, the folder has the name of the variant, such as **productionRelease**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "buildArtifactPaths": ["android/app/build/outputs/mapping/**/mapping.txt"]
+    }
+  }
+}
+```
+
+When the build finishes, download the build artifacts from the build details page.
+
+With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.aab** or **.apk** file. When the pattern matches one file, the artifact is the **mapping.txt** file itself, renamed to **build-&lt;timestamp&gt;.txt**. Do not pass `--output`. With it, EAS CLI writes the app and the build artifacts to the same path, so one file replaces the other.
+
+For a build in Android Studio or with Gradle on your computer, the file is at the same path in your project.
+
+##### iOS
+
+The location of the dSYM files depends on where you built the app.
+
+**Expo Build**: Expo Build archives your app with fastlane. During the archive, fastlane compresses every dSYM in the archive into one file at **ios/build/&lt;app name&gt;.app.dSYM.zip**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "buildArtifactPaths": ["ios/build/*.app.dSYM.zip"]
+    }
+  }
+}
+```
+
+When the build finishes, download the build artifacts from the build details page. If the download is a **.tar.gz** archive, extract it to get the **.app.dSYM.zip** file.
+
+**Local builds**: With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.ipa** file. When the pattern matches one file, the artifact is the **.app.dSYM.zip** file itself, renamed to **build-&lt;timestamp&gt;.zip**. Do not pass `--output`. With it, EAS CLI writes the **.ipa** file and the build artifacts to the same path, so one file replaces the other.
+
+**Xcode archives**: When you archive the app in Xcode, the dSYM files are inside the archive:
+
+<Step label="1">
+
+In Xcode, open **Window** > **Organizer** and select **Archives**.
+
+</Step>
+
+<Step label="2">
+
+Right-click the archive of the build and select **Show in Finder**.
+
+</Step>
+
+<Step label="3">
+
+Right-click the **.xcarchive** file and select **Show Package Contents**.
+
+</Step>
+
+<Step label="4">
+
+Compress the **dSYMs** folder into a **.zip** file.
+
+</Step>
+
+#### Upload the debug symbols
+
+<Step label="1">
+
+Open a native crash in [**Observe** > **Errors**](https://expo.dev/accounts/[account]/projects/[project]/observe/errors). If binaries in the stack trace have no debug symbols, a warning such as **Missing debug symbols** appears above it.
+
+</Step>
+
+<Step label="2">
+
+Click **Upload debug symbols**. For an Android crash, the dialog lists the mapping file with its mapping ID. For an iOS crash, it lists each binary that needs debug symbols with its UUID. The dialog shows whether the debug symbols are **Uploaded**, **Provided by Expo**, or **Missing**. A binary marked **Provided by Expo** needs no upload.
+
+</Step>
+
+<Step label="3">
+
+Select the file and click **Upload**. For an Android crash, select the **mapping.txt** file or a **.zip** file that contains it. For an iOS crash, select the **.zip** file with the dSYM files. When processing finishes, the stack trace shows function names, files, and lines, and the **Symbolicated** tag appears next to it. For an iOS crash, click the tag to see whether the debug symbols of each binary were uploaded or provided by Expo.
+
+</Step>
+
+A mapping file can be at most 256 MiB uncompressed, and its header must have a `pg_map_id` line. The **.dSYM** bundles can be at any depth in the **.zip** file. The file must be at most 1 GB, contain at most 1,000 dSYM files, and not be protected with a password. The dSYM files in it must add up to at most 2 GB uncompressed, so split a larger set into several **.zip** files. Only members who can publish to the project can upload or delete debug symbols.
+
+To upload debug symbols before a crash, or to see and delete earlier uploads, navigate to [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols).
+
+#### Limits on Android
+
+- If your R8 rules include `-renamesourcefileattribute`, R8 does not write the mapping ID into the frames, and Expo Observe cannot match a mapping file to the crash. Remove the rule to deobfuscate the frames.
+- R8 can merge an exception class into another class. The deobfuscated stack trace then shows the other class as the exception type, and the frames are still correct. To keep the class, add a `-keep,allowobfuscation class` rule for it.
+- The error title and the grouping use the exception class name as reported, so they show the renamed class. The same crash from two builds can appear as two errors.
 
 ## View errors
 
@@ -169,9 +338,39 @@ The **Crash-free sessions** card shows the share of sessions in the selected tim
 
 Filter the list by source, by severity (**Fatal** or **Non-fatal**), by platform, by environment, and by release. Fatal errors are reported on the app's next launch, so a recent crash can take time to appear.
 
-## Still to come
+## Trigger a workflow for a new error
 
-Error reporting is in preview, and the following are not available yet:
+Use [`on.observe.new_error`](/eas/workflows/syntax/#onobservenew_error) to start a workflow run in [Expo Workflows](/eas/workflows/introduction/) when Expo Observe detects a new error group. For example, you can notify your team or start an investigation.
 
-- **Source maps for EAS Update**: errors from an app running an OTA update show the unsymbolicated stack trace.
-- **Symbolication for native crashes**: uploading debug symbols, such as Android ProGuard mappings and iOS dSYMs, is not supported yet.
+[Connect your project's GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events), then add this file to **.eas/workflows** on the repository's default branch:
+
+```yaml .eas/workflows/review-observe-error.yml
+name: Review a new Observe error
+
+on:
+  observe:
+    new_error:
+      environments: [production]
+      platforms: [android, ios]
+      if: ${{ observe.event.severity == 'fatal' }}
+
+jobs:
+  error_details:
+    type: doc
+    params:
+      md: |
+        # New fatal error
+        - Type: ${{ observe.event.exception.type }}
+        - Message: ${{ observe.event.exception.message }}
+        - Environment: ${{ observe.event.environment }}
+        - Platform: ${{ observe.event.platform }}
+  review:
+    needs: [error_details]
+    type: require-approval
+```
+
+This workflow displays the error details and waits for approval. It matches new fatal errors in production on Android and iOS. Omit `environments`, `platforms`, or `if` to remove that filter.
+
+Newness is per project, environment, and error fingerprint, not per platform or app version. Repeated occurrences of the same group do not start another run. Adding the workflow does not trigger runs for existing error groups.
+
+See the [trigger reference](/eas/workflows/syntax/#onobservenew_error) for filter behavior and the [`observe` context](/eas/workflows/syntax/#observe) for all event fields. The event context does not include the stack trace.

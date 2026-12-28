@@ -1,6 +1,9 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 import Foundation
+#if canImport(EXUpdatesObjC)
+import EXUpdatesObjC
+#endif
 
 enum BSPatchError: Error {
   case failed(message: String)

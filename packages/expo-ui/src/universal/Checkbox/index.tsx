@@ -1,4 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Pressable from 'react-native-web/dist/exports/Pressable';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import Text from 'react-native-web/dist/exports/Text';
+import View from 'react-native-web/dist/exports/View';
 
 import { useFocusVisible } from '../hooks';
 import { colors, createWebComponent, durations, easings, shadows } from '../webUtils';
@@ -55,6 +58,7 @@ const styles = StyleSheet.create({
   },
   text: {
     color: colors.foreground,
+    flexShrink: 1,
     lineHeight: 20,
     userSelect: 'none',
   },

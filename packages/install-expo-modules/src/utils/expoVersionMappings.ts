@@ -15,6 +15,13 @@ export interface VersionInfo {
 export const ExpoVersionMappings: VersionInfo[] = [
   // Please keep sdk versions in sorted order (latest sdk first)
   {
+    expoPackageVersion: '~59.0.0',
+    sdkVersion: '59.0.0',
+    iosDeploymentTarget: '16.4',
+    reactNativeVersionRange: '~0.89.0',
+    supportCliIntegration: true,
+  },
+  {
     expoPackageVersion: '~58.0.0',
     sdkVersion: '58.0.0',
     iosDeploymentTarget: '16.4',

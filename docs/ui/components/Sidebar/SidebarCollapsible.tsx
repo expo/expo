@@ -4,10 +4,11 @@ import { useRouter } from 'next/compat/router';
 import type { PropsWithChildren } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { stripVersionFromPath } from '~/common/utilities';
+import { containsActiveRoute, listsActivePage } from '~/common/routes';
 import { NavigationRoute } from '~/types/common';
 
 import { CALLOUT } from '../Text';
+import { SidebarBadges } from './SidebarBadges';
 
 if (typeof window !== 'undefined' && !window.hasOwnProperty('sidebarState')) {
   window.sidebarState = {};
@@ -21,34 +22,10 @@ export function SidebarCollapsible({ info, children }: Props) {
   const router = useRouter();
   const ref = useRef<HTMLButtonElement>(null);
 
-  const isChildRouteActive = () => {
-    let result = false;
-
-    const sections = info.children;
-
-    const isSectionActive = (section: NavigationRoute) => {
-      const linkUrl = stripVersionFromPath(section.as ?? section.href);
-      const pathname = stripVersionFromPath(router?.pathname);
-      const asPath = stripVersionFromPath(router?.asPath);
-
-      if (linkUrl === pathname || linkUrl === asPath) {
-        result = true;
-      }
-    };
-
-    const posts: NavigationRoute[] =
-      sections
-        ?.map(section => (section.type === 'page' ? [section] : (section?.children ?? [])))
-        .flat() ?? [];
-
-    posts.forEach(isSectionActive);
-    return result;
-  };
-
   const hasCachedState =
     typeof window !== 'undefined' && window.sidebarState[info.name] !== undefined;
 
-  const containsActiveChild = isChildRouteActive();
+  const containsActiveChild = containsActiveRoute(info, router?.asPath, router?.pathname);
   const initState = hasCachedState
     ? window.sidebarState[info.name]
     : containsActiveChild || info.expanded;
@@ -66,9 +43,12 @@ export function SidebarCollapsible({ info, children }: Props) {
     window.sidebarState[info.name] = !isOpen;
   };
 
+  const isActiveGroup =
+    info.type === 'group' && listsActivePage(info, router?.asPath, router?.pathname);
+
   const customDataAttributes = {
     ...(containsActiveChild && { 'data-collapsible-active': true }),
-    ...(info.type === 'group' && { 'data-group-name': info.name }),
+    ...(isActiveGroup && { 'data-group-name': info.name }),
   };
 
   return (
@@ -92,6 +72,7 @@ export function SidebarCollapsible({ info, children }: Props) {
           />
         </div>
         <CALLOUT crawlable={false}>{info.name}</CALLOUT>
+        <SidebarBadges info={info} className="ml-0" />
       </ButtonBase>
       {isOpen && (
         <div aria-hidden={!isOpen ? 'true' : 'false'} className="pl-2.5">

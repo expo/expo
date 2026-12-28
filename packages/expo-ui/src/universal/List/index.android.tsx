@@ -2,6 +2,8 @@ import { LazyColumn, PullToRefreshBox } from '@expo/ui/jetpack-compose';
 import { testID as testIDModifier, type ModifierConfig } from '@expo/ui/jetpack-compose/modifiers';
 import { useCallback, useState } from 'react';
 
+import { useAutoHost } from '../autoHost';
+import { ListForEach } from './ListForEach';
 import type { ListProps } from './types';
 
 /**
@@ -10,6 +12,7 @@ import type { ListProps } from './types';
  * The returned promise drives the refresh indicator's visibility.
  */
 export function List({ children, onRefresh, testID }: ListProps) {
+  const autoHost = useAutoHost('fill');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = useCallback(async () => {
@@ -26,10 +29,10 @@ export function List({ children, onRefresh, testID }: ListProps) {
   const listContent = <LazyColumn modifiers={listModifiers}>{children}</LazyColumn>;
 
   if (!onRefresh) {
-    return listContent;
+    return autoHost.render(listContent);
   }
 
-  return (
+  return autoHost.render(
     // `contentAlignment="topCenter"` keeps the refresh indicator centered.
     // The indicator's own `Modifier.align` resolves outside `BoxScope` and becomes a no-op, so we set it on the parent.
     <PullToRefreshBox
@@ -40,5 +43,9 @@ export function List({ children, onRefresh, testID }: ListProps) {
     </PullToRefreshBox>
   );
 }
+
+List.ForEach = ListForEach;
+
+export { ListForEach } from './ListForEach';
 
 export * from './types';

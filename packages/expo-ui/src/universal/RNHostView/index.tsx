@@ -1,7 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
 import { resolveMatchContents } from '../../utils/matchContents';
 import { useUniversalLifecycle } from '../hooks';
+import type { WebStyle } from '../webUtils';
 import type { RNHostViewProps } from './types';
 
 const styles = StyleSheet.create({
@@ -31,11 +33,12 @@ export function RNHostView({
   return (
     <View
       testID={testID}
+      // @ts-expect-error - react-native-web passes its own LayoutEvent, not LayoutChangeEvent
       onLayout={onLayout}
       style={[
         horizontal ? styles.fitWidth : styles.fillWidth,
         vertical ? styles.fitHeight : styles.fillHeight,
-        style,
+        style as WebStyle,
         hidden && styles.hidden,
       ]}>
       {children}

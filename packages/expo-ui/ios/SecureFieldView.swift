@@ -1,43 +1,51 @@
+// Copyright 2025-present 650 Industries. All rights reserved.
+
 import SwiftUI
 import ExpoModulesCore
 
-final class SecureFieldProps: UIBaseViewProps {
-  @Field var text: ObservableState = ObservableState(value: "")
-  @Field var maxLength: Int?
-  @Field var autoFocus: Bool = false
-  @Field var placeholder: String = ""
-  @Field var onTextChangeSync: WorkletCallback?
-  var onTextChange = EventDispatcher()
-  var onFocusChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct SecureFieldProps {
+  var text: ObservableState?
+  var maxLength: Int?
+  var autoFocus: Bool = false
+  var placeholder: String = ""
+  var onTextChangeSync: WorkletCallback?
+  var onTextChange: (TextChangeEvent) -> Void
+  var onFocusChange: (FocusChangeEvent) -> Void
 }
 
-struct SecureFieldView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
-  @ObservedObject var props: SecureFieldProps
-  @ObservedObject var textManager: TextFieldManager = TextFieldManager()
-  @FocusState private var isFocused: Bool
+@ViewState
+public final class SecureFieldState: ViewState<SecureFieldProps>, ExpoSwiftUI.FocusableView {
+  let fallbackText = ObservableState(value: "")
+  @Published var isFocused = false
+  var lastTypedText: String?
 
-  init(props: SecureFieldProps) {
-    self.props = props
+  var effectiveText: ObservableState {
+    props.text ?? fallbackText
   }
 
+  @JS
   func setText(_ text: String) {
-    props.text.value = text
+    effectiveText.value = text
   }
 
+  @JS
   func clear() {
-    props.text.value = ""
+    effectiveText.value = ""
   }
 
+  @JS
   func focus() {
-    textManager.isFocused = true
+    isFocused = true
   }
 
+  @JS
   func blur() {
-    textManager.isFocused = false
+    isFocused = false
   }
 
-  func forceResignFirstResponder() {
-    if textManager.isFocused {
+  public func forceResignFirstResponder() {
+    if isFocused {
 #if os(macOS)
       NSApplication.shared.keyWindow?.makeFirstResponder(nil)
 #else
@@ -45,46 +53,51 @@ struct SecureFieldView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
 #endif
     }
 
-    textManager.isFocused = false
     isFocused = false
   }
+}
+
+@ExpoView<SecureFieldProps, SecureFieldState>
+public struct SecureFieldView: View {
+  @FocusState private var isFocused: Bool
 
   private var promptText: Text? {
-    guard let slot = props.children?.slot("placeholder") else { return nil }
+    guard let slot = children.slot("placeholder") else { return nil }
     return slot.props.children?
       .compactMap { ($0.childView as? TextView)?.buildText() }
       .first
   }
 
-  var body: some View {
+  public var body: some View {
     StatefulSecureField(
-      state: props.text,
+      textState: state.effectiveText,
       props: props,
-      textManager: textManager,
+      viewState: state,
       isFocused: $isFocused,
       promptText: promptText
     )
+    .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 }
 
 private struct StatefulSecureField: View {
-  @ObservedObject var state: ObservableState
-  @ObservedObject var props: SecureFieldProps
-  @ObservedObject var textManager: TextFieldManager
+  @ObservedObject var textState: ObservableState
+  let props: SecureFieldProps
+  @ObservedObject var viewState: SecureFieldState
   @FocusState.Binding var isFocused: Bool
   let promptText: Text?
 
-  // See `StatefulTextField.userMutatingState` in TextFieldView.swift.
-  @State private var userMutatingState = false
-
   private var textBinding: Binding<String> {
     Binding(
-      get: { (state.value as? String) ?? "" },
+      get: { (textState.value as? String) ?? "" },
       set: { newValue in
-        let current = (state.value as? String) ?? ""
+        let current = (textState.value as? String) ?? ""
         guard newValue != current else { return }
-        userMutatingState = true
-        state.value = newValue
+        viewState.lastTypedText = newValue
+        textState.value = newValue
+        let text = props.maxLength.map { newValue.prefix(utf16Count: $0) } ?? newValue
+        guard text != current else { return }
+        props.onTextChange(TextChangeEvent(value: text))
       }
     )
   }
@@ -95,28 +108,29 @@ private struct StatefulSecureField: View {
       text: textBinding,
       prompt: promptText
     )
-      .focused($isFocused)
-      .onAppear {
-        if props.autoFocus {
-          isFocused = true
-        }
+    .focused($isFocused)
+    .onAppear {
+      if props.autoFocus {
+        isFocused = true
       }
-      .onChange(of: state.value as? String) { newValue in
-        guard userMutatingState else { return }
-        if let max = props.maxLength, let str = newValue, str.count > max {
-          state.value = String(str.prefix(max))
-          return
-        }
-        userMutatingState = false
-        props.onTextChange(["value": newValue])
-        props.onTextChangeSync?.invoke(arguments: [newValue])
+    }
+    .onChange(of: textState.value as? String) { newValue in
+      guard let str = newValue, str == viewState.lastTypedText else { return }
+      if let max = props.maxLength, str.utf16.count > max {
+        let cut = str.prefix(utf16Count: max)
+        viewState.lastTypedText = cut
+        textState.value = cut
+        return
       }
-      .onChange(of: textManager.isFocused) { newValue in
-        isFocused = newValue
-      }
-      .onChange(of: isFocused) { newValue in
-        textManager.isFocused = newValue
-        props.onFocusChange(["value": newValue])
-      }
+      viewState.lastTypedText = nil
+      props.onTextChangeSync?.invoke(arguments: [str])
+    }
+    .onChange(of: viewState.isFocused) { newValue in
+      isFocused = newValue
+    }
+    .onChange(of: isFocused) { newValue in
+      viewState.isFocused = newValue
+      props.onFocusChange(FocusChangeEvent(value: newValue))
+    }
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "expo-sharing",
-  "version": "58.0.12",
+  "version": "59.0.4",
   "description": "Provides a way to share files directly with other compatible applications.",
   "keywords": [
     "android",
@@ -41,18 +41,15 @@
     "@expo/plist": "workspace:^"
   },
   "devDependencies": {
-    "@types/jest": "^29.2.1",
+    "@expo/internal-scripts": "workspace:*",
+    "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
-    "expo": "workspace:*",
-    "expo-module-scripts": "workspace:*"
+    "expo": "workspace:*"
   },
   "peerDependencies": {
     "expo": "*",
     "react": "*",
     "react-native": "*"
-  },
-  "jest": {
-    "preset": "expo-module-scripts"
   }
 }

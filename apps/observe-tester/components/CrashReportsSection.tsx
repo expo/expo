@@ -21,6 +21,7 @@ export function CrashReportsSection() {
       {CRASH_TRIGGERS.map(({ kind, title, description }) => (
         <Button
           key={kind}
+          testID={`crash-${kind}`}
           title={title}
           description={description}
           onPress={() => CrashTester?.triggerCrash(kind)}

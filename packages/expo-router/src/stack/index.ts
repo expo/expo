@@ -22,3 +22,5 @@ export type {
   StackToolbarSpacerProps,
   StackToolbarViewProps,
 } from '../layouts/stack-utils';
+
+export type { ToolbarAxisBehavior } from '../toolbar/axisBehavior';

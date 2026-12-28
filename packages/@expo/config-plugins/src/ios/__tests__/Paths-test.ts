@@ -2,7 +2,7 @@ import { vol } from 'memfs';
 import * as path from 'path';
 
 import rnFixture from '../../plugins/__tests__/fixtures/react-native-project';
-import { UnexpectedError } from '../../utils/errors';
+import { UnexpectedError, UnsupportedXcodeProjectFormatError } from '../../utils/errors';
 import * as WarningAggregator from '../../utils/warnings';
 import {
   findSchemeNames,
@@ -288,5 +288,15 @@ describe(getPBXProjectPath, () => {
       '/app/ios/app.xcodeproj/project.pbxproj': '',
     });
     expect(getPBXProjectPath('/app')).toBe('/app/ios/app.xcodeproj/project.pbxproj');
+  });
+
+  it(`throws an unsupported format error when the project uses project.xcproj`, () => {
+    vol.fromJSON({
+      '/app/ios/app.xcodeproj/project.xcproj': '',
+    });
+    expect(() => getPBXProjectPath('/app')).toThrow(UnsupportedXcodeProjectFormatError);
+    expect(() => getPBXProjectPath('/app')).toThrow(
+      'xcodebuild -project ios/app.xcodeproj -convert-project pbxproj'
+    );
   });
 });
