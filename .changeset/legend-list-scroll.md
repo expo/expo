@@ -1,5 +1,5 @@
 ---
-"expo": minor
+"expo": patch
 ---
 
 Add support for Legend List's optional synchronous scrolling adapter in Expo Go on Android and iOS.
