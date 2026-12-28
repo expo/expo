@@ -166,6 +166,32 @@ public final class LocationModuleNext: Module {
       }
     }
 
+    View(LocationButtonView.self) {
+      ViewName("LocationButton")
+
+      Events("onPermissionResult", "onError")
+
+      Prop("text") { (view: LocationButtonView, text: LocationButtonText?) in
+        view.text = text
+      }
+
+      Prop("backgroundColor") { (view: LocationButtonView, color: UIColor?) in
+        view.buttonBackgroundColor = color
+      }
+
+      Prop("tintColor") { (view: LocationButtonView, color: UIColor?) in
+        view.buttonTintColor = color
+      }
+
+      Prop("cornerRadius") { (view: LocationButtonView, radius: Double?) in
+        view.cornerRadius = radius
+      }
+
+      OnViewDidUpdateProps { (view: LocationButtonView) in
+        view.applyProps()
+      }
+    }
+
     Class(GeofencingHandle.self) {
       Constructor { (taskName: String) -> GeofencingHandle in
         try GeofencingHandle(taskName: taskName, accessGuard: accessGuard)

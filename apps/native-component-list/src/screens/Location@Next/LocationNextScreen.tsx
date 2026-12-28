@@ -1,6 +1,9 @@
 import {
   GeofencingHandle,
   Location,
+  LocationButton,
+  LocationButtonAndroidText,
+  LocationButtonIOSText,
   LocationProfile,
   LocationProvider,
   LocationUpdatesHandle,
@@ -533,6 +536,23 @@ export default function LocationNextScreen() {
               `${NOTIFICATION_PERMISSION_SHAPE}\nShows a dialog on Android 13 and later.\nThe foreground service runs whether or not this is granted.`,
               Location.requestNotificationPermissions
             )}
+          />
+        </Section>
+
+        <Section
+          title="Location button"
+          note="The system button. A tap asks for the precise location without the app calling requestForegroundPermissions.">
+          <LocationButton
+            text={{
+              ios: LocationButtonIOSText.SHARE_CURRENT_LOCATION,
+              android: LocationButtonAndroidText.SHARE_PRECISE_LOCATION,
+            }}
+            onPermissionResult={run(
+              'location button',
+              `${PERMISSION_SHAPE}\nOn iOS, the grant lasts until the app is no longer in use, like "Allow Once".`,
+              Location.getForegroundPermissions
+            )}
+            onError={({ message }) => Alert.alert('LocationButton', message)}
           />
         </Section>
 

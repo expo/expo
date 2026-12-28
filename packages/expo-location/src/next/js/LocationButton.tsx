@@ -25,30 +25,33 @@ let NativeLocationButtonView: ComponentType<NativeLocationButtonViewProps> | und
  * so the button stays visible when it scrolls out of the scroll view. A separate window, such as
  * a `Modal`, does cover it. Put the button outside scrollable content, where no view overlaps it.
  *
- * The component is available on Android only. On other platforms, it throws an
- * `UnavailabilityError`.
+ * On iOS, the component renders `CLLocationButton`. A tap grants the location until the app is no
+ * longer in use, also when the user denied the permission before.
+ *
+ * On iOS, a tap does not grant the location when the button is smaller than its content, has
+ * low contrast or is too transparent. See the
+ * [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/privacy).
  *
  * @example
  * ```tsx
- * {Platform.OS === 'android' && (
- *   <LocationButton
- *     text={{
- *       ios: LocationButtonIOSText.SHARE_CURRENT_LOCATION,
- *       android: LocationButtonAndroidText.SHARE_PRECISE_LOCATION,
- *     }}
- *     onPermissionResult={({ accuracy }) => {
- *       if (accuracy === LocationAccuracy.FULL) {
- *         Location.getPosition().then(setPosition);
- *       }
- *     }}
- *     onError={({ message }) => console.warn(message)}
- *   />
- * )}
+ * <LocationButton
+ *   text={{
+ *     ios: LocationButtonIOSText.SHARE_CURRENT_LOCATION,
+ *     android: LocationButtonAndroidText.SHARE_PRECISE_LOCATION,
+ *   }}
+ *   onPermissionResult={({ accuracy }) => {
+ *     if (accuracy === LocationAccuracy.FULL) {
+ *       Location.getPosition().then(setPosition);
+ *     }
+ *   }}
+ *   onError={({ message }) => console.warn(message)}
+ * />
  * ```
  * @platform android
+ * @platform ios
  */
 export function LocationButton(props: LocationButtonProps) {
-  if (Platform.OS !== 'android') {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') {
     throw new UnavailabilityError('expo-location', 'LocationButton');
   }
   NativeLocationButtonView ??= requireNativeView<NativeLocationButtonViewProps>(
@@ -61,7 +64,7 @@ export function LocationButton(props: LocationButtonProps) {
   return (
     <NativeLocationButtonView
       {...props}
-      text={text?.android}
+      text={Platform.OS === 'ios' ? text?.ios : text?.android}
       stretchesWidth={stretchesWidth}
       onPermissionResult={(event: NativeSyntheticEvent<LocationPermissionResponse>) => {
         const { status, granted, canAskAgain, expires, scope, accuracy } = event.nativeEvent;
