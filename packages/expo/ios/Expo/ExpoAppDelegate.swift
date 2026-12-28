@@ -39,7 +39,29 @@ open class ExpoAppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // The system can launch the app in the background without connecting a scene, e.g. for a region
+    // event or a background task. A scene of a regular launch connects well within this delay.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+      self.startReactNativeWithoutScene(launchOptions: launchOptions)
+    }
     return ExpoAppDelegateSubscriberManager.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Starts React Native in a window that isn't attached to a scene, unless it's already running.
+  /// `ExpoAppSceneDelegate` moves that window to the first scene that connects.
+  private func startReactNativeWithoutScene(launchOptions: [UIApplication.LaunchOptionsKey: Any]?) {
+    guard let provider = self as? ExpoReactNativeFactoryProvider,
+      let factory = provider.reactNativeFactory,
+      provider.window == nil else {
+      return
+    }
+    let window = UIWindow(frame: UIScreen.main.bounds)
+    provider.window = window
+    factory.startReactNative(
+      withModuleName: provider.reactNativeFactoryModuleName,
+      in: window,
+      launchOptions: launchOptions
+    )
   }
 
 #elseif os(macOS)
