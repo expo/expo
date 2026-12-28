@@ -1,6 +1,7 @@
 // Copyright 2019 650 Industries. All rights reserved.
 
 import ExpoModulesCore
+import EXUpdates
 import EXUpdatesInterface
 
 let e2eEventName = "Expo.updatesE2EStateChangeEvent"
@@ -12,7 +13,8 @@ public final class E2ETestModule: Module, UpdatesStateChangeListener {
   private var subscription: UpdatesStateChangeSubscription?
 
   public func updatesStateDidChange(_ event: [String : Any]) {
-    if (hasListener) {
+    let shouldEmit = methodQueue.sync { hasListener }
+    if shouldEmit {
       sendEvent(e2eEventName, event)
     }
   }
@@ -34,11 +36,11 @@ public final class E2ETestModule: Module, UpdatesStateChangeListener {
     }
 
     OnStartObserving(e2eEventName) {
-      hasListener = true
+      methodQueue.sync { hasListener = true }
     }
 
     OnStopObserving(e2eEventName) {
-      hasListener = false
+      methodQueue.sync { hasListener = false }
     }
 
     OnDestroy {
@@ -66,6 +68,27 @@ public final class E2ETestModule: Module, UpdatesStateChangeListener {
         return nil as Int?
       }
       return Int(floor(downloadFinishTime.timeIntervalSince(downloadStartTime) * 1000.0))
+    }
+
+    AsyncFunction("readCachedUpdateIdsAsync") { (promise: Promise) in
+      guard let directory = AppController.sharedInstance.updatesDirectory else {
+        promise.reject("ERR_UPDATES_E2E_READ", "No updatesDirectory initialized")
+        return
+      }
+      let database = UpdatesDatabase()
+      database.databaseQueue.async {
+        do {
+          let config = try UpdatesConfig.configWithExpoPlist(mergingOtherDictionary: nil)
+          try database.openDatabase(inDirectory: directory, logger: UpdatesLogger())
+          defer { database.closeDatabase() }
+          // The controller may still be reaping updates on its own connection.
+          _ = try database.execute(sql: "PRAGMA busy_timeout = 1000", withArgs: nil)
+          let updates = try database.allUpdates(withConfig: config)
+          promise.resolve(updates.map { $0.updateId.uuidString.lowercased() }.sorted())
+        } catch {
+          promise.reject("ERR_UPDATES_E2E_READ", error.localizedDescription)
+        }
+      }
     }
 
     AsyncFunction("readInternalAssetsFolderAsync") { (promise: Promise) in

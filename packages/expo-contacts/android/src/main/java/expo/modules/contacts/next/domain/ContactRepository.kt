@@ -3,6 +3,7 @@ package expo.modules.contacts.next.domain
 import android.content.ContentProviderOperation
 import android.content.ContentResolver
 import android.database.Cursor
+import android.net.Uri
 import android.provider.ContactsContract
 import expo.modules.contacts.next.ContactIdNotFoundException
 import expo.modules.contacts.next.domain.model.Appendable
@@ -184,7 +185,30 @@ class ContactRepository(val contentResolver: ContentResolver) {
         .forEach { _ -> queryAggregator.aggregateDataRow(cursor) }
     }
     val contacts = queryAggregator.buildContacts()
-    return@withContext if (contacts.isNotEmpty()) contacts[0] else null
+    return@withContext if (contacts.isNotEmpty()) {
+      contacts[0]
+    } else {
+      null
+    }
+  }
+
+  suspend fun getAllByUri(
+    extractableFields: Set<ExtractableField<*>>,
+    uri: Uri
+  ): List<ExistingContact> = withContext(Dispatchers.IO) {
+    val queryAggregator = QueryAggregator(extractableFields)
+    val queryBuilder = QueryBuilder(extractableFields)
+
+    contentResolver.safeQuery(
+      uri = uri,
+      projection = queryBuilder.buildJoinedProjection()
+    ).use { cursor ->
+      ensureActive()
+      cursor
+        .asSequence()
+        .forEach { _ -> queryAggregator.aggregateJoinedRow(cursor) }
+    }
+    return@withContext queryAggregator.buildContacts()
   }
 
   suspend fun getAllPaginated(

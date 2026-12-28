@@ -1,8 +1,8 @@
 import { requireNativeView } from 'expo';
 import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 /**
  * The type of chart to display.
@@ -102,6 +102,16 @@ export type PieChartStyle = {
    * Space between slices in points.
    */
   angularInset?: number;
+  /**
+   * Corner radius of each slice in points. On a donut, half the ring's thickness gives fully rounded ends.
+   * @default 0
+   */
+  cornerRadius?: number;
+  /**
+   * Opacity of each slice, from 0 to 1.
+   * @default 0.8
+   */
+  opacity?: number;
 };
 
 /**
@@ -213,17 +223,8 @@ const ChartNativeView: React.ComponentType<ChartProps> = requireNativeView('Expo
 export function Chart({
   style,
   data,
-  modifiers,
   referenceLines,
   ...props
 }: ChartProps & { style?: StyleProp<ViewStyle> }) {
-  return (
-    <ChartNativeView
-      data={data}
-      referenceLines={referenceLines}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...props}
-    />
-  );
+  return <ChartNativeView data={data} referenceLines={referenceLines} {...withModifiers(props)} />;
 }

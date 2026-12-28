@@ -32,7 +32,7 @@ const LOCAL_REQUIREMENTS = {
  * Keyed by tool name.
  */
 const SERVER_REQUIREMENTS = {
-  search_documentation: 'requires an EAS paid plan',
+  search_documentation: 'requires an Expo Services paid plan',
 };
 
 /**
@@ -59,6 +59,47 @@ const SERVER_EXAMPLE_PROMPTS = {
   workflow_run: 'run the build-and-deploy workflow',
   workflow_cancel: 'cancel the running workflow',
   workflow_validate: 'validate my workflow file',
+  observe_versions: 'list the app versions Observe has seen in the last 30 days',
+  observe_metrics_summary: 'did startup get slower in the latest iOS release',
+  observe_metrics: 'find the slowest cold launches this week',
+  observe_routes: 'which routes have the worst time to interactive on Android',
+  observe_event_names: 'which custom events is the app emitting',
+  observe_events: 'show the latest onboarding.completed events',
+  observe_session: 'show the timeline for session <session-id>',
+  observe_errors: 'list the most common errors and crashes from the last 7 days',
+  observe_error_occurrences: 'show the stack trace of the latest occurrence of error <fingerprint>',
+  observe_error_breakdown: 'which app versions and devices have error <fingerprint>',
+  observe_span_names: 'which kinds of network requests does the app record',
+  observe_spans: 'find network requests that took longer than 2 seconds today',
+  observe_trace: 'show every span of trace <trace-id>',
+  sentry_issue: 'show the stack trace and tags of Sentry issue <issue-id>',
+  usage_budget_get: 'check how much of my usage budget is left',
+  usage_budget_create: 'create a usage budget of 60 minutes for this task',
+  sandbox_create: 'create a sandbox for my project and run the tests',
+  sandbox_list: 'list my running sandboxes',
+  sandbox_wait: 'wait until the sandbox is ready',
+  sandbox_exec: 'run the test suite in the sandbox',
+  sandbox_write_stdin: 'show the latest output from the dev server in the sandbox',
+  sandbox_read_file: 'read package.json from the sandbox',
+  sandbox_artifact_create: 'upload the test report from the sandbox',
+  sandbox_artifact_get: 'get a download link for the test report',
+  sandbox_artifact_list: 'list the files uploaded from the sandbox',
+  sandbox_stop: 'stop the sandbox when the tests finish',
+  simulator_start: 'start a cloud iOS simulator with my latest build',
+  simulator_get: 'show the screen recording from the simulator session',
+  simulator_list: 'list my cloud simulator sessions for this branch',
+  simulator_stop: 'stop the cloud simulator',
+  automation_tap: 'tap the login button on the cloud simulator',
+  automation_take_screenshot: 'take a screenshot of the cloud simulator',
+  automation_find_view: "check that the view with testID 'submit-button' is visible",
+  automation_type: "type 'hello' into the search field",
+  automation_scroll: 'scroll down to the end of the list',
+  appstore_reviews: 'show the latest App Store reviews for my app',
+  appstore_reply_review: 'reply to the latest 1-star App Store review',
+  appstore_delete_review_response: 'delete my response to that App Store review',
+  playstore_crashes: 'show recent crashes and ANRs from Google Play',
+  playstore_reviews: "show this week's Google Play reviews",
+  playstore_reply_review: 'reply to the latest Google Play review',
 };
 
 /**

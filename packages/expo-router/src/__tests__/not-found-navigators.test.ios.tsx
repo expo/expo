@@ -45,17 +45,7 @@ jest.mock('react-native-screens', () => {
       Host: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
       Screen: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
     },
-  };
-});
-
-jest.mock('react-native-screens/experimental', () => {
-  const { View }: typeof import('react-native') = jest.requireActual('react-native');
-  const actual = jest.requireActual(
-    'react-native-screens/experimental'
-  ) as typeof import('react-native-screens/experimental');
-
-  return {
-    ...actual,
+    // react-native-screens 5 exports `Stack` from the main entry.
     Stack: {
       Host: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
       Screen: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
@@ -206,8 +196,8 @@ describe.each(navigatorLayouts)('%s', (_, Layout) => {
   it.each([
     ['explicitly', true],
     ['implicitly', false],
-  ])('opens +not-found when it is %s declared', (_, explicitNotFound) => {
-    renderRouter({
+  ])('opens +not-found when it is %s declared', async (_, explicitNotFound) => {
+    await renderRouter({
       _layout: () => Layout(explicitNotFound),
       index: () => <View testID="index" />,
       '+not-found': () => <Text testID="not-found">Not found</Text>,
@@ -215,7 +205,7 @@ describe.each(navigatorLayouts)('%s', (_, Layout) => {
 
     expect(screen.getByTestId('index')).toBeVisible();
 
-    act(() => router.push('/unknown'));
+    await act(() => router.push('/unknown'));
 
     expect(screen.getByTestId('not-found')).toBeVisible();
     expect(screen).toHavePathname('/unknown');

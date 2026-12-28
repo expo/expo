@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
@@ -16,14 +17,12 @@ import expo.modules.notifications.notifications.SoundResolver
 import expo.modules.notifications.notifications.enums.NotificationPriority
 import expo.modules.notifications.notifications.interfaces.INotificationContent
 import expo.modules.notifications.notifications.model.NotificationAction
-import expo.modules.notifications.notifications.model.NotificationCategory
 import expo.modules.notifications.notifications.model.NotificationRequest
 import expo.modules.notifications.notifications.model.NotificationResponse
 import expo.modules.notifications.notifications.model.TextInputNotificationAction
 import expo.modules.notifications.service.NotificationsService
 import expo.modules.notifications.service.NotificationsService.Companion.createNotificationResponseIntent
 import expo.modules.notifications.service.delegates.SharedPreferencesNotificationCategoriesStore
-import java.io.IOException
 import kotlin.math.max
 import kotlin.math.min
 
@@ -40,31 +39,7 @@ open class ExpoNotificationBuilder(
     builder: NotificationCompat.Builder,
     categoryIdentifier: String
   ) {
-    var actions = emptyList<NotificationAction>()
-    try {
-      val category: NotificationCategory? = store.getNotificationCategory(categoryIdentifier)
-      if (category != null) {
-        actions = category.actions
-      }
-    } catch (e: ClassNotFoundException) {
-      Log.e(
-        "expo-notifications",
-        String.format(
-          "Could not read category with identifier: %s. %s",
-          categoryIdentifier,
-          e.message
-        )
-      )
-    } catch (e: IOException) {
-      Log.e(
-        "expo-notifications",
-        String.format(
-          "Could not read category with identifier: %s. %s",
-          categoryIdentifier,
-          e.message
-        )
-      )
-    }
+    val actions = store.getNotificationCategory(categoryIdentifier)?.actions?.map { it.toNotificationAction() } ?: return
     for (action in actions) {
       if (action is TextInputNotificationAction) {
         builder.addAction(buildTextInputAction(action))
@@ -113,6 +88,11 @@ open class ExpoNotificationBuilder(
     notificationContent.categoryId?.let { addActionsToBuilder(builder, it) }
 
     applySoundsAndVibrations(content, builder)
+
+    content.group?.let {
+      builder.setGroup(it)
+      builder.setDeleteIntent(NotificationsService.createGroupedNotificationDeletedIntent(context, notification))
+    }
 
     if (content.body != null) {
       // Add body - JSON data - to extras
@@ -402,5 +382,38 @@ open class ExpoNotificationBuilder(
       }
       return null
     }
+
+    /**
+     * Decodes the image at [uri] (`file://` or `content://`) for use as the large icon.
+     * Aim for 256px on the shorter edge (64dp at xxxhdpi), but cap the longer edge
+     * at 1024px to bound memory use for panoramic images.
+     */
+    @JvmStatic
+    fun largeIconFromUri(context: Context, uri: Uri): Bitmap? {
+      return try {
+        val resolver = context.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+          Log.e("expo-notifications", "Could not decode the notification image at $uri.")
+          return null
+        }
+        val shortEdge = min(bounds.outWidth, bounds.outHeight)
+        val longEdge = max(bounds.outWidth, bounds.outHeight)
+        val shortEdgeSample = Integer.highestOneBit(shortEdge / LARGE_ICON_MIN_SIZE)
+        // Round up to a power of two without doubling the sample at an exact boundary.
+        val longEdgeSample = Integer.highestOneBit((longEdge - 1) / LARGE_ICON_MAX_SIZE) * 2
+        val options = BitmapFactory.Options().apply {
+          inSampleSize = maxOf(1, shortEdgeSample, longEdgeSample)
+        }
+        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+      } catch (e: Exception) {
+        Log.e("expo-notifications", "Could not read the notification image at $uri.", e)
+        null
+      }
+    }
+
+    private const val LARGE_ICON_MIN_SIZE = 256
+    private const val LARGE_ICON_MAX_SIZE = 1024
   }
 }

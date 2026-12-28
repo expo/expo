@@ -1,14 +1,101 @@
 # Changelog
 
-## Unpublished
+## 59.0.3
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [Internal] Remove unused React Native deep-import modules and type declarations, and reference `react-native` root types in `expo-dev-client`. ([#55599](https://github.com/expo/expo/pull/55599) by [@huntie](https://github.com/huntie))
+- [Internal] Drop `RCTModalHostViewNativeComponent` and `LogBoxLog` deep `react-native/Libraries/*` imports from `logbox-rn-polyfill`. ([#55602](https://github.com/expo/expo/pull/55602) by [@huntie](https://github.com/huntie))
+
+## 59.0.2
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Replace glob with filesystem directory listings. ([#52762](https://github.com/expo/expo/pull/52762) by [@kitten](https://github.com/kitten))
+- Correctly resolve `@expo/log-box/lib` to its native implementation. ([#54434](https://github.com/expo/expo/pull/54434) by [@hassankhan](https://github.com/hassankhan))
+- Remove the unused `com.google.android.material:material` dependency on Android. ([#52322](https://github.com/expo/expo/pull/52322) by [@lukmccall](https://github.com/lukmccall))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- [iOS] Read `EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX` and `EXPO_DEBUG_LOG_BOX` from the `ExpoLogBoxSettings` package when built with SwiftPM. ([#54609](https://github.com/expo/expo/pull/54609) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/dom-webview@59.0.0
+  - @expo/log-box-utils@59.0.0
+
+## 58.0.13
+
+### Patch Changes
+
+- Fix `window.ReactNativeWebView.injectedObjectJson is not a function` error in the log box WebView on Android and iOS. ([#51868](https://github.com/expo/expo/pull/51868) by [@krystofwoldrich-agent](https://github.com/krystofwoldrich-agent))
+
+## 58.0.12
+
+### Patch Changes
+
+- [Internal] Bump `react-native-web` to `~0.21.4`. ([#51260](https://github.com/expo/expo/pull/51260) by [@zoontek](https://github.com/zoontek))
+- Updated dependencies. ([#51185](https://github.com/expo/expo/pull/51185))
+  - @expo/log-box-utils@58.0.2
+
+## 58.0.11
+
+### Patch Changes
+
+- [Internal] Import React Native internals from `react-native/unstable-internals-do-not-use`. ([#50860](https://github.com/expo/expo/pull/50860) by [@huntie](https://github.com/huntie))
+
+## 58.0.10
+
+### Patch Changes
+
+- Expand the call stack and show its code frame when every frame is collapsed, like React Native's LogBox. ([#50976](https://github.com/expo/expo/pull/50976) by [@ramonclaudio](https://github.com/ramonclaudio))
+
+## 58.0.9
+
+### Patch Changes
+
+- [Internal] Bump `react-native-web` to `~0.21.3`. ([#50458](https://github.com/expo/expo/pull/50458) by [@hassankhan](https://github.com/hassankhan))
+
+## 58.0.8
+
+### Patch Changes
+
+- [Android] Only enable LogBox WebView debugging in debuggable apps. ([#49529](https://github.com/expo/expo/pull/49529) by [@kosumic](https://github.com/kosumic))
+
+## 58.0.7
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50762](https://github.com/expo/expo/pull/50762))
+  - @expo/dom-webview@58.0.2
+  - @expo/log-box-utils@58.0.1
+
+## 58.0.6 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.5 — 2026-09-25
 
 ### 🐛 Bug fixes
 
-### 💡 Others
+- [iOS] Fix `with-node.sh` ignoring the app's `NODE_BINARY` and `.xcode.env` when building without CocoaPods. ([#50084](https://github.com/expo/expo/pull/50084) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.4 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.3 — 2026-09-16
 

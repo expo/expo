@@ -1,9 +1,11 @@
 {
   "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "publishPrebuilds": true,
   "products": [
     {
       "name": "EASClient",
       "podName": "EASClient",
+      "headersXCFramework": true,
       "platforms": ["iOS(\"16.4\")"],
       "externalDependencies": [
         "ReactNativeDependencies",
@@ -11,19 +13,19 @@
         "Hermes",
         "expo-modules-core/ExpoModulesCore"
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "EASClient",
-          "path": "ios/EASClient",
-          "pattern": "**/*.swift",
           "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
             "expo-modules-core/ExpoModulesCore"
           ],
-          "linkedFrameworks": ["Foundation"]
+          "linkedFrameworks": ["Foundation"],
+          "resources": [{ "path": "ios/EASClient/PrivacyInfo.xcprivacy", "rule": "copy" }]
         }
       ]
     }

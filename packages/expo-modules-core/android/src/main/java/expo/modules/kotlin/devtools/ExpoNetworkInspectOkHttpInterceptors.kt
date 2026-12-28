@@ -24,6 +24,9 @@ internal val delegate: ExpoNetworkInspectOkHttpInterceptorsDelegate = ExpoReques
 class ExpoNetworkInspectOkHttpNetworkInterceptor : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response {
     val request = chain.request()
+    if (ExpoNetworkReporter.isReported(request)) {
+      return chain.proceed(request)
+    }
     val response = chain.proceed(request)
     try {
       val redirectResponse = request.tag(RedirectResponse::class.java)
@@ -36,7 +39,11 @@ class ExpoNetworkInspectOkHttpNetworkInterceptor : Interceptor {
           it.priorResponse = response
         }
       } else {
-        val body = if (shouldParseBody(response)) peekResponseBody(response) else null
+        val body = if (shouldParseBody(response)) {
+          peekResponseBody(response)
+        } else {
+          null
+        }
         delegate.didReceiveResponse(requestId, request, response, body)
         body?.close()
       }

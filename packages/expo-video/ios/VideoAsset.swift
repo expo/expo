@@ -60,7 +60,7 @@ internal class VideoAsset: AVURLAsset, @unchecked Sendable {
     let composite = variantKey.isEmpty ? url.absoluteString : url.absoluteString + "#" + variantKey
     let hashedData = SHA256.hash(data: Data(composite.utf8))
     let hashString = hashedData.compactMap { String(format: "%02x", $0) }.joined()
-    let parsedExtension = fileExtension.starts(with: ".") || fileExtension.isEmpty ? fileExtension : ("." + fileExtension)
+    let parsedExtension = fileExtension.hasPrefix(".") || fileExtension.isEmpty ? fileExtension : ("." + fileExtension)
     let hashFilename = hashString + parsedExtension
 
     guard var cachesDirectory = try? FileManager.default.url(

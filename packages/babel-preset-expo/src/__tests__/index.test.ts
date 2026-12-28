@@ -80,6 +80,26 @@ describe('flow + esm', () => {
     expect(results.code).toMatch('import foo');
     expect(results.code).not.toMatch('CustomFlowType');
   });
+
+  // Calls from outside Metro, e.g. `babel-jest`, rely on the preset's own Flow parser plugin.
+  it('parses and strips variance modifiers on mapped types', () => {
+    const sourceCode = `
+/**
+ * @flow strict
+ */
+type Writable<T: {...}> = {-readonly [K in keyof T]: T[K]};
+export const value: Writable<{a: 1}> = {a: 1};
+`;
+
+    const { code } = babel.transformSync(sourceCode, {
+      ...BABEL_OPTIONS,
+      filename: '/unknown.js',
+      caller: getCaller({ name: 'babel-jest', supportsStaticESM: true }),
+    })!;
+
+    expect(code).not.toMatch('Writable');
+    expect(code).toMatch(/export (const|var) value = \{/);
+  });
 });
 
 it(`compiles samples with Metro targeting Hermes`, () => {

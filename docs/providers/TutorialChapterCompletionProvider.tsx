@@ -1,6 +1,6 @@
+import { useLocalStorage } from '@expo/styleguide';
 import { createContext, useContext, useEffect, useMemo, PropsWithChildren } from 'react';
 
-import { useLocalStorage } from '~/common/useLocalStorage';
 import {
   type Chapter,
   TUTORIAL_CHAPTERS,
@@ -49,18 +49,22 @@ export const TutorialChapterCompletionProvider = ({ children }: PropsWithChildre
   const [easMap, setEasMap] = useLocalStorage<CompletionMap>({
     name: 'EAS_TUTORIAL',
     defaultValue: {},
+    prefix: '@expo-docs/useLocalStorage/',
   });
   const [getStartedMap, setGetStartedMap] = useLocalStorage<CompletionMap>({
     name: 'GET_STARTED',
     defaultValue: {},
+    prefix: '@expo-docs/useLocalStorage/',
   });
   const [buildWithAiMap, setBuildWithAiMap] = useLocalStorage<CompletionMap>({
     name: 'BUILD_WITH_AI',
     defaultValue: {},
+    prefix: '@expo-docs/useLocalStorage/',
   });
   const [cicdMap, setCicdMap] = useLocalStorage<CompletionMap>({
     name: 'CICD_TUTORIAL',
     defaultValue: {},
+    prefix: '@expo-docs/useLocalStorage/',
   });
 
   useEffect(() => {

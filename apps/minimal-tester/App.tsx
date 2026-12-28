@@ -69,7 +69,7 @@ export function ImageExample() {
   return (
     <View style={styles.exampleContainer}>
       <Image style={styles.image} source={{ uri }} />
-      <Text>
+      <Text style={styles.caption}>
         Image from RN core to test TurboModuleDelegate on iOS. If you see the first image but not
         the second, that's a bug.
       </Text>
@@ -260,6 +260,9 @@ const styles = StyleSheet.create({
       ios: { color: PlatformColor('labelColor') },
     }),
   },
+  caption: Platform.select({
+    ios: { color: PlatformColor('labelColor') },
+  }),
   videoExample: {
     justifyContent: 'center',
   },

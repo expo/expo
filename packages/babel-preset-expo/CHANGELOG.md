@@ -1,14 +1,137 @@
 # Changelog
 
-## Unpublished
+## 59.0.6
 
-### 🛠 Breaking changes
+No changes in this release.
 
-### 🎉 New features
+## 59.0.5
 
-### 🐛 Bug fixes
+No changes in this release.
 
-### 💡 Others
+## 59.0.4
+
+### Patch Changes
+
+- Fix the env-vars plugin keeping the last transformed file in memory in each Metro transform worker. ([#55558](https://github.com/expo/expo/pull/55558) by [@yhpark](https://github.com/yhpark))
+- Handle `export { loader }`, `export { getData as loader }`, and `export { loader } from './file'` in Expo Router routes. Keep the exported helpers that a loader uses in loader bundles. ([#55275](https://github.com/expo/expo/pull/55275) by [@hassankhan](https://github.com/hassankhan))
+
+## 59.0.3
+
+No changes in this release.
+
+## 59.0.2
+
+### Patch Changes
+
+- Parse Flow files with `flow-parser` instead of `hermes-parser`, which adds support for newer Flow syntax, such as variance modifiers on mapped types, when Babel runs outside Metro (for example, in Jest). ([#55596](https://github.com/expo/expo/pull/55596) by [@robhogan](https://github.com/robhogan))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0. ([#55516](https://github.com/expo/expo/pull/55516) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Fix Hermes production compilation of async arrow functions with destructured rest parameters. ([#52991](https://github.com/expo/expo/pull/52991) by [@kitten](https://github.com/kitten))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- Register the exports of `"use server"` files as React does: register only exports that are functions, after the module body runs, and support re-exported, destructured, class, enum, namespace, and default expression exports. Namespace and type exports are no longer Server Function references, and client references support export names that are not identifiers. ([#54693](https://github.com/expo/expo/pull/54693) by [@kitten](https://github.com/kitten))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52224](https://github.com/expo/expo/pull/52224), [#53258](https://github.com/expo/expo/pull/53258), [#52652](https://github.com/expo/expo/pull/52652), [#49017](https://github.com/expo/expo/pull/49017), [#53287](https://github.com/expo/expo/pull/53287), [#53866](https://github.com/expo/expo/pull/53866), [#52355](https://github.com/expo/expo/pull/52355), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#53701](https://github.com/expo/expo/pull/53701), [#51524](https://github.com/expo/expo/pull/51524), [#53704](https://github.com/expo/expo/pull/53704), [#53383](https://github.com/expo/expo/pull/53383), [#53233](https://github.com/expo/expo/pull/53233), [#53206](https://github.com/expo/expo/pull/53206), [#52303](https://github.com/expo/expo/pull/52303), [#52920](https://github.com/expo/expo/pull/52920), [#52921](https://github.com/expo/expo/pull/52921), [#52919](https://github.com/expo/expo/pull/52919), [#54338](https://github.com/expo/expo/pull/54338), [#52507](https://github.com/expo/expo/pull/52507))
+  - expo-widgets@59.0.0
+
+## 58.0.20
+
+No changes in this release.
+
+## 58.0.19
+
+No changes in this release.
+
+## 58.0.18
+
+### Patch Changes
+
+- Drop Hermes v1 transform workaround plugins. Three transforms existed to work around Hermes v1 issues, which have since been resolved in Hermes 260318099.0.x. ([#51687](https://github.com/expo/expo/pull/51687) by [@kitten](https://github.com/kitten))
+
+## 58.0.17
+
+No changes in this release.
+
+## 58.0.16
+
+No changes in this release.
+
+## 58.0.15
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.0. ([#51613](https://github.com/expo/expo/pull/51613) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [Internal] Drop unused `EXPO_PROJECT_ROOT` and `EXPO_ROUTER_ABS_APP_ROOT` variables and corresponding invalidation. ([#51540](https://github.com/expo/expo/pull/51540) by [@kitten](https://github.com/kitten))
+
+## 58.0.14
+
+### Patch Changes
+
+- Update to `@expo/metro@~58.0.0` (promoted to stable for SDK 58). ([#51549](https://github.com/expo/expo/pull/51549) by [@kitten](https://github.com/kitten))
+
+## 58.0.13
+
+No changes in this release.
+
+## 58.0.12
+
+### Patch Changes
+
+- [Internal] Bump `babel-plugin-react-native-web` to `~0.21.4`. ([#51260](https://github.com/expo/expo/pull/51260) by [@zoontek](https://github.com/zoontek))
+- Remapped `import.meta.url` under Jest to the module's `file://` URL. `jest-expo` now reports `bundler: 'jest'` to Babel. ([#51110](https://github.com/expo/expo/pull/51110) by [@abappi19](https://github.com/abappi19))
+
+## 58.0.11
+
+### Patch Changes
+
+- [Internal] Bootstrap React Native through `react-native/setup-env` instead of `InitializeCore`. ([#50863](https://github.com/expo/expo/pull/50863) by [@huntie](https://github.com/huntie))
+- [Internal] Import React Native internals from `react-native/unstable-internals-do-not-use`. ([#50860](https://github.com/expo/expo/pull/50860) by [@huntie](https://github.com/huntie))
+
+## 58.0.10
+
+No changes in this release.
+
+## 58.0.9
+
+### Patch Changes
+
+- [Internal] Bump `babel-plugin-react-native-web` to `~0.21.3`. ([#50458](https://github.com/expo/expo/pull/50458) by [@hassankhan](https://github.com/hassankhan))
+
+## 58.0.8
+
+No changes in this release.
+
+## 58.0.7
+
+No changes in this release.
+
+## 58.0.6
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.5 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.4 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.3 — 2026-09-16
 

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, jest, test } from '@jest/globals';
+import { describe, expect, jest, test } from '@jest/globals';
 import { act, fireEvent, isHiddenFromAccessibility, render } from '@testing-library/react-native';
-import { Button, Platform, View } from 'react-native';
+import { Button, View } from 'react-native';
 
 import { NavigationContainer } from '../../core/__tests__/__fixtures__/NavigationContainer';
 import {
@@ -27,10 +27,6 @@ const nestedInitialState = createTestState(['A', 'B'], { B: ['C'] });
 
 expectNoUnexpectedWarnings();
 
-afterEach(() => {
-  jest.restoreAllMocks();
-});
-
 test('renders a native-stack navigator with screens', async () => {
   const Test = ({ route, navigation }: NativeStackScreenProps<StackParamList>) => (
     <View>
@@ -42,7 +38,7 @@ test('renders a native-stack navigator with screens', async () => {
 
   const Stack = createNativeStackNavigator<StackParamList>();
 
-  const { getByText, queryByText } = render(
+  const { getByText, queryByText } = await render(
     <NavigationContainer initialState={initialState}>
       <Stack.Navigator>
         <Stack.Screen name="A" component={Test} />
@@ -55,7 +51,7 @@ test('renders a native-stack navigator with screens', async () => {
   expect(queryByText('Screen B')).toBeNull();
 
   await act(async () => {
-    fireEvent.press(getByText(/go to b/i));
+    await fireEvent.press(getByText(/go to b/i));
   });
 
   expect(isHiddenFromAccessibility(queryByText('Screen A'))).toBe(true);
@@ -63,36 +59,7 @@ test('renders a native-stack navigator with screens', async () => {
 });
 
 describe('useHeaderHeight in native-stack', () => {
-  test('returns header height on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={initialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B" component={Test} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
   test('returns header height on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -101,7 +68,7 @@ describe('useHeaderHeight in native-stack', () => {
 
     const Stack = createNativeStackNavigator<StackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
           <Stack.Screen name="A" component={Test} />
@@ -112,41 +79,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(44);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(44);
-  });
-
-  test('returns header height on Web', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={initialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B" component={Test} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
   });
 
   test('returns header height in modal on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -155,7 +93,7 @@ describe('useHeaderHeight in native-stack', () => {
 
     const Stack = createNativeStackNavigator<StackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
           <Stack.Screen name="A" component={Test} />
@@ -172,14 +110,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(44);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(56);
   });
 
   test('returns header height with transparent header on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -188,7 +124,7 @@ describe('useHeaderHeight in native-stack', () => {
 
     const Stack = createNativeStackNavigator<StackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
           <Stack.Screen
@@ -212,54 +148,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(44);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(56);
   });
 
-  test('returns header height with transparent header on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={initialState}>
-        <Stack.Navigator>
-          <Stack.Screen
-            name="A"
-            component={Test}
-            options={{
-              headerTransparent: true,
-            }}
-          />
-          <Stack.Screen
-            name="B"
-            component={Test}
-            options={{
-              presentation: 'modal',
-              headerTransparent: true,
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
   test("doesn't return header height with headerShown: false on iOS", async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -268,7 +162,7 @@ describe('useHeaderHeight in native-stack', () => {
 
     const Stack = createNativeStackNavigator<StackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
           <Stack.Screen name="A" component={Test} options={{ headerShown: false }} />
@@ -279,68 +173,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(0);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(44);
   });
 
-  test("doesn't return header height with headerShown: false on Android", async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={initialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} options={{ headerShown: false }} />
-          <Stack.Screen name="B" component={Test} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(0);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
-  test("doesn't return header height with headerShown: false on Web", async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={initialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} options={{ headerShown: false }} />
-          <Stack.Screen name="B" component={Test} />
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(0);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
   test('returns header height in nested stack on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -350,7 +188,7 @@ describe('useHeaderHeight in native-stack', () => {
     const Stack = createNativeStackNavigator<StackParamList>();
     const NestedStack = createNativeStackNavigator<NestedStackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={nestedInitialState}>
         <Stack.Navigator>
           <Stack.Screen name="A" component={Test} />
@@ -367,14 +205,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(44);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(44);
   });
 
   test('returns parent header height in nested stack when headerShown: false on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -384,7 +220,7 @@ describe('useHeaderHeight in native-stack', () => {
     const Stack = createNativeStackNavigator<StackParamList>();
     const NestedStack = createNativeStackNavigator<NestedStackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={nestedInitialState}>
         <Stack.Navigator>
           <Stack.Screen name="A" component={Test} />
@@ -401,14 +237,12 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(44);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(44);
   });
 
   test('returns header height 0 in nested stack when headerShown: false on both screens on iOS', async () => {
-    jest.replaceProperty(Platform, 'OS', 'ios');
-
     let headerHeight;
     const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
       headerHeight = useHeaderHeight();
@@ -418,7 +252,7 @@ describe('useHeaderHeight in native-stack', () => {
     const Stack = createNativeStackNavigator<StackParamList>();
     const NestedStack = createNativeStackNavigator<NestedStackParamList>();
 
-    const { findByText } = render(
+    const { findByText } = await render(
       <NavigationContainer initialState={nestedInitialState}>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="A" component={Test} />
@@ -435,211 +269,7 @@ describe('useHeaderHeight in native-stack', () => {
 
     expect(headerHeight).toBe(0);
     await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(0);
-  });
-
-  test('returns header height in nested stack on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator>
-                <NestedStack.Screen name="C" component={Test} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
-  test('returns parent header height in nested stack when headerShown: false on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator>
-                <NestedStack.Screen name="C" component={Test} options={{ headerShown: false }} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
-  test('returns header height 0 in nested stack when headerShown: false on both screens on Android', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator screenOptions={{ headerShown: false }}>
-                <NestedStack.Screen name="C" component={Test} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(0);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(0);
-  });
-
-  test('returns header height in nested stack on Web', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator>
-                <NestedStack.Screen name="C" component={Test} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
-  test('returns parent header height in nested stack when headerShown: false on Web', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator>
-                <NestedStack.Screen name="C" component={Test} options={{ headerShown: false }} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(64);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
-    });
-    expect(headerHeight).toBe(64);
-  });
-
-  test('returns header height 0 in nested stack when headerShown: false on both screens on Web', async () => {
-    jest.replaceProperty(Platform, 'OS', 'web');
-
-    let headerHeight;
-    const Test = ({ navigation }: NativeStackScreenProps<StackParamList>) => {
-      headerHeight = useHeaderHeight();
-      return <Button onPress={() => navigation.navigate('B')} title="Go to B" />;
-    };
-
-    const Stack = createNativeStackNavigator<StackParamList>();
-    const NestedStack = createNativeStackNavigator<NestedStackParamList>();
-
-    const { findByText } = render(
-      <NavigationContainer initialState={nestedInitialState}>
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="A" component={Test} />
-          <Stack.Screen name="B">
-            {() => (
-              <NestedStack.Navigator screenOptions={{ headerShown: false }}>
-                <NestedStack.Screen name="C" component={Test} />
-              </NestedStack.Navigator>
-            )}
-          </Stack.Screen>
-        </Stack.Navigator>
-      </NavigationContainer>
-    );
-
-    expect(headerHeight).toBe(0);
-    await act(async () => {
-      fireEvent.press(await findByText(/go to b/i));
+      await fireEvent.press(await findByText(/go to b/i));
     });
     expect(headerHeight).toBe(0);
   });

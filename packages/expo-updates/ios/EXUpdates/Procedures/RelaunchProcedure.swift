@@ -66,10 +66,10 @@ final class RelaunchProcedure: StateMachineProcedure {
   }
 
   func run(procedureContext: ProcedureContext) {
-    procedureContext.processStateEvent(.restart)
     launcherWithDatabase.launchUpdate(withSelectionPolicy: selectionPolicy) { error, success in
       DispatchQueue.main.async {
         if success {
+          procedureContext.processStateEvent(.restart)
           self.setLauncher(self.launcherWithDatabase)
           self.requestStartErrorMonitoring()
           RCTReloadCommandSetBundleURL(self.launcherWithDatabase.launchAssetUrl)
@@ -90,9 +90,12 @@ final class RelaunchProcedure: StateMachineProcedure {
           procedureContext.resetStateAfterRestart()
           procedureContext.onComplete()
         } else {
-          // swiftlint:disable:next force_unwrapping
-          self.logger.error(cause: UpdatesError.relaunchProcedureFailedToRelaunch(cause: error!))
-          self.errorBlock(UpdatesReloadException())
+          let reloadException = UpdatesReloadException()
+          self.logger.error(
+            .launchFailed,
+            values: ["launch": "relaunch", "cause": error?.localizedDescription ?? reloadException.localizedDescription]
+          )
+          self.errorBlock(reloadException)
           procedureContext.onComplete()
         }
       }

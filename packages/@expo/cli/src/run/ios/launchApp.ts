@@ -9,6 +9,7 @@ import type { DevServerManager } from '../../start/server/DevServerManager';
 import { parsePlistAsync } from '../../utils/plist';
 import { profile } from '../../utils/profile';
 import { event } from '../events';
+import { waitForReusedDevServerAsync } from '../waitForReusedDevServer';
 import * as XcodeBuild from './XcodeBuild';
 import type { BuildProps } from './XcodeBuild.types';
 import { getAppDeltaDirectory, installOnDeviceAsync } from './appleDevice/installOnDeviceAsync';
@@ -26,6 +27,7 @@ export async function launchAppAsync(
     isSimulator: boolean;
     device: NonNullable<BuildProps['device']>;
     shouldStartBundler: boolean;
+    reusedDevServerPort?: number;
   },
   appId?: string
 ) {
@@ -64,6 +66,10 @@ export async function launchAppAsync(
     await SimulatorLogStreamer.getStreamer(device.device, {
       appId,
     }).attachAsync();
+  }
+
+  if (props.reusedDevServerPort != null) {
+    await waitForReusedDevServerAsync(props.reusedDevServerPort);
   }
 
   await manager.getDefaultDevServer().openCustomRuntimeAsync(

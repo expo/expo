@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Expo Test Suite Linking Redirect</title>
+  </head>
+  <body>
+    <h1>Expo Test Suite Linking Redirect</h1>
+    <p id="status">Waiting for a valid <code>linkingUri</code> query parameter.</p>
+    <p><a id="redirect-link" hidden>Return to app</a></p>
+
+    <script>
+      (function () {
+        var ALLOWED_SCHEMES =
+          /^(?:exp|exps|bareexpo|test-suite|exp\+test-suite|exp\+bare-expo):\/\//i;
+
+        function getRawParam(name) {
+          var search = document.location.search;
+          if (!search) {
+            return null;
+          }
+          // Avoid URLSearchParams here because it decodes '+' as a space,
+          // and Linking.js passes Linking.createURL('++') unencoded.
+          var pattern = new RegExp('[?&]' + name + '=([^&]*)');
+          var match = search.match(pattern);
+          if (!match) {
+            return null;
+          }
+          try {
+            return decodeURIComponent(match[1]);
+          } catch {
+            return match[1];
+          }
+        }
+
+        var statusEl = document.getElementById('status');
+        var linkEl = document.getElementById('redirect-link');
+        var linkingUri = getRawParam('linkingUri');
+
+        if (
+          !linkingUri ||
+          /[\x00-\x1f\x7f\s]/.test(linkingUri) ||
+          !ALLOWED_SCHEMES.test(linkingUri)
+        ) {
+          statusEl.textContent =
+            'Missing or unsupported linkingUri parameter. Allowed schemes: exp, exps, bareexpo, test-suite, exp+test-suite, exp+bare-expo.';
+          return;
+        }
+
+        var targetUrl =
+          linkingUri + 'message=' + encodeURIComponent('Redirected automatically by timer');
+
+        linkEl.href = targetUrl;
+        linkEl.hidden = false;
+        statusEl.textContent = 'Redirecting back to app...';
+
+        var delayParam = parseInt(getRawParam('delay') || '0', 10);
+        var delayMs = isNaN(delayParam) ? 0 : Math.min(Math.max(delayParam, 0), 10000);
+
+        setTimeout(function () {
+          window.location.href = targetUrl;
+        }, delayMs);
+      })();
+    </script>
+  </body>
+</html>

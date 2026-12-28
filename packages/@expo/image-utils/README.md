@@ -18,3 +18,9 @@ This package can be configured using the following environment variables.
 When truthy, this will force global `sharp-cli` resolution methods like `isAvailableAsync()` and `findSharpInstanceAsync()` to fail. Other processes can use this to fallback on Jimp for image modifications. By default this is falsy (undefined).
 
 `findSharpInstanceAsync()` will throw an error if disabled because it shouldn't be invoked if `isAvailableAsync()` returns `false`.
+
+## Testing
+
+Run `pnpm test:e2e` only in a disposable environment with isolated Yarn settings. The [Sharp test](./e2e/__tests__/sharp-test.ts) sets Yarn’s `global-folder`, installs `sharp-cli` globally and deletes the setting without restoring its previous value.
+
+The `pretest:e2e` hook cleans and rebuilds the package before Jest starts.

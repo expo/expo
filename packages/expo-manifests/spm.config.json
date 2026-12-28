@@ -1,9 +1,11 @@
 {
   "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "publishPrebuilds": true,
   "products": [
     {
       "name": "EXManifests",
       "podName": "EXManifests",
+      "headersXCFramework": true,
       "platforms": ["iOS(\"16.4\")"],
       "externalDependencies": [
         "ReactNativeDependencies",
@@ -11,13 +13,11 @@
         "Hermes",
         "expo-modules-core/ExpoModulesCore"
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "EXManifests",
-          "path": "ios/EXManifests",
-          "pattern": "**/*.swift",
-          "exclude": ["Tests/**"],
           "dependencies": [
             "Hermes",
             "React",

@@ -1,5 +1,5 @@
 import invariant from 'invariant';
-import React, { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from 'react';
 import { Image, View, ImageSourcePropType, HostComponent } from 'react-native';
 
 import RNCWebViewModule from './NativeRNCWebViewModule';
@@ -29,10 +29,12 @@ const processDecelerationRate = (
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-constraint
 const useWarnIfChanges = <T extends unknown>(value: T, name: string) => {
   const ref = useRef(value);
-  if (ref.current !== value) {
-    console.warn(`Changes to property ${name} do nothing after the initial render.`);
-    ref.current = value;
-  }
+  useEffect(() => {
+    if (ref.current !== value) {
+      console.warn(`Changes to property ${name} do nothing after the initial render.`);
+      ref.current = value;
+    }
+  }, [value, name]);
 };
 
 const WebViewComponent = forwardRef<unknown, IOSWebViewProps>(
@@ -238,8 +240,6 @@ const WebViewComponent = forwardRef<unknown, IOSWebViewProps>(
         style={webViewStyles}
         hasOnFileDownload={!!onFileDownload}
         ref={webViewRef}
-        // @ts-expect-error old arch only
-        source={sourceResolved}
         {...nativeConfig?.props}
       />
     );

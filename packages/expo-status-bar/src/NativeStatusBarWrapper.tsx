@@ -1,4 +1,5 @@
 import React from 'react';
+import * as ReactNative from 'react-native';
 import {
   Appearance,
   StatusBar as NativeStatusBar,
@@ -6,7 +7,20 @@ import {
   type ColorSchemeName,
 } from 'react-native';
 
-import type { StatusBarProps, StatusBarStyle, StatusBarAnimation } from './types';
+import ExpoStatusBar from './ExpoStatusBar';
+import type {
+  StatusBarProps,
+  StatusBarStyle,
+  StatusBarAnimation,
+  VerticalBarBehaviorIOS,
+  VerticalBarEdgeIOS,
+} from './types';
+
+// React Native's legacy types, which Expo builds against, do not declare the vertical bar APIs.
+const NativeVerticalBar = ReactNative as unknown as {
+  StatusBar: { getVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null | undefined };
+  useVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null | undefined;
+};
 
 /**
  * A component that allows you to configure your status bar declaratively.
@@ -17,7 +31,13 @@ import type { StatusBarProps, StatusBarStyle, StatusBarAnimation } from './types
  * This component is built on top of the [StatusBar](https://reactnative.dev/docs/statusbar)
  * component exported from React Native, and it provides defaults that work better for Expo users.
  */
-export function StatusBar({ style, hideTransitionAnimation, animated, hidden }: StatusBarProps) {
+export function StatusBar({
+  style,
+  hideTransitionAnimation,
+  animated,
+  hidden,
+  verticalBarBehaviorIOS,
+}: StatusBarProps) {
   // Pick appropriate default value depending on current theme, so if we are
   // locked to light mode we don't end up with a light status bar
   const colorScheme = useColorScheme();
@@ -25,6 +45,22 @@ export function StatusBar({ style, hideTransitionAnimation, animated, hidden }: 
     () => styleToBarStyle(style, colorScheme ?? undefined),
     [style, colorScheme]
   );
+
+  const verticalBarBehaviorEntry = React.useRef<VerticalBarBehaviorEntry>({});
+
+  React.useEffect(() => {
+    const entry = verticalBarBehaviorEntry.current;
+    verticalBarBehaviorStack.push(entry);
+    return () => {
+      verticalBarBehaviorStack.splice(verticalBarBehaviorStack.indexOf(entry), 1);
+      updateVerticalBarBehavior();
+    };
+  }, []);
+
+  React.useEffect(() => {
+    verticalBarBehaviorEntry.current.behavior = verticalBarBehaviorIOS;
+    updateVerticalBarBehavior();
+  }, [verticalBarBehaviorIOS]);
 
   return (
     <NativeStatusBar
@@ -34,6 +70,25 @@ export function StatusBar({ style, hideTransitionAnimation, animated, hidden }: 
       showHideTransition={hideTransitionAnimation === 'none' ? undefined : hideTransitionAnimation}
     />
   );
+}
+
+type VerticalBarBehaviorEntry = { behavior?: VerticalBarBehaviorIOS };
+
+// Mirrors the props stack of React Native's `StatusBar`: the most recently mounted component that
+// sets `verticalBarBehaviorIOS` wins, and `setVerticalBarBehaviorIOS()` sets the fallback.
+const verticalBarBehaviorStack: VerticalBarBehaviorEntry[] = [];
+let defaultVerticalBarBehavior: VerticalBarBehaviorIOS = 'automatic';
+let appliedVerticalBarBehavior: VerticalBarBehaviorIOS = 'automatic';
+
+function updateVerticalBarBehavior() {
+  let behavior = defaultVerticalBarBehavior;
+  for (const entry of verticalBarBehaviorStack) {
+    behavior = entry.behavior ?? behavior;
+  }
+  if (behavior !== appliedVerticalBarBehavior) {
+    appliedVerticalBarBehavior = behavior;
+    ExpoStatusBar?.setVerticalBarBehavior(behavior);
+  }
 }
 
 // @needsAudit
@@ -58,7 +113,8 @@ export const setStatusBarStyle = StatusBar.setStyle;
 
 // @needsAudit
 /**
- * Toggle visibility of the status bar.
+ * Toggle visibility of the status bar. Has no effect on iPhone Duo, where the status bar is in a
+ * vertical bar. Use `verticalBarBehaviorIOS` to move it back to the top.
  *
  * @param hidden If the status bar should be hidden.
  * @param animation Animation to use when toggling hidden, defaults to `'none'`.
@@ -75,6 +131,49 @@ StatusBar.setHidden = (hidden: boolean, animation?: StatusBarAnimation): void =>
  * @deprecated Use `StatusBar.setHidden` instead. This will be removed in a future release.
  */
 export const setStatusBarHidden = StatusBar.setHidden;
+
+/**
+ * Get the edge where the system places the vertical bar, such as the side rail on iPhone Duo.
+ * The edge stays the same while `verticalBarBehaviorIOS` is `'disabled'`.
+ *
+ * @return The edge of the vertical bar, or `null` when the system places no vertical bar, such as
+ * on other devices, in orientations that keep the status bar at the top, or before iOS 27.1.
+ * @platform ios
+ *
+ * @example
+ * ```ts
+ * StatusBar.getVerticalBarEdgeIOS(); // 'trailing' on iPhone Duo
+ * ```
+ */
+StatusBar.getVerticalBarEdgeIOS = (): VerticalBarEdgeIOS | null =>
+  NativeVerticalBar.StatusBar.getVerticalBarEdgeIOS() ?? null;
+
+/**
+ * Set whether the system may move the status bar into a vertical bar beside the content, as on
+ * iPhone Duo. Requires iOS 27.1 or later. A mounted `StatusBar` that sets `verticalBarBehaviorIOS`
+ * takes priority over this value.
+ *
+ * @param behavior `'disabled'` keeps the status bar and system bars horizontal.
+ * @platform ios
+ *
+ * @example
+ * ```ts
+ * StatusBar.setVerticalBarBehaviorIOS('disabled');
+ * ```
+ */
+StatusBar.setVerticalBarBehaviorIOS = (behavior: VerticalBarBehaviorIOS): void => {
+  defaultVerticalBarBehavior = behavior;
+  updateVerticalBarBehavior();
+};
+
+/**
+ * A hook that returns the edge where the system places the vertical bar, and updates when it
+ * changes, such as when the device rotates. See `StatusBar.getVerticalBarEdgeIOS()`.
+ * @platform ios
+ */
+export function useVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null {
+  return NativeVerticalBar.useVerticalBarEdgeIOS() ?? null;
+}
 
 function styleToBarStyle(
   style: StatusBarStyle = 'auto',

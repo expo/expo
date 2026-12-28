@@ -64,23 +64,20 @@ export function expoInlineEnvVars(api: ConfigAPI & typeof import('@babel/core'))
         addCacheVary(state, { scheme: 'env', name: key });
         path.replaceWith(t.valueToNode(process.env[key]));
       } else {
-        path.replaceWith(t.memberExpression(addEnvImport(), t.identifier(key)));
+        const env = addNamedImportOnce(state.file.path, 'env', 'expo/virtual/env');
+        path.replaceWith(t.memberExpression(env, t.identifier(key)));
       }
     }
   }
 
-  let addEnvImport: () => t.Identifier;
+  let addNamedImportOnce: ReturnType<typeof createAddNamedImportOnce>;
 
   const publicEnvVars = new Set<string>();
 
   return {
     name: 'expo-inline-or-reference-env-vars',
-    pre(file) {
-      const addNamedImportOnce = createAddNamedImportOnce(t);
-
-      addEnvImport = () => {
-        return addNamedImportOnce(file.path, 'env', 'expo/virtual/env');
-      };
+    pre() {
+      addNamedImportOnce = createAddNamedImportOnce(t);
     },
     visitor: {
       OptionalMemberExpression: memberExpressionVisitor,

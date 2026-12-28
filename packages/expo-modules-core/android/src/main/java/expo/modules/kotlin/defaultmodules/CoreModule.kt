@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.facebook.react.ReactActivity
 import expo.modules.BuildConfig
+import expo.modules.core.utilities.VRUtilities
 import expo.modules.kotlin.events.normalizeEventName
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.jni.JavaScriptObject
@@ -18,10 +19,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class CoreModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.AppContextLost()
+
+  private val bundleKey: String
+    get() = appContext.runtime.reactContext?.sourceURL ?: ""
 
   override fun definition() = ModuleDefinition {
     Property("expoModulesCoreVersion") {
@@ -46,6 +51,10 @@ class CoreModule : Module() {
 
     Property("documentsDir") {
       return@Property Uri.fromFile(context.filesDir).toString() + "/"
+    }
+
+    Property("isRunningOnQuest") {
+      return@Property VRUtilities.isQuest()
     }
 
     // Expose some common classes and maybe even the `modules` host object in the future.
@@ -98,6 +107,19 @@ class CoreModule : Module() {
       reactDelegate.reload()
     }
 
+    Function("getDevReloadState") { key: String ->
+      if (!BuildConfig.DEBUG) {
+        return@Function null
+      }
+      return@Function devReloadState[bundleKey]?.get(key)
+    }
+
+    Function("setDevReloadState") { key: String, value: String ->
+      if (BuildConfig.DEBUG) {
+        devReloadState.getOrPut(bundleKey) { ConcurrentHashMap() }[key] = value
+      }
+    }
+
     Function("installOnUIRuntime") { uiRuntimeHolder: JavaScriptObject ->
       if (!WorkletsSoLoader.isAvailable) {
         throw IllegalStateException(
@@ -115,10 +137,14 @@ class CoreModule : Module() {
       }
 
       runBlocking {
-        withContext(Dispatchers.Main) {
+        withContext(Dispatchers.Main.immediate) {
           appContext.uiRuntime.install(runtimePointer)
         }
       }
     }
+  }
+
+  companion object {
+    private val devReloadState = ConcurrentHashMap<String, ConcurrentHashMap<String, String>>()
   }
 }

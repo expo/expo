@@ -1,11 +1,11 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@radix-ui/react-tabs';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 
 import nativeTabsStyles from '../../assets/native-tabs.module.css';
 import type { NativeTabOptions, NativeTabsViewProps } from './types';
 
 export function NativeTabsView(props: NativeTabsViewProps) {
-  const { tabs, focusedIndex } = props;
+  const { tabs, focusedIndex, hidden } = props;
   const currentTab = tabs[focusedIndex]!;
   const defaultTab = useMemo(
     () => currentTab,
@@ -13,21 +13,31 @@ export function NativeTabsView(props: NativeTabsViewProps) {
     []
   );
   const value = currentTab.name;
+  const onTabChange = (selectedKey: string) => {
+    props.onTabChange({ selectedKey, provenance: 0, isNativeAction: true });
+  };
 
   const items = tabs.map((tab) => (
     <TabItem
       key={tab.name}
       name={tab.name}
       title={tab.options.title ?? tab.name}
+      accessibilityLabel={tab.options.tabBarItemAccessibilityLabel ?? tab.options.hiddenTitle}
       badgeValue={tab.options.badgeValue}
+      onReselect={tab.name === value ? () => onTabChange(tab.name) : undefined}
     />
   ));
+  // No triggers when hidden: drop the tabpanel role, its dangling label reference, and the extra tab stop.
+  const hiddenPanelProps = hidden
+    ? { role: undefined, 'aria-labelledby': undefined, tabIndex: undefined }
+    : undefined;
   const children = tabs.map((tab) => {
     return (
       <TabsContent
         key={tab.name}
         value={tab.name}
         className={nativeTabsStyles.tabContent}
+        {...hiddenPanelProps}
         forceMount>
         {tab.contentRenderer()}
       </TabsContent>
@@ -39,13 +49,13 @@ export function NativeTabsView(props: NativeTabsViewProps) {
       className={nativeTabsStyles.nativeTabsContainer}
       defaultValue={defaultTab.name}
       value={value}
-      onValueChange={(value) => {
-        props.onTabChange({ selectedKey: value, provenance: 0, isNativeAction: true });
-      }}
+      onValueChange={onTabChange}
       style={convertNativeTabsPropsToStyleVars(props, currentTab.options)}>
-      <TabsList aria-label="Main" className={nativeTabsStyles.navigationMenuRoot}>
-        {items}
-      </TabsList>
+      {!hidden && (
+        <TabsList aria-label="Main" className={nativeTabsStyles.navigationMenuRoot}>
+          {items}
+        </TabsList>
+      )}
       {children}
     </Tabs>
   );
@@ -53,19 +63,40 @@ export function NativeTabsView(props: NativeTabsViewProps) {
 
 interface TabItemProps {
   title: string;
+  accessibilityLabel?: string;
   badgeValue?: string;
   name: string;
+  onReselect?: () => void;
 }
 
 function TabItem(props: TabItemProps) {
-  const { title, badgeValue, name } = props;
+  const { title, accessibilityLabel, badgeValue, name, onReselect } = props;
   const isBadgeEmpty = badgeValue === ' ';
+  const badgeId = useId();
+  const hasBadgeText = !!badgeValue && !isBadgeEmpty;
 
   return (
-    <TabsTrigger value={name} className={nativeTabsStyles.navigationMenuTrigger}>
+    <TabsTrigger
+      value={name}
+      aria-label={accessibilityLabel}
+      // `aria-label` replaces the badge text in the accessible name.
+      aria-describedby={accessibilityLabel && hasBadgeText ? badgeId : undefined}
+      // Match Radix's activation events because a tab switch can update the selection before click.
+      onMouseDown={(event) => {
+        if (event.button === 0 && !event.ctrlKey) {
+          onReselect?.();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+          onReselect?.();
+        }
+      }}
+      className={nativeTabsStyles.navigationMenuTrigger}>
       <span className={nativeTabsStyles.tabText}>{title}</span>
       {badgeValue && (
         <div
+          id={badgeId}
           className={`${nativeTabsStyles.tabBadge} ${isBadgeEmpty ? nativeTabsStyles.emptyTabBadge : ''}`}>
           {badgeValue}
         </div>

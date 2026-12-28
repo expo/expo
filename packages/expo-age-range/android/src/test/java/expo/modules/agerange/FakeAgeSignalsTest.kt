@@ -28,8 +28,7 @@ class FakeAgeSignalsTest {
     requestAgeRange(
       ageSignalsManager = fake.manager,
       onSuccess = { result = it },
-      onError = { throw AssertionError("Unexpected error: $it") },
-      onCancelled = { throw AssertionError("Unexpected cancellation") }
+      onError = { throw AssertionError("Unexpected error: $it") }
     )
     shadowOf(Looper.getMainLooper()).idle()
 

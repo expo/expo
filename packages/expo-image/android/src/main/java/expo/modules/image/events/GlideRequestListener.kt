@@ -7,8 +7,10 @@ import android.net.Uri
 import android.util.Log
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
+import expo.modules.image.ContentFitDownsampleStrategy
 import expo.modules.image.ExpoImageModule
 import expo.modules.image.ExpoImageViewWrapper
 import expo.modules.image.ImageViewWrapperTarget
@@ -23,7 +25,8 @@ import java.lang.ref.WeakReference
 import java.util.Locale
 
 class GlideRequestListener(
-  private val expoImageViewWrapper: WeakReference<ExpoImageViewWrapper>
+  private val expoImageViewWrapper: WeakReference<ExpoImageViewWrapper>,
+  private val downsampleStrategy: DownsampleStrategy
 ) : RequestListener<Drawable> {
   override fun onLoadFailed(
     e: GlideException?,
@@ -31,6 +34,11 @@ class GlideRequestListener(
     target: Target<Drawable>,
     isFirstResource: Boolean
   ): Boolean {
+    // A null source is valid while displaying only a placeholder. Glide treats its
+    // empty main request as a failure, but there is no image load error to report.
+    if (model == null) {
+      return false
+    }
     val errorMessage = e
       ?.message
       // Glide always append that line to the end of the message.
@@ -38,10 +46,22 @@ class GlideRequestListener(
       ?.removeSuffix("\n call GlideException#logRootCauses(String) for more detail")
       ?: "Unknown error"
 
-    expoImageViewWrapper
-      .get()
-      ?.onError
-      ?.invoke(ImageErrorEvent(errorMessage))
+    // Glide is still inside its failure callback here, so it forbids starting or clearing loads.
+    // Dispatching the event synchronously lets event listeners (e.g. Reanimated) mount a layout
+    // change that resizes this view and restarts or clears the failed request, so Glide throws.
+    // Post the event, like `onLoad` in `onResourceReady`.
+    val imageWrapper = expoImageViewWrapper.get()
+    if (imageWrapper != null) {
+      val appContext = imageWrapper.appContext
+      appContext.mainQueue.launch {
+        imageWrapper.onError.invoke(ImageErrorEvent(errorMessage))
+        if (model !is DecodedModel) {
+          appContext.registry
+            .getModule<ExpoImageModule>()
+            ?.emitImageLoadFailed(model.toString(), e)
+        }
+      }
+    }
 
     Log.e("ExpoImage", errorMessage)
     e?.logRootCauses("ExpoImage")
@@ -69,6 +89,14 @@ class GlideRequestListener(
       ImageCacheType.fromNativeValue(dataSource)
     }
 
+    // `resource` is already scaled down to the view by the content-fit downsample strategy of this
+    // request, which records the size of the source it decoded. `imageLoaded` reports that size, so
+    // an image much larger than the screen is still flagged when its view is small. Requests that
+    // the strategy did not decode report the size of `resource`.
+    val contentFitStrategy = downsampleStrategy as? ContentFitDownsampleStrategy
+    val loadedWidth = contentFitStrategy?.decodedSourceWidth?.takeIf { it > 0 } ?: intrinsicWidth
+    val loadedHeight = contentFitStrategy?.decodedSourceHeight?.takeIf { it > 0 } ?: intrinsicHeight
+
     val imageWrapper = expoImageViewWrapper.get() ?: return false
     val appContext = imageWrapper.appContext
     appContext.mainQueue.launch {
@@ -90,7 +118,7 @@ class GlideRequestListener(
       if (model !is DecodedModel) {
         appContext.registry
           .getModule<ExpoImageModule>()
-          ?.emitImageLoaded(model.toString(), intrinsicWidth, intrinsicHeight)
+          ?.emitImageLoaded(model.toString(), loadedWidth, loadedHeight)
       }
     }
 

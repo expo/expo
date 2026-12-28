@@ -3,23 +3,25 @@
 import SwiftUI
 import ExpoModulesCore
 
-public final class LazyHStackViewProps: UIBaseViewProps {
-  @Field var spacing: Double?
-  @Field var alignment: VerticalAlignmentOptions?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct LazyHStackViewProps {
+  var spacing: CGFloat?
+  var alignment: VerticalAlignmentOptions?
 }
 
-public struct LazyHStackView: ExpoSwiftUI.View {
-  @ObservedObject public var props: LazyHStackViewProps
-
-  public init(props: LazyHStackViewProps) {
-    self.props = props
-  }
+@ExpoView<LazyHStackViewProps>
+public struct LazyHStackView: View {
+  @State private var crossAxisSize: CGFloat = 0
 
   public var body: some View {
     LazyHStack(
       alignment: props.alignment?.toVerticalAlignment() ?? .center,
-      spacing: props.spacing.map { CGFloat($0) }) {
-        Children()
+      spacing: props.spacing
+    ) {
+      children
     }
+    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { crossAxisSize = $0 })
+    .environment(\.containerCrossAxisSize, crossAxisSize)
+    .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 }

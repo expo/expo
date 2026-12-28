@@ -1,16 +1,48 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Compute `deviceYearClass` without the `com.facebook.device.yearclass` library. ([#53046](https://github.com/expo/expo/pull/53046) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Migrate to the Expo Modules API 2.0. ([#52615](https://github.com/expo/expo/pull/52615) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a crash on launch when the system does not recognize the host CPU, for example in the simulator on Apple M6 Macs. ([#53558](https://github.com/expo/expo/pull/53558) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.5
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.4
+
+### Patch Changes
+
+- Add missing types to `modelId`. ([#50768](https://github.com/expo/expo/pull/50768) by [@zoontek](https://github.com/zoontek))
+
+## 58.0.3
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.2 — 2026-09-22
 
 ### 🎉 New features
+
+- [iOS] Added 2026 iPhone models. ([#49924](https://github.com/expo/expo/pull/49924) by [@fobos531](https://github.com/fobos531))
+
+## 58.0.1 — 2026-09-21
 
 ### 🐛 Bug fixes
 
 - [Android] `isSideLoadingEnabledAsync` no longer surfaces a raw `SecurityException` when the app does not declare `REQUEST_INSTALL_PACKAGES` - it now throws a coded error explaining the requirement. ([#50265](https://github.com/expo/expo/pull/50265) by [@lukmccall](https://github.com/lukmccall))
-
-### 💡 Others
 
 ## 58.0.0 — 2026-09-10
 

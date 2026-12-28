@@ -1,6 +1,9 @@
 // Copyright 2018-present 650 Industries. All rights reserved.
 
 import ExpoModulesCore
+#if canImport(EXUpdatesObjC)
+import EXUpdatesObjC
+#endif
 
 /**
  * Manages and controls the auto-setup behavior of expo-updates in applicable environments.

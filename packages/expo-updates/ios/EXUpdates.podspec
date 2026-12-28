@@ -44,8 +44,9 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
   s.dependency 'React-Core'
-  s.dependency 'EXStructuredHeaders'
+  s.dependency 'ExpoStructuredHeaders'
   s.dependency 'EXUpdatesInterface'
+  s.dependency 'ExpoObserveInterface'
   s.dependency 'EXManifests'
   s.dependency 'EASClient'
   s.dependency 'ReachabilitySwift'
@@ -78,6 +79,11 @@ Pod::Spec.new do |s|
   ex_updates_native_debug = ENV['EX_UPDATES_NATIVE_DEBUG'] == '1'
   ex_updates_custom_init = ENV['EX_UPDATES_CUSTOM_INIT'] == '1'
   ex_updates_copy_embedded_assets = ENV['EX_UPDATES_COPY_EMBEDDED_ASSETS'] == '1'
+  # If set, the state machine traps when it drops an event that is not allowed from the current
+  # state, instead of only logging a warning. E2E tests turn this on so an invalid transition fails
+  # the test run rather than passing unnoticed. Both '1' and 'true' are accepted, so the same value
+  # works here and in the Android Gradle build.
+  ex_updates_assert_invalid_state = ['1', 'true'].include?(ENV['EX_UPDATES_ASSERT_INVALID_STATE'].to_s.downcase)
   if ex_updates_native_debug
     other_debug_c_flags << ' -DEX_UPDATES_NATIVE_DEBUG=1'
     other_debug_swift_flags << ' -DEX_UPDATES_NATIVE_DEBUG'
@@ -93,6 +99,12 @@ Pod::Spec.new do |s|
     other_debug_swift_flags << ' -DEX_UPDATES_COPY_EMBEDDED_ASSETS'
     other_release_c_flags << ' -DEX_UPDATES_COPY_EMBEDDED_ASSETS=1'
     other_release_swift_flags << ' -DEX_UPDATES_COPY_EMBEDDED_ASSETS'
+  end
+  if ex_updates_assert_invalid_state
+    other_debug_c_flags << ' -DEX_UPDATES_ASSERT_INVALID_STATE=1'
+    other_debug_swift_flags << ' -DEX_UPDATES_ASSERT_INVALID_STATE'
+    other_release_c_flags << ' -DEX_UPDATES_ASSERT_INVALID_STATE=1'
+    other_release_swift_flags << ' -DEX_UPDATES_ASSERT_INVALID_STATE'
   end
   if use_dev_client
     other_debug_c_flags << ' -DUSE_DEV_CLIENT=1'
@@ -116,13 +128,19 @@ Pod::Spec.new do |s|
   s.vendor_bsdiff_src!
 
   if !ex_updates_native_debug && !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
-    s.source_files = "#{s.name}/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
+    s.source_files = "#{s.name}/**/*.h", "EXUpdatesObjC/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
     s.vendored_frameworks = "#{s.name}.xcframework"
   else
-    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdates/BSPatch/*.{c}"
+    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdatesObjC/**/*.{h,m}", "EXUpdates/BSPatch/*.{c}"
   end
 
-  if $expo_updates_create_updates_resources != false
+  # The Podfile global is kept for existing Podfiles that set it.
+  create_updates_resources = if podfile_properties.key?('expo.updates.createUpdatesResources')
+    podfile_properties['expo.updates.createUpdatesResources'] != 'false'
+  else
+    $expo_updates_create_updates_resources != false
+  end
+  if create_updates_resources
     # `bash -l -c` re-parses its argument as a fresh command line, so the script path has to stay
     # quoted through that second round of parsing - otherwise a project path containing a space is
     # word-split and the phase fails.
@@ -143,20 +161,22 @@ Pod::Spec.new do |s|
     # Generate EXUpdates.bundle without existing resources
     # `create-updates-resources-ios.sh` will generate updates resources in EXUpdates.bundle
     s.resource_bundles = {
-      'EXUpdates' => []
+      'EXUpdates' => [],
+      'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']
     }
+  else
+    s.resource_bundles = {'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']}
   end
 
-  s.exclude_files = 'Tests/'
+  s.exclude_files = 'EXUpdatesTests/'
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests/*.{h,m,swift}'
-    test_spec.resources = 'Tests/Support/**/*'
+    test_spec.source_files = 'EXUpdatesTests/*.{h,m,swift}'
+    test_spec.resources = 'EXUpdatesTests/Support/**/*'
 
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
     test_spec.dependency 'ExpoModulesTestCore'
 
     test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++',
       'USER_HEADER_SEARCH_PATHS' => '"${CONFIGURATION_TEMP_DIR}/EXUpdates.build/DerivedSources"',
       'GCC_TREAT_INCOMPATIBLE_POINTER_TYPE_WARNINGS_AS_ERRORS' => 'YES',
       'GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS' => 'YES',

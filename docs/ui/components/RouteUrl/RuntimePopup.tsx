@@ -2,7 +2,8 @@ import { ExpoGoLogo, mergeClasses } from '@expo/styleguide';
 import { Monitor01DuotoneIcon } from '@expo/styleguide-icons/duotone/Monitor01DuotoneIcon';
 import { Phone01DuotoneIcon } from '@expo/styleguide-icons/duotone/Phone01DuotoneIcon';
 import { ChevronDownIcon } from '@expo/styleguide-icons/outline/ChevronDownIcon';
-import { useEffect, useState } from 'react';
+
+import { useIsHydrated } from '~/common/useIsHydrated';
 
 type RuntimePopupProps<T extends string> = {
   items: { name: string; id: T }[];
@@ -18,11 +19,7 @@ export function RuntimePopup<T extends string>({
   const Icon = [ExpoGoLogo, Phone01DuotoneIcon, Monitor01DuotoneIcon][
     items.findIndex(item => item.id === selected)
   ];
-  const [isLoaded, setLoaded] = useState(false);
-
-  useEffect(function didMount() {
-    setLoaded(true);
-  }, []);
+  const isLoaded = useIsHydrated();
 
   return (
     <div className="relative">

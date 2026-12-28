@@ -98,7 +98,7 @@ NSTimeInterval const EXFileDownloaderDefaultTimeoutInterval = 60;
   [request setValue:[EXClientReleaseType clientReleaseType] forHTTPHeaderField:@"Expo-Client-Release-Type"];
 
   NSString *sessionSecret = [[EXSession sharedInstance] sessionSecret];
-  if (sessionSecret) {
+  if (sessionSecret && [EXApiUtil canSendSessionTo:request.URL]) {
     [request setValue:sessionSecret forHTTPHeaderField:@"Expo-Session"];
   }
 }
@@ -121,7 +121,7 @@ NSTimeInterval const EXFileDownloaderDefaultTimeoutInterval = 60;
 
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPerformHTTPRedirection:(NSHTTPURLResponse *)response newRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *))completionHandler
 {
-  completionHandler(request);
+  completionHandler([EXApiUtil redirectRequest:request]);
 }
 
 #pragma mark - NSURLSessionDataDelegate

@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface SectionProps extends CommonViewModifierProps {
   /**
@@ -41,25 +39,20 @@ type SectionNativeProps = Omit<SectionProps, 'onIsExpandedChange'> & {
   onIsExpandedChange?: (e: { nativeEvent: { isExpanded: boolean } }) => void;
 };
 
-const SectionNativeView: React.ComponentType<SectionNativeProps> = requireNativeView(
-  'ExpoUI',
-  'SectionView'
-);
+const SectionNativeView = requireExpoUIView<SectionNativeProps>('SectionView');
 
 /**
  * Section component uses the native [Section](https://developer.apple.com/documentation/swiftui/section) component.
  */
 export function Section(props: SectionProps) {
-  const { modifiers, header, footer, children, onIsExpandedChange, ...restProps } = props;
+  const { header, footer, children, onIsExpandedChange, ...restProps } = props;
   return (
     <SectionNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(restProps)}
       {...(onIsExpandedChange && {
         onIsExpandedChange: (e: { nativeEvent: { isExpanded: boolean } }) =>
           onIsExpandedChange(e.nativeEvent.isExpanded),
-      })}
-      {...restProps}>
+      })}>
       {header && <Slot name="header">{header}</Slot>}
       {footer && <Slot name="footer">{footer}</Slot>}
       <Slot name="content">{children}</Slot>

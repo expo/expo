@@ -1,9 +1,9 @@
-import { requireNativeView } from 'expo';
+import { type SharedObject } from 'expo';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
-import { getStateId, type ObservableState, useWorkletProp } from '../../State';
-import { createViewModifierEventListener } from '../modifiers/utils';
+import { type ObservableState, useWorkletProp } from '../../State';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface SyncToggleProps extends CommonViewModifierProps {
   /**
@@ -26,31 +26,25 @@ export interface SyncToggleProps extends CommonViewModifierProps {
   onIsOnChangeSync?: (isOn: boolean) => void;
 }
 
-type NativeSyncToggleProps = Omit<SyncToggleProps, 'isOn' | 'onIsOnChangeSync'> & {
-  isOn?: number | null;
-  onIsOnChangeSync?: number | null;
+type NativeSyncToggleProps = Omit<SyncToggleProps, 'onIsOnChangeSync'> & {
+  onIsOnChangeSync?: SharedObject | null;
 };
 
-const SyncToggleNativeView: React.ComponentType<NativeSyncToggleProps> = requireNativeView(
-  'ExpoUI',
-  'SyncToggleView'
-);
+const SyncToggleNativeView = requireExpoUIView<NativeSyncToggleProps>('SyncToggleView');
 
 /**
  * A toggle driven by observable native state.
  * Use `useNativeState(false)` to create the state.
  */
 export function SyncToggle(props: SyncToggleProps) {
-  const { isOn, onIsOnChangeSync, modifiers, ...restProps } = props;
+  const { isOn, onIsOnChangeSync, ...restProps } = props;
   const workletCallback = useWorkletProp(onIsOnChangeSync, 'onIsOnChangeSync');
 
   return (
     <SyncToggleNativeView
-      {...restProps}
-      isOn={getStateId(isOn)}
-      onIsOnChangeSync={getStateId(workletCallback)}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(restProps)}
+      isOn={isOn}
+      onIsOnChangeSync={workletCallback}
     />
   );
 }

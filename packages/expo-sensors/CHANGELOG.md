@@ -1,14 +1,51 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [iOS] Fix `DeviceMotion` reporting `interval` in seconds instead of milliseconds. If your app converts this value on iOS, remove the conversion. ([#55911](https://github.com/expo/expo/pull/55911) by [@CJstate](https://github.com/CJstate))
 
-### 🐛 Bug fixes
+## 59.0.0
 
-### 💡 Others
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Fix `MagnetometerUncalibrated.setUpdateInterval()` using the interval in milliseconds as seconds. Before this fix, the listener received only the first reading. ([#48338](https://github.com/expo/expo/pull/48338) by [@Bram-dc](https://github.com/Bram-dc))
+- [Android] Added the `pedometerPlayServicesEnabled` config plugin option. The app includes the Google Play services libraries for `Pedometer` step history only when this option is `true`. ([#53623](https://github.com/expo/expo/pull/53623) by [@behenate](https://github.com/behenate))
+- [Android] Implemented `getStepCountAsync` for `Pedometer` with the Recording API. Added `isRecordingAvailableAsync`, `subscribeRecordingAsync`, and `unsubscribeRecordingAsync` to `Pedometer`. ([#35652](https://github.com/expo/expo/pull/35652) by [@Krisztiaan](https://github.com/Krisztiaan))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#52077](https://github.com/expo/expo/pull/52077) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Add `relativeAltitude` to the barometer measurement. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix the default `DeviceMotion` update interval. It is now 100 ms, as for the other sensors. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Migrate the sensor modules to the Expo Modules API 2.0. ([#53940](https://github.com/expo/expo/pull/53940) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Read the `motionPermission: false` opt-out at runtime, so it also applies to precompiled and SwiftPM builds. ([#52077](https://github.com/expo/expo/pull/52077) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.4
+
+### Patch Changes
+
+- [Android] Fixed `DeviceMotion` emitting a stale reading from the previous subscription when re-subscribing, and sensors restarting after the last listener was removed when the app returned to the foreground. ([#51364](https://github.com/expo/expo/pull/51364) by [@tomjvk](https://github.com/tomjvk))
+
+## 58.0.3
+
+### Patch Changes
+
+- [iOS] Rewrote the motion permission requester in Swift, so expo-sensors no longer needs a separate Objective-C target when built with Swift Package Manager. Fixed a crash when `NSMotionUsageDescription` is missing from Info.plist: the permission is now reported as denied and an error is logged. ([#51161](https://github.com/expo/expo/pull/51161) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.2
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 58.0.0 — 2026-09-10
 

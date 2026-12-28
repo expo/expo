@@ -70,8 +70,8 @@ describe(abandonLoaderPath, () => {
 
   it('does not discard settled state', () => {
     const ctx = createLoaderContextValue(new LoaderClient());
-    const entry = { data: 'settled' };
-    ctx.store.set('/p', entry);
+    ctx.store.set('/p', { data: 'settled' });
+    const entry = ctx.store.get('/p');
 
     abandonLoaderPath(ctx, '/p');
 
@@ -80,15 +80,16 @@ describe(abandonLoaderPath, () => {
 
   it('preserves a replacement installed synchronously by an abort listener', () => {
     const ctx = createLoaderContextValue(new LoaderClient());
-    const replacement = { data: 'replacement' };
     readLoaderData(ctx, '/p', (_path, requestInit) => {
-      getSignal(requestInit).addEventListener('abort', () => ctx.store.set('/p', replacement));
+      getSignal(requestInit).addEventListener('abort', () =>
+        ctx.store.set('/p', { data: 'replacement' })
+      );
       return new Promise(() => {});
     });
 
     abandonLoaderPath(ctx, '/p');
 
-    expect(ctx.store.get('/p')).toBe(replacement);
+    expect(ctx.store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'replacement' });
   });
 
   it('re-checks committed-reader liveness when scheduled work runs', async () => {

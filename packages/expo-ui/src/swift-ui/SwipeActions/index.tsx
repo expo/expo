@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export type SwipeActionsEdge = 'leading' | 'trailing';
 
@@ -32,10 +30,7 @@ export interface SwipeActionsGroupProps {
 
 type SwipeActionsNativeProps = SwipeActionsProps;
 
-const SwipeActionsNativeView: React.ComponentType<SwipeActionsNativeProps> = requireNativeView(
-  'ExpoUI',
-  'SwipeActionsView'
-);
+const SwipeActionsNativeView = requireExpoUIView<SwipeActionsNativeProps>('SwipeActionsView');
 
 /**
  * The buttons revealed when the user swipes the regular content from an edge.
@@ -57,15 +52,7 @@ export function Actions({
  * @platform ios
  */
 function SwipeActionsComponent(props: SwipeActionsProps) {
-  const { modifiers, ...restProps } = props;
-
-  return (
-    <SwipeActionsNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <SwipeActionsNativeView {...withModifiers(props)} />;
 }
 
 const SwipeActions = Object.assign(SwipeActionsComponent, { Actions });

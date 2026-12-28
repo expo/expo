@@ -184,6 +184,14 @@ export interface ExpoConfig {
      * iOS only. Whether to exclude the expo-updates directory from device backups (iCloud). Defaults to false. When set to true, downloaded updates are not included in backups, which can significantly shrink backup size for apps with large updates. On restore the device has no cached update and runs the embedded update until the latest update is downloaded again.
      */
     excludeFromBackup?: boolean;
+    /**
+     * Number of updates to keep, including the one currently running. For example, 3 keeps the running update and up to two older updates. Updates that match the manifest filters take priority, with the newest updates kept first. Defaults to 2. This value controls how many older updates to keep alongside the running update. Cleanup leaves updates from other scopes and updates with the same or a newer commit time than the running update untouched, so the cache can contain more updates than this value.
+     */
+    maxUpdatesToKeep?: number;
+    /**
+     * Android only. Whether expo-updates downloads update manifests and assets with the OkHttp client that React Native's `OkHttpClientProvider` supplies, so that interceptors, certificate pinning and other customizations installed through `OkHttpClientProvider.setOkHttpClientFactory` also apply to update downloads. Defaults to true. When set to false, expo-updates builds its own OkHttp client, so a broken app-wide network customization (for example an outdated certificate pin) cannot block the update that fixes it.
+     */
+    useReactNativeHttpClient?: boolean;
   };
   /**
    * Provide per-locale values for System Dialog prompts such as Permissions Boxes, and create Localizable.strings file to localize (for example) push notifications. Platform-specific locale strings should be nested under `ios` and `android` keys.
@@ -293,6 +301,15 @@ export interface ExpoConfig {
        */
       xcodeProjectTargets?: string[];
     };
+    /**
+     * Configure how JavaScript is split for async routes in production web apps. Requires `asyncRoutes` to be enabled.
+     */
+    chunking?: {
+      /**
+       * The strategy used to split JavaScript for async routes. Use `granular` to group shared dependencies by the async routes that need them. Defaults to `legacy` when `chunking` is omitted.
+       */
+      mode: 'legacy' | 'granular';
+    };
   };
   /**
    * Internal properties for developer tools
@@ -386,6 +403,10 @@ export interface IOS {
    * If true, indicates that your standalone iOS app does not support Slide Over and Split View on iPad. Defaults to `false`
    */
   requireFullScreen?: boolean;
+  /**
+   * If false, `npx expo prebuild` sets up iOS dependencies with Swift Package Manager instead of CocoaPods. CocoaPods is the default for existing projects; new projects created with `create-expo-app` set this to `false` by default. After you change this value, run `npx expo prebuild --clean` to regenerate the **ios** directory.
+   */
+  useCocoaPods?: boolean;
   /**
    * Configuration to force the app to always use the light or dark user-interface appearance, such as "dark mode", or make it automatically adapt to the system preferences. If not provided, defaults to `light`.
    */
@@ -650,7 +671,7 @@ export interface AndroidIntentFiltersData {
  */
 export interface Web {
   /**
-   * Sets the export method for the web app for both `expo start` and `expo export`. `static` statically renders HTML files for every route in the `app/` directory, which is available only in Expo Router apps. `single` outputs a Single Page Application (SPA), with a single `index.html` in the output folder, and has no statically indexable HTML. `server` outputs static HTML, and API Routes for hosting with a custom Node.js server. Defaults to `single`.
+   * Sets the export method for the web app for both `expo start` and `expo export`. `static` statically renders HTML files for every route in the `app/` directory, which is available only in Expo Router apps. `single` outputs a Single Page Application (SPA), with a single `index.html` in the output folder, and has no statically indexable HTML. `server` renders HTML pages on each request and supports API routes, requiring deployment to a server. Defaults to `single`.
    */
   output?: 'single' | 'static' | 'server';
   /**

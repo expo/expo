@@ -11,6 +11,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'BackHandler component',
+    route: 'ui/back-handler',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./BackHandlerScreen'));
+    },
+  },
+  {
     name: 'Badge component',
     route: 'ui/badge',
     options: {},
@@ -32,6 +40,14 @@ export const UIScreens = [
     options: {},
     getComponent() {
       return optionalRequire(() => require('./BasicAlertDialogScreen'));
+    },
+  },
+  {
+    name: 'CompositionLocalProvider component',
+    route: 'ui/composition-local-provider',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./CompositionLocalProviderScreen'));
     },
   },
   {
@@ -227,6 +243,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'RangeSlider component',
+    route: 'ui/range-slider',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./RangeSliderScreen'));
+    },
+  },
+  {
     name: 'DropdownMenu component',
     route: 'ui/dropdown-menu',
     options: {},
@@ -299,6 +323,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'BottomSheet in a list',
+    route: 'ui/bottom-sheet-in-list',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./BottomSheetInListScreen'));
+    },
+  },
+  {
     name: 'BottomSheet component',
     route: 'ui/bottomsheet',
     options: {},
@@ -323,6 +355,22 @@ export const UIScreens = [
     },
   },
   {
+    name: 'ListDetailPaneScaffold component',
+    route: 'ui/list-detail-pane-scaffold',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./ListDetailPaneScaffoldScreen'));
+    },
+  },
+  {
+    name: 'NavigationDrawer component',
+    route: 'ui/navigation-drawer',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./NavigationDrawerScreen'));
+    },
+  },
+  {
     name: 'Carousel component',
     route: 'ui/carousel',
     options: {},
@@ -339,6 +387,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'LazyColumn.Items and LazyRow.Items data (experimental)',
+    route: 'ui/lazy-items',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./LazyItemsScreen'));
+    },
+  },
+  {
     name: 'Jetpack Compose primitives',
     route: 'ui/jetpack-compose-primitives',
     options: {},
@@ -352,6 +408,14 @@ export const UIScreens = [
     options: {},
     getComponent() {
       return optionalRequire(() => require('./HostingRNViewsScreen'));
+    },
+  },
+  {
+    name: 'Host touch after ripple',
+    route: 'ui/host-touch-after-ripple',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./HostTouchAfterRippleScreen'));
     },
   },
   {
@@ -403,6 +467,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'SplitButtonLayout component',
+    route: 'ui/split-button-layout',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./SplitButtonLayoutScreen'));
+    },
+  },
+  {
     name: 'Surface component',
     route: 'ui/surface',
     options: {},
@@ -427,11 +499,35 @@ export const UIScreens = [
     },
   },
   {
+    name: 'TopAppBar component',
+    route: 'ui/top-app-bar',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./TopAppBarScreen'));
+    },
+  },
+  {
     name: 'Extending Expo UI',
     route: 'ui/extending',
     options: {},
     getComponent() {
       return optionalRequire(() => require('./ExtendingExpoUIScreen'));
+    },
+  },
+  {
+    name: 'Host in a Pressable',
+    route: 'ui/host-in-pressable',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./HostInPressableScreen'));
+    },
+  },
+  {
+    name: 'RNHostView in a clickable',
+    route: 'ui/rnhostview-in-clickable',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./RNHostViewInClickableScreen'));
     },
   },
   {

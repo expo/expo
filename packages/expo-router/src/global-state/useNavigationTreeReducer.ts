@@ -1,10 +1,11 @@
 'use client';
 
-import { nanoid } from 'nanoid/non-secure';
 import * as React from 'react';
 
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
+import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
+import { warnRejectedNavigation } from '../layouts/blockedRoutes';
 import { warnIfScreenParam } from '../navigationParams';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
 import type {
@@ -14,6 +15,8 @@ import type {
   RouterBrowserHistoryAction,
 } from '../react-navigation/routers';
 import { getChainFromStateKey } from '../react-navigation/routers/stateKeys';
+import { nanoid } from '../utils/nanoid';
+import { shouldLinkExternally } from '../utils/url';
 import useLatestCallback from '../utils/useLatestCallback';
 import {
   applyRouterHistoryAction,
@@ -21,7 +24,13 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from './browserHistory';
-import type { BrowserHistory, BrowserHistoryEvent } from './browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type BrowserHistoryEvent,
+  type BrowserHistoryProjection,
+  type BrowserHistoryResetAction,
+} from './browserHistory.types';
 import {
   completeNavigationState,
   createSeededNavigationState,
@@ -29,7 +38,7 @@ import {
 import { getNavigateAction } from './getNavigationAction';
 import { indexNavigationTree, reduceNavigationTree, resolveOrigin } from './reduceNavigationTree';
 import type { RouterRegistry } from './routerRegistry';
-import type { RoutingIntent } from './routingQueue';
+import { markActionEnqueuedAndReturnId, type QueuedRoutingIntent } from './routingQueue';
 import { findStateByKey, resetNavigatorState } from './stateUtils';
 import type { StoreRedirects } from './types';
 
@@ -45,15 +54,24 @@ type ReducerConfig = {
   browserHistoryIdPrefix: string;
 };
 
-type TreeOperation =
-  | Exclude<RoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }>
-  | (Extract<RoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }> & {
+type QueuedOperation = (
+  | Exclude<QueuedRoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }>
+  | (Extract<QueuedRoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }> & {
       /**
        * Browser traversal may interrupt a suspended transition. Restore from the last committed
        * result so commands from the abandoned transition are not applied later.
        */
       commitedTreeResult?: NavigationTreeResult;
     })
+) & {
+  // Queued operations wait for missing layouts. Direct actions apply at once.
+  deferrable?: { inTransition: boolean };
+};
+
+type TreeOperation =
+  | QueuedOperation
+  // `failed` layouts could not load, so the replay skips their anchors.
+  | { type: 'RESUME'; failed: RouteNode[] }
   | {
       type: 'NAVIGATOR_UNMOUNTED';
       stateKey: string;
@@ -101,11 +119,18 @@ type NavigationTreeReportEventData =
       type: 'action-dispatched';
       action: NavigationAction;
       state: NavigationState;
+      actionId: number;
     }
   | {
       type: 'route-preloaded';
       routeKey: string;
       state: NavigationState;
+    }
+  | {
+      type: 'open-external-url';
+      href: string;
+      identity: object;
+      replace?: boolean;
     }
   | BrowserHistoryEvent;
 
@@ -120,6 +145,13 @@ type NavigationTreeResult = {
   // Web only; browser entries tracked by this page.
   history: BrowserHistory | undefined;
   browserHistoryAction?: RouterBrowserHistoryAction;
+  // Queued operations that wait for layout modules, in order.
+  deferred?: {
+    operations: QueuedOperation[];
+    missing: RouteNode[];
+    // Resume as a transition only if every waiting operation was one.
+    inTransition: boolean;
+  };
 };
 
 const ACTIONS_WITHOUT_REMOVAL_PREVENTION = new Set(['ROUTE_NAMES_CHANGED']);
@@ -139,18 +171,99 @@ function warnIfStaleState(state: NavigationState) {
   }
 }
 
-// Browser changes restore a saved navigation state. Other operations update navigation first,
-// then queue the matching browser command to run after React commits.
 function navigationTreeReducer(
   result: NavigationTreeResult,
   operation: TreeOperation,
   config: ReducerConfig
 ): NavigationTreeResult {
-  if (operation.type === 'BROWSER_HISTORY_CHANGED') {
-    if (operation.commitedTreeResult) {
-      // Discard the interrupted transition while keeping event IDs monotonic.
-      result = { ...operation.commitedTreeResult, eventSeq: result.eventSeq };
+  if (operation.type === 'RESUME') {
+    if (!result.deferred) {
+      return result;
     }
+    // Replays go through the same path, so an operation that needs another layout waits again.
+    const failed = new Set(operation.failed);
+    return result.deferred.operations.reduce<NavigationTreeResult>(
+      (current, deferred) => reduceQueuedOperation(current, deferred, config, failed),
+      { ...result, deferred: undefined }
+    );
+  }
+  if (operation.type === 'BROWSER_HISTORY_CHANGED') {
+    const { commitedTreeResult, ...change } = operation;
+    // Waiting operations never reached the screen or the browser, so the browser change drops them.
+    result = commitedTreeResult
+      ? // Discard the interrupted transition while keeping event IDs monotonic.
+        { ...commitedTreeResult, eventSeq: result.eventSeq, deferred: undefined }
+      : { ...result, deferred: undefined };
+    return reduceQueuedOperation(result, change, config);
+  }
+  if ('deferrable' in operation && operation.deferrable) {
+    return reduceQueuedOperation(result, operation, config);
+  }
+  const { value, missing } = collectMissingLayouts(() =>
+    reduceOperation(result, operation, config)
+  );
+  if (missing.length > 0 && process.env.NODE_ENV !== 'production') {
+    // TODO(@ubax): move console side effects out of the reducer.
+    console.warn(
+      `Expo Router handled "${operation.type === 'ACTION' ? operation.payload.action.type : operation.type}" before the layouts ${missing.map((node) => `"${node.contextKey}"`).join(', ')} loaded, so their \`unstable_settings.anchor\` is skipped.`
+    );
+  }
+  return value;
+}
+
+function reduceQueuedOperation(
+  result: NavigationTreeResult,
+  operation: QueuedOperation,
+  config: ReducerConfig,
+  failedLayouts?: ReadonlySet<RouteNode>
+): NavigationTreeResult {
+  const inTransition = operation.deferrable?.inTransition ?? false;
+  if (result.deferred) {
+    const { operations, missing } = result.deferred;
+    return {
+      ...result,
+      deferred: {
+        operations: [...operations, operation],
+        missing,
+        inTransition: result.deferred.inTransition && inTransition,
+      },
+    };
+  }
+  const { value, missing } = collectMissingLayouts(
+    () => reduceOperation(result, operation, config),
+    failedLayouts
+  );
+  if (missing.length === 0) {
+    return value;
+  }
+  // TODO(@ubax): show a pending UI or a Suspense fallback while the layout chunk loads.
+  return { ...result, deferred: { operations: [operation], missing, inTransition } };
+}
+
+function applyHistoryProjection(
+  result: NavigationTreeResult,
+  projection: BrowserHistoryProjection
+): NavigationTreeResult {
+  const previous = result.history;
+  let { history } = projection;
+  if (
+    previous &&
+    history &&
+    previous.entries[previous.index]!.id !== history.entries[history.index]!.id
+  ) {
+    history = { ...history, visit: previous.visit + 1 };
+  }
+  return appendReportEvents({ ...result, history }, projection.events);
+}
+
+// Browser changes restore a saved navigation state. Other operations update navigation first,
+// then queue the matching browser command to run after React commits.
+function reduceOperation(
+  result: NavigationTreeResult,
+  operation: Exclude<TreeOperation, { type: 'RESUME' }>,
+  config: ReducerConfig
+): NavigationTreeResult {
+  if (operation.type === 'BROWSER_HISTORY_CHANGED') {
     if (!result.history) {
       return result;
     }
@@ -159,9 +272,27 @@ function navigationTreeReducer(
       result,
       operation.payload,
       config,
-      (current, intent) => reduceTree(current, intent, config)
+      (current, intent) =>
+        reduceTree(current, { ...intent, actionId: operation.actionId }, config, true)
     );
-    return appendReportEvents({ ...restored.result, history: restored.history }, restored.events);
+    return applyHistoryProjection(restored.result, restored);
+  }
+
+  let replay: { index: number; path: string } | undefined;
+  if (operation.type === 'ACTION') {
+    const action: BrowserHistoryResetAction = operation.payload.action;
+    const traversal = action[browserHistoryTraversal];
+    if (action.type === 'RESET' && traversal) {
+      const history = result.history;
+      if (!history || history.visit !== traversal.sourceVisit) {
+        return result;
+      }
+      const index = history.entries.indexOf(traversal.destination);
+      if (index === -1) {
+        return result;
+      }
+      replay = { index, path: traversal.path };
+    }
   }
 
   const next = reduceTree({ ...result, browserHistoryAction: undefined }, operation, config);
@@ -172,34 +303,46 @@ function navigationTreeReducer(
   const projected =
     operation.type === 'NAVIGATOR_UNMOUNTED' || operation.type === 'NAVIGATOR_CHANGED'
       ? updateCurrentHistoryEntry(next.history, next.state, config)
-      : applyRouterHistoryAction(next.history, next.state, config, next.browserHistoryAction);
-  return appendReportEvents({ ...next, history: projected.history }, projected.events);
+      : applyRouterHistoryAction(
+          next.history,
+          next.state,
+          config,
+          next.browserHistoryAction,
+          replay
+        );
+  return applyHistoryProjection(next, projected);
 }
 
 // Browser changes are handled above because they restore tracked history and may call this
 // helper with a generated navigation intent. Excluding them prevents a recursive restore.
 function reduceTree(
   result: NavigationTreeResult,
-  operation: Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' }>,
-  config: ReducerConfig
+  operation: Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' | 'RESUME' }>,
+  config: ReducerConfig,
+  fromBrowserHistory = false
 ): NavigationTreeResult {
   const state = result.state;
 
   switch (operation.type) {
     case 'NAVIGATE_TO_HREF': {
       const { href, options } = operation.payload;
+      // Only web tracks browser history.
+      const replaceExternal = options.event === 'REPLACE' && result.history !== undefined;
       let resolution: ReturnType<typeof getNavigateAction>;
       try {
-        resolution = getNavigateAction(
-          href,
-          options,
-          config,
-          options.event,
-          options.withAnchor,
-          options.dangerouslySingular,
-          options.__internal__PreviewKey,
-          state
-        );
+        resolution =
+          replaceExternal && shouldLinkExternally(href)
+            ? { status: 'external', href }
+            : getNavigateAction(
+                href,
+                options,
+                config,
+                options.event,
+                options.withAnchor,
+                options.dangerouslySingular,
+                options.__internal__PreviewKey,
+                state
+              );
       } catch (error) {
         const message =
           typeof error === 'object' && error != null && 'message' in error ? error.message : error;
@@ -217,7 +360,35 @@ function reduceTree(
         );
         return result;
       }
-      return reduceTree(result, { type: 'ACTION', payload: { action: resolution.action } }, config);
+      if (resolution.status === 'rejected') {
+        if (options.event !== 'PRELOAD') {
+          // TODO(@ubax): move console side effects out of the reducer.
+          warnRejectedNavigation(operation.payload.originalHref ?? href);
+        }
+        return result;
+      }
+      if (resolution.status === 'external') {
+        if (options.event === 'PRELOAD' || fromBrowserHistory) {
+          return result;
+        }
+        return appendReportEvents(result, [
+          {
+            type: 'open-external-url',
+            href: resolution.href,
+            identity: operation,
+            ...(replaceExternal && { replace: true }),
+          },
+        ]);
+      }
+      return reduceTree(
+        result,
+        {
+          type: 'ACTION',
+          payload: { action: resolution.action },
+          actionId: operation.actionId,
+        },
+        config
+      );
     }
     case 'COMPUTED_ACTION': {
       let action: NavigationAction | undefined;
@@ -240,6 +411,7 @@ function reduceTree(
         {
           type: 'ACTION',
           payload: { action, originKey: operation.payload.originKey },
+          actionId: operation.actionId,
         },
         config
       );
@@ -253,7 +425,11 @@ function reduceTree(
         operation.payload.originKey
       );
       if (!origin) {
-        return reportUnhandledAction(result, operation.payload.action);
+        // A navigator can unmount before its queued route-name change runs. Its state is reset
+        // when it unmounts, so there is nothing left to reconcile.
+        return operation.payload.action.type === 'ROUTE_NAMES_CHANGED'
+          ? result
+          : reportUnhandledAction(result, operation.payload.action);
       }
 
       const reduction = reduceNavigationTree(operation.payload.action, config.registry, {
@@ -309,6 +485,7 @@ function reduceTree(
                 type: 'action-dispatched',
                 action: operation.payload.action,
                 state: committedState,
+                actionId: operation.actionId,
               },
             ];
       return appendReportEvents(
@@ -449,7 +626,12 @@ export function useNavigationTreeReducer({
         ? payload.params
         : undefined;
     warnIfScreenParam(params);
-    reactDispatch({ type: 'ACTION', payload: { action, originKey } });
+    reactDispatch({
+      type: 'ACTION',
+      payload: { action, originKey },
+      // Sync dispatches skip the routing queue, so mark the enqueue here.
+      actionId: markActionEnqueuedAndReturnId(),
+    });
   });
   const resetNavigator = useLatestCallback((stateKey: string, routerType: string | undefined) => {
     reactDispatch({ type: 'NAVIGATOR_CHANGED', stateKey, routerType });
@@ -458,16 +640,41 @@ export function useNavigationTreeReducer({
     reactDispatch({ type: 'REPORT_CONSUMED', eventIds });
   });
 
-  const processIntent = useLatestCallback((intent: RoutingIntent) => {
+  const processIntent = useLatestCallback((intent: QueuedRoutingIntent, inTransition = false) => {
+    const deferrable = { inTransition };
     if (intent.type === 'BROWSER_HISTORY_CHANGED') {
       // Example: A is visible while a push to B is suspended. Browser Back starts from A,
       // so restore from A's committed result, not the reducer's pending B state.
       // useLatestCallback keeps `result` at the last commit; the browser's ID and URL still pass through.
-      reactDispatch({ ...intent, commitedTreeResult: result });
+      reactDispatch({ ...intent, commitedTreeResult: result, deferrable });
       return;
     }
-    reactDispatch(intent);
+    reactDispatch({ ...intent, deferrable });
   });
+
+  const resume = React.useEffectEvent((failed: RouteNode[]) => {
+    const dispatchResume = () => reactDispatch({ type: 'RESUME', failed });
+    if (result.deferred?.inTransition) {
+      React.startTransition(dispatchResume);
+    } else {
+      dispatchResume();
+    }
+  });
+  const missingLayouts = result.deferred?.missing;
+  React.useEffect(() => {
+    if (!missingLayouts) {
+      return;
+    }
+    let cancelled = false;
+    loadLayouts(missingLayouts).then((failed) => {
+      if (!cancelled) {
+        resume(failed);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [missingLayouts]);
 
   React.useInsertionEffect(() => {
     warnIfStaleState(result.state);
@@ -475,6 +682,7 @@ export function useNavigationTreeReducer({
 
   return {
     state: result.state,
+    isWaitingForLayouts: result.deferred !== undefined,
     report: result.report,
     consumeReportEvents,
     resetNavigator,

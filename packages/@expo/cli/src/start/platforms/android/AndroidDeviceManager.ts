@@ -4,6 +4,7 @@ import chalk from 'chalk';
 import * as Log from '../../../log';
 import { AbortCommandError, CommandError } from '../../../utils/errors';
 import { installExitHooks } from '../../../utils/exit';
+import { isInteractive } from '../../../utils/interactive';
 import { validateUrl } from '../../../utils/url';
 import { DeviceManager } from '../DeviceManager';
 import { ExpoGoInstaller } from '../ExpoGoInstaller';
@@ -270,8 +271,8 @@ export class AndroidDeviceManager extends DeviceManager<AndroidDebugBridge.Devic
   }
 
   async activateWindowAsync() {
-    // Bring the emulator window to the front on macos devices.
-    await activateWindowAsync(this.device);
+    // In non-interactive mode, avoid querying lsof or stealing window focus.
+    await activateWindowAsync(this.device, { focus: isInteractive() });
   }
 
   getExpoGoAppId(): string {

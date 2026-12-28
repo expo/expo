@@ -1,14 +1,33 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+### Minor Changes
 
-### 💡 Others
+- Add `getAdvertisingIdAsync` to read the advertising ID off the JavaScript thread. On Android the synchronous `getAdvertisingId` makes an IPC call to Google Play Services and can block the JavaScript thread for hundreds of milliseconds. ([#47144](https://github.com/expo/expo/pull/47144) by [@greg-schrammel](https://github.com/greg-schrammel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#54016](https://github.com/expo/expo/pull/54016) by [@tsapeta](https://github.com/tsapeta))
+- Deprecate `getAdvertisingId()` in favor of `getAdvertisingIdAsync()`, which does not block the JS thread. ([#53023](https://github.com/expo/expo/pull/53023) by [@vonovak](https://github.com/vonovak))
+- [Web] Fix `Cannot find native module 'ExpoTrackingTransparency'` when the package is imported on web. `isAvailable()` now returns `false` on web. ([#52946](https://github.com/expo/expo/pull/52946) by [@sebholl](https://github.com/sebholl))
+
+## 58.0.2
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 58.0.0 — 2026-09-10
 

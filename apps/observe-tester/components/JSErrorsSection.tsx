@@ -153,6 +153,7 @@ export function JSErrorsSection() {
       {ERROR_KINDS.map(({ key, title, build, fatal }) => (
         <Button
           key={key}
+          testID={`js-error-${key}`}
           title={fatal ? `${title}  ⚠️ fatal` : title}
           description={
             fatal

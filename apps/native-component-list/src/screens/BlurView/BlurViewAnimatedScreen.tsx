@@ -1,8 +1,9 @@
 import SegmentedControl from '@react-native-segmented-control/segmented-control';
 import { ExperimentalBlurMethod } from 'expo-blur';
 import React from 'react';
-import { StyleSheet, ScrollView, Text, Platform } from 'react-native';
+import { StyleSheet, ScrollView, Platform } from 'react-native';
 
+import { BodyText } from '../../components/BodyText';
 import BlurViewWithControls from './BlurViewWithControls';
 
 const blurStyles = [
@@ -37,7 +38,7 @@ export default function BlurViewScreen() {
     <ScrollView style={styles.container}>
       {Platform.OS === 'android' && (
         <>
-          <Text style={styles.text}>Blur method:</Text>
+          <BodyText style={styles.text}>Blur method:</BodyText>
           <SegmentedControl
             values={blurMethods}
             selectedIndex={blurMethods.indexOf(blurMethod)}

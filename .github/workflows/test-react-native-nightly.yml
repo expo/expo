@@ -9,10 +9,14 @@ on:
     paths:
       - .github/workflows/test-react-native-nightly.yml
       - packages/create-expo-nightly/**
+      - packages/@expo/cli/src/prebuild/**
+      - templates/expo-template-bare-minimum/**
   pull_request:
     paths:
       - .github/workflows/test-react-native-nightly.yml
       - packages/create-expo-nightly/**
+      - packages/@expo/cli/src/prebuild/**
+      - templates/expo-template-bare-minimum/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -20,20 +24,23 @@ concurrency:
 
 jobs:
   ios-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     strategy:
-      fail-fast: true
+      # A failing Swift Package Manager leg must not cancel the CocoaPods legs, and the reverse.
+      fail-fast: false
       matrix:
         build-type: [debug, release]
-    runs-on: macos-26
+        dependency-manager: [cocoapods, swiftpm]
+    runs-on: blacksmith-6vcpu-macos-26
     steps:
       - name: 👀 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: 🔨 Switch to Xcode 26.4.1
         run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
-      - name: 🍺 Install required tools
-        run: |
-          brew install watchman || true
       - name: 🏗️ Setup pnpm
         uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
@@ -48,9 +55,9 @@ jobs:
           node-version: 24
           cache: 'pnpm'
       - name: 💎 Setup Ruby
-        uses: ruby/setup-ruby@95ef2b042f9d7a56d8268cba8559e2842e2ad01b # v1.321.0
+        uses: ruby/setup-ruby@26e5b7d197ebf60545ee9667bcbace0be11ccaec # v1.334.0
         with:
-          ruby-version: 3.2.2
+          ruby-version: 3.4.11
       - name: 💎 Install Ruby gems
         run: gem install cocoapods xcpretty
       - name: 📦 Install node modules in root dir
@@ -59,8 +66,11 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: ⭐️ Create test-nightlies Project
-        run: bun src/index.ts --expo-repo ${{ github.workspace }} --no-install ${{ runner.temp }}
+        run: bun src/index.ts --expo-repo ${{ github.workspace }} ${{ matrix.dependency-manager == 'swiftpm' && '--swiftpm' || '--no-install' }} ${{ runner.temp }}
         working-directory: packages/create-expo-nightly
+        env:
+          # `pod deintegrate` in the SwiftPM setup fails without a UTF-8 locale.
+          LANG: en_US.UTF-8
       - name: 🍏 Query available simulator device ID
         run: |
           echo "Available simulators"
@@ -69,18 +79,23 @@ jobs:
           echo "DEVICE_ID=$DEVICE_ID" >> $GITHUB_ENV
       - name: 🍏 Build iOS Project
         run: |
-          pod install --project-directory=ios
-          xcodebuild -workspace ios/testnightlies.xcworkspace -scheme testnightlies -configuration $CONFIGURATION -sdk iphonesimulator -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          if [ "$DEPENDENCY_MANAGER" = swiftpm ]; then
+            xcodebuild -project ios/testnightlies.xcodeproj -scheme testnightlies -configuration "$CONFIGURATION" -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          else
+            pod install --project-directory=ios
+            xcodebuild -workspace ios/testnightlies.xcworkspace -scheme testnightlies -configuration $CONFIGURATION -sdk iphonesimulator -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          fi
         shell: bash
         working-directory: ${{ runner.temp }}/test-nightlies
         env:
           NODE_ENV: production
           CONFIGURATION: ${{ matrix.build-type == 'release' && 'Release' || 'Debug' }}
+          DEPENDENCY_MANAGER: ${{ matrix.dependency-manager }}
       - name: 📸 Upload builds
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ github.event_name == 'workflow_dispatch' && matrix.build-type == 'release' }} # Only archive release builds
         with:
-          name: ios-builds-arch-${{ matrix.build-type }}
+          name: ios-builds-arch-${{ matrix.dependency-manager }}-${{ matrix.build-type }}
           path: ${{ runner.temp }}/test-nightlies/ios/build/**/testnightlies.app/
       - name: 🔔 Notify on Slack
         uses: ./.github/actions/slack-notify
@@ -88,10 +103,14 @@ jobs:
         with:
           webhook: ${{ secrets.slack_webhook_ios }}
           channel: '#expo-ios'
-          author_name: React Native Nightly (iOS)
+          author_name: React Native Nightly (iOS, ${{ matrix.dependency-manager }})
 
   android-build:
-    if: github.repository == 'expo/expo'
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
     strategy:
       fail-fast: true
       matrix:
@@ -123,6 +142,8 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: ♻️ Setup Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
       - name: 📦 Install node modules in root dir
         run: pnpm install --frozen-lockfile
         env:

@@ -5,7 +5,7 @@ export function createURL(path: string, { queryParams = {} }: CreateURLOptions =
   const url = new URL(path, window.location.origin);
   Object.entries(queryParams).forEach(([key, value]) => {
     if (typeof value === 'string') {
-      url.searchParams.set(key, encodeURIComponent(value));
+      url.searchParams.set(key, value);
     } else if (value != null) {
       url.searchParams.set(
         key,
@@ -39,7 +39,7 @@ export function parse(url: string): ParsedURL {
   }
   const queryParams: Record<string, string> = {};
   parsed.searchParams.forEach((value, key) => {
-    queryParams[key] = decodeURIComponent(value);
+    queryParams[key] = value;
   });
   return {
     hostname: parsed.hostname || null,

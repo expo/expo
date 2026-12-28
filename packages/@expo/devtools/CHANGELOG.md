@@ -1,14 +1,20 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+## 58.0.2
 
-### 💡 Others
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

@@ -2,7 +2,9 @@ import * as React from 'react';
 import { Animated, type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 
+import type { VerticalBarEdgeIOS } from '../../../../utils/useVerticalBarEdgeIOS';
 import { getDefaultHeaderHeight, SafeAreaProviderCompat } from '../../../elements';
+import { getHeaderStatusBarHeight } from '../../../elements/Header/getHeaderStatusBarHeight';
 import type { LocaleDirection, Route } from '../../../native';
 import {
   forModalPresentationIOS,
@@ -46,6 +48,7 @@ type GestureValues = {
 type Props = {
   direction: LocaleDirection;
   insets: EdgeInsets;
+  verticalBarEdge: VerticalBarEdgeIOS | null;
   state: StackViewState;
   descriptors: StackViewDescriptorMap;
   routes: Route<string>[];
@@ -142,21 +145,23 @@ const getIsModal = (scene: Scene, interpolationIndex: number, isParentModal: boo
 const getHeaderHeights = (
   scenes: Scene[],
   insets: EdgeInsets,
+  verticalBarEdge: VerticalBarEdgeIOS | null,
   isParentHeaderShown: boolean,
   isParentModal: boolean,
   layout: Layout,
   previous: Record<string, number>
 ) => {
   return scenes.reduce<Record<string, number>>((acc, curr, index) => {
-    const { headerStatusBarHeight = isParentHeaderShown ? 0 : insets.top, headerStyle } =
-      curr.descriptor.options;
+    const {
+      headerStatusBarHeight = isParentHeaderShown
+        ? 0
+        : getHeaderStatusBarHeight(insets, verticalBarEdge),
+      headerStyle,
+    } = curr.descriptor.options;
 
-    const style = StyleSheet.flatten(headerStyle || {});
+    const style = StyleSheet.flatten(headerStyle);
 
-    const height =
-      'height' in style && typeof style.height === 'number'
-        ? style.height
-        : previous[curr.route.key];
+    const height = typeof style?.height === 'number' ? style.height : previous[curr.route.key];
 
     const interpolationIndex = getInterpolationIndex(scenes, index);
     const isModal = getIsModal(curr, interpolationIndex, isParentModal);
@@ -224,7 +229,9 @@ const getProgressFromGesture = (
 function getDefaultAnimation(animation: StackAnimationName | undefined) {
   // Disable screen transition animation by default on web, windows and macos to match the native behavior
   const excludedPlatforms =
-    Platform.OS !== 'web' && Platform.OS !== 'windows' && Platform.OS !== 'macos';
+    process.env.EXPO_OS !== 'web' &&
+    process.env.EXPO_OS !== 'windows' &&
+    process.env.EXPO_OS !== 'macos';
 
   return animation ?? (excludedPlatforms ? 'default' : 'none');
 }
@@ -326,14 +333,14 @@ export class CardStack extends React.Component<Props, State> {
               : DefaultTransition;
 
       const {
-        gestureEnabled = Platform.OS === 'ios' && isAnimationEnabled,
+        gestureEnabled = process.env.EXPO_OS === 'ios' && isAnimationEnabled,
         gestureDirection = transitionPreset.gestureDirection,
         transitionSpec = transitionPreset.transitionSpec,
         cardStyleInterpolator = isAnimationEnabled
           ? transitionPreset.cardStyleInterpolator
           : forNoAnimationCard,
         headerStyleInterpolator = transitionPreset.headerStyleInterpolator,
-        cardOverlayEnabled = (Platform.OS !== 'ios' &&
+        cardOverlayEnabled = (process.env.EXPO_OS !== 'ios' &&
           optionsForTransitionConfig.presentation !== 'transparentModal') ||
           getIsModalPresentation(cardStyleInterpolator),
       } = optionsForTransitionConfig;
@@ -347,7 +354,7 @@ export class CardStack extends React.Component<Props, State> {
           nextOptions?.presentation === 'transparentModal' ||
           getIsModalPresentation(cardStyleInterpolator)
         ) &&
-        Platform.OS === 'ios' &&
+        process.env.EXPO_OS === 'ios' &&
         descriptor.options.header === undefined
           ? 'float'
           : 'screen');
@@ -485,6 +492,7 @@ export class CardStack extends React.Component<Props, State> {
       headerHeights: getHeaderHeights(
         scenes,
         props.insets,
+        props.verticalBarEdge,
         props.isParentHeaderShown,
         props.isParentModal,
         state.layout,
@@ -527,6 +535,7 @@ export class CardStack extends React.Component<Props, State> {
         headerHeights: getHeaderHeights(
           state.scenes,
           props.insets,
+          props.verticalBarEdge,
           props.isParentHeaderShown,
           props.isParentModal,
           layout,
@@ -591,9 +600,9 @@ export class CardStack extends React.Component<Props, State> {
       onGestureStart,
       onGestureEnd,
       onGestureCancel,
-      detachInactiveScreens = Platform.OS === 'web' ||
-        Platform.OS === 'android' ||
-        Platform.OS === 'ios',
+      detachInactiveScreens = process.env.EXPO_OS === 'web' ||
+        process.env.EXPO_OS === 'android' ||
+        process.env.EXPO_OS === 'ios',
     } = this.props;
 
     const { scenes, layout, gestures, activeStates, headerHeights } = this.state;

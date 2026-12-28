@@ -49,14 +49,34 @@ const LogModifiers = {
 
 maybeRebuildAndRun().catch((error) => {
   console.error(LogModifiers.error(error.stack));
+  process.exitCode = 1;
 });
 
 async function maybeRebuildAndRun() {
+  loadGitHubTokenFromGhCli();
+
   const state = readState();
   const sourceChecksum = await calculateSourceChecksumAsync();
+  const hasBuild = buildFolderExists();
 
-  // If checksum of source files changed, rebuild TypeScript files.
-  if (!state.sourceChecksum || state.sourceChecksum !== sourceChecksum || !buildFolderExists()) {
+  // In CI, `pnpm install` already builds `tools/build/` via Turbo without writing `.state.json`.
+  let reusedCiBuild = false;
+  if (process.env.CI && !state.sourceChecksum && hasBuiltCommands()) {
+    try {
+      const schema = await getCommandsSchemaAsync();
+      if (Object.keys(schema).length > 0) {
+        state.schema = schema;
+        reusedCiBuild = true;
+      }
+    } catch {
+      // Partial or incompatible build output; fall through to a clean rebuild.
+    }
+  }
+
+  if (
+    !reusedCiBuild &&
+    (!state.sourceChecksum || state.sourceChecksum !== sourceChecksum || !hasBuild)
+  ) {
     console.log(` 🛠  Rebuilding ${LogModifiers.name('expotools')}`);
 
     try {
@@ -87,6 +107,17 @@ function buildFolderExists() {
   try {
     fs.accessSync(BUILD_PATH, fs.constants.R_OK);
     return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasBuiltCommands() {
+  try {
+    const commandsDir = path.join(BUILD_PATH, 'commands');
+    return fs
+      .readdirSync(commandsDir)
+      .some((file) => file.endsWith('.js') && !file.endsWith('.test.js'));
   } catch {
     return false;
   }
@@ -133,13 +164,11 @@ function loadCommand(program, commandFile) {
 
 async function loadAllCommandsAsync(callback) {
   const program = require('@expo/commander');
-  const { glob } = require('glob');
-
-  const commandFiles = await glob('build/commands/*.js', {
-    cwd: ROOT_PATH,
-    absolute: true,
-    ignore: '**/*.test.js',
-  });
+  const commandFiles = (
+    await Array.fromAsync(fs.promises.glob('build/commands/*.js', { cwd: ROOT_PATH }))
+  )
+    .filter((name) => !name.endsWith('.test.js'))
+    .map((name) => path.join(ROOT_PATH, name));
 
   for (const commandFile of commandFiles) {
     loadCommand(program, commandFile);
@@ -184,6 +213,32 @@ function readState() {
 function saveState(state) {
   fs.mkdirSync(path.dirname(STATE_PATH), { recursive: true });
   fs.writeFileSync(STATE_PATH, JSON.stringify(state, null, 2));
+}
+
+/**
+ * Falls back to the token stored by `gh auth login` when `GITHUB_TOKEN` is not set.
+ * It must run before any command module loads, because some modules create Octokit at import time.
+ * A rebuild loads all command modules to build the schema.
+ */
+function loadGitHubTokenFromGhCli() {
+  const subCommandName = process.argv[2];
+  if (process.env.GITHUB_TOKEN || !subCommandName || subCommandName.startsWith('-')) {
+    return;
+  }
+  try {
+    const token = require('child_process')
+      .execFileSync('gh', ['auth', 'token'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 5000,
+      })
+      .trim();
+    if (token) {
+      process.env.GITHUB_TOKEN = token;
+    }
+  } catch {
+    // `gh` is not installed or not logged in. Commands that need a token report it themselves.
+  }
 }
 
 function canRequire(packageName) {

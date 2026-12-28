@@ -1,7 +1,7 @@
 ---
-title: Pre-packaged jobs in EAS Workflows
+title: Pre-packaged jobs in Expo Workflows
 sidebar_title: Pre-packaged jobs
-description: Learn how to set up and use pre-packaged jobs in EAS Workflows.
+description: Learn how to set up and use pre-packaged jobs in Expo Workflows.
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
@@ -16,13 +16,15 @@ Build your project into an Android or iOS app.
 
 Build jobs can be customized so that you can execute custom commands during the build process. See [Custom builds](/custom-builds/get-started/) for more information.
 
+For an app that does not use Expo or React Native, skip to [Build a Gradle project](#build-a-gradle-project) or [Build an Xcode project](#build-an-xcode-project). These builds have their own prerequisites and syntax.
+
 <Prerequisites>
-  <Requirement title="A project configured for EAS Build">
-    Your project must be set up for EAS Build: **eas.json** must contain the build profile the job
+  <Requirement title="A project configured for Expo Build">
+    Your project must be set up for Expo Build: **eas.json** must contain the build profile the job
     uses, and app signing credentials must be configured for the platform. Set up credentials
     without running a build first by running `eas credentials:configure-build -p <platform> -e
     <profile>` with the same platform and profile the job uses. Learn more about [configuring your
-    project for EAS Build](/build/setup/).
+    project for Expo Build](/build/setup/).
   </Requirement>
 </Prerequisites>
 
@@ -39,6 +41,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional - steps to run after the build checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the build installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the build installs dependencies.
 ```
@@ -56,7 +59,7 @@ You can pass the following parameters into the `params` list:
 
 #### Environment variables
 
-If you need certain environment variables during the build process, you can include them in your [eas.json](/eas/json/#environment), for your specified build `profile`. They will be pulled from [EAS environment variables](/eas/environment-variables/).
+If you need certain environment variables during the build process, you can include them in your [eas.json](/eas/json/#environment), for your specified build `profile`. They will be pulled from [Expo Services environment variables](/eas/environment-variables/).
 
 #### Outputs
 
@@ -82,6 +85,7 @@ You can reference the following outputs in subsequent jobs:
 
 The following hooks are supported for the Build job:
 
+- `after_checkout`: steps to run after the build checks out your project.
 - `before_install_node_modules`: steps to run before the build installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the build installs your project's dependencies.
 
@@ -219,13 +223,448 @@ jobs:
 
 </Collapsible>
 
-## Deploy
+### Build a Gradle project
 
-Deploy your application using [EAS Hosting](/eas/hosting/introduction).
+Set `builder: gradle` to build an Android app, such as an app written in Kotlin, from its Gradle project. The job runs Gradle with the wrapper in your repository and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
 
 <Prerequisites>
-  <Requirement title="A project set up for EAS Hosting">
-    See [Get started with EAS Hosting](/eas/hosting/get-started/#prerequisites) for setup
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A Gradle wrapper in your repository">
+    The job builds with the Gradle wrapper of your project. Commit the **gradlew** script and the
+    **gradle/wrapper** directory.
+  </Requirement>
+  <Requirement title="A keystore for builds with stored credentials">
+    By default, the job signs the build with a keystore that Expo Services stores for your project.
+    See [Android signing credentials](#android-signing-credentials). With `credentials: none`, a
+    build needs no stored keystore.
+  </Requirement>
+</Prerequisites>
+
+#### Gradle build syntax
+
+```yaml
+jobs:
+  build_android:
+    type: build
+    runs_on: linux-medium | linux-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional - default: store
+      credentials: remote | none # optional - default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional - for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Gradle build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter                | Type    | Description                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                 | string  | **Required.** Set it to `android`.                                                                                                                                                                                                                                                                              |
+| builder                  | string  | **Required.** Set it to `gradle`.                                                                                                                                                                                                                                                                               |
+| distribution             | string  | Optional. How you distribute the app. Use `store` for the Google Play Store, which takes an Android App Bundle (AAB). The value `internal` is for an Android Package (APK) that you install on devices directly. Defaults to `store`.                                                                           |
+| credentials              | string  | Optional. Who signs the build. With `remote`, the job signs the build with the [keystore stored for `app_identifier`](#android-signing-credentials). The value `none` leaves signing to your project. Defaults to `remote`.                                                                                     |
+| app_identifier           | string  | **Required** for builds with `credentials: remote`, optional for builds with `credentials: none`. The application ID of the app. The job checks that the built app has this application ID.                                                                                                                     |
+| keystore_name            | string  | Optional, for builds with `credentials: remote`. The name of the build credentials whose keystore signs the build. The Credentials page shows this name. Defaults to the default build credentials of `app_identifier`.                                                                                         |
+| project_directory        | string  | Optional. The directory that holds the Gradle wrapper. A relative path such as `android` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| gradle_command           | string  | Optional. The tasks and flags that the job passes to the Gradle wrapper, such as `:app:bundleRelease`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                                                                                                                       |
+| application_archive_path | string  | Optional. The path or glob pattern of the **.apk** or **.aab** files that the build writes, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                             |
+| auto_increment           | boolean | Optional. Whether the job sets the [version code](#version-code) of the app. Defaults to `true` for `store` builds and to `false` for `internal` builds.                                                                                                                                                        |
+| message                  | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                                 |
+
+By default, the job runs on the `latest` [Android server image](/build-reference/infrastructure/#android-server-images). To build with another image, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Gradle command and artifacts
+
+The job runs the Gradle wrapper in `project_directory` with the Gradle command in `gradle_command`. If you do not set `gradle_command`, the Gradle command depends on the build:
+
+- A `store` build runs `bundleRelease`, which builds a release AAB.
+- An `internal` build with `credentials: remote` runs `assembleRelease`, which builds a release APK.
+- An `internal` build with `credentials: none` runs `assembleDebug`, which builds a debug APK.
+
+A build job builds one application, so every artifact must have the same application ID. The default tasks build every application module and every product flavor of your project. If modules or flavors have their own application IDs, set `gradle_command` to a task that names one module and one variant, such as `:app:bundlePaidRelease`. For another application, add another build job.
+
+After the Gradle build, the job takes every **.apk** and **.aab** file in any **build/outputs** directory under `project_directory`. These files are the artifacts of the build. To take other **.apk** or **.aab** files instead, set `application_archive_path`. For example, set it when your project changes the build directory of Gradle.
+
+If the job finds several artifacts, it uploads them as one **.tar.gz** archive. A later job that uses the build takes only one file from this archive. To get one artifact, set `gradle_command` or `application_archive_path`.
+
+The build logs show the Gradle command, the artifacts that the job found, and the application ID of each artifact. For a signed artifact, the logs also show the certificate fingerprint.
+
+#### Android signing credentials
+
+With `credentials: remote`, the job signs the build with a keystore that Expo Services stores for your project. This keystore signs the build in place of the signing configuration of your project.
+
+Before the build, add signing credentials for the application ID of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Application identifier**: Enter the application ID of your app.
+- **Android upload keystore**: Upload the **.jks** or **.p12** keystore file that signs your app. Then enter the keystore password and the key alias. For a **.jks** keystore, also enter the key password.
+
+You can skip the Google Service Account Key. The build job does not use it.
+
+Then set `app_identifier` in the job to the same application ID.
+
+With `credentials: none`, the job reads no stored keystore and leaves signing to your project. Gradle signs a debug APK with a debug key. To get a signed release build, add a release signing configuration that reads your keystore from environment variables:
+
+1. In the [environment that the job reads](#gradle-build-environment-variables), upload your keystore as a [file environment variable](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project) named `ANDROID_KEYSTORE`.
+2. In the same environment, [create](/eas/environment-variables/manage/#create-environment-variables) the `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` variables.
+3. Read the variables in your signing configuration with `System.getenv`, as in the following example.
+
+```kotlin app/build.gradle.kts
+android {
+  signingConfigs {
+    create("release") {
+      storeFile = System.getenv("ANDROID_KEYSTORE")?.let { file(it) }
+      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    }
+  }
+  buildTypes {
+    release {
+      signingConfig = signingConfigs.getByName("release")
+    }
+  }
+}
+```
+
+With this configuration, a release build fails without the four variables, for example in another environment of the job or on your computer.
+
+If your Gradle build files read a signing file that is not in your repository, such as **keystore.properties**, create it in an [`after_checkout` hook](#gradle-build-hooks). With `credentials: remote`, the file can hold placeholder values, including a keystore path that does not exist, because the stored keystore signs the build.
+
+#### Version code
+
+When `auto_increment` is `true`, the job sets the version code of the build. The job compares the version code in your project with the last number that Expo Services stored for the application ID. Then the job adds one to the larger of the two. If Expo Services has stored no number yet and your project has version code 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+The job does not read version codes from the Google Play Store. If the store already has your app, set the version code in your project above the highest one in the store. Otherwise, the store can reject the version code of the build.
+
+#### Gradle build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for `internal` builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment. Gradle and the steps of your hooks can read these variables.
+
+#### Gradle build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`.
+
+#### Gradle build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare the project. For example, a step can create a file that the Gradle build needs and that your repository does not contain. The steps run before the first Gradle command of the job.
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Gradle build examples
+
+Here are some practical examples of building a Gradle project:
+
+<Collapsible summary="Build a debug APK on pull requests">
+
+This workflow builds a debug APK of your app when you open or update a pull request that targets the main branch. The build needs no stored keystore.
+
+```yaml .eas/workflows/build-android-debug.yml
+name: Build Android debug app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_android_debug:
+    name: Build Android debug app
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      credentials: none
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Google Play Store">
+
+This workflow builds an AAB of your app for the Google Play Store, the default `distribution`, whenever you push to the main branch. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-store.yml
+name: Build Android app for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build a release APK for internal distribution">
+
+This workflow builds a release APK of your app whenever you push to the main branch. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-internal.yml
+name: Build Android app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_internal:
+    name: Build Android internal
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build one product flavor">
+
+This workflow builds the `paid` product flavor of your app for the Google Play Store whenever you push to the main branch. Replace `:app:bundlePaidRelease` with the task of your module and flavor, and `com.example.myapp.paid` with the application ID of the flavor.
+
+```yaml .eas/workflows/build-android-paid.yml
+name: Build Android paid flavor for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_paid:
+    name: Build Android paid flavor
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp.paid
+      gradle_command: ':app:bundlePaidRelease'
+```
+
+</Collapsible>
+
+### Build an Xcode project
+
+Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+
+<Prerequisites>
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A shared scheme for your app">
+    The job builds a shared scheme of your Xcode project. In the **Manage Schemes** dialog of Xcode,
+    select **Shared** for the scheme of your app. Then commit the **.xcscheme** file.
+  </Requirement>
+  <Requirement title="Signing credentials for device builds">
+    A `store` or `internal` build needs a distribution certificate and a provisioning profile stored
+    for your project. See [iOS signing credentials](#ios-signing-credentials). A simulator build
+    needs no credentials.
+  </Requirement>
+</Prerequisites>
+
+#### Xcode build syntax
+
+```yaml
+jobs:
+  build_ios:
+    type: build
+    runs_on: macos-medium | macos-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional - default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional - for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Xcode build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter               | Type    | Description                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                | string  | **Required.** Set it to `ios`.                                                                                                                                                                                                                                                                             |
+| builder                 | string  | **Required.** Set it to `xcode`.                                                                                                                                                                                                                                                                           |
+| distribution            | string  | Optional. How you distribute the app. Use `store` for the Apple App Store, `internal` for ad hoc or enterprise distribution, or `simulator` for a simulator build. Defaults to `store`.                                                                                                                    |
+| app_identifier          | string  | **Required** for `store` and `internal` builds, optional for simulator builds. The bundle identifier of the app. For `store` and `internal` builds, the job signs the app with the [credentials stored for this identifier](#ios-signing-credentials).                                                     |
+| project_directory       | string  | Optional. The directory that holds the Xcode project. A relative path such as `ios` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| xcode_project_file      | string  | Optional. The **.xcworkspace** or **.xcodeproj** to build, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                         |
+| xcode_scheme            | string  | Optional. The shared scheme to build. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                                   |
+| xcode_configuration     | string  | Optional. The build configuration to use. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                               |
+| enterprise_provisioning | string  | Optional, for `internal` builds. The credentials that sign the build: `adhoc` for ad hoc credentials, or `universal` for enterprise credentials. Set this parameter when you store both kinds of credentials for the same bundle identifier.                                                               |
+| auto_increment          | boolean | Optional. Whether the job sets the [build number](#build-number) of the app. Defaults to `true` for `store` builds and to `false` for other builds.                                                                                                                                                        |
+| message                 | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                            |
+
+By default, the job runs on the `latest` [iOS server image](/build-reference/infrastructure/#ios-server-images). To build with another Xcode version, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Project and scheme detection
+
+The job looks in `project_directory` and decides what to build:
+
+- **CocoaPods**: If the directory has a **Podfile**, the job runs `pod install` first.
+- **Project file**: The job builds the **.xcworkspace** in the directory, or the **.xcodeproj** if there is no workspace. If the job finds several workspaces, or several projects and no workspace, set `xcode_project_file`.
+- **Scheme**: The job builds the shared scheme whose **Archive** action builds an app. A simulator build looks at the **Run** action. If several schemes match, the job takes the first one by name. Set `xcode_scheme` to build another scheme.
+- **Build configuration**: The job uses the configuration of the scheme's **Archive** action. A simulator build uses the configuration of the **Run** action. Set `xcode_configuration` to use another configuration.
+
+The build logs show the project file, scheme, and build configuration that the job uses.
+
+#### iOS signing credentials
+
+Before a `store` or `internal` build, add signing credentials for the bundle identifier of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Distribution type**: Choose **App Store** for `store` builds, or **Ad-hoc** or **Enterprise** for `internal` builds.
+- **Distribution certificate**: Upload a **.p12** file and enter its password.
+- **Provisioning profile**: Upload the **.mobileprovision** file that matches the bundle identifier, the distribution type, and the certificate.
+
+You can skip the push key and the App Store Connect API key.
+
+Your app can have other targets that need a provisioning profile, such as a widget extension. Add credentials for the bundle identifier of each of these targets, with the same distribution type as the app.
+
+Then set `app_identifier` in the job to the bundle identifier of your app.
+
+#### Build number
+
+When `auto_increment` is `true`, the job sets the build number of the app before the build starts. The job compares the build number in your project with the last number that Expo Services stored for the app. Then the job adds one to the larger of the two. For a number with several components, such as `1.2.3`, the job adds one to the last component. If Expo Services has stored no number yet and your project has build number 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+#### Xcode build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for other builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment.
+
+#### Xcode build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`. For a simulator build, `distribution` is `internal` and the job also sets `simulator` to `true`.
+
+#### Xcode build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare or generate the Xcode project. The steps run before `pod install` and before [project detection](#project-and-scheme-detection).
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Xcode build examples
+
+Here are some practical examples of building an Xcode project:
+
+<Collapsible summary="Build for a simulator on pull requests">
+
+This workflow builds your app for the iOS Simulator when you open or update a pull request that targets the main branch.
+
+```yaml .eas/workflows/build-ios-simulator.yml
+name: Build iOS Simulator app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_ios_simulator:
+    name: Build iOS Simulator app
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Apple App Store">
+
+This workflow builds your app for the Apple App Store, the default `distribution`, whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-store.yml
+name: Build iOS app for the Apple App Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for internal distribution">
+
+This workflow builds your app for internal distribution whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-internal.yml
+name: Build iOS app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios_internal:
+    name: Build iOS internal
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+## Deploy
+
+Deploy your application using [Expo Hosting](/eas/hosting/introduction).
+
+<Prerequisites>
+  <Requirement title="A project set up for Expo Hosting">
+    See [Get started with Expo Hosting](/eas/hosting/get-started/#prerequisites) for setup
     instructions.
   </Requirement>
 </Prerequisites>
@@ -240,21 +679,29 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the job installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the job installs dependencies.
+      before_deploy: step[] # optional - steps to run before the job deploys your project.
+      after_deploy: step[] # optional - steps to run after the job deploys your project.
 ```
 
 #### Parameters
 
 You can pass the following parameters into the `params` list:
 
-| Parameter   | Type    | Description                                                                        |
-| ----------- | ------- | ---------------------------------------------------------------------------------- |
-| alias       | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to. |
-| prod        | boolean | Optional. Whether to deploy to production.                                         |
-| source_maps | boolean | Optional. Whether to upload source maps with the deployment.                       |
+| Parameter          | Type    | Description                                                                                                                                |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                                         |
+| prod               | boolean | Optional. Whether to deploy to production.                                                                                                 |
+| source_maps        | boolean | Optional. Whether to upload server source maps with the deployment. Defaults to `true`. This parameter does not affect client source maps. |
+| client_source_maps | boolean | Optional. Whether to export client source maps. Defaults to `false`.                                                                       |
+
+To upload client source maps to an error monitoring service, such as Sentry, set the `client_source_maps` parameter to `true`. The job then exports your project with client source maps, and a `before_deploy` hook can upload them.
+
+> **warning** Client source maps contain the source code of your app. The job deploys them with the rest of your exported project, which makes them public. To keep them private, remove them in a `before_deploy` hook after the upload.
 
 #### Outputs
 
@@ -276,6 +723,8 @@ The following hooks are supported for the Deploy job:
 - `after_checkout`: steps to run after the job checks out your project.
 - `before_install_node_modules`: steps to run before the job installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the job installs your project's dependencies.
+- `before_deploy`: steps to run before the job deploys your project. These steps can access the exported project in the **dist** directory. If one of them fails, the job does not deploy your project.
+- `after_deploy`: steps to run after the job deploys your project.
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
 
@@ -285,7 +734,7 @@ Here are some practical examples of using the deploy job:
 
 <Collapsible summary="Basic deployment to production">
 
-This workflow deploys your application to production using EAS Hosting.
+This workflow deploys your application to production using Expo Hosting.
 
 ```yaml .eas/workflows/deploy-basic.yml
 name: Basic Deployment
@@ -339,13 +788,43 @@ jobs:
 
 </Collapsible>
 
+<Collapsible summary="Upload source maps before deploying">
+
+This workflow uploads your client source maps to Sentry, and then removes them from **dist** before the production deployment. The removal step keeps the server source maps in **dist/server**.
+
+To use this workflow, first [set up Sentry in your project](/guides/using-sentry/#install-and-configure-sentry). The upload command needs `SENTRY_AUTH_TOKEN`. Hook steps inherit the job's environment variables. Add the token to the `production` environment with [sensitive visibility](/eas/environment-variables/#visibility-settings-for-environment-variables). To upload to a different service, run its upload command instead.
+
+```yaml .eas/workflows/upload-source-maps-and-deploy.yml
+name: Upload source maps and deploy
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy:
+    name: Deploy to production
+    type: deploy
+    params:
+      prod: true
+      client_source_maps: true
+    hooks:
+      before_deploy:
+        - name: Upload source maps to Sentry
+          run: npx sentry-expo-upload-sourcemaps dist
+        - name: Remove client source maps
+          run: find dist -type f -name '*.map' -not -path 'dist/server/*' -delete
+```
+
+</Collapsible>
+
 ## Fingerprint
 
 Calculates a fingerprint of your project.
 
 > **Note:** This job type only supports [CNG](/workflow/continuous-native-generation/) workflows. If you commit your **android** or **ios** directories, the fingerprint job won't work.
 
-> **Note:** To ensure fingerprints match your builds, use the same `environment` setting as your build profile. For environment variables, we recommend using [EAS environment variables](/eas/environment-variables/) rather than the [`env`](/eas/workflows/syntax/#jobsjob_idenv) field for better consistency.
+> **Note:** To ensure fingerprints match your builds, use the same `environment` setting as your build profile. For environment variables, we recommend using [Expo Services environment variables](/eas/environment-variables/) rather than the [`env`](/eas/workflows/syntax/#jobsjob_idenv) field for better consistency.
 
 ### Syntax
 
@@ -364,7 +843,7 @@ jobs:
 
 #### Environment variables
 
-You can pass a list of environment variables into the `env` parameter. These environment variables will be pulled from [EAS environment variables](/eas/environment-variables/). The passed `environment` parameter will be used for the environment variable's environment, which is useful when the same environment variable is defined across different environments.
+You can pass a list of environment variables into the `env` parameter. These environment variables will be pulled from [Expo Services environment variables](/eas/environment-variables/). The passed `environment` parameter will be used for the environment variable's environment, which is useful when the same environment variable is defined across different environments.
 
 #### Parameters
 
@@ -417,7 +896,7 @@ jobs:
 
 <Collapsible summary="Fingerprint with inline environment variables">
 
-> **Note:** If you depend on inline environment variables, you will need to always make sure to set the right set of environment variables to the right values in every place (build profile, fingerprint job, update job, and so on) for fingerprints to match. **We recommend using [EAS Environment Variables](/eas/environment-variables/) instead**, where you can group sets of variables into environments and reference them in the build profile and workflow jobs.
+> **Note:** If you depend on inline environment variables, you will need to always make sure to set the right set of environment variables to the right values in every place (build profile, fingerprint job, update job, and so on) for fingerprints to match. **We recommend using [Expo Services environment variables](/eas/environment-variables/) instead**, where you can group sets of variables into environments and reference them in the build profile and workflow jobs.
 
 ```yaml .eas/workflows/fingerprint-with-env.yml
 name: Fingerprint with Environment Variables
@@ -438,7 +917,7 @@ jobs:
 
 ## Get Build
 
-Retrieve an existing build from EAS that matches the provided parameters.
+Retrieve an existing build from Expo Build that matches the provided parameters.
 
 ### Syntax
 
@@ -570,13 +1049,13 @@ jobs:
 
 ## Submit
 
-Submit an Android or iOS build to the app store using EAS Submit.
+Submit an Android or iOS build to the app store using Expo Submit.
 
 <Prerequisites>
   <Requirement title="CI/CD submission configuration">
     Submission jobs require additional configuration to run within a CI/CD process. See the [Google
-    Play Store CI/CD submission guide](/submit/android/#automate-with-eas-workflows) and [Apple App
-    Store CI/CD submission guide](/submit/ios/#automate-with-eas-workflows) for more information.
+    Play Store CI/CD submission guide](/submit/android/#automate-with-expo-workflows) and [Apple App
+    Store CI/CD submission guide](/submit/ios/#automate-with-expo-workflows) for more information.
   </Requirement>
 </Prerequisites>
 
@@ -715,13 +1194,13 @@ Both approaches accept the following parameters in `params`:
 
 ### Upload build and submit to TestFlight
 
-Upload an EAS iOS build and submit it to TestFlight in a single workflow job.
+Upload an iOS build from Expo Build and submit it to TestFlight in a single workflow job.
 
 <Prerequisites>
   <Requirement title="An iOS store build and Apple Developer account">
     TestFlight jobs require an iOS build created with `distribution: store` and an Apple Developer
     account configured. See the [TestFlight submission
-    guide](/submit/ios/#automate-with-eas-workflows) for more information.
+    guide](/submit/ios/#automate-with-expo-workflows) for more information.
   </Requirement>
 </Prerequisites>
 
@@ -751,7 +1230,7 @@ You can pass the following parameters into the `params` list:
 
 | Parameter                       | Type   | Description                                                                                                                                                           |
 | ------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| build_id                        | string | Required. The ID of the iOS EAS Build to distribute.                                                                                                                  |
+| build_id                        | string | Required. The ID of the iOS Expo Build to distribute.                                                                                                                 |
 | profile                         | string | Optional. The submit profile to use. Defaults to `production`.                                                                                                        |
 | wait_processing_timeout_seconds | number | Optional. Timeout in seconds to wait for App Store Connect build processing. Defaults to `1800` (30 minutes). Only applies when distributing via groups or changelog. |
 
@@ -940,14 +1419,123 @@ jobs:
 
 </Collapsible>
 
+## AppDrop
+
+Publish an Android or iOS build to [AppDrop](https://appdrop.app/) and get a share link for it. Unless you set `environment` on the job, the job runs in the build's environment, or in `production` if the build has none.
+
+iOS builds must be device builds. AppDrop cannot install iOS Simulator builds, so the job fails for them.
+
+Each share link has an update link. Anyone who has the update link can publish new versions to the share link. For this reason, the job never prints or outputs an update link.
+
+If you don't set `update_link`, each run creates a new share link. Later runs cannot publish to that share link.
+
+### Syntax
+
+```yaml
+jobs:
+  appdrop:
+    type: appdrop
+    params:
+      build_id: string # required
+      update_link: string # optional
+```
+
+#### Parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter   | Type   | Description                                                                                                                                                      |
+| ----------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| build_id    | string | Required. The ID of the build to publish.                                                                                                                        |
+| update_link | string | Optional. The update link of an existing share link. The job publishes the build as a new version of that share link. Store it in a secret environment variable. |
+
+#### Outputs
+
+You can reference the following outputs in subsequent jobs:
+
+| Output    | Type   | Description                            |
+| --------- | ------ | -------------------------------------- |
+| share_url | string | The share link of the published build. |
+
+### Publish every build to one share link
+
+To keep one share link for all builds, create the share link on your computer first:
+
+- Run `npx appdrop` with a build of your app, for example `npx appdrop app.apk`.
+- Run `npx appdrop links` to print the update link of the new share link.
+- Create a [secret environment variable](/eas/environment-variables/#visibility-settings-for-environment-variables) named `APPDROP_UPDATE_LINK` with the update link as its value. Create it in the environment of the builds that the job publishes.
+
+Then pass the variable as `update_link`.
+
+AppDrop rejects a new version that has the same build number as the current version. Set [`autoIncrement`](/build-reference/app-versions/#remote-version-source) in the build profile to give each build a new build number.
+
+### Examples
+
+Here are some practical examples of using the AppDrop job:
+
+<Collapsible summary="Publish a build to a new share link">
+
+This workflow builds an Android app for internal distribution and publishes it to a new share link on each run.
+
+```yaml .eas/workflows/appdrop-new-link.yml
+name: Share Android Build
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      profile: preview
+
+  appdrop:
+    name: Publish to AppDrop
+    needs: [build_android]
+    type: appdrop
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+```
+
+</Collapsible>
+
+<Collapsible summary="Publish every build to one share link">
+
+This workflow builds an Android app for internal distribution on each push to `main`. It publishes each build as a new version of the share link that `APPDROP_UPDATE_LINK` refers to.
+
+```yaml .eas/workflows/appdrop-update-link.yml
+name: Share Android Build on Main
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      profile: preview
+
+  appdrop:
+    name: Publish to AppDrop
+    needs: [build_android]
+    type: appdrop
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      update_link: ${{ env.APPDROP_UPDATE_LINK }}
+```
+
+</Collapsible>
+
 ## Update
 
-Publish an update using [EAS Update](/eas-update/introduction/).
+Publish an update using [Expo Update](/eas-update/introduction/).
 
 <Prerequisites>
-  <Requirement title="EAS Update configured">
+  <Requirement title="Expo Update configured">
     To publish update previews and to send over-the-air updates. Run `npx eas-cli@latest
-    update:configure`, then create new builds. Learn more about [configuring EAS
+    update:configure`, then create new builds. Learn more about [configuring Expo
     Update](/eas-update/getting-started/#prerequisites).
   </Requirement>
 </Prerequisites>
@@ -979,7 +1567,7 @@ jobs:
 
 #### Environment variables
 
-You can pass a list of environment variables into the `env` parameter. These environment variables will be pulled from [EAS environment variables](/eas/environment-variables/). The passed `environment` parameter will be used for the environment variable's environment, which is useful when the same environment variable is defined across different environments.
+You can pass a list of environment variables into the `env` parameter. These environment variables will be pulled from [Expo Services environment variables](/eas/environment-variables/). The passed `environment` parameter will be used for the environment variable's environment, which is useful when the same environment variable is defined across different environments.
 
 #### Parameters
 
@@ -989,10 +1577,10 @@ You can pass the following parameters into the `params` list:
 | ------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | message                  | string  | Optional. Message to use for the update. If not provided, the commit message will be used.                                                                                                                                                                                                                                                                                                                                                                   |
 | platform                 | string  | Optional. Platform to use for the update. Can be `android`, `ios`, or `all`. Defaults to `all`.                                                                                                                                                                                                                                                                                                                                                              |
-| branch                   | string  | Optional. Branch to use for the update. If not provided, the branch from the workflow run will be used. For manually run workflows you need to provide a value. Example: `${{ github.ref_name \|\| 'testing' }}`. Provide _either_ a branch or a channel, not both.                                                                                                                                                                                          |
+| branch                   | string  | Optional. Branch to use for the update. If not provided, the branch from the workflow run will be used. If the run has no branch, such as a run that `eas workflow:run` starts from your local project files without `--git-branch`, you need to provide a value. Example: `${{ github.ref_name \|\| 'testing' }}`. Provide _either_ a branch or a channel, not both.                                                                                        |
 | channel                  | string  | Optional. Channel to use for the update. Provide _either_ a branch or a channel, not both.                                                                                                                                                                                                                                                                                                                                                                   |
 | rollout_percentage       | number  | Optional. Percentage of users this update should be immediately available to. Must be an integer between `0` and `100`. This is equivalent to passing `--rollout-percentage` to the EAS CLI.                                                                                                                                                                                                                                                                 |
-| private_key_path         | string  | Optional. Path to the file containing the PEM-encoded private key corresponding to the certificate in [EAS Update configuration](/eas-update/code-signing/#publish-a-signed-update-for-your-app). You can reference a file type [EAS environment variable](/eas/environment-variables/) with `"$VARIABLE_NAME"` syntax. This is equivalent to passing `--private-key-path` to the EAS CLI.                                                                   |
+| private_key_path         | string  | Optional. Path to the file containing the PEM-encoded private key corresponding to the certificate in [Expo Update configuration](/eas-update/code-signing/#publish-a-signed-update-for-your-app). You can reference a file type [Expo Services environment variable](/eas/environment-variables/) with `"$VARIABLE_NAME"` syntax. This is equivalent to passing `--private-key-path` to the EAS CLI.                                                        |
 | upload_sentry_sourcemaps | boolean | Optional. Whether to upload Sentry sourcemaps. If the value is `true`, the job will upload Sentry source maps and fail if uploading fails. If the value is `false`, the job will not upload sourcemaps to Sentry. If the value is not provided, the job is going to check if `@sentry/react-native` is installed and if it is, try to upload sourcemaps. If that fails, it will only print the error message and continue with the job marked as successful. |
 
 #### Outputs
@@ -1094,7 +1682,7 @@ jobs:
 
 <Collapsible summary="Upload sourcemaps after publishing an update">
 
-This workflow publishes an update and then uploads the generated sourcemaps to PostHog with the built-in [`eas/posthog_upload_sourcemaps`](/eas/workflows/syntax/#easposthog_upload_sourcemaps) function. Publishing an update creates sourcemaps in the **dist** directory, the function's default upload directory. These files only exist on the worker that runs the job, so the upload must happen in an `after_update` hook rather than in a separate job. Hook steps inherit the job's environment, so you can provide the `POSTHOG_CLI_API_KEY` and `POSTHOG_CLI_PROJECT_ID` credentials as [EAS environment variables](/eas/environment-variables/). To upload to a different service, run its upload command in a `run` step instead.
+This workflow publishes an update and then uploads the generated sourcemaps to PostHog with the built-in [`eas/posthog_upload_sourcemaps`](/eas/workflows/syntax/#easposthog_upload_sourcemaps) function. Publishing an update creates sourcemaps in the **dist** directory, the function's default upload directory. These files only exist on the worker that runs the job, so the upload must happen in an `after_update` hook rather than in a separate job. Hook steps inherit the job's environment, so you can provide the `POSTHOG_CLI_API_KEY` and `POSTHOG_CLI_PROJECT_ID` credentials as [Expo Services environment variables](/eas/environment-variables/). To upload to a different service, run its upload command in a `run` step instead.
 
 ```yaml .eas/workflows/update-with-sourcemaps.yml
 name: Update with sourcemaps
@@ -1118,7 +1706,7 @@ jobs:
 
 ## Update rollout
 
-Increase the rollout percentage of an in-progress [EAS Update](/eas-update/introduction/) rollout. Use this to gradually roll out an update group that was published to a subset of users with a partial `rollout_percentage`.
+Increase the rollout percentage of an in-progress [Expo Update](/eas-update/introduction/) rollout. Use this to gradually roll out an update group that was published to a subset of users with a partial `rollout_percentage`.
 
 ### Syntax
 
@@ -1191,7 +1779,7 @@ jobs:
 
 ## Branch delete
 
-Delete an [EAS Update](/eas-update/introduction/) branch in the current project. The same as [`eas branch:delete`](/eas-update/eas-cli/#delete-a-branch). Pass the EAS Update branch name in `branch_name`.
+Delete an [Expo Update](/eas-update/introduction/) branch in the current project. The same as [`eas branch:delete`](/eas-update/eas-cli/#delete-a-branch). Pass the Expo Update branch name in `branch_name`.
 
 ### Syntax
 
@@ -1210,7 +1798,7 @@ You can pass the following parameters into the `params` list:
 
 | Parameter       | Type    | Description                                                                                                                                                    |
 | --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| branch_name     | string  | Required. Name of the EAS Update branch to delete.                                                                                                             |
+| branch_name     | string  | Required. Name of the Expo Update branch to delete.                                                                                                            |
 | fail_on_missing | boolean | If `false`, the job succeeds when the branch does not exist. If `true`, the job fails with a validation error when the branch is missing. Defaults to `false`. |
 
 #### Outputs
@@ -1250,7 +1838,7 @@ jobs:
       record_screen: boolean # optional - defaults to false
       include_tags: string | string[] # optional
       exclude_tags: string | string[] # optional
-      maestro_version: string # optional - defaults to latest
+      maestro_version: string # optional - defaults to the version preinstalled on the image, or latest
       android_system_image_package: string # optional
       device_identifier: string | { android?: string, ios?: string } # optional
       output_format: string # optional - defaults to junit
@@ -1275,7 +1863,7 @@ You can pass the following parameters into the `params` list:
 | record_screen                | boolean                                               | Optional. Whether to record the screen. Defaults to false. Note: recording screen may impact emulator performance. You may want to use large runners when recording screen.                                                                                                                                                                                                                                                           |
 | include_tags                 | string or string[]                                    | Optional. Flow tags to include in the tests. Will be passed to Maestro as `--include-tags`.                                                                                                                                                                                                                                                                                                                                           |
 | exclude_tags                 | string or string[]                                    | Optional. Flow tags to exclude from the tests. Will be passed to Maestro as `--exclude-tags`.                                                                                                                                                                                                                                                                                                                                         |
-| maestro_version              | string                                                | Optional. Version of Maestro to use for the tests. If not provided, the latest version will be used.                                                                                                                                                                                                                                                                                                                                  |
+| maestro_version              | string                                                | Optional. Version of Maestro to use for the tests. If not provided, the job uses the version preinstalled on the runner image when it finds one, and installs the latest version otherwise. Set to `latest` to always install the newest version.                                                                                                                                                                                     |
 | output_format                | string                                                | Optional. Maestro test report format. Defaults to `junit`. Will be passed to Maestro as `--format`. Can be `junit` or other supported formats.                                                                                                                                                                                                                                                                                        |
 | android_system_image_package | string                                                | Optional. Android Emulator system image package to use. Run `sdkmanager --list` on your machine to list available packages. Choose an `x86_64` variant. Examples: `system-images;android-36;google_apis;x86_64`, `system-images;android-35-ext15;google_apis_playstore;x86_64`. Note that newer images require more computing resources, for which you may want to use large runners.                                                 |
 | device_identifier            | string or `{ android?: string, ios?: string }` object | Optional. Device identifier to use for the tests. You can also use a single-value expression like `pixel_6`, `iPhone 16 Plus` or `${{ needs.build.outputs.platform == "android" ? "pixel_6" : "iPhone 16 Plus" }}` and an object like `device_identifier: { android: "pixel_6", ios: "iPhone 16 Plus" }`. Note that iOS devices availability differs across runner images. A list of available devices can be found in the jobs logs. |
@@ -1467,7 +2055,7 @@ jobs:
       maestro_api_key: string # optional - defaults to `$MAESTRO_CLOUD_API_KEY`
       include_tags: string | string[] # optional - tags to include in the tests. Will be passed to Maestro as `--include-tags`.
       exclude_tags: string | string[] # optional - tags to exclude from the tests. Will be passed to Maestro as `--exclude-tags`.
-      maestro_version: string # optional - version of Maestro to use for the tests. If not provided, the latest version will be used.
+      maestro_version: string # optional - version of Maestro to use for the tests. If not provided, the version preinstalled on the image is used when found, otherwise the latest version. Set to `latest` to always install the newest version.
       maestro_config: string # optional - path to the Maestro `config.yaml` file to use for the tests. Will be passed to Maestro as `--config`.
       device_locale: string # optional - device locale to use for the tests. Will be passed to Maestro as `--device-locale`.
       device_model: string # optional - model of the device to use for the tests. Will be passed to Maestro as `--device-model`. Run `maestro list-cloud-devices` for a list of supported values.
@@ -1494,7 +2082,7 @@ You can pass the following parameters into the `params` list:
 | maestro_api_key    | string  | Optional. The API key to use for the Maestro project. By default, `MAESTRO_CLOUD_API_KEY` environment variable will be used. Corresponds to `--api-key` param to `maestro cloud`.                                                            |
 | include_tags       | string  | Optional. The tags to include in the tests. Corresponds to `--include-tags` param to `maestro cloud`. Example: `"pull,push"`.                                                                                                                |
 | exclude_tags       | string  | Optional. The tags to exclude from the tests. Corresponds to `--exclude-tags` param to `maestro cloud`. Example: `"disabled"`.                                                                                                               |
-| maestro_version    | string  | Optional. The version of Maestro to use. Example: `1.30.0`.                                                                                                                                                                                  |
+| maestro_version    | string  | Optional. The version of Maestro to use. Example: `1.30.0`. If not provided, uses the version preinstalled on the image when found, otherwise the latest. Use `latest` to always install the newest.                                         |
 | maestro_config     | string  | Optional. The path to the Maestro `config.yaml` file to use. Corresponds to `--config` param to `maestro cloud`. Example: `.maestro/config.yaml`.                                                                                            |
 | device_locale      | string  | Optional. The locale that will be set on devices used for the tests. Corresponds to `--device-locale` param to `maestro cloud`. Example: `pl_PL`.                                                                                            |
 | device_model       | string  | Optional. The model of the device to use for the tests. Corresponds to `--device-model` param to `maestro cloud`. Example: `iPhone-11`. Run `maestro list-cloud-devices` for a list of supported values.                                     |
@@ -1712,9 +2300,123 @@ jobs:
 
 </Collapsible>
 
+## Email
+
+Send a plain-text email to members of the account that owns the project. Each email ends with a footer that links to the workflow run.
+
+The job skips recipients who are not account members or have no verified email address. If the job skips a recipient, the job fails and lists the skipped recipients. The other recipients still receive the email.
+
+The job is subject to hourly rate limits. Each account can send up to 100 emails, and each member can receive up to 10 emails. On the Production and Enterprise plans, these limits are 1,000 and 60 respectively. If sending to a recipient would exceed a limit, the job skips that recipient.
+
+### Syntax
+
+```yaml
+jobs:
+  send_email:
+    type: email
+    params:
+      usernames: string[] # required if emails is not provided
+      emails: string[] # required if usernames is not provided
+      subject: string # required
+      body: string # required
+```
+
+#### Parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter | Type     | Description                                                                                                                                                    |
+| --------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| usernames | string[] | Required if `emails` is not provided. The usernames of the account members to send the email to. Up to 50 recipients across `usernames` and `emails`.          |
+| emails    | string[] | Required if `usernames` is not provided. The email addresses of the account members to send the email to. Up to 50 recipients across `usernames` and `emails`. |
+| subject   | string   | Required. The subject of the email. Up to 255 characters.                                                                                                      |
+| body      | string   | Required. The plain-text body of the email. Up to 20,000 characters.                                                                                           |
+
+### Examples
+
+Here are some practical examples of using the Email job:
+
+<Collapsible summary="Email on Maestro test failure">
+
+This workflow runs Maestro tests on an iOS Simulator build and emails two account members only when the tests fail.
+
+```yaml .eas/workflows/email-maestro-failure.yml
+name: Maestro Tests with Alert
+
+jobs:
+  build_ios_simulator:
+    name: Build iOS Simulator
+    type: build
+    params:
+      platform: ios
+      profile: preview-simulator
+
+  maestro_test:
+    name: Run Maestro Tests
+    needs: [build_ios_simulator]
+    type: maestro
+    environment: preview
+    params:
+      build_id: ${{ needs.build_ios_simulator.outputs.build_id }}
+      flow_path: ./maestro/flows
+
+  notify_failure:
+    name: Email Test Failure
+    needs: [build_ios_simulator]
+    after: [maestro_test]
+    if: ${{ after.maestro_test.status == 'failure' }}
+    type: email
+    params:
+      usernames: [alice, bob]
+      subject: 'Maestro tests failed'
+      body: |
+        Maestro tests failed for build ${{ needs.build_ios_simulator.outputs.build_id }}.
+```
+
+</Collapsible>
+
+<Collapsible summary="Ask for approval by email">
+
+This workflow deploys a web preview, emails a reviewer, and waits for approval before it deploys to production.
+
+```yaml .eas/workflows/email-approval.yml
+name: Deploy Web with Approval
+
+jobs:
+  web_preview:
+    name: Deploy Web Preview
+    type: deploy
+
+  request_approval:
+    name: Email Reviewer
+    needs: [web_preview]
+    type: email
+    params:
+      emails: [release-manager@example.com]
+      subject: 'Approve the production web deploy'
+      body: |
+        A new web preview is ready: ${{ needs.web_preview.outputs.deploy_url }}
+
+        Approve or reject the production deploy.
+
+  require_approval:
+    name: Deploy Web to Production?
+    needs: [web_preview]
+    type: require-approval
+
+  web_production:
+    name: Deploy Web Production
+    needs: [require_approval]
+    type: deploy
+    params:
+      prod: true
+```
+
+</Collapsible>
+
 ## GitHub Comment
 
-Automatically post reports of your workflow's completed builds, updates, and deployments to GitHub pull requests. It's particularly useful for providing instant feedback on PR builds, sharing test builds with QR codes for easy device testing, displaying EAS Hosting deployment previews, and automating deployment notifications. You can also override the comment contents by providing the `payload` parameter.
+Automatically post reports of your workflow's completed builds, updates, and deployments to GitHub pull requests. It's particularly useful for providing instant feedback on PR builds, sharing test builds with QR codes for easy device testing, displaying Expo Hosting deployment previews, and automating deployment notifications. You can also override the comment contents by providing the `payload` parameter.
 
 <Prerequisites>
   <Requirement title="A GitHub repository connected to your project">
@@ -1827,9 +2529,9 @@ jobs:
 
 </Collapsible>
 
-<Collapsible summary="PR preview with EAS Hosting deployment">
+<Collapsible summary="PR preview with Expo Hosting deployment">
 
-This workflow deploys a preview of your website using EAS Hosting and posts the deployment details to the pull request.
+This workflow deploys a preview of your website using Expo Hosting and posts the deployment details to the pull request.
 
 ```yaml .eas/workflows/pr-preview.yml
 name: PR Preview
@@ -1934,12 +2636,12 @@ jobs:
         - **Build Number**: ${{ needs.build_ios.outputs.app_build_version }}
 
         ### Next Steps
-        1. Download the build from [EAS Dashboard](https://expo.dev/accounts/[account]/projects/[project]/builds/${{ needs.build_ios.outputs.build_id }})
+        1. Download the build from [Expo dashboard](https://expo.dev/accounts/[account]/projects/[project]/builds/${{ needs.build_ios.outputs.build_id }})
         2. Test on physical device
         3. Approve for TestFlight distribution
 
         ---
-        *This comment was automatically generated by EAS Workflows*
+        *This comment was automatically generated by Expo Workflows*
 ```
 
 </Collapsible>
@@ -1986,9 +2688,87 @@ jobs:
 
 </Collapsible>
 
+## GitHub pull request
+
+Opens a pull request in the GitHub repository linked to your project.
+
+<Prerequisites>
+  <Requirement title="A GitHub repository connected to your project">
+    To use the GitHub pull request job, your project must have a GitHub repository connected. Learn
+    how to [connect your GitHub repository](/build/building-from-github/) to get started.
+  </Requirement>
+  <Requirement title="Developer role or higher">
+    The person or robot that starts the run must have the Developer role or a higher one on the
+    project's account.
+  </Requirement>
+</Prerequisites>
+
+### Syntax
+
+```yaml
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: string # required - the branch that contains the changes
+      title: string # required - the title of the pull request
+      base: string # optional - defaults to the default branch of the repository
+      body: string # optional - the description of the pull request
+      draft: boolean # optional - defaults to false
+```
+
+#### Parameters
+
+| Parameter | Type    | Description                                                                                                    |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| head      | string  | Required. The branch that contains the changes. The branch must already exist in the linked GitHub repository. |
+| title     | string  | Required. The title of the pull request.                                                                       |
+| base      | string  | Optional. The branch to merge the changes into. Defaults to the default branch of the repository.              |
+| body      | string  | Optional. The description of the pull request.                                                                 |
+| draft     | boolean | Optional. Whether to open the pull request as a draft. Defaults to `false`.                                    |
+
+#### Outputs
+
+| Output                   | Description                          |
+| ------------------------ | ------------------------------------ |
+| `pull_request_url`       | The URL of the pull request.         |
+| `pull_request_number`    | The pull request number as a string. |
+| `pull_request_operation` | `created`, `updated`, or `reused`.   |
+
+#### Run the job again
+
+The job first looks for an open pull request with the same `head` and `base`.
+
+- If no open pull request exists, the job opens one. `pull_request_operation` is `created`.
+- If the same job of the same workflow opened the pull request, the job updates it. `pull_request_operation` is `updated`. The job replaces the title. If you set `body`, the job also replaces the description, including manual edits. The job does not change the draft state.
+- If another person, job, or workflow opened the pull request, the job does not edit it. `pull_request_operation` is `reused`.
+
+The job knows which pull request it opened from a marker that it adds to the description. If you remove the marker, the job reuses the pull request and does not update it.
+
+### Example
+
+This example opens a draft pull request for a branch you already pushed. Replace `feature/my-change` with that branch's name.
+
+```yaml
+name: Open a draft pull request
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: feature/my-change
+      title: My change
+      body: |
+        This pull request makes a change.
+      draft: true
+```
+
 ## Apple device registration request
 
-Pause a workflow run until an iOS device enrolls for a specific [Apple team](https://expo.fyi/apple-team) and a team member approves that enrollment on [expo.dev](https://expo.dev). Use this job to automate registering a device for [internal distribution](/build/internal-distribution/) inside EAS Workflows.
+Pause a workflow run until an iOS device enrolls for a specific [Apple team](https://expo.fyi/apple-team) and a team member approves that enrollment on [expo.dev](https://expo.dev). Use this job to automate registering a device for [internal distribution](/build/internal-distribution/) inside Expo Workflows.
 
 When the workflow reaches this job, the job and the run enter `action-required` and stay paused until the flow completes:
 
@@ -2013,9 +2793,9 @@ jobs:
 
 You can pass the following parameters into the `params` list:
 
-| Parameter             | Type   | Description                                                                                                                                                                                                                                                                                                                    |
-| --------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| apple_team_identifier | string | Optional. The Apple Team ID (for example, `ABCDE12345`). If you omit this parameter and your Expo account has exactly one Apple team, that team is used. You must set this parameter when your account has no Apple teams or has two or more Apple teams. When provided, EAS resolves or creates the team from the identifier. |
+| Parameter             | Type   | Description                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| apple_team_identifier | string | Optional. The Apple Team ID (for example, `ABCDE12345`). If you omit this parameter and your Expo account has exactly one Apple team, that team is used. You must set this parameter when your account has no Apple teams or has two or more Apple teams. When provided, Expo Services resolves or creates the team from the identifier. |
 
 #### Outputs
 
@@ -2080,13 +2860,24 @@ jobs:
       refresh_ad_hoc_provisioning_profile: true
 ```
 
-The `preview` profile must set [`distribution: internal`](/eas/json/#distribution) and use [credentials managed by EAS](/app-signing/app-credentials/). For CI, you also need an App Store Connect API key. See [internal distribution on CI](/build/internal-distribution/#automation-on-ci-optional) and [trigger builds from CI](/build/building-on-ci/).
+The `preview` profile must set [`distribution: internal`](/eas/json/#distribution) and use [credentials managed by Expo Services](/app-signing/app-credentials/). For CI, you also need an App Store Connect API key. See [internal distribution on CI](/build/internal-distribution/#automation-on-ci-optional) and [trigger builds from CI](/build/building-on-ci/).
 
 </Collapsible>
 
 ## Require Approval
 
 Require approval from a user before continuing with the workflow. A user can approve or reject which translates to success or failure of the job.
+
+> **info** Approve the job within 30 days after Expo Workflows creates the workflow run. If you approve it later, the run fails before its next job starts. A [called run](/eas/workflows/reusable-workflows/) uses the same 30-day window as the run that calls it.
+
+To continue, [re-run the workflow from its failed jobs](/eas/workflows/manage-workflow-runs/#re-run-from-failed-jobs). The new run reuses the approval, so you don't need to approve again. Its remaining jobs use your access. If the dashboard doesn't show the re-run options, [start a new run](/eas/workflows/manage-workflow-runs/#re-run-availability).
+
+Jobs after approval use the access of the user or robot that started the run, not the approver's. If they lose access to the account or their role no longer allows running workflows, the run fails the same way. This includes a role change to Viewer. Revoking the access token that started the run doesn't stop jobs from starting within 30 days after Expo Workflows creates the run. Access changes don't cancel running jobs. [Cancel the run](/eas/workflows/manage-workflow-runs/#cancel-a-workflow-run) with **Cancel workflow** or `eas workflow:cancel`.
+
+If a run fails after approval, it shows one of these errors:
+
+- "Workflow run could not continue" means Expo Workflows couldn't use the access it stored for the user or robot that started the run. The error asks you to retry the run.
+- "Failed to process workflow run" can mean that the stored access expired 30 days after Expo Workflows created the run. It can also mean that the user or robot that started the run lost access to the account or a role that can run workflows. Other errors use the same title, so read the error message.
 
 ### Syntax
 

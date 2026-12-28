@@ -15,15 +15,17 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.load.model.Headers
 import com.bumptech.glide.load.model.LazyHeaders
+import com.bumptech.glide.load.resource.gif.GifDrawable as GlideGifDrawable
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.signature.EmptySignature
 import com.github.penfeizhou.animation.apng.APNGDrawable
-import com.github.penfeizhou.animation.gif.GifDrawable
+import com.github.penfeizhou.animation.gif.GifDrawable as APNGGifDrawable
 import com.github.penfeizhou.animation.webp.WebPDrawable
 import expo.modules.image.blurhash.BlurhashEncoder
 import expo.modules.image.enums.ContentFit
 import expo.modules.image.enums.Priority
+import expo.modules.image.events.ImageLoadFailure
 import expo.modules.image.records.CachePolicy
 import expo.modules.image.records.ContentPosition
 import expo.modules.image.records.DecodeFormat
@@ -50,18 +52,23 @@ import java.io.FileOutputStream
 import java.net.URL
 
 class ExpoImageModule : Module() {
-  // Whether JS subscribed to `imageLoaded`. Skips the per-image-load bridge hop when nothing is
-  // listening
+  // Whether JS subscribed to `imageLoaded` and `imageLoadFailed`. Skips the per-image-load bridge
+  // hop when nothing is listening
   @Volatile
   private var hasImageLoadedListener = false
+
+  @Volatile
+  private var hasImageLoadFailedListener = false
 
   override fun definition() = ModuleDefinition {
     Name("ExpoImage")
 
-    Events("imageLoaded")
+    Events("imageLoaded", "imageLoadFailed")
 
     OnStartObserving("imageLoaded") { hasImageLoadedListener = true }
     OnStopObserving("imageLoaded") { hasImageLoadedListener = false }
+    OnStartObserving("imageLoadFailed") { hasImageLoadFailedListener = true }
+    OnStopObserving("imageLoadFailed") { hasImageLoadFailedListener = false }
 
     OnCreate {
       appContext.reactContext?.registerComponentCallbacks(ExpoImageComponentCallbacks)
@@ -75,7 +82,7 @@ class ExpoImageModule : Module() {
       val context = appContext.reactContext ?: return@AsyncFunction false
 
       var imagesLoaded = 0
-      var failed = false
+      var settled = false
 
       val headers = headersMap?.let {
         LazyHeaders.Builder().apply {
@@ -102,8 +109,8 @@ class ExpoImageModule : Module() {
               target: Target<Drawable>,
               isFirstResource: Boolean
             ): Boolean {
-              if (!failed) {
-                failed = true
+              if (!settled) {
+                settled = true
                 promise.resolve(false)
               }
               return true
@@ -118,7 +125,8 @@ class ExpoImageModule : Module() {
             ): Boolean {
               imagesLoaded++
 
-              if (imagesLoaded == urls.size) {
+              if (!settled && imagesLoaded == urls.size) {
+                settled = true
                 promise.resolve(true)
               }
               return true
@@ -237,7 +245,7 @@ class ExpoImageModule : Module() {
         (image.ref.toBitmapOrNull()?.density ?: 1) / (screenDensity * 160.0f)
       }
       Property("isAnimated") { image: Image ->
-        if (image.ref is GifDrawable) {
+        if (image.ref is APNGGifDrawable || image.ref is GlideGifDrawable) {
           return@Property true
         }
         if (image.ref is APNGDrawable) {
@@ -449,5 +457,13 @@ class ExpoImageModule : Module() {
         "height" to height
       )
     )
+  }
+
+  fun emitImageLoadFailed(url: String, exception: GlideException?) {
+    if (!hasImageLoadFailedListener || url.isEmpty()) {
+      return
+    }
+    val failure = ImageLoadFailure.from(exception) ?: return
+    sendEvent("imageLoadFailed", failure.toEventPayload(url))
   }
 }

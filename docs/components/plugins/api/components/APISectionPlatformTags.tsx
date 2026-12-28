@@ -3,7 +3,7 @@ import { mergeClasses } from '@expo/styleguide';
 import { STYLES_SECONDARY } from '~/components/plugins/api/styles';
 import { usePageApiVersion } from '~/providers/page-api-version';
 import { usePageMetadata } from '~/providers/page-metadata';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { PlatformTags } from '~/ui/components/Tag/PlatformTags';
 import { StatusTag } from '~/ui/components/Tag/StatusTag';
 import { isClientPlatformTag } from '~/ui/components/Tag/helpers';

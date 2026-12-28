@@ -1,6 +1,6 @@
 {
-  "extends": "expo-module-scripts/tsconfig.node",
-  "include": ["./fixtures", "./setup"],
+  "extends": "@expo/internal-scripts/tsconfig.node",
+  "include": ["./fixtures", "./setup", "./run-local.ts"],
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "."

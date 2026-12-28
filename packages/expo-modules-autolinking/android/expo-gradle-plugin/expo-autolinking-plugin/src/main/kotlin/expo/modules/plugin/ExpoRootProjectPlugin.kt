@@ -2,6 +2,8 @@ package expo.modules.plugin
 
 import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import expo.modules.plugin.text.Colors
 import expo.modules.plugin.text.withColor
 import org.gradle.api.Plugin
@@ -23,6 +25,7 @@ class ExpoRootProjectPlugin : Plugin<Project> {
       maybeOverrideCmakeVersion()
       setDefaultCmakeObjectPathMax()
       maybeOverrideNdkVersion(defaultProperties.ndkVersion)
+      applyCompileSdkMinorVersion(defaultProperties.compileSdkVersion, defaultProperties.compileSdkMinorVersion)
       disableLinkedModulesLintWhenRequested()
     }
   }
@@ -136,6 +139,34 @@ private fun Project.maybeOverrideNdkVersion(ndkVersion: String) {
 }
 
 /**
+ * Sets `compileSdkMinor` on the app and on every Android library that compiles against the default
+ * compile SDK and does not set a minor level itself. The app needs it because AGP checks the
+ * `minCompileSdk` metadata of all its AARs, for example Jetpack Compose UI 1.13 requires 37.1.
+ * Libraries need it for the same check when they build their own AAR.
+ * It runs in `finalizeDsl`, so it sees the `compileSdk` that each build script sets.
+ */
+private fun Project.applyCompileSdkMinorVersion(compileSdk: Int, compileSdkMinor: Int) {
+  if (compileSdkMinor == 0) {
+    return
+  }
+
+  val applyMinorVersion = { android: CommonExtension ->
+    if (android.compileSdk == compileSdk && android.compileSdkMinor == null) {
+      android.compileSdkMinor = compileSdkMinor
+    }
+  }
+
+  subprojects { subproject ->
+    subproject.plugins.withId("com.android.application") {
+      subproject.extensions.getByType(ApplicationAndroidComponentsExtension::class.java).finalizeDsl(applyMinorVersion)
+    }
+    subproject.plugins.withId("com.android.library") {
+      subproject.extensions.getByType(LibraryAndroidComponentsExtension::class.java).finalizeDsl(applyMinorVersion)
+    }
+  }
+}
+
+/**
  * Determines whether autolinked native modules should be linted when building the release version
  * of the app.
  */
@@ -193,40 +224,43 @@ private data class DefaultProperties(
   val buildToolsVersion: String,
   val minSdkVersion: Int,
   val compileSdkVersion: Int,
+  val compileSdkMinorVersion: Int,
   val targetSdkVersion: Int,
   val ndkVersion: String,
   val kotlinVersion: String,
   val kspVersion: String
-)
+) {
+  val compileSdkDescription: String
+    get() = if (compileSdkMinorVersion == 0) "$compileSdkVersion" else "$compileSdkVersion.$compileSdkMinorVersion"
+}
 
 private fun Project.defineDefaultProperties(versionCatalogs: Optional<VersionCatalog>): DefaultProperties {
   // Android related
   val buildTools = extra.setIfNotExist("buildToolsVersion") { versionCatalogs.getVersionOrDefault("buildTools", "37.0.0") }
   val minSdk = extra.setIfNotExist("minSdkVersion") { Integer.parseInt(versionCatalogs.getVersionOrDefault("minSdk", "24")) }
   val compileSdk = extra.setIfNotExist("compileSdkVersion") { Integer.parseInt(versionCatalogs.getVersionOrDefault("compileSdk", "37")) }
+  val compileSdkMinor = extra.setIfNotExist("compileSdkMinorVersion") {
+    resolveCompileSdkMinorVersion(compileSdk.toString().toInt(), versionCatalogs.getVersionOrNull("compileSdkMinor"))
+  }
   val targetSdk = extra.setIfNotExist("targetSdkVersion") { Integer.parseInt(versionCatalogs.getVersionOrDefault("targetSdk", "36")) }
   val ndk = extra.setIfNotExist("ndkVersion") { versionCatalogs.getVersionOrDefault("ndkVersion", "27.1.12297006") }
 
   // Kotlin related
-  val kotlin = extra.setIfNotExist("kotlinVersion") { versionCatalogs.getVersionOrDefault("kotlin", "2.2.0") }
+  val kotlin = extra.setIfNotExist("kotlinVersion") {
+    val kotlinGradlePluginVersion = kotlinGradlePluginVersionOrNull()
+    val catalogKotlinVersion = versionCatalogs.getVersionOrNull("kotlin")
+    if (kotlinGradlePluginVersion != null && catalogKotlinVersion != null && kotlinGradlePluginVersion != catalogKotlinVersion) {
+      project.logger.quiet(
+        "${"[ExpoRootProject]".withColor(Colors.GREEN)} The Kotlin Gradle plugin used by this build is " +
+          "${kotlinGradlePluginVersion.withColor(Colors.GREEN)}, but the version catalog declares " +
+          "${catalogKotlinVersion.withColor(Colors.YELLOW)}. Using the plugin version."
+      )
+    }
+    resolveKotlinVersion(kotlinGradlePluginVersion, catalogKotlinVersion)
+  }
   val ksp = extra.setIfNotExist("kspVersion") {
     versionCatalogs.getVersionOrDefault("ksp") {
-      val kotlinVersion = extra.get("kotlinVersion") as String
-
-      KSPLookup[kotlinVersion]?.let { return@getVersionOrDefault it }
-      if (kotlinVersion >= "2.3.0") {
-        return@getVersionOrDefault latestKspVersion
-      }
-
-      val minSupported = KSPLookup.keys.min()
-      throw IllegalStateException(
-        """
-        Kotlin $kotlinVersion is not supported by Expo modules.
-        The minimum supported Kotlin version is $minSupported. 
-        Update 'kotlinVersion' in your project's build.gradle to a supported version. 
-        Alternatively, you can set 'kspVersion' explicitly in build.gradle to bypass this check, but this is unsupported and may cause build failures.  
-        """.trimIndent()
-      )
+      resolveKspVersion(kotlin.toString(), usesBuiltInKotlin())
     }
   }
 
@@ -234,6 +268,7 @@ private fun Project.defineDefaultProperties(versionCatalogs: Optional<VersionCat
     buildToolsVersion = buildTools.toString(),
     minSdkVersion = minSdk.toString().toInt(),
     compileSdkVersion = compileSdk.toString().toInt(),
+    compileSdkMinorVersion = compileSdkMinor.toString().toInt(),
     targetSdkVersion = targetSdk.toString().toInt(),
     ndkVersion = ndk.toString(),
     kotlinVersion = kotlin.toString(),
@@ -245,7 +280,7 @@ private fun Project.defineDefaultProperties(versionCatalogs: Optional<VersionCat
     ${"[ExpoRootProject]".withColor(Colors.GREEN)} Using the following versions:
       - buildTools:  ${defaultProperties.buildToolsVersion.withColor(Colors.GREEN)}
       - minSdk:      ${defaultProperties.minSdkVersion.withColor(Colors.GREEN)}
-      - compileSdk:  ${defaultProperties.compileSdkVersion.withColor(Colors.GREEN)}
+      - compileSdk:  ${defaultProperties.compileSdkDescription.withColor(Colors.GREEN)}
       - targetSdk:   ${defaultProperties.targetSdkVersion.withColor(Colors.GREEN)}
       - ndk:         ${defaultProperties.ndkVersion.withColor(Colors.GREEN)}
       - kotlin:      ${defaultProperties.kotlinVersion.withColor(Colors.GREEN)}
@@ -264,10 +299,14 @@ inline fun ExtraPropertiesExtension.setIfNotExist(name: String, value: () -> Any
   return get(name)
 }
 
+fun Optional<VersionCatalog>.getVersionOrNull(name: String): String? {
+  return getOrNull()?.findVersion(name)?.getOrNull()?.requiredVersion
+}
+
 fun Optional<VersionCatalog>.getVersionOrDefault(name: String, default: String): String {
-  return getOrNull()?.findVersion(name)?.getOrNull()?.requiredVersion ?: default
+  return getVersionOrNull(name) ?: default
 }
 
 fun Optional<VersionCatalog>.getVersionOrDefault(name: String, default: () -> String): String {
-  return getOrNull()?.findVersion(name)?.getOrNull()?.requiredVersion ?: default.invoke()
+  return getVersionOrNull(name) ?: default.invoke()
 }

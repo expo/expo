@@ -111,7 +111,7 @@ export function DrawerItem(props: Props) {
     ...rest
   } = props;
 
-  const { borderRadius = 56 } = StyleSheet.flatten(style || {});
+  const borderRadius = StyleSheet.flatten(style)?.borderRadius ?? 56;
   const color: ColorValue = focused
     ? activeTintColor
     : (inactiveTintColor ?? alpha(colors.text, 0.68) ?? colors.text);
@@ -131,7 +131,8 @@ export function DrawerItem(props: Props) {
         onPress={onPress}
         role="button"
         aria-label={accessibilityLabel}
-        aria-selected={focused}
+        aria-current={process.env.EXPO_OS === 'web' ? (focused ? 'page' : undefined) : undefined}
+        aria-selected={process.env.EXPO_OS === 'web' ? undefined : focused}
         pressColor={pressColor}
         pressOpacity={pressOpacity}
         hoverEffect={{ color }}

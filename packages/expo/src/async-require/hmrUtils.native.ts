@@ -1,31 +1,69 @@
 // Based on https://github.com/facebook/react-native/blob/9ab95dd2b5746e8323ad1d65591d5a4ec7718790/packages/react-native/Libraries/Utilities/HMRClient.js
 
-import LogBox from 'react-native/Libraries/LogBox/LogBox';
-// @ts-expect-error missing types
-import NativeRedBox from 'react-native/Libraries/NativeModules/specs/NativeRedBox';
-import DevSettings from 'react-native/Libraries/Utilities/DevSettings';
+import { Appearance, DevSettings, LogBox, processColor, TurboModuleRegistry } from 'react-native';
+import type { TurboModule } from 'react-native';
+import { NativeRedBox } from 'react-native/unstable-internals-do-not-use';
 
 import getDevServer from '../utils/getDevServer';
 import { HMRMetroBuildError } from './buildErrors';
 
+interface NativeDevLoadingView extends TurboModule {
+  showMessage(
+    message: string,
+    color: ReturnType<typeof processColor>,
+    backgroundColor: ReturnType<typeof processColor>,
+    dismissButton: boolean
+  ): void;
+  hide(): void;
+}
+
+function getDevLoadingView() {
+  return TurboModuleRegistry.get<NativeDevLoadingView>('DevLoadingView');
+}
+
+// React Native 0.89 picks the colors of its previous banner design, so these are the colors of 0.90.
+function getBannerColors(type: 'load' | 'refresh') {
+  if (type === 'refresh') {
+    return { color: '#ffffff', backgroundColor: '#1065af' };
+  }
+  return Appearance.getColorScheme() === 'dark'
+    ? { color: '#242526', backgroundColor: '#fafafa' }
+    : { color: '#ffffff', backgroundColor: '#404040' };
+}
+
 export function showLoading(message: string, type: 'load' | 'refresh') {
-  const DevLoadingView = require('react-native/Libraries/Utilities/DevLoadingView').default;
-  DevLoadingView.showMessage(message, type);
+  const { color, backgroundColor } = getBannerColors(type);
+  getDevLoadingView()?.showMessage(
+    message,
+    processColor(color),
+    processColor(backgroundColor),
+    false
+  );
 }
 
 export function hideLoading() {
-  const DevLoadingView = require('react-native/Libraries/Utilities/DevLoadingView').default;
-  DevLoadingView.hide();
+  getDevLoadingView()?.hide();
+}
+
+export function showDisconnectedBanner() {
+  const { isRunningInExpoGo } =
+    require('../environment/ExpoGo') as typeof import('../environment/ExpoGo');
+  // Expo Go on iOS shows these messages in a banner of its own, which has no way to dismiss one.
+  if (process.env.EXPO_OS === 'ios' && isRunningInExpoGo()) {
+    return;
+  }
+  const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
+  DevLoadingView.showMessage('Fast Refresh disconnected. Reload app to\u00A0reconnect.', 'error', {
+    dismissButton: true,
+  });
 }
 
 export function resetErrorOverlay() {
   dismissRedbox();
-  // @ts-expect-error clearAllLogs exists, but ts types are missing
   LogBox.clearAllLogs();
 }
 
 export function reload() {
-  // @ts-expect-error missing types
   DevSettings.reload('Bundle Splitting – Metro disconnected');
 }
 
@@ -70,8 +108,7 @@ function dismissRedbox() {
   if (process.env.EXPO_OS === 'ios' && NativeRedBox != null && NativeRedBox.dismiss != null) {
     NativeRedBox.dismiss();
   } else {
-    const NativeExceptionsManager =
-      require('react-native/Libraries/Core/NativeExceptionsManager').default;
+    const { NativeExceptionsManager } = require('react-native/unstable-internals-do-not-use');
     NativeExceptionsManager &&
       NativeExceptionsManager.dismissRedbox &&
       NativeExceptionsManager.dismissRedbox();
@@ -87,10 +124,10 @@ export function handleCompileError(cause: any) {
   // Otherwise you risk seeing a stale runtime error while a syntax error is more recent.
   dismissRedbox();
 
-  const LogBox = require('react-native/Libraries/LogBox/LogBox').default;
   // The error is passed thru LogBox APIs directly to the parsing function.
   // Won't log the error in devtools console
   // (using throw would mangle the error message and print with ANSI
   // because throw on native is processed as console.error)
+  // @ts-expect-error Metro build errors are parsed by LogBox, not RN ExceptionData
   LogBox.addException(new HMRMetroBuildError(cause.message, cause.type, cause.cause));
 }

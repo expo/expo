@@ -1,9 +1,9 @@
 package expo.modules.ui.convertibles
 
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -40,10 +40,16 @@ internal data class SpringSpecParams(
   @Field val stiffness: Float = Spring.StiffnessMedium,
   @Field val visibilityThreshold: Float? = null
 ) : Record {
-  fun toAnimationSpec(): AnimationSpec<Float> = spring(
+  fun toAnimationSpec(): FiniteAnimationSpec<Float> = spring(
     dampingRatio = dampingRatio,
     stiffness = stiffness,
     visibilityThreshold = visibilityThreshold
+  )
+
+  // visibilityThreshold is a Float, so it applies only to Float animations.
+  fun <T> toFiniteAnimationSpec(): FiniteAnimationSpec<T> = spring(
+    dampingRatio = dampingRatio,
+    stiffness = stiffness
   )
 }
 
@@ -53,7 +59,9 @@ internal data class TweenSpecParams(
   @Field val delayMillis: Int = 0,
   @Field val easing: EasingType? = null
 ) : Record {
-  fun toAnimationSpec(): AnimationSpec<Float> = tween(
+  fun toAnimationSpec(): FiniteAnimationSpec<Float> = toFiniteAnimationSpec()
+
+  fun <T> toFiniteAnimationSpec(): FiniteAnimationSpec<T> = tween(
     durationMillis = durationMillis,
     delayMillis = delayMillis,
     easing = easing?.toEasing() ?: FastOutSlowInEasing
@@ -64,7 +72,9 @@ internal data class TweenSpecParams(
 internal data class SnapSpecParams(
   @Field val delayMillis: Int = 0
 ) : Record {
-  fun toAnimationSpec(): AnimationSpec<Float> = snap(delayMillis = delayMillis)
+  fun toAnimationSpec(): FiniteAnimationSpec<Float> = toFiniteAnimationSpec()
+
+  fun <T> toFiniteAnimationSpec(): FiniteAnimationSpec<T> = snap(delayMillis = delayMillis)
 }
 
 @OptimizedRecord
@@ -73,7 +83,7 @@ internal data class KeyframesSpecParams(
   @Field val delayMillis: Int = 0
 ) : Record {
   @Suppress("UNCHECKED_CAST")
-  fun toAnimationSpec(raw: Map<*, *>): AnimationSpec<Float> {
+  fun toAnimationSpec(raw: Map<*, *>): FiniteAnimationSpec<Float> {
     val kf = raw["keyframes"] as? Map<String, Number> ?: emptyMap()
     return keyframes {
       this.durationMillis = this@KeyframesSpecParams.durationMillis
@@ -86,14 +96,31 @@ internal data class KeyframesSpecParams(
 }
 
 @Suppress("UNCHECKED_CAST")
-internal fun parseAnimationSpec(raw: Any?, converterContext: ConverterContext): AnimationSpec<Float>? {
-  if (raw !is Map<*, *>) return null
+internal fun parseAnimationSpec(raw: Any?, converterContext: ConverterContext): FiniteAnimationSpec<Float>? {
+  if (raw !is Map<*, *>) {
+    return null
+  }
   val map = raw as Map<String, Any?>
   return when (raw["\$type"]) {
     "spring" -> recordFromMap<SpringSpecParams>(map, converterContext).toAnimationSpec()
     "tween" -> recordFromMap<TweenSpecParams>(map, converterContext).toAnimationSpec()
     "snap" -> recordFromMap<SnapSpecParams>(map, converterContext).toAnimationSpec()
     "keyframes" -> recordFromMap<KeyframesSpecParams>(map, converterContext).toAnimationSpec(raw)
+    else -> null
+  }
+}
+
+// Returns null for keyframes, because its keyframe values are Float values.
+@Suppress("UNCHECKED_CAST")
+internal fun <T> parseFiniteAnimationSpec(raw: Any?, converterContext: ConverterContext): FiniteAnimationSpec<T>? {
+  if (raw !is Map<*, *>) {
+    return null
+  }
+  val map = raw as Map<String, Any?>
+  return when (raw["\$type"]) {
+    "spring" -> recordFromMap<SpringSpecParams>(map, converterContext).toFiniteAnimationSpec()
+    "tween" -> recordFromMap<TweenSpecParams>(map, converterContext).toFiniteAnimationSpec()
+    "snap" -> recordFromMap<SnapSpecParams>(map, converterContext).toFiniteAnimationSpec()
     else -> null
   }
 }

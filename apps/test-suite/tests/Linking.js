@@ -1,14 +1,15 @@
-import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { LogBox, Platform } from 'react-native';
 
+import { gateOnHostAsync } from '../utils/HostReachability';
 import { waitFor } from './helpers';
 
 const validHttpUrl = 'http://exp.host/';
 const validHttpsUrl = 'https://exp.host/';
 const validExpUrl = 'exp://exp.host/@community/native-component-list';
-const redirectingBackendUrl = 'https://backend-xxswjknyfi.now.sh/?linkingUri=';
+const redirectingBackendOrigin = 'https://test-suite-redirect.expo.app/';
+const redirectingBackendUrl = `${redirectingBackendOrigin}?linkingUri=`;
 
 // Because the root navigator of test-suite doesn't have a matching screen for URL, it will warn.
 // This is expected as all tests are wrapped in `screens/TestScreen.js`, and not defined as separate screens.
@@ -18,7 +19,9 @@ LogBox.ignoreLogs([
 
 export const name = 'Linking';
 
-export function test(t) {
+export async function test(t) {
+  const redirectPage = await gateOnHostAsync(t, redirectingBackendOrigin);
+
   t.describe('Linking', () => {
     t.describe('createURL', () => {
       t.it('returns correctly encoded URL ', () => {
@@ -35,7 +38,7 @@ export function test(t) {
       });
 
       t.it('can open its own URLs', async () => {
-        t.expect(await Linking.canOpenURL(Constants.linkingUri)).toBe(true);
+        t.expect(await Linking.canOpenURL(Linking.createURL('redirect'))).toBe(true);
       });
 
       t.it('can open http:// URLs', async () => {
@@ -77,33 +80,41 @@ export function test(t) {
 
         // We can't run this test on iOS since iOS asks "whether to open this link in Expo"
         // and we can't programmatically tap "Open".
-        t.it('listener gets called with a proper URL when opened from a web browser', async () => {
+        redirectPage.it(
+          'listener gets called with a proper URL when opened from a web browser',
+          async () => {
+            let handlerCalled = false;
+            const handler = ({ url }) => {
+              t.expect(url).toEqual(
+                Linking.createURL('++message=Redirected automatically by timer')
+              );
+              handlerCalled = true;
+            };
+            const subscription = Linking.addEventListener('url', handler);
+            await Linking.openURL(`${redirectingBackendUrl}${Linking.createURL('++')}`);
+            await waitFor(8000);
+            t.expect(handlerCalled).toBe(true);
+            subscription.remove();
+          }
+        );
+      }
+
+      redirectPage.it(
+        'listener gets called with a proper URL when opened from a web modal',
+        async () => {
           let handlerCalled = false;
           const handler = ({ url }) => {
             t.expect(url).toEqual(Linking.createURL('++message=Redirected automatically by timer'));
             handlerCalled = true;
+            if (Platform.OS === 'ios') WebBrowser.dismissBrowser();
           };
           const subscription = Linking.addEventListener('url', handler);
-          await Linking.openURL(`${redirectingBackendUrl}${Linking.createURL('++')}`);
-          await waitFor(8000);
+          await WebBrowser.openBrowserAsync(`${redirectingBackendUrl}${Linking.createURL('++')}`);
+          await waitFor(1000);
           t.expect(handlerCalled).toBe(true);
           subscription.remove();
-        });
-      }
-
-      t.it('listener gets called with a proper URL when opened from a web modal', async () => {
-        let handlerCalled = false;
-        const handler = ({ url }) => {
-          t.expect(url).toEqual(Linking.createURL('++message=Redirected automatically by timer'));
-          handlerCalled = true;
-          if (Platform.OS === 'ios') WebBrowser.dismissBrowser();
-        };
-        const subscription = Linking.addEventListener('url', handler);
-        await WebBrowser.openBrowserAsync(`${redirectingBackendUrl}${Linking.createURL('++')}`);
-        await waitFor(1000);
-        t.expect(handlerCalled).toBe(true);
-        subscription.remove();
-      });
+        }
+      );
 
       t.it('listener gets called with a proper URL when opened with Linking.openURL', async () => {
         let handlerCalled = false;
@@ -128,7 +139,9 @@ export function test(t) {
           handlerCalled = true;
         };
         const subscription = Linking.addEventListener('url', handler);
-        await Linking.openURL(Linking.createURL('++test/path?query=param'));
+        await Linking.openURL(
+          Linking.createURL('++test/path?query=param', { isTripleSlashed: true })
+        );
         await waitFor(500);
         t.expect(handlerCalled).toBe(true);
         subscription.remove();

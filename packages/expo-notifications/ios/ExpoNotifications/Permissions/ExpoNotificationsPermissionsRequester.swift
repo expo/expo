@@ -29,7 +29,7 @@ public class ExpoNotificationsPermissionsRequester: NSObject, EXPermissionsReque
     return result
   }
 
-  private func getPermissionsAsync() async -> [AnyHashable: Any] {
+  func getPermissionsAsync() async -> [AnyHashable: Any] {
     let settings = await UNUserNotificationCenter.current().notificationSettings()
     return makePermissionsResult(from: settings)
   }
@@ -73,6 +73,9 @@ public class ExpoNotificationsPermissionsRequester: NSObject, EXPermissionsReque
     Task {
       do {
         _ = try await UNUserNotificationCenter.current().requestAuthorization(options: options)
+        resolve(await getPermissionsAsync())
+      } catch let error as UNError where error.code == .notificationsNotAllowed {
+        // An iOS app on a Mac throws this when the user denies; on iOS the same denial returns `false`.
         resolve(await getPermissionsAsync())
       } catch {
         reject("ERR_PERMISSIONS_REQUEST_NOTIFICATIONS", error.localizedDescription, error)

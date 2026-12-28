@@ -8,8 +8,13 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from '../browserHistory';
-import type { BrowserHistory, ReducibleIntent } from '../browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type ReducibleIntent,
+} from '../browserHistory.types';
 import { completeParsedState } from '../createSeededNavigationState';
+import * as routeInfo from '../getRouteInfoFromState';
 import { getRouteInfoFromState } from '../getRouteInfoFromState';
 
 jest.mock('../getPathForState', () => ({
@@ -23,11 +28,19 @@ jest.mock('../getRouteInfoFromState', () => {
   return {
     ...actual,
     // The simple test states below have no `__root` slot.
-    getRouteInfoFromState: (state: NavigationState) =>
+    getRouteSegmentsFromState: (state: NavigationState) =>
       state.routes[0]!.name === '__root'
-        ? actual.getRouteInfoFromState(state)
-        : { segments: [state.routes[state.index]!.name] },
+        ? actual.getRouteSegmentsFromState(state)
+        : [state.routes[state.index]!.name],
   };
+});
+
+let routeInfoSpy: jest.SpyInstance;
+beforeEach(() => {
+  routeInfoSpy = jest.spyOn(routeInfo, 'getRouteInfoFromState');
+});
+afterEach(() => {
+  routeInfoSpy.mockRestore();
 });
 
 const config = { browserHistoryIdPrefix: 'p' };
@@ -54,6 +67,7 @@ function history(states: NavigationState[], index = states.length - 1): BrowserH
     index,
     idPrefix: 'p',
     entrySeq: states.length,
+    visit: 0,
   };
 }
 
@@ -76,7 +90,13 @@ test('starts tracking the current browser entry', () => {
   const state = stack(['a']);
 
   expect(createBrowserHistory(state, config)).toEqual({
-    history: { entries: [{ id: 'p:0', path: '/a', state }], index: 0, idPrefix: 'p', entrySeq: 1 },
+    history: {
+      entries: [{ id: 'p:0', path: '/a', state }],
+      index: 0,
+      idPrefix: 'p',
+      entrySeq: 1,
+      visit: 0,
+    },
     events: [{ type: 'browser-history', op: 'replace', entryId: 'p:0', path: '/a' }],
   });
 });
@@ -93,6 +113,7 @@ test('pushes an entry and drops forward entries when instructed to push', () => 
     index: 1,
     idPrefix: 'p',
     entrySeq: 3,
+    visit: 0,
   });
   expect(result.events).toEqual([
     { type: 'browser-history', op: 'push', entryId: 'p:2', path: '/c' },
@@ -206,7 +227,24 @@ describe('restore', () => {
       reduceResets
     );
 
-    expect(reduceResets).toHaveBeenCalledWith({ state: second }, reset(first));
+    expect(reduceResets).toHaveBeenCalledWith(
+      { state: second },
+      {
+        type: 'ACTION',
+        payload: {
+          action: {
+            type: 'RESET',
+            payload: first,
+            target: first.key,
+            [browserHistoryTraversal]: {
+              sourceVisit: 0,
+              destination: current.entries[0],
+              path: '/a',
+            },
+          },
+        },
+      }
+    );
     expect(restored.result.state).toBe(first);
     expect(restored.history).toEqual({
       ...current,
@@ -336,6 +374,7 @@ describe('restore', () => {
       index: 1,
       idPrefix: 'p',
       entrySeq: 2,
+      visit: 0,
     });
     expect(restored.events).toEqual([
       { type: 'browser-history', op: 'replace', entryId: 'p:1', path: '/a' },
@@ -383,8 +422,10 @@ describe('restore', () => {
       index: 0,
       idPrefix: 'p',
       entrySeq: 1,
+      visit: 0,
     };
 
+    routeInfoSpy.mockClear();
     const restored = restoreNavigationFromBrowser(
       current,
       { state: currentState },
@@ -396,6 +437,7 @@ describe('restore', () => {
       reduceResets
     );
 
+    expect(routeInfoSpy).not.toHaveBeenCalled();
     expect(getRouteInfoFromState(restored.result.state).segments).toEqual(['(b)', 'shared']);
   });
 

@@ -16,7 +16,13 @@ import type {
   SFSymbolEffectObject,
 } from './Image.types';
 import ImageModule from './ImageModule';
-import { resolveContentFit, resolveContentPosition, resolveTransition } from './utils';
+import {
+  resolveContentFit,
+  resolveContentPosition,
+  resolveDefaultSize,
+  resolveTransition,
+} from './utils';
+import { captureDevToolsRequestId } from './utils/captureDevToolsRequestId';
 import { resolveSource, resolveSources } from './utils/resolveSources';
 
 /**
@@ -296,6 +302,10 @@ export class Image extends React.PureComponent<ImageProps> {
   /**
    * Loads an image from the given source to memory and resolves to
    * an object that references the native image instance.
+   *
+   * On Android, when neither `maxWidth` nor `maxHeight` is provided, large images may be
+   * downsampled to fit the platform's bitmap size limit. The returned `ImageRef.width` and
+   * `ImageRef.height` reflect the decoded size and may differ from the original dimensions or iOS.
    * @platform android
    * @platform ios
    * @platform web
@@ -308,7 +318,12 @@ export class Image extends React.PureComponent<ImageProps> {
     const resolvedOptions = options?.tintColor
       ? { ...options, tintColor: processColor(options.tintColor) as number }
       : options;
-    return await ImageModule.loadAsync(resolvedSource, resolvedOptions);
+    const devToolsRequestId =
+      resolvedSource?.devToolsRequestId ?? captureDevToolsRequestId(resolvedSource?.uri);
+    return await ImageModule.loadAsync(
+      devToolsRequestId ? { ...resolvedSource, devToolsRequestId } : resolvedSource,
+      resolvedOptions
+    );
   }
 
   render() {
@@ -354,11 +369,20 @@ export class Image extends React.PureComponent<ImageProps> {
     const isSFSymbol =
       Array.isArray(resolvedSource) && resolvedSource.some((s) => s?.uri?.startsWith('sf:/'));
 
-    // For SF Symbols, fontSize sets both the symbol point size and container dimensions
-    const resolvedStyle =
-      isSFSymbol && fontSizeStyle
-        ? { width: fontSizeStyle, height: fontSizeStyle, ...restStyle }
-        : restStyle;
+    // For SF Symbols, fontSize sets both the symbol point size and container dimensions.
+    // Any other image defaults to the size declared by its source, like React Native's `<Image>`.
+    const symbolSizeStyle = fontSizeStyle ? { width: fontSizeStyle, height: fontSizeStyle } : null;
+    const defaultSizeStyle = isSFSymbol
+      ? symbolSizeStyle
+      : resolveDefaultSize(resolvedSource, restStyle);
+    // `StyleSheet.flatten` keeps keys with an `undefined` value, so a spread would let them win.
+    const resolvedStyle = defaultSizeStyle
+      ? {
+          ...restStyle,
+          width: restStyle.width ?? defaultSizeStyle.width,
+          height: restStyle.height ?? defaultSizeStyle.height,
+        }
+      : restStyle;
 
     return (
       <ExpoImage

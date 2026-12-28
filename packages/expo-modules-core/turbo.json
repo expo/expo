@@ -4,6 +4,7 @@
   "tasks": {
     "precompile-ios": {
       "inputs": [
+        "Package.swift",
         "spm.config.json",
         "*.podspec",
         "ios/**",
@@ -13,6 +14,16 @@
         "$TURBO_ROOT$/tools/src/prebuilds/**"
       ],
       "dependsOn": ["expo-modules-jsi#precompile-ios"]
+    },
+    "precompile-android": {
+      "dependsOn": [
+        "//#prepare-precompile-android",
+        "expo-modules-core#precompile-android-inputs",
+        "expo-modules-autolinking#precompile-android-inputs",
+        "expo-modules-autolinking#build",
+        "^precompile-android-inputs"
+      ],
+      "outputs": ["android/prebuilt/**"]
     }
   }
 }

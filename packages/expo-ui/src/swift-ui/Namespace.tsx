@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireExpoUIView } from './utils';
 
 export interface NamespaceProps {
   /**
@@ -9,12 +9,12 @@ export interface NamespaceProps {
   children: React.ReactNode;
 }
 
-type NativeNamespaceProps = NamespaceProps;
+type NativeNamespaceProps = {
+  namespaceId: string;
+  children: React.ReactNode;
+};
 
-const NativeNamespaceView: React.ComponentType<NativeNamespaceProps> = requireNativeView(
-  'ExpoUI',
-  'NamespaceView'
-);
+const NativeNamespaceView = requireExpoUIView<NativeNamespaceProps>('NamespaceView');
 
 /**
  * A component that provides a SwiftUI [`Namespace`](https://developer.apple.com/documentation/swiftui/namespace) to its children.
@@ -41,6 +41,7 @@ const NativeNamespaceView: React.ComponentType<NativeNamespaceProps> = requireNa
  * );
  * ```
  */
-export function Namespace(props: NamespaceProps) {
-  return <NativeNamespaceView {...props} />;
+export function Namespace({ id, children }: NamespaceProps) {
+  // The wrapper of native views turns an `id` prop into `nativeID`, so the native prop has another name.
+  return <NativeNamespaceView namespaceId={id}>{children}</NativeNamespaceView>;
 }

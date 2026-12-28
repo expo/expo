@@ -1,27 +1,62 @@
-# Why
-
 <!--
-Please describe the motivation for this PR, and link to relevant GitHub issues, forums posts, or feature requests.
+Delete the comments before submitting.
+Use short, active sentences. Give one fact per sentence and use consistent terms.
 -->
 
-# How
+## Why
 
 <!--
-How did you build this feature or fix this bug and why?
+Describe what the user or caller sees and how to reproduce it.
+Then identify the code path that causes it. Use one or two sentences for each.
 -->
 
-# Test Plan
+## How
 
 <!--
-Please describe how you tested this change and how a reviewer could reproduce your test, especially if this PR does not include automated tests! If possible, please also provide terminal output and/or screenshots demonstrating your test/reproduction.
+Describe each solution you considered and its performance impact in one or two sentences.
+Explain why you chose this approach over the others and what the diff changes.
+For device-specific issues, limit the fix to affected devices or explain why it must apply to all.
+For stacked PRs that are not in a GitHub stack, list them in order and identify this one.
+If you used an AI tool, name it and describe its contribution in one line.
 -->
 
-# Checklist
+## Test Plan
 
 <!--
-Please check the appropriate items below if they apply to your diff.
+Report what you ran, where you ran it, and the result. Include commands when applicable.
+For plain CLI text changes, include before and after command transcripts here.
+If there is no automated test, give steps a reviewer can repeat.
+Name any skipped tests, explain why, and keep the PR in draft.
 -->
 
-- [ ] I added a `changelog.md` entry and rebuilt the package sources according to [this short guide](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-before-submitting)
-- [ ] This diff will work correctly for `npx expo prebuild` & EAS Build (eg: updated a module plugin).
-- [ ] Conforms with the [Documentation Writing Style Guide](https://github.com/expo/expo/blob/main/guides/Expo%20Documentation%20Writing%20Style%20Guide.md)
+## Screenshots
+
+<!--
+If nothing changed visually, delete this section.
+Otherwise, repeat the example below for each affected platform (Android, iOS, web, or terminal).
+Capture the same steps on each platform before and after editing.
+Show each image at full width without a table. Name the device, simulator, browser, or terminal below it.
+If you cannot run a platform, name it and explain why.
+
+### Android
+
+#### Before
+
+![Before](https://github.com/user-attachments/assets/00000000-0000-4000-8000-000000000001)
+
+Android emulator, API 34.
+
+#### After
+
+![After](https://github.com/user-attachments/assets/00000000-0000-4000-8000-000000000002)
+
+Android emulator, API 34.
+-->
+
+## Checklist
+
+<!-- Check the items that apply. -->
+
+- [ ] I added a [changeset](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-recording-package-changes).
+- [ ] My changes work with `npx expo prebuild` and EAS Build.
+- [ ] I followed the [Documentation Writing Style Guide](https://github.com/expo/expo/blob/main/guides/Expo%20Documentation%20Writing%20Style%20Guide.md).

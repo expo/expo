@@ -1,7 +1,8 @@
 import { ListItem as ComposeListItem, Text } from '@expo/ui/jetpack-compose';
-import { clickable } from '@expo/ui/jetpack-compose/modifiers';
+import { clickable, testID as testIDModifier } from '@expo/ui/jetpack-compose/modifiers';
 import { Children, type ReactNode } from 'react';
 
+import { useAutoHost } from '../autoHost';
 import { extractListItemSlots } from './ListItemSlots';
 import type { ListItemProps } from './types';
 
@@ -25,16 +26,22 @@ export function ListItem(props: ListItemProps) {
     leading: leadingProp,
     trailing: trailingProp,
     supportingText,
+    testID,
     modifiers,
     colors,
   } = props;
+  const autoHost = useAutoHost('fullWidth');
   const slots = extractListItemSlots(children);
   const leading = slots.leading ?? leadingProp;
   const trailing = slots.trailing ?? trailingProp;
   const supporting = slots.supporting ?? supportingText;
-  const itemModifiers = [...(onPress ? [clickable(onPress)] : []), ...(modifiers ?? [])];
+  const itemModifiers = [
+    ...(onPress ? [clickable(onPress)] : []),
+    ...(testID ? [testIDModifier(testID)] : []),
+    ...(modifiers ?? []),
+  ];
 
-  return (
+  return autoHost.render(
     <ComposeListItem colors={colors} modifiers={itemModifiers.length ? itemModifiers : undefined}>
       <ComposeListItem.HeadlineContent>
         <>{wrapStrings(slots.headline)}</>

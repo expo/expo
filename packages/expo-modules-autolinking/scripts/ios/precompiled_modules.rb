@@ -15,7 +15,6 @@
 # Pod install flow:
 #   1. has_prebuilt_xcframework?(pod_name) returns true → autolinking uses :podspec instead of :path
 #   2. store_podspec hook auto-patches the spec via patch_spec_for_prebuilt (sandbox.rb)
-#      (ExpoModulesCore still uses inline try_link_with_prebuilt_xcframework for ExpoModulesJSI)
 #   3. spec.source is set to {:http => "file:///<tarball>"} → CocoaPods extracts into Pods/<PodName>/
 #   4. prepare_command copies both flavor tarballs into artifacts/ subdirectory
 #   5. Script phases switch debug/release at build time via tarball extraction
@@ -34,6 +33,21 @@ require 'set'
 require 'tempfile'
 require 'tmpdir'
 require 'uri'
+
+# The macOS system Ruby is 2.6, which lacks Enumerable#filter_map (added in 2.7). Without it the
+# precompiled modules code raises NoMethodError, and modules silently fall back to building from source.
+unless Enumerable.method_defined?(:filter_map)
+  module Enumerable
+    def filter_map
+      return to_enum(:filter_map) unless block_given?
+
+      each_with_object([]) do |item, result|
+        value = yield(item)
+        result << value if value
+      end
+    end
+  end
+end
 
 module Expo
   module PrecompiledModules
@@ -54,6 +68,7 @@ module Expo
 
     # Subdirectory within each pod dir for tarballs and build state
     ARTIFACTS_DIR_NAME = 'artifacts'.freeze
+    LAST_BUILD_CONFIGURATION_PATH = "#{ARTIFACTS_DIR_NAME}/.last_build_configuration".freeze
 
     # Centralized build output directory under packages/precompile/
     PRECOMPILE_BUILD_DIR = '.build'.freeze
@@ -104,8 +119,27 @@ module Expo
     @target_platform = nil
     @xcframework_slice_cache = nil
     @status_cache = {}                  # Hash: pod_name -> resolve_prebuilt_status result
+    @spm_dependency_pods = Set.new
+
+    # Prepended onto React Native's SPMManager, which keeps the pods calling `spm_dependency` private.
+    module SPMDependencyRecorder
+      def dependency(pod_spec, **kwargs)
+        Expo::PrecompiledModules.spm_dependency_pods.add(pod_spec.name.split('/').first)
+        super
+      end
+    end
 
     class << self
+      # Root names of pods that resolve Swift packages through React Native's `spm_dependency`.
+      attr_reader :spm_dependency_pods
+
+      # Starts recording `spm_dependency` calls. Must run before podspecs are evaluated;
+      # `use_expo_modules!` does, after the Podfile has loaded React Native's SPMManager.
+      # Repeated calls are no-ops: Ruby prepends a module only once.
+      def record_spm_dependency_pods
+        ::SPMManager.prepend(SPMDependencyRecorder) if defined?(::SPMManager)
+      end
+
       # Returns the build flavor (debug/release) for precompiled modules.
       # Defaults to 'debug', can be overridden via EXPO_PRECOMPILED_FLAVOR env var.
       def build_flavor
@@ -136,7 +170,9 @@ module Expo
 
         unless @warned_no_prebuilt_react
           @warned_no_prebuilt_react = true
-          Pod::UI.puts "[Expo] EXPO_USE_PRECOMPILED_MODULES=1 was set, but React Native is configured to build from source (RCT_USE_PREBUILT_RNCORE is not 1). Precompiled Expo modules require the prebuilt React.xcframework, so every Expo module will be built from source for this install. To use precompiled modules, ensure `ios.buildReactNativeFromSource` is not `true` in the `expo-build-properties` plugin (the default uses the prebuilt framework), or export RCT_USE_PREBUILT_RNCORE=1 before running `pod install`.".yellow
+          warn_precompiled('EXPO_USE_PRECOMPILED_MODULES=1 was set, but React Native is configured to build from source (RCT_USE_PREBUILT_RNCORE is not 1)',
+            why: 'Precompiled Expo modules require the prebuilt React.xcframework, so every Expo module will be built from source for this install',
+            next_step: 'To use precompiled modules, ensure `ios.buildReactNativeFromSource` is not `true` in the `expo-build-properties` plugin (the default uses the prebuilt framework), or export RCT_USE_PREBUILT_RNCORE=1 before running `pod install`')
         end
         false
       end
@@ -216,6 +252,9 @@ module Expo
       # - Hardcoded list of pods with React headers in their public API
       # - Pods that vendor xcframeworks (already precompiled)
       # - Source-built pods that depend on React-Core (non-modular includes)
+      # - Pods that depend, directly or transitively, on a static pod (CocoaPods rejects that for frameworks)
+      # With dynamic frameworks, pods that call React Native's `spm_dependency` keep them, and so do
+      # their dependencies, unless one of those is in `framework_modules_to_patch`.
       #
       # Also stages shared SPM dep xcframework symlinks inside their owner pod's
       # directory — must run before `generate_pods_project` reads each xcframework's
@@ -225,17 +264,15 @@ module Expo
       def perform_pre_install(installer)
         return unless enabled?
         ensure_shared_spm_deps(installer)
-        return if linkage(installer).nil?
+        linkage = linkage(installer)
+        return if linkage.nil?
 
-        pods_to_downgrade = Set.new(installer.podfile.framework_modules_to_patch)
-
-        installer.pod_targets.each do |t|
-          if has_vendored_xcframeworks?(t)
-            pods_to_downgrade.add(t.name)
-          elsif t.root_spec.dependencies.any? { |d| d.name.start_with?('React-Core') }
-            pods_to_downgrade.add(t.name)
-          end
-        end
+        pods_to_downgrade = pods_to_downgrade(
+          installer.pod_targets,
+          linkage: linkage,
+          framework_modules_to_patch: installer.podfile.framework_modules_to_patch,
+          spm_dependency_pods: spm_dependency_pods
+        )
 
         Pod::UI.puts "[Expo] ".blue + "Disabling USE_FRAMEWORKS for #{pods_to_downgrade.size} pods (#{pods_to_downgrade.to_a.join(', ')})"
 
@@ -244,8 +281,65 @@ module Expo
             def t.build_type
               Pod::BuildType.static_library
             end
+          else
+            # @react-native-firebase's `rnfirebase_restore_dynamic_linkage_after_expo_prebuilt!` calls
+            # `build_type`, which CocoaPods keeps private, on every RNFB pod, downgraded or not.
+            def t.build_type
+              super
+            end
           end
         end
+      end
+
+      # Returns the names of the pods that `perform_pre_install` builds as static libraries.
+      #
+      # @param pod_targets [Array<Pod::PodTarget>]
+      # @param linkage [Symbol] :dynamic or :static, see `linkage`
+      # @param framework_modules_to_patch [Array<String>] Pods the Podfile forces to link statically
+      # @param spm_dependency_pods [Set<String>] Root names of pods that call React Native's `spm_dependency`
+      # @return [Set<String>]
+      def pods_to_downgrade(pod_targets, linkage:, framework_modules_to_patch:, spm_dependency_pods:)
+        pods_to_downgrade = Set.new(framework_modules_to_patch)
+
+        pod_targets.each do |t|
+          if has_vendored_xcframeworks?(t)
+            pods_to_downgrade.add(t.name)
+          elsif t.root_spec.dependencies.any? { |d| d.name.start_with?('React-Core') }
+            pods_to_downgrade.add(t.name)
+          end
+        end
+
+        pod_targets.each do |t|
+          next unless t.should_build? && t.build_as_dynamic?
+          if t.recursive_dependent_targets.any? { |d| pods_to_downgrade.include?(d.name) || d.build_as_static? }
+            pods_to_downgrade.add(t.name)
+          end
+        end
+
+        return pods_to_downgrade unless linkage == :dynamic
+
+        # Packages such as @stripe/stripe-react-native fail their own post-install check unless
+        # their pod is a dynamic framework, and CocoaPods rejects a dynamic framework with any
+        # static dependency. So the pod and its whole dependency graph keep their linkage,
+        # unless that graph contains a pod the installer forces static after this step.
+        exempted_pods = []
+        pod_targets.each do |t|
+          next unless spm_dependency_pods.include?(t.pod_name)
+          graph = [t] + t.recursive_dependent_targets
+          static_pod = graph.map(&:name).find { |name| framework_modules_to_patch.include?(name) }
+          if static_pod
+            Pod::UI.puts "[Expo] ".blue + "Disabling USE_FRAMEWORKS for #{t.name}, which resolves Swift packages through spm_dependency, because #{static_pod} must link statically"
+            next
+          end
+          graph.each { |d| pods_to_downgrade.delete(d.name) }
+          exempted_pods << t.name
+        end
+
+        unless exempted_pods.empty?
+          Pod::UI.puts "[Expo] ".blue + "Keeping USE_FRAMEWORKS for pods that resolve Swift packages through spm_dependency, and their dependencies (#{exempted_pods.join(', ')})"
+        end
+
+        pods_to_downgrade
       end
 
       # Canonical JSON dump (one pod per line) of the pure derivations behind
@@ -306,6 +400,14 @@ module Expo
           @claimed_vendored_frameworks.add(dep_name)
 
           source_path = shared_spm_dep_xcframework_path(dep_name, owner_info, build_flavor)
+          variant = owner_info.dig(:spm_dependency_variants, dep_name)
+          if source_path.nil? && variant
+            property = variant.dig('when', 'podfileProperty')
+            raise "[Expo-precompiled] #{dep_name} has no #{build_flavor} XCFramework for its \"#{variant['name']}\" variant, which #{owner_name} links. " \
+              "The \"#{property}\" property in Podfile.properties.json selects that variant, and the default #{dep_name} cannot stand in for it: it links what that property turns off, so the app would fail at launch with dyld 'Library not loaded'. " \
+              "Reinstall your JavaScript dependencies so #{owner_info[:npm_package]} ships its prebuilds/spm-deps/#{dep_name}-#{variant['name']} folder; in the Expo repository, build it with the Expo prebuild pipeline (`et prebuild #{owner_info[:npm_package]}`). Otherwise, remove \"#{property}\" from Podfile.properties.json, or set \"EXPO_USE_PRECOMPILED_MODULES\" to \"false\" there to build the modules from source. " \
+              "Searched: #{shared_spm_dep_source_base_candidates(dep_name, owner_info).join(', ')}."
+          end
           owner_pod_dir = File.join(installer.sandbox.root, owner_name)
           unless source_path && File.directory?(owner_pod_dir)
             unresolved << dep_name
@@ -318,7 +420,9 @@ module Expo
         end
 
         if unresolved.any?
-          Pod::UI.warn "[Expo-precompiled] Shared SPM xcframeworks not found for: #{unresolved.join(', ')} (flavor: #{build_flavor}). The Expo modules that depend on them will fail at runtime with dyld 'Library not loaded: @rpath/<Name>.framework/<Name>'. Run the precompile prebuild pipeline, or ensure each consuming npm package ships prebuilds/spm-deps/<Name>/<flavor>/<Name>.xcframework."
+          warn_precompiled("Shared SPM xcframeworks not found for: #{unresolved.join(', ')} (flavor: #{build_flavor})",
+            why: "The Expo modules that depend on them will fail at runtime with dyld 'Library not loaded: @rpath/<Name>.framework/<Name>'",
+            next_step: 'Run the precompile prebuild pipeline, or ensure each consuming npm package ships prebuilds/spm-deps/<Name>/<flavor>/<Name>.xcframework')
         end
 
         Pod::UI.puts "[Expo] ".blue + "Staged #{staged}/#{consumers_by_dep.size} shared SPM xcframework(s) (#{build_flavor})" if staged > 0
@@ -424,15 +528,11 @@ module Expo
       # Returns true if the pod has a prebuilt xcframework AND the spec hasn't already
       # been configured by an inline try_link_with_prebuilt_xcframework call.
       #
-      # ExpoModulesCore is excluded — it has a source-only dependency on ExpoModulesJSI
-      # that requires special handling via the inline conditional.
-      #
       # @param name [String] The pod name
       # @param spec [Pod::Specification] The evaluated podspec
       # @return [Boolean] true if the spec should be auto-patched
       def should_auto_patch_spec?(name, spec)
         return false unless enabled?
-        return false if name == 'ExpoModulesCore'
         return false unless has_prebuilt_xcframework?(name)
 
         vendored = spec.attributes_hash['vendored_frameworks']
@@ -464,7 +564,7 @@ module Expo
           podfile_dir = File.dirname(installer.podfile.defined_in_file)
           props_path = File.join(podfile_dir, 'Podfile.properties.json')
           if File.exist?(props_path)
-            value = JSON.parse(File.read(props_path))['ios.useFrameworks']
+            value = JSON.parse(File.read(props_path, encoding: 'UTF-8'))['ios.useFrameworks']
           end
         end
         return nil if value.nil?
@@ -522,8 +622,9 @@ module Expo
       # A product can declare `autolinkWhen` in its spm.config.json to opt into this flow.
       # The pod is auto-registered when:
       #   1. The podspec exists (source build) or prebuilt xcframework exists (precompiled)
-      #   2. The gating Podfile.properties.json value is not the disabled value, or
-      #      the gating dependency is present in the resolved dependency graph
+      #   2. The gating Podfile.properties.json value is the enabled value or, without
+      #      one, not the disabled value, or the gating dependency is present in the
+      #      resolved dependency graph
       #   3. It's not already registered in the Podfile
       #   4. All of its local dependencies (pods in the lookup map) are already registered
       #
@@ -543,6 +644,10 @@ module Expo
       #     "disabledValue": "false"
       #   }
       #   "autolinkWhen": {
+      #     "podfileProperty": "expo.example.feature-enabled",
+      #     "equals": "true"
+      #   }
+      #   "autolinkWhen": {
       #     "podName": "RNWorklets"
       #   }
       def register_companion_pods(podfile, target_definition, project_directory, tests_only: false)
@@ -558,7 +663,10 @@ module Expo
 
           podspec_file = File.join(info[:podspec_dir], "#{pod_name}.podspec")
           unless File.exist?(podspec_file)
-            Pod::UI.warn "[Expo] Companion pod #{pod_name}: podspec not found at #{podspec_file}"
+            warn_precompiled("Companion pod #{pod_name}: podspec not found at #{podspec_file}",
+              why: 'Its autolinkWhen condition is met, but the pod cannot be added without its podspec',
+              next_step: "Reinstall the package that declares #{pod_name} in its spm.config.json, or fix the podspec location it declares",
+              tag: 'Expo')
             next
           end
 
@@ -568,7 +676,10 @@ module Expo
           begin
             spec = Pod::Specification.from_file(podspec_file)
           rescue => e
-            Pod::UI.warn "[Expo] Companion pod #{pod_name}: failed to parse podspec: #{e.message}"
+            warn_precompiled("Companion pod #{pod_name}: failed to parse podspec: #{e.message}",
+              why: 'Its autolinkWhen condition is met, but the pod is not added to the build',
+              next_step: "Fix the error in #{podspec_file}, then run `pod install` again",
+              tag: 'Expo')
             next
           end
 
@@ -616,7 +727,7 @@ module Expo
       def read_podfile_properties(_project_directory)
         props_path = File.join(Pod::Config.instance.installation_root.to_s, 'Podfile.properties.json')
         return {} unless File.exist?(props_path)
-        JSON.parse(File.read(props_path)) rescue {}
+        JSON.parse(File.read(props_path, encoding: 'UTF-8')) rescue {}
       end
 
       def companion_autolink_condition_met?(condition, properties)
@@ -628,6 +739,9 @@ module Expo
 
         property = condition['podfileProperty']
         return false unless property
+
+        equals = condition['equals']
+        return properties[property] == equals unless equals.nil?
 
         # Only skip if the property is explicitly set to the disabled value.
         properties[property] != condition['disabledValue']
@@ -643,9 +757,8 @@ module Expo
 
       # Links a pod spec with a prebuilt XCFramework.
       #
-      # NOTE: This method is only used by ExpoModulesCore.podspec, which needs an inline
-      # conditional for its source-only ExpoModulesJSI dependency. All other pods are
-      # handled by auto-patching in store_podspec → patch_spec_for_prebuilt.
+      # NOTE: Pods in this repo are auto-patched in store_podspec → patch_spec_for_prebuilt.
+      # external-configs/ios/README.md documents this method for external packages.
       #
       # Sets spec.source to the local tarball so CocoaPods extracts it into Pods/<PodName>/.
       # Adds a prepare_command to copy both flavor tarballs into artifacts/.
@@ -668,6 +781,8 @@ module Expo
 
         spec.source = { :http => local_file_uri(default_tarball), :flatten => false }
         spec.vendored_frameworks = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec.preserve_paths = Array(spec.attributes_hash['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         extra_fw_paths = framework_search_paths_for_skipped_deps(spec.name, pod_info)
         if extra_fw_paths.any?
@@ -706,6 +821,8 @@ module Expo
         # Override source to local tarball
         spec_json['source'] = { 'http' => local_file_uri(default_tarball), 'flatten' => false }
         spec_json['vendored_frameworks'] = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec_json['preserve_paths'] = Array(spec_json['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         # Clear source-build attributes
         %w[source_files exclude_files static_framework header_dir
@@ -716,8 +833,21 @@ module Expo
         # Clear platform-specific source attributes
         clear_platform_source_attributes(spec_json)
 
-        # Remove subspecs and testspecs (source file groupings / test files not in tarball)
+        # The xcframework links against what the installed subspecs (the default ones, or all of them
+        # when there is no default) depend on, so keep those dependencies on the root spec
+        default_subspecs = Array(spec_json['default_subspecs'])
+        (spec_json['subspecs'] || []).each do |subspec|
+          next unless default_subspecs.empty? || default_subspecs.include?(subspec['name'])
+          (subspec['dependencies'] || {}).each do |dep_name, requirement|
+            next if dep_name.split('/').first == spec.name
+            (spec_json['dependencies'] ||= {})[dep_name] ||= requirement
+          end
+        end
+
+        # Remove subspecs and testspecs (source file groupings / test files not in tarball), and the
+        # default subspecs that name them, which CocoaPods would otherwise fail to resolve
         spec_json.delete('subspecs')
+        spec_json.delete('default_subspecs')
         spec_json.delete('testspecs')
 
         strip_bundled_deps_from_json(spec_json, pod_info, spec.name)
@@ -783,7 +913,9 @@ module Expo
         end
 
         if @linked_pods.none? { |_, info| info[:found] }
-          Pod::UI.warn "#{prefix}⚠️  Precompiled modules enabled but no xcframeworks found. All modules will build from source."
+          warn_precompiled('Precompiled modules enabled but no xcframeworks found',
+            why: 'All modules will build from source; the summary above gives each module\'s reason',
+            next_step: 'Fix the reasons in the summary, or unset EXPO_USE_PRECOMPILED_MODULES to build from source without this warning')
         end
       end
 
@@ -795,7 +927,7 @@ module Expo
         pkg_json = File.join(package_root, 'package.json')
         return nil unless File.exist?(pkg_json)
 
-        JSON.parse(File.read(pkg_json))['version']
+        JSON.parse(File.read(pkg_json, encoding: 'UTF-8'))['version']
       rescue JSON::ParserError, Errno::ENOENT
         nil
       end
@@ -861,7 +993,7 @@ module Expo
             xcconfig_path = pod_target.xcconfig_path(config_name)
             next unless File.exist?(xcconfig_path)
 
-            content = File.read(xcconfig_path)
+            content = File.read(xcconfig_path, encoding: 'UTF-8')
             next if content.include?('SWIFT_EMIT_MODULE_INTERFACE')
 
             File.open(xcconfig_path, 'a') do |f|
@@ -895,11 +1027,10 @@ module Expo
 
         module_map_file = File.join(react_prebuilt_dir, 'Headers', 'module.modulemap')
         unless File.exist?(module_map_file)
-          Pod::UI.warn "[Expo] Prebuilt React-Core-prebuilt is missing Headers/module.modulemap — " \
-            "skipping Expo module-map coverage. If the build fails with a missing module map or " \
-            "-Wnon-modular-include, the installed prebuilt React does not match React Native's " \
-            "CocoaPods scripts; install a tarball that ships ReactNativeHeaders via " \
-            "RCT_TESTONLY_RNCORE_TARBALL_PATH."
+          warn_precompiled('Prebuilt React-Core-prebuilt is missing Headers/module.modulemap, so Expo skips module-map coverage',
+            why: 'The installed prebuilt React may not match React Native\'s CocoaPods scripts, and the build can fail with a missing module map or -Wnon-modular-include',
+            next_step: 'If it does, install a tarball that ships ReactNativeHeaders via RCT_TESTONLY_RNCORE_TARBALL_PATH',
+            tag: 'Expo')
           return
         end
 
@@ -914,7 +1045,7 @@ module Expo
 
         patched = 0
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           original = content.dup
 
           # Each flag is ensured INDEPENDENTLY (not "skip the pod if the module-map flag is present").
@@ -952,7 +1083,7 @@ module Expo
         token = /(?<!")(\$[({]PODS_CONFIGURATION_BUILD_DIR[)}]\/[^\s"\/]+\/Swift Compatibility Header)(?!")/
         patched = 0
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           new_content = content.gsub(/^HEADER_SEARCH_PATHS\s*=.*$/) { |line| line.gsub(token, '"\1"') }
           next if new_content == content
           File.write(xcconfig_path, new_content)
@@ -986,7 +1117,7 @@ module Expo
       # quotes and are left untouched by the negative-lookaround guards.
       def requote_swift_compat_header_paths(installer)
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           fixed = content.gsub(%r{(?<!")(\$[({]PODS_CONFIGURATION_BUILD_DIR[)}]/[^ "\n]+/Swift Compatibility Header)(?!")}, '"\1"')
           File.write(xcconfig_path, fixed) if fixed != content
         end
@@ -1073,7 +1204,9 @@ module Expo
         react_codegen_target = installer.pods_project.targets.find { |target| target.name == 'ReactCodegen' }
 
         unless react_codegen_target
-          Pod::UI.puts "[Expo] ".yellow + "ReactCodegen target not found in pods project"
+          warn_precompiled('ReactCodegen target not found in pods project',
+            why: "Expo skips the '#{script_phase_name}' build phase, so codegen cleanup for prebuilt modules does not run",
+            next_step: 'Check that React Native codegen ran during `pod install`, or report the issue to Expo')
           return
         end
 
@@ -1552,7 +1685,7 @@ module Expo
 
       # Processes a single external spm.config.json for a 3rd-party package.
       def process_external_config(config_path, npm_package, effective_root)
-        config = JSON.parse(File.read(config_path))
+        config = JSON.parse(File.read(config_path, encoding: 'UTF-8'))
         products = config['products'] || []
 
         # Resolve via rncli autolinking so we use real node resolution (handles pnpm,
@@ -1567,7 +1700,7 @@ module Expo
         installed_codegen_name = nil
         pkg_json_path = File.join(package_root, 'package.json')
         if File.exist?(pkg_json_path)
-          pkg_json = JSON.parse(File.read(pkg_json_path))
+          pkg_json = JSON.parse(File.read(pkg_json_path, encoding: 'UTF-8'))
           installed_codegen_name = pkg_json.dig('codegenConfig', 'name')
           pkg_version ||= pkg_json['version']
         end
@@ -1581,6 +1714,7 @@ module Expo
         products.each do |product|
           pod_name = product['podName']
           next unless pod_name
+          next if product['manifestOnly'] == true
 
           product_name = product['name'] || pod_name
           codegen_name = installed_codegen_name || product['codegenName']
@@ -1609,8 +1743,9 @@ module Expo
             .select { |t| t['type'] != 'framework' && !t['path']&.start_with?('.build/') }
             .map { |t| { name: t['name'], path: t['path'] } }
 
-          spm_dependency_frameworks = (product['spmPackages'] || []).map { |pkg| pkg['productName'] }.compact
-          spm_dependency_versions = spm_package_versions(product['spmPackages'])
+          linked_variants = linked_spm_package_variants(product['spmPackages'])
+          spm_dependency_frameworks = linked_variants.keys
+          spm_dependency_versions = spm_package_versions(product['spmPackages']).slice(*spm_dependency_frameworks)
 
           @pod_lookup_map[pod_name] = {
             type: :external,
@@ -1623,12 +1758,16 @@ module Expo
             targets: targets,
             spm_dependency_frameworks: spm_dependency_frameworks,
             spm_dependency_versions: spm_dependency_versions,
+            spm_dependency_variants: linked_variants.compact,
             prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
             autolink_when: product['autolinkWhen']
           }
         end
       rescue JSON::ParserError, StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read external config at #{config_path}: #{e.message}"
+        warn_precompiled("Failed to read external config at #{config_path}: #{e.message}",
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Returns { productName => versionString } from a spm.config.json spmPackages array.
@@ -1639,9 +1778,29 @@ module Expo
         end
       end
 
+      # Returns { productName => variant config or nil } for the spmPackages the app links under its
+      # Podfile properties. Mirrors selectSpmPackages in packages/expo/scripts/spm/autolink-gate.js,
+      # which the SwiftPM plugin applies to the same spm.config.json.
+      def linked_spm_package_variants(spm_packages)
+        properties = read_podfile_properties(nil)
+        (spm_packages || []).each_with_object({}) do |pkg, linked|
+          next unless pkg['productName']
+          if (condition = pkg['autolinkWhen'])
+            # selectSpmPackages reads no pod or npm package, so a condition naming one is never met.
+            next if condition['podName'] || condition['npmPackage']
+            next unless companion_autolink_condition_met?(condition, properties)
+          end
+
+          variant = (pkg['variants'] || []).find do |candidate|
+            candidate['when'].is_a?(Hash) && companion_autolink_condition_met?(candidate['when'], properties)
+          end
+          linked[pkg['productName']] = variant
+        end
+      end
+
       # Processes a single spm.config.json file and adds entries to @pod_lookup_map.
       def process_spm_config(config_path, type, repo_root)
-        config = JSON.parse(File.read(config_path))
+        config = JSON.parse(File.read(config_path, encoding: 'UTF-8'))
         products = config['products'] || []
         package_dir = File.dirname(config_path)
         npm_package = resolve_npm_package_name(package_dir, type, repo_root)
@@ -1649,11 +1808,16 @@ module Expo
         products.each do |product|
           pod_name = product['podName']
           next unless pod_name
+          # Only the package's checked-in Package.swift exports such a product; no pod has its name.
+          next if product['manifestOnly'] == true
 
           @pod_lookup_map[pod_name] = build_pod_info(product, pod_name, npm_package, package_dir, type, repo_root)
         end
       rescue JSON::ParserError, StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read spm.config.json at #{config_path}: #{e.message}"
+        warn_precompiled("Failed to read spm.config.json at #{config_path}: #{e.message}",
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Resolves the npm package name from a package directory.
@@ -1665,7 +1829,7 @@ module Expo
         else
           package_json_path = File.join(package_dir, 'package.json')
           if File.exist?(package_json_path)
-            JSON.parse(File.read(package_json_path))['name'] || File.basename(package_dir)
+            JSON.parse(File.read(package_json_path, encoding: 'UTF-8'))['name'] || File.basename(package_dir)
           else
             File.basename(package_dir)
           end
@@ -1691,8 +1855,9 @@ module Expo
           .select { |t| t['type'] != 'framework' && !t['path']&.start_with?('.build/') }
           .map { |t| { name: t['name'], path: t['path'] } }
 
-        spm_dependency_frameworks = (product['spmPackages'] || []).map { |pkg| pkg['productName'] }.compact
-        spm_dependency_versions = spm_package_versions(product['spmPackages'])
+        linked_variants = linked_spm_package_variants(product['spmPackages'])
+        spm_dependency_frameworks = linked_variants.keys
+        spm_dependency_versions = spm_package_versions(product['spmPackages']).slice(*spm_dependency_frameworks)
 
         {
           type: type,
@@ -1705,6 +1870,7 @@ module Expo
           targets: targets,
           spm_dependency_frameworks: spm_dependency_frameworks,
           spm_dependency_versions: spm_dependency_versions,
+          spm_dependency_variants: linked_variants.compact,
           prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
           autolink_when: product['autolinkWhen']
         }
@@ -1764,7 +1930,7 @@ module Expo
         return codegen_name unless File.exist?(ext_pkg_json)
 
         begin
-          rn_codegen_name = JSON.parse(File.read(ext_pkg_json)).dig('codegenConfig', 'name')
+          rn_codegen_name = JSON.parse(File.read(ext_pkg_json, encoding: 'UTF-8')).dig('codegenConfig', 'name')
           if rn_codegen_name && rn_codegen_name != codegen_name
             Pod::UI.info "#{'[Expo-precompiled] '.blue}#{pod_name}: using codegenConfig.name '#{rn_codegen_name}' instead of '#{codegen_name}'"
             return rn_codegen_name
@@ -1837,7 +2003,7 @@ module Expo
       def invoke_autolinking(subcommand, platform:)
         args = ['node', '--no-warnings', '--eval', "require('expo/bin/autolinking')",
                 'expo-modules-autolinking', subcommand, '--platform', platform, '--json']
-        JSON.parse(IO.popen(args, &:read))
+        JSON.parse(IO.popen(args, external_encoding: 'UTF-8', &:read))
       rescue => error
         raise "Failed to invoke `expo-modules-autolinking #{subcommand}`: #{error}"
       end
@@ -1915,10 +2081,10 @@ module Expo
           unless resolution[:available]
             reason = format_prebuilt_unavailable_reason(resolution)
             Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{"#{pod_name}: building from source (#{reason})".yellow}"
-            unless CASCADED_UNAVAILABLE_REASONS.include?(resolution[:reason])
+            unless resolution[:reason] == :build_from_source || CASCADED_UNAVAILABLE_REASONS.include?(resolution[:reason])
               product_name = info[:product_name] || pod_name
               expected = File.join(info[:build_output_dir], build_flavor, 'xcframeworks', "#{product_name}.tar.gz")
-              Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  Expected tarball: #{expected}")}"
+              Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  To use the prebuilt, put #{product_name}.tar.gz with a slice for this platform at #{expected}. Or set #{MODULES_PATH_ENV_VAR} to the folder that holds your prebuilt output.")}"
             end
             next
           end
@@ -1941,7 +2107,9 @@ module Expo
         begin
           spec = Pod::Specification.from_file(podspec_file)
         rescue => e
-          Pod::UI.warn "[Expo-precompiled] Failed to evaluate podspec for #{pod_name}: #{e.message}"
+          warn_precompiled("Failed to evaluate podspec for #{pod_name}: #{e.message}",
+            why: "Expo cannot point the podspec at the precompiled xcframework, so #{pod_name} builds from source",
+            next_step: "Fix the error in #{podspec_file}, then run `pod install` again")
           return nil
         end
 
@@ -1969,7 +2137,7 @@ module Expo
       def react_native_version
         @react_native_version ||= begin
           rn_pkg = react_native_path && File.join(react_native_path, 'package.json')
-          rn_pkg && File.exist?(rn_pkg) ? JSON.parse(File.read(rn_pkg))['version'] : nil
+          rn_pkg && File.exist?(rn_pkg) ? JSON.parse(File.read(rn_pkg, encoding: 'UTF-8'))['version'] : nil
         end
       end
 
@@ -1989,7 +2157,7 @@ module Expo
             # Fallback to tag files
             unless version
               tag_path = File.join(rn_path, 'sdks', is_v1 ? '.hermesv1version' : '.hermesversion')
-              version = File.read(tag_path).strip if File.exist?(tag_path)
+              version = File.read(tag_path, encoding: 'UTF-8').strip if File.exist?(tag_path)
             end
 
             # Normalize: strip "hermes-" prefix and "v" prefix
@@ -2001,7 +2169,7 @@ module Expo
       # Parses a Java-style .properties file into a Hash.
       def parse_version_properties(file_path)
         props = {}
-        File.readlines(file_path).each do |line|
+        File.readlines(file_path, encoding: 'UTF-8').each do |line|
           trimmed = line.strip
           next if trimmed.empty? || trimmed.start_with?('#')
           key, value = trimmed.split('=', 2)
@@ -2102,10 +2270,12 @@ module Expo
       # a shared SPM dep. Ordered: EXPO_PRECOMPILED_MODULES_PATH override, monorepo
       # .spm-deps, then the consumer-side npm-bundled location.
       def shared_spm_dep_source_base_candidates(dep_name, pod_info)
+        variant = pod_info&.dig(:spm_dependency_variants, dep_name)
+        dir_name = variant ? "#{dep_name}-#{variant['name']}" : dep_name
         candidates = []
-        candidates << File.join(custom_modules_path, SHARED_SPM_DEPS_SOURCE_DIR, dep_name) if custom_modules_path
-        candidates << File.join(memoized_repo_root, 'packages', 'precompile', PRECOMPILE_BUILD_DIR, SHARED_SPM_DEPS_SOURCE_DIR, dep_name) if memoized_repo_root
-        candidates << File.join(pod_info[:package_root], BUNDLED_SHARED_SPM_DEPS_SUBPATH, dep_name) if pod_info && pod_info[:package_root]
+        candidates << File.join(custom_modules_path, SHARED_SPM_DEPS_SOURCE_DIR, dir_name) if custom_modules_path
+        candidates << File.join(memoized_repo_root, 'packages', 'precompile', PRECOMPILE_BUILD_DIR, SHARED_SPM_DEPS_SOURCE_DIR, dir_name) if memoized_repo_root
+        candidates << File.join(pod_info[:package_root], BUNDLED_SHARED_SPM_DEPS_SUBPATH, dir_name) if pod_info && pod_info[:package_root]
         candidates
       end
 
@@ -2215,7 +2385,7 @@ module Expo
           # all-xcframeworks check pass on a subset, and link a damaged tarball that used
           # to fall back to source.
           if !status.success? && !plists.empty?
-            Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{output.strip}"
+            warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{output.strip}")
             next []
           end
 
@@ -2223,9 +2393,9 @@ module Expo
             # A pattern that matches nothing also exits non-zero, so the two cases are
             # told apart by bsdtar's message; only the wording differs, both give up.
             if status.success? || output.include?(TAR_NO_MATCH_MESSAGE)
-              Pod::UI.warn "[Expo-precompiled] No XCFramework Info.plist found in #{File.basename(tarball)}"
+              warn_unusable_artifact("No XCFramework Info.plist found in #{File.basename(tarball)}")
             else
-              Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{output.strip}"
+              warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{output.strip}")
             end
             next []
           end
@@ -2234,21 +2404,21 @@ module Expo
           if parsed.any?(&:nil?)
             # Dropping the unreadable one would check a subset, which is the same hole a
             # partial extraction opens.
-            Pod::UI.warn "[Expo-precompiled] Unreadable XCFramework Info.plist in #{File.basename(tarball)}"
+            warn_unusable_artifact("Unreadable XCFramework Info.plist in #{File.basename(tarball)}")
             next []
           end
 
           parsed
         end
       rescue StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{e.message}"
+        warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{e.message}")
         []
       end
 
       def read_plist(path)
         Xcodeproj::Plist.read_from_path(path)
       rescue StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read #{File.basename(path)}: #{e.message}"
+        warn_unusable_artifact("Failed to read #{File.basename(path)}: #{e.message}")
         nil
       end
 
@@ -2265,6 +2435,19 @@ module Expo
         text.respond_to?(:gray) ? text.gray : text
       end
 
+      # Warnings that also fire without precompiled modules pass `tag: 'Expo'`, so the
+      # tag does not point the user at the precompiled-modules setting.
+      def warn_precompiled(what, why:, next_step:, tag: 'Expo-precompiled')
+        sentences = [what, why, next_step].map { |part| part.rstrip.delete_suffix('.') }
+        Pod::UI.warn "[#{tag}] #{sentences.join('. ')}."
+      end
+
+      def warn_unusable_artifact(what)
+        warn_precompiled(what,
+          why: 'Its platform slices cannot be checked, so the module that uses it builds from source',
+          next_step: 'Delete the artifact and run `pod install` again to fetch it, or rebuild it with the precompile pipeline')
+      end
+
       def download_remote_tarball(remote_url, destination_path, pod_name, flavor)
         FileUtils.mkdir_p(File.dirname(destination_path))
         tmp_path = "#{destination_path}.download-#{Process.pid}"
@@ -2278,6 +2461,7 @@ module Expo
         failed_remote_downloads.add(remote_url)
         Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{"#{pod_name}: remote #{flavor} artifact unavailable (#{e.message}); building from source".yellow}"
         Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  URL: #{remote_url}")}"
+        Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  Check that this URL is reachable, then run `pod install` again. Or unset #{EXTERNAL_MODULES_BASE_URL_ENV_VAR} to skip the download.")}"
         nil
       end
 
@@ -2384,7 +2568,9 @@ module Expo
           target.build_phases.delete(phase)
           target.build_phases.insert(compile_sources_index, phase)
         else
-          Pod::UI.puts "[Expo] ".yellow + "Could not find 'Compile Sources' phase, build phase added at default position"
+          warn_precompiled("Could not find 'Compile Sources' phase in #{target.name}",
+            why: "The cleanup phase '#{phase_name}' was added at the end of the target, where it may run too late to take effect",
+            next_step: "Report the issue to Expo and name the target #{target.name}")
         end
       end
 
@@ -2443,7 +2629,7 @@ module Expo
         return unless File.directory?(xcconfig_dir)
 
         Dir.glob(File.join(xcconfig_dir, '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           original = content.dup
 
           lib_flags.each do |flag|
@@ -2462,7 +2648,7 @@ module Expo
       #
       # Updates HEADER_SEARCH_PATHS in an xcconfig file
       def update_xcconfig_header_search_paths(xcconfig_path, paths_string)
-        content = File.read(xcconfig_path)
+        content = File.read(xcconfig_path, encoding: 'UTF-8')
 
         if content.include?('HEADER_SEARCH_PATHS')
           updated_content = content.gsub(/^(HEADER_SEARCH_PATHS\s*=\s*)(.*)$/) do |match|

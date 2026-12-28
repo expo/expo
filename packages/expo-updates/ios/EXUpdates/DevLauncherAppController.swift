@@ -14,6 +14,7 @@ enum DevLauncherAppControllerError: Int, Error, LocalizedError {
   case invalidRuntimeVersion
   case updateLaunchFailed
   case configFailed
+  case invalidMaxUpdatesToKeep
 
   var errorDescription: String? {
     switch self {
@@ -27,6 +28,8 @@ enum DevLauncherAppControllerError: Int, Error, LocalizedError {
       return "Failed to read stored updates: configuration object must include a valid runtime version"
     case .updateLaunchFailed:
       return "Failed to launch update with an unknown error"
+    case .invalidMaxUpdatesToKeep:
+      return "Failed to read stored updates: EXUpdatesMaxUpdatesToKeep must be an integer of at least 2"
     case .configFailed:
       return "Cannot load configuration from Expo.plist. Please ensure you've followed the setup and installation instructions for expo-updates to create Expo.plist and add it to your Xcode project."
     }
@@ -207,7 +210,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
       self.launch(update: update, withConfiguration: updatesConfiguration, success: successBlock, error: errorBlock)
     } error: { error in
       // reset controller's configuration to what it was before this request
-      self.config = self.previousUpdatesConfiguration!
+      self.config = self.previousUpdatesConfiguration
       errorBlock(error)
     }
   }
@@ -217,7 +220,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
       _ = try createUpdatesConfiguration(configuration)
       return true
     } catch let error {
-      logger.warn(message: "Invalid updates configuration: \(error.localizedDescription)")
+      logger.warn(.devLauncherConfigInvalid, cause: error)
     }
     return false
   }
@@ -251,6 +254,8 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
       throw DevLauncherAppControllerError.invalidPlist
     case .InvalidMissingURL:
       throw DevLauncherAppControllerError.invalidUpdateURL
+    case .InvalidMaxUpdatesToKeep:
+      throw DevLauncherAppControllerError.invalidMaxUpdatesToKeep
     case .InvalidMissingRuntimeVersion:
       throw DevLauncherAppControllerError.invalidRuntimeVersion
     }
@@ -304,7 +309,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
     launcher.launchUpdate(withSelectionPolicy: self.selectionPolicy()) { error, success in
       if !success {
         // reset controller's configuration to what it was before this request
-        self.config = self.previousUpdatesConfiguration!
+        self.config = self.previousUpdatesConfiguration
         errorBlock(error ?? DevLauncherAppControllerError.updateLaunchFailed)
         return
       }
@@ -351,6 +356,7 @@ public final class DevLauncherAppController: NSObject, InternalAppControllerInte
     self.updatesExternalInterfaceDelegate.let { it in
       it.updatesExternalInterfaceDidRequestRelaunch(_: self)
     }
+    successBlockArg()
   }
 
   public func checkForUpdate(success successBlockArg: @escaping (CheckForUpdateResult) -> Void, error errorBlockArg: @escaping (ExpoModulesCore.Exception) -> Void) {

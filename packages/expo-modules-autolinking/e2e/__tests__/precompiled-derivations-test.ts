@@ -40,7 +40,11 @@ const canRun = rubyAvailable() && fs.existsSync(join(repoRoot, 'apps/bare-expo/n
       'dump.json'
     );
     try {
-      execFileSync('ruby', [runnerPath, bareExpoIosPath, outputPath], { stdio: 'pipe' });
+      // A C locale makes Ruby read files as US-ASCII unless the script asks for UTF-8.
+      execFileSync('ruby', [runnerPath, bareExpoIosPath, outputPath], {
+        stdio: 'pipe',
+        env: { ...process.env, LANG: 'C', LC_ALL: 'C' },
+      });
     } catch (error: any) {
       error.message = `${error.message}\n${error.stderr?.toString() ?? ''}`;
       throw error;
@@ -86,18 +90,22 @@ const canRun = rubyAvailable() && fs.existsSync(join(repoRoot, 'apps/bare-expo/n
   });
 });
 
+// A manifestOnly product names no pod, so Ruby's pod_lookup_map, which the fixture dumps, leaves
+// it out.
 function pickIdentity(entries: Record<string, any>, normalizePaths: boolean) {
   return Object.fromEntries(
-    Object.entries(entries).map(([podName, e]) => [
-      podName,
-      {
-        type: e.type,
-        npmPackage: e.npmPackage,
-        packageRoot: normalizePaths ? repoRelative(e.packageRoot) : e.packageRoot,
-        podspecDir: normalizePaths ? repoRelative(e.podspecDir) : e.podspecDir,
-        productName: e.productName,
-      },
-    ])
+    Object.entries(entries)
+      .filter(([, e]) => !e.manifestOnly)
+      .map(([podName, e]) => [
+        podName,
+        {
+          type: e.type,
+          npmPackage: e.npmPackage,
+          packageRoot: normalizePaths ? repoRelative(e.packageRoot) : e.packageRoot,
+          podspecDir: normalizePaths ? repoRelative(e.podspecDir) : e.podspecDir,
+          productName: e.productName,
+        },
+      ])
   );
 }
 

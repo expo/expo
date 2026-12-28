@@ -1,14 +1,30 @@
 # Changelog
 
-## Unpublished
+## 1.15.0
 
-### 🛠 Breaking changes
+### Minor Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+### Patch Changes
 
-### 💡 Others
+- Fix `pod install` recovery when an SDK update changes more than one local pod. ([#52151](https://github.com/expo/expo/pull/52151) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Updated dependencies. ([#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/json-file@11.3.0
+
+## 1.14.2
+
+### Patch Changes
+
+- Drop legacy Node `url` usage in favor of `URL` ([#51602](https://github.com/expo/expo/pull/51602) by [@byCedric](https://github.com/byCedric))
+
+## 1.14.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50762](https://github.com/expo/expo/pull/50762))
+  - @expo/json-file@11.2.1
 
 ## 1.14.0 — 2026-09-10
 

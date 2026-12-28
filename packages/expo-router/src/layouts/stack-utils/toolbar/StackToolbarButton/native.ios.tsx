@@ -33,11 +33,12 @@ export const NativeToolbarButton: React.FC<NativeToolbarButtonProps> = (props) =
       possibleTitles={props.possibleTitles}
       selected={props.selected}
       sharesBackground={!props.separateBackground}
+      axisBehavior={props.axisBehavior}
       systemImageName={props.icon}
       xcassetName={props.xcassetName}
       title={props.label}
       tintColor={props.tintColor}
-      titleStyle={StyleSheet.flatten(props.style)}
+      titleStyle={StyleSheet.flatten(props.style) ?? undefined}
     />
   );
 };

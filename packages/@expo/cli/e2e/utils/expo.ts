@@ -12,10 +12,17 @@ import {
 
 const EXPO_CLI_BIN = require.resolve('../../bin/cli');
 
+/**
+ * Stop the command before Jest stops the test, so the failure includes the command output.
+ * Jest does not stop the command when a test or hook times out. Keep this below `testTimeout` in `jest.config.js`.
+ */
+const EXPO_COMMAND_TIMEOUT = (process.platform === 'win32' ? 300_000 : 180_000) - 15_000;
+
 /** Execute the Expo CLI, from source and with verbose logging on unexpected errors */
 export const executeExpoAsync: typeof executeAsync = (cwd, flags, options) =>
   executeAsync(cwd, flags, {
     command: ['node', EXPO_CLI_BIN],
+    timeout: EXPO_COMMAND_TIMEOUT,
     ...options,
   });
 

@@ -1,0 +1,157 @@
+name: Test install-expo-modules with React Native nightly
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '0 4 * * 1' # 04:00 AM UTC every Monday
+  pull_request:
+    paths:
+      - .github/workflows/test-install-expo-modules-nightly.yml
+      - packages/install-expo-modules/**
+      - react-native-lab/**
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-build:
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
+    runs-on: blacksmith-6vcpu-macos-26
+    env:
+      # CocoaPods fails without a UTF-8 locale.
+      LANG: en_US.UTF-8
+    steps:
+      - name: 👀 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 🔨 Switch to Xcode 26.6
+        run: sudo xcode-select --switch /Applications/Xcode_26.6.app
+      - name: 🏗️ Setup pnpm
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+      - name: ⬢ Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - name: 💎 Setup Ruby
+        uses: ruby/setup-ruby@26e5b7d197ebf60545ee9667bcbace0be11ccaec # v1.334.0
+        with:
+          ruby-version: 3.4.11
+      - name: 💎 Install Ruby gems
+        run: gem install cocoapods xcpretty
+      - name: 📦 Install node modules in root dir
+        run: pnpm install --frozen-lockfile
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: expo
+      - name: ⭐️ Create React Native nightly project
+        # The `nightly` tag of each React Native package moves when that package is published, so a partly published nightly fails `npm install`. Pin every package to the version of `react-native@nightly`.
+        run: |
+          RN_VERSION="$(npm view react-native@nightly version)"
+          npx --yes @react-native-community/cli@latest init RNApp --version "$RN_VERSION" --directory "$RUNNER_TEMP/RNApp" --skip-git-init --skip-install --install-pods false --pm npm
+          cd "$RUNNER_TEMP/RNApp"
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const deps of [pkg.dependencies, pkg.devDependencies]) {
+              for (const name in deps) {
+                if (deps[name] === "nightly") deps[name] = process.argv[1];
+              }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          ' "$RN_VERSION"
+          npm install
+      - name: 📦 Run install-expo-modules
+        # A nightly version is not in the SDK version mappings, so use the SDK of the `expo` package on this branch.
+        run: |
+          SDK_VERSION="$(node -p "require('$GITHUB_WORKSPACE/packages/expo/package.json').version.split('.')[0]").0.0"
+          node "$GITHUB_WORKSPACE/packages/install-expo-modules/bin/install-expo-modules.js" --non-interactive --sdk-version "$SDK_VERSION" .
+        working-directory: ${{ runner.temp }}/RNApp
+      - name: 🍏 Build iOS project
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/RNApp.xcworkspace -scheme RNApp -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build | xcpretty
+        working-directory: ${{ runner.temp }}/RNApp
+      - name: 🔔 Notify on Slack
+        uses: ./.github/actions/slack-notify
+        if: failure() && github.event_name == 'schedule'
+        with:
+          webhook: ${{ secrets.slack_webhook_ios }}
+          channel: '#expo-ios'
+          author_name: install-expo-modules with React Native nightly (iOS)
+
+  android-build:
+    if: >-
+      github.repository == 'expo/expo' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name != github.repository ||
+       !startsWith(github.head_ref, 'changeset-release/'))
+    runs-on: ubuntu-24.04
+    env:
+      ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+      GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=4096m"
+    steps:
+      - name: 👀 Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 🧹 Cleanup GitHub Linux runner disk space
+        uses: ./.github/actions/cleanup-linux-disk-space
+      - name: 🏗️ Setup pnpm
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+      - name: ⬢ Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: 'pnpm'
+      - name: 🔨 Use JDK 17
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: ♻️ Setup Gradle
+        uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
+      - name: 📦 Install node modules in root dir
+        run: pnpm install --frozen-lockfile
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: expo
+      - name: ⭐️ Create React Native nightly project
+        # The `nightly` tag of each React Native package moves when that package is published, so a partly published nightly fails `npm install`. Pin every package to the version of `react-native@nightly`.
+        run: |
+          RN_VERSION="$(npm view react-native@nightly version)"
+          npx --yes @react-native-community/cli@latest init RNApp --version "$RN_VERSION" --directory "$RUNNER_TEMP/RNApp" --skip-git-init --skip-install --pm npm
+          cd "$RUNNER_TEMP/RNApp"
+          node -e '
+            const fs = require("fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const deps of [pkg.dependencies, pkg.devDependencies]) {
+              for (const name in deps) {
+                if (deps[name] === "nightly") deps[name] = process.argv[1];
+              }
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          ' "$RN_VERSION"
+          npm install
+      - name: 📦 Run install-expo-modules
+        # A nightly version is not in the SDK version mappings, so use the SDK of the `expo` package on this branch.
+        run: |
+          SDK_VERSION="$(node -p "require('$GITHUB_WORKSPACE/packages/expo/package.json').version.split('.')[0]").0.0"
+          node "$GITHUB_WORKSPACE/packages/install-expo-modules/bin/install-expo-modules.js" --non-interactive --sdk-version "$SDK_VERSION" .
+        working-directory: ${{ runner.temp }}/RNApp
+      - name: 🤖 Build Android project
+        run: ./gradlew :app:assembleRelease
+        working-directory: ${{ runner.temp }}/RNApp/android
+      - name: 🔔 Notify on Slack
+        uses: ./.github/actions/slack-notify
+        if: failure() && github.event_name == 'schedule'
+        with:
+          webhook: ${{ secrets.slack_webhook_android }}
+          channel: '#expo-android'
+          author_name: install-expo-modules with React Native nightly (Android)

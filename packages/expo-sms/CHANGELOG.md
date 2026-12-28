@@ -1,14 +1,28 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+### Patch Changes
 
-### 💡 Others
+- [iOS] Fix `sendSMSAsync` never settling when there is no view controller to present the composer. It now rejects, and later calls no longer fail as pending. ([#54019](https://github.com/expo/expo/pull/54019) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#54019](https://github.com/expo/expo/pull/54019) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.2
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 58.0.0 — 2026-09-10
 

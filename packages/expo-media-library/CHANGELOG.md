@@ -1,14 +1,114 @@
 # Changelog
 
-## Unpublished
+## 59.0.3
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [iOS] Do not log the Android media library permission warning in Expo Go on iOS. ([#55577](https://github.com/expo/expo/pull/55577) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.2
+
+### Patch Changes
+
+- [Android] `Asset.getWidth()` and `Asset.getHeight()` return `0` when the media store does not know the asset size, as on iOS. Before, they rejected the promise. ([#55487](https://github.com/expo/expo/pull/55487) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Add a `Package.swift` for the React Native image loader, so React Native's Swift Package Manager autolinking can build it. A `react-native.config.js` points React Native at it. ([#55009](https://github.com/expo/expo/pull/55009) by [@chrfalch](https://github.com/chrfalch))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Add the `MediaLibrary` namespace with `getPermissions`, `requestPermissions`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. Deprecate the top-level `getPermissionsAsync`, `requestPermissionsAsync`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. ([#53581](https://github.com/expo/expo/pull/53581) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Allow album names with punctuation and emoji (for example "17.–24. May" or "Tom & Jerry") in `Album.create()`, which threw "Invalid relative path". ([#54843](https://github.com/expo/expo/pull/54843) by [@devonik](https://github.com/devonik))
+- [iOS] Restore React Native Image support for photo-library asset URLs by linking the image loader as a separate React Native pod. ([#52744](https://github.com/expo/expo/pull/52744) by [@kitten](https://github.com/kitten))
+
+## 58.0.12
+
+### Patch Changes
+
+- Restore `accessPrivileges` on the `PermissionResponse` returned by `getPermissionsAsync`, `requestPermissionsAsync`, and `usePermissions`. ([#52053](https://github.com/expo/expo/pull/52053) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.11
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.10
+
+### Patch Changes
+
+- [iOS] Add `Query.contains()` and `AssetField.MEDIA_SUBTYPES` to filter assets by `MediaSubtype`, for example screenshots or Live Photos. ([#51515](https://github.com/expo/expo/pull/51515) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.9
+
+### Patch Changes
+
+- [iOS] Add `mediaSubtypes` to `AssetInfo` and `AssetMetadata`, so `Asset.getInfo()` and `Query.exeForMetadata()` return an asset's subtypes. ([#51514](https://github.com/expo/expo/pull/51514) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Add the `animation` and `screenRecording` media subtypes. ([#51513](https://github.com/expo/expo/pull/51513) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.8
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.7
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.6
+
+### Patch Changes
+
+- [Android] Fix assets moved with `Album.create` (with `moveAssets` set to `true`) or `album.add` sometimes disappearing from the media library. The file was moved, but its MediaStore entry was deleted, so it only showed up again after a rescan, with a new ID. ([#50817](https://github.com/expo/expo/pull/50817) by [@devonik](https://github.com/devonik))
+
+## 58.0.5
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.4
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- [iOS] Fix `Album.getAll()` not returning albums nested inside folders. ([#47822](https://github.com/expo/expo/pull/47822) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Add `Album.getSmartAlbums()` and `Album.getType()`. ([#47822](https://github.com/expo/expo/pull/47822) by [@Wenszel](https://github.com/Wenszel))
+- Add `Album.getAlbumsMetadata()` for cheap bulk album listing and `album.getAssetCount()`. ([#47903](https://github.com/expo/expo/pull/47903) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.3 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.2 — 2026-09-25
 
 ### 🐛 Bug fixes
 
-### 💡 Others
+- [Android] Fix `Album.create` naming copied assets (with `moveAssets` set to `false`) after the full `file://` path of the original, e.g. `file____storage_emulated_0_DCIM_Camera_IMG_1234.jpg`, instead of its file name. ([#50621](https://github.com/expo/expo/pull/50621) by [@devonik](https://github.com/devonik))
+
+## 58.0.1 — 2026-09-22
+
+### 🐛 Bug fixes
+
+- [iOS] Request a single high-quality delivery for Live Photos. Under the default `.opportunistic` delivery mode `requestLivePhoto` invokes its result handler more than once, and the first, degraded pass could resolve `getAssetInfoAsync` without `pairedVideoAsset`. ([#50295](https://github.com/expo/expo/pull/50295) by [@henriquegpb](https://github.com/henriquegpb))
 
 ## 58.0.0 — 2026-09-10
 

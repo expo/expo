@@ -3,7 +3,6 @@
 package expo.modules.fetch
 
 import android.content.Context
-import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
@@ -22,28 +21,30 @@ import java.lang.ref.WeakReference
 import java.net.URL
 import java.net.URLConnection
 
-private const val fakeHttpUrlPrefix = "http://filesystem.local"
-private const val assetUrl = "file:///android_asset/"
-private const val fileScheme = "file://"
+private const val fakeHttpHost = "filesystem.local"
+private const val assetPath = "/android_asset/"
 
 /**
  * OkHttp does not support `file://` scheme under the hood.
  * We add fake "http://filesystem.local" prefix to the URL
  * and use this interceptor to support local file.
  */
-internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
+internal class OkHttpFileUrlInterceptor(
+  context: Context,
+  private val canRead: (path: String) -> Boolean
+) : Interceptor {
   private val context: WeakReference<Context> = WeakReference(context)
+  private val dataDirectory = File(context.applicationInfo.dataDir).canonicalFile
 
   override fun intercept(chain: Interceptor.Chain): Response {
     val request: Request = chain.request()
-    val url = restoreFileUrl(request.url)
-
-    if (!url.startsWith(fileScheme)) {
+    if (request.url.isHttps || request.url.host != fakeHttpHost) {
       return chain.proceed(request)
     }
+    val filePath = request.url.pathSegments.joinToString("/", prefix = "/")
 
-    if (url.startsWith(assetUrl)) {
-      val fileName = url.removePrefix(assetUrl)
+    if (filePath.startsWith(assetPath)) {
+      val fileName = filePath.removePrefix(assetPath)
       val context = context.get() ?: throw FetchAndroidContextLostException()
       try {
         val responseBody = createAssetResponseBody(context, fileName)
@@ -59,9 +60,14 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
       }
     }
 
-    val filePath = url.substring(fileScheme.length)
     val file = File(filePath)
 
+    if (!canRead(filePath) && (file.exists() || isInDeniedDataDirectory(file))) {
+      throw IOException(
+        "Cannot read '$filePath' because it is outside the directories that this project can access. " +
+          "Copy the file to the document or cache directory of the project first"
+      )
+    }
     if (!file.exists()) {
       return createFileNotFoundResponse(request)
     }
@@ -79,10 +85,8 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
       .build()
   }
 
-  private fun restoreFileUrl(url: HttpUrl): String {
-    val urlString = url.toString()
-    return urlString.replaceFirst(fakeHttpUrlPrefix, fileScheme)
-  }
+  private fun isInDeniedDataDirectory(file: File): Boolean =
+    file.canonicalFile.startsWith(dataDirectory) && !canRead(dataDirectory.path)
 
   private fun createFileNotFoundResponse(request: Request): Response {
     return Response.Builder()
@@ -109,7 +113,11 @@ internal class OkHttpFileUrlInterceptor(context: Context) : Interceptor {
 
   companion object {
     fun handleFileUrl(url: URL): URL {
-      return if (url.protocol == "file") URL(fakeHttpUrlPrefix + url.path) else url
+      return if (url.protocol == "file") {
+        URL("http://$fakeHttpHost${url.path}")
+      } else {
+        url
+      }
     }
   }
 }

@@ -8,11 +8,11 @@ import expo.modules.updates.db.UpdatesDatabase
 import expo.modules.updates.launcher.DatabaseLauncher
 import expo.modules.updates.launcher.Launcher
 import expo.modules.updates.loader.FileDownloader
-import expo.modules.updates.logging.UpdatesErrorCode
 import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updates.reloadscreen.ReloadScreenManager
 import expo.modules.updates.selectionpolicy.SelectionPolicy
 import expo.modules.updates.statemachine.UpdatesStateEvent
+import expo.modules.updatesinterface.UpdatesLogMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +42,9 @@ class RelaunchProcedure(
   override suspend fun run(procedureContext: ProcedureContext) {
     val reactHost = resolveReactHostForRestart(context) ?: run inner@{
       callback.onFailure(Exception("Could not reload application. Ensure you have passed the correct instance of ReactApplication into UpdatesController.initialize()."))
+      procedureContext.onComplete()
       return
     }
-
-    procedureContext.processStateEvent(UpdatesStateEvent.Restart())
 
     val newLauncher = DatabaseLauncher(
       context,
@@ -61,27 +60,33 @@ class RelaunchProcedure(
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      logger.error("Error launching new launcher", e, UpdatesErrorCode.Unknown)
+      logger.error(UpdatesLogMessage.LaunchFailed, e, mapOf("launch" to "relaunch"))
       callback.onFailure(e)
       procedureContext.onComplete()
       return
     }
 
+    procedureContext.processStateEvent(UpdatesStateEvent.Restart())
     setCurrentLauncher(newLauncher)
     callback.onSuccess()
 
-    procedureScope.launch {
+    try {
       withContext(Dispatchers.Main) {
-        reloadScreenManager?.show(weakActivity?.get())
-        reactHost.restart(weakActivity?.get(), "Restart from RelaunchProcedure")
+        val activity = weakActivity?.get()?.takeUnless { it.isDestroyed || it.isFinishing }
+        reloadScreenManager?.show(activity)
+        reactHost.restart(activity, "Restart from RelaunchProcedure")
       }
+      if (shouldRunReaper) {
+        runReaper()
+      }
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      logger.error(UpdatesLogMessage.LaunchFailed, e, mapOf("launch" to "relaunch"))
+    } finally {
+      procedureContext.resetStateAfterRestart()
+      procedureContext.onComplete()
     }
-
-    if (shouldRunReaper) {
-      runReaper()
-    }
-    procedureContext.resetStateAfterRestart()
-    procedureContext.onComplete()
   }
 
   private fun runReaper() {
@@ -92,12 +97,13 @@ class RelaunchProcedure(
           database,
           updatesDirectory,
           getCurrentLauncher().launchedUpdate,
-          selectionPolicy
+          selectionPolicy,
+          logger
         )
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        logger.error("Could not run Reaper.", e, UpdatesErrorCode.Unknown)
+        logger.warn(UpdatesLogMessage.ReaperFailed, e)
       }
     }
   }

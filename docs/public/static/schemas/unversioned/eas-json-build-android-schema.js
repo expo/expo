@@ -40,7 +40,7 @@ export default [
       ' - `"versionCode"` (or `true`) - bumps `expo.android.versionCode` (for example, `3` to `4`).',
       " - `false` - versions won't be bumped automatically (default).",
       '',
-      'Based on the value of [`cli.appVersionSource` in **eas.json**](/build-reference/app-versions/), the values will be updated locally in your project or on EAS servers.',
+      'Based on the value of [`cli.appVersionSource` in **eas.json**](/build-reference/app-versions/), the values will be updated locally in your project or on Expo servers.',
     ],
   },
   {
@@ -64,7 +64,7 @@ export default [
     name: 'applicationArchivePath',
     type: 'string',
     description: [
-      'Path (or pattern) where EAS Build is going to look for the application archive. EAS Build uses [glob patterns](https://github.com/isaacs/node-glob#glob-primer) for pattern matching. The default value is `android/app/build/outputs/**/*.{apk,aab}`.',
+      'Path (or pattern) where Expo Build is going to look for the application archive. Expo Build uses [glob patterns](https://github.com/isaacs/node-glob#glob-primer) for pattern matching. The default value is `android/app/build/outputs/**/*.{apk,aab}`.',
     ],
   },
   {
@@ -74,6 +74,15 @@ export default [
       'Custom workflow file name that will be used to run this Android build. You can also specify this property on profile level for platform-agnostic workflows. [Learn more](/custom-builds/get-started/).',
       '',
       'Example: `"config": "production-android.yml"` will use workflow from `.eas/build/production-android.yml`.',
+    ],
+  },
+  {
+    name: 'uploadDebugSymbols',
+    type: 'boolean',
+    description: [
+      'If set to `true`, the R8 mapping file (**mapping.txt**) generated during the build is uploaded to Expo servers. Stored mapping files are used by [Expo Observe](/eas/observe/errors/#upload-debug-symbols-with-expo-build) to deobfuscate native crash stack traces. Defaults to `false`. Requires EAS CLI 28.3.0 or later. Older versions report **eas.json** as invalid.',
+      '',
+      '**Note**: only available for builds that run on Expo Build servers. Local builds do not upload mapping files.',
     ],
   },
 ];

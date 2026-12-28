@@ -25,6 +25,10 @@ export default function rootRelativeCacheKeys(buildParameters: BuildParameters):
     .sort()
     .map((key) => {
       switch (key) {
+        case 'additionalFiles':
+          return buildParameters[key]
+            .map((filePath) => normalizePathSeparatorsToPosix(pathUtils.absoluteToNormal(filePath)))
+            .sort();
         case 'roots':
           return buildParameters[key].map((root) =>
             normalizePathSeparatorsToPosix(pathUtils.absoluteToNormal(root))
@@ -37,8 +41,6 @@ export default function rootRelativeCacheKeys(buildParameters: BuildParameters):
           return buildParameters[key] ?? null;
         case 'ignorePattern':
           return buildParameters[key]?.toString() ?? null;
-        case 'forceNodeFilesystemAPI':
-          return null;
         default:
           key satisfies never;
           throw new Error('Unrecognised key in build parameters: ' + key);

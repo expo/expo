@@ -30,9 +30,11 @@ For more information run `npx expo-doctor --help` (or `-h`)
 
 ## Testing and development
 
-Run `pnpm build` (or `pnpm watch`) inside of `expo-doctor`'s project folder.
+After each change, run `pnpm build` in `packages/expo-doctor`. From your test project root, run the CLI by its absolute path.
 
-Then, in your test project, run `path-to-expo/packages/expo-doctor/bin/expo-doctor.js`
+```sh
+node /path/to/expo/packages/expo-doctor/bin/expo-doctor.js
+```
 
 ## License
 

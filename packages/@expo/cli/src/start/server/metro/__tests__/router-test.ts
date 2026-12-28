@@ -1,6 +1,7 @@
 import { vol } from 'memfs';
 
 import * as Log from '../../../../log';
+import { stripAnsi } from '../../../../utils/ansi';
 import {
   getAppRouterRelativeEntryPath,
   getApiRoutesForDirectory,
@@ -22,10 +23,8 @@ describe(warnInvalidWebOutput, () => {
     warnInvalidWebOutput();
     warnInvalidWebOutput();
     expect(Log.warn).toHaveBeenCalledTimes(1);
-    expect(Log.warn).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'API routes are disabled. Remove the API routes or set apiRoutes: true in the expo-router config plugin to enable them.'
-      )
+    expect(stripAnsi(jest.mocked(Log.warn).mock.calls[0]?.[0])).toContain(
+      'API routes are disabled. Remove the API routes or set apiRoutes: true in the expo-router config plugin to enable them.'
     );
   });
 });
@@ -124,7 +123,7 @@ describe(getRouterDirectoryModuleIdWithManifest, () => {
 });
 
 describe(getApiRoutesForDirectory, () => {
-  it('returns api routes by glob pattern', () => {
+  it('returns api routes by glob pattern', async () => {
     vol.fromJSON(
       {
         'app/test.tsx': 'export default () => {}',
@@ -134,7 +133,7 @@ describe(getApiRoutesForDirectory, () => {
       },
       '/project'
     );
-    expect(getApiRoutesForDirectory('/project/app').sort()).toEqual([
+    expect((await getApiRoutesForDirectory('/project/app')).sort()).toEqual([
       '/project/app/.well-known/test+api.tsx',
       '/project/app/nested/route+api.tsx',
       '/project/app/test+api.tsx',
@@ -143,7 +142,7 @@ describe(getApiRoutesForDirectory, () => {
 });
 
 describe(getMiddlewareForDirectory, () => {
-  it('returns null when no middleware files exist', () => {
+  it('returns null when no middleware files exist', async () => {
     vol.fromJSON(
       {
         'app/test.tsx': 'export default () => {}',
@@ -151,10 +150,10 @@ describe(getMiddlewareForDirectory, () => {
       },
       '/project'
     );
-    expect(getMiddlewareForDirectory('/project/app', 'development')).toBeNull();
+    await expect(getMiddlewareForDirectory('/project/app', 'development')).resolves.toBeNull();
   });
 
-  it('returns the middleware file when only one exists', () => {
+  it('returns the middleware file when only one exists', async () => {
     vol.fromJSON(
       {
         'app/+middleware.ts': 'export default () => {}',
@@ -162,13 +161,13 @@ describe(getMiddlewareForDirectory, () => {
       },
       '/project'
     );
-    expect(getMiddlewareForDirectory('/project/app', 'development')).toBe(
+    await expect(getMiddlewareForDirectory('/project/app', 'development')).resolves.toBe(
       '/project/app/+middleware.ts'
     );
   });
 
   describe('in development', () => {
-    it('throws an error when multiple middleware files exist in development', () => {
+    it('throws an error when multiple middleware files exist in development', async () => {
       vol.fromJSON(
         {
           'app/+middleware.ts': 'export default () => {}',
@@ -178,12 +177,12 @@ describe(getMiddlewareForDirectory, () => {
         '/project'
       );
 
-      expect(() => getMiddlewareForDirectory('/project/app', 'development')).toThrow(
+      await expect(getMiddlewareForDirectory('/project/app', 'development')).rejects.toThrow(
         'Only one middleware file is allowed. Keep one of the conflicting files: "./+middleware.js" or "./+middleware.ts"'
       );
     });
 
-    it('detects conflicts between different extensions', () => {
+    it('detects conflicts between different extensions', async () => {
       vol.fromJSON(
         {
           'app/+middleware.tsx': 'export default () => {}',
@@ -193,14 +192,14 @@ describe(getMiddlewareForDirectory, () => {
         '/project'
       );
 
-      expect(() => getMiddlewareForDirectory('/project/app', 'development')).toThrow(
+      await expect(getMiddlewareForDirectory('/project/app', 'development')).rejects.toThrow(
         'Only one middleware file is allowed. Keep one of the conflicting files: "./+middleware.jsx" or "./+middleware.tsx"'
       );
     });
   });
 
   describe('in production', () => {
-    it('returns the first middleware file in production when multiple exist', () => {
+    it('returns the first middleware file in production when multiple exist', async () => {
       vol.fromJSON(
         {
           'app/+middleware.ts': 'export default () => {}',
@@ -210,7 +209,7 @@ describe(getMiddlewareForDirectory, () => {
         '/project'
       );
 
-      const result = getMiddlewareForDirectory('/project/app', 'production');
+      const result = await getMiddlewareForDirectory('/project/app', 'production');
       expect(result).toBeTruthy();
       expect(result).toMatch('/project/app/+middleware.ts');
     });

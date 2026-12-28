@@ -1,7 +1,6 @@
 import {
   getInternalExpoRouterParams,
   INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME,
-  INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
   type InternalExpoRouterParams,
@@ -14,6 +13,7 @@ import {
   type PartialRoute,
   type PartialState,
   type Route,
+  RouterActionHandling,
   type RouterConfigOptions,
   type StackActionType,
   type StackNavigationState,
@@ -24,8 +24,14 @@ import { getStackBrowserHistoryAction } from '../react-navigation/routers/StackR
 import { attachRouteState } from '../react-navigation/routers/attachRouteState';
 import { ensureStateType } from '../react-navigation/routers/ensureStateType';
 import { createRouteKeyMinter } from '../react-navigation/routers/stateKeys';
+import { isActionHandled } from '../react-navigation/routers/utils';
 import type { SingularOptions } from '../useScreens';
 import { getSingularId } from '../utils/getSingularId';
+import {
+  insertRequiredRoutes,
+  SYNC_REQUIRED_SCREENS,
+  type SyncRequiredScreensPayload,
+} from './stack-utils/requiredScreensBelow';
 
 type GetId = NonNullable<RouterConfigOptions['routeGetIdList'][string]>;
 
@@ -45,6 +51,7 @@ function isStackAction(
     action.type === 'NAVIGATE' ||
     action.type === 'POP' ||
     action.type === 'POP_TO_TOP' ||
+    action.type === 'POP_TO' ||
     action.type === 'REPLACE' ||
     action.type === 'PRELOAD'
   );
@@ -72,6 +79,21 @@ const getZoomTransitionIdFromAction = (action: NavigationAction): string | undef
   return undefined;
 };
 
+function getSingularBrowserHistory(
+  previous: StackNavigationState<ParamListBase>,
+  next: StackNavigationState<ParamListBase>,
+  action: NavigationAction
+): ReturnType<typeof getStackBrowserHistoryAction> {
+  if (!action.payload || !('singular' in action.payload) || !action.payload.singular) {
+    return undefined;
+  }
+  if (action.type === 'REPLACE' && next.index < previous.index) {
+    // Pruning earlier visits still replaces the current browser entry.
+    return { type: 'replace' };
+  }
+  return undefined;
+}
+
 /**
  * React Navigation matches a screen by its name or a 'getID' function that uniquely identifies a screen.
  * When a screen has been uniquely identified, the Stack can only have one instance of that screen.
@@ -85,11 +107,29 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
   original
 ) => {
   return {
+    // The sync is not a new visit, so it updates the current browser entry.
+    getBrowserHistoryForAction: (previous, next, action) =>
+      action.type === SYNC_REQUIRED_SCREENS
+        ? undefined
+        : (getSingularBrowserHistory(previous, next, action) ??
+          original.getBrowserHistoryForAction?.(previous, next, action)),
     getStateForAction: (state, action, options) => {
+      const previousState = state;
       state = ensureStateType(state, 'stack');
 
       if (action.target && action.target !== state.key) {
-        return null;
+        return RouterActionHandling.Unhandled;
+      }
+      if (action.type === SYNC_REQUIRED_SCREENS) {
+        // Only the stack sends this action, with this payload.
+        const { routeKey, ...required } = action.payload as SyncRequiredScreensPayload;
+        return {
+          state:
+            state.routes[state.index]?.key === routeKey
+              ? insertRequiredRoutes(state, required)
+              : state,
+          affectedRouteKey: undefined,
+        };
       }
       if (!isStackAction(action)) {
         return original.getStateForAction(state, action, options);
@@ -127,7 +167,7 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
         case 'PUSH':
         case 'NAVIGATE': {
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
 
           const getId = getIdFunction();
@@ -158,6 +198,13 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           if (previewRoute) {
             // Native committed this exact React child. Name/getId matching can select a
             // different preload after reopen, or an active route in a nested navigator.
+            const retainedRoutes =
+              id === undefined || actionSingularOptions
+                ? activeRoutes
+                : activeRoutes.filter(
+                    (route) =>
+                      route.name !== previewRoute.name || id !== getId?.({ params: route.params })
+                  );
             const route = attachRouteState(
               {
                 ...previewRoute,
@@ -170,7 +217,6 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
                     : {}),
                   ...action.payload.params,
                   [INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME]: true,
-                  [INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME]: true,
                 },
               },
               action
@@ -178,8 +224,8 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             actionResult = {
               state: {
                 ...state,
-                index: activeRoutes.length,
-                routes: activeRoutes.concat(
+                index: retainedRoutes.length,
+                routes: retainedRoutes.concat(
                   route,
                   preloadedRoutes.filter((r) => r.key !== previewKey)
                 ),
@@ -216,7 +262,7 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
               routeGetIdList,
             });
           }
-          if (!actionResult) {
+          if (!isActionHandled(actionResult)) {
             return actionResult;
           }
 
@@ -255,13 +301,95 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
 
           return actionResult;
         }
+        case 'POP_TO':
+        case 'REPLACE': {
+          let actionResult = original.getStateForAction(state, action, options);
+          if (!isActionHandled(actionResult)) {
+            return actionResult;
+          }
+
+          const zoomSourceId = getZoomTransitionIdFromAction(action);
+          if (zoomSourceId) {
+            const { affectedRouteKey } = actionResult;
+            const prepared = state.routes
+              .slice(state.index + 1)
+              .find((route) => route.key === affectedRouteKey);
+            const internalParams = getInternalExpoRouterParams(prepared?.params);
+            if (
+              prepared &&
+              internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME] ===
+                zoomSourceId
+            ) {
+              actionResult = {
+                ...actionResult,
+                state: {
+                  ...actionResult.state,
+                  routes: actionResult.state.routes.map((route) =>
+                    route.key === prepared.key
+                      ? {
+                          ...route,
+                          params: {
+                            ...route.params,
+                            [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: route.key,
+                          },
+                        }
+                      : route
+                  ),
+                },
+              };
+            }
+          }
+
+          if (action.type !== 'REPLACE' || !actionSingularOptions) {
+            return actionResult;
+          }
+
+          const next = actionResult.state;
+          const replacedIndex = next.routes.findIndex(
+            (route) => route.key === actionResult.affectedRouteKey
+          );
+          const replacement = next.routes[replacedIndex];
+          if (!replacement) {
+            return actionResult;
+          }
+
+          const getId = getActionSingularIdFn(actionSingularOptions, replacement.name);
+          const id = getId?.({ params: replacement.params });
+          if (!id || !getId) {
+            return actionResult;
+          }
+
+          const routes = next.routes.filter(
+            (route, index) =>
+              index >= replacedIndex ||
+              route.name !== replacement.name ||
+              id !== getId({ params: route.params })
+          );
+          if (routes.length === next.routes.length) {
+            return actionResult;
+          }
+
+          const filteredState = {
+            ...next,
+            routes,
+            index: next.index - (next.routes.length - routes.length),
+          };
+          return {
+            ...actionResult,
+            state: filteredState,
+            browserHistory: { type: 'replace' },
+          };
+        }
         case 'PRELOAD': {
           if (!state.routeNames.includes(action.payload.name)) {
-            return null;
+            return RouterActionHandling.Unhandled;
           }
           const actionResult = original.getStateForAction(state, action, options);
-          if (!actionResult) {
+          if (!isActionHandled(actionResult)) {
             return actionResult;
+          }
+          if (actionResult.state === state) {
+            return { ...actionResult, state: previousState };
           }
           const affectedRouteKey = actionResult.affectedRouteKey;
           const affectedIndex = actionResult.state.routes.findIndex(

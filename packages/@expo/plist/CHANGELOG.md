@@ -1,14 +1,27 @@
 # Changelog
 
-## Unpublished
+## 0.11.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- Fix `build()` writing the whole underlying buffer for a typed array that views only part of it, such as a `subarray()`, instead of only the bytes it views. ([#51012](https://github.com/expo/expo/pull/51012) by [@pucedoteth](https://github.com/pucedoteth))
 
-### 🐛 Bug fixes
+## 0.11.0
 
-### 💡 Others
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Drop the base64-js dependency. ([#52929](https://github.com/expo/expo/pull/52929) by [@kitten](https://github.com/kitten))
+- Update `@xmldom/xmldom` dependency to `^0.8.15`. ([#54627](https://github.com/expo/expo/pull/54627) by [@tsapeta](https://github.com/tsapeta))
+
+## 0.10.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 0.10.0 — 2026-09-16
 

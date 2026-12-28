@@ -1,14 +1,134 @@
 # Changelog
 
-## Unpublished
+## 59.0.5
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- Fixed a TypeScript error in the config plugin that stopped the package from being published. ([#55905](https://github.com/expo/expo/pull/55905) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+## 59.0.4
 
-### 💡 Others
+### Patch Changes
+
+- [iOS] Fix the launch screen ignoring `backgroundColor` and `dark.backgroundColor` when no `image` is configured. The generated `SplashScreen.storyboard` now uses the `SplashScreenBackground` color in place of the system background, and drops the template's leftover splash image resource and image constraints. ([#55876](https://github.com/expo/expo/pull/55876) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53414](https://github.com/expo/expo/pull/53414))
+  - @expo/config-plugins@59.0.4
+
+## 59.0.3
+
+### Patch Changes
+
+- Updated dependencies. ([#55739](https://github.com/expo/expo/pull/55739), [#52693](https://github.com/expo/expo/pull/52693))
+  - @expo/config-plugins@59.0.3
+  - @expo/image-utils@0.13.1
+
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#55690](https://github.com/expo/expo/pull/55690))
+  - @expo/config-plugins@59.0.2
+
+## 59.0.1
+
+### Patch Changes
+
+- Updated dependencies. ([#54389](https://github.com/expo/expo/pull/54389), [#54991](https://github.com/expo/expo/pull/54991))
+  - @expo/config-plugins@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Add the `android.exitAnimation` config plugin option. `'system'` lets the system hide the splash screen with its own exit animation. `'system-on-android-12-13'` does so on Android 12 and 13 only, to avoid the `SurfaceControl.checkNotReleased` crash on these versions. The default is `'custom'`. ([#55193](https://github.com/expo/expo/pull/55193) by [@zoontek](https://github.com/zoontek))
+
+### Patch Changes
+
+- [Android] Remove the unused `androidx.appcompat:appcompat` dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52788](https://github.com/expo/expo/pull/52788), [#54179](https://github.com/expo/expo/pull/54179), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/image-utils@0.13.0
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#51986](https://github.com/expo/expo/pull/51986))
+  - @expo/config-plugins@58.0.10
+
+## 58.0.10
+
+### Patch Changes
+
+- [Android] Fix the main activity being kept in memory after it is destroyed. ([#51691](https://github.com/expo/expo/pull/51691) by [@zoontek](https://github.com/zoontek))
+
+## 58.0.9
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config-plugins@58.0.9
+  - @expo/image-utils@0.12.5
+
+## 58.0.8
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/config-plugins@58.0.8
+
+## 58.0.7
+
+### Patch Changes
+
+- Updated dependencies. ([`0bf5424`](https://github.com/expo/expo/commit/0bf54244ba22f2953bd6e187e39b8d7206f10eb4))
+  - @expo/config-plugins@58.0.7
+
+## 58.0.6
+
+### Patch Changes
+
+- Updated dependencies. ([#51080](https://github.com/expo/expo/pull/51080))
+  - @expo/config-plugins@58.0.6
+  - @expo/image-utils@0.12.4
+
+## 58.0.5
+
+### Patch Changes
+
+- Updated dependencies. ([#50955](https://github.com/expo/expo/pull/50955), [#50391](https://github.com/expo/expo/pull/50391))
+  - @expo/config-plugins@58.0.5
+  - @expo/image-utils@0.12.3
+
+## 58.0.4
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.3
+
+### Patch Changes
+
+- [Android] Fix the splash screen staying visible over the app on Android 12 and 13 when the activity stops before the splash screen exits, for example when the app starts while the device is locked. This removes the workaround added in #44584. ([#50818](https://github.com/expo/expo/pull/50818) by [@zoontek](https://github.com/zoontek))
+
+## 58.0.2
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50762](https://github.com/expo/expo/pull/50762), [#45964](https://github.com/expo/expo/pull/45964))
+  - @expo/config-plugins@58.0.4
+  - @expo/image-utils@0.12.2
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

@@ -1,0 +1,6 @@
+basic_startAndStop.sh
+basic_reload.sh
+reload_update.sh
+basic_runUpdate.sh
+jsapi_runUpdate.sh
+jsapi_stateMachine.sh

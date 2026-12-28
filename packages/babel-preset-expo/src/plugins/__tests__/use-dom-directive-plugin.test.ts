@@ -54,17 +54,19 @@ function transformClient({
   platform = 'ios',
   isDev = false,
   filename,
+  projectRoot = ENABLED_CALLER.projectRoot,
   presetOptions,
 }: {
   sourceCode: string;
   platform?: string;
   isDev?: boolean;
   filename?: string;
+  projectRoot?: string;
   presetOptions?: BabelPresetExpoOptions;
 }) {
   const options = {
     ...createBabelOptions({ filename, presetOptions }),
-    caller: getCaller({ ...ENABLED_CALLER, isReactServer: false, platform, isDev }),
+    caller: getCaller({ ...ENABLED_CALLER, isReactServer: false, platform, isDev, projectRoot }),
   };
 
   const results = babel.transform(sourceCode, options);
@@ -87,7 +89,7 @@ export default function App() {
 ['ios', 'android'].forEach((platform) => {
   it(`adds dom components proxy for ${platform} in dev`, () => {
     const res = transformClient({ sourceCode, platform, isDev: true });
-    expect(res.metadata.expoDomComponentReference).toBe('file:///unknown');
+    expect(res.metadata.expoDomComponentReference).toBe('./unknown');
     expect(res.code).toMatch('react');
     expect(res.code).toMatch('expo/dom/internal');
     expect(res.code).toMatch(/unknown\?/);
@@ -95,7 +97,7 @@ export default function App() {
     expect(res.code).toMatchInlineSnapshot(`
       "import React from 'react';
       import { WebView } from 'expo/dom/internal';
-      var filePath = "unknown?file=" + "file:///unknown";
+      var filePath = "unknown?file=" + "./unknown";
       var _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
         return React.createElement(WebView, Object.assign({
           ref
@@ -109,6 +111,29 @@ export default function App() {
   });
 });
 
+it.each([true, false])('produces project-root-independent output in dev=%s', (isDev) => {
+  const first = transformClient({
+    sourceCode,
+    isDev,
+    projectRoot: '/worktrees/first',
+    filename: '/worktrees/first/components/my #dom.tsx',
+  });
+  const second = transformClient({
+    sourceCode,
+    isDev,
+    projectRoot: '/worktrees/second',
+    filename: '/worktrees/second/components/my #dom.tsx',
+  });
+  expect(first.code).toBe(second.code);
+  expect(first.metadata.expoDomComponentReference).toBe('./components/my #dom.tsx');
+  expect(second.metadata.expoDomComponentReference).toBe('./components/my #dom.tsx');
+  if (isDev) {
+    expect(first.code).toContain(
+      'var filePath = "my%20%23dom.tsx?file=" + "./components/my%20%23dom.tsx";'
+    );
+  }
+});
+
 it(`does nothing on web`, () => {
   const res = transformClient({ sourceCode, platform: 'web', isDev: false });
   expect(res.metadata.expoDomComponentReference).toBeUndefined();
@@ -117,7 +142,7 @@ it(`does nothing on web`, () => {
 
 it(`adds dom components proxy for ios in production`, () => {
   const res = transformClient({ sourceCode, platform: 'ios', isDev: false });
-  expect(res.metadata.expoDomComponentReference).toBe('file:///unknown');
+  expect(res.metadata.expoDomComponentReference).toBe('./unknown');
   expect(res.code).toMatch('react');
   expect(res.code).toMatch('expo/dom/internal');
   expect(res.code).toMatch(/[a-zA-Z0-9]+\.html/);
@@ -125,7 +150,7 @@ it(`adds dom components proxy for ios in production`, () => {
   expect(res.code).toMatchInlineSnapshot(`
     "import React from 'react';
     import { WebView } from 'expo/dom/internal';
-    var filePath = "d42c4b55f14e2195bf85622978627ebe.html";
+    var filePath = "b966e0976a8947c8f5222fcccdc0f49a.html";
     var _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
       return React.createElement(WebView, Object.assign({
         ref
@@ -139,7 +164,7 @@ it(`adds dom components proxy for ios in production`, () => {
 });
 it(`adds dom components proxy for android in production`, () => {
   const res = transformClient({ sourceCode, platform: 'android', isDev: false });
-  expect(res.metadata.expoDomComponentReference).toBe('file:///unknown');
+  expect(res.metadata.expoDomComponentReference).toBe('./unknown');
   expect(res.code).toMatch('react');
   expect(res.code).toMatch('expo/dom/internal');
   expect(res.code).toMatch(/[a-zA-Z0-9]+\.html/);
@@ -147,7 +172,7 @@ it(`adds dom components proxy for android in production`, () => {
   expect(res.code).toMatchInlineSnapshot(`
     "import React from 'react';
     import { WebView } from 'expo/dom/internal';
-    var filePath = "d42c4b55f14e2195bf85622978627ebe.html";
+    var filePath = "b966e0976a8947c8f5222fcccdc0f49a.html";
     var _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
       return React.createElement(WebView, Object.assign({
         ref

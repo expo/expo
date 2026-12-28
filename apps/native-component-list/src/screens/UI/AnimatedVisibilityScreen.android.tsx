@@ -12,14 +12,6 @@ import { ScrollView, Button } from 'react-native';
 
 import { Page, Section } from '../../components/Page';
 
-function ToggleButton({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
-  return (
-    <Host matchContents>
-      <Button onPress={onToggle} title={visible ? 'Hide' : 'Show'} />
-    </Host>
-  );
-}
-
 function DemoBox({ label, color }: { label: string; color: string }) {
   return (
     <Box contentAlignment="center" modifiers={[background(color), paddingAll(24), width(150)]}>
@@ -46,7 +38,7 @@ function TransitionSection({
   const [visible, setVisible] = React.useState(false);
   return (
     <Section title={title}>
-      <ToggleButton visible={visible} onToggle={() => setVisible((v) => !v)} />
+      <Button onPress={() => setVisible((v) => !v)} title={visible ? 'Hide' : 'Show'} />
       <Host matchContents>
         <Box contentAlignment="center" modifiers={[paddingAll(16), fillMaxWidth()]}>
           <AnimatedVisibility

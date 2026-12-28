@@ -9,6 +9,11 @@ function actionIntent(type: string, inTransition?: boolean): RoutingIntent {
   return { type: 'ACTION', payload: { action: { type } }, inTransition };
 }
 
+// The queue tags each intent with the id reported by the `expo-router:action-enqueued` mark.
+function queued(intent: RoutingIntent) {
+  return { ...intent, actionId: expect.any(Number) };
+}
+
 function navigate(event: string, inTransition?: boolean): RoutingIntent {
   return {
     type: 'NAVIGATE_TO_HREF',
@@ -24,7 +29,7 @@ function actionType(intent: RoutingIntent): string {
   return intent.payload.action.type;
 }
 
-function renderDrainer(processIntent: (intent: RoutingIntent) => void) {
+async function renderDrainer(processIntent: (intent: RoutingIntent) => void) {
   let enqueue: ReturnType<typeof useEnqueueRoutingIntent>;
 
   function CaptureEnqueue() {
@@ -32,7 +37,7 @@ function renderDrainer(processIntent: (intent: RoutingIntent) => void) {
     return null;
   }
 
-  const result = render(
+  const result = await render(
     <RoutingQueueProvider>
       <CaptureEnqueue />
       <RoutingQueueDrainer processIntent={processIntent} />
@@ -42,7 +47,7 @@ function renderDrainer(processIntent: (intent: RoutingIntent) => void) {
   return { ...result, enqueue: (intent: RoutingIntent) => enqueue(intent) };
 }
 
-it('isolates queue notifications from its parent', () => {
+it('isolates queue notifications from its parent', async () => {
   const parentRender = jest.fn();
   const processIntent = jest.fn();
   let enqueue: ReturnType<typeof useEnqueueRoutingIntent>;
@@ -61,19 +66,19 @@ it('isolates queue notifications from its parent', () => {
     );
   }
 
-  render(<Parent />);
-  act(() => enqueue(actionIntent('TEST')));
+  await render(<Parent />);
+  await act(() => enqueue(actionIntent('TEST')));
 
   expect(parentRender).toHaveBeenCalledTimes(1);
-  expect(processIntent).toHaveBeenCalledWith(actionIntent('TEST'));
+  expect(processIntent).toHaveBeenCalledWith(queued(actionIntent('TEST')), false);
 });
 
-it('processes a queued batch in FIFO order', () => {
+it('processes a queued batch in FIFO order', async () => {
   const calls: string[] = [];
   const processIntent = jest.fn((intent: RoutingIntent) => calls.push(actionType(intent)));
-  const result = renderDrainer(processIntent);
+  const result = await renderDrainer(processIntent);
 
-  act(() => {
+  await act(() => {
     result.enqueue(actionIntent('FIRST'));
     result.enqueue(actionIntent('SECOND'));
     result.enqueue(actionIntent('THIRD'));
@@ -82,7 +87,7 @@ it('processes a queued batch in FIFO order', () => {
   expect(calls).toEqual(['FIRST', 'SECOND', 'THIRD']);
 });
 
-it('does not process a batch twice in Strict Mode', () => {
+it('does not process a batch twice in Strict Mode', async () => {
   const processIntent = jest.fn();
   let enqueue: ReturnType<typeof useEnqueueRoutingIntent>;
 
@@ -91,15 +96,15 @@ it('does not process a batch twice in Strict Mode', () => {
     return null;
   }
 
-  const result = render(
+  const result = await render(
     <React.StrictMode>
       <RoutingQueueProvider>
         <CaptureEnqueue />
       </RoutingQueueProvider>
     </React.StrictMode>
   );
-  act(() => enqueue(actionIntent('TEST')));
-  result.rerender(
+  await act(() => enqueue(actionIntent('TEST')));
+  await result.rerender(
     <React.StrictMode>
       <RoutingQueueProvider>
         <CaptureEnqueue />
@@ -111,7 +116,7 @@ it('does not process a batch twice in Strict Mode', () => {
   expect(processIntent).toHaveBeenCalledTimes(1);
 });
 
-it('processes intents added while draining in a later batch', () => {
+it('processes intents added while draining in a later batch', async () => {
   const processed: string[] = [];
   let enqueue: (intent: RoutingIntent) => void;
   const processIntent = jest.fn((intent: RoutingIntent) => {
@@ -120,24 +125,24 @@ it('processes intents added while draining in a later batch', () => {
       enqueue(actionIntent('SECOND'));
     }
   });
-  const result = renderDrainer(processIntent);
+  const result = await renderDrainer(processIntent);
   enqueue = result.enqueue;
 
-  act(() => enqueue(actionIntent('FIRST')));
+  await act(() => enqueue(actionIntent('FIRST')));
 
   expect(processed).toEqual(['FIRST', 'SECOND']);
 });
 
-it('continues after processIntent throws synchronously', () => {
+it('continues after processIntent throws synchronously', async () => {
   const warning = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const processIntent = jest.fn((intent: RoutingIntent) => {
     if (actionType(intent) === 'FIRST') {
       throw new Error('failed');
     }
   });
-  const result = renderDrainer(processIntent);
+  const result = await renderDrainer(processIntent);
 
-  act(() => {
+  await act(() => {
     result.enqueue(actionIntent('FIRST'));
     result.enqueue(actionIntent('SECOND'));
   });
@@ -148,57 +153,71 @@ it('continues after processIntent throws synchronously', () => {
 });
 
 describe(shouldUseTransition, () => {
-  const operations = [
-    ['push', navigate('PUSH')],
-    ['navigate', navigate('NAVIGATE')],
-    ['replace', navigate('REPLACE')],
-    ['dismissTo', navigate('POP_TO')],
-    ['back', actionIntent('GO_BACK')],
-    ['dismiss', actionIntent('POP')],
-    ['dismissAll', actionIntent('POP_TO_TOP')],
-    ['preload', navigate('PRELOAD')],
-  ] as const;
+  it.each([
+    ['push', navigate('PUSH'), false],
+    ['navigate', navigate('NAVIGATE'), false],
+    ['replace', navigate('REPLACE'), false],
+    ['dismissTo', navigate('POP_TO'), false],
+    ['back', actionIntent('GO_BACK'), false],
+    ['dismiss', actionIntent('POP'), false],
+    ['dismissAll', actionIntent('POP_TO_TOP'), false],
+    ['prefetch', navigate('PRELOAD'), true],
+  ] as const)(
+    'applies each transition mode and override for %s',
+    (_, intent, preloadOnlyDefault) => {
+      const optedIn = { ...intent, inTransition: true };
+      const optedOut = { ...intent, inTransition: false };
 
-  describe('always', () => {
-    it.each(operations)('uses a transition for %s by default', (_, intent) => {
       expect(shouldUseTransition([intent], 'always')).toBe(true);
-    });
+      expect(shouldUseTransition([optedOut], 'always')).toBe(false);
+      expect(shouldUseTransition([intent], 'preload-only')).toBe(preloadOnlyDefault);
+      expect(shouldUseTransition([optedIn], 'preload-only')).toBe(true);
+      expect(shouldUseTransition([optedOut], 'preload-only')).toBe(false);
+      expect(shouldUseTransition([optedIn], 'never')).toBe(false);
+    }
+  );
 
-    it.each(operations)('does not use a transition when %s opts out', (_, intent) => {
-      expect(shouldUseTransition([{ ...intent, inTransition: false }], 'always')).toBe(false);
-    });
+  it('keeps the whole batch urgent when an action opts out in always mode', () => {
+    expect(
+      shouldUseTransition(
+        [
+          { type: 'NAVIGATE_TO_HREF', payload: { href: '/test', options: { event: 'PRELOAD' } } },
+          { type: 'ACTION', payload: { action: { type: 'GO_BACK' } }, inTransition: false },
+        ],
+        'always'
+      )
+    ).toBe(false);
   });
 
-  describe('preload-only', () => {
-    it('uses a transition when the entire batch consists of preloads', () => {
-      expect(shouldUseTransition([navigate('PRELOAD'), navigate('PRELOAD')], 'preload-only')).toBe(
-        true
-      );
-    });
-
-    it.each(operations.slice(0, -1))('does not use a transition for %s by default', (_, intent) => {
-      expect(shouldUseTransition([intent], 'preload-only')).toBe(false);
-    });
-
-    it.each(operations)('allows %s to opt in', (_, intent) => {
-      expect(shouldUseTransition([{ ...intent, inTransition: true }], 'preload-only')).toBe(true);
-    });
-
-    it.each(operations)('does not use a transition when %s opts out', (_, intent) => {
-      expect(shouldUseTransition([{ ...intent, inTransition: false }], 'preload-only')).toBe(false);
-    });
-
-    it.each([
-      ['preload followed by an opted-in operation', navigate('PRELOAD'), navigate('PUSH', true)],
-      ['opted-in operation followed by a preload', navigate('PUSH', true), navigate('PRELOAD')],
-    ])('allows %s in one transition', (_, first, second) => {
-      expect(shouldUseTransition([first, second], 'preload-only')).toBe(true);
-    });
+  it('uses a transition for an all-preload batch in preload-only mode', () => {
+    expect(
+      shouldUseTransition(
+        [
+          { type: 'NAVIGATE_TO_HREF', payload: { href: '/first', options: { event: 'PRELOAD' } } },
+          { type: 'NAVIGATE_TO_HREF', payload: { href: '/second', options: { event: 'PRELOAD' } } },
+        ],
+        'preload-only'
+      )
+    ).toBe(true);
   });
 
-  describe('never', () => {
-    it.each(operations)('does not use a transition for %s', (_, intent) => {
-      expect(shouldUseTransition([{ ...intent, inTransition: true }], 'never')).toBe(false);
-    });
+  it('keeps a preload and a default href navigation urgent in preload-only mode', () => {
+    expect(
+      shouldUseTransition(
+        [
+          { type: 'NAVIGATE_TO_HREF', payload: { href: '/first', options: { event: 'PRELOAD' } } },
+          { type: 'NAVIGATE_TO_HREF', payload: { href: '/second', options: { event: 'PUSH' } } },
+        ],
+        'preload-only'
+      )
+    ).toBe(false);
+  });
+
+  it('uses a transition for a preload and an opted-in operation in either order', () => {
+    const preload = navigate('PRELOAD');
+    const push = navigate('PUSH', true);
+
+    expect(shouldUseTransition([preload, push], 'preload-only')).toBe(true);
+    expect(shouldUseTransition([push, preload], 'preload-only')).toBe(true);
   });
 });

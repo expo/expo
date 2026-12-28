@@ -19,10 +19,12 @@ internal class CustomTabsActivitiesHelper(
   // region Actual custom tabs activities helper methods
 
   /**
+   * Matches only activities with `CATEGORY_DEFAULT`, the ones that `startActivity` can launch.
+   *
    * @throws PackageManagerNotFoundException
    */
   fun canResolveIntent(customTabsIntent: CustomTabsIntent): Boolean =
-    getResolvingActivities(customTabsIntent).isNotEmpty()
+    packageManager.queryIntentActivities(customTabsIntent.intent, PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()
 
   /**
    * @throws PackageManagerNotFoundException

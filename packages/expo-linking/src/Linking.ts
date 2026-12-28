@@ -113,7 +113,8 @@ export function clearInitialURL(): void {
  */
 export async function openURL(url: string): Promise<true> {
   validateURL(url);
-  return await RNLinking.openURL(url);
+  await RNLinking.openURL(url);
+  return true;
 }
 
 // @needsAudit
@@ -176,3 +177,4 @@ export function useLinkingURL(): string | null {
 export * from './Linking.types';
 export * from './Schemes';
 export { parse, createURL } from './createURL';
+export { unwrapDevLaunchURL } from './devLaunchURL';

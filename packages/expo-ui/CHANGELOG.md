@@ -1,18 +1,356 @@
 # Changelog
 
-## Unpublished
+## 59.0.6
 
-### 🛠 Breaking changes
+### Patch Changes
+
+- [iOS] Stop `DatePicker` from calling `onDateChange` with the current time when it appears and `UIDatePicker` has a `minuteInterval`. ([#55912](https://github.com/expo/expo/pull/55912) by [@dileepapeiris](https://github.com/dileepapeiris))
+
+## 59.0.5
+
+### Patch Changes
+
+- [Web] Wrap a long `Checkbox` or `Switch` label to fit its container. Before, the label stayed on one line and ran past the edge. ([#55837](https://github.com/expo/expo/pull/55837) by [@miniware9](https://github.com/miniware9))
+
+## 59.0.4
+
+### Patch Changes
+
+- [Android] Create the image loader on first use and share React Native's OkHttp client, instead of building a new client when the module starts. ([#55753](https://github.com/expo/expo/pull/55753) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix a list below an `RNHostView` not scrolling in a Material bottom sheet, such as a `react-native-screens` form sheet. ([#55719](https://github.com/expo/expo/pull/55719) by [@nishan-agent](https://github.com/nishan-agent))
+
+## 59.0.3
+
+### Patch Changes
+
+- [iOS] Add a `displayMode` option to `searchable` to keep a `navigationBarDrawer` search field always visible. ([#55622](https://github.com/expo/expo/pull/55622) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Add `imageAssetName` to community `MenuView` actions to show an image or symbol set from the app's asset catalog. `image` only takes SF Symbol names, so a custom symbol had no way to appear. ([#54488](https://github.com/expo/expo/pull/54488) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Add the `.availableInWorklets` option to `@ExpoModule` and `@SharedObject` of Expo Modules API 2.0. Only a module with this option is available in worklet runtimes, such as the UI runtime of `react-native-worklets`. Other modules are `undefined` there. An instance that a worklet gets has the `@JS` members of its class only when the class has this option. Add the option only when the `@JS` members are safe to call from more than one thread. `ObservableState` of `@expo/ui` has the option. ([#55388](https://github.com/expo/expo/pull/55388) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Add `BackHandler` to `@expo/ui/jetpack-compose` to handle system Back inside a `ModalBottomSheet` or other Compose content. ([#55620](https://github.com/expo/expo/pull/55620) by [@hakilee](https://github.com/hakilee))
+
+## 59.0.2
+
+### Patch Changes
+
+- On Android, decode photos to fit the Compose `Image` size and avoid crashes when drawing large images. ([#55410](https://github.com/expo/expo/pull/55410) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `hideFromAccessibility` to the Jetpack Compose `semantics` modifier to hide decorative elements from accessibility services. ([#55515](https://github.com/expo/expo/pull/55515) by [@hakilee](https://github.com/hakilee))
+- [Android] Add `animationSpec` to all `AnimatedVisibility` transitions, and add `expandFrom`, `shrinkTowards`, and `clip` to the expand and shrink transitions. They match the parameters of the Compose transitions. ([#55589](https://github.com/expo/expo/pull/55589) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix `RNHostView` logging `view already removed from parent!` when its child unmounts. ([#55492](https://github.com/expo/expo/pull/55492) by [@nishan-agent](https://github.com/nishan-agent))
+- [iOS] Add `assetName` to `TabView.Tab` to use an image from the app's asset catalog as a tab icon. ([#55499](https://github.com/expo/expo/pull/55499) by [@hakilee](https://github.com/hakilee))
+- [iOS] Fix `TextField` and `SecureField` leaving the last characters out of `onTextChange` when they are typed quickly. The fields now report an edit from the text binding itself instead of from a flag that `onChange` reset once per frame, so two edits in one frame no longer lose the second one. ([#55439](https://github.com/expo/expo/pull/55439) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Add `accessibilityLabel` and `accessibilityHint` to the community `MenuView`. They label the button that opens the menu on tap, which otherwise has no accessibility label. ([#55614](https://github.com/expo/expo/pull/55614) by [@SectionTN](https://github.com/SectionTN))
+- [iOS] Add a `limitBehavior` option to `scrollTargetBehavior` for view-aligned scrolling. ([#55536](https://github.com/expo/expo/pull/55536) by [@hakilee](https://github.com/hakilee))
+- [Android] Add the `caretShape` prop to `TooltipBox.RichTooltip` to show the Material caret. ([#55538](https://github.com/expo/expo/pull/55538) by [@hakilee](https://github.com/hakilee))
+- [Android] Share a single download and decode when multiple Compose views load the same image at once. ([#55514](https://github.com/expo/expo/pull/55514) by [@hakilee](https://github.com/hakilee))
+
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Bump Jetpack Compose UI and Foundation to 1.13.0, and Material 3 to 1.5.0. Apps that use `@expo/ui` must compile against Android API level 37.1 or later. ([#54522](https://github.com/expo/expo/pull/54522) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Add progressive blur to the Jetpack Compose `blur` modifier. Pass a `BlurRadiusSpec` to change the blur radius across the view with a vertical, horizontal, linear, or radial gradient. `blur` also accepts `edgeTreatment` and `alpha`. A gradient blur requires Android 13 (API level 33) or later. ([#54523](https://github.com/expo/expo/pull/54523) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Add a `fitContents` prop to `Host`. The host takes the size of its content, but not more than the free space in its parent. ([#55360](https://github.com/expo/expo/pull/55360) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Add an experimental `ListDetailPaneScaffold` component based on Material 3 Adaptive. ([#55146](https://github.com/expo/expo/pull/55146) by [@jakub-agent](https://github.com/jakub-agent))
+- [Android] Add experimental `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `PermanentNavigationDrawer`, their drawer sheets, and `NavigationDrawerItem` components. Handle system Back in your app by calling the drawer ref's `close()` method. ([#55148](https://github.com/expo/expo/pull/55148) by [@jakub-agent](https://github.com/jakub-agent))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Add `contrastLevel` to the Jetpack Compose `Host`, `getMaterialColors`, and `useMaterialColors`. It sets the contrast of the Material 3 palette that `seedColor` generates, from `-1` to `1`. ([#54474](https://github.com/expo/expo/pull/54474) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Ship an `ExpoUIHeaders.xcframework` with the iOS prebuilds. A module built from its checked-in Package.swift can depend on the `ExpoUIHeaders` product to compile against `ExpoUI`. ([#53375](https://github.com/expo/expo/pull/53375) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add `ViewModifierRegistry.register(_:_:)`, which registers a custom modifier by its type. A modifier that sends events conforms to `EventDispatchingViewModifier`. Deprecate `ViewModifierRegistry.register(_:factory:)`. ([#53975](https://github.com/expo/expo/pull/53975) by [@tsapeta](https://github.com/tsapeta))
+- Universal components now render in their own `Host` on Android and iOS when no `Host` is above them. A `Host` you add still groups its children into one native host view. ([#46549](https://github.com/expo/expo/pull/46549) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [Android] Fix the universal `BottomSheet` opening partially expanded when `snapPoints` is omitted. The sheet now opens at its content height, as on iOS. ([#54486](https://github.com/expo/expo/pull/54486) by [@Siihyun](https://github.com/Siihyun))
+- [Android] Add `contentWindowInsets` to `ModalBottomSheet` and the community `BottomSheet`, so a sheet's content can scroll under the navigation bar. ([#53984](https://github.com/expo/expo/pull/53984) by [@andreialecu](https://github.com/andreialecu))
+- [Android] Fix bottom sheet modals closing when the snap point count changes. ([#51972](https://github.com/expo/expo/pull/51972) by [@tacheraSasi](https://github.com/tacheraSasi))
+- [Android] Remove the unused `lifecycle-runtime` and `fragment-ktx` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix `Text`, nested text spans and `TextInput` always rendering the regular face of a custom font family. `fontWeight` now selects the matching face registered through the `expo-font` config plugin. ([#54666](https://github.com/expo/expo/pull/54666) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] Fix `TextInput` `focus()` not showing the keyboard when the field already has focus, for example after the keyboard was dismissed with the back gesture. ([#54671](https://github.com/expo/expo/pull/54671) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] Add an `anchorPosition` prop to `DropdownMenuPopup`. ([#52884](https://github.com/expo/expo/pull/52884) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Add `DropdownMenuPopup`, `DropdownMenuGroup`, and `SelectableDropdownMenuItem` for Material 3 Expressive menus. Add a `shape` prop and a `SupportingText` slot to `DropdownMenuItem`. ([#52598](https://github.com/expo/expo/pull/52598) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix `LazyColumn` and `LazyRow` content disappearing before a navigation pop transition finishes. `ExpoComposeView` now has an `onComposableChildrenChanged()` hook that is not called while a removed child is still animating out, and the lazy list views update their child state from it. ([#54361](https://github.com/expo/expo/pull/54361) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix `maxLength` in `TextField` and the universal `TextInput` keeping half of an emoji, or a letter without its combining mark, when the text reaches the limit. ([#54090](https://github.com/expo/expo/pull/54090) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Mark the selected option in the `Picker` menu with a check and a highlighted container. ([#54068](https://github.com/expo/expo/pull/54068) by [@miniware9](https://github.com/miniware9))
+- [Android] Add the `scrollDismissesKeyboard` modifier to Jetpack Compose. ([#52844](https://github.com/expo/expo/pull/52844) by [@jgreuter-ferchau](https://github.com/jgreuter-ferchau))
+- [Android] Fix a crash when dragging `Slider` or `VerticalSlider` in release builds. Their `onValueChange` and `onValueChangeFinished` events are now declared with `Event<T>()` in the view definition, as `ToggleButton` and `TextField` already do. ([#52376](https://github.com/expo/expo/pull/52376) by [@dorupopacaliman](https://github.com/dorupopacaliman))
+- [Android] Fix the Jetpack Compose `Text` dropping nested `Text` spans and strings that are inside a React fragment. Move the fragment flattening helper to a shared util used by both the SwiftUI and Jetpack Compose `Text`. ([#52227](https://github.com/expo/expo/pull/52227) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Fix time pickers ignoring `variant="input"` and `display="spinner"`, and add `variant` to `TimePickerDialog`. ([#53781](https://github.com/expo/expo/pull/53781) by [@expo-bot](https://github.com/expo-bot))
+- [Android] Fix time pickers showing a 24-hour clock on devices set to a 12-hour clock. When `is24Hour` is not set, the Jetpack Compose `DateTimePicker` and `TimePickerDialog` and the community `DateTimePicker` now follow the device's 12-hour or 24-hour setting, as `@react-native-community/datetimepicker` does. Set `is24Hour` to `true` to keep the 24-hour clock. ([#53765](https://github.com/expo/expo/pull/53765) by [@miniware9](https://github.com/miniware9))
+- [Android] Add `showVariantToggle` to `TimePickerDialog`, and show the keyboard button in the community `DateTimePicker` time dialog like `@react-native-community/datetimepicker`. ([#54992](https://github.com/expo/expo/pull/54992) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Fix universal `TextInput` with `keyboardType="visible-password"` showing the typed password in the keyboard's suggestion strip. The field now uses the Compose `KeyboardType.PasswordVisible` type, as React Native `TextInput` does. The Jetpack Compose `TextField` also accepts `keyboardType: 'passwordVisible'`. ([#54720](https://github.com/expo/expo/pull/54720) by [@expo-bot](https://github.com/expo-bot))
+- [Android] Add `autofillHighlightColor` to `CompositionLocalProvider`, which sets the color that text fields paint over autofilled content. Set it to `transparent` to remove Compose's default yellow highlight. ([#52439](https://github.com/expo/expo/pull/52439) by [@yuval-blink](https://github.com/yuval-blink))
+- [iOS] Fix text in a community `BottomSheet` without snap points not wrapping beside other views, such as an icon or a button. ([#53401](https://github.com/expo/expo/pull/53401) by [@mazenchami](https://github.com/mazenchami))
+- Add a `modifiers` prop to the community `BottomSheet`. ([#53399](https://github.com/expo/expo/pull/53399) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] The community `MenuView` now shows an action with a `state` as a selectable Material 3 Expressive menu item. A selected item has a leading check icon and a highlighted container. Before, it showed a "✓" text character after the label. An action with `displayInline` is now its own group, and a long menu scrolls. Leading icons are now 20 dp instead of 24 dp, to match the Material 3 menu item size. ([#53485](https://github.com/expo/expo/pull/53485) by [@benjaminkomen](https://github.com/benjaminkomen))
+- [iOS] Add the `symbolEffect` type to the `contentTransition` modifier to animate an SF Symbol that changes to another symbol, with an optional `automatic` or `replace` effect and symbol effect `options`. ([#52993](https://github.com/expo/expo/pull/52993) by [@sethwebster](https://github.com/sethwebster))
+- [iOS] Add an `actions` prop to `ContentUnavailableView`, which shows controls below the description. ([#52190](https://github.com/expo/expo/pull/52190) by [@drewvolz](https://github.com/drewvolz))
+- [iOS] Use the shared object serializer of `expo-modules-core` for worklets. ([#53494](https://github.com/expo/expo/pull/53494) by [@tsapeta](https://github.com/tsapeta))
+- [Android] The community `DateTimePicker` with `presentation="inline"` no longer draws Material 3's container color, matching iOS. The view behind the picker now shows through. Previously, the inline picker always showed on a tinted surface. To keep that surface, use `DateTimePicker` from `@expo/ui/jetpack-compose` instead. ([#52323](https://github.com/expo/expo/pull/52323) by [@IGx89](https://github.com/IGx89))
+- [Android] The community `DateTimePicker` now applies `themeVariant` to the inline picker and its dialogs. Previously, `themeVariant` worked only on iOS, and on Android the picker always followed the device color scheme. ([#52323](https://github.com/expo/expo/pull/52323) by [@IGx89](https://github.com/IGx89))
+- [Android] Add the `primaryEditable` and `secondaryEditable` anchor types to the `menuAnchor` modifier. An editable text field, such as an autocomplete, then keeps its cursor and keyboard input while the menu is open. ([#47930](https://github.com/expo/expo/pull/47930) by [@yassine-drafate](https://github.com/yassine-drafate))
+- [Android] Fix a `ListItem` inside `FieldGroup.Section` being rendered inside a second Material `ListItem`, which drew an inset inner card, made the row taller than other rows and shrank its tap target. The `ListItem` is now styled as the section's row, and its ripple follows the row's rounded shape. ([#51030](https://github.com/expo/expo/pull/51030) by [@Cedric921](https://github.com/Cedric921))
+- [iOS] Add `smallCaps` and `leading` options to the `font` modifier, which apply SwiftUI's `Font.smallCaps()` and `Font.leading(_:)`. ([#52189](https://github.com/expo/expo/pull/52189) by [@drewvolz](https://github.com/drewvolz))
+- [Android] Fix an `@expo/ui` control inside a `Pressable` losing taps to the `Pressable`. ([#52312](https://github.com/expo/expo/pull/52312) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Fix fixed-size `Host` content placed too high when a safe-area inset covers the `Host`, for example below the fold of a sheet. ([#52682](https://github.com/expo/expo/pull/52682) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Apply the `underline` and `strikethrough` modifiers to a nested `Text`. Before, a nested `Text` dropped them, and a debug build showed a "not supported for nested Text" warning. ([#52112](https://github.com/expo/expo/pull/52112) by [@drewvolz](https://github.com/drewvolz))
+- [iOS] Fix a `TextField` in a `Section` losing focus and closing the keyboard when the section's `header` or `footer` appears or disappears. ([#55130](https://github.com/expo/expo/pull/55130) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Keep room for the minimum length of a `Spacer` in a universal `Row` or `Column`, as `HStack` and `VStack` do. A `Row` with a `Spacer` and a `TextInput` no longer gets wider than its `FieldGroup` row. ([#52807](https://github.com/expo/expo/pull/52807) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Fix a universal `Column` in a `Row` staying at its ideal width, so children with `maxWidth: Infinity` did not fill it. ([#52820](https://github.com/expo/expo/pull/52820) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Fix `maxLength` in `TextField`, `SecureField` and the universal `TextInput` counting characters rather than UTF-16 code units, which let ten 👍 into a field with `maxLength={10}`. iOS now counts UTF-16 code units, as Android, web and React Native's `TextInput` do, and cuts text between characters. ([#54014](https://github.com/expo/expo/pull/54014) by [@miniware9](https://github.com/miniware9))
+- [iOS] Fix the SwiftUI `Text` dropping nested `Text` spans and strings that are inside a React fragment. `Text` now flattens fragment children before it concatenates them. ([#52225](https://github.com/expo/expo/pull/52225) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Fix `MenuView` triggers that fill their parent, so text in them wraps and they resize on rotation. ([#52362](https://github.com/expo/expo/pull/52362) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Define `value`, `get` and `set` of `ObservableState` natively, so they are also available in worklets. ([#53492](https://github.com/expo/expo/pull/53492) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Add the Jetpack Compose `RangeSlider` component with custom thumbs, track, and colors.
+  Support disabled color overrides in Jetpack Compose `Slider` and `VerticalSlider`.
+
+  ([#53088](https://github.com/expo/expo/pull/53088) by [@akshayjadhav4](https://github.com/akshayjadhav4))
+
+- [iOS] Remove the `Form` and `List` content-margin workaround for a split view beside the iPhone Duo tab rail. iOS 27.1 fixes the underlying SwiftUI issue. ([#52616](https://github.com/expo/expo/pull/52616) by [@huntie](https://github.com/huntie))
+- [iOS] Add the `renderingMode` modifier for `Image`. With `renderingMode('template')`, an image fills its opaque pixels with the foreground style, as SF Symbols do. ([#52653](https://github.com/expo/expo/pull/52653) by [@matiaspan](https://github.com/matiaspan))
+- [iOS] Fix the content of `RNHostView` snapping to its final size during an animated SwiftUI resize, such as a frame whose width animates. The hosted tree now follows the animation frame by frame. ([#52402](https://github.com/expo/expo/pull/52402) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [Android] Fix a tap on plain React Native content in `RNHostView` not reaching a parent Compose `clickable`. ([#52265](https://github.com/expo/expo/pull/52265) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Add the `sectionIndexLabel` modifier, which sets the label a list's section index shows for a `Section` on iOS 26 and later. ([#52186](https://github.com/expo/expo/pull/52186) by [@drewvolz](https://github.com/drewvolz))
+- [Android] Add the Jetpack Compose `SplitButtonLayout` component with `SplitButtonLayout.LeadingButton` and `SplitButtonLayout.TrailingButton` slots, and the `SplitButtonLeadingButton` and `SplitButtonTrailingButton` components. ([#52464](https://github.com/expo/expo/pull/52464) by [@juliusmarminge](https://github.com/juliusmarminge))
+- Add an `accessibilityLabel` prop to the universal `Picker`, which gives the picker a name for screen readers. ([#53122](https://github.com/expo/expo/pull/53122) by [@miniware9](https://github.com/miniware9))
+- Fix TypeScript rejecting a `PlatformColor` as the text color of the universal `Text`, `TextInput`, and `Collapsible`. The `color` of `UniversalTextStyle` is now a `ColorValue`. ([#53573](https://github.com/expo/expo/pull/53573) by [@miniware9](https://github.com/miniware9))
+- [Web] Fix `Host` with `matchContents` ignoring its parent's `alignItems`, and `matchContents={{ vertical: true }}` shrinking the width of the `Host`. Each matched axis now fits its content, and the parent controls the alignment, as on iOS and Android. ([#54872](https://github.com/expo/expo/pull/54872) by [@expo-bot](https://github.com/expo-bot))
+- [Web] Fix a universal `TextInput` that did not show a `set()` write to its `value` state when the React Compiler compiled the component that created the state. `useNativeState` on web now returns a new object each time its value changes. ([#53767](https://github.com/expo/expo/pull/53767) by [@expo-bot](https://github.com/expo-bot))
+- [Web] Use the `react-native-web` types in the universal web components, and remove the local `react-native` type augmentation. ([#54773](https://github.com/expo/expo/pull/54773) by [@zoontek](https://github.com/zoontek))
+- [web] Fix a React Native `Modal` opened from `BottomSheet` content rendering under the sheet and ignoring clicks. ([#51607](https://github.com/expo/expo/pull/51607) by [@expo-bot](https://github.com/expo-bot))
+- Preserve null selections in the Jetpack Compose `DateTimePicker` instead of reporting January 1, 1970. The `onDateSelected` callback now accepts `Date | null`. Handle `null` before using `Date` methods when date input is incomplete or invalid. ([#52609](https://github.com/expo/expo/pull/52609) by [@sync](https://github.com/sync))
+- Support accessibilityLabel on universal TextInput fields. ([#52606](https://github.com/expo/expo/pull/52606) by [@sync](https://github.com/sync))
+- [iOS] Move the native container views (`Form`, `GlassEffectContainer`, `Group`, `LazyHStack`, `LazyVStack`, `List`, and `NavigationLink`) to Expo Modules v2. ([#54406](https://github.com/expo/expo/pull/54406) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `DataListForEachView`, `DataListForEachItemView`, `DataListForEachPoolView`, and `ListForEachView` to Expo Modules v2. ([#54830](https://github.com/expo/expo/pull/54830) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `Menu`, `ContextMenu`, `ControlGroup`, `SwipeActions`, `Picker`, `DatePicker`, and `SyncToggle` to Expo Modules v2. ([#54546](https://github.com/expo/expo/pull/54546) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Forward modifier event listeners on `Menu`, `ContextMenu`, `Slider`, `Divider`, `TabView.Tab`, and static `List.ForEach`. ([#54575](https://github.com/expo/expo/pull/54575) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Make the setup of `ViewModifierRegistry` at launch faster. It creates its dictionary from all built-in modifiers at once. ([#54330](https://github.com/expo/expo/pull/54330) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `ExpoUIModule` functions (`completeRefresh`, `withAnimation`) and shared objects (`ObservableState`, `WorkletCallback`) to Expo Modules v2. ([#54831](https://github.com/expo/expo/pull/54831) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Move the native views of `Namespace` and `Grid.Row` to the Expo Modules API 2.0. ([#53866](https://github.com/expo/expo/pull/53866) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix `Namespace`, whose `id` didn't reach the native view, so `matchedGeometryEffect` and `glassEffectId` found no namespace. ([#53866](https://github.com/expo/expo/pull/53866) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `NavigationStack`, `NavigationSplitView`, `Toolbar`, and `ArrangementView` to Expo Modules v2. ([#54563](https://github.com/expo/expo/pull/54563) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `Alert`, `ConfirmationDialog`, `Popover`, and `BottomSheet` to Expo Modules v2. ([#54545](https://github.com/expo/expo/pull/54545) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Move `ScrollView`, `Toggle`, `ColorPicker`, and `ConcentricRectangle` to Expo Modules v2. ([#54428](https://github.com/expo/expo/pull/54428) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `Section`, `DisclosureGroup`, `LabeledContent`, `ContentUnavailableView`, and `Slider` views to Expo Modules v2. ([#54533](https://github.com/expo/expo/pull/54533) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Move the native views of `Stepper` and `Grid` to the Expo Modules API 2.0. ([#53970](https://github.com/expo/expo/pull/53970) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `TabView` and `Tab` to Expo Modules v2. ([#54699](https://github.com/expo/expo/pull/54699) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate `TextField`, `SecureField`, and `ShareLink` views to Expo Modules v2. ([#55064](https://github.com/expo/expo/pull/55064) by [@tsapeta](https://github.com/tsapeta))
+- [Internal] Use `JavaScriptBorrowedValue`, the new name of `JavaScriptUnownedValue`. ([#54470](https://github.com/expo/expo/pull/54470) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix the compact `DatePicker` showing a numeric date when the initial `selection` is wider than today's date. ([#54936](https://github.com/expo/expo/pull/54936) by [@expo-bot](https://github.com/expo-bot))
+- Include the MIT `LICENSE` file in the published package. ([#53717](https://github.com/expo/expo/pull/53717) by [@huntie](https://github.com/huntie))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- [Android] Fix `Icon` and `Image` drawing a vector drawable resource shifted or clipped when it uses `<group>` transforms, clip paths or gradients. Drawables referenced by resource name are now inflated by Compose. ([#52899](https://github.com/expo/expo/pull/52899) by [@MarkusWendorf](https://github.com/MarkusWendorf))
+- [Android] Fix the universal `BottomSheet` and the community `BottomSheet` / `BottomSheetModal` not opening inside a `FlatList` (or another view with `removeClippedSubviews`). ([#52116](https://github.com/expo/expo/pull/52116) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Type native refs as `HostInstance`, and pass `null` to the native `Icon` and `Image` views when an asset source does not resolve. ([#53901](https://github.com/expo/expo/pull/53901) by [@huntie](https://github.com/huntie))
+- [iOS] Fix the community `BottomSheet` moving to the wrong detent for a frame when its `index` and `snapPoints` change together. ([#53294](https://github.com/expo/expo/pull/53294) by [@Hassan1305](https://github.com/Hassan1305))
+- [iOS] Fix a percentage `width` on a child of the universal `ScrollView`. The child now resolves the percentage against the scroll view on the cross axis, as on Android. ([#46549](https://github.com/expo/expo/pull/46549) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a universal `Column` with no width collapsing to 0 when it contains a `List`. ([#52792](https://github.com/expo/expo/pull/52792) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Make `Toggle` public like `Button`, and return the value of its `onIsOnChange` callback. ([#54060](https://github.com/expo/expo/pull/54060) by [@iftype](https://github.com/iftype))
+- [Android] Add the `openURL` modifier for widgets and custom notifications. A tap on the component opens the URL, for example, a deep link into the app. ([#53704](https://github.com/expo/expo/pull/53704) by [@jakex7](https://github.com/jakex7))
+
+## 58.0.23
+
+### Patch Changes
+
+- [Android] Fix "Cannot use shared object that was already released" errors when a view with a shared object prop, such as the `@expo/ui` `TextInput`, is remounted right after its first render. ([#51934](https://github.com/expo/expo/pull/51934) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- Universal `Row` and `Column` on Android resolve a child `width` or `height` percentage, such as `'50%'`, against their own size. ([#51118](https://github.com/expo/expo/pull/51118) by [@Kudo](https://github.com/Kudo))
+- Universal `Row` and `Column` on iOS resolve a child `width` or `height` percentage, such as `'50%'`, against their own size. The default `spacing` of a universal `Row` or `Column` on iOS is now `0`, as on Android and web. ([#51119](https://github.com/expo/expo/pull/51119) by [@Kudo](https://github.com/Kudo))
+- Add `List.ForEach` to the universal `List`. It renders rows from `data` and recycles them on Android, iOS, and web. The web `List` now fills its parent, so it scrolls. ([#52047](https://github.com/expo/expo/pull/52047) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Universal `style.width` and `style.height` accept a percentage of the parent, such as `'50%'`. ([#51117](https://github.com/expo/expo/pull/51117) by [@Kudo](https://github.com/Kudo))
+- On web, a universal `Row` or `Column` with a size on its parent's cross axis no longer stretches, so the parent's alignment can place it. ([#51120](https://github.com/expo/expo/pull/51120) by [@Kudo](https://github.com/Kudo))
+- [Android] Fixed `TextInput` with `secureTextEntry` showing the typed password in the keyboard's suggestion strip. A secure field now asks the keyboard for a password layout and turns off autocorrect. ([#52010](https://github.com/expo/expo/pull/52010) by [@enzomanuelmangano](https://github.com/enzomanuelmangano))
+
+## 58.0.22
+
+### Patch Changes
+
+- [Android] Fix screen readers not announcing the label of a labeled universal `Switch` or `Checkbox`. ([#51896](https://github.com/expo/expo/pull/51896) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Fix touches not reaching the content of `MaskedView`. ([#51988](https://github.com/expo/expo/pull/51988) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Fix `RNHostView` showing the previous, emptied child after its child is remounted, for example by a `key` change. ([#51914](https://github.com/expo/expo/pull/51914) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Add `CompositionLocalProvider` with `minimumInteractiveComponentSize`, so Material components can be smaller than the 48dp minimum touch target. ([#51954](https://github.com/expo/expo/pull/51954) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Add `colorOverrides` to the Jetpack Compose `Host`. It replaces individual Material 3 color roles in the palette from `colorScheme` and `seedColor`. Compose children and `useMaterialColors()` use the result. ([#51650](https://github.com/expo/expo/pull/51650) by [@juliusmarminge](https://github.com/juliusmarminge))
+- [iOS] Fix the graphical `DatePicker` keeping a wrong height when it appears after launch, for example in a sheet. ([#51958](https://github.com/expo/expo/pull/51958) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Lay out children of a horizontal universal `ScrollView` in a row. They were stacked vertically. ([#51888](https://github.com/expo/expo/pull/51888) by [@itisrmk](https://github.com/itisrmk))
+- [iOS] Add a `presentationBackground` prop to `BottomSheet` that fills the sheet with a view, so a material stays translucent on iOS 26 and later. ([#51971](https://github.com/expo/expo/pull/51971) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- Update `README.md` with the package overview, entry points, available components and installation instructions. ([#50024](https://github.com/expo/expo/pull/50024) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Fix hosted React Native content going blank or keeping a stale size after its child view is remounted, for example by a `key` change in an `RNHostView`. ([#51906](https://github.com/expo/expo/pull/51906) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Add `accessibilityLabel` to the community `SegmentedControl`, so screen readers announce a name for the control. ([#51899](https://github.com/expo/expo/pull/51899) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [iOS] Support `tintColor` in the community `SegmentedControl`. ([#51904](https://github.com/expo/expo/pull/51904) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- [Android] Add the Jetpack Compose `TopAppBar` component with `TopAppBar.Title`, `TopAppBar.NavigationIcon`, and `TopAppBar.Actions` slots, `colors`, and `windowInsets`. ([#51651](https://github.com/expo/expo/pull/51651) by [@juliusmarminge](https://github.com/juliusmarminge))
+- [web] Fix the universal `Text` ignoring the `colorScheme` of its `Host`. Its default color followed the browser color scheme, so a `Text` in a dark `Host` was black in a light browser. It now uses the `Host` foreground color and keeps the old color when no `Host` is on the page. A light `Host` now also gets the light colors when the browser or an outer `Host` is dark. ([#51698](https://github.com/expo/expo/pull/51698) by [@expo-bot](https://github.com/expo-bot))
+- Fix bottom sheet modals closing on iOS when the snap point count changes. ([#51889](https://github.com/expo/expo/pull/51889) by [@Fizzbow](https://github.com/Fizzbow))
+- [iOS] Stop the community `PagerView` from pressing a `Pressable` on a page when a swipe starts or ends on it, or when a tap stops a moving page. The pager now takes the touch from its pages while it scrolls, like React Native's `ScrollView`. This needs iOS 18 or later. ([#51799](https://github.com/expo/expo/pull/51799) by [@julian-gargicevich](https://github.com/julian-gargicevich))
+- [Web] Put a labeled `Switch` at the trailing edge of its row, as on Android and iOS. ([#51867](https://github.com/expo/expo/pull/51867) by [@miniware9](https://github.com/miniware9))
+
+## 58.0.21
+
+### Patch Changes
+
+- [iOS] Fix `List.ForEach` with `data` and a `children` render function. With recycling, `List` ignored the `moveDisabled` and `deleteDisabled` modifiers on a row. With `recycling={false}`, dragging a row did not reorder it or call `onMove`, and `onDelete` received the wrong index. ([#51704](https://github.com/expo/expo/pull/51704) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Web] Stop the community `SegmentedControl` from logging the `useNativeDriver` warning when it mounts. ([#51775](https://github.com/expo/expo/pull/51775) by [@miniware9](https://github.com/miniware9))
+
+## 58.0.20
+
+### Patch Changes
+
+- [iOS] Add an `alignment` prop to the SwiftUI `Host`. It sets where the content sits in the host when their sizes differ. A `matchContents` host anchored to the trailing edge of its row can now keep that edge still while its content animates to a new width. ([#51617](https://github.com/expo/expo/pull/51617) by [@maxlapides](https://github.com/maxlapides))
+
+## 58.0.19
+
+### Patch Changes
+
+- Add `accessibilityLabel`, `accessibilityHint` (iOS) and `testID` to the community `Slider`. The drop-in dropped them, so VoiceOver and TalkBack announced a slider by its value alone and end-to-end tools could not find it. iOS applies them as SwiftUI accessibility modifiers, Android as the `semantics` and `testID` modifiers, and web as `aria-label` and `data-testid`. ([#51632](https://github.com/expo/expo/pull/51632) by [@brentvatne](https://github.com/brentvatne))
+- [iOS] Stop shipping a precompiled iOS framework. `ArrangementView` and `onHingeChange` now work on iOS 27.1 without `buildFromSource` when the app is built with Xcode 27.1 or later. ([#51636](https://github.com/expo/expo/pull/51636) by [@brentvatne](https://github.com/brentvatne))
+
+## 58.0.18
+
+### Patch Changes
+
+- [iOS] Speed up app launch by naming the SwiftUI views without protocol conformance lookups. ([#51459](https://github.com/expo/expo/pull/51459) by [@Kudo](https://github.com/Kudo))
+- Fix Android universal TextInput placeholders ignoring textStyle. ([#51563](https://github.com/expo/expo/pull/51563) by [@sync](https://github.com/sync))
+- [iOS] Fix `Form` and `List` sections in a `Host` starting 20pt inside the large title beside the iPhone Duo's rail, where iOS drops its content margin. This works around a SwiftUI bug and applies only on an edge where the inset comes from a bar beside the content. ([#51606](https://github.com/expo/expo/pull/51606) by [@huntie](https://github.com/huntie))
+
+## 58.0.17
+
+### Patch Changes
+
+- [Android] Fix the universal `ListItem` ignoring `testID`. The prop was never passed to Compose, so end-to-end tools such as Maestro could not find list rows on Android. It is now applied as the `testID` modifier, like the universal `Button` and `Checkbox` do. ([#51480](https://github.com/expo/expo/pull/51480) by [@devonik](https://github.com/devonik))
+- [Android] Bump Jetpack Compose UI and Foundation to 1.12.1 and Material3 to 1.5.0-beta01. Add `preferredItemWidth` to `HorizontalCenteredHeroCarousel` and deprecate `maxItemWidth`, matching the Material3 rename. Add `TimePickerElementColors` props without the `Unselected` infix (for example `clockDialContentColor`) and deprecate the old names. ([#51426](https://github.com/expo/expo/pull/51426) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+
+## 58.0.16
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix the community `BottomSheet` clipping its content when the sheet is narrower than the window, as on iPhone Duo. When the sheet sized itself to its content, the content was pinned to the window width and centered in the sheet, so its leading edge was cut off. The content now takes its width from the sheet and its height from the content. `presentationSizing` takes a `fitted` option (`{ horizontal, vertical }`) to fit a sheet to its content on one axis only. ([#51319](https://github.com/expo/expo/pull/51319) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix an `RNHostView` that ignores touches when a Compose button with a ripple in the same `Host` was pressed earlier. The ripple container that Compose adds was found first during React Native's touch-target search, so the touch went to the `Host` instead of the hosted view. ([#51237](https://github.com/expo/expo/pull/51237) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Fixed `measure()` of views hosted in `RNHostView` inside SwiftUI and Jetpack Compose containers. ([#50715](https://github.com/expo/expo/pull/50715) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Added a development warning when a `Host` renders directly inside another `Host` without an `RNHostView`. The universal `BottomSheet` no longer adds its own `Host` when it renders inside one. ([#50715](https://github.com/expo/expo/pull/50715) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Fixed `measure()` of views hosted in `RNHostView` when SwiftUI insets the `Host`'s content, for example by the safe area. ([#50727](https://github.com/expo/expo/pull/50727) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix the community `MenuView` opening detached above its anchor near the bottom of the screen, and add a `properties` prop to the Jetpack Compose `DropdownMenu`. ([#51412](https://github.com/expo/expo/pull/51412) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix a numeric `width()` modifier crashing the app on launch with `FieldCastException: Cannot cast value for field 'width'` since the `IntrinsicSize` support added in 57.0.22 / 58.0.9. JS numbers reach the modifier record as `Double`, which matched neither branch of `Either<Int, IntrinsicSizeType>`; the field is now `Either<Double, IntrinsicSizeType>`, so numeric widths convert again and `width(IntrinsicSize.Min|Max)` keeps working. ([#51322](https://github.com/expo/expo/pull/51322) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Add `cornerRadius` and `opacity` to `Chart`'s `pieStyle`. Pie slices could not have rounded corners, and their opacity was fixed at 0.8, so a chart drawn in solid colors always looked washed out. Both default to the previous behavior. Rounded corners let a single-slice donut work as a progress ring with rounded ends. ([#51351](https://github.com/expo/expo/pull/51351) by [@jsg2021](https://github.com/jsg2021))
+
+## 58.0.15
+
+### Patch Changes
+
+- [iOS] Fix `Chart` ignoring `lineStyle.width` on line charts. The line mark applied `.lineStyle` twice (once for the dash pattern, once for the width), and the first one wins, so lines always rendered at 1 pt. The width and the dash pattern are now set in one `StrokeStyle`. ([#51283](https://github.com/expo/expo/pull/51283) by [@brentvatne](https://github.com/brentvatne))
+- [Android] Add `showTitle` and `showHeadline` to the Jetpack Compose `DateTimePicker`, `DatePickerDialog`, `DateRangePicker`, and `DateRangePickerDialog` to hide Material 3's title and headline. The community `DateTimePicker` with `presentation="inline"` now hides both on Android, matching iOS. To keep the title and headline, use `DateTimePicker` from `@expo/ui/jetpack-compose` instead. ([#51274](https://github.com/expo/expo/pull/51274) by [@IGx89](https://github.com/IGx89))
+- [Android] Fix a `Pressable` (or any JS responder) being cancelled when a `MaskedView`, or any other component that renders a `Host`, is laid over it. Once React Native grants the JS responder, the responder's view intercepts the touch stream and sends `ACTION_CANCEL` to its native children, including that `Host`. The `Host` reported this cancel as Compose claiming the gesture, which cancelled the press it belonged to. Holds longer than about 30 ms never fired `onPress`. ([#51163](https://github.com/expo/expo/pull/51163) by [@1kuko3](https://github.com/1kuko3))
+- Fix iOS `Picker` not reporting a selection that equals the last `selection` prop when the user changes it again before the prop updates. ([#51196](https://github.com/expo/expo/pull/51196) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Add `searchable` and `searchToolbarBehavior` SwiftUI modifiers. ([#50369](https://github.com/expo/expo/pull/50369) by [@expo-bot](https://github.com/expo-bot))
+
+## 58.0.14
+
+### Patch Changes
+
+- [Android] Fix the community `DateTimePicker` reading `value` as a UTC day while `minimumDate`/`maximumDate` use the device-local day. In non-UTC timezones the picker could select and return the wrong day — one before `minimumDate`. `value`'s local calendar day is now sent to Material3 as a UTC day, and the picked day is returned as a local date that keeps `value`'s time of day. ([#50941](https://github.com/expo/expo/pull/50941) by [@expo-bot](https://github.com/expo-bot))
+- [Internal] Import React Native internals from `react-native/unstable-internals-do-not-use`. ([#50860](https://github.com/expo/expo/pull/50860) by [@huntie](https://github.com/huntie))
+
+## 58.0.13
+
+### Patch Changes
+
+- [iOS] Add `ArrangementView` component and `arrangementViewStyle`, `splitArrangementLayoutRatio`, `splitArrangementLayoutSize`, `splitArrangementFixedLayoutSize`, and `overlayArrangementEdge` modifiers. ([#50893](https://github.com/expo/expo/pull/50893) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Fix `TimePickerDialog` ignoring `elementColors.containerColor`. ([#51116](https://github.com/expo/expo/pull/51116) by [@expo-bot](https://github.com/expo-bot))
+- [iOS][tvOS] Fix the tvOS build failing to compile with `'inlineLarge' is unavailable in tvOS` when `@expo/ui` is linked. `ToolbarTitleDisplayMode.inlineLarge` is unavailable on tvOS, but the `inlineLarge` case of the `toolbarTitleDisplayMode` modifier was only gated behind an OS version check that listed `tvOS 18.0`, so it was compiled into the tvOS slice. It is now guarded by platform and returns `nil` on tvOS. The same check also required iOS 18.0 / macOS 15.0, so `inlineLarge` silently fell back to `automatic` on iOS 17 and macOS 14 even though it is available there; it now applies on those versions. ([#51007](https://github.com/expo/expo/pull/51007) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- [iOS] `onHingeChange` also accepts a callback from `useWorkletCallback`, which runs on the UI thread to track the hinge angle without a JS-thread round trip. ([#50910](https://github.com/expo/expo/pull/50910) by [@huntie](https://github.com/huntie))
+- [iOS] Added the `onHingeChange` modifier, which reports the device hinge angle and status on iPhone Duo (iOS 27.1+). ([#50909](https://github.com/expo/expo/pull/50909) by [@huntie](https://github.com/huntie))
+- Added the `useWorkletCallback` hook, which wraps a worklet function so a modifier that accepts one can run it synchronously on the UI thread. ([#51108](https://github.com/expo/expo/pull/51108) by [@huntie](https://github.com/huntie))
+
+## 58.0.12
+
+### Patch Changes
+
+- [iOS] Added the `smooth`, `snappy`, and `bouncy` spring presets to `Animation`. Like their SwiftUI counterparts, they take an optional `duration` and `extraBounce`. ([#50984](https://github.com/expo/expo/pull/50984) by [@Den1Marshall](https://github.com/Den1Marshall))
+- [iOS] Fixed `delay()` and `repeat()` modifying the animation they are called on. Chaining from a shared animation, such as `Animation.default` or one stored in a constant, no longer changes that animation everywhere else it is used. ([#50927](https://github.com/expo/expo/pull/50927) by [@Den1Marshall](https://github.com/Den1Marshall))
+- [iOS] Added the `navigationBarTitleDisplayMode` and `toolbarTitleDisplayMode` modifiers for controlling navigation and toolbar title presentation. ([#50687](https://github.com/expo/expo/pull/50687) by [@0x5bfa](https://github.com/0x5bfa))
+
+## 58.0.11
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+- [Android] Fix an intermittent `performMeasureAndLayout called during measure layout` crash that tore down the ReactHost when a `Host` with `matchContents` was measured while react-native-reanimated was active. The `onLayoutContent` event is now posted after the measure pass instead of emitted inside it. ([#49933](https://github.com/expo/expo/pull/49933) by [@expo-bot](https://github.com/expo-bot))
+
+## 58.0.10
+
+### Patch Changes
+
+- [android] Fix `community/picker` `Picker` not updating its displayed label after a selection or a `selectedValue` change. ([#50801](https://github.com/expo/expo/pull/50801) by [@RaddishIoW](https://github.com/RaddishIoW))
+- [web] Fix `ListItem` always showing a pointer cursor, even without an `onPress`, because React Native Web's `Pressable` applies one unconditionally. A `ListItem` with no `onPress` now shows the default cursor instead of misleadingly looking clickable. ([#49986](https://github.com/expo/expo/pull/49986) by [@timheilman](https://github.com/timheilman))
+- [iOS][Android] `RNHostView` `matchContents` accepts `{ horizontal, vertical }`, so hosted content can take its width from the parent and its height from the content. ([#50674](https://github.com/expo/expo/pull/50674) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Stop linking WidgetKit into apps that use `@expo/ui` without widgets. The `widgetURL`, `activityBackgroundTint`, `widgetAccentedRenderingMode`, and `containerBackground` (`widget` placement) modifiers and the `AccessoryWidgetBackground` view now take effect only inside `expo-widgets` widgets and Live Activities. ([#50786](https://github.com/expo/expo/pull/50786) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] Added the `preferredColorScheme` modifier, which sets the color scheme of a presentation such as `BottomSheet`, including its background. ([#50851](https://github.com/expo/expo/pull/50851) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+
+## 58.0.9
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- [iOS] Added `LazyVStack.ForEach` and `LazyHStack.ForEach`, which render rows from `data` and `keyExtractor` with a `children` function: `{({ item, index }) => <Row item={item} />}`. Rows are recycled from a small pool around the visible range, so large stacks only render the rows near the viewport. Set `recycling={false}` to render every row. ([#50579](https://github.com/expo/expo/pull/50579) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [android] Fix `Switch` label rendering one letter per line inside a `Host` with `matchContents`. ([#50693](https://github.com/expo/expo/pull/50693) by [@janicduplessis](https://github.com/janicduplessis))
+- [android] Added `IntrinsicSize` support to the `width` modifier. ([#50693](https://github.com/expo/expo/pull/50693) by [@janicduplessis](https://github.com/janicduplessis))
+
+## 58.0.8 — 2026-09-28
 
 ### 🎉 New features
 
+- [iOS] Export the `FrameAlignment` type for the `alignment` parameter of `frame()`. ([#50702](https://github.com/expo/expo/pull/50702) by [@amandeepmittal](https://github.com/amandeepmittal))
+- [Android] Add `contentDescription` to the `semantics` modifier, so TalkBack can announce a label other than the visible content. ([#50688](https://github.com/expo/expo/pull/50688) by [@enavermate](https://github.com/enavermate))
+- Added `get()` and `set()` to the universal `ObservableState` type and to the web implementation of `useNativeState`, as React Compiler-compliant alternatives to `.value`. ([#50684](https://github.com/expo/expo/pull/50684) by [@Den1Marshall](https://github.com/Den1Marshall))
+
+## 58.0.7 — 2026-09-25
+
+### 🎉 New features
+
+- [iOS] Added `presentationCornerRadius` modifier. ([#50632](https://github.com/expo/expo/pull/50632) by [@shanelord01](https://github.com/shanelord01))
+
+### 🐛 Bug fixes
+
+- [iOS] Fixed `onPress` on universal components such as `Row` and `Column` not firing when tapping empty space, such as a `Spacer`. ([#50599](https://github.com/expo/expo/pull/50599) by [@expo-bot](https://github.com/expo-bot))
+
+## 58.0.6 — 2026-09-23
+
+### 🛠 Breaking changes
+
+- [iOS] `frame()` now matches SwiftUI's two `frame` overloads, so one call accepts either `width`/`height` or `min*`/`ideal*`/`max*`, not both. ([#50537](https://github.com/expo/expo/issues/50537) by [@wwisheess](https://github.com/wwisheess), [#50544](https://github.com/expo/expo/pull/50544) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+
+### 🎉 New features
+
+- [iOS] `List.ForEach` recycles rows from a small pool around the visible range, so large lists only render the rows near the viewport. Deprecated element children in favor of this form. ([#49975](https://github.com/expo/expo/pull/49975) by [@nishan](https://github.com/intergalacticspacehighway))
+- [Android] Added `LazyColumn.Items` and `LazyRow.Items`, which render rows from `data` and `keyExtractor` with a `children` function: `{({ item, index }) => <Row item={item} />}`. Rows are recycled from a small pool around the visible range, so large lists only render the rows near the viewport. Set `recycling={false}` to render every row. ([#50258](https://github.com/expo/expo/pull/50258) by [@nishan](https://github.com/intergalacticspacehighway))
+
+## 58.0.5 — 2026-09-22
+
+### 🎉 New features
+
+- [Android] Added the widget-only `cornerRadius` modifier to `jetpack-compose`. ([#50332](https://github.com/expo/expo/pull/50332) by [@jakex7](https://github.com/jakex7))
+
+### 🐛 Bug fixes
+
+- [iOS] Fixed `<Host matchContents>` centering its content, and so shifting it by half the height change for a frame, whenever the hosted view was not yet the size of its SwiftUI content. ([#50496](https://github.com/expo/expo/pull/50496) by [@expo-bot](https://github.com/expo-bot))
+- [Android] Cache Material 3 palettes generated from an explicit `scheme` and `seedColor`, so `getMaterialColors` and `useMaterialColors` stop calling the synchronous native module on every render, and `Host` stops re-solving the same scheme on every recomposition. ([#50494](https://github.com/expo/expo/pull/50494) by [@expo-bot](https://github.com/expo-bot))
+
+## 58.0.4 — 2026-09-21
+
+### 🎉 New features
+
+- [iOS] Added the SwiftUI `ToolbarItem` component with `placement` and `visibilityPriority`. ([#50360](https://github.com/expo/expo/pull/50360) by [@nishan](https://github.com/intergalacticspacehighway))
 - [iOS] Added the `scrollEdgeEffectStyle` modifier. ([#50367](https://github.com/expo/expo/pull/50367) by [@expo-bot](https://github.com/expo-bot))
 
 ### 🐛 Bug fixes
 
 - [Android] Fixed `modifiers` passed to `RNHostView` being ignored. ([#50271](https://github.com/expo/expo/pull/50271) by [@lukmccall](https://github.com/lukmccall))
-
-### 💡 Others
 
 ## 58.0.3 — 2026-09-16
 
@@ -73,6 +411,7 @@
 
 ### 🐛 Bug fixes
 
+- [Android] Fix hosted React Native content sliding off the top of a `BottomSheet` when the keyboard opens. ([#49399](https://github.com/expo/expo/issues/49399) by [@starsky-nev](https://github.com/starsky-nev)) ([#49427](https://github.com/expo/expo/pull/49427) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
 - [Android] Fix `DatePickerDialog` preselecting today when `initialDate` is omitted, and keep its confirm button disabled while no date is selected so `onDateSelected` never receives an invalid date. ([#49898](https://github.com/expo/expo/pull/49898) by [@pataar](https://github.com/pataar))
 - [Android][iOS] Fix `community/bottom-sheet` content shrinking to its own width instead of filling the sheet when the sheet sizes to its content. ([#49742](https://github.com/expo/expo/issues/49742) by [@agung-adhinata](https://github.com/agung-adhinata)) ([#49762](https://github.com/expo/expo/pull/49762) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
 - [Android] Fixed a `Text` or an `Icon` with no explicit color rendering black inside `Host`, which made it unreadable in the dark color scheme. `Host` now provides `LocalContentColor` from the color scheme. ([#49697](https://github.com/expo/expo/pull/49697) by [@expo-bot](https://github.com/expo-bot))

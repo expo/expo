@@ -74,7 +74,7 @@ internal final class CacheVideoAssetTransportProvider: VideoAssetTransportProvid
   }
 
   private func canCache(source: VideoAssetSourceDescriptor) -> Bool {
-    guard source.url.scheme?.starts(with: "http") == true else {
+    guard source.url.scheme?.hasPrefix("http") == true else {
       return false
     }
 

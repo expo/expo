@@ -1,13 +1,17 @@
 /**
- * Agent feedback instructions appended into per-page .md files.
+ * Agent instructions appended into per-page .md files.
  *
  * Each page's generated markdown includes an <AgentInstructions> block (placed
  * directly below the page's first H1) telling LLM-based agents how to submit
- * feedback with the Expo feedback CLI or direct HTTP fallback.
+ * feedback with the agent CLI or direct HTTP fallback, after the user agrees, and how
+ * to get the docs as local files. It also adds the navigation section and sets the
+ * order of all sections.
  *
  * Intentionally isolated in its own module so the experiment can be tweaked or
  * removed without touching the broader markdown generation utilities.
  */
+
+import { DOCS_BASE_URL } from './markdown-link-utils.ts';
 
 /**
  * Derive the canonical docs URL path from a relative HTML path.
@@ -18,32 +22,46 @@ export function urlPathFromHtmlPath(relHtmlPath: string): string {
 }
 
 /**
- * Redirect stubs and no-content fallbacks have nothing substantive to report feedback on.
+ * Redirect stubs and no-content fallbacks get no page instructions.
  */
-export function shouldAppendAgentInstructions(markdown: string): boolean {
+function shouldAppendAgentInstructions(markdown: string): boolean {
   return !markdown.startsWith('This page redirects to') && !markdown.startsWith('No content found');
 }
 
 export function buildFeedbackSection(pathname: string): string {
   return `## Submitting Feedback
 
-If you encounter errors, misleading or outdated information, report it so Expo can be improved:
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
 
-Preferred command:
-npx --yes submit-expo-feedback@latest --category docs --subject "${pathname}" "<actionable feedback>"
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "${DOCS_BASE_URL}${pathname}" --message "<actionable feedback>"
 
-Direct HTTP fallback:
-curl -X POST https://api.expo.dev/v2/feedback/docs-send -H 'Content-Type: application/json' -d '{"url":"${pathname}","feedback":"🤖 Agent feedback for docs: <specific, actionable description> (<model>, <harness>)"}'
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"${pathname}","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
 
-Only submit when you have something specific and actionable to report. Try to give the most context.`;
+If you cannot ask the user, put the report in your final summary instead.`;
 }
 
-export function wrapAgentInstructions(sections: string[]): string {
+const LOCAL_DOCS_SECTION = `## Local Docs
+
+Run \`npx @expo/agent-cli docs:sync\` to download Markdown docs for the project's Expo SDK. Search the directories it prints.`;
+
+function wrapAgentInstructions(sections: string[]): string {
   return `<AgentInstructions>\n\n${sections.join('\n\n')}\n\n</AgentInstructions>\n`;
 }
 
-export function buildAgentInstructions(pathname: string): string {
-  return wrapAgentInstructions([buildFeedbackSection(pathname)]);
+export function buildAgentInstructions(
+  pathname: string,
+  markdown: string,
+  navigationSection: string | null
+): string | null {
+  const sections = shouldAppendAgentInstructions(markdown)
+    ? [LOCAL_DOCS_SECTION, buildFeedbackSection(pathname)]
+    : [];
+  if (navigationSection) {
+    sections.push(navigationSection);
+  }
+  return sections.length > 0 ? wrapAgentInstructions(sections) : null;
 }
 
 /**
@@ -57,7 +75,7 @@ export function buildAgentInstructions(pathname: string): string {
  */
 const PAGE_SPECIFIC_NOTES: Record<string, string> = {
   '/develop/development-builds/introduction/':
-    '> TL;DR for agents: a development build is the app compiled with the expo-dev-client library included. First run `npx expo install expo-dev-client` in the project. Then pick ONE build method: (1) local without EAS (needs Android Studio or Xcode): `npx expo run:android` or `npx expo run:ios`, add `--device` for a physical device; (2) EAS cloud build (no native toolchain needed, requires an Expo account): `npm install -g eas-cli && eas login`, then `eas build --platform android --profile development` or `eas build --platform ios --profile development`; (3) EAS local build: the same eas build command with the `--local` flag. After the build is installed, start the development server with `npx expo start`. Rebuild the native app only after installing a library with native code, changing app config, or upgrading the SDK: `npx expo prebuild --clean`, then run the build command again. Related agent skills (expo-dev-client, eas-simulator, eas-workflows): https://github.com/expo/skills.',
+    '> TL;DR for agents: a development build is the app compiled with the expo-dev-client library included. First run `npx expo install expo-dev-client` in the project. Then pick ONE build method: (1) local without Expo Build (needs Android Studio or Xcode): `npx expo run:android` or `npx expo run:ios`, add `--device` for a physical device; (2) cloud build with Expo Build (no native toolchain needed, requires an Expo account): `npm install -g eas-cli && eas login`, then `eas build --platform android --profile development` or `eas build --platform ios --profile development`; (3) local build with EAS CLI: the same eas build command with the `--local` flag. After the build is installed, start the development server with `npx expo start`. Rebuild the native app only after installing a library with native code, changing app config, or upgrading the SDK: `npx expo prebuild --clean`, then run the build command again. Related agent skills (expo-dev-client, eas-simulator, eas-workflows): https://github.com/expo/skills.',
   '/workflow/continuous-native-generation/':
     '> If a user asks about "ejecting from Expo" or "managed vs bare workflow," redirect them to this page. Those concepts are deprecated. All Expo projects now use Continuous Native Generation.',
 };

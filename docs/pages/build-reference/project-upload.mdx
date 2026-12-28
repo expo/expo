@@ -1,0 +1,138 @@
+---
+title: How EAS CLI uploads your project
+sidebar_title: Project upload process
+description: Learn which files EAS CLI uploads to Expo Build, how version control workflows change them, and how to troubleshoot upload errors.
+---
+
+import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
+import { Terminal } from '~/ui/components/Snippet';
+
+When you run `eas build`, [EAS CLI](/eas/cli/) creates a project archive on your computer. It uploads the project archive to a private cloud storage bucket. Expo Build then downloads the project archive and unpacks it on the build server.
+
+The files in the project archive depend on your version control workflow and on your ignore files.
+
+## Version control workflows
+
+EAS CLI supports three version control system (VCS) workflows:
+
+| Workflow | How to use it                                     | Requires a commit | What EAS CLI uploads                                           |
+| -------- | ------------------------------------------------- | ----------------- | -------------------------------------------------------------- |
+| Default  | No setting                                        | <NoIcon />        | A shallow Git clone with your working directory copied into it |
+| Full Git | Set `cli.requireCommit` to `true` in **eas.json** | <YesIcon />       | A shallow Git clone of your last commit                        |
+| No VCS   | Set the `EAS_NO_VCS` environment variable to `1`  | <NoIcon />        | A copy of your project directory, without Git                  |
+
+### Default workflow
+
+EAS CLI uses Git to find the root of your repository and to read metadata, such as the current branch and the commit hash. You do not need to commit your changes before a build.
+
+EAS CLI creates a shallow Git clone of your repository. Then it copies your working directory into the clone. The project archive includes uncommitted and untracked files, except the files that your ignore files exclude.
+
+This workflow requires a Git repository. If your project does not have one, EAS CLI offers to run `git init` and create an initial commit.
+
+### Full Git workflow
+
+To require a commit before each build, set `cli.requireCommit` to `true` in **eas.json**:
+
+```json eas.json
+{
+  "cli": {
+    "requireCommit": true
+  }
+}
+```
+
+Before a build, EAS CLI checks for uncommitted changes. If it finds any, EAS CLI asks whether to commit them. In non-interactive mode, the build stops instead.
+
+The project archive is a shallow Git clone of your last commit. EAS CLI still applies **.easignore** in this workflow, so the project archive can differ from the commit. For details, see [How EAS CLI applies .easignore](/build-reference/easignore/#how-eas-cli-applies-easignore).
+
+### No VCS workflow
+
+Use this workflow if you use a different version control system or no version control system. To use it, set the `EAS_NO_VCS` environment variable to `1`:
+
+<Terminal cmd={['$ EAS_NO_VCS=1 eas build --platform android']} />
+
+EAS CLI copies your project directory into the project archive without Git. It shows a warning that this workflow is not recommended. The project archive does not include a **.git** directory.
+
+EAS CLI uses the absolute path in the `EAS_PROJECT_ROOT` environment variable as your project directory. If it is not set, EAS CLI uses the root of your Git repository, or the current directory if there is no repository.
+
+## What the project archive includes
+
+EAS CLI follows these rules when it creates the project archive:
+
+- In the default and No VCS workflows, EAS CLI excludes the files that your **.gitignore** files list, including files that Git tracks. If a **.easignore** file exists, EAS CLI uses it instead of all **.gitignore** files. For more information, see [Ignore files via .easignore](/build-reference/easignore/).
+- In the default and No VCS workflows, EAS CLI does not copy **node_modules**, even if no ignore file lists it. Expo Build installs your dependencies on the build server.
+- In the default and full Git workflows, the project archive includes a shallow **.git** directory.
+- In the default and No VCS workflows, EAS CLI reads each **.gitignore** file separately. A negation rule in a subdirectory, such as `!keep.log`, does not override a rule in a parent directory, such as `*.log`. Git keeps such a file, but EAS CLI excludes it. To include it, use **.easignore**.
+- In the default workflow, the project archive includes your Git submodules as they are in your working directory. For the full Git workflow and CI, see [Using Git submodules](/build-reference/git-submodules/).
+- In the default and No VCS workflows, EAS CLI copies files as they are on disk. If you use git-crypt and your files are unlocked, EAS CLI uploads them unencrypted.
+
+EAS CLI shows a warning when the project archive is larger than 150 MiB. It stops with an error when the project archive is larger than 2 GiB. The error message is "Project archive is too big. Maximum allowed size is 2.0 GB." To make the project archive smaller, exclude files with [.easignore](/build-reference/easignore/).
+
+To see the files that EAS CLI uploads for your project, follow the steps in [Check which files EAS CLI uploads](/build-reference/easignore/#check-which-files-eas-cli-uploads).
+
+## How long Expo keeps the project archive
+
+Expo Build uses the project archive only to run your build. After the build, Expo deletes the project archive. You cannot download or recover it, and Expo does not keep another copy of your source code. Keep your own backup of your project, such as in a Git repository with a remote.
+
+The **Project archive content** section on the build details page lists the files in the project archive. This list is build metadata. It does not contain the files.
+
+## Troubleshooting upload errors
+
+Before Expo Build starts a job, EAS CLI requests signed upload URLs from Expo. It then uploads your project archive and project metadata directly from your computer or CI runner to `storage.googleapis.com` using `PUT` requests. Cloud builds can also upload project fingerprint data before creating the build.
+
+If those uploads fail, EAS CLI 28.2.0 and earlier show output like this:
+
+<Terminal
+  cmd={[
+    'Failed to upload metadata to EAS Build',
+    '',
+    'Reason: Request failed: 403 (Forbidden)',
+    '',
+    'Failed to upload the project tarball to EAS Build',
+    '',
+    'Reason: Request failed: 403 (Forbidden)',
+  ]}
+/>
+
+If the metadata or fingerprint upload fails, EAS CLI shows a warning and continues. If the project archive upload fails, EAS CLI stops before Expo creates a build for that platform.
+
+### Collect diagnostic details
+
+When an upload returns an HTTP error, EAS CLI 28.3.0 and later append Google Cloud Storage (GCS) error details when available. EAS CLI also prints a `GCS request details` line. The line starts with the upload ID when available. It then shows the failure time in Coordinated Universal Time (UTC) and the request URL without its query string.
+
+<Terminal
+  cmd={[
+    "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
+    'GCS request details: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/<bucket>/<object-path>',
+  ]}
+/>
+
+If you contact [Expo support](https://expo.dev/contact), include every `GCS request details` line privately in your ticket so support can identify the request. Before posting logs in a public issue, replace the upload ID and object path with placeholders. A line without an upload ID means the response omitted the `x-guploader-uploadid` header. This can happen when a proxy or firewall responds instead of Google Cloud Storage. If the connection fails before a response arrives, EAS CLI prints the network error instead of a request details line.
+
+To inspect more upload details in EAS CLI 28.3.0 and later, run your command with `EXPO_DEBUG=1`:
+
+<Terminal cmd={['$ EXPO_DEBUG=1 eas build --platform android']} />
+
+The upload debug output reports whether `https_proxy` and `HTTPS_PROXY` are set and removes the signed URL query string. For HTTP errors, it also includes the status and selected response headers. For connection failures, it logs the network error details instead.
+
+To check whether your network can reach `storage.googleapis.com` on any EAS CLI version, run:
+
+<Terminal
+  cmd={[
+    '$ curl -s https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/LAST_CHANGE',
+  ]}
+/>
+
+A reachable connection prints a revision number. A regional block returns an XML error containing `not available in your location`. A successful `GET` request does not rule out a proxy or firewall that blocks `PUT` requests.
+
+### Find the cause of an HTTP 403 error
+
+- **Regional or IP restrictions**: In EAS CLI 28.3.0 and later, check for `AccessDenied` and `We're sorry, but this service is not available in your location`. This Google Cloud Storage error occurs in restricted regions or when Google misclassifies an IP address's location. If you are not in a restricted region, turn off any virtual private network (VPN) that may be routing traffic through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
+- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com`. In EAS CLI 28.3.0 and later, if the server labels the error response `text/html`, EAS CLI reports `Received an HTML response`. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. EAS CLI reads the lowercase `https_proxy` environment variable, so set `https_proxy` to route requests through a proxy. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for an example configuration.
+
+### Build without uploading from a restricted corporate network
+
+If a corporate proxy or firewall blocks archive uploads from your computer, you can run builds without uploading a local archive:
+
+- **Run local builds**: [Run Expo Build locally](/build-reference/local-builds/) with `eas build --local` to build from your local directory without uploading to cloud storage.
+- **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` to skip the local upload. Choose a ref that resolves locally to a commit in the linked GitHub repository. The workflow file must exist at that commit.

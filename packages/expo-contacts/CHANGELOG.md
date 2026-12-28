@@ -1,14 +1,81 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [iOS] Create the contact store on first use instead of at app launch. On an iPhone 16 Pro, it took about 1 ms of launch time. ([#55767](https://github.com/expo/expo/pull/55767) by [@tsapeta](https://github.com/tsapeta))
 
-### 🐛 Bug fixes
+## 59.0.0
 
-### 💡 Others
+### Major Changes
+
+- [iOS] `Contact.getDetails` and `Contact.getAllDetails` now reject with `ERR_CONTACT_NOTES_NOT_ACCESSIBLE` when `fields` includes `ContactField.NOTE` and the app cannot access the note field. Before, they resolved without the note. `getDetails()` without `fields` still leaves the note out. ([#53006](https://github.com/expo/expo/pull/53006) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Add the `readContactsAndroid` and `writeContactsAndroid` config plugin props. Set one to `false` to keep the `READ_CONTACTS` or `WRITE_CONTACTS` permission out of the Android manifest. ([#53468](https://github.com/expo/expo/pull/53468) by [@Wenszel](https://github.com/Wenszel))
+- Add the `Contacts` namespace with `getPermissions`, `requestPermissions`, `addContactsChangeListener` and `removeAllContactsChangeListeners`. Deprecate the top-level `getPermissionsAsync`, `requestPermissionsAsync`, `addContactsChangeListener` and `removeAllContactsChangeListeners`. ([#53477](https://github.com/expo/expo/pull/53477) by [@Wenszel](https://github.com/Wenszel))
+- Add `Contact.pickDetails` that returns the requested fields of the selected contact without the contacts permission. ([#53788](https://github.com/expo/expo/pull/53788) by [@Wenszel](https://github.com/Wenszel))
+- Add `Contact.pickMultipleDetails` that returns the requested fields of the selected contacts without the contacts permission. ([#54244](https://github.com/expo/expo/pull/54244) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix `Contact.getDetails` and `Contact.getAllDetails` rejecting when `ContactField.BIRTHDAY` or `ContactField.NON_GREGORIAN_BIRTHDAY` is requested. ([#53470](https://github.com/expo/expo/pull/53470) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Fix `Contact.getNote`, `Contact.setNote`, and `Contact.patch` with a `note` stopping the app when the app cannot access the note field. They now reject with `ERR_CONTACT_NOTES_NOT_ACCESSIBLE`. ([#52935](https://github.com/expo/expo/pull/52935) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- [iOS] Fix missing `image` and `rawImage` in contacts returned by `presentContactPickerAsync`. ([#53216](https://github.com/expo/expo/pull/53216) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Fix `ContactsSortOrder.UserDefault` throwing `ArgumentCastException` in `Contact.getAll` and `Contact.getAllDetails`. The Swift enum raw value was `useDefault` instead of `userDefault`. ([#54679](https://github.com/expo/expo/pull/54679) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.9
+
+### Patch Changes
+
+- [Android] Downsample contact photos when decoding instead of loading them at full resolution. ([#50401](https://github.com/expo/expo/pull/50401) by [@dixitpriyanshu](https://github.com/dixitpriyanshu))
+
+## 58.0.8
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.7
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.6
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.5
+
+### Patch Changes
+
+- Fix `Contact.presentCreateForm` on iOS opening the read-only contact view instead of the new-contact editor, and resolve it with a boolean instead of `null`. ([#50957](https://github.com/expo/expo/pull/50957) by [@Wenszel](https://github.com/Wenszel))
+
+## 58.0.4
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.3
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.2 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.1 — 2026-09-11
 

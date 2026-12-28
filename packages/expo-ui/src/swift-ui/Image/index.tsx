@@ -4,8 +4,8 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type { ViewEvent } from '../../types';
 import { font, foregroundStyle } from '../modifiers';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface ImageProps extends CommonViewModifierProps {
   /**
@@ -56,7 +56,8 @@ type TapEvent = ViewEvent<'onTap', object> & {
 type NativeImageProps = Omit<ImageProps, 'onPress'> | TapEvent;
 
 function transformNativeProps(props: ImageProps): NativeImageProps {
-  const { onPress, modifiers, size, color, ...restProps } = props;
+  const { onPress, size, color, ...restProps } = props;
+  const { modifiers } = restProps;
   const hasFontModifier = modifiers?.some((modifier) => modifier.$type === 'font');
   const allModifiers = [
     ...(modifiers ?? []),
@@ -64,9 +65,8 @@ function transformNativeProps(props: ImageProps): NativeImageProps {
     ...(color != null ? [foregroundStyle(color)] : []),
   ];
   return {
+    ...withModifiers(restProps),
     modifiers: allModifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
     ...(onPress ? { useTapGesture: true, onTap: () => onPress() } : null),
   };
 }

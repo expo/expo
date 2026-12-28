@@ -2,6 +2,11 @@
 
 const assert = require('assert');
 
+/**
+ * @param {string[]} platforms
+ * @param {string[]} extensions
+ * @param {string[]} workflows
+ */
 function getExtensions(platforms, extensions, workflows) {
   // In the past we used spread operators to collect the values so now we enforce type safety on them.
   assert(Array.isArray(platforms), 'Expected: `platforms: string[]`');
@@ -22,8 +27,10 @@ function getExtensions(platforms, extensions, workflows) {
   return fileExtensions;
 }
 
+/** @param {{ isTS: boolean, isModern: boolean, isReact: boolean }} options */
 function getLanguageExtensionsInOrder({ isTS, isModern, isReact }) {
-  const addLanguage = (lang) => [lang, isReact && `${lang}x`].filter(Boolean);
+  /** @param {string} lang */
+  const addLanguage = (lang) => (isReact ? [lang, `${lang}x`] : [lang]);
 
   // Support JavaScript
   let extensions = addLanguage('js');
@@ -38,6 +45,10 @@ function getLanguageExtensionsInOrder({ isTS, isModern, isReact }) {
   return extensions;
 }
 
+/**
+ * @param {string[]} platforms
+ * @param {string[]} fileExtensions
+ */
 function _addMiscellaneousExtensions(platforms, fileExtensions) {
   // Always add these with no platform extension
   // In the future we may want to add platform and workspace extensions to json.
@@ -49,6 +60,7 @@ function _addMiscellaneousExtensions(platforms, fileExtensions) {
   return fileExtensions;
 }
 
+/** @param {string[]} platforms */
 module.exports.getBareExtensions = function getBareExtensions(
   platforms,
   languageOptions = { isTS: true, isModern: true, isReact: true }

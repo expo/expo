@@ -1,7 +1,7 @@
 {
   "name": "expo-app-metrics",
-  "version": "58.0.3",
-  "description": "Expo module that collects app startup, frame rate, memory, and session metrics",
+  "version": "59.0.0",
+  "description": "Replaced by expo-observe. Importing this package throws an error with the migration steps.",
   "keywords": [
     "ExpoAppMetrics",
     "expo",
@@ -17,7 +17,6 @@
     "url": "https://github.com/expo/expo.git",
     "directory": "packages/expo-app-metrics"
   },
-  "sideEffects": false,
   "main": "build/index.js",
   "types": "build/index.d.ts",
   "exports": {
@@ -36,26 +35,14 @@
     "clean": "expo-module clean",
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
-    "swift:format": "../../scripts/swift-format.sh",
-    "swift:lint": "../../scripts/swift-format.sh --lint",
     "test": "jest",
+    "prepack": "expo-module prepack",
     "prepublishOnly": "expo-module prepublishOnly",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -p tsconfig.json"
   },
-  "dependencies": {
-    "expo-updates-interface": "workspace:~"
-  },
   "devDependencies": {
-    "@testing-library/react-native": "^13.3.0",
-    "@types/react": "~19.3.0",
-    "expo": "workspace:*",
-    "expo-module-scripts": "workspace:*"
-  },
-  "peerDependencies": {
-    "expo": "*",
-    "react": "*",
-    "react-native": "*"
+    "@expo/internal-scripts": "workspace:*"
   },
   "title": "Expo App Metrics"
 }

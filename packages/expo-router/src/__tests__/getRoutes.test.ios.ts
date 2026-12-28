@@ -1,5 +1,6 @@
 import { getRoutes } from '../getRoutes';
 import type { RedirectConfig } from '../getRoutesCore';
+import { getValidInitialRouteName } from '../routeNode';
 import { inMemoryContext } from '../testing-library/context-stubs';
 
 const originalEnv = process.env.NODE_ENV;
@@ -183,6 +184,25 @@ describe('getRoutes', () => {
     );
   });
 
+  // NOTE(@hassankhan): Should we throw an error for invalid platforms for
+  // `_layout` like we do for `+not-found`?
+  it(`does not treat an unsupported dotted suffix as a layout qualifier`, () => {
+    const routes = getRoutes(
+      inMemoryContext({
+        './_layout.custom.tsx': () => null,
+      }),
+      { internal_stripLoadRoute: true, skipGenerated: true }
+    );
+
+    expect(routes?.children).toContainEqual(
+      expect.objectContaining({
+        contextKey: './_layout.custom.tsx',
+        route: '_layout.custom',
+        type: 'route',
+      })
+    );
+  });
+
   it(`should name routes relative to the closest _layout`, () => {
     expect(
       getRoutes(
@@ -198,6 +218,7 @@ describe('getRoutes', () => {
           contextKey: './(b)/_layout.js',
           type: 'layout',
           dynamic: null,
+          groupName: 'b',
           route: '(b)',
           children: [
             {
@@ -239,6 +260,18 @@ describe('tutorial', () => {
 });
 
 describe('duplicate routes', () => {
+  it('rejects duplicate names in an array group', () => {
+    expect(() =>
+      getRoutes(
+        inMemoryContext({
+          '(a,a)/profile': () => null,
+        })
+      )
+    ).toThrow(
+      new Error('Array syntax cannot contain duplicate group name "a,a" in "(a,a)/profile".')
+    );
+  });
+
   it(`throws if there are duplicate routes`, () => {
     expect(() => {
       getRoutes(
@@ -341,6 +374,16 @@ describe('+html', () => {
 });
 
 describe('+not-found', () => {
+  it(`rejects an unsupported dotted suffix`, () => {
+    expect(() =>
+      getRoutes(
+        inMemoryContext({
+          './+not-found.custom.tsx': () => null,
+        })
+      )
+    ).toThrow("Route nodes cannot start with the '+' character");
+  });
+
   it(`should not append a +not-found if there already is a top level +not+found`, () => {
     expect(
       getRoutes(
@@ -505,6 +548,7 @@ describe('entry points', () => {
                   contextKey: './a/b/(c,d)/_layout.js',
                   type: 'layout',
                   dynamic: null,
+                  groupName: 'c',
                   route: '(c)',
                   children: [
                     {
@@ -527,6 +571,7 @@ describe('entry points', () => {
                   contextKey: './a/b/(c,d)/_layout.js',
                   type: 'layout',
                   dynamic: null,
+                  groupName: 'd',
                   route: '(d)',
                   children: [
                     {
@@ -555,6 +600,28 @@ describe('entry points', () => {
 });
 
 describe('anchor', () => {
+  it('does not use the anchors of other array groups in the entry points of an unconfigured group', () => {
+    const routes = getRoutes(
+      inMemoryContext({
+        '(alpha,beta,gamma)/_layout': {
+          unstable_settings: { alpha: { anchor: 'list' }, beta: { anchor: 'saved' } },
+          default: () => null,
+        },
+        '(alpha,beta,gamma)/list': () => null,
+        '(alpha,beta,gamma)/saved': () => null,
+        '(alpha,beta,gamma)/item': () => null,
+      }),
+      { skipGenerated: true }
+    );
+
+    const gamma = routes?.children.find((child) => child.route === '(gamma)');
+    expect(gamma?.children.find((child) => child.route === 'item')?.entryPoints).toEqual([
+      'expo-router/build/views/Navigator.js',
+      './(alpha,beta,gamma)/_layout.js',
+      './(alpha,beta,gamma)/item.js',
+    ]);
+  });
+
   it('warns when using the deprecated initialRouteName setting', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -570,7 +637,7 @@ describe('anchor', () => {
       { skipGenerated: true }
     );
 
-    expect(routes?.initialRouteName).toBe('a');
+    expect(getValidInitialRouteName(routes!)).toBe('a');
     expect(warn).toHaveBeenCalledWith(
       '`unstable_settings.initialRouteName` is deprecated. Use `unstable_settings.anchor` instead.'
     );
@@ -617,7 +684,6 @@ describe('anchor', () => {
       loadRoute: expect.any(Function),
       contextKey: './_layout.js',
       dynamic: null,
-      initialRouteName: 'a',
       route: '',
       type: 'layout',
     });
@@ -695,8 +761,33 @@ describe('anchor', () => {
       { skipGenerated: true }
     );
 
-    expect(routes?.initialRouteName).toBe('a/index');
+    expect(getValidInitialRouteName(routes!)).toBe('a/index');
     expect(routes?.children[0]?.entryPoints).toContain('./a/index.js');
+  });
+
+  it(`appends entry points for an anchor that is a layout with its own anchor`, () => {
+    const routes = getRoutes(
+      inMemoryContext({
+        _layout: {
+          unstable_settings: { anchor: 'a' },
+          default: () => null,
+        },
+        'a/_layout': {
+          unstable_settings: { anchor: 'b' },
+          default: () => null,
+        },
+        'a/b': () => null,
+        c: () => null,
+      }),
+      { skipGenerated: true }
+    );
+
+    expect(routes?.children.find(({ route }) => route === 'c')?.entryPoints).toEqual([
+      './_layout.js',
+      './a/_layout.js',
+      './a/b.js',
+      './c.js',
+    ]);
   });
 });
 

@@ -4,17 +4,20 @@ plugins {
 }
 
 group = 'host.exp.exponent'
-version = '58.0.3'
+version = '59.0.4'
 
 android {
   namespace "expo.modules.location"
   defaultConfig {
     versionCode 29
-    versionName "58.0.3"
+    versionName "59.0.4"
     consumerProguardFiles("proguard-rules.pro")
   }
 }
 
 dependencies {
   api 'com.google.android.gms:play-services-location:21.0.1'
+  implementation "androidx.core:core-ktx:1.17.0"
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.18.1'
 }

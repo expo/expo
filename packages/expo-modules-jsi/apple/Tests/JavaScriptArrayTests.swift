@@ -1,6 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
+import Foundation
 import Testing
 
 @Suite
@@ -31,6 +32,15 @@ struct JavaScriptArrayTests {
     #expect(try array.getValue(at: 2).getBool() == true)
     #expect(try array.getValue(at: 3).isNull() == true)
     #expect(try array.getValue(at: 4).isObject() == true)
+  }
+
+  @Test
+  func `create array from items encodes them with their JavaScriptEncodable conformances`() throws {
+    let array = try JavaScriptArray(runtime, items: Date(timeIntervalSince1970: 0), Int64(1) << 60)
+    let describe = try runtime.eval("(items) => (items[0] instanceof Date) + ' ' + typeof items[1]").getFunction()
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.takeValue(), at: 0)
+    #expect(try describe.call(arguments: arguments).getString() == "true bigint")
   }
 
   // MARK: - Length Property Tests
@@ -79,7 +89,7 @@ struct JavaScriptArrayTests {
   func `get value at negative index throws`() throws {
     let array = try runtime.eval("[1, 2, 3]").getArray()
     #expect(throws: JavaScriptArray.Errors.indexOutOfRange(index: -1, length: 3)) {
-      try array.getValue(at: -1)
+      _ = try array.getValue(at: -1)
     }
   }
 
@@ -87,7 +97,7 @@ struct JavaScriptArrayTests {
   func `get value at out of range index throws`() throws {
     let array = try runtime.eval("[1, 2, 3]").getArray()
     #expect(throws: JavaScriptArray.Errors.indexOutOfRange(index: 5, length: 3)) {
-      try array.getValue(at: 5)
+      _ = try array.getValue(at: 5)
     }
   }
 
@@ -95,7 +105,7 @@ struct JavaScriptArrayTests {
   func `get value at length index throws`() throws {
     let array = try runtime.eval("[10, 20, 30]").getArray()
     #expect(throws: JavaScriptArray.Errors.indexOutOfRange(index: 3, length: 3)) {
-      try array.getValue(at: 3)
+      _ = try array.getValue(at: 3)
     }
   }
 
@@ -103,7 +113,7 @@ struct JavaScriptArrayTests {
   func `get value from empty array throws`() throws {
     let array = try runtime.eval("[]").getArray()
     #expect(throws: JavaScriptArray.Errors.indexOutOfRange(index: 0, length: 0)) {
-      try array.getValue(at: 0)
+      _ = try array.getValue(at: 0)
     }
   }
 
@@ -132,8 +142,8 @@ struct JavaScriptArrayTests {
     let array = try runtime.eval("[1, 2, 3, 4, 5]").getArray()
     try array.set(value: JavaScriptValue(runtime, "hello"), at: 0)
     try array.set(value: JavaScriptValue(runtime, true), at: 1)
-    try array.set(value: JavaScriptValue.null, at: 2)
-    try array.set(value: JavaScriptValue.undefined, at: 3)
+    try array.set(value: JavaScriptValue.null(), at: 2)
+    try array.set(value: JavaScriptValue.undefined(), at: 3)
 
     #expect(try array.getValue(at: 0).getString() == "hello")
     #expect(try array.getValue(at: 1).getBool() == true)
@@ -374,7 +384,9 @@ struct JavaScriptArrayTests {
       .getPropertyAsObject("JSON")
       .getPropertyAsFunction("stringify")
 
-    let json = try stringify.call(arguments: array.asValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.asValue(), at: 0)
+    let json = try stringify.call(arguments: arguments)
     #expect(json.getString() == "[1,2,3]")
   }
 
@@ -397,7 +409,8 @@ struct JavaScriptArrayTests {
     let array = try runtime.eval("[]").getArray()
     let object = array.toObject()
 
-    #expect(array.asValue() == object.asValue())
+    let sameObject = array.asValue() == object.asValue()
+    #expect(sameObject)
   }
 
   // MARK: - Iteration Tests
@@ -431,9 +444,7 @@ struct JavaScriptArrayTests {
     let array = try runtime.eval("['a', 'b', 'c']").getArray()
     var pairs: [(Int, String)] = []
 
-    for (index, value) in array.enumerated() {
-      pairs.append((index, value.getString()))
-    }
+    array.forEachIndexed { index, value in pairs.append((index, value.getString())) }
     #expect(pairs.count == 3)
     #expect(pairs[0] == (0, "a"))
     #expect(pairs[1] == (1, "b"))
@@ -443,11 +454,8 @@ struct JavaScriptArrayTests {
   @Test
   func `filter elements`() throws {
     let array = try runtime.eval("[1, 2, 3, 4, 5, 6]").getArray()
-    let evens = array.filter { $0.getInt() % 2 == 0 }
-    #expect(evens.count == 3)
-    #expect(evens[0].getInt() == 2)
-    #expect(evens[1].getInt() == 4)
-    #expect(evens[2].getInt() == 6)
+    let evens = array.map { $0.getInt() }.filter { $0 % 2 == 0 }
+    #expect(evens == [2, 4, 6])
   }
 
   @Test
@@ -539,8 +547,7 @@ struct JavaScriptArrayTests {
     let array = try runtime.eval("Array(100).fill(42)").getArray()
 
     for i in 0..<array.length {
-      let value: JavaScriptValue = array[i]
-      #expect(value.getInt() == 42)
+      #expect(array[i].getInt() == 42)
     }
   }
 
@@ -567,5 +574,43 @@ struct JavaScriptArrayTests {
     let array = try runtime.eval("[1, 2, 3]").getArray()
     let arrayConstructor = try runtime.global().getPropertyAsFunction("Array")
     #expect(array.asValue().getObject().instanceOf(arrayConstructor) == true)
+  }
+
+  // MARK: - JavaScriptCodable
+
+  @Test
+  func `decodes and encodes as JavaScriptCodable`() throws {
+    let value = try runtime.eval("[1, 2, 3]")
+    let array = try JavaScriptArray.decode(value, in: runtime)
+    #expect(array.length == 3)
+    let encoded = try JavaScriptArray.encode(array, in: runtime)
+    #expect(encoded.getArray().length == 3)
+  }
+
+  @Test
+  func `decodes from a borrowed value`() throws {
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
+    buffer.emplace(try runtime.eval("({ length: 3 })"), at: 1)
+    let array = try JavaScriptArray.decode(buffer.borrowedValue(at: 0), in: runtime)
+    #expect(array.length == 3)
+    #expect(throws: JavaScriptValue.TypeError.self) {
+      _ = try JavaScriptArray.decode(buffer.borrowedValue(at: 1), in: runtime)
+    }
+  }
+
+  @Test
+  func `decoding rejects an object that is not an array`() throws {
+    let value = try runtime.eval("({ length: 3 })")
+    #expect(throws: JavaScriptValue.TypeError.self) {
+      _ = try JavaScriptArray.decode(value, in: runtime)
+    }
+  }
+
+  @Test
+  func `decoding rejects a runtime-free value`() throws {
+    #expect(throws: JavaScriptValue.TypeError.self) {
+      _ = try JavaScriptArray.decode(JavaScriptValue.number(42), in: runtime)
+    }
   }
 }

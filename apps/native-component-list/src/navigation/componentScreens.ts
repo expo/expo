@@ -1,15 +1,41 @@
-import { BlurScreens } from '../screens/BlurView/BlurViewScreen';
-import { CameraScreens } from '../screens/Camera/CameraScreen';
+import { Platform } from 'react-native';
+
 import { componentScreensToListElements } from '../screens/ComponentListScreen';
-import { MapsScreens } from '../screens/ExpoMaps/MapsScreen';
-import { GLScreens } from '../screens/GL/GLScreen';
-import { ImageScreens } from '../screens/Image/ImageScreen';
-import { SVGScreens } from '../screens/SVG/SVGScreen';
-import { UIScreens } from '../screens/UI/UIScreen';
-import { UIUniversalScreens } from '../screens/UIUniversal/UIUniversalScreen';
-import { VideoScreens } from '../screens/Video/VideoScreen';
 import { type ScreenConfig } from '../types/ScreenConfig';
-import { optionalRequire } from './routeBuilder';
+import { optionalRequire, optionalScreens } from './routeBuilder';
+
+// Screen groups are loaded lazily so a group whose module fails to load, for example because it
+// imports a native module the current platform does not have, only drops itself from the list.
+const BlurScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/BlurView/BlurViewScreen').BlurScreens
+);
+const CameraScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/Camera/CameraScreen').CameraScreens
+);
+const MapsScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/ExpoMaps/MapsScreen').MapsScreens
+);
+const GestureHandlerScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/GestureHandler/GestureHandlerScreen').GestureHandlerScreens
+);
+const GLScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/GL/GLScreen').GLScreens
+);
+const ImageScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/Image/ImageScreen').ImageScreens
+);
+const SVGScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/SVG/SVGScreen').SVGScreens
+);
+const UIScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/UI/UIScreen').UIScreens
+);
+const UIUniversalScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/UIUniversal/UIUniversalScreen').UIUniversalScreens
+);
+const VideoScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/Video/VideoScreen').VideoScreens
+);
 
 export const ScreensList: ScreenConfig[] = [
   {
@@ -49,6 +75,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/GlassView/GlassViewScreen'));
     },
     name: 'GlassView',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
@@ -73,12 +100,6 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/TouchablesScreen'));
     },
     name: 'Touchables',
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/TouchableBounceScreen'));
-    },
-    name: 'TouchableBounce',
   },
   {
     getComponent() {
@@ -137,24 +158,9 @@ export const ScreensList: ScreenConfig[] = [
   },
   {
     getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerPinchScreen'));
+      return optionalRequire(() => require('../screens/GestureHandler/GestureHandlerScreen'));
     },
-    name: 'GestureHandlerPinch',
-    options: { title: 'Pinch and Rotate' },
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerListScreen'));
-    },
-    name: 'GestureHandlerList',
-    options: { title: 'Gesture Handler List' },
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerSwipeableScreen'));
-    },
-    name: 'GestureHandlerSwipeable',
-    options: { title: 'Swipeable Rows' },
+    name: 'Gesture Handler',
   },
   {
     getComponent() {
@@ -270,12 +276,14 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/ClipboardPasteButtonScreen'));
     },
     name: 'ClipboardPasteButton',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
       return optionalRequire(() => require('../screens/LivePhotoScreen'));
     },
     name: 'LivePhoto',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
@@ -291,6 +299,7 @@ export const Screens: ScreenConfig[] = [
   ...BlurScreens,
   ...GLScreens,
   ...CameraScreens,
+  ...GestureHandlerScreens,
   ...ImageScreens,
   ...VideoScreens,
   ...UIScreens,
@@ -299,4 +308,6 @@ export const Screens: ScreenConfig[] = [
   ...MapsScreens,
 ];
 
-export const screenApiItems = componentScreensToListElements(ScreensList);
+export const screenApiItems = componentScreensToListElements(
+  ScreensList.filter((screen) => !screen.hidden)
+);

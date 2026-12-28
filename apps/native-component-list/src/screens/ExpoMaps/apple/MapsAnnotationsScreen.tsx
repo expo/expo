@@ -1,6 +1,7 @@
 import { AppleMaps } from 'expo-maps';
 import { useRef, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const ANNOTATIONS: AppleMaps.Annotation[] = [
   {
@@ -67,7 +68,7 @@ export default function MapsAnnotationsScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <AppleMaps.View
         ref={mapRef}
         style={styles.map}
@@ -115,7 +116,7 @@ export default function MapsAnnotationsScreen() {
           </Pressable>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

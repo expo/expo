@@ -18,7 +18,6 @@ public class Constants {
 
   public static String VERSION_NAME = null;
   public static String SDK_VERSION = ExponentBuildConstants.TEMPORARY_SDK_VERSION;
-  public static final String EMBEDDED_KERNEL_PATH = "assets://kernel.android.bundle";
   public static boolean DISABLE_NUX = false;
   public static int ANDROID_VERSION_CODE;
   public static boolean FCM_ENABLED;

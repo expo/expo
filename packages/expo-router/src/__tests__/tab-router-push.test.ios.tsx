@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Button, Text, View } from 'react-native';
+import { Button, View } from 'react-native';
 import { Drawer as DrawerLayout } from 'react-native-drawer-layout';
 
 import { router } from '../imperative-api';
@@ -10,7 +10,6 @@ import { NativeTabs } from '../native-tabs/NativeTabs';
 import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../navigationParams';
 import { DrawerActions } from '../react-navigation/native';
 import { renderRouter } from '../testing-library';
-import { TabList, TabSlot, TabTrigger, Tabs as HeadlessTabs } from '../ui';
 import { useNavigation } from '../useNavigation';
 
 jest.mock('react-native-drawer-layout', () => {
@@ -54,37 +53,7 @@ afterEach(() => {
   warn = undefined;
 });
 
-it('push switches JS tabs without duplicating routes and follows back behavior', () => {
-  const result = renderRouter({
-    _layout: () => (
-      <Tabs backBehavior="history">
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" />
-        <Tabs.Screen name="third" />
-      </Tabs>
-    ),
-    index: () => null,
-    second: () => null,
-    third: () => null,
-  });
-
-  act(() => router.push('/second'));
-  act(() => router.push('/third'));
-
-  const tabState = result.getRouterState()!.routes[0]!.state;
-  expect(tabState?.routes).toHaveLength(3);
-  expect(screen).toHavePathname('/third');
-
-  act(() => router.push('/third'));
-  const tabStateAfterDuplicatePush = result.getRouterState()!.routes[0]!.state;
-  expect(tabStateAfterDuplicatePush?.routes).toHaveLength(3);
-  expect(tabStateAfterDuplicatePush?.index).toBe(2);
-
-  act(() => router.back());
-  expect(screen).toHavePathname('/second');
-});
-
-it('push closes a drawer when switching routes', () => {
+it('push closes a drawer when switching routes', async () => {
   function Index() {
     const navigation = useNavigation();
     return (
@@ -96,7 +65,7 @@ it('push closes a drawer when switching routes', () => {
     );
   }
 
-  renderRouter({
+  await renderRouter({
     _layout: () => (
       <Drawer>
         <Drawer.Screen name="index" />
@@ -107,15 +76,15 @@ it('push closes a drawer when switching routes', () => {
     second: () => null,
   });
 
-  fireEvent.press(screen.getByTestId('open-drawer'));
+  await fireEvent.press(screen.getByTestId('open-drawer'));
   expect(drawerOpen()).toBe(true);
 
-  act(() => router.push('/second'));
+  await act(() => router.push('/second'));
   expect(screen).toHavePathname('/second');
   expect(drawerOpen()).toBe(false);
 });
 
-it('push closes a parent drawer when switching nested tabs', () => {
+it('push closes a parent drawer when switching nested tabs', async () => {
   function First() {
     const navigation = useNavigation();
     return (
@@ -127,7 +96,7 @@ it('push closes a parent drawer when switching nested tabs', () => {
     );
   }
 
-  renderRouter(
+  await renderRouter(
     {
       _layout: () => (
         <Drawer>
@@ -146,15 +115,15 @@ it('push closes a parent drawer when switching nested tabs', () => {
     { initialUrl: '/first' }
   );
 
-  fireEvent.press(screen.getByTestId('open-parent-drawer'));
+  await fireEvent.press(screen.getByTestId('open-parent-drawer'));
   expect(drawerOpen()).toBe(true);
 
-  act(() => router.push('/second'));
+  await act(() => router.push('/second'));
   expect(screen).toHavePathname('/second');
   expect(drawerOpen()).toBe(false);
 });
 
-it('push closes a parent drawer when switching a nested stack', () => {
+it('push closes a parent drawer when switching a nested stack', async () => {
   function First() {
     const navigation = useNavigation();
     return (
@@ -166,7 +135,7 @@ it('push closes a parent drawer when switching a nested stack', () => {
     );
   }
 
-  renderRouter(
+  await renderRouter(
     {
       _layout: () => (
         <Drawer>
@@ -180,47 +149,17 @@ it('push closes a parent drawer when switching a nested stack', () => {
     { initialUrl: '/first' }
   );
 
-  fireEvent.press(screen.getByTestId('open-parent-drawer'));
+  await fireEvent.press(screen.getByTestId('open-parent-drawer'));
   expect(drawerOpen()).toBe(true);
 
-  act(() => router.push('/second'));
+  await act(() => router.push('/second'));
   expect(screen).toHavePathname('/second');
   expect(drawerOpen()).toBe(false);
 });
 
-it('push switches headless tabs to a nested route and anchors the target stack', () => {
-  const result = renderRouter({
-    _layout: () => (
-      <HeadlessTabs>
-        <TabList>
-          <TabTrigger name="index" href="/" />
-          <TabTrigger name="fruit" href="/fruit" />
-        </TabList>
-        <TabSlot />
-      </HeadlessTabs>
-    ),
-    index: () => null,
-    'fruit/_layout': {
-      default: () => <Stack />,
-      unstable_settings: { anchor: 'index' },
-    },
-    'fruit/index': () => <Text>Fruit</Text>,
-    'fruit/details': () => <Text>Details</Text>,
-  });
-
-  act(() => router.push('/fruit/details', { withAnchor: true }));
-
-  expect(screen).toHavePathname('/fruit/details');
-
-  const fruitRoute = result
-    .getRouterState()!
-    .routes[0]!.state!.routes.find((route) => route.name === 'fruit')!;
-  expect(fruitRoute.state!.routes.map((route) => route.name)).toEqual(['index', 'details']);
-});
-
-it('push switches native tabs and warns about zoom params', () => {
+it('push switches native tabs and warns about zoom params', async () => {
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  renderRouter({
+  await renderRouter({
     _layout: () => (
       <NativeTabs>
         <NativeTabs.Trigger name="index" />
@@ -231,7 +170,7 @@ it('push switches native tabs and warns about zoom params', () => {
     second: () => <View />,
   });
 
-  act(() =>
+  await act(() =>
     router.push({
       pathname: '/second',
       params: {

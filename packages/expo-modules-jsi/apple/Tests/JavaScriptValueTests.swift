@@ -9,16 +9,16 @@ struct JavaScriptValueTests {
 
   @Test
   func `create undefined`() {
-    #expect(JavaScriptValue.undefined.isUndefined() == true)
-    #expect(JavaScriptValue.undefined.isNull() == false)
-    #expect(JavaScriptValue.undefined.isNumber() == false)
+    #expect(JavaScriptValue.undefined().isUndefined() == true)
+    #expect(JavaScriptValue.undefined().isNull() == false)
+    #expect(JavaScriptValue.undefined().isNumber() == false)
   }
 
   @Test
   func `create null`() {
-    #expect(JavaScriptValue.null.isNull() == true)
-    #expect(JavaScriptValue.null.isUndefined() == false)
-    #expect(JavaScriptValue.null.isString() == false)
+    #expect(JavaScriptValue.null().isNull() == true)
+    #expect(JavaScriptValue.null().isUndefined() == false)
+    #expect(JavaScriptValue.null().isString() == false)
   }
 
   @Test
@@ -55,8 +55,8 @@ struct JavaScriptValueTests {
   func `equality`() {
     let number = JavaScriptValue(runtime, 21)
     let string = JavaScriptValue(runtime, "test")
-    let null = JavaScriptValue.null
-    let undefined = JavaScriptValue.undefined
+    let null = JavaScriptValue.null()
+    let undefined = JavaScriptValue.undefined()
     #expect((number == number) == true)
     #expect((string == string) == true)
     #expect((number == string) == false)
@@ -78,6 +78,19 @@ struct JavaScriptValueTests {
     #expect((JavaScriptValue.number(21) == JavaScriptValue(runtime, 21)) == true)
     #expect((JavaScriptValue.number(10) == JavaScriptValue.number(6)) == false)
     #expect((JavaScriptValue.number(48) == JavaScriptValue.number(48)) == true)
+  }
+
+  @Test
+  func `object type checks of runtime-free values are false`() {
+    func expectNoObjectType(_ value: borrowing JavaScriptValue) {
+      #expect(value.isArray() == false)
+      #expect(value.isFunction() == false)
+      #expect(value.isTypedArray() == false)
+      #expect(value.isArrayBuffer() == false)
+    }
+    expectNoObjectType(.number(42))
+    expectNoObjectType(.null())
+    expectNoObjectType(.undefined())
   }
 
   // MARK: - getString round-trip
@@ -119,6 +132,37 @@ struct JavaScriptValueTests {
     let long = String(repeating: "x", count: 10_000)
     let value = JavaScriptValue(runtime, long)
     #expect(value.getString() == long)
+  }
+
+  @Test
+  func `getString narrows ASCII-only strings that the engine stores as UTF-16`() throws {
+    // Hermes keeps the encoding of a string when it slices it, so slicing a non-ASCII character
+    // off a UTF-16 string leaves ASCII text in UTF-16 storage.
+    for count in [2, 5, 15, 16, 17, 31, 32, 33, 64, 100, 511, 512, 4096] {
+      let value = try runtime.eval("('\\u0100' + 'a'.repeat(\(count))).slice(1)")
+      #expect(value.getString() == String(repeating: "a", count: count))
+    }
+    let boundary = try runtime.eval("('\\u0100' + '\\u007F'.repeat(40)).slice(1)")
+    #expect(boundary.getString() == String(repeating: "\u{7F}", count: 40))
+  }
+
+  @Test
+  func `getString keeps non-ASCII units next to long ASCII runs`() throws {
+    func a(_ count: Int) -> String {
+      return String(repeating: "a", count: count)
+    }
+    let cases: [(source: String, expected: String)] = [
+      ("'a'.repeat(100) + '\\u00E9'", a(100) + "\u{E9}"),
+      ("'\\u00E9' + 'a'.repeat(100)", "\u{E9}" + a(100)),
+      ("'a'.repeat(33) + '\\u0080'", a(33) + "\u{80}"),
+      ("'a'.repeat(20) + '\\u0100' + 'a'.repeat(20)", a(20) + "\u{100}" + a(20)),
+      ("'\\u0100'.repeat(40)", String(repeating: "\u{100}", count: 40)),
+      ("'\\u0080'.repeat(4096)", String(repeating: "\u{80}", count: 4096)),
+      ("'a'.repeat(4095) + '\\uD83C\\uDF89'", a(4095) + "\u{1F389}"),
+    ]
+    for (source, expected) in cases {
+      #expect(try runtime.eval(source).getString() == expected, "\(source)")
+    }
   }
 
   @Test
@@ -187,6 +231,17 @@ struct JavaScriptValueTests {
     )
     let expected = (0..<300).map { $0 % 2 == 1 ? "abc" : "żółć🎉" }.joined()
     #expect(value.getString() == expected)
+  }
+
+  @Test
+  func `getString leaves the value's string intact`() throws {
+    let value = try runtime.eval("'żółć ' + 'hello'.repeat(2)")
+    for _ in 0..<1000 {
+      #expect(value.getString() == "żółć hellohello")
+    }
+    runtime.collectGarbage()
+    #expect(value.isString() == true)
+    #expect(value.getString() == "żółć hellohello")
   }
 
   @Test
@@ -272,7 +327,7 @@ struct JavaScriptValueTests {
   func `isSymbol for non-symbol values`() {
     #expect(JavaScriptValue(runtime, "string").isSymbol() == false)
     #expect(JavaScriptValue(runtime, 42).isSymbol() == false)
-    #expect(JavaScriptValue.undefined.isSymbol() == false)
+    #expect(JavaScriptValue.undefined().isSymbol() == false)
   }
 
   @Test
@@ -391,7 +446,7 @@ struct JavaScriptValueTests {
 
   @Test
   func `jsonStringify returns nil for undefined`() throws {
-    let undefined = JavaScriptValue.undefined
+    let undefined = JavaScriptValue.undefined()
     let json = try undefined.jsonStringify()
     #expect(json == nil)
   }
@@ -427,7 +482,7 @@ struct JavaScriptValueTests {
 
   @Test
   func `jsonStringify for null`() throws {
-    let null = JavaScriptValue.null
+    let null = JavaScriptValue.null()
     let json = try null.jsonStringify()
     #expect(json == "null")
   }
@@ -516,7 +571,7 @@ struct JavaScriptValueTests {
   @Test
   func `asDouble throws TypeError for non-number values`() throws {
     let stringValue = try runtime.eval("'3.14'")
-    let nullValue = JavaScriptValue.null
+    let nullValue = JavaScriptValue.null()
 
     #expect(throws: JavaScriptValue.TypeError.self) {
       try stringValue.asDouble()
@@ -592,7 +647,7 @@ struct JavaScriptValueTests {
   func `asFunction returns JavaScriptFunction for function values`() throws {
     let functionValue = try runtime.eval("(x) => x * 2")
     let function = try functionValue.asFunction()
-    let result = try function.call(arguments: JavaScriptValue.number(5))
+    let result = try function.call(arguments: 5)
     #expect(result.getDouble() == 10.0)
   }
 
@@ -631,10 +686,12 @@ struct JavaScriptValueTests {
 
   @Test
   func `asPromise returns JavaScriptPromise for promise values`() async throws {
-    let promiseValue = try runtime.eval("Promise.resolve(42)")
-    let promise = try promiseValue.asPromise()
-    let result = try await promise.await()
-    #expect(result.getDouble() == 42.0)
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let promiseValue = try runtime.eval("Promise.resolve(42)")
+      let promise = try promiseValue.asPromise()
+      let result = try await promise.await()
+      #expect(result.getDouble() == 42.0)
+    }
   }
 
   @Test
@@ -724,5 +781,47 @@ struct JavaScriptValueTests {
     let pointee1 = value.withUnsafePointee { return $0 }
     let pointee2 = value.withUnsafePointee { return $0 }
     #expect(pointee1 == pointee2)
+  }
+
+  @Test
+  func `isThenable is true for a promise or an object with a callable then`() throws {
+    #expect(try runtime.eval("Promise.resolve(1)").isThenable())
+    #expect(try runtime.eval("({ then() {} })").isThenable())
+  }
+
+  @Test
+  func `isThenable is false for other values`() throws {
+    #expect(try runtime.eval("({ then: 1 })").isThenable() == false)
+    #expect(try runtime.eval("({})").isThenable() == false)
+    #expect(try runtime.eval("() => {}").isThenable() == false)
+    #expect(try runtime.eval("42").isThenable() == false)
+    #expect(JavaScriptValue.null().isThenable() == false)
+    #expect(JavaScriptValue.undefined().isThenable() == false)
+  }
+
+  @Test
+  func `isThenable is false when the then getter throws`() throws {
+    let value = try runtime.eval("({ get then() { throw new Error('then getter') } })")
+    #expect(value.isThenable() == false)
+    // The getter's error doesn't stay behind for a later call.
+    #expect(try runtime.eval("1 + 1").getInt() == 2)
+  }
+}
+
+@Suite
+@JavaScriptActor
+struct JavaScriptValueRuntimeLifetimeTests {
+  @Test
+  func `runtime-free value kinds keep working after the runtime is gone`() throws {
+    var runtime: JavaScriptRuntime? = JavaScriptRuntime()
+    let bool = JavaScriptValue(runtime!, true)
+
+    // Values don't keep the runtime alive, so this deallocates it.
+    runtime = nil
+
+    // A boolean doesn't need the runtime, so these take the runtime-free paths instead of trapping.
+    #expect(try bool.jsonStringify() == "true")
+    #expect(bool.copy().getBool() == true)
+    #expect(bool.isEqual(to: .true()) == true)
   }
 }

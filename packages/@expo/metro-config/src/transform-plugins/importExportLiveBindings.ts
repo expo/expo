@@ -3,6 +3,8 @@ import type { ConfigAPI, PluginObj, NodePath, types as t } from '@babel/core';
 import {
   defaultWrapHelper,
   namespaceWrapHelper,
+  lazyInteropExpression,
+  lazyInteropGetter,
   requireCall,
   liveExportAllHelper,
   liveExportHelper,
@@ -17,6 +19,7 @@ import {
 
 export interface Options {
   readonly performConstantFolding?: boolean;
+  readonly inlineRequires?: boolean;
   readonly resolve: boolean;
   readonly out?: {
     isESModule: boolean;
@@ -38,8 +41,16 @@ interface ModuleSpecifiers {
   [ImportDeclarationKind.REQUIRE]?: ID;
   [ImportDeclarationKind.IMPORT_DEFAULT]?: ID;
   [ImportDeclarationKind.IMPORT_NAMESPACE]?: ID;
-  /** Marks that the require call should be kept due to a side-effect */
-  sideEffect?: boolean;
+  /**
+   * Keep a bare `require` when no bindings are used. This applies to explicit
+   * side-effect imports and to unused imports when constant folding is disabled.
+   */
+  sideEffectImport?: boolean;
+  /**
+   * An `import 'x'` or `export {} from 'x'` requires eager evaluation even
+   * when Metro inlines all references to bindings from the same module.
+   */
+  explicitSideEffect?: boolean;
 }
 
 /** Instruction for how to replace an expression when inlining */
@@ -65,6 +76,9 @@ interface ExportDeclaration {
 interface State {
   readonly opts: Options;
 
+  /** Generated wrapper declarations and references inside direct re-export getters. */
+  interopNodes: Set<t.Node>;
+
   importSpecifiers: Map<ModuleSource, ModuleSpecifiers>;
 
   /** Identifiers referencing import specifiers that should be rewritten (ID/key will be replaced) */
@@ -82,10 +96,10 @@ interface State {
   importDeclarations: ImportDeclaration[];
 }
 
-export function importExportLiveBindingsPlugin({
-  template,
-  types: t,
-}: ConfigAPI & typeof import('@babel/core')): PluginObj<State> {
+export function importExportLiveBindingsPlugin(
+  { template, types: t }: ConfigAPI & typeof import('@babel/core'),
+  { inlineRequires }: Options
+): PluginObj<State> {
   const addModuleSpecifiers = (state: State, source: ModuleRequest): ModuleSpecifiers => {
     let moduleSpecifiers = state.importSpecifiers.get(source.value);
     if (!moduleSpecifiers) {
@@ -99,11 +113,12 @@ export function importExportLiveBindingsPlugin({
     path: NodePath,
     state: State,
     source: ModuleRequest,
-    sideEffect: boolean = false
+    explicitSideEffect: boolean = false
   ): ID => {
     const moduleSpecifiers = addModuleSpecifiers(state, source);
-    if (sideEffect || !state.opts.performConstantFolding) {
-      moduleSpecifiers.sideEffect = true;
+    if (inlineRequires && explicitSideEffect) moduleSpecifiers.explicitSideEffect = true;
+    if (explicitSideEffect || !state.opts.performConstantFolding) {
+      moduleSpecifiers.sideEffectImport = true;
     }
     let id = moduleSpecifiers[ImportDeclarationKind.REQUIRE];
     if (!id) {
@@ -118,6 +133,21 @@ export function importExportLiveBindingsPlugin({
     }
     return id;
   };
+
+  // Aliases share one wrapper. A parameter can shadow the first alias at a use of the
+  // second, so post needs a distinct binding to find all reads of the lazy cache.
+  const getWrapperId = (path: NodePath, parentImportLocal: ID, name?: string): ID => {
+    const base = name ?? parentImportLocal;
+    if (inlineRequires) {
+      // Babel strips trailing digits, making numbered imports compete for the same name.
+      return path.scope.generateUid(/\d$/.test(base) ? base + 'Cache' : base);
+    } else if (name && t.isValidIdentifier(name)) {
+      return name;
+    } else {
+      return path.scope.generateUid(base);
+    }
+  };
+
   const addDefaultImport = (
     path: NodePath,
     state: State,
@@ -127,13 +157,8 @@ export function importExportLiveBindingsPlugin({
     const moduleSpecifiers = addModuleSpecifiers(state, source);
     let id = moduleSpecifiers[ImportDeclarationKind.IMPORT_DEFAULT];
     if (!id) {
-      // Use the given name, if possible, or generate one. If no initial name is given,
-      // we'll create one based on the parent import
       const parentImportLocal = addImport(path, state, source);
-      id =
-        !name || !t.isValidIdentifier(name)
-          ? path.scope.generateUid(name ?? parentImportLocal)
-          : name;
+      id = getWrapperId(path, parentImportLocal, name);
       moduleSpecifiers[ImportDeclarationKind.IMPORT_DEFAULT] = id;
       state.importDeclarations.push({
         kind: ImportDeclarationKind.IMPORT_DEFAULT,
@@ -153,13 +178,8 @@ export function importExportLiveBindingsPlugin({
     const moduleSpecifiers = addModuleSpecifiers(state, source);
     let id = moduleSpecifiers[ImportDeclarationKind.IMPORT_NAMESPACE];
     if (!id) {
-      // Use the given name, if possible, or generate one. If no initial name is given,
-      // we'll create one based on the parent import
       const parentImportLocal = addImport(path, state, source);
-      id =
-        !name || !t.isValidIdentifier(name)
-          ? path.scope.generateUid(name ?? parentImportLocal)
-          : name;
+      id = getWrapperId(path, parentImportLocal, name);
       moduleSpecifiers[ImportDeclarationKind.IMPORT_NAMESPACE] = id;
       state.importDeclarations.push({
         kind: ImportDeclarationKind.IMPORT_NAMESPACE,
@@ -171,7 +191,87 @@ export function importExportLiveBindingsPlugin({
     return id;
   };
 
+  let post: PluginObj<State>['post'];
+  if (inlineRequires) {
+    /**
+     * Replaces one read of an interop wrapper with the expression that loads it.
+     * For example, `item.default` becomes `itemGetter().default` so each read
+     * still sees the current export value.
+     */
+    const replaceRead = (ref: NodePath, expression: t.Expression) => {
+      // Traversal is over, so member reads can be updated without requeuing paths.
+      if (t.isMemberExpression(ref.parent) && ref.parent.object === ref.node) {
+        ref.parent.object = expression;
+      } else {
+        ref.replaceWith(expression);
+      }
+    };
+
+    /**
+     * Defers the require and interop call until the first read of a default or
+     * namespace import. Reuses the original variable to cache the wrapper.
+     *
+     * @returns The getter to emit beside the declaration, or `undefined` if the
+     * import stays eager or a direct re-export can use its existing getter.
+     */
+    const deferInterop = (
+      declaration: t.VariableDeclarator,
+      scope: NodePath['scope'],
+      state: State
+    ): t.FunctionDeclaration | undefined => {
+      // Metro's Program.exit only moves eligible requires into the interop call.
+      const { id, init } = declaration;
+      if (!t.isIdentifier(id) || !t.isCallExpression(init)) return;
+      const source = init.arguments[0];
+      if (!t.isCallExpression(source) || !t.isIdentifier(source.callee, { name: 'require' })) {
+        return;
+      }
+
+      // Reuse Metro's bindings. JSX tag names cannot contain calls.
+      const refs = scope.getBinding(id.name)?.referencePaths;
+      if (!refs || refs.some((ref) => ref.isJSXIdentifier())) return;
+
+      // Move the original initializer so Metro retains its import location.
+      const cache = lazyInteropExpression(t, id.name, init);
+      // A cycle can populate the cache with partial exports during an eager require.
+      // An explicit initializer clears that value once the require has returned.
+      const request = source.arguments[0];
+      const specifiers = t.isStringLiteral(request) && state.importSpecifiers.get(request.value);
+      const eager =
+        specifiers && (specifiers.explicitSideEffect || state.exportAll.has(specifiers.REQUIRE!));
+      declaration.init = eager ? t.nullLiteral() : null;
+
+      // A direct re-export already has a getter. Never move require into user code.
+      const [first] = refs;
+      if (refs.length === 1 && first && state.interopNodes.has(first.node)) {
+        replaceRead(first, cache);
+        return;
+      }
+
+      const getter = scope.generateUidIdentifier(id.name + 'Getter');
+      for (const ref of refs) {
+        replaceRead(ref, t.callExpression(t.identifier(getter.name), []));
+      }
+      return lazyInteropGetter(t, getter, cache);
+    };
+
+    post = function (file) {
+      const { interopNodes } = this;
+      if (!interopNodes.size) return;
+      const { node, scope } = file.path;
+      const body: t.Statement[] = [];
+      for (const statement of node.body) {
+        body.push(statement);
+        if (!interopNodes.has(statement) || !t.isVariableDeclaration(statement)) continue;
+        const getter = deferInterop(statement.declarations[0]!, scope, this);
+        if (getter) body.push(getter);
+      }
+      node.body = body;
+    };
+  }
+
   return {
+    post,
     visitor: {
       // (1): Scan imports and prepare require calls
       ImportDeclaration(path, state) {
@@ -301,13 +401,11 @@ export function importExportLiveBindingsPlugin({
         for (const specifier of path.node.specifiers) {
           let importId: ID;
           let specifierLocal: string | undefined;
-          let exportExpression: t.Expression;
           switch (specifier.type) {
             case 'ExportNamespaceSpecifier':
               // The `namespaceWrapHelper` ensures a namespace object, but namespaces are accessed directly
               specifierLocal = undefined;
               importId = addNamespaceImport(path, state, source);
-              exportExpression = t.identifier(importId);
               break;
             case 'ExportSpecifier':
               if (specifier.exportKind && specifier.exportKind !== 'value') {
@@ -319,24 +417,24 @@ export function importExportLiveBindingsPlugin({
                 specifierLocal === 'default'
                   ? addDefaultImport(path, state, source)
                   : addImport(path, state, source);
-              exportExpression = t.memberExpression(
-                t.identifier(importId),
-                t.identifier(specifierLocal)
-              );
               break;
             case 'ExportDefaultSpecifier':
               // The `defaultWrapHelper` works by wrapping CommonJS modules in a fake module wrapper
               specifierLocal = 'default';
               importId = addDefaultImport(path, state, source);
-              exportExpression = t.memberExpression(
-                t.identifier(importId),
-                t.identifier(specifierLocal)
-              );
               break;
           }
           const exportName = t.isIdentifier(specifier.exported)
             ? specifier.exported.name
             : specifier.exported.value;
+          const ref = t.identifier(importId);
+          const exportExpression =
+            specifierLocal === undefined
+              ? ref
+              : t.memberExpression(ref, t.identifier(specifierLocal));
+          if (inlineRequires && (specifierLocal === 'default' || specifierLocal === undefined)) {
+            state.interopNodes.add(ref);
+          }
           state.referencedLocals.add(importId);
           state.exportDeclarations.push({
             statement: withLocation(
@@ -359,6 +457,9 @@ export function importExportLiveBindingsPlugin({
           state.exportDeclarations = [];
           state.exportAll = new Map();
           state.importDeclarations = [];
+
+          // Only inlineRequires uses these nodes to defer interop in post.
+          state.interopNodes = new Set();
 
           // Ensure the iife "globals" don't have conflicting variables in the module.
           ['global', 'require', 'module', 'exports'].forEach((name) => {
@@ -490,10 +591,11 @@ export function importExportLiveBindingsPlugin({
           const preambleStatements: t.Statement[] = [];
           const esmStatements: t.Statement[] = [];
 
+          // A cache for an import named interopDefault can itself be named _interopDefault.
           let _defaultWrapName: string | null;
           const wrapDefault = (localId: string, sourceId: string) => {
             if (!_defaultWrapName) {
-              _defaultWrapName = '_interopDefault';
+              _defaultWrapName = path.scope.generateUid('interopDefault');
               preambleStatements.push(defaultWrapHelper(template, _defaultWrapName));
             }
             return varDeclaratorCallHelper(t, localId, _defaultWrapName, sourceId);
@@ -502,7 +604,7 @@ export function importExportLiveBindingsPlugin({
           let _namespaceWrapName: string | null;
           const wrapNamespace = (localId: string, sourceId: string) => {
             if (!_namespaceWrapName) {
-              _namespaceWrapName = '_interopNamespace';
+              _namespaceWrapName = path.scope.generateUid('interopNamespace');
               preambleStatements.push(namespaceWrapHelper(template, _namespaceWrapName));
             }
             return varDeclaratorCallHelper(t, localId, _namespaceWrapName, sourceId);
@@ -544,7 +646,7 @@ export function importExportLiveBindingsPlugin({
               // We check for REQUIRE, to make sure we only ever add a single side-effect require
               if (
                 importDeclaration.kind === ImportDeclarationKind.REQUIRE &&
-                moduleSpecifiers.sideEffect
+                moduleSpecifiers.sideEffectImport
               ) {
                 esmStatements.push(
                   withLocation(sideEffectRequireCall(t, source), importDeclaration.loc)
@@ -552,7 +654,7 @@ export function importExportLiveBindingsPlugin({
               }
               continue;
             }
-            let importStatement: t.Statement;
+            let importStatement: t.VariableDeclaration;
             switch (importDeclaration.kind) {
               case ImportDeclarationKind.REQUIRE:
                 importStatement = requireCall(t, local, source);
@@ -567,6 +669,14 @@ export function importExportLiveBindingsPlugin({
             importStatement = withLocation(importStatement, importDeclaration.loc);
             esmStatements.push(importStatement);
             const exportAllStatement = state.exportAll.get(local);
+            if (inlineRequires) {
+              if (importDeclaration.kind !== ImportDeclarationKind.REQUIRE) {
+                state.interopNodes.add(importStatement);
+              } else if (moduleSpecifiers.explicitSideEffect && !exportAllStatement) {
+                // Keep a top-level use for a bare import even when Metro inlines the binding.
+                esmStatements.push(t.expressionStatement(t.identifier(local)));
+              }
+            }
             if (exportAllStatement != null) {
               esmStatements.push(exportAllStatement);
             }

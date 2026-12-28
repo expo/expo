@@ -1,14 +1,60 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Replace the unused `androidx.appcompat:appcompat` dependency with `androidx.core:core`, which the module uses. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add the `appWillEnterForeground`, `appDidBecomeActive`, and `appDidEnterBackground` lifecycle hooks to modules. They are equivalents of the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` DSL components, run on the main actor, and work in `@ExpoModule` modules.
+
+  If your module already has a method with one of these names, check it:
+
+  - In a `Module` subclass, the method no longer compiles. Rename it, or add `override` and remove the `NotificationCenter` observer that calls it.
+  - In an `@ExpoModule` class that doesn't inherit `Module`, a non-private method with one of these names becomes the hook. If your module also calls it from its own `NotificationCenter` observer, it runs twice. Rename it, or remove that observer.
+
+  ([#53164](https://github.com/expo/expo/pull/53164) by [@tsapeta](https://github.com/tsapeta))
+
+- [iOS] Fix the app switcher blur from `enableAppSwitcherProtectionAsync` leaving the app content readable when "Reduce Transparency" is enabled. The blur now uses a blurred snapshot of the window in that case. ([#52942](https://github.com/expo/expo/pull/52942) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- [iOS] Fix the screen recording blocker appearing behind modally presented content. ([#49722](https://github.com/expo/expo/pull/49722) by [@vonovak](https://github.com/vonovak))
+
+## 58.0.6
+
+### Patch Changes
+
+- [iOS] Fix the app switcher blur from `enableAppSwitcherProtectionAsync` being drawn behind the app when the app uses native tabs. The blur is now added to the key window. ([#51915](https://github.com/expo/expo/pull/51915) by [@doudejans](https://github.com/doudejans))
+
+## 58.0.5
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.4
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.3 — 2026-09-25
 
 ### 🐛 Bug fixes
 
-### 💡 Others
+- [iOS] Sized the screenshot and recording blockers from the window they protect rather than the device's main screen, so they still cover the content on a two-display device such as iPhone Duo. ([#50570](https://github.com/expo/expo/pull/50570) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.2 — 2026-09-23
+
+### 🐛 Bug fixes
+
+- [iOS] Fix `OnDestroy` removing the app-switcher privacy overlay off the main thread on reload. ([#49562](https://github.com/expo/expo/pull/49562) by [@vonovak](https://github.com/vonovak))
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

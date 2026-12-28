@@ -25,7 +25,15 @@ export function createMetroEsmGlobalsPlugin(
     createState: () => ({ names: { global: 'g', module: 'm', exports: 'e' } }),
     visitors: [
       nox.defineVisitor('Program', { scope: true }, (program, state) => {
-        for (const name of ['global', 'require', 'module', 'exports']) {
+        for (const name of [
+          'global',
+          'require',
+          'module',
+          'exports',
+          ...(metroPluginData(program.context).input.options.inlineRequires
+            ? ['__noxcturnalImport', '__noxcturnalImportDefault', '__noxcturnalImportAll']
+            : []),
+        ]) {
           if (program.scope.hasBinding(name)) {
             program.scope.rename(name, program.scope.generateUid(name));
           }
@@ -39,14 +47,11 @@ export function createMetroEsmGlobalsPlugin(
       nox.defineVisitor(
         'Identifier',
         {
-          fields: ['name', 'global'],
-          where: { name: { oneOf: ['global', 'module', 'exports'] } },
+          fields: ['name'],
+          where: { name: { oneOf: ['global', 'module', 'exports'] }, global: { equals: true } },
         },
         (identifier, state) => {
-          if (
-            identifier.node.global !== true ||
-            !metroPluginData(identifier.context).normalizePseudoGlobals
-          ) {
+          if (!metroPluginData(identifier.context).normalizePseudoGlobals) {
             return;
           }
           const replacement = state.names[String(identifier.node.name) as keyof typeof state.names];

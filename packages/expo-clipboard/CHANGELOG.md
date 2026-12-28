@@ -1,14 +1,46 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- On iOS, the native module now uses Expo Modules API 2.0. The JavaScript API doesn't change. Errors for invalid arguments are different. For example, a call with the wrong number of arguments rejects with `ERR_ARGUMENTS_RANGE_MISMATCH` instead of `ERR_INVALID_ARGS_NUMBER`. An argument of the wrong type can reject with an error that has no `code`, instead of `ERR_ARGUMENT_CAST`. ([#55758](https://github.com/expo/expo/pull/55758) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] `ClipboardPasteButton` now takes the size of its content when its style has no width and height. The view uses the Expo Modules API 2.0. ([#55752](https://github.com/expo/expo/pull/55752) by [@tsapeta](https://github.com/tsapeta))
 
-### 🐛 Bug fixes
+## 59.0.0
 
-### 💡 Others
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Migrate to the Expo Modules API 2.0. ([#52784](https://github.com/expo/expo/pull/52784) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Add `onFittingSizeChange` to `ClipboardPasteButton`. It reports the size the button needs to show its whole content. `UIPasteControl` draws an empty box when its frame is smaller than its content, which happens with longer translations of "Paste" and with larger text sizes. Use the size as the minimum width and height of the button. ([#54133](https://github.com/expo/expo/pull/54133) by [@linean](https://github.com/linean))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+
+## 58.0.4
+
+### Patch Changes
+
+- Add `ios.expiresAt` and `ios.localOnly` options to `setStringAsync`. They map to the pasteboard's expiration date and local-only options. ([#51911](https://github.com/expo/expo/pull/51911) by [@kirillzyusko](https://github.com/kirillzyusko))
+
+## 58.0.3
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.2
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

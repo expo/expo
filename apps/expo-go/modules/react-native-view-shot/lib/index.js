@@ -1,5 +1,5 @@
 import { useRef, useCallback, useEffect, useMemo, forwardRef } from 'react';
-import { View, Platform, findNodeHandle } from 'react-native';
+import { View, Platform, PixelRatio, findNodeHandle } from 'react-native';
 import { jsx as _jsx } from 'react/jsx-runtime';
 
 import RNViewShot from './RNViewShot';
@@ -24,23 +24,36 @@ function validateOptions(input) {
     ...input,
   };
   const errors = [];
-  if ('width' in options && (typeof options.width !== 'number' || options.width <= 0)) {
+  if (
+    'width' in options &&
+    (typeof options.width !== 'number' || !Number.isFinite(options.width) || options.width <= 0)
+  ) {
     errors.push('option width should be a positive number');
     delete options.width;
   }
-  if ('height' in options && (typeof options.height !== 'number' || options.height <= 0)) {
+  if (
+    'height' in options &&
+    (typeof options.height !== 'number' || !Number.isFinite(options.height) || options.height <= 0)
+  ) {
     errors.push('option height should be a positive number');
     delete options.height;
   }
-  if (typeof options.quality !== 'number' || options.quality < 0 || options.quality > 1) {
+  if (
+    typeof options.quality !== 'number' ||
+    !Number.isFinite(options.quality) ||
+    options.quality < 0 ||
+    options.quality > 1
+  ) {
     errors.push('option quality should be a number between 0.0 and 1.0');
     options.quality = defaultOptions.quality;
   }
   if (typeof options.snapshotContentContainer !== 'boolean') {
     errors.push('option snapshotContentContainer should be a boolean');
+    options.snapshotContentContainer = defaultOptions.snapshotContentContainer;
   }
   if (typeof options.handleGLSurfaceViewOnAndroid !== 'boolean') {
     errors.push('option handleGLSurfaceViewOnAndroid should be a boolean');
+    options.handleGLSurfaceViewOnAndroid = defaultOptions.handleGLSurfaceViewOnAndroid;
   }
   if (acceptedFormats.indexOf(options.format || '') === -1) {
     const badFormat = options.format;
@@ -60,7 +73,55 @@ function validateOptions(input) {
       "option result '" + badResult + "' is not a valid result: " + acceptedResults.join(' | ')
     );
   }
+  if (typeof options.fileName === 'string') {
+    // The tmpfile path is commonly turned into a URL ("file://" + uri), so keep
+    // the prefix to characters that never need escaping: a "#", "?", "%" or
+    // space would otherwise truncate or corrupt that URL.
+    const safeFileName = options.fileName.replace(/[^A-Za-z0-9._-]/g, '_');
+    if (safeFileName !== options.fileName) {
+      errors.push(
+        "option fileName '" +
+          options.fileName +
+          "' contains characters other than letters, digits, '.', '_' and '-'; using '" +
+          safeFileName +
+          "' instead"
+      );
+      options.fileName = safeFileName;
+    }
+  }
+  if ('sizeUnit' in options) {
+    const { sizeUnit } = options;
+    delete options.sizeUnit;
+    if (sizeUnit === 'dp' || sizeUnit === 'px') {
+      applySizeUnit(options, sizeUnit, errors);
+    } else if (sizeUnit !== undefined) {
+      errors.push("option sizeUnit '" + sizeUnit + "' is not a valid unit: dp | px");
+    }
+  }
   return { options, errors };
+}
+// Native width/height units: points (dp) on iOS and Windows, pixels on
+// Android and web. With `sizeUnit`, compute the target pixel count once in
+// JS (so rounding is identical everywhere), then express it in the native
+// unit: native multiplies points back by its scale, which round-trips
+// exactly (iOS scales are integers, Windows rounds the product).
+// Proposal: make "dp" the default in the next major version, so
+// width/height mean the same thing on every platform.
+const nativeUnitIsDp = Platform.OS === 'ios' || Platform.OS === 'windows';
+function applySizeUnit(options, unit, errors) {
+  const ratio = PixelRatio.get();
+  for (const key of ['width', 'height']) {
+    const value = options[key];
+    if (value === undefined) continue;
+    // Round to the nearest pixel rather than truncating (#291).
+    const px = Math.round(unit === 'dp' ? value * ratio : value);
+    if (px < 1) {
+      errors.push('option ' + key + " is below 1 pixel with sizeUnit '" + unit + "'");
+      delete options[key];
+      continue;
+    }
+    options[key] = nativeUnitIsDp ? px / ratio : px;
+  }
 }
 export function captureRef(view, optionsObject) {
   if (!RNViewShot) {
@@ -253,4 +314,5 @@ const ViewShot = ViewShotComponent;
 ViewShot.captureRef = captureRef;
 ViewShot.releaseCapture = releaseCapture;
 export default ViewShot;
+export { default as MaskView } from './MaskView';
 //# sourceMappingURL=index.js.map

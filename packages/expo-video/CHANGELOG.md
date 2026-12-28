@@ -1,14 +1,105 @@
 # Changelog
 
-## Unpublished
+## 59.0.2
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [Android] Fix a crash (`UninitializedPropertyAccessException: lateinit property weakContext has not been initialized`) when the playback service is destroyed before a player connects to it. ([#55574](https://github.com/expo/expo/pull/55574) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+## 59.0.1
+
+### Patch Changes
+
+- [Internal] Remove broken triple-slash `.d.ts` files and unreachable internal modules. ([#55651](https://github.com/expo/expo/pull/55651) by [@huntie](https://github.com/huntie))
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a crash when a video with embedded artwork plays with `showNowPlayingNotification` and no `metadata.artwork`. The Now Playing info now gets the title, the artist and the artwork as plain values instead of the asset's `AVMetadataItem`s. ([#52486](https://github.com/expo/expo/pull/52486) by [@zog-tech](https://github.com/zog-tech))
+- [Web] Fix a source from `replace()` or `replaceAsync()` that does not play when `VideoView` renders again. ([#54233](https://github.com/expo/expo/pull/54233) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- Fix expo-video clearing notifications and Now Playing info owned by other modules: Android no longer cancels all of the app's notifications, and iOS no longer clears Now Playing when a player that never showed it is released. ([#53143](https://github.com/expo/expo/pull/53143) by [@alanjhughes](https://github.com/alanjhughes))
+- [Android] Default `preservesPitch` to `true` to match the documented default and the iOS and web behavior. ([#50658](https://github.com/expo/expo/pull/50658) by [@ramen2020](https://github.com/ramen2020))
+- [iOS] Fix the previous video that keeps playing after `replaceAsync` fails. The player now removes the previous video and changes the status to `error`. ([#53194](https://github.com/expo/expo/pull/53194) by [@joeytheman](https://github.com/joeytheman))
+- [iOS] Don't change the audio session while no video player exists, for example after a media services reset. ([#52974](https://github.com/expo/expo/pull/52974) by [@joeytheman](https://github.com/joeytheman))
+- [iOS] Fix the player status staying on `loading` when the source's DRM type is not supported. The status now changes to `error`. ([#53065](https://github.com/expo/expo/pull/53065) by [@joeytheman](https://github.com/joeytheman))
+- [iOS] Fix setting `currentTime` doing nothing after `replace` or `replaceAsync` fails, and the next source starting at that time. ([#53193](https://github.com/expo/expo/pull/53193) by [@joeytheman](https://github.com/joeytheman))
+- [iOS] Prevent setting `playbackRate` from starting playback on a paused player. ([#49611](https://github.com/expo/expo/pull/49611) by [@shubh73](https://github.com/shubh73))
+- [plugin] Stop the config plugin from removing the iOS `audio` background mode added by other plugins. ([#53144](https://github.com/expo/expo/pull/53144) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.12
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.11
+
+### Patch Changes
+
+- Use `AssetRegistry` from public API instead of Metro entry point. ([#51302](https://github.com/expo/expo/pull/51302) by [@byCedric](https://github.com/byCedric))
+
+## 58.0.10
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Don't change the audio session category if compatible with the current intention - for example changing from `playAndRecord` to `playback`. Improves inter-package compatibility. ([#51408](https://github.com/expo/expo/pull/51408) by [@behenate](https://github.com/behenate))
+
+## 58.0.9
+
+### Patch Changes
+
+- [iOS] Fix native controls never appearing on iOS 27 when a `VideoView` enters the window during a screen transition. ([#50486](https://github.com/expo/expo/pull/50486) by [@wwisheess](https://github.com/wwisheess))
+- [Android] Fall back to another HLS rendition when a request can't reach the network while `useCaching` is enabled, so cached videos play offline. ([#50480](https://github.com/expo/expo/pull/50480) by [@Glenn444](https://github.com/Glenn444))
+
+## 58.0.8
+
+### Patch Changes
+
+- [Internal] Use `Image.resolveAssetSource` from `react-native` instead of the `Libraries/Image/resolveAssetSource` deep import. ([#51092](https://github.com/expo/expo/pull/51092) by [@huntie](https://github.com/huntie))
+
+## 58.0.7
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.6
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.5
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.4 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.3 — 2026-09-23
 
 ### 🐛 Bug fixes
 
-### 💡 Others
+- Wait for pending source replacements before releasing players created by `useVideoPlayer`. ([#49981](https://github.com/expo/expo/pull/49981) by [@behenate](https://github.com/behenate))
+
+## 58.0.2 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.1 — 2026-09-11
 
@@ -24,6 +115,7 @@ _This version does not introduce any user-facing changes._
 
 ### 🐛 Bug fixes
 
+- [Android] Fixed pipHelperFragment memory leak in PictureInPictureManager ([#49222](https://github.com/expo/expo/pull/49222) by [@minhuwv](https://github.com/minhuwv))
 - [Android] Fix `VideoPlayer` constructor throwing `MissingActivity` when the player is created while the `Activity` is briefly unavailable. ([#48914](https://github.com/expo/expo/pull/48914) by [@huextrat](https://github.com/huextrat))
 - [iOS] Fixed a data race on the video cache's open-file registry, which could crash the app while the cache was being trimmed. ([#49286](https://github.com/expo/expo/pull/49286) by [@huextrat](https://github.com/huextrat))
 - [iOS] Fixed a crash when the device runs out of storage while writing to the video cache. `FileHandle.writeData:` raises an uncatchable Objective-C `NSFileHandleOperationException` on `ENOSPC`; the throwing Swift APIs are now used so the error is caught and logged instead. ([#49284](https://github.com/expo/expo/pull/49284) by [@huextrat](https://github.com/huextrat))

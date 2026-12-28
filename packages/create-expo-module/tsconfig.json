@@ -1,9 +1,8 @@
 {
-  "extends": "expo-module-scripts/tsconfig.node",
+  "extends": "@expo/internal-scripts/tsconfig.ncc",
   "include": ["./src"],
   "compilerOptions": {
     "noEmit": true,
-    "customConditions": [],
     "module": "preserve",
     "moduleResolution": "bundler",
     "rootDir": "./src"

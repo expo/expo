@@ -1,4 +1,4 @@
-import { TooltipProvider } from '@radix-ui/react-tooltip';
+import { TooltipProvider } from '@expo/styleguide';
 import { render, screen } from '@testing-library/react';
 
 import { axe } from '~/common/test-utilities';

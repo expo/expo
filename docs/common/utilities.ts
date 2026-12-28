@@ -1,7 +1,7 @@
 import GithubSlugger from 'github-slugger';
 import { ReactNode, isValidElement, PropsWithChildren } from 'react';
 
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 const { BETA_VERSION, LATEST_VERSION } = versions;
 
@@ -34,6 +34,8 @@ export const generateSlug = (slugger: GithubSlugger, node: ReactNode, length = 7
   // NOTE(jim): This will strip out commas from stringToSlug
   return slugger.slug(stringToSlug);
 };
+
+export const reserveSlug = (slugger: GithubSlugger, id: string): string => slugger.slug(id);
 
 /**
  * Replace the version in the pathname from the URL.

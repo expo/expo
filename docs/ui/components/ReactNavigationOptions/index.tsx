@@ -1,7 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 
 import { mdComponents } from '~/components/plugins/api/APISectionUtils';
-import reactNavigationOptionsData from '~/public/data/react-navigation-options.json';
+import reactNavigationOptionsData from '~/public/data/react-navigation-options.json' with { type: 'json' };
 import { Collapsible } from '~/ui/components/Collapsible';
 import { Table, Row, Cell } from '~/ui/components/Table';
 import { PlatformTag } from '~/ui/components/Tag/PlatformTag';

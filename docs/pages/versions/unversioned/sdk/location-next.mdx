@@ -1,0 +1,804 @@
+---
+title: Location (next)
+description: A library that provides access to the device's location.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-location/src/next'
+packageName: 'expo-location'
+iconUrl: '/static/images/packages/expo-location.png'
+platforms: ['android', 'ios']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+import { AndroidPermissions, IOSPermissions } from '~/components/plugins/permissions';
+import { Collapsible } from '~/ui/components/Collapsible';
+import {
+  ConfigReactNative,
+  ConfigPluginExample,
+  ConfigPluginProperties,
+} from '~/ui/components/ConfigSection';
+import { CODE } from '~/ui/components/Text';
+
+> **info** The `next` version of the Location API is included in the `expo-location` library. It can be used alongside the [previous API](location.mdx), which stays available from `expo-location`. Since it is in beta, the API might change between SDK versions.
+
+`expo-location/next` reads the device's location once, watches it while the app is open, and receives it in the background. It turns addresses into coordinates and back, and monitors circular regions. It watches the compass heading. On Android, it lets you pick the location provider.
+
+## Installation
+
+<APIInstallSection />
+
+## Configuration in app config
+
+You can configure `expo-location` using its built-in [config plugin](/config-plugins/introduction/) if you use config plugins in your project ([Continuous Native Generation (CNG)](/workflow/continuous-native-generation/)). The plugin sets values that cannot change at runtime, so a change takes effect only in a new app binary. If your app does **not** use CNG, configure the native projects manually.
+
+`expo-location/next` and the [previous API](location.mdx) share one plugin. The example below enables background location on both platforms and sets the icon of the background session notification on Android.
+
+The table lists the options that `expo-location/next` uses. For the motion activity options, see the [previous API](location.mdx#configuration-in-app-config).
+
+<ConfigPluginExample>
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow $(PRODUCT_NAME) to show your position on the map.",
+          "locationAlwaysAndWhenInUsePermission": "Allow $(PRODUCT_NAME) to record your route in the background.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "androidForegroundServiceIcon": "./assets/location-icon.png"
+        }
+      ]
+    ]
+  }
+}
+```
+
+</ConfigPluginExample>
+
+<ConfigPluginProperties
+  properties={[
+    {
+      name: 'locationWhenInUsePermission',
+      platform: 'ios',
+      description:
+        'A string to set the [`NSLocationWhenInUseUsageDescription`](#permission-nslocationwheninuseusagedescription) permission message. Set to `false` to remove the key.',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
+    },
+    {
+      name: 'locationAlwaysAndWhenInUsePermission',
+      platform: 'ios',
+      description:
+        'A string to set the [`NSLocationAlwaysAndWhenInUseUsageDescription`](#permission-nslocationalwaysandwheninuseusagedescription) permission message, shown when the app requests the background permission. Set to `false` to remove the key.',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
+    },
+    {
+      name: 'locationAlwaysPermission',
+      platform: 'ios',
+      deprecated: true,
+      description:
+        'A string to set the `NSLocationAlwaysUsageDescription` permission message. Set to `false` to remove the key.',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
+    },
+    {
+      name: 'locationFullAccuracyPermission',
+      platform: 'ios',
+      description:
+        'A string to set the message of the temporary full accuracy prompt. The plugin writes it under the `ExpoLocationFullAccuracy` key of [`NSLocationTemporaryUsageDescriptionDictionary`](#permission-nslocationtemporaryusagedescriptiondictionary). Set to `false` to leave the key out. A permission request then does not ask to change an approximate location to the precise one.',
+      default: '"Allow $(PRODUCT_NAME) to access your precise location"',
+    },
+    {
+      name: 'isIosReducedAccuracyByDefault',
+      platform: 'ios',
+      description:
+        'A boolean to set [`NSLocationDefaultAccuracyReduced`](#permission-nslocationdefaultaccuracyreduced) to `true` in **Info.plist**. The permission dialog then offers the approximate location by default.',
+      default: 'false',
+    },
+    {
+      name: 'isIosBackgroundLocationEnabled',
+      platform: 'ios',
+      description: 'A boolean to add `location` to `UIBackgroundModes` in **Info.plist**.',
+      default: 'false',
+    },
+    {
+      name: 'isAndroidBackgroundLocationEnabled',
+      platform: 'android',
+      description:
+        'A boolean to add the [`ACCESS_BACKGROUND_LOCATION`](#permission-access_background_location) and [`RECEIVE_BOOT_COMPLETED`](#permission-receive_boot_completed) permissions.',
+      default: 'false',
+    },
+    {
+      name: 'isAndroidForegroundServiceEnabled',
+      platform: 'android',
+      description:
+        'A boolean to add the [`FOREGROUND_SERVICE`](#permission-foreground_service), [`FOREGROUND_SERVICE_LOCATION`](#permission-foreground_service_location), and [`POST_NOTIFICATIONS`](#permission-post_notifications) permissions, which the background session needs. When not set, it takes the value of `isAndroidBackgroundLocationEnabled`.',
+    },
+    {
+      name: 'androidForegroundServiceIcon',
+      platform: 'android',
+      description:
+        'Local path to an image for the icon of the background session notification. Use a 96x96 all-white PNG with transparency. The plugin writes it as the `location_foreground_service_icon` drawable. When not set, the notification uses the `notification_icon` drawable (if configured through the `expo-notifications` config plugin), then the app launcher icon. The launcher icon is full-color and can render as a solid white square.',
+    },
+  ]}
+/>
+
+<ConfigReactNative>
+
+If you're not using Continuous Native Generation ([CNG](/workflow/continuous-native-generation/)) or you're using a native **ios** project manually, add the location keys to your project's **ios/[app]/Info.plist**. `UIBackgroundModes` is needed only for background location:
+
+```xml
+<key>NSLocationWhenInUseUsageDescription</key>
+<string>Allow $(PRODUCT_NAME) to access your location</string>
+<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+<string>Allow $(PRODUCT_NAME) to access your location</string>
+<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+<dict>
+  <key>ExpoLocationFullAccuracy</key>
+  <string>Allow $(PRODUCT_NAME) to access your precise location</string>
+</dict>
+<key>UIBackgroundModes</key>
+<array>
+  <string>location</string>
+</array>
+```
+
+For a native **android** project, the library already declares `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`. For background location and the background session, add these permissions to **android/app/src/main/AndroidManifest.xml**:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+```
+
+</ConfigReactNative>
+
+## Usage
+
+<Collapsible summary="Request the precise location">
+
+By default, a permission request asks for the precise location. On Android, this requests both `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`; when the user has already granted the approximate location, the dialog asks to change it to the precise one. On iOS, when the user has turned **Precise Location** off for the app, the request also shows the system prompt for temporary full accuracy.
+
+```tsx
+import { Location, LocationAccuracy } from 'expo-location/next';
+
+async function requestPreciseLocation() {
+  const { granted, accuracy } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return;
+  }
+  if (accuracy === LocationAccuracy.REDUCED) {
+    // The user declined precise location. Positions are accurate to kilometers, not meters.
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return;
+  }
+  const { coordinates, horizontalAccuracy } = position;
+  console.log(coordinates, horizontalAccuracy);
+}
+```
+
+The iOS prompt shows a default message, which the `locationFullAccuracyPermission` [config plugin](#configuration-in-app-config) option can replace.
+
+</Collapsible>
+
+<Collapsible summary="Request an approximate location">
+
+An approximate location is accurate to kilometers rather than meters. To get it, request the permission with `accuracy: RequestPermissionsAccuracyOption.REDUCED`.
+
+On Android, this requests only `ACCESS_COARSE_LOCATION`, so the permission dialog does not offer the precise location.
+
+On iOS, the app does not ask to upgrade to the precise location. To make the approximate location the default in the permission dialog, set `isIosReducedAccuracyByDefault` to `true` in the [config plugin](#configuration-in-app-config). If the app never asks for the precise location, also set `locationFullAccuracyPermission` to `false` to omit the purpose string of the temporary full accuracy prompt:
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosReducedAccuracyByDefault": true,
+          "locationFullAccuracyPermission": false
+        }
+      ]
+    ]
+  }
+}
+```
+
+Then request reduced accuracy:
+
+```tsx
+import { Location, RequestPermissionsAccuracyOption } from 'expo-location/next';
+
+async function requestApproximateLocation() {
+  const { granted } = await Location.requestForegroundPermissions({
+    accuracy: RequestPermissionsAccuracyOption.REDUCED,
+  });
+  if (!granted) {
+    return;
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return;
+  }
+  const { coordinates, horizontalAccuracy } = position;
+  console.log(coordinates, horizontalAccuracy);
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Get the position once">
+
+`getPosition` resolves with a single fix. It returns a cached fix when one is younger than `maxCachedAge`. Otherwise, it waits up to `timeout` seconds for a new one and falls back to the last known location when none arrives. Both values are in seconds. Check `timestamp` when freshness matters.
+
+When `timeout` is set to `0`, the call resolves immediately with the last known position, without asking for a new fix.
+
+```tsx
+import { Location, LocationProfile } from 'expo-location/next';
+
+async function getFreshPosition() {
+  const position = await Location.getPosition({
+    maxCachedAge: 30,
+    timeout: 15,
+    profile: LocationProfile.DEFAULT,
+  });
+  if (!position) {
+    console.log('No location available');
+    return null;
+  }
+  const ageSeconds = (Date.now() - position.timestamp) / 1000;
+  if (ageSeconds > 30) {
+    console.log(`Fell back to a fix from ${Math.round(ageSeconds)} seconds ago`);
+  }
+  return position;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Find the address of the current location">
+
+Use `reverseGeocode` to turn the device's coordinates into an address. Set `locale` to request the address in a specific language. On Android, the device must have a geocoding backend, which Google Play services provides.
+
+```tsx
+import { Location } from 'expo-location/next';
+
+async function getCurrentAddress() {
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return null;
+  }
+  const position = await Location.getPosition();
+  if (!position) {
+    return null;
+  }
+  const [address] = await Location.reverseGeocode(position.coordinates, {
+    locale: 'en-US',
+  });
+  return address?.formattedAddress ?? null;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Find the coordinates of an address">
+
+Use `geocode` to turn an address into coordinates. Its promise is fulfilled with every place that matches the text, or with an empty array when none does. Like `reverseGeocode`, it needs a network connection, and on Android a geocoding backend such as Google Play services.
+
+```tsx
+import { Location } from 'expo-location/next';
+
+async function findCoordinates(address: string) {
+  const [match] = await Location.geocode(address, { locale: 'en-US' });
+  if (!match) {
+    console.log('No place matches the address');
+    return null;
+  }
+  return match.coordinates;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Handle a denied permission">
+
+When the user denies the permission, `canAskAgain` tells whether the system shows the dialog again. When it is `false`, the only way to grant the permission is the system settings, so send the user there.
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Linking } from 'react-native';
+
+async function ensureForegroundPermission() {
+  const permission = await Location.requestForegroundPermissions();
+  if (permission.granted) {
+    return true;
+  }
+  if (!permission.canAskAgain) {
+    await Linking.openSettings();
+  }
+  return false;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Check permissions from a component">
+
+The hooks wrap the permission functions for use in a component. Each one returns the current permission and a function that requests it. The permission is `null` until the first check resolves. `useForegroundLocationPermissions` and `useBackgroundLocationPermissions` return a `LocationPermissionResponse`, so `scope` and `accuracy` are available as well.
+
+```tsx
+import {
+  LocationScope,
+  useBackgroundLocationPermissions,
+  useForegroundLocationPermissions,
+} from 'expo-location/next';
+import { Button, Text } from 'react-native';
+
+export default function PermissionGate() {
+  const [foreground, requestForeground] = useForegroundLocationPermissions();
+  const [background, requestBackground] = useBackgroundLocationPermissions();
+
+  if (!foreground?.granted) {
+    return <Button title="Allow location" onPress={requestForeground} />;
+  }
+  if (background?.scope !== LocationScope.ALWAYS) {
+    return <Button title="Allow background location" onPress={requestBackground} />;
+  }
+  return <Text>The app can read the location in the background</Text>;
+}
+```
+
+`useLocationServices` works the same way for the device-wide switch: it returns whether location services are on and a function that calls `enableLocationServices`. That function works on Android only, and its promise is rejected on iOS. The hook reads the switch again every time the app returns to the foreground. On Android, `useNotificationPermissions` does the same for the notification permission of the background session.
+
+</Collapsible>
+
+<Collapsible summary="Request the background permission">
+
+On Android, the background permission requires the foreground permission first. The request throws when the foreground permission is not granted. Receiving positions in the background also needs the background permission declared on Android and the background mode on iOS. Enable both in the [config plugin](#configuration-in-app-config):
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ]
+  }
+}
+```
+
+On Android 11 and later, the system opens the app's settings page instead of a dialog. The request resolves when the user comes back.
+
+`isAndroidBackgroundLocationEnabled` adds five permissions: `ACCESS_BACKGROUND_LOCATION`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, and `POST_NOTIFICATIONS`. The last three are for the location foreground service; set `isAndroidForegroundServiceEnabled` to `false` to leave them out.
+
+On iOS, the request shows the **Change to Always Allow** dialog. Answering **Keep Only While Using** resolves with `status: "denied"` and `scope: "whenInUse"`, because the foreground permission stays granted.
+
+```tsx
+import { Location, LocationScope } from 'expo-location/next';
+
+async function requestBackgroundPermission() {
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return false;
+  }
+  const { scope } = await Location.requestBackgroundPermissions();
+  return scope === LocationScope.ALWAYS;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Show live position on a screen">
+
+`watchPosition` returns a handle that controls the native watcher. Pause it when the screen loses focus, resume it when the screen is back, and dispose it when the screen unmounts. A screen that loses focus stays mounted behind another tab, a pushed screen, or a modal. On Android, the watcher also pauses on its own while the app is in the background, unless a location foreground service is running.
+
+```tsx
+import { Location, LocationProfile, PositionWatchHandle } from 'expo-location/next';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+
+export default function LiveMapScreen() {
+  const watcher = useRef<PositionWatchHandle | null>(null);
+
+  useEffect(() => {
+    watcher.current = Location.watchPosition({
+      profile: LocationProfile.OTHER_NAVIGATION,
+      onPosition: position => console.log(position.coordinates),
+      onError: error => console.warn(error.message),
+    });
+    return () => {
+      watcher.current?.dispose();
+      watcher.current = null;
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      watcher.current?.resume();
+      return () => watcher.current?.pause();
+    }, [])
+  );
+
+  return null;
+}
+```
+
+To change a running watcher, stage the new settings with `withProfile` and `withInterval`, then call `restart`. On Android, `withProfile` also replaces an interval that was staged before it, so call `withInterval` after `withProfile`. `withInterval` sets the least time between two delivered positions, in seconds. On Android, it replaces the interval of the profile; on iOS, positions that arrive sooner are dropped. `status` reports the flags of the watcher, such as `isPaused` and, on Android, `canDeliverUpdates`.
+
+```tsx
+watcher.current?.withProfile(LocationProfile.LOW_POWER).withInterval(30).restart();
+```
+
+</Collapsible>
+
+<Collapsible summary="Handle location services turned off">
+
+Location services are a device-wide switch, separate from the app's permission. With services off, no app receives a position. On Android, `enableLocationServices` asks the user to turn them on: Google Play services shows an in-app prompt, and the Android provider opens the system settings. Both require the app to be in the foreground with a current Activity. On iOS, only the user can turn them on in Settings.
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Alert, Platform } from 'react-native';
+
+async function ensureLocationServices() {
+  if (Location.hasLocationServicesEnabled()) {
+    return true;
+  }
+  if (Platform.OS === 'android') {
+    return Location.enableLocationServices();
+  }
+  Alert.alert(
+    'Location Services are off',
+    'Turn them on in Settings > Privacy & Security > Location Services.'
+  );
+  return false;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Receive positions in the background">
+
+To receive positions while the app is in the background, define a task with `defineLocationTask` at the top level of a module. Then start the delivery with `LocationUpdatesHandle`. This requires [`expo-task-manager`](task-manager.mdx), the background permission, `ACCESS_BACKGROUND_LOCATION` and `RECEIVE_BOOT_COMPLETED` declared on Android, and the `location` background mode on iOS. Install the package with `npx expo install expo-task-manager`. Enable the Android permissions and the iOS background mode in the [config plugin](#configuration-in-app-config):
+
+```json app.json
+{
+  "expo": {
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ]
+    ]
+  }
+}
+```
+
+Positions keep arriving after the app process has ended; the system starts the app in the background to deliver them. While the app is in the background, Android delivers positions only a few times each hour.
+
+```ts locationTask.ts
+import { defineLocationTask } from 'expo-location/next';
+
+defineLocationTask({
+  onPosition: position => {
+    console.log('Background position', position.coordinates);
+  },
+  onError: error => {
+    console.warn('Background updates failed', error.message);
+  },
+});
+```
+
+Import that module from the root layout, so the task exists on every launch, including the relaunch after the system terminated the app:
+
+```tsx app/_layout.tsx
+import '../locationTask';
+```
+
+Then control the delivery from a screen:
+
+```tsx app/index.tsx
+import {
+  Location,
+  LocationProfile,
+  LocationScope,
+  LocationUpdatesHandle,
+} from 'expo-location/next';
+import { useEffect, useState } from 'react';
+import { Button, View } from 'react-native';
+
+const locationUpdates = new LocationUpdatesHandle().withProfile(LocationProfile.LOW_POWER);
+
+export default function TrackingScreen() {
+  const [isTracking, setIsTracking] = useState(false);
+
+  useEffect(() => {
+    locationUpdates.hasStarted().then(setIsTracking);
+  }, []);
+
+  async function start() {
+    const foreground = await Location.requestForegroundPermissions();
+    if (!foreground.granted) {
+      return;
+    }
+    const { scope } = await Location.requestBackgroundPermissions();
+    if (scope !== LocationScope.ALWAYS) {
+      return;
+    }
+    await locationUpdates.start();
+    setIsTracking(true);
+  }
+
+  async function stop() {
+    await locationUpdates.stop();
+    setIsTracking(false);
+  }
+
+  return (
+    <View>
+      <Button
+        title={isTracking ? 'Stop tracking' : 'Start tracking'}
+        onPress={isTracking ? stop : start}
+      />
+    </View>
+  );
+}
+```
+
+On Android, a profile means something different for a background task than for a watcher. `LOW_POWER` waits much longer between positions, batches them, and skips positions close to the last one, so a device that stays put may produce none. `AUTOMOTIVE_NAVIGATION` delivers as often as the system allows, with no batching and no distance filter.
+
+Both sides default to the same task name, so you can omit it. To run several tasks, give each task its own name and pass that name to both `defineLocationTask` and the `LocationUpdatesHandle` constructor.
+
+On Android, `status` reports whether the task is registered, whether the provider accepted the request, the last error, and the timestamp of the last delivered position. The state lives in the app process, so it resets when the process restarts, even while the task stays registered.
+
+```tsx
+import { Platform } from 'react-native';
+
+if (Platform.OS === 'android') {
+  const { isRunning, lastError, lastFixAt } = locationUpdates.status();
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Start a background session">
+
+On Android 8 and later, while the app is backgrounded, the watchers stop and location tasks trigger rarely. If you want a steady stream of position fixes in the background, start a background session with `ensureBackgroundSessionStarted`.
+The session runs as a location foreground service with a notification. You can start it only while the app is in the foreground. It needs the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_LOCATION` permissions, so set `isAndroidForegroundServiceEnabled` to `true` in the config plugin.
+
+The call to `ensureBackgroundSessionStarted` persists the configuration passed to it. With the configuration present, the module restarts the background session whenever the app enters the foreground, even after the app is closed and reopened.
+
+```tsx
+import { Location } from 'expo-location/next';
+import { Platform } from 'react-native';
+
+async function startTracking() {
+  if (Platform.OS !== 'android') {
+    return;
+  }
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return;
+  }
+  await Location.requestNotificationPermissions();
+  await Location.ensureBackgroundSessionStarted({
+    notificationTitle: 'Tracking your route',
+    notificationBody: 'Tap to return to the app',
+  });
+}
+
+async function stopTracking() {
+  await Location.stopBackgroundSession();
+}
+```
+
+If you no longer need the background session, you need to manually stop it using `stopBackgroundSession`.
+
+`getBackgroundSessionStatus` reports the state of the service. `state` is `PROMOTED` while the service runs in the foreground, and `unthrottled` tells whether positions keep flowing while the app is in the background. To stop the service when the user swipes the app away from the Recents screen, pass `stopOnTaskRemoved: true` to `ensureBackgroundSessionStarted`. The configuration stays persisted, so the service starts again the next time the app comes to the foreground.
+
+```tsx
+import { BackgroundSessionState, Location } from 'expo-location/next';
+import { Platform } from 'react-native';
+
+function isTrackingInBackground() {
+  if (Platform.OS !== 'android') {
+    return false;
+  }
+  const { state, unthrottled } = Location.getBackgroundSessionStatus();
+  return state === BackgroundSessionState.PROMOTED && unthrottled;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Monitor regions">
+
+Geofencing delivers an event with the state of the device for a circular region: inside or outside. Define the task with `defineGeofencingTask` at the top level of a module, then start the monitoring with `GeofencingHandle`. Like location updates, this requires `expo-task-manager` and the background permission. On Android, it also requires the precise location and Google Play services; the Android provider cannot monitor regions. On iOS, it does not need the `location` background mode.
+
+The monitoring is registered with the system, so it outlives the app process. The same state can arrive more than once for a region, for example right after `start` and after the system relaunched the app. After an error, no region delivers events until `start` is called again.
+
+```ts geofencingTask.ts
+import { GeofencingEventState, defineGeofencingTask } from 'expo-location/next';
+
+defineGeofencingTask({
+  onEvent: event => {
+    const isInside = event.state === GeofencingEventState.Inside;
+    console.log(`The device is ${isInside ? 'inside' : 'outside'} ${event.identifier}`);
+  },
+  onError: error => {
+    console.warn('Geofencing failed', error.message);
+  },
+});
+```
+
+Import that module from the root layout, as with the location task:
+
+```tsx app/_layout.tsx
+import '../geofencingTask';
+```
+
+Then start the monitoring with the regions to watch:
+
+```tsx
+import { GeofencingHandle, Location, LocationAccuracy, LocationScope } from 'expo-location/next';
+
+const geofencing = new GeofencingHandle();
+
+async function startMonitoring() {
+  const { granted, accuracy } = await Location.requestForegroundPermissions();
+  if (!granted || accuracy !== LocationAccuracy.FULL) {
+    return;
+  }
+  const { scope } = await Location.requestBackgroundPermissions();
+  if (scope !== LocationScope.ALWAYS) {
+    return;
+  }
+  await geofencing.start([
+    { identifier: 'office', latitude: 37.3317, longitude: -122.0301, radius: 200 },
+  ]);
+}
+
+async function stopMonitoring() {
+  await geofencing.stop();
+}
+```
+
+Calling `start` again replaces the monitored regions. Each region needs a non-empty identifier that is unique within one call and a radius greater than `0` meters. Android monitors at most 100 regions per app, and `start` throws when you pass more. iOS monitors at most 20 regions per app. On iOS, `start` does not throw when you pass more: the task's `onError` receives the error, and no region delivers events until you call `start` again with fewer regions. The task name can contain only ASCII letters and digits; both sides default to the same name, so you can omit it. The monitoring stays registered across app restarts, so check `hasStarted` on launch before calling `start` again.
+
+</Collapsible>
+
+<Collapsible summary="Watch the compass heading">
+
+`watchHeading` delivers the direction the device points to, in degrees clockwise from north. `magneticHeading` is relative to magnetic north. `trueHeading` is relative to true north.
+
+`filter` sets the smallest change, in degrees, that delivers a new reading. The default is `1`, and `0` delivers every reading.
+
+`trueHeading` is `true` by default, so the watcher reads the device position to report the `trueHeading` field of each reading. Reading the position needs the foreground permission. Without it, the watcher still runs and `trueHeading` stays `null`, as it does until the position is known. On Android, the position is read once when the watcher starts or restarts. On iOS, location updates run while the watcher runs. Set `trueHeading` to `false` when `magneticHeading` is enough.
+
+```tsx
+import { Location, type HeadingWatchHandle } from 'expo-location/next';
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+
+export default function CompassScreen() {
+  const [heading, setHeading] = useState<number | null>(null);
+
+  useEffect(() => {
+    let watcher: HeadingWatchHandle | null = null;
+    try {
+      watcher = Location.watchHeading({
+        filter: 5,
+        onHeading: reading => setHeading(reading.trueHeading ?? reading.magneticHeading),
+        onError: error => console.warn(error.message),
+      });
+    } catch (error) {
+      console.warn(error);
+    }
+    return () => watcher?.dispose();
+  }, []);
+
+  return <Text>{heading === null ? 'No heading yet' : `${Math.round(heading)} degrees`}</Text>;
+}
+```
+
+The handle works like the position watcher: `pause` and `resume` it, read its flags with `status`, and `dispose` it when the readings are no longer needed. `withFilter` and `withTrueHeading` stage new settings. `restart` applies them.
+
+```tsx
+watcher.withFilter(1).withTrueHeading(false).restart();
+```
+
+`watchHeading` throws when the filter is negative or not finite, and when the device cannot report its heading.
+
+</Collapsible>
+
+<Collapsible summary="Pick the location provider on Android">
+
+On Android, a location provider is the backend that serves the location requests. The default tries Google Play services first and falls back to the Android framework, so most apps never change it. To change the order or to force one backend, pass a provider from `LocationProvider` to `setLocationProvider` before the first location request. `getSelectedLocationProviderName` reports the provider in use.
+
+A `LocationUpdatesHandle` or `GeofencingHandle` keeps the provider selected when it was constructed. Construct a new handle after changing the provider. Geofencing needs Google Play services, so it fails with the Android provider.
+
+```tsx
+import { Location, LocationProvider } from 'expo-location/next';
+import { Platform } from 'react-native';
+
+if (Platform.OS === 'android') {
+  Location.setLocationProvider(
+    LocationProvider.Fallback([LocationProvider.Android(), LocationProvider.Gms()])
+  );
+  console.log(Location.getSelectedLocationProviderName());
+}
+```
+
+If you need a different native implementation, you can write your own provider. Implement the Kotlin `LocationProvider` interface of `expo-location` in a native module, for example in an [inline module](/modules/inline-modules-tutorial/), and return it from the module as a shared reference. Then pass that reference to `setLocationProvider`.
+
+</Collapsible>
+
+## API
+
+```js
+import { Location } from 'expo-location/next';
+```
+
+<APISection packageName="expo-location-next" />
+
+## Permissions
+
+### Android
+
+Installing `expo-location` adds `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`.
+
+The config plugin adds the rest when `isAndroidBackgroundLocationEnabled` is `true`. Enabling `ACCESS_BACKGROUND_LOCATION` or the location foreground service in a new build requires submitting the app for review. See Google Play's requirements for [background location permissions](https://support.google.com/googleplay/android-developer/answer/9799150) and [foreground services](https://support.google.com/googleplay/android-developer/answer/13392821).
+
+<AndroidPermissions
+  permissions={[
+    'ACCESS_COARSE_LOCATION',
+    'ACCESS_FINE_LOCATION',
+    'ACCESS_BACKGROUND_LOCATION',
+    'RECEIVE_BOOT_COMPLETED',
+    { name: 'FOREGROUND_SERVICE', explanation: undefined },
+    { name: 'FOREGROUND_SERVICE_LOCATION', explanation: undefined },
+    'POST_NOTIFICATIONS',
+  ]}
+/>
+
+### iOS
+
+This library uses the following **Info.plist** keys. The config plugin writes a default value for each of them except `NSLocationDefaultAccuracyReduced`.
+
+<IOSPermissions
+  permissions={[
+    'NSLocationWhenInUseUsageDescription',
+    'NSLocationAlwaysAndWhenInUseUsageDescription',
+    {
+      name: 'NSLocationTemporaryUsageDescriptionDictionary',
+      description: (
+        <>
+          A dictionary of purpose strings shown when the app asks for temporary full accuracy.{' '}
+          <CODE>expo-location/next</CODE> uses the <CODE>ExpoLocationFullAccuracy</CODE> key,
+          written by the <CODE>locationFullAccuracyPermission</CODE> plugin option.
+        </>
+      ),
+    },
+    {
+      name: 'NSLocationDefaultAccuracyReduced',
+      description: (
+        <>
+          A boolean that makes the permission dialog offer the approximate location by default. Set
+          by the <CODE>isIosReducedAccuracyByDefault</CODE> plugin option.
+        </>
+      ),
+    },
+  ]}
+/>

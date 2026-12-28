@@ -12,13 +12,12 @@
         "Hermes",
         "expo-modules-core/ExpoModulesCore"
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "ExpoCamera",
-          "path": "ios",
-          "pattern": "**/*.swift",
-          "exclude": ["barcode-scanning/**"],
+          "path": "ios/ExpoCamera",
           "dependencies": [
             "ReactNativeDependencies",
             "React",
@@ -43,20 +42,17 @@
           "url": "https://github.com/zxingify/zxingify-objc.git",
           "productName": "ZXingObjC",
           "version": {
-            "exact": "3.6.9"
+            "revision": "510db5f6ed293bf2f9e1905d3b8268c502f3fb55"
           }
         }
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "swift",
           "name": "ExpoCameraBarcodeScanning",
-          "path": "ios/barcode-scanning",
-          "pattern": "**/*.swift",
-          "dependencies": ["ExpoCamera", "ZXingObjC"],
-          "compilerFlags": {
-            "swift": ["-DZXINGOBJC_USE_SUBSPECS", "-DZXINGOBJC_PDF417", "-DZXINGOBJC_ONED"]
-          }
+          "path": "ios/ExpoCameraBarcodeScanning",
+          "dependencies": ["ExpoCamera", "ZXingObjC"]
         }
       ]
     }

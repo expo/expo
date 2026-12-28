@@ -1,9 +1,9 @@
 import fs from 'fs-extra';
-import { glob } from 'glob';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import { describe, it } from 'node:test';
 import path from 'path';
+import { glob } from 'tinyglobby';
 
 import { getExpoRepositoryRootDir } from '../Directories';
 import type { SPMConfig } from './SPMConfig.types';
@@ -14,11 +14,12 @@ describe('getTargetExcludePatterns', () => {
     assert.deepEqual(getTargetExcludePatterns({ exclude: ['barcode-scanning/**'] }), [
       'barcode-scanning/**',
       '**/Tests/**',
+      '**/*Tests/**',
     ]);
   });
 
   it('excludes tests for a target without any excludes', () => {
-    assert.deepEqual(getTargetExcludePatterns({}), ['**/Tests/**']);
+    assert.deepEqual(getTargetExcludePatterns({}), ['**/Tests/**', '**/*Tests/**']);
   });
 
   it('keeps unit test sources out of a globbed source tree', async () => {
@@ -42,6 +43,24 @@ describe('getTargetExcludePatterns', () => {
       await fs.remove(sourceDir);
     }
   });
+
+  it('keeps sources in a <Target>Tests folder out of a globbed source tree', async () => {
+    const sourceDir = await fs.mkdtemp(path.join(os.tmpdir(), 'spm-test-exclusion-'));
+    try {
+      await fs.outputFile(path.join(sourceDir, 'Foo.swift'), 'struct Foo {}');
+      await fs.outputFile(path.join(sourceDir, 'FooTests.swift'), 'struct FooTests {}');
+      await fs.outputFile(path.join(sourceDir, 'FooTests', 'BarSpec.swift'), 'import Testing');
+
+      const files = await glob('**/*.swift', {
+        cwd: sourceDir,
+        ignore: getTargetExcludePatterns({}),
+      });
+
+      assert.deepEqual(files.sort(), ['Foo.swift', 'FooTests.swift']);
+    } finally {
+      await fs.remove(sourceDir);
+    }
+  });
 });
 
 describe('expo-camera source selection', () => {
@@ -56,8 +75,13 @@ describe('expo-camera source selection', () => {
       !(target.exclude ?? []).includes('Tests/**'),
       'this regression test is pointless once the config excludes tests itself'
     );
+    assert.ok(
+      target.path,
+      'expo-camera builds from spm.config.json, so its Swift target must declare a path'
+    );
 
     const files = await glob(target.pattern ?? '**/*.swift', {
+      expandDirectories: false,
       cwd: path.join(packagePath, target.path),
       ignore: getTargetExcludePatterns(target),
     });

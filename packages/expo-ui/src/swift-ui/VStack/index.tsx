@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface VStackProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -13,6 +13,12 @@ export interface VStackProps extends CommonViewModifierProps {
    * The spacing between children.
    */
   spacing?: number;
+  /**
+   * When `true`, a child percentage is a fraction of this stack.
+   * Universal `Column` sets this. Leave it unset to keep the SwiftUI `VStack`.
+   * @hidden
+   */
+  resolvesChildPercentages?: boolean;
 }
 
 const VStackNativeView: React.ComponentType<VStackProps> = requireNativeView(
@@ -21,12 +27,5 @@ const VStackNativeView: React.ComponentType<VStackProps> = requireNativeView(
 );
 
 export function VStack(props: VStackProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <VStackNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <VStackNativeView {...withModifiers(props)} />;
 }

@@ -79,10 +79,23 @@ export const fillMaxWidth = (fraction?: number) => createModifier('fillMaxWidth'
 export const fillMaxHeight = (fraction?: number) => createModifier('fillMaxHeight', { fraction });
 
 /**
- * Sets the exact width of the view.
- * @param value - Width in dp.
+ * Intrinsic width values for the `width` modifier. `Min` is the smallest width at which the content
+ * still draws correctly, and `Max` is the width the content needs when nothing limits it.
  */
-export const width = (value: number) => createModifier('width', { width: value });
+export const IntrinsicSize = { Min: 'min', Max: 'max' } as const;
+export type IntrinsicSize = (typeof IntrinsicSize)[keyof typeof IntrinsicSize];
+
+/**
+ * Sets the width of the view to an exact value, or to the minimum or maximum intrinsic width of its
+ * content. The incoming constraints can still make the view narrower or wider than that width.
+ * @param value - Width in dp, or an `IntrinsicSize`. `IntrinsicSize.Min` uses the minimum intrinsic
+ * width, the smallest width at which the content still draws correctly (for a text, its widest word).
+ * `IntrinsicSize.Max` uses the maximum intrinsic width, the width the content needs when nothing
+ * limits it (for a text, a single line).
+ * @see [Compose `width(IntrinsicSize)` modifier](https://developer.android.com/reference/kotlin/androidx/compose/foundation/layout/width.modifier#(androidx.compose.ui.Modifier).width(androidx.compose.foundation.layout.IntrinsicSize))
+ * @see [Intrinsic measurements in Compose layouts](https://developer.android.com/develop/ui/compose/layouts/intrinsic-measurements)
+ */
+export const width = (value: number | IntrinsicSize) => createModifier('width', { width: value });
 
 /**
  * Sets the exact height of the view.
@@ -206,10 +219,200 @@ export const innerShadow = (shape: BuiltinShape, config: ShadowConfig = {}) =>
 export const alpha = (alpha: number) => createModifier('alpha', { alpha });
 
 /**
- * Applies a blur effect.
- * @param radius - Blur radius in dp.
+ * A blur radius at one position of a blur gradient.
  */
-export const blur = (radius: number) => createModifier('blur', { radius });
+export type BlurStop = {
+  /** Position in the gradient, from 0 to 1. */
+  fraction: number;
+  /** Blur radius in dp at `fraction`. */
+  radius: number;
+};
+
+/**
+ * A position within the blurred view, in dp from the top-left corner.
+ */
+export type DpOffset = {
+  x: number;
+  y: number;
+};
+
+/**
+ * Strategy that the `blur` modifier uses to render pixels outside the view bounds.
+ * `rectangle` clips the blur to the view bounds. `unbounded` lets the blur extend past them.
+ */
+export type BlurredEdgeTreatment = 'rectangle' | 'unbounded';
+
+/**
+ * Blur radius configuration for the `blur` modifier. Create it with the `BlurRadiusSpec` factories.
+ */
+export type BlurRadiusSpec =
+  | { type: 'uniform'; radius: number }
+  | { type: 'verticalGradient'; startRadius: number; endRadius: number }
+  | { type: 'verticalGradient'; stops: BlurStop[] }
+  | { type: 'horizontalGradient'; startRadius: number; endRadius: number }
+  | { type: 'horizontalGradient'; stops: BlurStop[] }
+  | {
+      type: 'linearGradient';
+      start: DpOffset;
+      end: DpOffset;
+      startRadius: number;
+      endRadius: number;
+    }
+  | { type: 'linearGradient'; start: DpOffset; end: DpOffset; stops: BlurStop[] }
+  | {
+      type: 'radialGradient';
+      startRadius: number;
+      endRadius: number;
+      center?: DpOffset;
+      fallOffRadius?: number;
+    }
+  | { type: 'radialGradient'; stops: BlurStop[]; center?: DpOffset; fallOffRadius?: number };
+
+/**
+ * Factories for a `BlurRadiusSpec`, which sets a blur radius that can change across the view.
+ * They mirror Compose's `BlurRadiusSpec` companion functions. All lengths are in dp.
+ *
+ * A gradient takes 2 to 16 stops, and radii must not be negative. `blur` throws an error
+ * otherwise. Compose limits a gradient radius to 150 pixels.
+ *
+ * @example
+ * ```tsx
+ * blur(BlurRadiusSpec.verticalGradient(0, 24))
+ * blur(BlurRadiusSpec.verticalGradient([{ fraction: 0, radius: 24 }, { fraction: 0.6, radius: 0 }]))
+ * blur(BlurRadiusSpec.radialGradient(0, 16))
+ * ```
+ */
+export const BlurRadiusSpec = {
+  /**
+   * The same blur radius across the view.
+   */
+  uniform: (radius: number): BlurRadiusSpec => ({ type: 'uniform', radius }),
+  /**
+   * A blur gradient from the top (`startRadius`) to the bottom (`endRadius`), or along `stops`.
+   */
+  verticalGradient: (
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'verticalGradient', stops: args[0] }
+      : { type: 'verticalGradient', startRadius: args[0], endRadius: args[1] as number },
+  /**
+   * A blur gradient from the left (`startRadius`) to the right (`endRadius`), or along `stops`.
+   */
+  horizontalGradient: (
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'horizontalGradient', stops: args[0] }
+      : { type: 'horizontalGradient', startRadius: args[0], endRadius: args[1] as number },
+  /**
+   * A blur gradient along the line from `start` to `end`.
+   */
+  linearGradient: (
+    start: DpOffset,
+    end: DpOffset,
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'linearGradient', start, end, stops: args[0] }
+      : {
+          type: 'linearGradient',
+          start,
+          end,
+          startRadius: args[0],
+          endRadius: args[1] as number,
+        },
+  /**
+   * A blur gradient from `center` outward. `fallOffRadius` is the distance from `center` where the
+   * blur reaches the end radius. `center` defaults to the center of the view. `fallOffRadius`
+   * defaults to half of the smaller side of the view.
+   */
+  radialGradient: (
+    ...args:
+      | [startRadius: number, endRadius: number, center?: DpOffset, fallOffRadius?: number]
+      | [stops: BlurStop[], center?: DpOffset, fallOffRadius?: number]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? {
+          type: 'radialGradient',
+          stops: args[0],
+          center: args[1] as DpOffset | undefined,
+          fallOffRadius: args[2] as number | undefined,
+        }
+      : {
+          type: 'radialGradient',
+          startRadius: args[0],
+          endRadius: args[1] as number,
+          center: args[2] as DpOffset | undefined,
+          fallOffRadius: args[3] as number | undefined,
+        },
+};
+
+// Compose throws an IllegalArgumentException for these values, which crashes the app.
+function assertValidBlurRadiusSpec(spec: BlurRadiusSpec) {
+  const name = `BlurRadiusSpec.${spec.type}`;
+  if ('stops' in spec && (spec.stops.length < 2 || spec.stops.length > 16)) {
+    const count = spec.stops.length === 1 ? '1 stop' : `${spec.stops.length} stops`;
+    throw new Error(
+      `${name} received ${count}. Jetpack Compose requires 2 to 16 stops for a gradient blur. Pass between 2 and 16 BlurStop values.`
+    );
+  }
+  const radii =
+    'radius' in spec
+      ? [spec.radius]
+      : 'startRadius' in spec
+        ? [spec.startRadius, spec.endRadius]
+        : [];
+  const negativeRadius = radii.find((radius) => radius < 0);
+  if (negativeRadius !== undefined) {
+    throw new Error(
+      `${name} received a negative radius (${negativeRadius}). Jetpack Compose does not accept a negative blur radius. Pass a radius of 0 or more.`
+    );
+  }
+  if (spec.type === 'radialGradient' && spec.fallOffRadius != null && !(spec.fallOffRadius > 0)) {
+    throw new Error(
+      `${name} received a fallOffRadius of ${spec.fallOffRadius}. Jetpack Compose requires a fallOffRadius greater than 0. Pass a positive value, or leave it out to use half of the smaller side of the view.`
+    );
+  }
+}
+
+/**
+ * Applies a blur effect.
+ *
+ * Pass a `BlurRadiusSpec` to change the blur radius across the view, for example a progressive
+ * blur that fades out from the top. The modifier blurs the content of the view, not the content
+ * behind it.
+ *
+ * > **Note:** A uniform blur requires Android 12 (API level 31) or later. A gradient blur requires
+ * > Android 13 (API level 33) or later. On earlier versions, the content does not blur.
+ *
+ * @param radius - Blur radius in dp, or a `BlurRadiusSpec`.
+ * @param edgeTreatment - How to render pixels outside the view bounds. Defaults to `'rectangle'`.
+ * @param alpha - Opacity of the blurred content, from 0 to 1. Applies only when `radius` is a
+ * `BlurRadiusSpec`. Defaults to `1`.
+ */
+export const blur = (
+  radius: number | BlurRadiusSpec,
+  edgeTreatment?: BlurredEdgeTreatment,
+  alpha?: number
+) => {
+  if (typeof radius === 'number') {
+    return createModifier('blur', { radius, edgeTreatment });
+  }
+  assertValidBlurRadiusSpec(radius);
+  return createModifier('blur', { blurRadiusSpec: radius, edgeTreatment, alpha });
+};
+
+/**
+ * Adds rounded corners to the component.
+ *
+ * > **Note:** Works only inside Android widgets built with `expo-widgets`, on Android 12 (API level 31) and later.
+ *
+ * Jetpack Compose has no exact equivalent of Glance's `cornerRadius`, so Expo UI ignores this
+ * modifier. Use `clip(Shapes.RoundedCorner(radius))` to round corners in an app.
+ * @param radius - Corner radius in dp.
+ */
+export const cornerRadius = (radius: number) => createModifier('cornerRadius', { radius });
 
 // =============================================================================
 // Transform Modifiers
@@ -306,10 +509,20 @@ export const matchParentSize = () => createModifier('matchParentSize');
 /**
  * Marks a composable as the anchor for an `ExposedDropdownMenuBox`.
  * Only works when used inside `ExposedDropdownMenuBox`.
- * @param type - Anchor type. Currently only `'primaryNotEditable'` is supported.
+ * @param type - Anchor type, matching Compose's `ExposedDropdownMenuAnchorType`. Defaults to `'primaryNotEditable'`.
+ * - `'primaryNotEditable'`: a read-only text field — taps toggle the menu, and the menu popup is a
+ *   focusable window.
+ * - `'primaryEditable'`: an editable text field (autocomplete) — taps focus the field for typing, and
+ *   the menu popup is created non-focusable so the field keeps window focus (cursor rendering and IME
+ *   key events keep working) while the menu is open.
+ * - `'secondaryEditable'`: a secondary element of an editable text field, such as its trailing icon —
+ *   taps toggle the menu without moving focus away from the field.
  * @param enabled - Whether the anchor is enabled. Defaults to `true`.
  */
-export const menuAnchor = (type?: 'primaryNotEditable', enabled?: boolean) =>
+export const menuAnchor = (
+  type?: 'primaryNotEditable' | 'primaryEditable' | 'secondaryEditable',
+  enabled?: boolean
+) =>
   createModifier('menuAnchor', {
     ...(type && { type }),
     ...(typeof enabled === 'boolean' && { enabled }),
@@ -379,13 +592,21 @@ export const selectableGroup = () => createModifier('selectableGroup');
  * @param value - The current toggle state.
  * @param handler - Function to call when toggled.
  * @param options - Optional configuration.
- * @param options.role - The semantic role for accessibility: `'checkbox'`, `'radioButton'`, `'switch'`, or `'tab'`.
+ * @param options.role - The semantic role for accessibility: `'checkbox'`, `'radioButton'`,
+ * `'switch'`, or `'tab'`.
+ * @param options.enabled - Whether the view responds to input and is reported as enabled to
+ * accessibility services. Defaults to `true`.
  */
 export const toggleable = (
   value: boolean,
   handler: () => void,
-  options?: { role?: 'checkbox' | 'radioButton' | 'switch' | 'tab' }
-) => createModifierWithEventListener('toggleable', handler, { value, role: options?.role });
+  options?: { role?: 'checkbox' | 'radioButton' | 'switch' | 'tab'; enabled?: boolean }
+) =>
+  createModifierWithEventListener('toggleable', handler, {
+    value,
+    role: options?.role,
+    enabled: options?.enabled,
+  });
 
 // =============================================================================
 // Lifecycle Modifiers
@@ -444,9 +665,29 @@ export const onGloballyPositioned = (
 export const testID = (tag: string) => createModifier('testID', { testID: tag });
 
 /**
+ * Options for the `semantics` modifier.
+ */
+export type SemanticsConfig = {
+  /**
+   * An autofill hint, such as `'email'` or `'password'`.
+   */
+  contentType?: string;
+  /**
+   * What accessibility services such as TalkBack announce for the element. Useful when the visible
+   * content does not read well aloud, as with an abbreviation or a glyph.
+   */
+  contentDescription?: string;
+  /**
+   * Hides this element from accessibility services without removing its semantics for tests.
+   * @default false
+   */
+  hideFromAccessibility?: boolean;
+};
+
+/**
  * Applies semantic properties. Wraps `Modifier.semantics { ... }`.
  */
-export const semantics = (params: { contentType?: string }) => createModifier('semantics', params);
+export const semantics = (params: SemanticsConfig) => createModifier('semantics', params);
 
 // =============================================================================
 // Clip Modifier & Shapes
@@ -606,5 +847,19 @@ export const verticalScroll = () => createModifier('verticalScroll');
  */
 export const horizontalScroll = () => createModifier('horizontalScroll');
 
+/**
+ * Hides the keyboard and clears focus when the user starts to drag the scrollable content.
+ *
+ * When used with `verticalScroll()` or `horizontalScroll()` modifier, it must be placed
+ * before them in the modifier list.
+ *
+ * @example
+ * ```tsx
+ * modifiers={[scrollDismissesKeyboard(), verticalScroll()]}
+ * ```
+ */
+export const scrollDismissesKeyboard = () => createModifier('scrollDismissesKeyboard');
+
 export { createModifier, createModifierWithEventListener } from './createModifier';
 export { createViewModifierEventListener } from './utils';
+export * from './widgets';

@@ -4,45 +4,40 @@ on:
   workflow_dispatch: {}
   push:
     branches: [main]
-    paths:
+    paths: &trigger_paths
       - .github/workflows/android-instrumentation-tests.yml
-      - apps/expo-go/android/**
-      - fastlane/**
+      - apps/bare-expo/android/**
       # - packages/**/android/**
       - packages/expo-eas-client/android/**
       - packages/expo-file-system/android/**
       - packages/expo-font/android/**
+      - packages/expo-image-picker/android/**
       - packages/expo-json-utils/android/**
       - packages/expo-manifests/android/**
       - packages/expo-notifications/android/**
       - packages/expo-updates/android/**
       - packages/expo-modules-core/**
+      - packages/expo-modules-autolinking/**
+      - packages/expo-modules-test-core/**
+      - tools/bin/expotools.js
       - tools/src/commands/AndroidNativeUnitTests.ts
+      - tools/src/commands/NativeUnitTests.ts
+      - tools/src/AffectedPackages.ts
+      - tools/src/Packages.ts
+      - tools/src/Directories.ts
+      - tools/src/Utils.ts
       - pnpm-lock.yaml
       - '!packages/@expo/cli/**'
+      - '!packages/**/ios/**'
+      - '!packages/**/apple/**'
+      - '!packages/**/android/src/test/**'
+      - '!packages/**/android/src/testDebug/**'
       - '!**.md'
       - '!**/__tests__/**'
       - '!**/__mocks__/**'
   pull_request:
-    paths:
-      - .github/workflows/android-instrumentation-tests.yml
-      - apps/expo-go/android/**
-      - fastlane/**
-      # - packages/**/android/**
-      - packages/expo-eas-client/android/**
-      - packages/expo-file-system/android/**
-      - packages/expo-font/android/**
-      - packages/expo-json-utils/android/**
-      - packages/expo-manifests/android/**
-      - packages/expo-notifications/android/**
-      - packages/expo-updates/android/**
-      - packages/expo-modules-core/**
-      - tools/src/commands/AndroidNativeUnitTests.ts
-      - pnpm-lock.yaml
-      - '!packages/@expo/cli/**'
-      - '!**.md'
-      - '!**/__tests__/**'
-      - '!**/__mocks__/**'
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: *trigger_paths
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -50,53 +45,93 @@ concurrency:
 
 jobs:
   test:
+    # Draft pull requests skip the emulator tests. Marking the pull request ready for review runs them.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft &&
+       (github.event.pull_request.head.repo.full_name != github.repository ||
+        !startsWith(github.head_ref, 'changeset-release/')))
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
-      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=2048m -Dorg.gradle.daemon=false
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=2048m"'
     strategy:
       matrix:
         api-level: [36]
     steps:
       - name: 👀 Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 100
+      - name: ⬇️ Fetch commits from base branch
+        run: git fetch origin ${{ github.base_ref }}:${{ github.base_ref }} --depth 100
+        if: github.event_name == 'pull_request'
+      - name: 🧹 Cleanup GitHub Linux runner disk space
+        uses: ./.github/actions/cleanup-linux-disk-space
       - name: 🔨 Install pnpm
         uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           install: false
-      - name: ⬢ Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          cache: 'pnpm'
-      - name: 🧹 Cleanup GitHub Linux runner disk space
-        uses: ./.github/actions/cleanup-linux-disk-space
-      - name: 🔨 Use JDK 17
-        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: ♻️ Restore caches
-        uses: ./.github/actions/expo-caches
-        id: expo-caches
-        with:
-          gradle: 'true'
-          react-native-gradle-downloads: 'true'
+      - parallel:
+          - name: ⬢ Setup Node
+            uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+            with:
+              node-version: 24
+              cache: 'pnpm'
+          - name: 🔨 Use JDK 17
+            uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+            with:
+              distribution: 'temurin'
+              java-version: '17'
+          - name: Setup ccache
+            uses: ./.github/actions/setup-ccache
+          - name: ♻️ Restore caches
+            uses: ./.github/actions/expo-caches
+            id: expo-caches
+            with:
+              ccache: 'true'
+              ccache-variant: 'instrumented-debug'
+              gradle: 'true'
+              react-native-gradle-downloads: 'true'
+      - name: Reset ccache stats
+        run: ccache -z
       - name: ➕ Add `bin` to GITHUB_PATH
         run: echo "$(pwd)/bin" >> $GITHUB_PATH
       - name: 📦 Install node modules
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: 🏗️ Build expotools
+        run: pnpm turbo build --filter=expotools...
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
+      - name: 🔍 Check affected instrumented packages
+        id: affected
+        if: github.event_name == 'pull_request'
+        run: pnpm expotools android-native-unit-tests --type instrumented --affected --since ${{ github.base_ref }} --dry-run --github-output
+      - parallel:
+          - name: 🏗️ Pre-build instrumented test APKs
+            if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+            timeout-minutes: 45
+            run: pnpm expotools android-native-unit-tests --type instrumented --build-only ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
+          - name: 📥 Pre-install emulator system image
+            if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+            run: |
+              SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+              { yes || true; } | "$SDKMANAGER" --licenses > /dev/null
+              "$SDKMANAGER" --install "emulator" "platforms;android-${{ matrix.api-level }}" "system-images;android-${{ matrix.api-level }};google_apis;x86_64" --channel=0 > /dev/null
       - name: 📱 Run instrumented unit tests
-        timeout-minutes: 80
+        if: github.event_name != 'pull_request' || steps.affected.outputs.has-packages == 'true'
+        timeout-minutes: 60
         uses: ./.github/actions/use-android-emulator
         with:
           avd-api: ${{ matrix.api-level }}
           avd-name: avd-${{ matrix.api-level }}
-          script: pnpm expotools android-native-unit-tests --type instrumented
+          dismiss-system-dialogs: 'false'
+          script: pnpm expotools android-native-unit-tests --type instrumented ${{ github.event_name == 'pull_request' && format('--packages {0}', steps.affected.outputs.packages) || '' }}
+      - name: Show ccache stats
+        if: ${{ !cancelled() }}
+        run: command -v ccache >/dev/null && ccache -s -v || true
       - name: 💾 Save test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

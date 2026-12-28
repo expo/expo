@@ -1,4 +1,4 @@
-import { mergeClasses } from '@expo/styleguide';
+import { copyToClipboardAsync, mergeClasses } from '@expo/styleguide';
 import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
 import { ReactNode, useState, useRef } from 'react';
@@ -28,7 +28,7 @@ export function CopyTextButton({ children, copyText, className }: CopyTextButton
     const textToCopy = copyText ?? cleanTextForCopy(textRef.current?.textContent ?? '');
 
     try {
-      await navigator.clipboard.writeText(textToCopy);
+      await copyToClipboardAsync(textToCopy);
       setCopied(true);
       setTimeout(() => {
         setCopied(false);

@@ -69,7 +69,7 @@ const createContentRef = (
         getScrollRef: () => scrollRef,
         getScrollTop: () => 0,
       },
-    } as unknown as RefObject<ScrollContainerHandle | null>,
+    },
     scrollTo,
     scrollRef,
   };

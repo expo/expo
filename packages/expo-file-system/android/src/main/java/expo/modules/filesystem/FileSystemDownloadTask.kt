@@ -1,6 +1,5 @@
 package expo.modules.filesystem
 
-import android.net.Uri
 import androidx.core.net.toUri
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.filesystem.unifiedfile.JavaFile
@@ -8,6 +7,7 @@ import expo.modules.filesystem.unifiedfile.SAFDocumentFile
 import expo.modules.filesystem.unifiedfile.UnifiedFileInterface
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import expo.modules.kotlin.services.FilePermissionService
 import expo.modules.kotlin.sharedobjects.SharedObject
 import expo.modules.kotlin.types.OptimizedRecord
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +51,16 @@ class FileSystemDownloadTask : SharedObject() {
 
   private var call: Call? = null
 
+  // Publish status and headers together: OkHttp callbacks and JS calls use different threads.
+  @Volatile private var responseMetadata: Map<String, Any?> = emptyResponse()
+
+  fun getResponse(): Map<String, Any?> = responseMetadata
+
+  private fun emptyResponse(): Map<String, Any?> = mapOf(
+    "status" to null,
+    "headers" to emptyMap<String, String>()
+  )
+
   @Volatile private var isPausing = false
 
   @Volatile private var isCancelling = false
@@ -64,6 +74,7 @@ class FileSystemDownloadTask : SharedObject() {
     isPausing = false
     isCancelling = false
     bytesWritten = 0L
+    responseMetadata = emptyResponse()
 
     val destination = resolveDownloadDestination(to, url)
     destinationFile = destination
@@ -96,6 +107,8 @@ class FileSystemDownloadTask : SharedObject() {
   suspend fun resume(url: URI, to: FileSystemPath, resumeData: String, options: DownloadTaskOptions?): String? {
     isPausing = false
     isCancelling = false
+
+    responseMetadata = emptyResponse()
 
     val offset = try {
       resumeData.toLong()
@@ -165,6 +178,10 @@ class FileSystemDownloadTask : SharedObject() {
 
         override fun onResponse(call: Call, response: Response) {
           response.use { resp ->
+            responseMetadata = mapOf(
+              "status" to resp.code,
+              "headers" to resp.headers.toResponseHeaders()
+            )
             try {
               processDownloadResponse(resp, destination, isResume, offset, ::safeResume)
             } catch (e: IOException) {
@@ -206,7 +223,11 @@ class FileSystemDownloadTask : SharedObject() {
 
     // 206 = server supports Range, 200 = server ignored it (sends full content)
     val isPartial = resp.code == 206
-    val effectiveOffset = if (isResume && isPartial) offset else 0L
+    val effectiveOffset = if (isResume && isPartial) {
+      offset
+    } else {
+      0L
+    }
 
     val contentLength = responseBody.contentLength()
     val totalBytes = calculateDownloadTotalBytes(resp.code, contentLength, effectiveOffset)
@@ -298,10 +319,8 @@ class FileSystemDownloadTask : SharedObject() {
 
 val URI.filename: String
   get() {
-    val urlPath = path.orEmpty()
-    val filename = urlPath.substringAfterLast('/').ifBlank {
-      Uri.parse(toString()).lastPathSegment.orEmpty()
-    }
+    // `path` is already percent-decoded, so the last segment cannot contain a decoded "%2f".
+    val filename = path.orEmpty().trimEnd('/').substringAfterLast('/')
     return filename.ifBlank { "download" }
   }
 
@@ -318,11 +337,15 @@ fun calculateDownloadTotalBytes(
 }
 
 fun resolveDownloadDestination(to: FileSystemPath, url: URI): UnifiedFileInterface {
+  to.validatePermission(FilePermissionService.Permission.WRITE)
   return when (to) {
     is FileSystemDirectory -> {
       val filename = url.filename
       when (val directory = to.file) {
         is SAFDocumentFile -> {
+          if (!isSinglePathSegment(filename)) {
+            throw UnableToDownloadException("the URL does not give a valid file name")
+          }
           directory.findFile(filename)
             ?: directory.createFile(
               URLConnection.guessContentTypeFromName(filename) ?: "application/octet-stream",
@@ -330,7 +353,11 @@ fun resolveDownloadDestination(to: FileSystemPath, url: URI): UnifiedFileInterfa
             )
             ?: throw UnableToDownloadException("Unable to create destination file")
         }
-        is JavaFile -> JavaFile(java.io.File(directory, filename).toUri())
+        is JavaFile -> {
+          val destination = directory.directChildOrNull(filename)
+            ?: throw UnableToDownloadException("the URL does not give a valid file name")
+          JavaFile(destination.toUri())
+        }
         else -> throw UnableToDownloadException("Invalid destination directory type")
       }
     }

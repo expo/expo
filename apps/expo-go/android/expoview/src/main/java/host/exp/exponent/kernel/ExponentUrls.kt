@@ -18,6 +18,10 @@ object ExponentUrls {
     "staging-u.expo.dev"
   )
 
+  // Characters to leave as they are: the reserved ones java.net.URI accepts in a path, and "%" so an
+  // encoded path isn't encoded twice.
+  private const val URL_CHARACTERS = "/:?#@!$&'()*+,;=%"
+
   private fun isHttpsHost(host: String?): Boolean {
     return HTTPS_HOSTS.contains(host)
   }
@@ -28,15 +32,78 @@ object ExponentUrls {
     }
     val uri = Uri.parse(rawUrl)
     val useHttps = isHttpsHost(uri.host) || rawUrl.startsWith("exps")
-    return uri.buildUpon().scheme(if (useHttps) "https" else "http").build().toString()
+    return uri.buildUpon().scheme(
+      if (useHttps) {
+        "https"
+      } else {
+        "http"
+      }
+    ).build().toString()
+  }
+
+  /**
+   * The `exp(s)://` form of a project URL: `http` -> `exp`, `https` -> `exps`, default port dropped. Same
+   * normalization as `EXKernelLinkingManager` on iOS, so a `__expo_url` target shares its task with a scanned
+   * `exp://` URL. Opaque URLs are returned as-is.
+   */
+  @JvmStatic fun toExp(rawUrl: String): String {
+    val uri = try {
+      URI(rawUrl)
+    } catch (e: Exception) {
+      return rawUrl
+    }
+    val authority = uri.rawAuthority ?: return rawUrl
+    val secure = uri.scheme == "https" || uri.scheme == "exps"
+    val scheme = if (secure) {
+      "exps"
+    } else {
+      "exp"
+    }
+    val defaultPort = if (secure) {
+      ":443"
+    } else {
+      ":80"
+    }
+    return "$scheme://${authority.removeSuffix(defaultPort)}" + rawUrl.removePrefix("${uri.scheme}://$authority")
+  }
+
+  @JvmStatic fun isHomeUrl(rawUrl: String): Boolean {
+    val scheme = rawUrl.substringBefore(':', missingDelimiterValue = "").lowercase()
+    if (scheme != "exp" && scheme != "exps") {
+      return false
+    }
+    val host = rawUrl.substringAfter(':').removePrefix("//").takeWhile { it !in "/?#" }
+    return host.isEmpty()
   }
 
   @JvmStatic fun resolveManifestUrl(rawUrl: String, manifestUrl: String): String {
     val baseUrl = ExponentManifest.httpManifestUrl(manifestUrl).toString()
     return try {
       URI(baseUrl).withRootPath().resolve(rawUrl).toString()
+    } catch (e: IllegalArgumentException) {
+      // Asset paths come from the app config unencoded, so they can hold a space.
+      runCatching { URI(baseUrl).withRootPath().resolve(Uri.encode(rawUrl, URL_CHARACTERS)).toString() }.getOrDefault(rawUrl)
     } catch (e: Exception) {
       rawUrl
+    }
+  }
+
+  /**
+   * The manifest JSON with `extra.expoClient.iconUrl` resolved against the URL the manifest was served
+   * from. Development servers send it relative to that URL, like the bundle URL. Returns a copy when it
+   * changes, so [manifestJson] isn't modified.
+   */
+  @JvmStatic fun resolveManifestIconUrl(manifestJson: JSONObject, manifestUrl: String): JSONObject {
+    val iconUrl = manifestJson.optJSONObject("extra")?.optJSONObject("expoClient")?.opt("iconUrl") as? String
+    if (iconUrl.isNullOrEmpty()) {
+      return manifestJson
+    }
+    val resolvedUrl = resolveManifestUrl(iconUrl, manifestUrl)
+    if (resolvedUrl == iconUrl) {
+      return manifestJson
+    }
+    return JSONObject(manifestJson.toString()).apply {
+      getJSONObject("extra").getJSONObject("expoClient").put("iconUrl", resolvedUrl)
     }
   }
 

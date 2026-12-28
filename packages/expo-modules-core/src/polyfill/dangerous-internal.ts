@@ -1,4 +1,4 @@
-import uuid from '../uuid/index.web';
+import uuid from '../uuid/uuid.web';
 import { EventEmitter, NativeModule, SharedObject, SharedRef } from './CoreModule';
 
 // jest-expo imports to this file directly without going through the global types
@@ -14,6 +14,7 @@ export function installExpoGlobalPolyfill() {
     SharedObject,
     SharedRef,
     modules: globalThis.ExpoDomWebView?.expoModulesProxy ?? {},
+    packages: {},
     uuidv4: uuid.v4,
     uuidv5: uuid.v5,
     getViewConfig: () => {
@@ -22,10 +23,13 @@ export function installExpoGlobalPolyfill() {
     reloadAppAsync: async () => {
       window.location.reload();
     },
+    getDevReloadState: () => null,
+    setDevReloadState: () => {},
 
     expoModulesCoreVersion: undefined,
     cacheDir: undefined,
     documentsDir: undefined,
+    isRunningOnQuest: false,
 
     installOnUIRuntime: (_uiRuntimeHolder: object) => {
       throw new Error('Method not implemented.');

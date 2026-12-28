@@ -3,31 +3,53 @@
 import ExpoModulesCore
 import SwiftUI
 
-final class ListForEachProps: UIBaseViewProps {
-  var onDelete = EventDispatcher()
-  var onMove = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct ListForEachProps {
+  var deleteEnabled: Bool = false
+  var moveEnabled: Bool = false
+  var onDelete: (ListForEachDeleteEvent) -> Void
+  var onMove: (ListForEachMoveEvent) -> Void
 }
 
-struct ListForEachView: ExpoSwiftUI.View {
-  @ObservedObject var props: ListForEachProps
+@Record
+internal struct ListForEachDeleteEvent {
+  var indices: [Int] = []
+}
 
-  init(props: ListForEachProps) {
-    self.props = props
-  }
+@Record
+internal struct ListForEachMoveEvent {
+  var sourceIndices: [Int] = []
+  var destination: Int = 0
+}
+
+private struct ObservedListForEachItem: View {
+  @ObservedChild var item: NativeChild<DataListForEachItemView>
 
   var body: some View {
-    Children()
-      .onDelete(perform: handleDelete)
-      .onMove(perform: handleMove)
+    item.tag(AnyHashable(item.props.itemKey))
+  }
+}
+
+@ExpoView<ListForEachProps>
+public struct ListForEachView: View {
+  public var body: some View {
+    ForEach(children) { child in
+      if let item = child.as(DataListForEachItemView.self) {
+        ObservedListForEachItem(item: item)
+      } else {
+        child
+      }
+    }
+    .onDelete(perform: props.deleteEnabled ? handleDelete : nil)
+    .onMove(perform: props.moveEnabled ? handleMove : nil)
+    .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
-  func handleDelete(at offsets: IndexSet) {
-    let indices = Array(offsets)
-    props.onDelete(["indices": indices])
+  private func handleDelete(at offsets: IndexSet) {
+    props.onDelete(ListForEachDeleteEvent(indices: Array(offsets)))
   }
 
-  func handleMove(from sources: IndexSet, to destination: Int) {
-    let sourceIndices = Array(sources)
-    props.onMove(["sourceIndices": sourceIndices, "destination": destination])
+  private func handleMove(from sources: IndexSet, to destination: Int) {
+    props.onMove(ListForEachMoveEvent(sourceIndices: Array(sources), destination: destination))
   }
 }

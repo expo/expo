@@ -1,14 +1,39 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+### Patch Changes
 
-### 💡 Others
+- [Android] Emit a network state event when the OS blocks or unblocks the app's network access (`onBlockedStatusChanged`). On Android 15 and newer, a backgrounded app now receives `isConnected: false` while the OS blocks it and `isConnected: true` when the app returns to the foreground. ([#52815](https://github.com/expo/expo/pull/52815) by [@Subhash-Dhandhukiya](https://github.com/Subhash-Dhandhukiya))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53061](https://github.com/expo/expo/pull/53061) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.4
+
+### Patch Changes
+
+- [iOS] Fix network state listeners that never receive events after the last listener was removed. ([#51474](https://github.com/expo/expo/pull/51474) by [@expo-bot](https://github.com/expo-bot))
+
+## 58.0.3
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.2
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

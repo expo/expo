@@ -20,7 +20,7 @@ export function usePersistScroll<T extends HTMLElement = HTMLDivElement>(id: str
         ref.current.scrollTop = scrollPositions[id];
       }
     },
-    [ref.current]
+    [id]
   );
 
   return { ref, onScroll };

@@ -41,7 +41,7 @@ pnpm export-server
 
 All documentation-related content is inside the **pages** directory. We write docs in markdown with the help of custom React components that provide additional functionality, such as embedding Snack examples, representing commands inside a terminal component and so on.
 
-The documentation is divided into four main sections:
+The documentation is divided into the following main sections:
 
 - **Home**: Provides a guided path from starting a project from scratch to deploying it to app stores.
 - **Guides**: General purpose and fundamental guides that help you understand how Expo works and how to use it.
@@ -50,7 +50,7 @@ The documentation is divided into four main sections:
 - **Learn**: Tutorials and guides that help you learn how to use Expo and React Native.
 
 > [!NOTE]
-> We are currently in the process of moving our API documentation to being auto-generated using `expotools`'s `GenerateDocsAPIData` command for some Expo libraries.
+> The API documentation of most Expo libraries is generated from the TypeScript source with the `et generate-docs-api-data` command. See [Update API reference docs](#update-api-reference-docs).
 
 ### Metadata of a page
 
@@ -67,17 +67,23 @@ These metadata items include:
 - `title`: Title of the page shown as the heading and in search results.
 - `description`: Description of the page shown in search results and open graph descriptions when the page is shared on social media sites.
 - `hideFromSearch`: Whether to hide the page from Algolia search results. Defaults to `false`.
-- `hideInSidebar`: Whether to hide this page from the sidebar. Defaults to `false`.
+- `hidden`: Whether to hide the page from the sidebar. Defaults to `false`.
 - `hideTOC`: Whether to hide the table of contents (appears on the right sidebar). Defaults to `false`.
 - `sidebar_title`: The title of the page to display in the sidebar. Defaults to the page title.
+- `sidebar_order`: A number that weights the page within its sidebar group. Defaults to `0`. A negative value sorts the page above the alphabetical run, a positive value below it.
+- `inExpoGo`: Whether to list an SDK reference page under Third-party libraries instead of Expo SDK in the sidebar. Defaults to `false`.
 - `maxHeadingDepth`: The max level of headings shown in Table of Content on the right side. Defaults to `3`.
 - `isNew`: Whether to display the new badge for a page. Commonly used with API pages under Reference. Defaults to `false`.
 - `isDeprecated`: Whether to display the deprecated badge for a page. Commonly used with API pages under Reference. Defaults to `false`.
 - `isAlpha`: Whether to display the alpha badge for a page. Commonly used with API pages under Reference. Defaults to `false`.
+- `isBeta`: Whether to display the beta badge for a page. Commonly used with API pages under Reference. Defaults to `false`.
+- `isPreview`: Whether to display the preview badge for a page. Commonly used with API pages under Reference. Defaults to `false`.
 - `searchRank`: A number between 0 and 100 that represents the relevance of a page. This value is mapped to Algolia's `record.weight.pageRank` property. Higher values indicate higher priority. We set this value to `5` by default, otherwise specified in the frontmatter.
 - `searchPosition`: The position of a page in the search results. This value is mapped to Algolia's `record.weight.position` property. Algolia sets this value to `0` by default. Pages with lower values appear higher in the results. We set this value to `50` by default, otherwise specified in the frontmatter.
 - `hasVideoLink`: To display a video link icon in the sidebar for the page that has a video tutorial link. Defaults to `false`.
 - `cliVersion`: The CLI version to display for pages that include the CLI badge. Currently, this field is used for EAS CLI reference page and is populated automatically by `pnpm eas-cli-sync`.
+
+The `isNew`, `isAlpha`, `isBeta`, and `isPreview` badges also work on sidebar sections. Pass them as options of `makeSection` in **constants/navigation.js**, for example `makeSection('Section name', [...], { isBeta: true })`.
 
 ### Edit Code
 
@@ -139,10 +145,10 @@ We use two layers of redirects:
 - **Server-side redirects** defined in `public/_redirects` using the Cloudflare Pages redirect format (`source_path destination_path status_code`, one rule per line). These are 301 permanent redirects for simple 1:1 path mappings and SEO-friendly behavior.
 - **Client-side redirects** in `common/client-redirects.ts` that run on the 404 page for more complex rules (for example, stripping `.html`, version fallbacks) and to catch cases where server-side redirects do not apply (local/dev/preview or missed mappings).
 
-We currently do two client-side redirects, using meta tags with `http-equiv="refresh"`:
+Some index pages also redirect on the client with a `http-equiv="refresh"` meta tag. These pages call `redirect()` from `common/redirect.tsx`. For example:
 
-- `/` -> `/versions/latest/`
-- `/versions` -> `/versions/latest`
+- `/versions` -> `/versions/latest/`
+- `/tutorial` -> `/tutorial/overview/`
 
 This works by loading a page and then immediately navigating, which can confuse assistive tech (announced content disappears, focus resets) and gives developers less control. Treat this as a fallback and prefer server-side redirects or the 404-based client rules when possible.
 
@@ -158,15 +164,17 @@ Every published page is served in two formats: HTML for browsers, and markdown f
 
 ### 2. Content negotiation
 
-`public/_worker.js` inspects the `Accept` header on every request. If it includes `text/markdown`, the worker rewrites the path to `<pathname>/index.md` and returns that asset with `Content-Type: text/markdown; charset=utf-8`. All other requests fall through to the normal asset pipeline.
+`public/_worker.js` inspects every request. If the `Accept` header includes `text/markdown`, the worker rewrites the path to `<pathname>/index.md` and returns that asset with `Content-Type: text/markdown; charset=utf-8`. The worker also handles a path that ends in `.md` as a markdown request. All other requests fall through to the normal asset pipeline.
 
 ```sh
 curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-environment/
 ```
 
+When the `Accept` header names no type the site serves, such as `application/json`, the worker answers a page request with `406 Not Acceptable`. The response body lists the page's HTML and markdown URLs, as JSON when the request asked for JSON. A request without an `Accept` header gets the HTML.
+
 ### 3. Sibling `.md` URLs via `_redirects`
 
-Some agents prefer to append `.md` to a URL rather than negotiate via headers. Three rules at the bottom of `public/_redirects` handle that:
+Some agents prefer to append `.md` to a URL rather than negotiate via headers. Three rules in `public/_redirects` handle that:
 
 ```
 /index.md /index.md 200
@@ -174,7 +182,9 @@ Some agents prefer to append `.md` to a URL rather than negotiate via headers. T
 /*.md /:splat/index.md 200
 ```
 
-The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files.
+The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files. When a `.md` URL returns 404 and its HTML path has a same-origin page redirect in `_redirects`, `public/_worker.js` mirrors that redirect to the destination's `.md` URL. If the build still writes the page that a redirect hides, such as a `/versions/latest/` page that redirects to an older SDK version, its `.md` URL does not return 404, so add an explicit `.md` rule for it.
+
+A markdown file cannot hold a `<link rel="canonical">` tag, so the worker sends `Link: <canonical URL>; rel="canonical"` with each `.md` copy of a page. It reads that URL from the page's HTML, so a versioned page's markdown names the same `/versions/latest/` URL as its HTML. A `.md` file without an HTML page, such as an upgrade helper pair, gets no canonical. This tells search engines that the markdown is a copy of the page, not a page of its own.
 
 ### 4. Discovery hint in HTML
 
@@ -197,6 +207,28 @@ A single page (for example, `/get-started/set-up-your-environment/`) is reachabl
 | `/get-started/set-up-your-environment/index.md`  | static asset (canonical path) |
 | Following `<link rel="alternate">` from the HTML | discovery hint                |
 
+## WebMCP tools
+
+[WebMCP](https://github.com/webmachinelearning/webmcp) lets a web page give tools to an AI agent that runs in the browser. `WebMcpTools` in `ui/components/WebMcpTools/` registers the docs tools with `document.modelContext.registerTool()` on every page. Browsers without WebMCP skip the registration. The tool definitions are in `ui/components/WebMcpTools/tools.ts`.
+
+| Tool                | Input                               | What it does                                                                                                                                                                                                                  | Read-only |
+| ------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `search_docs`       | `query`, optional `limit`           | Searches the Algolia index for the current SDK version. Returns a title and a path for each result.                                                                                                                           | Yes       |
+| `get_page_markdown` | optional `path`, optional `section` | Returns a page as markdown. Without a `path`, it returns the current page. With a `section`, it returns only the parts under the matching headings, each with its parent headings.                                            | Yes       |
+| `get_page_info`     | optional `path`                     | Returns the frontmatter fields and the headings of a page, without the page text.                                                                                                                                             | Yes       |
+| `get_site_overview` | none                                | Returns `/llms.txt`.                                                                                                                                                                                                          | Yes       |
+| `list_sections`     | optional `area`, optional `section` | Without input, returns each sidebar area with its section names. With an `area`, returns the pages of that area or of one section.                                                                                            | Yes       |
+| `read_skill`        | `skill_name`                        | Returns the `SKILL.md` of a skill listed in `/.well-known/agent-skills/index.json`.                                                                                                                                           | Yes       |
+| `ask_docs`          | `query`                             | Asks the Kapa AI assistant that powers Ask AI, and returns its answer with source links.                                                                                                                                      | Yes       |
+| `navigate_page`     | `path`                              | Opens a docs page in the current tab.                                                                                                                                                                                         | No        |
+| `send_feedback`     | `feedback`, optional `path`         | Sends feedback about a page to the endpoint that the footer feedback form uses. Agents send feedback only when they have something specific and actionable to report, such as an error or misleading or outdated information. | No        |
+
+`search_docs`, `get_page_info`, `list_sections`, and `ask_docs` declare an `outputSchema` and return an object that matches it, so an agent knows the fields (such as `path` and `headings[].text`) that it can pass to the next tool. The other tools return text and declare no `outputSchema`, as [Chrome's guidance](https://developer.chrome.com/docs/ai/webmcp/imperative-api#output_schema_optional) suggests for narrow reads, actions, and navigation. When a call fails, every tool returns `{ "error": "<message>" }` instead of throwing, because Chrome replaces a thrown error with `OperationError: Tool execution failed.` Each `outputSchema` has `"type": "object"` at the root, which MCP clients require, and lists that error object as a `oneOf` branch, so an agent that validates results against the schema also accepts errors.
+
+Tools that take a `path` accept a path that starts with `/` or a full `https://docs.expo.dev` URL. They read or open that path on the current site, so the same input works on previews and in local development. They reject other origins before any request or navigation.
+
+Each call sends a `webmcp_tool_call` event to Google Analytics, through `reportWebMcpToolCall` in `providers/Analytics.tsx`. The event sends `webmcp_tool_name`, `webmcp_outcome` (`success`, `invalid_input`, `not_found`, `error`, or `cancelled`), and `webmcp_tool_page`, the path of the page where the call started. On `not_found` and `error` outcomes, it also sends `webmcp_error` with a fixed reason code (such as `http_404`, `heading`, `skill`, `sidebar_section`, `http_500`, `feedback_rejected`, `kapa_timeout`, or `kapa_error`) or the thrown error's name (such as `TypeError`). `invalid_input` means the input failed a check, in the schema or in the tool. `not_found` means the page, heading, section, or skill does not exist. `error` means any other failure, such as a failed request. The event never includes tool input, such as a search query or feedback text. It follows the same cookie consent rules as the other analytics events.
+
 ## Search
 
 We use Algolia as the main search results provider for our docs. This is set up in the `@expo/styleguide` library, which provides a universal search component that is used in the docs, expo.dev, and EAS dashboard.
@@ -206,7 +238,7 @@ Besides the query, the results are also filtered based on the `version` tag. Thi
 Inside `@expo/styleguide` library, you can see the `facetFilters` set to `[['version:none', 'version:{version}']]` in `packages/search-ui/src/components/CommandMenu.tsx`. Translated to English, this means - search on all pages where `version` is `none`, or the currently selected version.
 
 - All unversioned pages use the version tag `none`
-- All versioned pages use the SDK version (for example, `v51.0.0` or `v50.0.0`)
+- All versioned pages use the SDK version (for example, `v58.0.0` or `v57.0.0`)
 - All pages with `hideFromSearch: true` frontmatter entry don't have the version tag
 
 Currently, the base results for Expo docs are combined with other results from multiple sources, such as:
@@ -230,140 +262,64 @@ The docs are deployed automatically via a GitHub Action each time a PR with docs
 
 If you need to link from one MDX file to another, use the static/full path to this file (avoid relative links):
 
-- From: **tutorial/button.mdx**, to: **introduction/expo.mdx** -> `/introduction/expo`
-- From: **index.mdx**, to: **guides/errors.mdx#tracking-js-errors** -> `/guides/errors/#tracking-javascript-errors`
+- From: **tutorial/add-navigation.mdx**, to: **get-started/create-a-project.mdx** -> `/get-started/create-a-project/`
+- From: **guides/environment-variables.mdx**, to the "System requirements" heading in **get-started/create-a-project.mdx** -> `/get-started/create-a-project/#system-requirements`
 
 Validate all current links by running the `pnpm check-internal-links` script after a build (it scans the exported site in **out**).
 
 ### Update latest version of API reference docs
 
-When we release a new SDK, we copy the `unversioned` directory, and rename it to the new version. Latest version of docs is read from **package.json** so make sure to update the `version` key there as well.
+Two scripts update the docs for a new SDK version. Each script has a GitHub workflow that runs it and opens a PR:
+
+- `pnpm sdk-beta --sdk <major>` (**scripts/sdk-release/beta.ts**) cuts the beta docs. It regenerates the `unversioned` API data, generates the **pages/versions/vNN.0.0** reference docs, and sets `betaVersion` in **package.json**.
+- `pnpm sdk-promote --sdk <major>` (**scripts/sdk-release/promote.ts**) makes the version the latest. It sets the `version` key in **package.json**, removes `betaVersion`, and updates the SDK version in **pages/workflow/upgrading-expo-sdk-walkthrough.mdx**.
+
+The latest version of the docs is read from the `version` key in **package.json**.
 
 Make sure to also grab the upgrade instructions from the release notes blog post and put them in **upgrading-expo-sdk-walkthrough.mdx**.
 
-The `versions` directory is listed on server start to find all available versions. The routes and navbar contents are automatically inferred from the directory structure within `versions`.
+The `versions` directory is listed to find all available versions. The routes and navbar contents are automatically inferred from the directory structure within `versions`.
 
-Since the navbar is automatically generated from the directory structure, the default ordering of the links under each section is alphabetical. However, for many sections, this is not ideal UX. So, if you want to override the alphabetical ordering, manipulate page titles in **constants/navigation.js**.
+Since the navbar is automatically generated from the directory structure, the default ordering of the links under each section is alphabetical. To override the alphabetical ordering, set `sidebar_order` in the frontmatter of a page.
 
 ### Update API reference docs
 
-The API reference docs are generated from the TypeScript source code.
+#### Which data to update and when
 
-This section walks through the process of updating documentation for an Expo package. Throughout this document, we will assume we want to update TypeDoc definitions of property inside `expo-constants` as an example.
+When a public type or [TSDoc comment](https://typedoc.org/documents/Doc_Comments.html) changes, regenerate the references that display it. If no reference uses it, update the package documentation instead. Check prose and examples for behavior changes even when the JSON stays the same.
 
-> For more information on how TypeDoc/JSDoc parses comments, see [**Doc comments in TypeDoc documentation**](https://typedoc.org/documents/Doc_Comments.html).
+1. Find the page's `APISection` in [pages](./pages/). Match each name in the `packageName` string or array to a key in [`PACKAGES_MAPPING`](../tools/src/commands/GenerateDocsAPIData.ts). Each key produces one JSON file. Pages outside the SDK reference can also use this data, as in the [type generation reference](./pages/modules/type-generation-reference.mdx).
+2. Follow the mapped source files and their re-exports. For example, [Expo](../packages/expo/src/Expo.ts) re-exports types from `expo-modules-core`. Named exports from `plugin/src/index.ts` appear only on the main entry where the key matches the package directory and `plugin/tsconfig.json` exists.
+3. Select the affected keys. For example, [Accelerometer](./pages/versions/unversioned/sdk/accelerometer.mdx) uses `expo-accelerometer`. The `-p` option also matches exact values in the mapping entry. A shared source directory like `expo-sensors` selects all its pages. For Expo UI, see the [component and modifier checklist](../packages/expo-ui/CONTRIBUTING.md#before-opening-a-pr).
 
-#### Prerequisites
+#### Update the next SDK reference
 
-Before proceeding, make sure you:
+[Set up Expotools](../CONTRIBUTING.md#set-up-for-development) and run `et generate-docs-api-data -p <key>` from the repository root. This example uses the `et gdad` alias after editing the comment on `expoConfig` in [Constants.types.ts](../packages/expo-constants/src/Constants.types.ts).
 
-- Have [**expo/**](https://github.com/expo/expo) repo cloned on your machine
-- Make sure to [install `direnv`](https://direnv.net/docs/installation.html) and run `direnv allow` at the root of the **expo/** repo.
-- Have gone through the steps mentioned in [**"Download and Setup" in the contribution guideline**](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-download-and-setup).
-- Can run **expo/docs** app **[locally](https://github.com/expo/expo/tree/main/docs#to-run-locally-in-development-mode)**.
-- Can run [`et` (Expotools)](https://github.com/expo/expo/blob/main/tools/README.md) command locally.
-
-Once you have made sure the development setup is ready, proceed to the next section:
-
-#### Step 1: Update the package's TypeDoc
-
-- After you have identified which package docs you want to update, open a terminal window and navigate to that packages directory. For example:
-
-```shell
-# Navigate to expo-constants package directory inside expo/ repo
-cd expo/packages/expo-constants
+```sh
+et gdad -p expo-constants
 ```
 
-- Then, open **.ts** file in your code editor/IDE where you want to make changes/updates.
-- Start the TypeScript build compilation in watch mode using `pnpm build` in the terminal window.
-- Make the update. For example, we want to update the TypeDoc description of [`expoConfig` property](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants)
-  - Inside the **src/** directory, open **Constants.types.ts** file.
-  - Search for `expoConfig` property. It has a current description as shown below:
+The generator reads source from your checkout. If generation fails after an install with `--ignore-scripts`, check for missing build outputs and build only the dependencies you need. The [deployment workflow](../.github/workflows/docs.yml) builds expotools and, on an API data cache miss, `expo-task-manager`.
 
-  ```ts
-  /**
-   * The standard Expo config object defined in `app.json` and `app.config.js` files. For both
-   * classic and modern manifests, whether they are embedded or remote.
-   */
-  expoConfig: ExpoConfig | null;
-  ```
+An unknown selector only prints a warning. Verify the generated filenames and review the diff in [public/static/data/unversioned](./public/static/data/unversioned/). [Preview the page locally](#to-run-locally-in-development-mode) with the unversioned SDK selected.
 
-- In the above example, let's fix the typo by changing `confg` to `config`:
+Commit the relevant JSON with the source change. [PR previews](../.github/workflows/docs-pr.yml) use committed data. Most package-only pushes do not trigger deployment. Qualifying builds on `main` regenerate unversioned data on a cache miss without committing it.
 
-```ts
-/**
- * The standard app config object defined in `app.json` and `app.config.js` files. For both
- * classic and modern manifests, whether they are embedded or remote.
- */
-expoConfig: ExpoConfig | null;
-```
+Changes limited to TSDoc and generated JSON [do not need a changeset](../CONTRIBUTING.md#-recording-package-changes).
 
-- Before moving to the next step, make sure to exit the "watch mode" by pressing `Ctrl + C` from the keyboard.
+#### Update the reference of a released SDK
 
-#### Step 2: Apply TypeDoc updates to expo/docs repo
+For changes the SDK team cherry-picks to `sdk-NN`, generate the released reference from that branch. `--sdk` selects the output directory. The checked-out branch supplies the source. No workflow regenerates released SDK data. The site uses the JSON committed to `main`.
 
-> [!IMPORTANT]
->
-> If you are fixing issues in package's reference or after an SDK version is released, make sure to only update the `unversioned` reference of that package. This way the changes will be reflected in the next SDK version from the `main` branch. Updating the reference for a specific SDK version requires updating that SDK's branch (see collapsible below) and SDK team decides cherry-picking changes for the specific SDK branch (after an SDK version has been released).
+1. Make sure that the code change is on the `main` branch and on the `sdk-NN` branch.
+2. Check out the `sdk-NN` branch and run `et gdad -p <key> --sdk NN`. For example, run `et gdad -p expo-font --sdk 58` on the `sdk-58` branch.
+3. Review the diff and any new files under `docs/public/static/data/vNN.0.0/`. If there are changes, stash only the affected files with `git stash push -u -- <paths>`.
+4. Create a branch from `main`. Run `git stash pop` only if the previous step created a stash.
+5. If the `unversioned` reference is also out of date, run `et gdad -p <key>` on this branch.
+6. Open the pull request against `main`, not against the `sdk-NN` branch.
 
-In the terminal window and run the following command with to generate the JSON data file for the package (which is stored at the location `expo/docs/public/static/data/[SDK-VERSION]`)
-
-- Read the **NOTE** in the below snippet for updating the docs for `unversioned`:
-
-```shell
-et generate-docs-api-data --packageName expo-constants
-
-#### NOTE ####
-# To update a specific SDK reference, run the command by mentioning the SDK version
-et gdad -p expo-constants --sdk 54
-
-# For more information about et command, run: et gdad --help
-```
-
-**Why update `unversioned` docs?** If these are new changes/updates, apply them to `unversioned` to make sure that those changes are part of the next SDK version.
-
-#### Step 3: See the changes in the docs repo
-
-Now, in the terminal window, navigate to **expo/docs** repo and run the command `pnpm dev` to see the changes applied
-
-- Open [http://localhost:3002/](http://localhost:3002/) in the browser and go to the API doc to see the changes you have made. Make sure to select the right SDK version to see the changes in the left sidebar.
-
-<details>
-<summary>Updating versioned documentation data after SDK lifecycle is latest or already released</summary>
-
-When you need to update versioned documentation data late in the SDK lifecycle, follow these steps:
-
-1. Ensure the related code change exists on the `main` branch and `sdk *` branch.
-
-2. Make branch changes:
-
-- Switch to the `sdk *` branch and make your changes
-- Run command: `et gdad -p expo-library --sdk 52`, where `expo-library` is the library you want to update and `52` is the SDK version.
-- Store/shelf the changes locally (you can use `git stash`)
-
-3. Update `main` branch:
-
-- Switch back to `main` branch
-- Run command: `et gdad -p expo-library`
-
-4. Finalize changes:
-
-- Add previously stored versioned `expo-library.json` to the main changeset
-- Create as a Pull Request
-
-</details>
-
-#### Tips
-
-##### Disable changelog
-
-After making changes, when you are opening the PR, consider adding `<!-- disable:changelog-checks -->` in the PR description if the changes you are making are docs-related changes (such as updating the field description or fixing a typo, and so on).
-
-This will make sure that the ExpoBot on GitHub will not complain about updating the package's changelog (some of these changes, as described above, are not worth mentioning in the changelog).
-
-##### Use the correct package name
-
-Some of the packages have documentation spread over multiple pages. For example, `expo-sensors` package has a separate overview page in Expo Sensors reference, and rest of the information is separated into components such as, `Accelerometer`, `Gyroscope`, `Magnetometer`, and more. For such packages, always make sure to check the [name of the package](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts#L24) for `et` command.
+Edit released MDX pages under `pages/versions/vNN.0.0/` and copy applicable changes to `pages/versions/unversioned/`.
 
 ### Sync app config with the schema
 
@@ -414,6 +370,29 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 | `darkSrc` | Optional. Path to the dark-theme image. Rendered via `<picture>` and shown when the user has the dark theme active.                                        |
 | `alt`     | **Required**. Alt text describing the component preview for screen readers.                                                                                |
 
+To show the code of an example with its preview for each platform, use the `ComponentExample` component. Put the fenced code block of the example inside the component:
+
+```mdx
+import { ComponentExample } from '~/ui/components/ComponentExample';
+
+<ComponentExample
+  title="SwitchExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-switch-basic-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-switch-basic-android-dark.webp',
+    alt: 'A switch in the off position',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-switch-basic-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-switch-basic-ios-dark.webp',
+    alt: 'A switch in the off position',
+  }}>
+
+{/* Add the fenced code block of the example here */}
+
+</ComponentExample>
+```
+
 ### Add video links from Expo's YouTube channel
 
 To reference a video from Expo's YouTube channel, use the `VideoBoxLink` component. This component is imported from `~/ui/components/VideoBoxLink`.
@@ -421,14 +400,16 @@ To reference a video from Expo's YouTube channel, use the `VideoBoxLink` compone
 ```tsx
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-<VideoBoxLink videoId="Gk7RHDWsLsQ" title="Required title" description="Optional" />;
+<VideoBoxLink videoId="Gk7RHDWsLsQ" title="Required title" description="Required description" />;
 ```
 
-| Param       | Description                                                                                                                                                                        |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `videoId`   | **Required**. The ID of the video from YouTube. You can find this in the URL of the video. For example, in `https://www.youtube.com/watch?v=Gk7RHDWsLsQ`, the ID is `Gk7RHDWsLsQ`. |
-| title       | **Required**. The title of the video.                                                                                                                                              |
-| description | **Optional**. The description of the video.                                                                                                                                        |
+| Param         | Description                                                                                                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `videoId`     | **Required**. The ID of the video from YouTube. You can find this in the URL of the video. For example, in `https://www.youtube.com/watch?v=Gk7RHDWsLsQ`, the ID is `Gk7RHDWsLsQ`. |
+| `title`       | **Required**. The title of the video.                                                                                                                                              |
+| `description` | **Required**. The description of the video.                                                                                                                                        |
+| `time`        | **Optional**. The start time in seconds. The link opens the video at this time.                                                                                                    |
+| `uploadDate`  | **Optional**. The upload date of the video in `YYYY-MM-DD` format. Without it, the component looks up the date from the `videoId`.                                                 |
 
 ### Add code block
 
@@ -472,16 +453,17 @@ Fenced code blocks support dynamic variable substitution using `{{variableName}}
 
 | Variable                  | Example value | Description                   |
 | ------------------------- | ------------- | ----------------------------- |
-| `{{iosDeploymentTarget}}` | `15.1`        | Minimum iOS deployment target |
+| `{{iosDeploymentTarget}}` | `16.4`        | Minimum iOS deployment target |
 | `{{androidVersion}}`      | `7`           | Minimum Android version       |
-| `{{compileSdkVersion}}`   | `36`          | Android compileSdkVersion     |
+| `{{compileSdkVersion}}`   | `37`          | Android compileSdkVersion     |
 | `{{targetSdkVersion}}`    | `36`          | Android targetSdkVersion      |
-| `{{reactNativeVersion}}`  | `0.83`        | React Native version          |
-| `{{reactVersion}}`        | `19.2.0`      | React version                 |
-| `{{xcodeVersion}}`        | `26.2`        | Minimum Xcode version         |
-| `{{nodeVersion}}`         | `20.19.x`     | Minimum Node.js version       |
-| `{{expoSdkVersion}}`      | `55.0.0`      | Expo SDK version              |
-| `{{expoSdkMajorVersion}}` | `55`          | Expo SDK major version number |
+| `{{buildToolsVersion}}`   | `37.0.0`      | Android buildToolsVersion     |
+| `{{reactNativeVersion}}`  | `0.88`        | React Native version          |
+| `{{reactVersion}}`        | `19.3.0`      | React version                 |
+| `{{xcodeVersion}}`        | `26.4`        | Minimum Xcode version         |
+| `{{nodeVersion}}`         | `22.13.x`     | Minimum Node.js version       |
+| `{{expoSdkVersion}}`      | `58.0.0`      | Expo SDK version              |
+| `{{expoSdkMajorVersion}}` | `58`          | Expo SDK major version number |
 
 **Usage in a fenced code block:**
 
@@ -497,7 +479,7 @@ Fenced code blocks support dynamic variable substitution using `{{variableName}}
     ```
 ```
 
-The rendered output will show the resolved values (for example, `"expo": "~55.0.0"`). The copy button also copies the resolved values.
+The rendered output will show the resolved values (for example, `"expo": "~58.0.0"`). The copy button also copies the resolved values.
 
 All variables are defined in `common/code-utilities.ts` and sourced from `sdkVersionValues` in `ui/components/SDKTables/utils.ts`, which reads `@expo/sdk-compatibility/data`. To add a new variable, add a new key to the object returned by `buildVariablesForSdk` in `common/code-utilities.ts`.
 
@@ -510,7 +492,7 @@ Snacks are a great way to add instantly-runnable examples to our docs. The [`Sna
 
 <!-- prettier-ignore -->
 ```mdx
-import SnackInline from '~/components/plugins/SnackInline';
+import { SnackInline } from '~/ui/components/Snippet';
 
 <SnackInline label='My Example Label' dependencies={['array of', 'packages', 'this Snack relies on']}>
     ```js
@@ -570,13 +552,13 @@ import { Tabs, Tab } from '~/ui/components/Tabs';
 
 To ignore a page from the search result, use `hideFromSearch: true` on that page. This removes the `<meta name="docsearch:version">` tag from that page and filters it from our facet-based search.
 
-Please note that `hideFromSearch` only prevents the page from showing up in the internal docs search (Algolia). The page will still show up in search engine results like Google. To hide a page from search engine results, you need to edit the sitemap that is generated via our Next.js config (**next.config.js**).
+Please note that `hideFromSearch` only prevents the page from showing up in the internal docs search (Algolia). The page will still show up in search engine results like Google. To hide a page from search engine results, you need to edit the sitemap that is generated via our Next.js config (**next.config.ts**), which calls **scripts/create-sitemap.js**.
 
-### Exclude directories from the sidebar
+### Exclude pages from the sidebar
 
-Certain directories are excluded from the sidebar to prevent it from getting too long and unnavigable. You can find a list of these directories, and add new ones, in **constants/navigation.js** under `hiddenSections`.
+The sidebar sections are defined in **constants/navigation.js**. A new page does not appear in the sidebar until you register it in that file.
 
-If you just want to hide a single page from the sidebar, set `hideInSidebar: true` in the page metadata.
+If you just want to hide a single page from the sidebar, set `hidden: true` in the page metadata.
 
 ### Use `Terminal` component for shell commands snippets
 
@@ -586,12 +568,14 @@ Whenever shell commands are used or referred, use `Terminal` component to make t
 
 | Option          | Type                              | Description                                                                                                                                                                    |
 | --------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `cmd`           | `string[]`                        | **Required**. Lines to render. Use `$` to mark commands, `#` for comments, and empty strings for spacing.                                                                      |
+| `cmd`           | `string[]` or an object           | **Required**. Lines to render. Use `$` to mark commands, `#` for comments, and empty strings for spacing.                                                                      |
 | `cmdCopy`       | `string`                          | **Optional**. Overrides the auto-generated copy text. Helpful when multiple commands should be chained (for example with `&&`) or when you want to control the copied content. |
 | `title`         | `string`                          | **Optional**. Overrides the default header label of "Terminal".                                                                                                                |
 | `browserAction` | `{ href: string; label: string }` | **Optional**. Adds a launch button in the header that opens the link in a new tab—ideal for flows that continue in a web UI.                                                   |
 | `hideOverflow`  | `boolean`                         | **Optional**. Prevents horizontal scrollbars when you prefer the content to clip instead of scroll.                                                                            |
 | `className`     | `string`                          | **Optional**. Additional utility classes for adjusting layout or spacing around the snippet.                                                                                   |
+
+To show a command for each package manager, pass an object to `cmd` with `npm`, `yarn`, `pnpm`, and `bun` keys. Each key takes an array of lines.
 
 ```mdx
 import { Terminal } from '~/ui/components/Snippet';
@@ -650,7 +634,7 @@ Pass `open` to render the block expanded by default:
 
 ### Use callouts
 
-Four different types of callouts can be used with markdown syntax for `> ...` blockquote. Each callout represents a purpose.
+Five different types of callouts can be used with markdown syntax for `> ...` blockquote. Each callout represents a purpose.
 
 ```md
 > Normal callout that doesn't demand much attention but is required to add as a note.

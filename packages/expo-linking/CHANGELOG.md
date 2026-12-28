@@ -1,16 +1,92 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
+
+- [Web] Stop encoding query parameter values twice in `createURL()`. `parse()` now returns the values that were passed to `createURL()`. ([#51788](https://github.com/expo/expo/pull/51788) by [@sebxt](https://github.com/sebxt))
+- Updated dependencies. ([#55709](https://github.com/expo/expo/pull/55709))
+  - expo-constants@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53076](https://github.com/expo/expo/pull/53076) by [@tsapeta](https://github.com/tsapeta))
+- Resolve `openURL` with `true` on every platform, including web. ([#53900](https://github.com/expo/expo/pull/53900) by [@huntie](https://github.com/huntie))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55229](https://github.com/expo/expo/pull/55229))
+  - expo-constants@59.0.0
+
+## 58.0.14
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.13
+
+## 58.0.13
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.12
+
+## 58.0.12
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.11
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-constants@58.0.10
+
+## 58.0.10
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.9
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Stop decoding query parameter values twice in `parse()`. Values with percent-encoded `%`, `+` or `@` were altered, and malformed percent-encoding threw a `URIError`. ([#50289](https://github.com/expo/expo/pull/50289) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Add `unwrapDevLaunchURL()` to resolve the URL an app should route from an Expo Go or development build launch URL, dropping the reserved `__expo_*` params. ([#50289](https://github.com/expo/expo/pull/50289) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Updated dependencies. ([#50762](https://github.com/expo/expo/pull/50762), [#49511](https://github.com/expo/expo/pull/49511), [#50661](https://github.com/expo/expo/pull/50661))
+  - expo-constants@58.0.9
+
+## 58.0.8 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.7 — 2026-09-25
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.6 — 2026-09-23
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.5 — 2026-09-22
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.4 — 2026-09-21
 
 ### 🎉 New features
 
 - [iOS] Ignore the fingerprint-check trigger URL, so it never becomes the initial URL `getLinkingURL()` returns. ([#49494](https://github.com/expo/expo/pull/49494) by [@vonovak](https://github.com/vonovak))
-
-### 🐛 Bug fixes
-
-### 💡 Others
 
 ## 58.0.3 — 2026-09-16
 

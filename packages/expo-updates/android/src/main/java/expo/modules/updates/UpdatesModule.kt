@@ -3,6 +3,7 @@ package expo.modules.updates
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import expo.modules.core.logging.localizedMessageWithCauseLocalizedMessage
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
@@ -19,10 +20,12 @@ import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updates.reloadscreen.ReloadScreenOptions
 import expo.modules.updates.statemachine.UpdatesStateContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.lang.ref.WeakReference
 import java.util.Date
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import expo.modules.kotlin.types.OptimizedRecord
 
 private const val UpdatesStateChangeEvent = "Expo.nativeUpdatesStateChangeEvent"
@@ -50,15 +53,15 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     }
 
     OnStartObserving(UpdatesStateChangeEvent) {
-      UpdatesController.setUpdatesEventManagerObserver(WeakReference(this@UpdatesModule))
+      UpdatesController.setUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnStopObserving(UpdatesStateChangeEvent) {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnDestroy {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     AsyncFunction("reload") Coroutine { options: ReloadScreenOptions? ->
@@ -69,7 +72,11 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     AsyncFunction("checkForUpdateAsync") Coroutine { ->
       when (val result = UpdatesController.instance.checkForUpdate()) {
         is IUpdatesController.CheckForUpdateResult.ErrorResult -> {
-          throw CodedException("ERR_UPDATES_CHECK", "Failed to check for update", result.error)
+          throw CodedException(
+            "ERR_UPDATES_CHECK",
+            "Failed to check for update: ${result.error.localizedMessageWithCauseLocalizedMessage()}",
+            result.error
+          )
         }
 
         is IUpdatesController.CheckForUpdateResult.NoUpdateAvailable -> {
@@ -103,7 +110,11 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     AsyncFunction("fetchUpdateAsync") Coroutine { ->
       when (val result = UpdatesController.instance.fetchUpdate()) {
         is IUpdatesController.FetchUpdateResult.ErrorResult -> {
-          throw CodedException("ERR_UPDATES_FETCH", "Failed to download new update", result.error)
+          throw CodedException(
+            "ERR_UPDATES_FETCH",
+            "Failed to download new update: ${result.error.localizedMessageWithCauseLocalizedMessage()}",
+            result.error
+          )
         }
 
         is IUpdatesController.FetchUpdateResult.Failure -> {
@@ -148,15 +159,7 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     }
 
     AsyncFunction("clearLogEntriesAsync") Coroutine { ->
-      clearLogEntries(context.filesDir) { error ->
-        if (error != null) {
-          throw CodedException(
-            "ERR_UPDATES_READ_LOGS",
-            "There was an error when clearing the expo-updates log file",
-            error
-          )
-        }
-      }
+      clearLogEntries(context.filesDir)
     }
 
     Function("setUpdateURLAndRequestHeadersOverride") { configOverride: UpdatesConfigurationOverrideParam? ->
@@ -207,16 +210,38 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
               if (entry.stacktrace != null) {
                 putStringArray("stacktrace", entry.stacktrace.toTypedArray())
               }
+              if (entry.key != null) {
+                putString("key", entry.key)
+              }
+              if (entry.values != null) {
+                putBundle(
+                  "values",
+                  Bundle().apply {
+                    entry.values.forEach { (name, value) -> putString(name, value) }
+                  }
+                )
+              }
             }
           }
       }
 
-    internal suspend fun clearLogEntries(filesDirectory: File, completionHandler: (_: Exception?) -> Unit) {
-      val reader = UpdatesLogReader(filesDirectory)
-      reader.purgeLogEntries(
-        olderThan = Date(),
-        completionHandler
-      )
+    internal suspend fun clearLogEntries(filesDirectory: File) = suspendCancellableCoroutine { continuation ->
+      UpdatesLogReader(filesDirectory).clearLogEntries { error ->
+        if (!continuation.isActive) {
+          return@clearLogEntries
+        }
+        if (error != null) {
+          continuation.resumeWithException(
+            CodedException(
+              "ERR_UPDATES_READ_LOGS",
+              "There was an error when clearing the expo-updates log file",
+              error
+            )
+          )
+        } else {
+          continuation.resume(Unit)
+        }
+      }
     }
   }
 

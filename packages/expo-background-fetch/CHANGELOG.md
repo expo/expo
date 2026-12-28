@@ -1,14 +1,73 @@
 # Changelog
 
-## Unpublished
+## 59.0.2
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- Updated dependencies. ([#54451](https://github.com/expo/expo/pull/54451), [#55708](https://github.com/expo/expo/pull/55708))
+  - expo-task-manager@59.0.2
 
-### 🐛 Bug fixes
+## 59.0.1
 
-### 💡 Others
+### Patch Changes
+
+- Updated dependencies. ([#45029](https://github.com/expo/expo/pull/45029), [#55498](https://github.com/expo/expo/pull/55498))
+  - expo-task-manager@59.0.1
+
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#53275](https://github.com/expo/expo/pull/53275), [#53972](https://github.com/expo/expo/pull/53972), [#52630](https://github.com/expo/expo/pull/52630), [#51701](https://github.com/expo/expo/pull/51701), [#55229](https://github.com/expo/expo/pull/55229), [#51306](https://github.com/expo/expo/pull/51306), [#54355](https://github.com/expo/expo/pull/54355), [#51594](https://github.com/expo/expo/pull/51594), [#54475](https://github.com/expo/expo/pull/54475), [#51592](https://github.com/expo/expo/pull/51592), [#51593](https://github.com/expo/expo/pull/51593))
+  - expo-task-manager@59.0.0
+
+## 58.0.11
+
+### Patch Changes
+
+- Updated dependencies. ([#51570](https://github.com/expo/expo/pull/51570))
+  - expo-task-manager@58.0.12
+
+## 58.0.10
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50881](https://github.com/expo/expo/pull/50881), [#49498](https://github.com/expo/expo/pull/49498))
+  - expo-task-manager@58.0.11
+
+## 58.0.9
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#50762](https://github.com/expo/expo/pull/50762))
+  - expo-task-manager@58.0.10
+
+## 58.0.8 — 2026-09-28
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.7 — 2026-09-25
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.6 — 2026-09-23
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.5 — 2026-09-22
+
+_This version does not introduce any user-facing changes._
+
+## 58.0.4 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.3 — 2026-09-16
 

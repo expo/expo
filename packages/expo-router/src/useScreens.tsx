@@ -1,10 +1,9 @@
 'use client';
 
-import React, { use, useEffect, useMemo } from 'react';
+import React, { use, useEffect, useLayoutEffect, useMemo } from 'react';
 
 import type { LoadedRoute, RouteNode } from './Route';
 import {
-  getValidInitialRouteName,
   ScreenErrorBoundaryContext,
   SuspenseFallbackContext,
   Route,
@@ -14,20 +13,24 @@ import {
 import { useColorSchemeChangesIfNeeded } from './global-state/utils';
 // Direct import to prevent a require cycle
 import { useCurrentRouteInfo } from './hooks/useCurrentRouteInfo';
-import EXPO_ROUTER_IMPORT_MODE from './import-mode';
-import { isRouteGuarded, useGuardRedirect, type GuardedRedirects } from './layouts/GuardContext';
+import {
+  isRouteBlocked,
+  isRouteGuarded,
+  useResolvedGuard,
+  type GuardedRedirects,
+} from './layouts/GuardContext';
 import { Redirect } from './link/Redirect';
 import { ZoomTransitionEnabler } from './link/zoom/ZoomTransitionEnabler';
 import { ZoomTransitionTargetContextProvider } from './link/zoom/zoom-transition-context-providers';
 import { LoaderRouteLifecycle } from './loaders/LoaderRouteLifecycle';
 import { resolveLoaderPath } from './loaders/resolveLoaderPath';
 import { getContextKey } from './matchers';
-import { unstable_navigationEvents } from './navigationEvents';
 import {
   hasParam,
   INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME,
   removeParams,
 } from './navigationParams';
+import { isEnabled as isPerformanceEnabled, mark } from './performance';
 import { Screen } from './primitives';
 import type { BottomTabNavigationEventMap } from './react-navigation/bottom-tabs';
 import {
@@ -43,11 +46,12 @@ import {
   type ScreenListeners,
 } from './react-navigation/native';
 import type { NativeStackNavigationEventMap } from './react-navigation/native-stack';
+import { getValidInitialRouteName } from './routeNode';
 import type { UnknownOutputParams } from './types';
+import { useIsFocused } from './useIsFocused';
 import { getSingularId } from './utils/getSingularId';
 import { EmptyRoute } from './views/EmptyRoute';
-import { useActivityThreshold } from './views/NavigationActivityContext';
-import { NavigationAwareActivity } from './views/NavigationAwareActivity';
+import { RouteActivity } from './views/NavigationAwareActivity';
 import {
   SuspenseFallback as DefaultSuspenseFallback,
   type SuspenseFallbackProps,
@@ -190,15 +194,21 @@ export function useSortedScreens<
   const sorted = children.length
     ? getSortedChildren(children, order, getValidInitialRouteName(node))
     : [];
-  return React.useMemo(() => {
-    const screensWithGuarded = sorted.map((value) => {
-      const route = value.route.route;
-      return { ...value, isGuarded: isRouteGuarded(route, guardedRedirects) };
-    });
-    return screensWithGuarded.map((value) => {
-      return routeToScreen(value.route, value.props, value.isGuarded, value.routeSource);
-    });
-  }, [sorted, guardedRedirects]);
+  return React.useMemo(
+    () =>
+      sorted
+        // A blocked route is not declared, so the navigator removes it in the same render.
+        .filter((value) => !isRouteBlocked(value.route.route, guardedRedirects, node))
+        .map((value) =>
+          routeToScreen(
+            value.route,
+            value.props,
+            isRouteGuarded(value.route.route, guardedRedirects),
+            value.routeSource
+          )
+        ),
+    [sorted, guardedRedirects, node]
+  );
 }
 
 function fromImport(
@@ -276,27 +286,8 @@ export function getQualifiedRouteComponent(value: RouteNode) {
   let LayoutSuspenseFallback: React.ComponentType<SuspenseFallbackProps> | undefined;
 
   // TODO: This ensures sync doesn't use React.lazy, but it's not ideal.
-  if (EXPO_ROUTER_IMPORT_MODE === 'lazy') {
-    ScreenComponent = React.lazy<React.ComponentType<any>>(() => {
-      const res = value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>;
-      // NOTE(@kitten): React.lazy supports promise likes, which we can use to ensure that
-      // the route is synchronously available, if the `loadRoute` method returns a loaded route
-      // synchronously
-      if (!('then' in res)) {
-        return {
-          then(resolve) {
-            const ret = fromImport(value, res);
-            return Promise.resolve(resolve ? resolve(ret) : ret);
-          },
-        } as PromiseLike<{ default: React.ComponentType<any> }>;
-      } else {
-        return res.then(fromImport.bind(null, value));
-      }
-    });
-
-    if (__DEV__) {
-      ScreenComponent.displayName = `AsyncRoute(${value.route})`;
-    }
+  if (process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy') {
+    ScreenComponent = createAsyncScreenComponent(value);
   } else {
     const res = value.loadRoute() as LoadedRoute;
     const result = fromImport(value, res);
@@ -332,12 +323,10 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     };
   }) {
     const routeInfo = useCurrentRouteInfo();
-    const isFocused = navigation.isFocused();
     const InheritedSuspenseFallback = use(SuspenseFallbackContext);
     const ScreenErrorBoundary = use(ScreenErrorBoundaryContext);
-    const activityThreshold = useActivityThreshold();
-    const redirectHref = useGuardRedirect(value.route);
-    const isGuarded = redirectHref !== undefined;
+    const guard = useResolvedGuard({ routeName: value.route });
+    const isGuarded = guard !== undefined;
     const isRouteType = value.type === 'route';
     const resolvedLoaderPath = useMemo(() => {
       if (!isRouteType || isGuarded) {
@@ -349,7 +338,7 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     }, [isGuarded, isRouteType, routeInfo]);
 
     const ResolvedSuspenseFallback =
-      EXPO_ROUTER_IMPORT_MODE === 'lazy'
+      process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy'
         ? DefaultSuspenseFallback
         : (LayoutSuspenseFallback ?? InheritedSuspenseFallback ?? DefaultSuspenseFallback);
     const providedSuspenseFallback =
@@ -373,23 +362,12 @@ export function getQualifiedRouteComponent(value: RouteNode) {
       });
     }, [navigation]);
 
-    useEffect(() => {
-      if (__DEV__ && isFocused && isGuarded && redirectHref == null) {
-        console.warn(
-          'All routes in this navigator are protected. Ensure at least one route is accessible.'
-        );
-      }
-    }, [isFocused, isGuarded, redirectHref]);
-
     const hasRouteKey = !!route?.key;
 
-    if (isGuarded) {
-      // A `null` href means guarded with no destination to redirect to (every
-      // candidate is also guarded): render nothing but keep the screen registered
-      // so the navigator and its state stay mounted.
+    if (guard) {
       return (
         <Route node={value} params={route?.params}>
-          {redirectHref != null ? <Redirect href={redirectHref} /> : null}
+          <Redirect href={guard.href} />
         </Route>
       );
     }
@@ -416,7 +394,7 @@ export function getQualifiedRouteComponent(value: RouteNode) {
               retained route shell, which aborts pending work and causes a later visit to refetch.
               Activity visibility and transition-attempt ownership need explicit lifecycle APIs. */}
           {resolvedLoaderPath && <LoaderRouteLifecycle path={resolvedLoaderPath} />}
-          {unstable_navigationEvents.isEnabled() && isRouteType && hasRouteKey && (
+          {isPerformanceEnabled() && isRouteType && hasRouteKey && (
             <AnalyticsListeners navigation={navigation} screenId={route.key} />
           )}
           <ZoomTransitionTargetContextProvider route={route}>
@@ -432,13 +410,7 @@ export function getQualifiedRouteComponent(value: RouteNode) {
                   params={(route?.params ?? {}) as SuspenseFallbackProps['params']}
                 />
               }>
-              {isRouteType && typeof activityThreshold === 'number' ? (
-                <NavigationAwareActivity hideWhenNestedAtLevel={activityThreshold}>
-                  {screenContent}
-                </NavigationAwareActivity>
-              ) : (
-                screenContent
-              )}
+              <RouteActivity type={value.type}>{screenContent}</RouteActivity>
             </React.Suspense>
           </ZoomTransitionTargetContextProvider>
         </SuspenseFallbackContext>
@@ -454,24 +426,72 @@ export function getQualifiedRouteComponent(value: RouteNode) {
   return BaseRoute;
 }
 
+/** Loads the route with `React.lazy` when the screen renders, and again after a failed load. */
+export function createAsyncScreenComponent(value: RouteNode): React.ComponentType<any> {
+  const createLazyScreen = () => {
+    const Lazy: React.ComponentType<any> = React.lazy<React.ComponentType<any>>(() => {
+      const res = value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>;
+      // NOTE(@kitten): React.lazy supports promise likes, which we can use to ensure that
+      // the route is synchronously available, if the `loadRoute` method returns a loaded route
+      // synchronously
+      if (!('then' in res)) {
+        return {
+          then(resolve) {
+            const ret = fromImport(value, res);
+            return Promise.resolve(resolve ? resolve(ret) : ret);
+          },
+        } as PromiseLike<{ default: React.ComponentType<any> }>;
+      } else {
+        return res.then(fromImport.bind(null, value), (error: unknown) => ({
+          default: createFailedScreen(error, () => {
+            LazyScreen = createLazyScreen();
+          }),
+        }));
+      }
+    });
+
+    if (__DEV__) {
+      Lazy.displayName = `AsyncRoute(${value.route})`;
+    }
+    return Lazy;
+  };
+  let LazyScreen = createLazyScreen();
+
+  return function AsyncScreen(props: object) {
+    return <LazyScreen {...props} />;
+  };
+}
+
+/** Throws a failed route load to the nearest error boundary after commit, once `reset` has prepared the next load. */
+function createFailedScreen(error: unknown, reset: () => void) {
+  return function FailedAsyncRoute() {
+    useLayoutEffect(() => {
+      // A rejected `React.lazy` stays rejected, and a reset before commit makes React load the route again at once.
+      reset();
+      throw error;
+    }, []);
+    return null;
+  };
+}
+
 function AnalyticsListeners({
   navigation,
   screenId,
 }: {
-  navigation: EventConsumer<EventMapBase> & {
-    isFocused(): boolean;
-  };
+  navigation: EventConsumer<EventMapBase>;
   screenId: string;
 }) {
   const hasEmittedPagePreloadedRef = React.useRef(false);
   const hasBlurredRef = React.useRef(true);
   const routeInfo = useCurrentRouteInfo();
 
-  const isFocused = navigation.isFocused();
+  // Read focus from render context. `navigation.isFocused()` can return the navigator's
+  // previous state during render, so a first push would look like a preload.
+  const isFocused = useIsFocused();
 
   const emitPagePreloaded = React.useEffectEvent(() => {
     if (routeInfo && !isFocused) {
-      unstable_navigationEvents.emit('pagePreloaded', {
+      mark('expo-router:page-preloaded', {
         pathname: routeInfo.pathname,
         params: routeInfo.params,
         segments: routeInfo.segments,
@@ -488,25 +508,26 @@ function AnalyticsListeners({
     }
   }, []);
 
-  useEffect(() => {
+  const emitPageRemoved = React.useEffectEvent(() => {
     if (routeInfo) {
-      return () => {
-        unstable_navigationEvents.emit('pageRemoved', {
-          pathname: routeInfo.pathname,
-          params: routeInfo.params,
-          segments: routeInfo.segments,
-          screenId,
-        });
-      };
+      mark('expo-router:page-removed', {
+        pathname: routeInfo.pathname,
+        params: routeInfo.params,
+        segments: routeInfo.segments,
+        screenId,
+      });
     }
-    return () => {};
-  }, [routeInfo?.params, routeInfo?.pathname, routeInfo?.segments, screenId]);
+  });
+
+  useEffect(() => {
+    return () => emitPageRemoved();
+  }, []);
 
   // Emit `pageFocused` from an effect — not during render — so it fires after the
   // focused screen's content has committed. `hasBlurredRef` deduplicates across both paths.
   useEffect(() => {
     if (isFocused && routeInfo && hasBlurredRef.current) {
-      unstable_navigationEvents.emit('pageFocused', {
+      mark('expo-router:page-focused', {
         pathname: routeInfo.pathname,
         params: routeInfo.params,
         segments: routeInfo.segments,
@@ -522,7 +543,7 @@ function AnalyticsListeners({
         // If the screen was not blurred, don't emit focused again
         // hasBlurredRef will be false when the screen was initially focused
         if (hasBlurredRef.current) {
-          unstable_navigationEvents.emit('pageFocused', {
+          mark('expo-router:page-focused', {
             pathname: routeInfo.pathname,
             params: routeInfo.params,
             segments: routeInfo.segments,
@@ -532,7 +553,7 @@ function AnalyticsListeners({
         }
       });
       const cleanBlur = navigation.addListener('blur', () => {
-        unstable_navigationEvents.emit('pageBlurred', {
+        mark('expo-router:page-blurred', {
           pathname: routeInfo.pathname,
           params: routeInfo.params,
           segments: routeInfo.segments,

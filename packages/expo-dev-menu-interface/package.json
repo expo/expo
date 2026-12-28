@@ -1,8 +1,12 @@
 {
   "name": "expo-dev-menu-interface",
-  "version": "58.0.0",
+  "version": "59.0.1",
   "description": "Interface for expo-dev-menu",
   "main": "index.js",
+  "scripts": {
+    "precompile-ios": "et prebuild-package-for-publish",
+    "prepack": "expo-module prepack"
+  },
   "keywords": [
     "expo",
     "react-native",
@@ -22,6 +26,10 @@
   "author": "650 Industries, Inc.",
   "license": "MIT",
   "homepage": "https://docs.expo.dev",
+  "devDependencies": {
+    "@expo/internal-scripts": "workspace:*",
+    "react-native": "0.89.1"
+  },
   "peerDependencies": {
     "expo": "*"
   }

@@ -65,9 +65,24 @@ class PlaceholderDownsampleStrategy(
 
 class ContentFitDownsampleStrategy(
   private val target: ImageViewWrapperTarget,
-  private val contentFit: ContentFit
+  private val contentFit: ContentFit,
+  private val decodeFormat: DecodeFormat
 ) : CustomDownsampleStrategy() {
   private var wasTriggered = false
+  private val safeStrategy = SafeDownsampleStrategy(decodeFormat)
+
+  /**
+   * The size of the source that this request decoded, or -1 when the decoder has not called
+   * [getScaleFactor], for example on a memory cache hit.
+   */
+  @Volatile
+  var decodedSourceWidth = -1
+    private set
+
+  @Volatile
+  var decodedSourceHeight = -1
+    private set
+
   override fun getScaleFactor(
     sourceWidth: Int,
     sourceHeight: Int,
@@ -80,12 +95,17 @@ class ContentFitDownsampleStrategy(
     if (!wasTriggered) {
       target.sourceWidth = sourceWidth
       target.sourceHeight = sourceHeight
+      decodedSourceWidth = sourceWidth
+      decodedSourceHeight = sourceHeight
       wasTriggered = true
     }
 
-    // The size of the container is unknown, we don't know what to do, so we just run the default scale.
+    // Always check the hardware bitmap size limit to prevent Canvas crashes on large images
+    val safeScale = safeStrategy.getScaleFactor(sourceWidth, sourceHeight, requestedWidth, requestedHeight)
+
+    // The size of the container is unknown, we need to use the safe scale factor to avoid Canvas crashes
     if (requestedWidth == Target.SIZE_ORIGINAL || requestedHeight == Target.SIZE_ORIGINAL) {
-      return 1f
+      return min(1f, safeScale)
     }
 
     val aspectRation = calculateScaleFactor(
@@ -95,8 +115,8 @@ class ContentFitDownsampleStrategy(
       requestedHeight.toFloat()
     )
 
-    // We don't want to upscale the image
-    return min(1f, aspectRation)
+    // We don't want to upscale the image or Canvas crashes on large images
+    return min(min(1f, aspectRation), safeScale)
   }
 
   private fun calculateScaleFactor(
@@ -131,7 +151,25 @@ class ContentFitDownsampleStrategy(
     sourceHeight: Int,
     requestedWidth: Int,
     requestedHeight: Int
-  ) = SampleSizeRounding.QUALITY
+  ): SampleSizeRounding {
+    val safeScale = safeStrategy.getScaleFactor(sourceWidth, sourceHeight, requestedWidth, requestedHeight)
+    if (requestedWidth == Target.SIZE_ORIGINAL || requestedHeight == Target.SIZE_ORIGINAL) {
+      if (safeScale < 1f) {
+        return SampleSizeRounding.MEMORY
+      }
+    } else {
+      val aspectRatio = calculateScaleFactor(
+        sourceWidth.toFloat(),
+        sourceHeight.toFloat(),
+        requestedWidth.toFloat(),
+        requestedHeight.toFloat()
+      )
+      if (safeScale < min(1f, aspectRatio)) {
+        return SampleSizeRounding.MEMORY
+      }
+    }
+    return SampleSizeRounding.QUALITY
+  }
 }
 
 /**
@@ -151,7 +189,7 @@ class SafeDownsampleStrategy(
       return 1f
     }
 
-    val sourceSize = sourceWidth * sourceHeight * decodeFormat.toBytes()
+    val sourceSize = sourceWidth.toLong() * sourceHeight * decodeFormat.toBytes()
     if (sourceSize <= maxBitmapSize) {
       return 1f
     }

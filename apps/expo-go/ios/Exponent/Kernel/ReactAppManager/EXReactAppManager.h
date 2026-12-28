@@ -42,8 +42,6 @@ typedef enum EXReactAppManagerStatus {
 @property (nonatomic, readonly) BOOL isReactHostRunning;
 @property (nonatomic, readonly) EXReactAppManagerStatus status;
 @property (nonatomic, readonly) UIView *rootView;
-@property (nonatomic, readonly) NSString *scopedDocumentDirectory;
-@property (nonatomic, readonly) NSString *scopedCachesDirectory;
 @property (nonatomic, strong) id reactHost;
 @property (nonatomic, readonly) RCTModuleRegistry *reactModuleRegistry;
 @property (nonatomic, strong) ExpoAppInstance *expoAppInstance;

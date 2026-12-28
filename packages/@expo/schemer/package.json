@@ -1,6 +1,6 @@
 {
   "name": "@expo/schemer",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Centralized scheme validation library for Expo",
   "homepage": "https://github.com/expo/expo/tree/main/packages/@expo/schemer#readme",
   "bugs": {
@@ -33,10 +33,10 @@
   },
   "dependencies": {
     "@expo/schema-utils": "workspace:*",
-    "probe-image-size": "^7.1.0"
+    "probe-image-size": "^7.4.0"
   },
   "devDependencies": {
-    "@types/probe-image-size": "^7.2.4",
-    "expo-module-scripts": "workspace:*"
+    "@expo/internal-scripts": "workspace:*",
+    "@types/probe-image-size": "^7.2.4"
   }
 }

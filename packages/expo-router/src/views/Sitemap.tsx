@@ -37,7 +37,7 @@ export function getNavOptions(): NativeStackNavigationOptions {
       borderBottomColor: '#323232',
     },
     header: () => {
-      const WrapperElement = Platform.OS === 'android' ? SafeAreaView : View;
+      const WrapperElement = process.env.EXPO_OS === 'android' ? SafeAreaView : View;
       return (
         <WrapperElement style={styles.header}>
           <View style={styles.headerContent}>
@@ -70,7 +70,7 @@ function SitemapInner() {
     () => sitemap?.children.filter(({ isInternal }) => !isInternal) ?? [],
     [sitemap]
   );
-  const Wrapper = Platform.OS === 'android' ? SafeAreaView : View;
+  const Wrapper = process.env.EXPO_OS === 'android' ? SafeAreaView : View;
   return (
     <Wrapper style={styles.container} testID="expo-router-sitemap">
       <ScrollView
@@ -99,7 +99,7 @@ function SitemapItem({ node, level = 0 }: SitemapItemProps) {
     () => node.children.length > 0 || node.contextKey.match(/_layout\.[jt]sx?$/),
     [node]
   );
-  const info = node.isInitial ? 'Initial' : node.isGenerated ? 'Generated' : '';
+  const info = node.isGenerated ? 'Generated' : '';
 
   if (isLayout) {
     return <LayoutSitemapItem node={node} level={level} info={info} />;
@@ -243,7 +243,7 @@ function SystemInfo() {
     return HERMES_VERSION;
   };
 
-  const locationOrigin = window.location.origin;
+  const locationOrigin = window.location?.origin;
   const expoSdkVersion = Constants.expoConfig?.sdkVersion || 'Unknown';
   const hermesVersion = getHermesVersion();
 

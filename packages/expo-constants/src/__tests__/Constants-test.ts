@@ -15,6 +15,33 @@ it(`defines a linking URI`, () => {
   }
 });
 
+describe(`native constants`, () => {
+  beforeEach(() => {
+    jest.resetModules();
+  });
+
+  afterEach(() => {
+    jest.dontMock('../ExponentConstants');
+  });
+
+  it(`are read on first access`, () => {
+    const getSystemFonts = jest.fn(() => ['Helvetica']);
+    jest.doMock('../ExponentConstants', () => {
+      const ExponentConstants = {};
+      Object.defineProperty(ExponentConstants, 'systemFonts', {
+        get: getSystemFonts,
+        enumerable: true,
+      });
+      return ExponentConstants;
+    });
+    const ConstantsWithMock = require('../Constants').default;
+    expect(getSystemFonts).not.toHaveBeenCalled();
+    expect(ConstantsWithMock.systemFonts).toEqual(['Helvetica']);
+    expect(ConstantsWithMock.systemFonts).toEqual(['Helvetica']);
+    expect(getSystemFonts).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe(`manifest`, () => {
   const fakeEmbeddedAppConfig: ExpoConfig = {
     name: 'manifest',

@@ -32,17 +32,8 @@ public class DocumentPickerModule: Module, PickingResultHandler {
       documentPickerVC.presentationController?.delegate = pickerDelegate
       documentPickerVC.allowsMultipleSelection = options.multiple
 
-      if UIDevice.current.userInterfaceIdiom == .pad {
-        let viewFrame = currentVc.view.frame
-        documentPickerVC.popoverPresentationController?.sourceRect = CGRect(
-          x: viewFrame.midX,
-          y: viewFrame.maxY,
-          width: 0,
-          height: 0
-        )
-        documentPickerVC.popoverPresentationController?.sourceView = currentVc.view
-        documentPickerVC.modalPresentationStyle = .pageSheet
-      }
+      SceneGeometry.anchorPopover(of: documentPickerVC, to: currentVc.view)
+      documentPickerVC.modalPresentationStyle = .pageSheet
       currentVc.present(documentPickerVC, animated: true)
     }.runOnQueue(.main)
   }
@@ -138,6 +129,15 @@ public class DocumentPickerModule: Module, PickingResultHandler {
       .contentModificationDate?.timeIntervalSince1970
     // Convert to milliseconds and ensure integer value to match the Web API spec.
     let lastModifiedMs = Int64((lastModified ?? Date().timeIntervalSince1970) * 1000)
+
+    // The system puts the picked copy in the shared temporary directory, which a scoped app context can't read.
+    if !copy, let config = appContext?.config, config.scoped {
+      let directory = config.temporaryDirectory.appendingPathComponent("DocumentPicker", isDirectory: true).path
+      newUrl = URL(
+        fileURLWithPath: fileSystem.generatePath(inDirectory: directory, withExtension: "." + documentUrl.pathExtension)
+      )
+      try FileManager.default.moveItem(at: documentUrl, to: newUrl)
+    }
 
     return DocumentInfo(
       uri: newUrl.absoluteString,

@@ -1,5 +1,4 @@
 import * as Linking from 'expo-linking';
-import { Platform } from 'react-native';
 
 import {
   parsePathAndParamsFromExpoGoLink,
@@ -26,10 +25,10 @@ export function getInitialURL(): ReturnType<
   if (typeof window === 'undefined') {
     return '';
   }
-  if (Platform.OS === 'web' && window.location?.href) {
+  if (process.env.EXPO_OS === 'web' && window.location?.href) {
     return window.location.href;
   }
-  if (Platform.OS === 'ios') {
+  if (process.env.EXPO_OS === 'ios') {
     // Use the new Expo API for iOS. This has better support for App Clips and handoff.
     const url = Linking.getLinkingURL();
     return (
@@ -54,7 +53,14 @@ let _rootURL: string | undefined;
 
 export function getRootURL(): string {
   if (_rootURL === undefined) {
-    _rootURL = Linking.createURL('/');
+    try {
+      _rootURL = Linking.createURL('/');
+    } catch {
+      // `createURL` throws in production when the app has no `scheme`.
+      // The root URL only seeds the initial route, so the root path is enough.
+      _rootURL = '/';
+      return _rootURL;
+    }
     if (isExpoGo) {
       _rootURL = parsePathFromExpoGoLink(_rootURL);
     }

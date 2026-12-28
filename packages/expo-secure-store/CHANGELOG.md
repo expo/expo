@@ -1,14 +1,40 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [iOS][Internal] Read the keychain service from the app context configuration, so Expo Go can store the items of each project separately. ([#54975](https://github.com/expo/expo/pull/54975) by [@alanjhughes](https://github.com/alanjhughes))
 
-### 🐛 Bug fixes
+## 59.0.0
 
-### 💡 Others
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS][Internal] Let a subclass of `SecureStoreModule` change the keychain service, so Expo Go can store the items of each project separately. ([#54780](https://github.com/expo/expo/pull/54780) by [@behenate](https://github.com/behenate))
+- [Android] Fix `setItemAsync` resolving when the value was not written to disk. A write or delete that does not reach disk no longer changes the value that later reads return. ([#52131](https://github.com/expo/expo/pull/52131) by [@behenate](https://github.com/behenate))
+- Add `canUseDeviceCredentialsAuthentication` function and `requireAuthentication: 'deviceCredentials'` for device credential fallback (on Android, requires API 30+). On Android, entries written with `'deviceCredentials'` are not backward compatible with older versions and may be deleted after a downgrade.
+
+  Add `requireAuthentication: 'none'` and the `AuthenticationMethod` type, and deprecate boolean values for `requireAuthentication` - `true` and `false` still work but log a deprecation warning.
+
+  ([#41409](https://github.com/expo/expo/pull/41409) by [@JakubKorytko](https://github.com/JakubKorytko))
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.2
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 58.0.0 — 2026-09-10
 

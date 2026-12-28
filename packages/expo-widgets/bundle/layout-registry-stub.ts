@@ -19,6 +19,9 @@ const noopLiveActivityFactory = {
   getInstances() {
     return [];
   },
+  addStartListener() {
+    return { remove() {} };
+  },
 };
 
 export function createWidget(name: string, layout: string, initialProps?: Record<string, unknown>) {
@@ -31,6 +34,25 @@ export function createWidget(name: string, layout: string, initialProps?: Record
 
 export function createLiveActivity() {
   return noopLiveActivityFactory;
+}
+
+const noopCustomNotificationFactory = {
+  post() {
+    return Promise.resolve({});
+  },
+  get() {
+    return Promise.resolve(null);
+  },
+  getActive() {
+    return Promise.resolve([]);
+  },
+  cancelAll() {
+    return Promise.resolve();
+  },
+};
+
+export function createCustomNotification() {
+  return noopCustomNotificationFactory;
 }
 
 export function addUserInteractionListener() {

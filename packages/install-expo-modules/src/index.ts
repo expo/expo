@@ -2,10 +2,13 @@
 
 import { getConfig } from '@expo/config';
 import type { ModPlatform } from '@expo/config-plugins';
-import { compileModsAsync } from '@expo/config-plugins';
+import { IOSConfig, compileModsAsync } from '@expo/config-plugins';
 import chalk from 'chalk';
 import { Command } from 'commander';
+import fs from 'fs';
+import path from 'path';
 import prompts from 'prompts';
+import semver from 'semver';
 
 import {
   shouldUpdateAgpVersionAsync,
@@ -18,6 +21,11 @@ import {
   withIosDeploymentTarget,
 } from './plugins/ios/withIosDeploymentTarget';
 import { withIosModules } from './plugins/ios/withIosModules';
+import { assertNoLegacySourceUrl } from './plugins/ios/withIosModulesAppDelegate';
+import {
+  getSceneDelegatePath,
+  migrateSceneDelegateLayout,
+} from './plugins/ios/withIosSceneDelegate';
 import { withSwiftVersion } from './plugins/ios/withSwiftVersion';
 import { withXCParseXcodeProjectBaseMod } from './plugins/ios/withXCParseXcodeProject';
 import type { VersionInfo } from './utils/expoVersionMappings';
@@ -147,6 +155,21 @@ async function runAsync() {
   }
   if (platformIos && !(await promptUpgradeIosDeployTargetAsync(projectRoot, iosDeploymentTarget))) {
     return;
+  }
+
+  if (platformIos && sdkVersion && semver.gte(sdkVersion, '58.0.0')) {
+    const appDelegate = IOSConfig.Paths.getAppDelegate(projectRoot);
+    const sceneDelegatePath = getSceneDelegatePath(appDelegate.path);
+    const sceneDelegate = fs.existsSync(sceneDelegatePath)
+      ? fs.readFileSync(sceneDelegatePath, 'utf8')
+      : null;
+    if (sceneDelegate) {
+      assertNoLegacySourceUrl(sceneDelegate, sdkVersion, path.basename(sceneDelegatePath));
+    }
+    if (appDelegate.language === 'swift') {
+      assertNoLegacySourceUrl(appDelegate.contents, sdkVersion);
+      migrateSceneDelegateLayout({ appDelegate: appDelegate.contents, sceneDelegate });
+    }
   }
 
   const cliIntegration = supportCliIntegration && (await promptCliIntegrationAsync());

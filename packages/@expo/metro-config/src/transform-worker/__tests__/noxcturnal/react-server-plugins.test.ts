@@ -1,8 +1,10 @@
 import * as babel from '@babel/core';
 import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   defineNativePipeline,
   NativeTransformError,
@@ -103,6 +105,9 @@ const loadedBabelPresetExpo = require(
   path.join(__dirname, '../../../../../../babel-preset-expo/src')
 );
 const babelPresetExpo = loadedBabelPresetExpo.default ?? loadedBabelPresetExpo;
+const { reactClientReferencesPlugin } = require(
+  path.join(__dirname, '../../../../../../babel-preset-expo/src/plugins/client-module-proxy-plugin')
+);
 const requireFromBabelPresetExpo = createRequire(
   path.join(__dirname, '../../../../../../babel-preset-expo/package.json')
 );
@@ -452,15 +457,100 @@ it.each([
   expect(result.result.code).not.toContain('react/compiler-runtime');
 });
 
-it('keeps compiled Expo workspace client directives on the Babel path', async () => {
-  const result = await transformNodeModuleWithNoxcturnal({
-    filename: '/repo/packages/expo-router/build/value.js',
-    projectRoot: '/repo/apps/example',
-    source: `'use client'; module.exports = 1;`,
-    options: options({ dev: true }),
-    isDefaultExpoTransformer: true,
+it.each([
+  [true, undefined, workspaceFilename],
+  [false, undefined, workspaceFilename],
+  [true, 'node', workspaceFilename],
+  [false, 'node', workspaceFilename],
+  [true, 'node', filename],
+  [false, 'node', filename],
+] as const)(
+  'matches Babel for client directives (dev: %s, environment: %s, filename: %s)',
+  async (dev, environment, filename) => {
+    const source = `"use client"; module.exports = 1;`;
+    const input = {
+      filename,
+      projectRoot: '/repo/apps/example',
+      source,
+      options: options({ dev, customTransformOptions: { engine: 'hermes', environment } }),
+      isDefaultExpoTransformer: true,
+      config: fullConfig(),
+    };
+    const babelResult = babel.transformSync(source, {
+      filename: input.filename,
+      babelrc: false,
+      configFile: false,
+      plugins: [reactClientReferencesPlugin],
+      caller: {
+        name: 'metro',
+        isServer: environment === 'node',
+        isReactServer: false,
+        projectRoot: input.projectRoot,
+      } as babel.TransformCaller,
+    });
+    expect(canonicalModuleBody(babelResult!.code!)).toBe(canonicalModuleBody(source));
+
+    const result = await transformNodeModuleWithNoxcturnal(input);
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') return;
+    expect(canonicalModuleBody(result.result.code)).toBe(canonicalModuleBody(source));
+
+    const metroResult = await transformFileFullyWithNoxcturnal(input);
+    expect(metroResult.status).toBe('complete');
+    if (metroResult.status !== 'complete') return;
+    expect(canonicalModuleBody(metroResult.result.code, true)).toBe(canonicalModuleBody(source));
+    expect(metroResult.dependencies).toEqual([]);
+    expect(metroResult.result.metadata.reactClientReference).toBeUndefined();
+  }
+);
+
+describe.each([
+  ['client', undefined],
+  ['node', 'node'],
+] as const)('mixed client directives in %s bundles', (_name, environment) => {
+  const transform = (source: string) =>
+    transformFileFullyWithNoxcturnal({
+      filename: '/repo/packages/expo-router/build/value.js',
+      projectRoot: '/repo/apps/example',
+      source,
+      options: options({ dev: true, customTransformOptions: { engine: 'hermes', environment } }),
+      isDefaultExpoTransformer: true,
+      config: fullConfig(),
+    });
+
+  it.each([
+    `"use client"; "use server"; export async function save() { return 1; }`,
+    `"use server"; "use client"; export async function save() { return 1; }`,
+  ])('reports conflicting client and server directives: %s', async (source) => {
+    await expect(transform(source)).rejects.toThrow(
+      'both a "use client" and a "use server" directive'
+    );
   });
-  expect(result).toEqual({ status: 'fallback', reason: 'expo-directive' });
+
+  it('creates a DOM component proxy natively', async () => {
+    const result = await transform(
+      `"use client"; "use dom"; export default function Component() { return null; }`
+    );
+
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') return;
+    expect(result.result.code).toContain('_Expo_DOMProxyComponent');
+    expect(result.result.code).toContain('WebView');
+    expect(result.result.code).not.toContain('return null');
+    expect(result.result.metadata.expoDomComponentReference).toBe(
+      './../../packages/expo-router/build/value.js'
+    );
+  });
+
+  it('compiles a client file that only mentions "use server" natively', async () => {
+    const result = await transform(
+      `"use client";\n// calls a "use server" action\nexport const value = 1;`
+    );
+
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') return;
+    expect(result.result.code).not.toContain('createServerReference');
+  });
 });
 
 it('creates React Server client proxies natively', async () => {
@@ -613,26 +703,33 @@ it('excludes Flow type declarations from client proxy exports', async () => {
   expect(result.result.metadata.proxyExports).toEqual(['value']);
 });
 
-it("keeps conflicting React Server directives on Babel's diagnostic path", async () => {
-  const result = await transformFileFullyWithNoxcturnal({
-    filename: '/app/src/conflict.js',
-    projectRoot: '/app',
-    source: `"use client"; "use server"; export const value = 1;`,
-    options: options({
-      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
-    }),
-    isDefaultExpoTransformer: true,
-    config: fullConfig(),
-  });
-
-  expect(result.status).toBe('fallback');
-  if (result.status !== 'fallback') return;
-  expect(result.reason).toContain('conflicting-client-server-directives');
+it.each([
+  `"use client"; "use server"; export const value = 1;`,
+  `"use server"; "use client"; export const value = 1;`,
+])('reports conflicting React Server directives: %s', async (source) => {
+  await expect(
+    transformFileFullyWithNoxcturnal({
+      filename: '/app/src/conflict.js',
+      projectRoot: '/app',
+      source,
+      options: options({
+        customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+      }),
+      isDefaultExpoTransformer: true,
+      config: fullConfig(),
+    })
+  ).rejects.toThrow('both a "use client" and a "use server" directive');
 });
 
 it("matches Babel's client-side server reference proxy", async () => {
   const candidate = '/app/actions/save.ts';
   const source = `"use server";
+    export type { Options } from './options';
+    type Result = number;
+    export type { Result };
+    import type { Payload } from './payload';
+    import * as helpers from './helpers';
+    export { Payload, helpers };
     export async function save() { return 1; }
     export const remove = async () => 2;
     export default async function reset() { return 3; }`;
@@ -665,19 +762,65 @@ it("matches Babel's client-side server reference proxy", async () => {
     } as babel.TransformCaller,
   });
   const babelMetadata = babelResult?.metadata as
-    | { proxyExports?: string[]; reactServerReference?: string }
+    | { reactServerExportNames?: string[]; reactServerReference?: string }
     | undefined;
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
-  expect(native.result.metadata.proxyExports).toEqual(babelMetadata?.proxyExports);
+  expect(native.result.metadata.reactServerExportNames).toEqual(['save', 'remove', 'default']);
+  expect(native.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
   expect(native.result.metadata.reactServerReference).toBe(babelMetadata?.reactServerReference);
   expect(native.result.code).toContain('createServerReference');
   expect(native.result.code).toContain('./actions/save.ts#save');
   expect(native.result.code).not.toContain('return 1');
 });
 
-it('retains inline client-bundle server actions for Babel', async () => {
+it('creates client-side server references for export names that are not identifiers', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/save.ts',
+    projectRoot: '/app',
+    source: `"use server"; const a = async () => {}; export { a as "a-b", a as if };`,
+    options: options({ customTransformOptions: { engine: 'hermes' } }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.metadata.reactServerExportNames).toEqual(['a-b', 'if']);
+  const moduleExports: Record<string, unknown> = {};
+  new Function('__d', result.result.code)((factory: Function) => {
+    factory(
+      globalThis,
+      () => ({ createServerReference: (id: string) => id, callServerRSC: null }),
+      (value: unknown) => value,
+      (value: unknown) => value,
+      { exports: moduleExports },
+      moduleExports,
+      []
+    );
+  });
+  expect(moduleExports).toEqual({ 'a-b': './actions/save.ts#a-b', if: './actions/save.ts#if' });
+});
+
+it('skips client-side server references for a default namespace export', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/save.ts',
+    projectRoot: '/app',
+    source: `"use server"; import * as ns from './b'; export default ns; export async function save() {}`,
+    options: options({ customTransformOptions: { engine: 'hermes' } }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.metadata.reactServerExportNames).toEqual(['save']);
+});
+
+it('leaves inline client-bundle server actions unchanged, like Babel', async () => {
   const result = await transformFileFullyWithNoxcturnal({
     filename: '/app/actions/inline.ts',
     projectRoot: '/app',
@@ -687,9 +830,11 @@ it('retains inline client-bundle server actions for Babel', async () => {
     config: fullConfig(),
   });
 
-  expect(result.status).toBe('fallback');
-  if (result.status !== 'fallback') return;
-  expect(result.reason).toContain('expo-client-server-directive-boundary:expo-directive');
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.code).toContain('"use server"');
+  expect(result.result.code).not.toContain('createServerReference');
+  expect(result.result.metadata.reactServerExportNames).toBeUndefined();
 });
 
 it.each([false, true])("matches Babel's native DOM component proxy in dev=%s", async (dev) => {
@@ -713,6 +858,7 @@ it.each([false, true])("matches Babel's native DOM component proxy in dev=%s", a
     filename: candidate,
     babelrc: false,
     configFile: false,
+    compact: false,
     comments: false,
     presets: [[babelPresetExpo, { reanimated: false }]],
     caller: {
@@ -730,12 +876,17 @@ it.each([false, true])("matches Babel's native DOM component proxy in dev=%s", a
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
+  expect(native.result.metadata.expoDomComponentReference).toBe('./components/Card.tsx');
   expect(native.result.metadata.expoDomComponentReference).toBe(
     babelMetadata?.expoDomComponentReference
   );
-  expect(native.result.code).toContain('expo/dom/internal');
+  expect(native.dependencies.map(({ name }) => name)).toContain('expo/dom/internal');
   if (dev) expect(native.result.code).toContain('DOM(Card)');
-  expect(native.result.code).toContain(dev ? 'Card.tsx?file=' : '.html');
+  const expectedFilePath = dev
+    ? '"Card.tsx?file=" + "./components/Card.tsx"'
+    : JSON.stringify(createHash('md5').update('./components/Card.tsx').digest('hex') + '.html');
+  expect(native.result.code).toContain(expectedFilePath);
+  expect(babelResult?.code).toContain(expectedFilePath);
   expect(native.result.code).not.toContain('<main>');
 });
 
@@ -764,3 +915,131 @@ it.each([
     expect(result.reason).toContain('dom-component-');
   }
 );
+
+it.each(['one', '"one"', '["one"]'])(
+  'extracts an inline server action from an object method with key %s',
+  async (key) => {
+    const result = await transformFileFullyWithNoxcturnal({
+      filename: '/app/actions.ts',
+      projectRoot: '/app',
+      source: `export function createActions(value) {
+        return { async ${key}() { "use server"; return value; } };
+      }`,
+      options: options({
+        platform: 'web',
+        customTransformOptions: { environment: 'react-server' },
+      }),
+      isDefaultExpoTransformer: true,
+      config: fullConfig(),
+    });
+
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') return;
+    expect(() => babel.parseSync(result.result.code, { sourceType: 'script' })).not.toThrow();
+    expect(result.result.code).toContain('registerServerReference');
+    expect(result.result.code).toContain('.bind(null,');
+    expect(result.result.code).toContain('"./actions.ts"');
+    expect(result.result.metadata.reactServerExportNames).toEqual([
+      expect.stringContaining('$$INLINE_ACTION'),
+    ]);
+  }
+);
+
+describe('project-relative filenames', () => {
+  const projectRoot = '/workspace/apps/mobile';
+
+  function transform(
+    filename: string,
+    source: string,
+    customTransformOptions: JsTransformOptions['customTransformOptions'] = {},
+    dev = false
+  ) {
+    const result = transformFileFullyWithNoxcturnalSync({
+      filename,
+      source,
+      projectRoot,
+      isDefaultExpoTransformer: true,
+      options: options({
+        dev,
+        inlinePlatform: false,
+        customTransformOptions: { engine: 'hermes', ...customTransformOptions },
+      }),
+      config: fullConfig(),
+    });
+    if (result.status !== 'complete') throw new Error(result.reason);
+    return result.result;
+  }
+
+  it.each([
+    {
+      name: 'client reference',
+      filename: 'components/Card.tsx',
+      source: '"use client"; export const value = 1;',
+      environment: 'react-server',
+      metadata: 'reactClientReference',
+      moduleId: './components/Card.tsx',
+    },
+    {
+      name: 'server reference',
+      filename: 'actions/save.ts',
+      source: '"use server"; export async function save() { return 1; }',
+      environment: undefined,
+      metadata: 'reactServerReference',
+      moduleId: './actions/save.ts#save',
+    },
+    {
+      name: 'server action registration',
+      filename: '../shared/actions.ts',
+      source: '"use server"; export async function save() { return 1; }',
+      environment: 'react-server',
+      metadata: 'reactServerReference',
+      moduleId: './../shared/actions.ts',
+    },
+  ])('resolves the $name against the app root while keeping its module ID relative', (testCase) => {
+    const result = transform(testCase.filename, testCase.source, {
+      environment: testCase.environment,
+    });
+    const absoluteFilename = path.resolve(projectRoot, testCase.filename);
+    expect(result.metadata[testCase.metadata]).toBe(pathToFileURL(absoluteFilename).href);
+    expect(result.code).toContain(JSON.stringify(testCase.moduleId));
+  });
+
+  it.each([false, true])(
+    'keeps DOM component references relative to the app root in dev=%s',
+    (dev) => {
+      const filename = 'components/Card.tsx';
+      const result = transform(
+        filename,
+        '"use dom"; export default function Card() { return null; }',
+        {},
+        dev
+      );
+      const outputKey = './components/Card.tsx';
+      expect(result.metadata.expoDomComponentReference).toBe(outputKey);
+      expect(result.code).toContain(
+        dev
+          ? '"Card.tsx?file=" + "./components/Card.tsx"'
+          : createHash('md5').update(outputKey).digest('hex') + '.html'
+      );
+      expect(result.code).not.toContain(projectRoot);
+    }
+  );
+
+  it.each(['app/_layout.tsx', 'app/value+api.tsx'])(
+    'retains the DOM component boundary for a relative app path: %s',
+    (filename) => {
+      expect(() =>
+        transform(filename, '"use dom"; export default function Route() { return null; }')
+      ).toThrow(/dom-component-(?:layout|api)-route/);
+    }
+  );
+
+  it.each(['../mobile-other/_layout.tsx', '../mobile-other/value+api.tsx'])(
+    "matches Babel's DOM validation for a relative sibling path sharing the app prefix: %s",
+    (filename) => {
+      expect(() =>
+        transform(filename, '"use dom"; export default function Card() { return null; }')
+      ).toThrow(/dom-component-(?:layout|api)-route/);
+    }
+  );
+});

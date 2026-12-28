@@ -1,8 +1,10 @@
 // Copyright 2023-present 650 Industries. All rights reserved.
 
 import CoreLocation
-import CoreMotion
 import ExpoModulesCore
+#if canImport(ExpoLocationObjC)
+import ExpoLocationObjC
+#endif
 
 private let EVENT_LOCATION_CHANGED = "Expo.locationChanged"
 private let EVENT_HEADING_CHANGED = "Expo.headingChanged"
@@ -11,7 +13,7 @@ private let EVENT_MOTION_ACTIVITY_CHANGED = "Expo.motionActivityChanged"
 
 public final class LocationModule: Module {
   private lazy var locationStreamers = [Int: BaseStreamer]()
-  private lazy var motionActivityStreamers = [Int: MotionActivityStreamer]()
+  private lazy var motionActivityWatches = [Int: MotionActivityWatch]()
 
   private var taskManager: EXTaskManagerInterface {
     get throws {
@@ -29,15 +31,14 @@ public final class LocationModule: Module {
 
     OnCreate {
       let permissionsManager = self.appContext?.permissions
-      EXPermissionsMethodsDelegate.register(
-        [
-          EXLocationPermissionRequester(),
-          EXForegroundPermissionRequester(),
-          EXBackgroundLocationPermissionRequester(),
-          MotionActivityPermissionRequester()
-        ],
-        withPermissionsManager: permissionsManager
-      )
+      let requesters: [EXPermissionsRequester] = [
+        EXLocationPermissionRequester(),
+        EXForegroundPermissionRequester(),
+        EXBackgroundLocationPermissionRequester(),
+        MotionActivityPermissionRequester()
+      ]
+      EXPermissionsMethodsDelegate.register(requesters, withPermissionsManager: permissionsManager)
+      MotionActivityRegistry.warnOnceIfCompanionIsMissing()
     }
 
     AsyncFunction("getProviderStatusAsync") {
@@ -92,11 +93,11 @@ public final class LocationModule: Module {
       return nil
     }
 
-    AsyncFunction("watchDeviceHeading") { (watchId: Int) in
+    AsyncFunction("watchDeviceHeading") { (watchId: Int, options: HeadingOptions) in
       try ensureForegroundLocationPermissions(appContext)
 
-      let options = LocationOptions(accuracy: .bestForNavigation, distanceInterval: 0)
-      let streamer = await DeviceHeadingStreamer(options: options)
+      let locationOptions = LocationOptions(accuracy: .bestForNavigation, distanceInterval: 0)
+      let streamer = await DeviceHeadingStreamer(options: locationOptions, headingOptions: options)
 
       locationStreamers[watchId] = streamer
 
@@ -106,11 +107,7 @@ public final class LocationModule: Module {
           for try await heading in try streamer.streamDeviceHeading() {
             sendEvent(EVENT_HEADING_CHANGED, [
               "watchId": watchId,
-              "heading": [
-                "trueHeading": heading.trueHeading,
-                "magHeading": heading.magneticHeading,
-                "accuracy": normalizeAccuracy(heading.headingAccuracy)
-              ]
+              "heading": exportHeading(heading)
             ])
           }
         } catch let exception as Exception {
@@ -122,48 +119,7 @@ public final class LocationModule: Module {
     }
 
     AsyncFunction("watchMotionActivityImplAsync") { (watchId: Int) in
-      guard CMMotionActivityManager.isActivityAvailable() else {
-        throw Exceptions.MotionActivityUnavailable()
-      }
-      let authorizationStatus = CMMotionActivityManager.authorizationStatus()
-      guard authorizationStatus != .denied && authorizationStatus != .restricted else {
-        throw Exceptions.MotionActivityUnauthorized()
-      }
-
-      let streamer = MotionActivityStreamer()
-      motionActivityStreamers[watchId] = streamer
-
-      // Start streaming in a detached task so the returned promise resolves immediately.
-      Task {
-        do {
-          for try await activity in try streamer.streamMotionActivity() {
-            // CMMotionActivity reports one confidence value for the whole reading.
-            // Detected entries receive that confidence; undetected entries receive 0 (Low).
-            let confidence = activity.confidence.rawValue
-            func entry(_ detected: Bool) -> [String: Any] {
-              ["detected": detected, "confidence": detected ? confidence : 0]
-            }
-            sendEvent(EVENT_MOTION_ACTIVITY_CHANGED, [
-              "watchId": watchId,
-              "activity": [
-                "activities": [
-                  "automotive": entry(activity.automotive),
-                  "cycling":    entry(activity.cycling),
-                  "running":    entry(activity.running),
-                  "walking":    entry(activity.walking),
-                  "stationary": entry(activity.stationary),
-                  "unknown":    entry(activity.unknown),
-                ],
-                "timestamp": activity.startDate.timeIntervalSince1970 * 1000
-              ]
-            ])
-          }
-        } catch let exception as Exception {
-          sendEvent(EVENT_LOCATION_ERROR, ["watchId": watchId, "reason": exception.reason])
-        } catch {
-          sendEvent(EVENT_LOCATION_ERROR, ["watchId": watchId, "reason": error.localizedDescription])
-        }
-      }
+      try watchMotionActivity(watchId: watchId)
     }
 
     AsyncFunction("removeWatchAsync") { (watchId: Int) in
@@ -172,10 +128,7 @@ public final class LocationModule: Module {
       }
       locationStreamers[watchId] = nil
 
-      if let streamer = motionActivityStreamers[watchId] {
-        streamer.stopStreaming()
-      }
-      motionActivityStreamers[watchId] = nil
+      motionActivityWatches.removeValue(forKey: watchId)?.stop()
     }
 
     AsyncFunction("geocodeAsync") { (address: String) in
@@ -263,9 +216,6 @@ public final class LocationModule: Module {
       guard CLLocationManager.isMonitoringAvailable(for: CLCircularRegion.self) else {
         throw Exceptions.GeofencingUnavailable()
       }
-      guard try taskManager.hasBackgroundModeEnabled("location") else {
-        throw Exceptions.LocationUpdatesUnavailable()
-      }
 
       try taskManager.registerTask(withName: taskName, consumer: EXGeofencingTaskConsumer.self, options: options)
     }
@@ -281,5 +231,38 @@ public final class LocationModule: Module {
     AsyncFunction("hasStartedGeofencingAsync") { (taskName: String) -> Bool in
       return try taskManager.task(withName: taskName, hasConsumerOf: EXGeofencingTaskConsumer.self)
     }
+
+    // Background motion activity
+
+    AsyncFunction("startMotionActivityUpdatesAsync") { (taskName: String, _: [String: Any]) in
+      _ = try MotionActivityRegistry.authorizedProvider()
+      try taskManager.registerTask(withName: taskName, consumer: MotionActivityTaskConsumer.self, options: [:])
+    }
+
+    // Stopping and checking need no companion, so an app can stop a task it saved before the
+    // companion was removed.
+    AsyncFunction("stopMotionActivityUpdatesAsync") { (taskName: String) in
+      let taskManager = try taskManager
+
+      try EXUtilities.catchException {
+        taskManager.unregisterTask(withName: taskName, consumerClass: MotionActivityTaskConsumer.self)
+      }
+    }
+
+    AsyncFunction("hasStartedMotionActivityUpdatesAsync") { (taskName: String) -> Bool in
+      return try taskManager.task(withName: taskName, hasConsumerOf: MotionActivityTaskConsumer.self)
+    }
+  }
+
+  private func watchMotionActivity(watchId: Int) throws {
+    let provider = try MotionActivityRegistry.authorizedProvider()
+    motionActivityWatches[watchId] = provider.watchActivity(
+      onActivity: { [weak self] activity in
+        self?.sendEvent(EVENT_MOTION_ACTIVITY_CHANGED, ["watchId": watchId, "activity": activity])
+      },
+      onUnauthorized: { [weak self] in
+        self?.sendEvent(EVENT_LOCATION_ERROR, ["watchId": watchId, "reason": Exceptions.MotionActivityUnauthorized().reason])
+      }
+    )
   }
 }

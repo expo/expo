@@ -6,8 +6,12 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.annotation.RequiresPermission
 import expo.modules.kotlin.AppContext
-import expo.modules.kotlin.jni.NativeArrayBuffer
-import expo.modules.kotlin.sharedobjects.SharedObject
+import expo.modules.v2.legacyAppContextOrNull
+import io.github.expo.modules.v2.Event
+import io.github.expo.modules.v2.ExpoSharedObject
+import io.github.expo.modules.v2.JS
+import io.github.expo.modules.v2.SharedObject
+import io.github.expo.modules.v2.module
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -16,9 +20,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.UUID
 
-internal const val AUDIO_STREAM_BUFFER = "audioStreamBuffer"
-internal const val AUDIO_STREAM_STATUS = "audioStreamStatus"
 private const val DEFAULT_BUFFER_DURATION_MS = 100
 private val FALLBACK_SAMPLE_RATES = intArrayOf(48000, 44100, 16000, 22050, 8000)
 
@@ -32,12 +35,30 @@ private data class ResolvedAudioConfig(
   val readSize: Int
 )
 
-class AudioStream(
-  appContext: AppContext,
-  private val options: AudioStreamOptions
-) : SharedObject(appContext) {
+internal fun trimToRecordedBytes(byteBuffer: ByteBuffer, bytesRead: Int): ByteBuffer {
+  byteBuffer.limit(bytesRead)
+  return byteBuffer.slice()
+}
 
+@ExpoSharedObject
+class AudioStream @JS constructor(
+  private val options: AudioStreamOptions
+) : SharedObject() {
+
+  @JS
   val id: String = java.util.UUID.randomUUID().toString()
+
+  private val appContext: AppContext?
+    get() = legacyAppContextOrNull
+
+  private val module: AudioModule
+    get() = context.module<AudioModule>() ?: throw AudioModuleNotFoundException()
+
+  @Event(name = "audioStreamStatus")
+  private val onAudioStreamStatus = event<Map<String, Any?>>()
+
+  @Event(name = "audioStreamBuffer")
+  private val onAudioStreamBuffer = event<Map<String, Any?>>()
 
   private var audioRecord: AudioRecord? = null
   private var captureJob: Job? = null
@@ -47,13 +68,73 @@ class AudioStream(
     private set
   var channels: Int = 0
     private set
+
+  @Volatile
   var isStreaming: Boolean = false
     private set
+
+  // Incremented by each start(). A queued buffer event compares it to drop audio from a stopped session.
+  @Volatile
+  private var session: Int = 0
 
   private var startTimeNanos: Long = 0
 
   private var fileWriter: AudioStreamFileWriter? = null
   private val fileWriterLock = Any()
+
+  @JS("sampleRate")
+  val sampleRateFromJS: Int
+    get() = sampleRate
+
+  @JS("channels")
+  val channelsFromJS: Int
+    get() = channels
+
+  @JS("isStreaming")
+  val isStreamingFromJS: Boolean
+    get() = isStreaming
+
+  @JS("start")
+  suspend fun startFromJS(): Unit = module.background {
+    module.checkRecordingPermission()
+    start()
+  }
+
+  @JS("stop")
+  fun stopFromJS() {
+    stop()
+  }
+
+  @JS("startFileRecordingAsync")
+  suspend fun startFileRecordingAsync(options: AudioStreamFileRecordingOptions?): AudioStreamFileRecordingStartResult =
+    module.background {
+      val opts = options ?: AudioStreamFileRecordingOptions()
+      val format = opts.format
+      val file = opts.uri?.let { uri ->
+        val ext = File(uri.toURI()).extension.lowercase()
+        if (ext != format.fileExtension) {
+          throw AudioStreamFileException(
+            "The URI '${File(uri.toURI()).name}' has extension '.$ext' but the chosen format is '${format.value}'. Change the URI extension or the format to match."
+          )
+        }
+        File(uri.toURI())
+      } ?: run {
+        val appContext = module.appContext
+        val parentDir = when (opts.directory ?: RecordingDirectory.CACHE) {
+          RecordingDirectory.CACHE -> appContext.cacheDirectory
+          RecordingDirectory.DOCUMENT -> appContext.persistentFilesDirectory
+        }
+        val dir = File(parentDir, "AudioStream")
+        dir.mkdirs()
+        File(dir, "stream-${UUID.randomUUID()}.${format.fileExtension}")
+      }
+      AudioStreamFileRecordingStartResult(uri = startFileRecording(file, format))
+    }
+
+  @JS("stopFileRecordingAsync")
+  suspend fun stopFileRecordingAsync(): AudioStreamFileRecordingResult = module.background {
+    stopFileRecording()
+  }
 
   @RequiresPermission(Manifest.permission.RECORD_AUDIO)
   fun start() {
@@ -77,6 +158,7 @@ class AudioStream(
     channels = config.channelCount
     audioRecord = recorder
     startTimeNanos = System.nanoTime()
+    session += 1
     isStreaming = true
     emitStatus()
 
@@ -84,13 +166,22 @@ class AudioStream(
   }
 
   fun stop() {
-    if (!isStreaming) return
+    if (!isStreaming) {
+      return
+    }
     isStreaming = false
     captureJob?.cancel()
     captureJob = null
-    audioRecord?.stop()
-    audioRecord?.release()
+    val recorder = audioRecord
     audioRecord = null
+    try {
+      recorder?.stop()
+    } catch (e: IllegalStateException) {
+      // The recorder is not initialized, so there is nothing to stop. It still has to be released.
+      appContext?.jsLogger?.warn("AudioStream: failed to stop the AudioRecord", e)
+    } finally {
+      recorder?.release()
+    }
     emitStatus()
 
     // Auto-finalize any in-progress file recording.
@@ -132,14 +223,18 @@ class AudioStream(
     fileWriter = null
     val currentSampleRate = sampleRate
     val currentChannels = channels
-    AudioStreamFileRecordingResult().apply {
-      uri = writer.file.toURI().toURL()
-      duration = if (currentSampleRate > 0) frames.toDouble() / currentSampleRate else 0.0
-      size = totalSize
-      sampleRate = currentSampleRate
-      channels = currentChannels
+    AudioStreamFileRecordingResult(
+      uri = writer.file.toURI().toURL(),
+      duration = if (currentSampleRate > 0) {
+        frames.toDouble() / currentSampleRate
+      } else {
+        0.0
+      },
+      size = totalSize,
+      sampleRate = currentSampleRate,
+      channels = currentChannels,
       encoding = options.encoding
-    }
+    )
   }
 
   private fun resolveAudioConfig(): ResolvedAudioConfig {
@@ -172,8 +267,16 @@ class AudioStream(
     }
 
     val resolvedMinBuffer = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioEncoding)
-    val bytesPerSample = if (isInt16) 2 else 4
-    val channelCount = if (options.channels == 2) 2 else 1
+    val bytesPerSample = if (isInt16) {
+      2
+    } else {
+      4
+    }
+    val channelCount = if (options.channels == 2) {
+      2
+    } else {
+      1
+    }
     val desiredBufferSize = sampleRate * channelCount * bytesPerSample * DEFAULT_BUFFER_DURATION_MS / 1000
     val bufferSize = maxOf(resolvedMinBuffer, desiredBufferSize)
 
@@ -211,11 +314,12 @@ class AudioStream(
   }
 
   private fun startCaptureLoop(recorder: AudioRecord, config: ResolvedAudioConfig) {
+    val captureSession = session
     captureJob = coroutineScope.launch {
       val readSizeBytes = config.readSize
 
       while (isActive && isStreaming) {
-        readAndEmit(recorder, readSizeBytes, config.channelCount, config.sampleRate)
+        readAndEmit(recorder, readSizeBytes, config.channelCount, config.sampleRate, captureSession)
       }
     }
   }
@@ -224,16 +328,17 @@ class AudioStream(
     recorder: AudioRecord,
     readSizeBytes: Int,
     channels: Int,
-    sampleRate: Int
+    sampleRate: Int,
+    captureSession: Int
   ) {
     val byteBuffer = ByteBuffer.allocateDirect(readSizeBytes).order(ByteOrder.nativeOrder())
     val bytesRead = recorder.read(byteBuffer, readSizeBytes, AudioRecord.READ_BLOCKING)
     if (bytesRead > 0) {
-      byteBuffer.limit(bytesRead)
+      val recorded = trimToRecordedBytes(byteBuffer, bytesRead)
       // Copy PCM bytes before acquiring the lock so the lock covers only the file write,
-      // not the allocation+copy. Write to file before constructing NativeArrayBuffer.
+      // not the allocation+copy.
       val pcmBytes = ByteArray(bytesRead).also { buf ->
-        byteBuffer.duplicate().apply {
+        recorded.duplicate().apply {
           position(0)
           get(buf)
         }
@@ -241,25 +346,25 @@ class AudioStream(
       synchronized(fileWriterLock) {
         fileWriter?.append(pcmBytes)
       }
-      emitBufferEvent(NativeArrayBuffer(byteBuffer), channels, sampleRate)
+      emitBufferEvent(pcmBytes, channels, sampleRate, captureSession)
     }
   }
 
   private fun emitStatus() {
+    val streaming = isStreaming
     appContext?.mainQueue?.launch {
-      emit(
-        AUDIO_STREAM_STATUS,
-        mapOf("isStreaming" to isStreaming)
-      )
+      onAudioStreamStatus(mapOf("isStreaming" to streaming))
     }
   }
 
-  private fun emitBufferEvent(data: NativeArrayBuffer, channels: Int, sampleRate: Int) {
+  private fun emitBufferEvent(data: ByteArray, channels: Int, sampleRate: Int, bufferSession: Int) {
     val timestamp = (System.nanoTime() - startTimeNanos) / 1_000_000_000.0
 
     appContext?.mainQueue?.launch {
-      emit(
-        AUDIO_STREAM_BUFFER,
+      if (!isStreaming || bufferSession != session) {
+        return@launch
+      }
+      onAudioStreamBuffer(
         mapOf(
           "data" to data,
           "sampleRate" to sampleRate,

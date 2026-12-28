@@ -2,6 +2,7 @@ import { render } from '@testing-library/react-native';
 import { View } from 'react-native';
 
 import { AnimatedVisibility, EnterTransition, ExitTransition } from '..';
+import { spring, tween } from '../../modifiers/animation';
 import { ENTER_TRANSITION_SYMBOL, EXIT_TRANSITION_SYMBOL } from '../symbols';
 
 const mockNativeViewFn = jest.fn();
@@ -62,6 +63,18 @@ describe('EnterTransition', () => {
     const t = EnterTransition.scaleIn({ initialScale: 0.5 });
     expect(t[ENTER_TRANSITION_SYMBOL]()).toEqual([{ type: 'scaleIn', initialScale: 0.5 }]);
   });
+
+  it.each([
+    ['expandIn', 'topStart'],
+    ['expandHorizontally', 'start'],
+    ['expandVertically', 'top'],
+  ] as const)('%s accepts animationSpec, expandFrom, and clip', (method, expandFrom) => {
+    const animationSpec = tween({ durationMillis: 200 });
+    const t = (EnterTransition[method] as Function)({ animationSpec, expandFrom, clip: false });
+    expect(t[ENTER_TRANSITION_SYMBOL]()).toEqual([
+      { type: method, animationSpec, expandFrom, clip: false },
+    ]);
+  });
 });
 
 describe('ExitTransition', () => {
@@ -101,6 +114,18 @@ describe('ExitTransition', () => {
     const t = ExitTransition.scaleOut({ targetScale: 0.8 });
     expect(t[EXIT_TRANSITION_SYMBOL]()).toEqual([{ type: 'scaleOut', targetScale: 0.8 }]);
   });
+
+  it.each([
+    ['shrinkOut', 'topStart'],
+    ['shrinkHorizontally', 'start'],
+    ['shrinkVertically', 'top'],
+  ] as const)('%s accepts animationSpec, shrinkTowards, and clip', (method, shrinkTowards) => {
+    const animationSpec = spring({ stiffness: 200 });
+    const t = (ExitTransition[method] as Function)({ animationSpec, shrinkTowards, clip: false });
+    expect(t[EXIT_TRANSITION_SYMBOL]()).toEqual([
+      { type: method, animationSpec, shrinkTowards, clip: false },
+    ]);
+  });
 });
 
 describe('plus() chaining', () => {
@@ -133,8 +158,8 @@ describe('plus() chaining', () => {
 });
 
 describe('AnimatedVisibility', () => {
-  it('passes undefined transitions when not specified', () => {
-    render(<AnimatedVisibility visible />);
+  it('passes undefined transitions when not specified', async () => {
+    await render(<AnimatedVisibility visible />);
 
     const props = mockNativeViewFn.mock.calls[0][0];
     expect(props.visible).toBe(true);
@@ -142,8 +167,8 @@ describe('AnimatedVisibility', () => {
     expect(props.exitTransition).toBeUndefined();
   });
 
-  it('serializes enter and exit transitions to native props', () => {
-    render(
+  it('serializes enter and exit transitions to native props', async () => {
+    await render(
       <AnimatedVisibility
         visible={false}
         enterTransition={EnterTransition.fadeIn({ initialAlpha: 0.5 })}
@@ -156,8 +181,8 @@ describe('AnimatedVisibility', () => {
     expect(props.exitTransition).toEqual([{ type: 'fadeOut' }]);
   });
 
-  it('serializes combined transitions', () => {
-    render(
+  it('serializes combined transitions', async () => {
+    await render(
       <AnimatedVisibility
         visible
         enterTransition={EnterTransition.fadeIn().plus(EnterTransition.expandIn())}
@@ -170,8 +195,8 @@ describe('AnimatedVisibility', () => {
     expect(props.exitTransition).toEqual([{ type: 'fadeOut' }, { type: 'shrinkOut' }]);
   });
 
-  it('passes children through to native view', () => {
-    const { getByTestId } = render(
+  it('passes children through to native view', async () => {
+    const { getByTestId } = await render(
       <AnimatedVisibility visible>
         <View testID="mock-child" />
       </AnimatedVisibility>

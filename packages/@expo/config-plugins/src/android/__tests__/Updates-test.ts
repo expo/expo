@@ -6,8 +6,8 @@ import rnFixture from '../../plugins/__tests__/fixtures/react-native-project';
 import { format } from '../../utils/XML';
 import * as XML from '../../utils/XML';
 import type { AndroidManifest } from '../Manifest';
-import { getMainApplication } from '../Manifest';
-import { readResourcesXMLAsync } from '../Resources';
+import { addMetaDataItemToMainApplication, getMainApplication } from '../Manifest';
+import { ensureDefaultResourceXML, readResourcesXMLAsync } from '../Resources';
 import * as Updates from '../Updates';
 
 async function getFixtureManifestAsync() {
@@ -47,6 +47,7 @@ describe('Android Updates config', () => {
         checkAutomatically: 'ON_ERROR_RECOVERY',
         useEmbeddedUpdate: false,
         enableBsdiffPatchSupport: true,
+        maxUpdatesToKeep: 5,
         codeSigningCertificate: 'hello',
         codeSigningMetadata: {
           alg: 'rsa-v1_5-sha256',
@@ -135,11 +136,64 @@ describe('Android Updates config', () => {
     expect(bsdiffPatchSupport).toHaveLength(1);
     expect(bsdiffPatchSupport[0]!.$['android:value']).toMatch('true');
 
+    const maxUpdatesToKeep = mainApplication['meta-data'].filter(
+      (e) => e.$['android:name'] === 'expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP'
+    );
+    expect(maxUpdatesToKeep).toHaveLength(1);
+    expect(maxUpdatesToKeep[0]?.$['android:value']).toBe('5');
+
     const runtimeVersion = mainApplication['meta-data']?.filter(
       (e) => e.$['android:name'] === 'expo.modules.updates.EXPO_RUNTIME_VERSION'
     );
     expect(runtimeVersion).toHaveLength(1);
     expect(runtimeVersion![0]!.$['android:value']).toMatch('@string/expo_runtime_version');
+  });
+
+  describe('useReactNativeHttpClient', () => {
+    const useReactNativeHttpClientKey = 'expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT';
+
+    async function getUseReactNativeHttpClientEntriesAsync(
+      updates: ExpoConfig['updates'],
+      androidManifest?: AndroidManifest
+    ) {
+      const config: ExpoConfig = {
+        name: 'foo',
+        slug: 'my-app',
+        runtimeVersion: '1.0.0',
+        updates,
+      };
+      const androidManifestJson = await Updates.setUpdatesConfigAsync(
+        '/app',
+        config,
+        androidManifest ?? (await getFixtureManifestAsync()),
+        '0.11.0'
+      );
+      return (getMainApplication(androidManifestJson)!['meta-data'] ?? []).filter(
+        (e) => e.$['android:name'] === useReactNativeHttpClientKey
+      );
+    }
+
+    it('writes false when useReactNativeHttpClient is false', async () => {
+      const entries = await getUseReactNativeHttpClientEntriesAsync({
+        useReactNativeHttpClient: false,
+      });
+      expect(entries).toHaveLength(1);
+      expect(entries[0]!.$['android:value']).toBe('false');
+    });
+
+    it('removes a stale entry when useReactNativeHttpClient is true', async () => {
+      const seeded = await getFixtureManifestAsync();
+      addMetaDataItemToMainApplication(
+        getMainApplication(seeded)!,
+        useReactNativeHttpClientKey,
+        'false'
+      );
+      const entries = await getUseReactNativeHttpClientEntriesAsync(
+        { useReactNativeHttpClient: true },
+        seeded
+      );
+      expect(entries).toHaveLength(0);
+    });
   });
 
   describe('Runtime version tests', () => {
@@ -197,7 +251,7 @@ describe('Android Updates config', () => {
       } as any;
       await Updates.applyRuntimeVersionFromConfigAsync(config, stringsJSON);
       expect(format(stringsJSON)).toEqual(
-        '<resources>\n  <string name="expo_runtime_version">1.10</string>\n</resources>'
+        '<resources>\n  <string name="expo_runtime_version" translatable="false">1.10</string>\n</resources>'
       );
 
       const config2 = {
@@ -210,8 +264,72 @@ describe('Android Updates config', () => {
       expect(format(stringsJSON)).toEqual('<resources/>');
     });
 
+    it('Marks the runtime version string non-translatable', async () => {
+      const stringsPath = '/app/android/app/src/main/res/values/strings.xml';
+      const stringsJSON = await readResourcesXMLAsync({ path: stringsPath });
+      const config = {
+        runtimeVersion: '1.10',
+        modRequest: {
+          projectRoot: '/',
+        },
+      } as any;
+      await Updates.applyRuntimeVersionFromConfigAsync(config, stringsJSON);
+
+      const runtimeVersionString = stringsJSON.resources.string?.find(
+        (e) => e.$.name === 'expo_runtime_version'
+      );
+      expect(runtimeVersionString).toBeDefined();
+      expect(runtimeVersionString!.$.translatable).toBe('false');
+      expect(runtimeVersionString!._).toBe('1.10');
+    });
+
+    it('Adds translatable="false" to a runtime version string written by an older plugin version', async () => {
+      const stringsJSON = ensureDefaultResourceXML({
+        resources: {
+          string: [
+            { $: { name: 'app_name' }, _: 'foo' },
+            { $: { name: 'expo_runtime_version' }, _: '1.9' },
+          ],
+        },
+      });
+      const config = {
+        runtimeVersion: '1.10',
+        modRequest: {
+          projectRoot: '/',
+        },
+      } as any;
+      await Updates.applyRuntimeVersionFromConfigAsync(config, stringsJSON);
+
+      expect(format(stringsJSON)).toEqual(
+        '<resources>\n  <string name="app_name">foo</string>\n  <string name="expo_runtime_version" translatable="false">1.10</string>\n</resources>'
+      );
+    });
+
     afterAll(async () => {
       vol.reset();
     });
   });
+});
+
+it('removes a stale retention setting when the option is omitted', async () => {
+  const config = {
+    slug: 'my-app',
+    runtimeVersion: '1.0.0',
+    updates: { url: 'https://u.expo.dev/x', maxUpdatesToKeep: 5 },
+  };
+  const configured = await Updates.setUpdatesConfigAsync(
+    '/app',
+    config,
+    await getFixtureManifestAsync()
+  );
+  const cleared = await Updates.setUpdatesConfigAsync(
+    '/app',
+    { ...config, updates: { url: config.updates.url } },
+    configured
+  );
+  expect(
+    getMainApplication(cleared)!['meta-data']?.filter(
+      (item) => item.$['android:name'] === Updates.Config.MAX_UPDATES_TO_KEEP
+    )
+  ).toEqual([]);
 });

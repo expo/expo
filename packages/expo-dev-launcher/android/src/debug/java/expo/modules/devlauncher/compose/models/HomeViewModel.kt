@@ -14,6 +14,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import expo.modules.devlauncher.DevLauncherController
 import expo.modules.devlauncher.launcher.DevLauncherAppEntry
 import expo.modules.devlauncher.launcher.errors.DevLauncherErrorInstance
+import expo.modules.devlauncher.logs.DevLauncherRemoteLogManager
 import expo.modules.devlauncher.services.ErrorRegistryService
 import expo.modules.devlauncher.services.NsdPreferences
 import expo.modules.devlauncher.services.PackagerInfo
@@ -127,7 +128,7 @@ class HomeViewModel : ViewModel(), DefaultLifecycleObserver {
 
     if (nsdPreferences.filterByUsername) {
       val currentUsername = (sessionService.user.value as? UserState.LoggedIn)
-        ?.data?.meUserActor?.username
+        ?.data?.meActor?.username
       if (currentUsername != null) {
         filtered = filtered.filter { it.username == currentUsername }.toSet()
       }
@@ -143,8 +144,10 @@ class HomeViewModel : ViewModel(), DefaultLifecycleObserver {
           try {
             devLauncherController.loadApp(action.url.toUri(), mainActivity = null)
           } catch (e: Exception) {
+            val message = e.message ?: "Unknown error"
+            DevLauncherRemoteLogManager.reportError(devLauncherController.httpClient, action.url.toUri(), message)
             _state.value = _state.value.copy(
-              loadingError = e.message ?: "Unknown error"
+              loadingError = message
             )
           }
         }
@@ -176,7 +179,9 @@ class HomeViewModel : ViewModel(), DefaultLifecycleObserver {
   }
 
   private fun refreshServers() {
-    if (_state.value.isRefreshing) return
+    if (_state.value.isRefreshing) {
+      return
+    }
     _state.value = _state.value.copy(isRefreshing = true)
 
     viewModelScope.launch {

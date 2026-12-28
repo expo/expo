@@ -10,7 +10,7 @@ You can find more information in the [Expo documentation](https://docs.expo.dev/
 
 The Dev Menu UI is built with native platform UI toolkits:
 
-- **iOS**: SwiftUI (see `ios/SwiftUI/`)
+- **iOS**: SwiftUI (see `ios/EXDevMenu/SwiftUI/`)
 - **Android**: Jetpack Compose (see `android/src/debug/java/expo/modules/devmenu/compose/`)
 
 Local development is usually done through [`bare-expo`](/apps/bare-expo). Recompile `bare-expo` after making changes to the native code.

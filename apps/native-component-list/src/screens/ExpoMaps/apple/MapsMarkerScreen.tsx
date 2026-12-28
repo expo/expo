@@ -1,6 +1,7 @@
 import { AppleMaps } from 'expo-maps';
 import { useRef, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const MARKERS: AppleMaps.Marker[] = [
   {
@@ -62,7 +63,7 @@ export default function MapsMarkerScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <AppleMaps.View
         ref={mapRef}
         style={styles.map}
@@ -112,7 +113,7 @@ export default function MapsMarkerScreen() {
           </Pressable>
         )}
       </View>
-    </View>
+    </SafeAreaView>
   );
 }
 

@@ -4,8 +4,9 @@ import React from 'react';
 import { Platform } from 'react-native';
 
 import type { JasmineInterface, TestPortal } from '../types';
+import { gateOnHostAsync } from '../utils/HostReachability';
 import { requireNotNull } from '../utils/requireNotNull';
-import { mountAndWaitFor, mountAndWaitForWithTimeout, TimeoutError } from './helpers';
+import { mountAndWaitFor, mountAndWaitForWithTimeout, TimeoutError, waitFor } from './helpers';
 
 export const name = 'Image';
 
@@ -16,9 +17,7 @@ const REMOTE_SOURCE = {
 const NON_EXISTENT_SOURCE = { uri: 'file://non_existent_path.jpg' };
 // Blurhash of `../assets/icons/app.png` at 4x3 components.
 const LOCAL_ASSET_BLURHASH = 'L4BYE^o#9GkXIrfQNGay0Lay~Uj[';
-const ANIMATED_IMAGE_SOURCE = {
-  uri: 'https://media1.giphy.com/media/gZEBpuOkPuydi/giphy.gif?cid=ecf05e47fc23hje74g3ryyry6xnui81pej12o4eojtd9ruax&ep=v1_gifs_search&rid=giphy.gif&ct=g',
-};
+const ANIMATED_IMAGE_SOURCE = require('../assets/animated-test.gif');
 
 export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal }: TestPortal) {
   const throws = async (run: () => Promise<unknown>) => {
@@ -30,11 +29,24 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
     }
     t.expect(error).toBeTruthy();
   };
+  const emitsWithinTimeout = async (child: React.ReactElement<any>, propName: string) => {
+    try {
+      await mountAndWaitForWithTimeout(child, propName, setPortalChild, 3000);
+      return true;
+    } catch (e) {
+      if (e instanceof TimeoutError) {
+        return false;
+      }
+      throw e;
+    }
+  };
+  // Probe the host, not the test image: a removed image must fail the tests, not skip them.
+  const unsplash = await gateOnHostAsync(t, 'https://images.unsplash.com/');
 
   // TODO: Remove the condition once this is implemented on other platforms
   if (Platform.OS === 'ios' || Platform.OS === 'android') {
     t.describe('Image', () => {
-      t.it('loads an image', async () => {
+      unsplash.it('loads an image', async () => {
         const image = await Image.loadAsync(REMOTE_SOURCE);
 
         t.expect(image).toBeDefined();
@@ -104,13 +116,16 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
     });
 
     t.describe('onLoadStart', () => {
-      t.it('emits an event when the image starts to load (will load successfully)', async () => {
-        await mountAndWaitFor(
-          <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
-          'onLoadStart',
-          setPortalChild
-        );
-      });
+      unsplash.it(
+        'emits an event when the image starts to load (will load successfully)',
+        async () => {
+          await mountAndWaitFor(
+            <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
+            'onLoadStart',
+            setPortalChild
+          );
+        }
+      );
 
       t.it('emits an event when the image starts to load (will error)', async () => {
         await mountAndWaitFor(
@@ -122,7 +137,7 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
     });
 
     t.describe('onLoad', () => {
-      t.it('emits an event when the image loads successfully', async () => {
+      unsplash.it('emits an event when the image loads successfully', async () => {
         await mountAndWaitFor(
           <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
           'onLoad',
@@ -131,18 +146,11 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
       });
 
       t.it('does not emit an event if the image errors', async () => {
-        try {
-          await mountAndWaitForWithTimeout(
-            <Image source={NON_EXISTENT_SOURCE} style={{ height: 100, width: 100 }} />,
-            'onLoad',
-            setPortalChild,
-            3000
-          );
-        } catch (e) {
-          if (!(e instanceof TimeoutError)) {
-            throw e;
-          }
-        }
+        const emitted = await emitsWithinTimeout(
+          <Image source={NON_EXISTENT_SOURCE} style={{ height: 100, width: 100 }} />,
+          'onLoad'
+        );
+        t.expect(emitted).toBe(false);
       });
 
       t.it('load animated image and emits animated is true', async () => {
@@ -156,6 +164,33 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
       });
     });
 
+    if (Platform.OS === 'android') {
+      t.describe('recycling', () => {
+        t.it('reuses an image while alternating animated and static sources', async () => {
+          for (let iteration = 0; iteration < 20; iteration++) {
+            await mountAndWaitForWithTimeout(
+              <Image
+                recyclingKey={`image-recycling-${iteration}`}
+                source={
+                  iteration % 2 === 0 ? ANIMATED_IMAGE_SOURCE : require('../assets/icons/app.png')
+                }
+                style={{ height: 100, width: 100 }}
+                transition={iteration % 2 === 0 ? 0 : 100}
+              />,
+              'onDisplay',
+              setPortalChild,
+              5000
+            );
+
+            // Replace the 100 ms transition first, then give any stale callbacks time to run.
+            if (iteration > 0 && iteration % 2 === 0) {
+              await waitFor(150);
+            }
+          }
+        });
+      });
+    }
+
     t.describe('onError', () => {
       t.it('emits an event when the image fails to load successfully', async () => {
         await mountAndWaitFor(
@@ -165,24 +200,17 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
         );
       });
 
-      t.it('does not emit an event if the image loads successfully', async () => {
-        try {
-          await mountAndWaitForWithTimeout(
-            <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
-            'onError',
-            setPortalChild,
-            3000
-          );
-        } catch (e) {
-          if (!(e instanceof TimeoutError)) {
-            throw e;
-          }
-        }
+      unsplash.it('does not emit an event if the image loads successfully', async () => {
+        const emitted = await emitsWithinTimeout(
+          <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
+          'onError'
+        );
+        t.expect(emitted).toBe(false);
       });
     });
 
     t.describe('onLoadEnd', () => {
-      t.it('emits an event when the image loads successfully', async () => {
+      unsplash.it('emits an event when the image loads successfully', async () => {
         await mountAndWaitFor(
           <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
           'onLoadEnd',
@@ -192,7 +220,7 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
 
       t.it('emits an event when the image errors', async () => {
         await mountAndWaitFor(
-          <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
+          <Image source={NON_EXISTENT_SOURCE} style={{ height: 100, width: 100 }} />,
           'onLoadEnd',
           setPortalChild
         );
@@ -200,10 +228,10 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
     });
 
     t.describe('getCachePathAsync', () => {
-      t.it('returns path to cached image when it does exist in the cache', async () => {
+      unsplash.it('returns path to cached image when it does exist in the cache', async () => {
         await mountAndWaitFor(
           <Image source={REMOTE_SOURCE} style={{ height: 100, width: 100 }} />,
-          undefined,
+          'onLoad',
           setPortalChild
         );
 
@@ -212,26 +240,19 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
         t.expect(typeof result).toBe('string');
       });
 
-      t.it('returns a valid image path', async () => {
+      unsplash.it('returns a valid image path', async () => {
         const result = await Image.getCachePathAsync(REMOTE_SOURCE.uri);
 
         if (typeof result != 'string') {
           throw new Error();
         }
 
-        try {
-          // On Android, the path should start with file://
-          await mountAndWaitForWithTimeout(
-            <Image source={'file://' + result} style={{ height: 100, width: 100 }} />,
-            'onError',
-            setPortalChild,
-            3000
-          );
-        } catch (e) {
-          if (!(e instanceof TimeoutError)) {
-            throw e;
-          }
-        }
+        // On Android, the path should start with file://
+        await mountAndWaitFor(
+          <Image source={'file://' + result} style={{ height: 100, width: 100 }} />,
+          'onLoad',
+          setPortalChild
+        );
       });
 
       t.it('returns null when the image does not exist in the cache', async () => {
@@ -243,7 +264,7 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
     });
 
     t.describe('prefetch', () => {
-      t.it('prefetches an image and resolves promise to true', async () => {
+      unsplash.it('prefetches an image and resolves promise to true', async () => {
         await Image.clearDiskCache();
         const result = await Image.prefetch(REMOTE_SOURCE.uri);
         t.expect(result).toBe(true);
@@ -265,7 +286,7 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
         }
       });
 
-      t.it('prefetches an image with headers and resolves promise to true', async () => {
+      unsplash.it('prefetches an image with headers and resolves promise to true', async () => {
         await Image.clearDiskCache();
         const result = await Image.prefetch(REMOTE_SOURCE.uri, {
           headers: {
@@ -285,7 +306,7 @@ export async function test(t: JasmineInterface, { setPortalChild, cleanupPortal 
       t.describe('writeToCacheAsync / readFromCacheAsync', () => {
         const CACHE_KEY = 'test-suite-seeded-image';
 
-        t.it('seeds the cache from an ImageRef and reads it back', async () => {
+        unsplash.it('seeds the cache from an ImageRef and reads it back', async () => {
           await Image.clearDiskCache();
           await Image.clearMemoryCache();
           const image = await Image.loadAsync(REMOTE_SOURCE);

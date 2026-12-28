@@ -2,11 +2,9 @@
 
 import ExpoModulesCore
 
-internal struct GetImageOptions: Record {
-  @Field("format")
-  var imageFormat: ImageFormat = .jpeg
-
-  @Field
+@Record
+internal struct GetImageOptions {
+  var format: ImageFormat = .jpeg
   var jpegQuality: Double = 1.0
 }
 
@@ -24,17 +22,20 @@ internal enum ImageFormat: String, Enumerable {
   }
 }
 
-internal struct GetStringOptions: Record {
-  @Field
+@Record
+internal struct GetStringOptions {
   var preferredFormat: StringFormat = .plainText
 }
 
-internal struct SetStringOptions: Record {
-  @Field
+@Record
+internal struct SetStringOptions {
   var inputFormat: StringFormat = .plainText
+  var localOnly: Bool = false
+  var expiresAt: Double?
 }
 
-internal struct SetImageOptions: Record {}
+@Record
+internal struct SetImageOptions {}
 
 internal enum StringFormat: String, Enumerable {
   case plainText

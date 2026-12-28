@@ -90,16 +90,14 @@ class AssetModernDelegate(
     val mediaStoreItem = contentResolver.queryAssetMediaStoreItem(contentUri)
       ?: throw AssetNotFoundException(contentUri)
     val resolvedItem = assetDimensionsResolver.resolveDimensions(mediaStoreItem)
-    return assetMapper.mapShape(resolvedItem)?.height
-      ?: throw AssetPropertyNotFoundException("Height")
+    return assetMapper.mapShape(resolvedItem)?.height ?: 0
   }
 
   override suspend fun getWidth(): Int {
     val mediaStoreItem = contentResolver.queryAssetMediaStoreItem(contentUri)
       ?: throw AssetNotFoundException(contentUri)
     val resolvedItem = assetDimensionsResolver.resolveDimensions(mediaStoreItem)
-    return assetMapper.mapShape(resolvedItem)?.width
-      ?: throw AssetPropertyNotFoundException("Width")
+    return assetMapper.mapShape(resolvedItem)?.width ?: 0
   }
 
   override suspend fun getShape(): Shape? {
@@ -138,7 +136,14 @@ class AssetModernDelegate(
   override suspend fun setFavorite(isFavorite: Boolean): Unit = withContext(Dispatchers.IO) {
     mediaStorePermissionsDelegate.requestMediaLibraryWritePermission(listOf(contentUri))
     val values = ContentValues().apply {
-      put(MediaStore.MediaColumns.IS_FAVORITE, if (isFavorite) 1 else 0)
+      put(
+        MediaStore.MediaColumns.IS_FAVORITE,
+        if (isFavorite) {
+          1
+        } else {
+          0
+        }
+      )
     }
     contentResolver.safeUpdate(contentUri, values)
   }
@@ -210,7 +215,7 @@ class AssetModernDelegate(
     val displayName = if (forceUniqueName) {
       buildUniqueDisplayName(getUri())
     } else {
-      getUri().toString()
+      getFilename()
     }
     val newAssetUri = contentResolver.insertPendingAsset(
       displayName,

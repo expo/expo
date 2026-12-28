@@ -9,6 +9,8 @@
  * https://github.com/facebook/metro/blob/ebd40efa3bd3363930ffe21120714a4d9e0b7bac/packages/metro-runtime/src/polyfills/__tests__/require-test.js#L1
  */
 
+import vm from 'node:vm';
+
 import { createModuleSystem, moduleSystemCode } from './MetroFastRefreshMockRuntime';
 
 jest.useFakeTimers();
@@ -94,11 +96,17 @@ describe('require', () => {
     expect(mockFactory.mock.calls[0][6]).toEqual([2, 3]);
   });
 
-  it('properly prefixes __d with global prefix', () => {
-    createModuleSystem(moduleSystem, false, '__metro');
-    expect(moduleSystem.__d).toBeUndefined();
-    expect(moduleSystem.__metro__d).not.toBeUndefined();
-  });
+  it.each([['__r'], ['__d'], ['__c'], ['__registerSegment'], ['__accept']])(
+    'properly prefixes %s with global prefix',
+    (property) => {
+      const prefix = '__metro';
+
+      createModuleSystem(moduleSystem, true, prefix);
+
+      expect(moduleSystem[property]).toBeUndefined();
+      expect(moduleSystem[`${prefix}${property}`]).not.toBeUndefined();
+    }
+  );
 
   xit('works with Random Access Modules (RAM) bundles', () => {
     const mockExports = { foo: 'bar' };
@@ -143,7 +151,7 @@ describe('require', () => {
     });
   });
 
-  it('works with segmented bundles', () => {
+  it.each(['require', 'importAll'])('works with segmented bundles (%s)', (method) => {
     const createSegmentDefiner = (modules) => {
       return jest.fn(function (moduleId) {
         const mockModule = modules.find((m) => m.moduleId === moduleId);
@@ -205,7 +213,8 @@ describe('require', () => {
 
     createModuleSystem(moduleSystem, false, '');
 
-    const { __r, __registerSegment } = moduleSystem;
+    const { __r: requireModule, __registerSegment } = moduleSystem;
+    const __r = method === 'require' ? requireModule : (id) => requireModule.importAll(id).default;
 
     __registerSegment(
       0,
@@ -740,7 +749,7 @@ describe('require', () => {
       const warn = console.warn;
       console.warn = jest.fn();
 
-      moduleSystem.__r(0);
+      moduleSystem.__customPrefix__r(0);
       expect(console.warn).toHaveBeenCalledTimes(0);
       console.warn = warn;
     });
@@ -835,6 +844,61 @@ describe('require', () => {
   });
 
   describe('ES6 module support with Babel interoperability', () => {
+    describe.each([false, true])('guarded wildcard imports (dev: %s)', (dev) => {
+      let reportFatalError;
+
+      beforeEach(() => {
+        createModuleSystem(moduleSystem, dev, '');
+        reportFatalError = jest.fn();
+        moduleSystem.ErrorUtils = { reportFatalError };
+      });
+
+      it('allows catching a missing import and retrying after its chunk registers', () => {
+        const unrelatedSegment = jest.fn();
+        moduleSystem.__registerSegment(1, unrelatedSegment, [99]);
+
+        expect(() => moduleSystem.__r.importAll(42)).toThrow('Requiring unknown module "42".');
+        expect(reportFatalError).not.toHaveBeenCalled();
+        expect(unrelatedSegment).not.toHaveBeenCalled();
+
+        const factory = jest.fn((global, require, importDefault, importAll, module) => {
+          module.exports = 42;
+        });
+        moduleSystem.__d(factory, 42, []);
+        const namespace = moduleSystem.__r.importAll(42);
+        expect(namespace).toEqual({ default: 42 });
+        expect(moduleSystem.__r.importAll(42)).toBe(namespace);
+        expect(factory).toHaveBeenCalledTimes(1);
+        expect(reportFatalError).not.toHaveBeenCalled();
+      });
+
+      it.each(['factory', 'segment'])('reports the original %s error once', (source) => {
+        const error = new Error('load failed');
+        reportFatalError.mockImplementation((e) => {
+          throw e;
+        });
+        const factory = () => {
+          throw error;
+        };
+        if (source === 'segment') moduleSystem.__registerSegment(1, factory, [42]);
+        else moduleSystem.__d(factory, 42, []);
+
+        expect(() => moduleSystem.__r.importAll(42)).toThrowStrictEquals(error);
+        expect(reportFatalError).toHaveBeenCalledTimes(1);
+        expect(reportFatalError.mock.calls[0][0]).toBe(error);
+      });
+
+      it('reports a missing dependency inside a registered factory once', () => {
+        moduleSystem.__d((global, require, importDefault, importAll) => importAll(99), 42, [99]);
+
+        moduleSystem.__r.importAll(42);
+        expect(reportFatalError).toHaveBeenCalledTimes(1);
+        expect(reportFatalError.mock.calls[0][0].message).toContain(
+          'Requiring unknown module "99".'
+        );
+      });
+    });
+
     it('supports default imports from ES6 modules', () => {
       createModuleSystem(moduleSystem, false, '');
 
@@ -989,6 +1053,76 @@ describe('require', () => {
         resultSet.add(result);
         expect(moduleSystem.__r.packModuleId(result)).toBe(id);
       }
+    });
+  });
+
+  describe('several module systems in one realm', () => {
+    // Evaluates a prelude and the module system as a bundle does, so that
+    // `__METRO_GLOBAL_PREFIX__` is a global that each bundle reassigns, as
+    // Module Federation's host and remote bundles do.
+    function evaluateBundleRuntime(context, globalPrefix) {
+      vm.runInContext(`var __METRO_GLOBAL_PREFIX__ = ${JSON.stringify(globalPrefix)};`, context);
+      vm.runInContext(
+        `(function (global, __DEV__) {\n${moduleSystemCode}\n})(globalThis, true);`,
+        context
+      );
+    }
+
+    it('keeps the globals of each module system separate', () => {
+      const context = vm.createContext({ console });
+      evaluateBundleRuntime(context, 'host');
+      evaluateBundleRuntime(context, 'remote');
+
+      createModule(
+        context,
+        0,
+        'host.js',
+        (g, r, i, a, module) => {
+          module.exports = 'host';
+        },
+        [],
+        'host'
+      );
+      createModule(
+        context,
+        0,
+        'remote.js',
+        (g, r, i, a, module) => {
+          module.exports = 'remote';
+        },
+        [],
+        'remote'
+      );
+
+      expect(context.host__r(0)).toBe('host');
+      expect(context.remote__r(0)).toBe('remote');
+      for (const name of ['__r', '__d', '__c', '__registerSegment']) {
+        expect(context[`host${name}`]).not.toBe(context[`remote${name}`]);
+      }
+    });
+
+    it('applies a hot update to the module system that defines the module', () => {
+      const context = vm.createContext({ console });
+      const versionedFactory = (version) => (g, r, i, a, module) => {
+        module.exports = version;
+        module.hot.accept();
+      };
+      evaluateBundleRuntime(context, 'host');
+      createModule(context, 0, 'host.js', versionedFactory('HostV1'), [], 'host');
+      expect(context.host__r(0)).toBe('HostV1');
+
+      // A remote's prelude reassigns `__METRO_GLOBAL_PREFIX__`, and its module
+      // system defines a module with the same ID.
+      evaluateBundleRuntime(context, 'remote');
+      createModule(context, 0, 'remote.js', versionedFactory('RemoteV1'), [], 'remote');
+      expect(context.remote__r(0)).toBe('RemoteV1');
+
+      // An HMR update for the host redefines its module with inverse
+      // dependencies.
+      context.host__d(versionedFactory('HostV2'), 0, [], 'host.js', { 0: [] });
+
+      expect(context.host__r(0)).toBe('HostV2');
+      expect(context.remote__r(0)).toBe('RemoteV1');
     });
   });
 

@@ -3,10 +3,8 @@ import EventKit
 internal import React
 
 public class CalendarWriteOnlyNextPermissionsRequester: NSObject, EXPermissionsRequester {
-  private let eventStore: EKEventStore
-
-  init(eventStore: EKEventStore) {
-    self.eventStore = eventStore
+  private var eventStore: EKEventStore {
+    return CalendarModule.sharedEventStore
   }
 
   static public func permissionType() -> String {

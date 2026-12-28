@@ -1,95 +1,498 @@
---- apple/RNCWKProcessPoolManager.h	1985-10-26 16:15:00
-+++ apple/RNCWKProcessPoolManager.h	2024-11-11 14:42:51
-@@ -10,6 +10,6 @@
- @interface RNCWKProcessPoolManager : NSObject
+diff --git android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+index 1693b7b07fe..bf17e00222c 100644
+--- android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
++++ android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+@@ -14,11 +14,15 @@ import android.webkit.GeolocationPermissions;
+ import android.webkit.PermissionRequest;
+ import android.webkit.ValueCallback;
+ import android.webkit.WebChromeClient;
++import android.webkit.WebResourceRequest;
++import android.webkit.WebResourceResponse;
+ import android.webkit.WebView;
+ import android.webkit.WebViewClient;
+ import android.widget.FrameLayout;
  
- + (instancetype) sharedManager;
--- (WKProcessPool *)sharedProcessPool;
-+- (WKProcessPool *)sharedProcessPoolForScopeKey:(NSString *)scopeKey;
+ import androidx.core.content.ContextCompat;
++import androidx.webkit.WebViewCompat;
++import androidx.webkit.WebViewFeature;
  
- @end
---- apple/RNCWKProcessPoolManager.m	1985-10-26 16:15:00
-+++ apple/RNCWKProcessPoolManager.m	2024-11-11 14:42:51
-@@ -10,10 +10,30 @@
+ import com.facebook.react.bridge.Arguments;
+ import com.facebook.react.bridge.LifecycleEventListener;
+@@ -86,6 +90,22 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+     public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
  
- @interface RNCWKProcessPoolManager() {
-   WKProcessPool *_sharedProcessPool;
-+  NSMutableDictionary<NSString *, WKProcessPool *> *_pools;
+         final WebView newWebView = new WebView(view.getContext());
++        newWebView.getSettings().setAllowFileAccess(false);
++        newWebView.getSettings().setAllowContentAccess(false);
++        newWebView.getSettings().setAllowFileAccessFromFileURLs(false);
++        newWebView.getSettings().setAllowUniversalAccessFromFileURLs(false);
++
++        final RNCWebView parentWebView = view instanceof RNCWebView ? (RNCWebView) view : null;
++        if (parentWebView != null
++                && parentWebView.hasBoundProfile()
++                && parentWebView.getProfile() != null
++                && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
++            try {
++                WebViewCompat.setProfile(newWebView, parentWebView.getProfile());
++            } catch (IllegalStateException ignored) {
++                // Best-effort profile binding before the transport attaches the popup.
++            }
++        }
+ 
+         if(mHasOnOpenWindowEvent) {
+             newWebView.setWebViewClient(new WebViewClient(){
+@@ -102,6 +122,19 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+                 return true;
+             }
+             });
++        } else if (parentWebView != null && parentWebView.getRNCWebViewClient() != null) {
++            final RNCWebViewClient parentClient = parentWebView.getRNCWebViewClient();
++            newWebView.setWebViewClient(new WebViewClient() {
++                @Override
++                public WebResourceResponse shouldInterceptRequest(WebView subview, WebResourceRequest request) {
++                    return parentClient.shouldInterceptRequest(parentWebView, request);
++                }
++
++                @Override
++                public boolean shouldOverrideUrlLoading(WebView subview, WebResourceRequest request) {
++                    return parentClient.shouldInterceptRequest(parentWebView, request) != null;
++                }
++            });
+         }
+ 
+         final WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+diff --git android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+index 6b368976c21..7331f6240c1 100644
+--- android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -89,6 +89,16 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+     private boolean initialPropsApplied = false;
+     // Value of the incognito prop, applied by RNCWebViewManager on mount once the profile is bound.
+     private boolean incognito = false;
++    // Value of the thirdPartyCookiesEnabled prop, applied on mount after the profile is bound.
++    private @Nullable Boolean thirdPartyCookiesEnabled = null;
++
++    public @Nullable Boolean getThirdPartyCookiesEnabled() {
++        return thirdPartyCookiesEnabled;
++    }
++
++    public void setThirdPartyCookiesEnabled(@Nullable Boolean value) {
++        thirdPartyCookiesEnabled = value;
++    }
+ 
+     public boolean isIncognito() {
+         return incognito;
+@@ -110,6 +120,10 @@ public class RNCWebView extends WebView implements LifecycleEventListener {
+         profileCookieManager = cookieManager;
+     }
+ 
++    public boolean hasBoundProfile() {
++        return profileCookieManager != null;
++    }
++
+     public boolean isInitialPropsApplied() {
+         return initialPropsApplied;
+     }
+diff --git android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManager.kt android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManager.kt
+index acf5e03e6cf..e9bb7aae30f 100644
+--- android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManager.kt
++++ android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManager.kt
+@@ -471,7 +471,7 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
+         view.webView.isIncognito = value
+     }
+ 
+-    private fun applyIncognito(webView: RNCWebView) {
++    protected open fun applyIncognito(webView: RNCWebView) {
+         if (webView.isInitialPropsApplied || !webView.isIncognito) return
+ 
+         // Remove all previous cookies from this WebView's cookie jar (its profile's, if one is bound).
+@@ -677,7 +677,17 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
+ 
+     @ReactProp(name = "thirdPartyCookiesEnabled")
+     override fun setThirdPartyCookiesEnabled(view: RNCWebViewWrapper, value: Boolean) {
+-        CookieManager.getInstance().setAcceptThirdPartyCookies(view.webView, value)
++        view.webView.thirdPartyCookiesEnabled = value
++        if (view.webView.isInitialPropsApplied) {
++            view.webView.cookieManager.setAcceptThirdPartyCookies(view.webView, value)
++        }
++    }
++
++    private fun applyThirdPartyCookiesEnabled(webView: RNCWebView) {
++        if (webView.isInitialPropsApplied) return
++        webView.thirdPartyCookiesEnabled?.let { enabled ->
++            webView.cookieManager.setAcceptThirdPartyCookies(webView, enabled)
++        }
+     }
+ 
+     @ReactProp(name = "webviewDebuggingEnabled")
+@@ -857,8 +867,10 @@ open class RNCWebViewManager : ViewGroupManager<RNCWebViewWrapper>(),
+         super.onAfterUpdateTransaction(view)
+         val webView = view.webView
+         // The profile has to be bound before the WebView loads a page or runs JavaScript, so it
+-        // comes first. Incognito comes next so that it clears the bound profile's cookies.
++        // comes first. Third-party cookies and incognito come next so that they target the
++        // bound profile's CookieManager rather than the default one.
+         bindProfile(webView)
++        applyThirdPartyCookiesEnabled(webView)
+         applyIncognito(webView)
+         // Done here rather than in the prop setters: Fabric sets props in no particular
+         // order, and this needs the final value of javaScriptEnabled. It also has to come
+diff --git android/src/main/java/com/reactnativecommunity/webview/RNCWebViewModule.java android/src/main/java/com/reactnativecommunity/webview/RNCWebViewModule.java
+index 4d2df46b155..ade524ab884 100644
+--- android/src/main/java/com/reactnativecommunity/webview/RNCWebViewModule.java
++++ android/src/main/java/com/reactnativecommunity/webview/RNCWebViewModule.java
+@@ -150,7 +150,7 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
+ 
+     protected static final ShouldOverrideUrlLoadingLock shouldOverrideUrlLoadingLock = new ShouldOverrideUrlLoadingLock();
+ 
+-    private enum MimeType {
++    protected enum MimeType {
+         DEFAULT("*/*"),
+         IMAGE("image"),
+         VIDEO("video");
+@@ -459,6 +459,10 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
+         return FileProvider.getUriForFile(mContext, packageName + ".fileprovider", capturedFile);
+     }
+ 
++    protected @Nullable File getCaptureStorageDir() {
++        return mContext.getExternalFilesDir(null);
++    }
++
+     public File getCapturedFile(MimeType mimeType) throws IOException {
+         String prefix = "";
+         String suffix = "";
+@@ -477,7 +481,7 @@ public class RNCWebViewModule extends NativeRNCWebViewModuleSpec implements Acti
+                 break;
+         }
+ 
+-        File storageDir = mContext.getExternalFilesDir(null);
++        File storageDir = getCaptureStorageDir();
+ 
+         return File.createTempFile(prefix, suffix, storageDir);
+     }
+diff --git apple/RNCWebView.mm apple/RNCWebView.mm
+index f352ad965fa..0220fb2a2e5 100644
+--- apple/RNCWebView.mm
++++ apple/RNCWebView.mm
+@@ -89,6 +89,10 @@ - (instancetype)initWithFrame:(CGRect)frame
+         _props = defaultProps;
+ 
+         _view = [[RNCWebViewImpl alloc] init];
++        RNCWebViewScopeProvider scopeProvider = [RNCWebViewImpl scopeProvider];
++        if (scopeProvider) {
++            _view.scopeConfig = scopeProvider();
++        }
+ 
+         _view.onShouldStartLoadWithRequest = [self](NSDictionary* dictionary) {
+             if (_eventEmitter) {
+diff --git apple/RNCWebViewImpl.h apple/RNCWebViewImpl.h
+index 7e031803508..d5904dc230a 100644
+--- apple/RNCWebViewImpl.h
++++ apple/RNCWebViewImpl.h
+@@ -28,6 +28,17 @@ typedef enum RNCWebViewPermissionGrantType : NSUInteger {
+ 
+ NS_ASSUME_NONNULL_BEGIN
+ 
++@interface RNCWebViewScopeConfig : NSObject
++
++@property (nonatomic, copy, nullable) NSUUID *websiteDataStoreIdentifier;
++@property (nonatomic, assign) BOOL useNonPersistentDataStore;
++@property (nonatomic, assign) BOOL disallowSharedCookies;
++@property (nonatomic, copy, nullable) BOOL (^canAccessFileURL)(NSURL *url);
++
++@end
++
++typedef RNCWebViewScopeConfig * _Nullable (^RNCWebViewScopeProvider)(void);
++
+ @protocol RNCWebViewDelegate <NSObject>
+ 
+ - (BOOL)webView:(RNCWebViewImpl *)webView
+@@ -134,6 +145,10 @@ shouldStartLoadForRequest:(NSMutableDictionary<NSString *, id> *)request
+ - (void)setContentInsetAdjustmentBehavior:(UIScrollViewContentInsetAdjustmentBehavior)behavior;
+ #endif  // !TARGET_OS_OSX
+ 
+++ (void)setScopeProvider:(nullable RNCWebViewScopeProvider)scopeProvider;
+++ (nullable RNCWebViewScopeProvider)scopeProvider;
++@property (nonatomic, strong, nullable) RNCWebViewScopeConfig *scopeConfig;
++
+ + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential;
+ + (void)setCustomCertificatesForHost:(nullable NSDictionary *)certificates;
+ - (void)postMessage:(NSString *_Nullable)message;
+diff --git apple/RNCWebViewImpl.m apple/RNCWebViewImpl.m
+index bb6f8281fed..e2e537c0e07 100644
+--- apple/RNCWebViewImpl.m
++++ apple/RNCWebViewImpl.m
+@@ -22,6 +22,10 @@
+ static NSString *const MessageHandlerName = @"ReactNativeWebView";
+ static NSURLCredential* clientAuthenticationCredential;
+ static NSDictionary* customCertificatesForHost;
++static RNCWebViewScopeProvider sScopeProvider;
++
++@implementation RNCWebViewScopeConfig
++@end
+ 
+ NSString *const CUSTOM_SELECTOR = @"_CUSTOM_SELECTOR_";
+ 
+@@ -150,6 +154,7 @@ @implementation RNCWebViewImpl
+   UIScrollViewContentInsetAdjustmentBehavior _savedContentInsetAdjustmentBehavior;
+   BOOL _savedAutomaticallyAdjustsScrollIndicatorInsets;
+ #endif // !TARGET_OS_OSX
++  BOOL _didWarnSharedCookiesDisabled;
  }
- @end
  
- @implementation RNCWKProcessPoolManager
-+
-+- (instancetype)init
-+{
-+  if (self = [super init]) {
-+    _pools = [NSMutableDictionary new];
-+  }
-+  return self;
-+}
-+
-+- (WKProcessPool *)sharedProcessPoolForScopeKey:(NSString *)scopeKey
-+{
-+  if (!scopeKey) {
-+    return [self sharedProcessPool];
-+  }
-+  if (!_pools[scopeKey]) {
-+    _pools[scopeKey] = [[WKProcessPool alloc] init];
-+  }
-+  return _pools[scopeKey];
-+}
- 
- + (id) sharedManager {
-   static RNCWKProcessPoolManager *_sharedManager = nil;
---- apple/RNCWebViewImpl.h	1985-10-26 16:15:00
-+++ apple/RNCWebViewImpl.h	2024-11-11 14:42:51
-@@ -46,6 +46,7 @@
- 
- #if !TARGET_OS_OSX
- @interface RNCWebViewImpl : RCTView <UIEditMenuInteractionDelegate, UIGestureRecognizerDelegate>
-+@property (nonatomic, strong) NSString *scopeKey;
- 
- @property (nonatomic, nullable) UIEditMenuInteraction *editMenuInteraction API_AVAILABLE(ios(16.0));
- #else
---- apple/RNCWebViewImpl.m	1985-10-26 16:15:00
-+++ apple/RNCWebViewImpl.m	2024-11-11 14:42:51
-@@ -457,7 +457,7 @@
+ - (instancetype)initWithFrame:(CGRect)frame
+@@ -449,6 +454,20 @@ - (WKWebViewConfiguration *)setUpWkWebViewConfig
+   }
+   if (_incognito) {
+     wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
++  } else if (_scopeConfig && _scopeConfig.useNonPersistentDataStore) {
++    wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore nonPersistentDataStore];
++  } else if (_scopeConfig.websiteDataStoreIdentifier != nil) {
++    if (@available(iOS 17.0, *)) {
++      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore dataStoreForIdentifier:_scopeConfig.websiteDataStoreIdentifier];
++    } else {
++      static dispatch_once_t ios16FallbackWarnToken;
++      dispatch_once(&ios16FallbackWarnToken, ^{
++        RCTLogWarn(@"Per-project WebView storage isolation requires iOS 17+; falling back to shared WebView storage on this iOS version.");
++      });
++      if (_cacheEnabled) {
++        wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
++      }
++    }
+   } else if (_cacheEnabled) {
      wkWebViewConfig.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
    }
-   if(self.useSharedProcessPool) {
--    wkWebViewConfig.processPool = [[RNCWKProcessPoolManager sharedManager] sharedProcessPool];
-+    wkWebViewConfig.processPool = [[RNCWKProcessPoolManager sharedManager] sharedProcessPoolForScopeKey:self.scopeKey];
-   }
-   wkWebViewConfig.userContentController = [WKUserContentController new];
- 
---- apple/RNCWebViewManager.mm	1985-10-26 16:15:00
-+++ apple/RNCWebViewManager.mm	2024-11-11 14:42:51
-@@ -32,12 +32,27 @@
- @end
- 
- @implementation RNCWebViewManager
-+NSString *_scopeKey;
- 
- RCT_EXPORT_MODULE(RNCWebView)
- 
-+- (instancetype)initWithExperienceStableLegacyId:(NSString *)experienceStableLegacyId
-+                                        scopeKey:(NSString *)scopeKey
-+                                    easProjectId:(NSString *)easProjectId
-+                           kernelServiceDelegate:(id)kernelServiceInstance
-+                                          params:(NSDictionary *)params
-+{
-+  if (self = [super init]) {
-+    _scopeKey = scopeKey;
-+  }
-+  return self;
-+}
-+
- - (RNCView *)view
- {
--  return [[RNCWebViewImpl alloc] init];
-+  RNCWebViewImpl *webview = [[RNCWebViewImpl alloc] init];
-+  webview.scopeKey = _scopeKey;
-+  return webview;
+@@ -803,12 +822,134 @@ - (void)refreshContentInset
  }
  
- RCT_EXPORT_VIEW_PROPERTY(source, NSDictionary)
+ 
++- (BOOL)isSharedCookiesEffective
++{
++  if (_sharedCookiesEnabled && _scopeConfig && _scopeConfig.disallowSharedCookies) {
++    if (!_didWarnSharedCookiesDisabled) {
++      _didWarnSharedCookiesDisabled = YES;
++      RCTLogWarn(@"sharedCookiesEnabled is disabled in Expo Go to keep WebView cookies isolated per project.");
++    }
++    return NO;
++  }
++  return _sharedCookiesEnabled;
++}
++
++- (nullable NSURL *)normalizedScopedFileURL:(NSURL *)url
++{
++  if (!url || !url.isFileURL) {
++    return nil;
++  }
++  if (!url.host.length) {
++    return url;
++  }
++  if ([url.host caseInsensitiveCompare:@"localhost"] != NSOrderedSame) {
++    return nil;
++  }
++  NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
++  if (!components) {
++    return nil;
++  }
++  components.host = @"";
++  return components.URL;
++}
++
++- (BOOL)isFileURLAllowed:(NSURL *)url
++{
++  if (!url || !url.isFileURL) {
++    return YES;
++  }
++  if (_scopeConfig && _scopeConfig.canAccessFileURL) {
++    return _scopeConfig.canAccessFileURL(url);
++  }
++  return YES;
++}
++
++- (NSURL *)sanitizedReadAccessURLForFileURL:(NSURL *)fileURL
++                    allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
++{
++  if (!allowingReadAccessToURL) {
++    return fileURL;
++  }
++  NSURL *readAccessUrl = [RCTConvert NSURL:allowingReadAccessToURL];
++  if (!readAccessUrl) {
++    return fileURL;
++  }
++  if (!readAccessUrl.isFileURL) {
++    return readAccessUrl;
++  }
++  NSURL *normalizedReadAccessUrl = [self normalizedScopedFileURL:readAccessUrl];
++  if (normalizedReadAccessUrl && [self isFileURLAllowed:normalizedReadAccessUrl]) {
++    return normalizedReadAccessUrl;
++  }
++  RCTLogWarn(@"Blocked WebView allowingReadAccessToURL outside the project's storage scope: %@", readAccessUrl.path ?: readAccessUrl.absoluteString);
++  NSURL *parentDirectory = fileURL.URLByDeletingLastPathComponent;
++  if (parentDirectory && parentDirectory.isFileURL && [self isFileURLAllowed:parentDirectory]) {
++    return parentDirectory;
++  }
++  return fileURL;
++}
++
++- (nullable NSURL *)sanitizedHTMLBaseURL:(nullable NSURL *)baseURL
++{
++  if (!baseURL || !baseURL.isFileURL || !_scopeConfig) {
++    return baseURL;
++  }
++  NSURL *normalized = [self normalizedScopedFileURL:baseURL];
++  if (!normalized || ![self isFileURLAllowed:normalized]) {
++    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", baseURL.path ?: baseURL.absoluteString);
++    return nil;
++  }
++  NSString *path = normalized.path;
++  BOOL isDirectory = NO;
++  BOOL exists = path.length > 0 && [[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory];
++  if (isDirectory) {
++    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
++  }
++  NSURL *parentDirectory = normalized.URLByDeletingLastPathComponent;
++  if (!exists && ![self isFileURLAllowed:parentDirectory]) {
++    return normalized.hasDirectoryPath ? normalized : [NSURL fileURLWithPath:path isDirectory:YES];
++  }
++  if (exists && !isDirectory && ![self isFileURLAllowed:parentDirectory]) {
++    RCTLogWarn(@"Blocked WebView baseUrl outside the project's storage scope: %@", path);
++    return nil;
++  }
++  return normalized;
++}
++
++- (void)loadScopedFileURL:(NSURL *)fileURL
++                onWebView:(WKWebView *)webView
++  allowingReadAccessToURL:(nullable NSString *)allowingReadAccessToURL
++{
++  NSURL *normalizedFileURL = [self normalizedScopedFileURL:fileURL];
++  if (!normalizedFileURL || ![self isFileURLAllowed:normalizedFileURL]) {
++    [self reportBlockedFileURLError:fileURL];
++    return;
++  }
++  NSURL *readAccessUrl = [self sanitizedReadAccessURLForFileURL:normalizedFileURL
++                                         allowingReadAccessToURL:allowingReadAccessToURL];
++  [webView loadFileURL:normalizedFileURL allowingReadAccessToURL:readAccessUrl];
++}
++
++- (void)reportBlockedFileURLError:(NSURL *)url
++{
++  RCTLogWarn(@"Blocked WebView access to file URL outside the project's storage scope: %@", url.path ?: url.absoluteString);
++  if (_onLoadingError) {
++    NSMutableDictionary<NSString *, id> *event = [self baseEvent];
++    [event addEntriesFromDictionary:@{
++      @"domain": NSURLErrorDomain,
++      @"code": @(NSURLErrorNoPermissionsToReadFile),
++      @"description": @"Access to file URL outside the project's storage scope is denied.",
++    }];
++    _onLoadingError(event);
++  }
++}
++
+ - (void)visitSource
+ {
+   // Check for a static html source first
+   NSString *html = [RCTConvert NSString:_source[@"html"]];
+   if (html) {
+-    NSURL *baseURL = [RCTConvert NSURL:_source[@"baseUrl"]];
++    NSURL *baseURL = [self sanitizedHTMLBaseURL:[RCTConvert NSURL:_source[@"baseUrl"]]];
+     if (!baseURL) {
+       baseURL = [NSURL URLWithString:@"about:blank"];
+     }
+@@ -830,7 +971,9 @@ - (void)visitSource
+ 
+   [self syncCookiesToWebView:^{
+     // Add observer to sync cookies from webview to sharedHTTPCookieStorage
+-    [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
++    if ([self isSharedCookiesEffective]) {
++      [webView.configuration.websiteDataStore.httpCookieStore addObserver:self];
++    }
+ 
+     // Because of the way React works, as pages redirect, we actually end up
+     // passing the redirect urls back here, so we ignore them if trying to load
+@@ -844,6 +987,10 @@ - (void)visitSource
+       [webView loadHTMLString:@"" baseURL:nil];
+       return;
+     }
++    if (request.URL.isFileURL && _scopeConfig != nil) {
++      [self loadScopedFileURL:request.URL onWebView:webView allowingReadAccessToURL:allowingReadAccessToURL];
++      return;
++    }
+     if (request.URL.host) {
+       [webView loadRequest:request];
+     }
+@@ -1111,6 +1258,18 @@ - (void)layoutSubviews
+   return [[NSMutableDictionary alloc] initWithDictionary: event];
+ }
+ 
+++ (void)setScopeProvider:(nullable RNCWebViewScopeProvider)scopeProvider {
++  @synchronized(self) {
++    sScopeProvider = [scopeProvider copy];
++  }
++}
++
+++ (nullable RNCWebViewScopeProvider)scopeProvider {
++  @synchronized(self) {
++    return sScopeProvider;
++  }
++}
++
+ + (void)setClientAuthenticationCredential:(nullable NSURLCredential*)credential {
+   clientAuthenticationCredential = credential;
+ }
+@@ -1313,6 +1472,14 @@ - (void)                  webView:(WKWebView *)webView
+ 
+     WKNavigationType navigationType = navigationAction.navigationType;
+     NSURLRequest *request = navigationAction.request;
++    if (request.URL.isFileURL && _scopeConfig != nil) {
++      NSURL *normalizedURL = [self normalizedScopedFileURL:request.URL];
++      if (!normalizedURL || ![self isFileURLAllowed:normalizedURL]) {
++        [self reportBlockedFileURLError:request.URL];
++        decisionHandler(WKNavigationActionPolicyCancel);
++        return;
++      }
++    }
+     BOOL isTopFrame = [request.URL isEqual:request.mainDocumentURL];
+     BOOL hasTargetFrame = navigationAction.targetFrame != nil;
+ 
+@@ -1544,7 +1711,7 @@ - (void)webView:(WKWebView *)webView
+ 
+ - (void)cookiesDidChangeInCookieStore:(WKHTTPCookieStore *)cookieStore
+ {
+-  if(_sharedCookiesEnabled) {
++  if([self isSharedCookiesEffective]) {
+     // Write all cookies from WKWebView back to sharedHTTPCookieStorage
+     [cookieStore getAllCookies:^(NSArray* cookies) {
+       for (NSHTTPCookie *cookie in cookies) {
+@@ -1579,6 +1746,10 @@ - (void)reload
+   NSURLRequest *request = [self requestForSource:self.source];
+ 
+   if (request.URL && !_webView.URL.absoluteString.length) {
++    if (request.URL.isFileURL && _scopeConfig != nil) {
++      [self loadScopedFileURL:request.URL onWebView:_webView allowingReadAccessToURL:_allowingReadAccessToURL];
++      return;
++    }
+     [_webView loadRequest:request];
+   } else {
+     [_webView reload];
+@@ -1782,6 +1953,12 @@ - (void)writeCookiesToWebView:(NSArray<NSHTTPCookie *>*)cookies completion:(void
+ }
+ 
+ - (void)syncCookiesToWebView:(void (^)(void))completion {
++  if (![self isSharedCookiesEffective]) {
++    if (completion) {
++      completion();
++    }
++    return;
++  }
+   NSArray<NSHTTPCookie *> *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookies];
+   [self writeCookiesToWebView:cookies completion:completion];
+ }
+@@ -1820,7 +1997,7 @@ - (void)resetupScripts:(WKWebViewConfiguration *)wkWebViewConfig {
+   WKUserScript *userScript = [[WKUserScript alloc] initWithSource:html5HistoryAPIShimSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES];
+   [wkWebViewConfig.userContentController addUserScript:userScript];
+ 
+-  if(_sharedCookiesEnabled) {
++  if([self isSharedCookiesEffective]) {
+     // More info to sending cookies with WKWebView
+     // https://stackoverflow.com/questions/26573137/can-i-set-the-cookies-to-be-used-by-a-wkwebview/26577303#26577303
+     // Initialize websiteDataStore before setting cookies.

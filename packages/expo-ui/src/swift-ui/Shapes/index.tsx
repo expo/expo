@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface RectangleProps extends CommonViewModifierProps {}
 
@@ -11,14 +11,7 @@ const RectangleNativeView: React.ComponentType<RectangleProps> = requireNativeVi
 );
 
 export function Rectangle(props: RectangleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <RectangleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <RectangleNativeView {...withModifiers(props)} />;
 }
 
 export interface RoundedRectangleProps extends CommonViewModifierProps {
@@ -31,14 +24,7 @@ const RoundedRectangleNativeView: React.ComponentType<RoundedRectangleProps> = r
 );
 
 export function RoundedRectangle(props: RoundedRectangleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <RoundedRectangleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <RoundedRectangleNativeView {...withModifiers(props)} />;
 }
 
 export interface EllipseProps extends CommonViewModifierProps {}
@@ -49,14 +35,7 @@ const EllipseNativeView: React.ComponentType<EllipseProps> = requireNativeView(
 );
 
 export function Ellipse(props: EllipseProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <EllipseNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <EllipseNativeView {...withModifiers(props)} />;
 }
 
 export interface UnevenRoundedRectangleProps extends CommonViewModifierProps {
@@ -70,14 +49,7 @@ const UnevenRoundedRectangleNativeView: React.ComponentType<UnevenRoundedRectang
   requireNativeView('ExpoUI', 'UnevenRoundedRectangleView');
 
 export function UnevenRoundedRectangle(props: UnevenRoundedRectangleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <UnevenRoundedRectangleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <UnevenRoundedRectangleNativeView {...withModifiers(props)} />;
 }
 
 export interface CapsuleProps extends CommonViewModifierProps {
@@ -90,14 +62,7 @@ const CapsuleNativeView: React.ComponentType<CapsuleProps> = requireNativeView(
 );
 
 export function Capsule(props: CapsuleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <CapsuleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <CapsuleNativeView {...withModifiers(props)} />;
 }
 
 export interface CircleProps extends CommonViewModifierProps {}
@@ -108,14 +73,7 @@ const CircleNativeView: React.ComponentType<CircleProps> = requireNativeView(
 );
 
 export function Circle(props: CircleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <CircleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <CircleNativeView {...withModifiers(props)} />;
 }
 
 export * from './ConcentricRectangle';

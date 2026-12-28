@@ -12,7 +12,7 @@ import * as path from 'path';
 
 import type { WatcherBackendOptions } from '../types';
 import { AbstractWatcher } from './AbstractWatcher';
-import { includedByGlob, typeFromStat } from './common';
+import { isIncluded, typeFromStat } from './common';
 
 const debug = require('debug')('Metro:NativeWatcher');
 
@@ -45,6 +45,13 @@ export default class NativeWatcher extends AbstractWatcher {
 
   static isSupported(): boolean {
     return platform() === 'darwin';
+  }
+
+  // fs.watch can return before any changes are reported: libuv starts the
+  // FSEvents stream on another thread, and the stream reports only changes
+  // made after it starts.
+  static isLiveOnStart(): boolean {
+    return false;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-useless-constructor
@@ -103,7 +110,7 @@ export default class NativeWatcher extends AbstractWatcher {
         return;
       }
 
-      if (!includedByGlob(type, this.globs, this.dot, relativePath)) {
+      if (!isIncluded(type, this.included, relativePath)) {
         return;
       }
 

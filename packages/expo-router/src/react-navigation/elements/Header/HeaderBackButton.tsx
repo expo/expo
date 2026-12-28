@@ -24,7 +24,7 @@ export function HeaderBackButton({
   backImage,
   label,
   labelStyle,
-  displayMode = Platform.OS === 'ios' ? 'default' : 'minimal',
+  displayMode = process.env.EXPO_OS === 'ios' ? 'default' : 'minimal',
   onLabelLayout,
   onPress,
   pressColor,
@@ -125,7 +125,7 @@ export function HeaderBackButton({
       </View>
     );
 
-    if (backImage || Platform.OS !== 'ios') {
+    if (backImage || process.env.EXPO_OS !== 'ios') {
       // When a custom backimage is specified, we can't mask the label
       // Otherwise there might be weird effect due to our mask not being the same as the image
       return labelElement;
@@ -177,8 +177,8 @@ export function HeaderBackButton({
   );
 }
 
-const ICON_WIDTH = Platform.OS === 'ios' ? 13 : 24;
-const ICON_MARGIN_END = Platform.OS === 'ios' ? 22 : 3;
+const ICON_WIDTH = process.env.EXPO_OS === 'ios' ? 13 : 24;
+const ICON_MARGIN_END = process.env.EXPO_OS === 'ios' ? 22 : 3;
 
 const styles = StyleSheet.create({
   container: {
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     marginEnd: ICON_MARGIN_END,
   },
   iconWithLabel:
-    Platform.OS === 'ios'
+    process.env.EXPO_OS === 'ios'
       ? {
           marginEnd: 6,
         }

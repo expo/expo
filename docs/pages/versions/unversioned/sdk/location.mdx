@@ -22,6 +22,8 @@ import { PlatformTag } from '~/ui/components/Tag/PlatformTag';
 
 `expo-location` allows reading geolocation information from the device. Your app can poll for the current location or subscribe to location update events.
 
+> **info** A rewritten API is available as [`expo-location/next`](location-next.mdx). It can be used alongside this API.
+
 ## Installation
 
 <APIInstallSection />
@@ -56,7 +58,7 @@ You can configure `expo-location` using its built-in [config plugin](/config-plu
       platform: 'ios',
       description:
         'A string to set the [`NSLocationAlwaysAndWhenInUseUsageDescription`](#permission-nslocationalwaysandwheninuseusagedescription) permission message.',
-      default: '"Allow $(PRODUCT_NAME) to use your location"',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
     },
     {
       name: 'locationAlwaysPermission',
@@ -64,20 +66,20 @@ You can configure `expo-location` using its built-in [config plugin](/config-plu
       deprecated: true,
       description:
         'A string to set the [`NSLocationAlwaysUsageDescription`](#permission-nslocationalwaysusagedescription) permission message.',
-      default: '"Allow $(PRODUCT_NAME) to use your location"',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
     },
     {
       name: 'locationWhenInUsePermission',
       platform: 'ios',
       description:
         'A string to set the [`NSLocationWhenInUseUsageDescription`](#permission-nslocationwheninuseusagedescription) permission message.',
-      default: '"Allow $(PRODUCT_NAME) to use your location"',
+      default: '"Allow $(PRODUCT_NAME) to access your location"',
     },
     {
       name: 'motionUsagePermission',
       platform: 'ios',
       description:
-        'A string to set the `NSMotionUsageDescription` permission message shown when `getMotionActivityAsync` or `watchMotionActivityAsync` is called for the first time.',
+        'A string to set the `NSMotionUsageDescription` permission message shown when `getMotionActivityAsync` or `watchMotionActivityAsync` is called for the first time. Set to `false` to remove motion activity support. The app then does not include the `ExpoLocationMotionActivity` pod or SwiftPM product, so `expo-location` does not link CoreMotion. Other packages, such as `expo-sensors`, can still link it. Motion permission methods resolve with a denied response, and the motion activity methods throw an error. `stopMotionActivityUpdatesAsync` and `hasStartedMotionActivityUpdatesAsync` still work, so you can stop a saved background task. Run `npx expo prebuild` after you change this option.',
       default: '"Allow $(PRODUCT_NAME) to detect your current motion activity"',
     },
     {
@@ -114,11 +116,11 @@ If you're not using Continuous Native Generation ([CNG](/workflow/continuous-nat
 
 ```xml
 <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-<string>Allow $(PRODUCT_NAME) to use your location</string>
+<string>Allow $(PRODUCT_NAME) to access your location</string>
 <key>NSLocationAlwaysUsageDescription</key>
-<string>Allow $(PRODUCT_NAME) to use your location</string>
+<string>Allow $(PRODUCT_NAME) to access your location</string>
 <key>NSLocationWhenInUseUsageDescription</key>
-<string>Allow $(PRODUCT_NAME) to use your location</string>
+<string>Allow $(PRODUCT_NAME) to access your location</string>
 ```
 
 </ConfigReactNative>
@@ -194,7 +196,7 @@ To use location tracking or Geofencing in the background, you must request the a
 - On iOS, it must be granted with the `Always` option using [`requestBackgroundPermissionsAsync`](#locationrequestbackgroundpermissionsasync).
 
 <Collapsible summary="Expo and iOS permissions">
-iOS permissions are divided into the two categories `When In Use` and `Always` and maps to Expo's foreground and background location permissions requested via:
+iOS permissions are divided into the two categories `When In Use` and `Always` and map to Expo's foreground and background location permissions requested via:
 
 - [`requestForegroundPermissionsAsync`](#locationrequestforegroundpermissionsasync) maps to `When In Use`
 - [`requestBackgroundPermissionsAsync`](#locationrequestbackgroundpermissionsasync) maps to `Always`
@@ -328,12 +330,12 @@ For Android 12 and higher, go to **Settings** > **Location** > **Location Servic
 
 ### iOS Simulator
 
-With Simulator open, go to **Features** > **Location** and choose any option besides **None**.
+With Device Hub open, go to **Device** > **Location** and choose any option besides **None**.
 
 <ContentSpotlight
-  alt="Location settings in iOS simulator."
-  src="/static/images/sdk/location/ios-simulator-location.webp"
-  className="max-w-[480px]"
+  alt="Device menu in Device Hub with the Location submenu open."
+  src="/static/images/sdk/location/device-hub-location.webp"
+  className="max-w-[640px]"
 />
 
 ## API

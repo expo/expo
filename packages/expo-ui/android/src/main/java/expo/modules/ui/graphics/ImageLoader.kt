@@ -2,26 +2,40 @@ package expo.modules.ui.graphics
 
 import android.content.Context
 import android.content.res.XmlResourceParser
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import android.util.Xml
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.times
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntSize
+import androidx.compose.ui.unit.toSize
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.toColorInt
 import androidx.core.net.toUri
 import expo.modules.kotlin.okhttp.await
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
@@ -38,12 +52,19 @@ class ImageLoader(
   private val context: Context,
   private val okHttpClient: OkHttpClient
 ) {
-  private val imageCache = object : LruCache<String, ImageResult>(memoryCacheSizeKilobytes()) {
-    override fun sizeOf(key: String, value: ImageResult): Int {
-      val bitmap = (value.drawable as? BitmapDrawable)?.bitmap ?: return 1
+  private data class ImageRequest(val uri: Uri, val targetSize: IntSize, val contentScale: ContentScale)
 
-      return (bitmap.allocationByteCount / 1024)
-        .coerceAtLeast(1)
+  private class PendingLoad(val result: Deferred<ImageResult>) {
+    var callers = 0
+  }
+
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val inFlight = mutableMapOf<ImageRequest, PendingLoad>()
+
+  private val imageCache = object : LruCache<ImageRequest, ImageResult>(memoryCacheSizeKilobytes()) {
+    public override fun sizeOf(key: ImageRequest, value: ImageResult): Int {
+      val bitmap = (value.drawable as? BitmapDrawable)?.bitmap ?: return 1
+      return (bitmap.allocationByteCount - 1) / 1024 + 1
     }
   }
 
@@ -53,7 +74,8 @@ class ImageLoader(
   data class ImageResult(
     val imageVector: ImageVector? = null,
     val drawable: Drawable? = null,
-    val error: String? = null
+    val error: String? = null,
+    val sourceSize: Size? = null
   ) {
     val isSuccess: Boolean
       get() = imageVector != null || drawable != null
@@ -65,22 +87,51 @@ class ImageLoader(
    *
    * This is a suspend function that performs I/O operations on the IO dispatcher.
    */
-  suspend fun loadFromUri(uriString: String?): ImageResult = withContext(Dispatchers.IO) {
+  suspend fun loadFromUri(
+    uriString: String?,
+    targetSize: IntSize = IntSize.Zero,
+    contentScale: ContentScale = ContentScale.Fit
+  ): ImageResult {
     if (uriString.isNullOrEmpty()) {
-      return@withContext ImageResult(error = "Image URI is empty")
+      return ImageResult(error = "Image URI is empty")
     }
 
     val uri = try {
       uriString.toUri()
     } catch (e: Exception) {
       Log.e(TAG, "Failed to parse URI: $uriString", e)
-      return@withContext ImageResult(error = "Failed to parse image URI: $uriString")
+      return ImageResult(error = "Failed to parse image URI: $uriString")
     }
 
-    imageCache.get(uriString)?.let { return@withContext it }
-    loadUncached(uri).also { result ->
-      if (result.isSuccess) {
-        imageCache.put(uriString, result)
+    val request = ImageRequest(uri, targetSize, contentScale)
+    // The loader owns the work so cancelling one view does not cancel another view's load.
+    val load = synchronized(inFlight) {
+      imageCache.get(request)?.let { return it }
+      inFlight.getOrPut(request) {
+        PendingLoad(
+          scope.async {
+            val result = loadUncached(request)
+            synchronized(inFlight) {
+              ensureActive()
+              inFlight.remove(request)
+              if (result.isSuccess && imageCache.sizeOf(request, result) <= imageCache.maxSize()) {
+                imageCache.put(request, result)
+              }
+            }
+            result
+          }
+        )
+      }.also { it.callers++ }
+    }
+
+    try {
+      return load.result.await()
+    } finally {
+      synchronized(inFlight) {
+        load.callers--
+        if (load.callers == 0 && inFlight.remove(request, load)) {
+          load.result.cancel()
+        }
       }
     }
   }
@@ -89,14 +140,19 @@ class ImageLoader(
    * Clears pending work and releases decoded images held by this loader.
    */
   fun close() {
-    imageCache.evictAll()
+    synchronized(inFlight) {
+      scope.cancel()
+      inFlight.clear()
+      imageCache.evictAll()
+    }
   }
 
-  private suspend fun loadUncached(uri: Uri): ImageResult {
+  private suspend fun loadUncached(request: ImageRequest): ImageResult {
+    val uri = request.uri
     return try {
-      // For resource URIs, use Android's XmlResourceParser which handles compiled binary XML.
+      // Resource URIs point at compiled drawables, which Android can inflate itself.
       if (uri.scheme == "res") {
-        loadFromResourceId(uri)
+        loadFromResourceId(request)
       } else {
         val bytes = when (uri.scheme) {
           "file" -> {
@@ -112,7 +168,7 @@ class ImageLoader(
           "http", "https" -> downloadFromHttp(uri.toString())
           else -> throw IOException("Unsupported image URI scheme: ${uri.scheme ?: "none"}")
         }
-        parseImageFromBytes(bytes)
+        parseImageFromBytes(bytes, request)
       }
     } catch (e: CancellationException) {
       throw e
@@ -142,9 +198,11 @@ class ImageLoader(
 
   /**
    * Load an image from an Android resource ID extracted from a `res:/` URI.
-   * Uses [XmlResourceParser] which handles compiled (binary) XML in release builds.
+   * Vector drawables are inflated by Compose, which supports the full format
+   * (groups, clip paths, gradients); other resources are decoded as bitmaps.
    */
-  private fun loadFromResourceId(uri: Uri): ImageResult {
+  private fun loadFromResourceId(request: ImageRequest): ImageResult {
+    val uri = request.uri
     val resourceId = uri.lastPathSegment?.toIntOrNull()
       ?: uri.path?.trimStart('/')?.toIntOrNull()
     if (resourceId == null || resourceId <= 0) {
@@ -152,24 +210,18 @@ class ImageLoader(
       return ImageResult(error = "Invalid image resource ID: $uri")
     }
 
-    // Try parsing as XML (handles both text and compiled binary XML)
     try {
-      val xmlParser: XmlResourceParser = context.resources.getXml(resourceId)
-      xmlParser.use { parser ->
-        val imageVector = parseXmlToImageVector(parser)
-        if (imageVector != null) {
-          return ImageResult(imageVector = imageVector)
-        }
-      }
+      val imageVector = ImageVector.vectorResource(context.theme, context.resources, resourceId)
+      return ImageResult(imageVector = imageVector)
     } catch (e: Exception) {
-      Log.d(TAG, "Resource $resourceId is not XML, trying as raw resource", e)
+      Log.d(TAG, "Resource $resourceId is not a vector drawable, trying as bitmap", e)
     }
 
     // Fall back to bitmap resource decoding.
     try {
-      val bitmap = BitmapFactory.decodeResource(context.resources, resourceId)
-        ?: return ImageResult(error = "Failed to decode image resource $resourceId")
-      return ImageResult(drawable = bitmap.toDrawable(context.resources))
+      return decodeBitmap(request, "Failed to decode image resource $resourceId") { options ->
+        BitmapFactory.decodeResource(context.resources, resourceId, options)
+      }
     } catch (e: Exception) {
       Log.e(TAG, "Failed to load resource $resourceId", e)
       return ImageResult(error = e.message ?: "Failed to load image resource $resourceId")
@@ -180,7 +232,7 @@ class ImageLoader(
    * Parse an image from encoded bytes.
    * Detects format (XML or bitmap) and returns appropriate result.
    */
-  private fun parseImageFromBytes(bytes: ByteArray): ImageResult {
+  private fun parseImageFromBytes(bytes: ByteArray, request: ImageRequest): ImageResult {
     return if (isXmlContent(bytes)) {
       val imageVector = parseXmlToImageVector(bytes)
       if (imageVector != null) {
@@ -189,17 +241,81 @@ class ImageLoader(
         ImageResult(error = "Failed to decode XML image")
       }
     } else {
-      val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        ?: return ImageResult(error = "Failed to decode bitmap image")
-      ImageResult(drawable = bitmap.toDrawable(context.resources))
+      decodeBitmap(request, "Failed to decode bitmap image") { options ->
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+      }
     }
+  }
+
+  private fun decodeBitmap(
+    request: ImageRequest,
+    error: String,
+    decode: (BitmapFactory.Options) -> Bitmap?
+  ): ImageResult {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    decode(options)
+    if (options.outWidth <= 0 || options.outHeight <= 0) {
+      return ImageResult(error = error)
+    }
+
+    // decodeResource applies density scaling after reading the encoded bounds.
+    val densityScale = if (options.inDensity > 0 && options.inTargetDensity > 0) {
+      options.inTargetDensity.toFloat() / options.inDensity
+    } else {
+      1f
+    }
+
+    fun IntSize.atTargetDensity() = (toSize() * densityScale).roundToIntSize()
+
+    val bounds = IntSize(options.outWidth, options.outHeight)
+    val sourceSize = bounds.atTargetDensity().toSize()
+    options.inJustDecodeBounds = false
+    options.inSampleSize = 1
+    val target = request.targetSize
+    if (target.width > 0 && target.height > 0) {
+      val scale = request.contentScale.computeScaleFactor(sourceSize, target.toSize())
+      val required = (sourceSize * scale).roundToIntSize()
+      while (options.inSampleSize <= maxOf(bounds.width, bounds.height) / 2) {
+        val next = (bounds / (options.inSampleSize * 2)).atTargetDensity()
+        if (next.width < required.width || next.height < required.height) {
+          break
+        }
+        options.inSampleSize *= 2
+      }
+    }
+
+    // A hardware canvas checks the decoded bitmap size even when drawing a small thumbnail.
+    val bytesPerPixel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && options.outConfig == Bitmap.Config.RGBA_F16) {
+      8
+    } else {
+      4
+    }
+    while (true) {
+      // Codecs can round sampled dimensions up instead of down.
+      val size = IntSize(
+        (bounds.width - 1) / options.inSampleSize + 1,
+        (bounds.height - 1) / options.inSampleSize + 1
+      ).atTargetDensity()
+      if (size.width.toLong() * size.height <= MAX_BITMAP_BYTES / bytesPerPixel) {
+        break
+      }
+      options.inSampleSize *= 2
+    }
+
+    val bitmap = decode(options) ?: return ImageResult(error = error)
+    return ImageResult(
+      drawable = bitmap.toDrawable(context.resources),
+      sourceSize = sourceSize.takeIf { options.inSampleSize > 1 }
+    )
   }
 
   /**
    * Detect if byte array contains XML content.
    */
   private fun isXmlContent(bytes: ByteArray): Boolean {
-    if (bytes.size < 5) return false
+    if (bytes.size < 5) {
+      return false
+    }
 
     // Check for UTF-8 BOM
     var offset = 0
@@ -211,7 +327,9 @@ class ImageLoader(
     // Check if content starts with '<' (possibly with leading whitespace)
     for (i in offset until minOf(offset + 10, bytes.size)) {
       val b = bytes[i]
-      if (b == '<'.code.toByte()) return true
+      if (b == '<'.code.toByte()) {
+        return true
+      }
       if (b != ' '.code.toByte() && b != '\t'.code.toByte() &&
         b != '\n'.code.toByte() && b != '\r'.code.toByte()
       ) {
@@ -395,6 +513,7 @@ class ImageLoader(
 
   companion object {
     private const val TAG = "ImageLoader"
+    private const val MAX_BITMAP_BYTES = 100 * 1024 * 1024
 
     private fun memoryCacheSizeKilobytes(): Int {
       val maxMemoryKilobytes = Runtime.getRuntime().maxMemory() / 1024

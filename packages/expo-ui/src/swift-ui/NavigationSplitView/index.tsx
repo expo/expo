@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export type NavigationSplitViewVisibility = 'automatic' | 'all' | 'doubleColumn' | 'detailOnly';
 
@@ -56,8 +54,8 @@ type NativeNavigationSplitViewProps = Omit<
   }) => void;
 };
 
-const NavigationSplitViewNativeView: React.ComponentType<NativeNavigationSplitViewProps> =
-  requireNativeView('ExpoUI', 'NavigationSplitViewView');
+const NavigationSplitViewNativeView =
+  requireExpoUIView<NativeNavigationSplitViewProps>('NavigationSplitViewView');
 
 function NavigationSplitViewSidebar(props: { children: React.ReactNode }) {
   return <Slot name="sidebar">{props.children}</Slot>;
@@ -97,25 +95,18 @@ NavigationSplitView.Detail = NavigationSplitViewDetail;
  * @platform tvos 16.0+
  */
 export function NavigationSplitView(props: NavigationSplitViewProps) {
-  const {
-    modifiers,
-    children,
-    onColumnVisibilityChange,
-    onPreferredCompactColumnChange,
-    ...restProps
-  } = props;
+  const { children, onColumnVisibilityChange, onPreferredCompactColumnChange, ...restProps } =
+    props;
 
   return (
     <NavigationSplitViewNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(restProps)}
       onColumnVisibilityChange={({ nativeEvent: { visibility } }) =>
         onColumnVisibilityChange?.(visibility)
       }
       onPreferredCompactColumnChange={({ nativeEvent: { column } }) =>
         onPreferredCompactColumnChange?.(column)
-      }
-      {...restProps}>
+      }>
       {children}
     </NavigationSplitViewNativeView>
   );

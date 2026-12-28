@@ -5,6 +5,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { SPMPackageSource } from '../ExternalPackage';
+import type { BuildFlavor } from '../Prebuilder.types';
+import type { SPMProduct } from '../SPMConfig.types';
 import { createRequest, createContext } from './Context';
 import type { PrebuildCliOptions } from './Context';
 import { cleanPackageStep } from './PackageSteps';
@@ -145,6 +148,54 @@ describe('verify shouldRun', () => {
 
   it('returns false when skipVerify is true', () => {
     assert.equal(verifyStep.shouldRun(ctxWith({ skipVerify: true })), false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// apple.debugOnly — the Release flavor is made from Debug, not built
+// ---------------------------------------------------------------------------
+
+describe('debug-only package gating', () => {
+  const product: SPMProduct = {
+    name: 'DevTool',
+    podName: 'DevTool',
+    platforms: ['iOS(.v15)'],
+    targets: [],
+  };
+
+  const pkg = (appleDebugOnly?: boolean): SPMPackageSource => ({
+    path: '/packages/dev-tool',
+    buildPath: '/packages/precompile/.build/dev-tool',
+    packageName: 'dev-tool',
+    packageVersion: '1.0.0',
+    getSwiftPMConfiguration: () => ({ products: [product] }),
+    appleDebugOnly,
+  });
+
+  function unitCtx(unitPackage: SPMPackageSource, flavor: BuildFlavor) {
+    const ctx = ctxWith({ clean: true });
+    ctx.currentPackage = unitPackage;
+    ctx.currentProduct = product;
+    ctx.currentFlavor = flavor;
+    return ctx;
+  }
+
+  it('skips clean, generate and build only for the Release flavor of a debug-only package', () => {
+    const units: [SPMPackageSource, BuildFlavor, boolean][] = [
+      [pkg(true), 'Release', false],
+      [pkg(true), 'Debug', true],
+      [pkg(false), 'Release', true],
+      [pkg(), 'Release', true],
+    ];
+    for (const [unitPackage, flavor, builds] of units) {
+      const ctx = unitCtx(unitPackage, flavor);
+      const label = `appleDebugOnly ${unitPackage.appleDebugOnly}, ${flavor}`;
+      assert.equal(cleanProductStep.shouldRun(ctx), builds, `clean:product for ${label}`);
+      assert.equal(generateStep.shouldRun(ctx), builds, `generate for ${label}`);
+      assert.equal(buildStep.shouldRun(ctx), builds, `build for ${label}`);
+      assert.equal(composeStep.shouldRun(ctx), true, `compose for ${label}`);
+      assert.equal(verifyStep.shouldRun(ctx), true, `verify for ${label}`);
+    }
   });
 });
 

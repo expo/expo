@@ -7,7 +7,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Metrics</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="gauge.with.needle" md="sync" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="(sessions)">
+      <NativeTabs.Trigger name="sessions">
         <NativeTabs.Trigger.Label>Sessions</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="clock" md="schedule" />
       </NativeTabs.Trigger>

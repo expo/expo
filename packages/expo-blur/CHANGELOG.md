@@ -1,14 +1,52 @@
 # Changelog
 
-## Unpublished
+## 59.0.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- [Android] Fix a crash (`IllegalArgumentException: nativePtr is null`) when `blurTarget` is set while `intensity` is `0`. ([#55447](https://github.com/expo/expo/pull/55447) by [@hryhoriiK97](https://github.com/hryhoriiK97))
 
-### 🐛 Bug fixes
+## 59.0.0
 
-### 💡 Others
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix `blurMethod="dimezisBlurViewSdk31Plus"` blurring below API 31 when `blurTarget` is set. ([#52240](https://github.com/expo/expo/pull/52240) by [@lassiecoder](https://github.com/lassiecoder))
+- [iOS] Fix `BlurView` rendering nothing when it mounts at 0×0 and is sized later, for example inside `@expo/ui`'s `MaskedView`. The blur effect is now applied after layout instead of from `draw(_:)`. ([#52291](https://github.com/expo/expo/pull/52291) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Migrate `BlurView` to the views of Expo Modules v2. ([#53368](https://github.com/expo/expo/pull/53368) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix main-thread hangs when `BlurView` `intensity` changes often, for example when it is animated. An intensity change now moves the existing animator instead of creating a new one. ([#54037](https://github.com/expo/expo/pull/54037) by [@beqramo](https://github.com/beqramo))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
+## 58.0.5
+
+### Patch Changes
+
+- Accept a callback ref in the `BlurTargetView` `ref` prop. ([#51659](https://github.com/expo/expo/pull/51659) by [@behenate](https://github.com/behenate))
+
+## 58.0.4
+
+### Patch Changes
+
+- Accept a `View` ref from React Native 0.87 and later in the `blurTarget` prop and the `BlurTargetView` `ref` prop. The prop types now use `ComponentRef<typeof View>`, so `useRef<ViewInstance>(null)` and `useRef<ComponentRef<typeof View>>(null)` type-check with the default React Native typings. With the default typings, a ref typed `useRef<View | null>(null)` no longer type-checks for these props. Type it as `useRef<ComponentRef<typeof View>>(null)` instead. ([#51640](https://github.com/expo/expo/pull/51640) by [@juliusmarminge](https://github.com/juliusmarminge))
+
+## 58.0.3
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.2
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.1 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.0 — 2026-09-10
 

@@ -3,8 +3,8 @@
 // swiftlint:disable type_name
 
 import Foundation
-import EXUpdates
-import EXManifests
+public import EXUpdates
+public import EXManifests
 
 /**
  LauncherSelectionPolicy similar to LauncherSelectionPolicyFilterAware but specifically for

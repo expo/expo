@@ -6,7 +6,17 @@ import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import { UpdatesLogEntry } from 'expo-updates';
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar as RNStatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 const ExpoUpdatesE2ETestModule = requireNativeModule('ExpoUpdatesE2ETest');
 
@@ -48,7 +58,7 @@ function useNativeInterfaceState() {
       manifest: event.manifest,
       runtimeVersion,
       embeddedUpdateId,
-      launchedUpdateId: ExpoUpdatesE2ETestModule.getLaunchedUpdateId(),
+      launchedUpdateId: ExpoUpdatesE2ETestModule.getLaunchedUpdateId()?.toLowerCase(),
       downloadTimeMs: ExpoUpdatesE2ETestModule.getDownloadTimeMs(),
     });
   }, []);
@@ -95,6 +105,9 @@ function TestButton(props: { testID: string; onPress: () => void }) {
 }
 
 export default function App() {
+  const [cachedUpdateIds, setCachedUpdateIds] = React.useState<string[] | null>(null);
+  const [cachedUpdateReadError, setCachedUpdateReadError] = React.useState<string | null>(null);
+  const [isReadingCachedUpdates, setIsReadingCachedUpdates] = React.useState(false);
   const [numAssetFiles, setNumAssetFiles] = React.useState(0);
   const [logs, setLogs] = React.useState<UpdatesLogEntry[]>([]);
   const [numActive, setNumActive] = React.useState(0);
@@ -106,6 +119,7 @@ export default function App() {
     React.useState(false);
   const [wasIsStartupProcedureRunningEverTrue, setWasIsStartupProcedureRunningEverTrue] =
     React.useState(false);
+  const [overrideApplied, setOverrideApplied] = React.useState(false);
 
   const {
     isStartupProcedureRunning,
@@ -175,6 +189,7 @@ export default function App() {
       updateUrl: `${Constants.expoConfig?.updates?.url}-override`,
       requestHeaders: {},
     });
+    setOverrideApplied(true);
   });
 
   const handleToggleUpdateRequestHeadersOverride = runBlockAsync(async () => {
@@ -187,19 +202,37 @@ export default function App() {
     }
   });
 
+  const handleReadCachedUpdateIds = runBlockAsync(async () => {
+    // Mount the result row even if the first read fails, so polling can retry.
+    setCachedUpdateIds([]);
+    setCachedUpdateReadError(null);
+    setIsReadingCachedUpdates(true);
+    try {
+      setCachedUpdateIds(await ExpoUpdatesE2ETestModule.readCachedUpdateIdsAsync());
+    } catch (error) {
+      setCachedUpdateReadError(String(error));
+    } finally {
+      setIsReadingCachedUpdates(false);
+    }
+  });
+
   const handleReadAssetFiles = runBlockAsync(async () => {
+    setCachedUpdateIds(null);
     const numFiles = await ExpoUpdatesE2ETestModule.readInternalAssetsFolderAsync();
     setNumAssetFiles(numFiles);
   });
 
   const handleClearAssetFiles = runBlockAsync(async () => {
     await ExpoUpdatesE2ETestModule.clearInternalAssetsFolderAsync();
+    setCachedUpdateIds(null);
     const numFiles = await ExpoUpdatesE2ETestModule.readInternalAssetsFolderAsync();
     setNumAssetFiles(numFiles);
   });
 
   const handleReadLogEntries = runBlockAsync(async () => {
-    const logEntries = await Updates.readLogEntriesAsync(60000);
+    // basic_updateFailingAssets waits for an asset request to time out, which takes 60 s on iOS.
+    // The window must also include the entries logged before that request timed out.
+    const logEntries = await Updates.readLogEntriesAsync(120000);
     setLogs(logEntries);
     const server_port = process.env.EXPO_PUBLIC_UPDATES_SERVER_PORT;
     try {
@@ -221,15 +254,12 @@ export default function App() {
 
   const handleReload = async () => {
     setIsReloading(true);
-    // this is done after a timeout so that the button press finishes for detox
-    setTimeout(async () => {
-      try {
-        await Updates.reloadAsync();
-        setIsReloading(false);
-      } catch (e) {
-        console.warn(e);
-      }
-    }, 2000);
+    try {
+      await Updates.reloadAsync();
+      setIsReloading(false);
+    } catch (e) {
+      console.warn(e);
+    }
   };
 
   const handleCheckForUpdate = runBlockAsync(async () => {
@@ -264,7 +294,7 @@ export default function App() {
     );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <TestValue testID="numActive" value={`${numActive}`} />
       <TestValue
         testID="didCheckAndDownloadHappenInParallel"
@@ -272,7 +302,19 @@ export default function App() {
       />
       <TestValue testID="updateString" value="test" />
       <TestValue testID="updateID" value={`${Updates.updateId}`} />
-      <TestValue testID="numAssetFiles" value={`${numAssetFiles}`} />
+      {/* Reuse this row so startup diagnostics still fit on smaller emulators. */}
+      {cachedUpdateIds ? (
+        <Text testID="cachedUpdates" style={styles.logEntriesText}>
+          {JSON.stringify({
+            maxUpdatesToKeep: Constants.expoConfig?.updates?.maxUpdatesToKeep ?? 2,
+            updateIds: cachedUpdateIds,
+            pending: isReadingCachedUpdates,
+            error: cachedUpdateReadError,
+          })}
+        </Text>
+      ) : (
+        <TestValue testID="numAssetFiles" value={`${numAssetFiles}`} />
+      )}
       <TestValue testID="runtimeVersion" value={`${currentlyRunning.runtimeVersion}`} />
       <TestValue testID="checkAutomatically" value={`${Updates.checkAutomatically}`} />
       <TestValue testID="isEmbeddedLaunch" value={`${currentlyRunning.isEmbeddedLaunch}`} />
@@ -343,8 +385,10 @@ export default function App() {
       </ScrollView>
 
       {numActive > 0 ? <ActivityIndicator testID="activity" size="small" color="#0000ff" /> : null}
+      {overrideApplied ? <Text testID="overrideApplied">true</Text> : null}
       <View style={{ flexDirection: 'row' }}>
         <View>
+          <TestButton testID="readCachedUpdateIds" onPress={handleReadCachedUpdateIds} />
           <TestButton testID="readAssetFiles" onPress={handleReadAssetFiles} />
           <TestButton testID="clearAssetFiles" onPress={handleClearAssetFiles} />
           <TestButton testID="readLogEntries" onPress={handleReadLogEntries} />
@@ -371,15 +415,20 @@ export default function App() {
       </View>
 
       <StatusBar style="auto" />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    marginTop: 100,
-    marginBottom: 100,
+    // `SafeAreaView` keeps the content clear of the notch and home indicator on iOS. On Android it
+    // renders a plain `View`, so the status bar height is applied here instead. The fixed 100
+    // margins this replaces left too little room for the rows below, and the overflow of the
+    // centered content reached under the status bar, where Maestro could read a value but could
+    // not reliably tap it.
+    paddingTop: Platform.OS === 'android' ? (RNStatusBar.currentHeight ?? 0) : 0,
+    paddingBottom: 24,
     backgroundColor: '#fff',
     alignItems: 'center',
     justifyContent: 'center',
@@ -399,14 +448,14 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: 'white',
-    fontSize: 10,
+    fontSize: 8,
   },
   labelText: {
-    fontSize: 10,
+    fontSize: 8,
   },
   logEntriesContainer: {
-    margin: 10,
-    height: 20,
+    margin: 8,
+    height: 16,
     paddingVertical: 5,
     paddingHorizontal: 10,
     width: '90%',

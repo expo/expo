@@ -9,45 +9,64 @@ import { AppleAppIdResolver } from '../../start/platforms/ios/AppleAppIdResolver
 import { getContainerPathAsync, simctlAsync } from '../../start/platforms/ios/simctl';
 import { resolveBuildCache, uploadBuildCache } from '../../utils/build-cache-providers';
 import { maybePromptToSyncPodsAsync } from '../../utils/cocoapods';
-import { CommandError } from '../../utils/errors';
+import { AbortCommandError, CommandError } from '../../utils/errors';
 import { loadEnvFiles } from '../../utils/nodeEnv';
 import { ensurePortAvailabilityAsync } from '../../utils/port';
 import { profile } from '../../utils/profile';
+import { reportProgramResult, withProgramStatus } from '../../utils/programStatus';
 import { getSchemesForIosAsync } from '../../utils/scheme';
 import { ensureNativeProjectAsync } from '../ensureNativeProject';
 import { event, debugEvent } from '../events';
 import { logProjectLogsLocation } from '../hints';
 import { startBundlerAsync } from '../startBundler';
 import * as XcodeBuild from './XcodeBuild';
-import type { Options } from './XcodeBuild.types';
+import type { BuildProps, Options } from './XcodeBuild.types';
 import { getLaunchInfoForBinaryAsync, launchAppAsync } from './launchApp';
 import { resolveOptionsAsync } from './options/resolveOptions';
+import { resolveXcodeProject } from './options/resolveXcodeProject';
 import { getValidBinaryPathAsync } from './validateExternalBinary';
 
 export async function runIosAsync(projectRoot: string, options: Options) {
-  const mode = options.configuration === 'Release' ? 'production' : 'development';
+  const mode = (options.configuration ?? 'Debug').includes('Debug') ? 'development' : 'production';
   loadEnvFiles(projectRoot, { mode });
 
   assertPlatform();
 
   const install = !!options.install;
 
-  if ((await ensureNativeProjectAsync(projectRoot, { platform: 'ios', install })) && install) {
+  let props: BuildProps | undefined;
+  const hasNativeProject = await ensureNativeProjectAsync(
+    projectRoot,
+    { platform: 'ios', install },
+    async () => {
+      props = await profile(resolveOptionsAsync)(projectRoot, options);
+      if (props.device) {
+        event('device:selected', {
+          platform: 'ios',
+          name: props.device.name,
+          id: props.device.udid,
+          os: props.device.osType ?? null,
+          type: props.isSimulator ? 'simulator' : 'device',
+        });
+      }
+      if (install) {
+        debugEvent('ios:pods_sync', { status: 'started' });
+      }
+    }
+  );
+
+  if (!props) {
+    throw new AbortCommandError();
+  }
+  if (hasNativeProject && install) {
     await maybePromptToSyncPodsAsync(projectRoot);
   }
-
-  // Resolve the CLI arguments into useable options.
-  const props = await profile(resolveOptionsAsync)(projectRoot, options);
-
-  if (props.device) {
-    event('device:selected', {
-      platform: 'ios',
-      name: props.device.name,
-      id: props.device.udid,
-      os: props.device.osType ?? null,
-      type: props.isSimulator ? 'simulator' : 'device',
-    });
+  if (install) {
+    debugEvent('ios:pods_sync', { status: 'finished' });
   }
+
+  // NOTE(@kitten): Pod installation may have created a workspace after options were resolved.
+  props.xcodeProject = await resolveXcodeProject(projectRoot);
 
   // We only support build cache for simulator builds for now.
   if (!options.binary && props.buildCacheProvider && props.isSimulator) {
@@ -131,10 +150,12 @@ export async function runIosAsync(projectRoot: string, options: Options) {
 
     if (mode === 'production') {
       eagerBundleOptions = JSON.stringify(
-        await exportEagerAsync(projectRoot, {
-          dev: false,
-          platform: 'ios',
-        })
+        await withProgramStatus({ state: 'working', msg: 'Bundling JavaScript' }, () =>
+          exportEagerAsync(projectRoot, {
+            dev: false,
+            platform: 'ios',
+          })
+        )
       );
     }
 
@@ -142,10 +163,10 @@ export async function runIosAsync(projectRoot: string, options: Options) {
     const done = event.span();
     let buildOutput: string;
     try {
-      buildOutput = await XcodeBuild.buildAsync({
-        ...props,
-        eagerBundleOptions,
-      });
+      const buildProps = { ...props, eagerBundleOptions };
+      buildOutput = await withProgramStatus({ state: 'working', msg: 'Building iOS app' }, () =>
+        XcodeBuild.buildAsync(buildProps)
+      );
     } catch (error) {
       event('build:failed', { platform: 'ios', error: event.error(error as Error) });
       throw error;
@@ -173,6 +194,7 @@ export async function runIosAsync(projectRoot: string, options: Options) {
 
   // Generic build (--device generic) - skip install/launch, just output the binary path.
   if (!props.device) {
+    reportProgramResult({ state: 'done', msg: 'Build complete' });
     Log.log(chalk`\n{green ✓} Build complete`);
     Log.log(chalk`{bold Binary:} ${binaryPath}`);
 
@@ -191,6 +213,7 @@ export async function runIosAsync(projectRoot: string, options: Options) {
   // Ensure the port hasn't become busy during the build.
   if (props.shouldStartBundler && !(await ensurePortAvailabilityAsync(projectRoot, props))) {
     props.shouldStartBundler = false;
+    props.shouldReuseDevServer = true;
   }
 
   const launchInfo = await getLaunchInfoForBinaryAsync(binaryPath);
@@ -222,21 +245,22 @@ export async function runIosAsync(projectRoot: string, options: Options) {
   });
 
   // Install and launch the app binary on a device.
-  await launchAppAsync(
-    binaryPath,
-    manager,
-    {
-      isSimulator: props.isSimulator,
-      device: props.device,
-      shouldStartBundler: props.shouldStartBundler,
-    },
-    launchInfo.bundleId
+  const launchProps = {
+    isSimulator: props.isSimulator,
+    device: props.device,
+    shouldStartBundler: props.shouldStartBundler,
+    reusedDevServerPort:
+      props.shouldReuseDevServer && mode === 'development' ? props.port : undefined,
+  };
+  await withProgramStatus({ state: 'working', msg: `Installing on ${props.device.name}` }, () =>
+    launchAppAsync(binaryPath, manager, launchProps, launchInfo.bundleId)
   );
 
   // Log the location of the JS logs for the device.
   if (props.shouldStartBundler) {
     logProjectLogsLocation();
   } else {
+    reportProgramResult({ state: 'done', msg: `Opened on ${props.device.name}` });
     await manager.stopAsync();
   }
 

@@ -5,6 +5,7 @@
 
 @class RCTHost;
 @class EXAppContext;
+@class EXHostWrapper;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -23,6 +24,11 @@ typedef void (^OnLoad)(NSURL *sourceURL, RCTSourceLoadBlock loadCallback);
  * Creates a new app context configured for Expo Go.
  */
 - (EXAppContext *)createExpoGoAppContext;
+
+/**
+ * Observes Fabric mounting on the given host wrapper for WebView scoping.
+ */
+- (void)observeWebViewMounting:(EXHostWrapper *)hostWrapper;
 
 @end
 

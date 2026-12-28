@@ -1,8 +1,7 @@
-import { requireNativeView } from 'expo';
 import React from 'react';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface GridProps extends CommonViewModifierProps {
   /**
@@ -35,12 +34,8 @@ export interface GridProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const GridNativeView: React.ComponentType<GridProps> = requireNativeView('ExpoUI', 'GridView');
-
-const GridRowNativeView: React.ComponentType<{ children: React.ReactNode }> = requireNativeView(
-  'ExpoUI',
-  'GridRowView'
-);
+const GridNativeView = requireExpoUIView<GridProps>('GridView');
+const GridRowNativeView = requireExpoUIView<{ children: React.ReactNode }>('GridRowView');
 
 const GridRow: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <GridRowNativeView>{children}</GridRowNativeView>;
@@ -52,14 +47,5 @@ Grid.Row = GridRow;
  * Grid component uses the native [Grid](https://developer.apple.com/documentation/swiftui/grid) component.
  */
 export function Grid(props: GridProps) {
-  const { modifiers, children, ...restProps } = props;
-
-  return (
-    <GridNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {children}
-    </GridNativeView>
-  );
+  return <GridNativeView {...withModifiers(props)} />;
 }

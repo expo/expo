@@ -5,7 +5,6 @@ import android.content.Intent
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -16,6 +15,7 @@ class ResolvingShareIntentDataParser {
   companion object {
     fun parse(context: Context, intent: Intent): List<ResolvedSharePayload> {
       val type = intent.type ?: return emptyList()
+      ShareIntoFileStore(context.cacheDir).removeStaleFiles()
 
       return when (intent.action) {
         Intent.ACTION_SEND -> handleSendAction(context, intent, type)
@@ -25,12 +25,8 @@ class ResolvingShareIntentDataParser {
     }
 
     private fun handleSendAction(context: Context, intent: Intent, type: String): List<ResolvedSharePayload> {
-      return if (type == "text/plain") {
-        extractTextPayload(intent)
-      } else {
-        val uri = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
-        listOfNotNull(uri?.let { resolveUri(context, it, type) })
-      }
+      val uri = intent.getParcelableExtraCompat<Uri>(Intent.EXTRA_STREAM)
+      return extractTextPayload(intent, hasStream = uri != null) + listOfNotNull(uri?.let { resolveUri(context, it, type) })
     }
 
     private fun handleSendMultipleAction(context: Context, intent: Intent, type: String): List<ResolvedSharePayload> {
@@ -38,11 +34,21 @@ class ResolvingShareIntentDataParser {
       return uris?.map { resolveUri(context, it, type) } ?: emptyList()
     }
 
-    private fun extractTextPayload(intent: Intent): List<ResolvedSharePayload> {
-      val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return emptyList()
+    private fun extractTextPayload(intent: Intent, hasStream: Boolean): List<ResolvedSharePayload> {
+      val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeUnless { hasStream && it.isBlank() } ?: return emptyList()
 
       if (android.util.Patterns.WEB_URL.matcher(text).matches()) {
-        return listOf(resolveUrlContext(text))
+        return listOf(
+          if (hasStream) {
+            ResolvedSharePayload().apply {
+              value = text
+              shareType = ShareType.Url
+              mimeType = "text/plain"
+            }
+          } else {
+            resolveUrlContext(text)
+          }
+        )
       }
 
       return listOf(
@@ -56,13 +62,13 @@ class ResolvingShareIntentDataParser {
 
     private fun resolveUri(context: Context, uri: Uri, mimeType: String): ResolvedSharePayload {
       val contentResolver = context.contentResolver
-      val fileName = getFileName(contentResolver, uri) ?: "unknown"
+      val fileName = safeShareFileName(getFileName(contentResolver, uri).orEmpty(), "unknown")
       val fileSize = getFileSize(contentResolver, uri)
       val specificMimeType = contentResolver.getType(uri) ?: mimeType
       val type = ShareType.fromMimeType(specificMimeType)
 
       // Copy to cache dir to ensure access
-      val file = File(context.cacheDir, fileName)
+      val file = ShareIntoFileStore(context.cacheDir).newDestination(fileName)
       try {
         contentResolver.openInputStream(uri)?.use { input ->
           FileOutputStream(file).use { output ->
@@ -71,6 +77,7 @@ class ResolvingShareIntentDataParser {
         }
       } catch (e: Exception) {
         e.printStackTrace()
+        file.parentFile?.deleteRecursively()
       }
 
       return ResolvedSharePayload().apply {
@@ -160,7 +167,11 @@ class ResolvingShareIntentDataParser {
         payload.apply {
           contentUri = finalUrlString
           this.contentType = contentType
-          contentSize = if (size >= 0) size else null
+          contentSize = if (size >= 0) {
+            size
+          } else {
+            null
+          }
           contentMimeType = mimeType
           originalName = fileName
         }

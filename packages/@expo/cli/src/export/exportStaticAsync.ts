@@ -5,8 +5,9 @@
  * LICENSE file in the root directory of this source tree.
  */
 import type { ExpoConfig } from '@expo/config';
+import { getChunkUrl } from '@expo/metro-config/build/serializer/exportPath';
 import type { SerialAsset } from '@expo/metro-config/build/serializer/serializerAssets';
-import type { GetStaticContentOptions } from '@expo/router-server/build/static/renderStaticContent';
+import type { GetStreamingContentOptions } from '@expo/router-server/build/server/renderStreamingContent';
 import chalk from 'chalk';
 import type { RouteNode } from 'expo-router/build/Route';
 import { getContextKey, stripGroupSegmentsFromPath } from 'expo-router/build/matchers';
@@ -33,6 +34,7 @@ import {
 } from '../start/server/metro/router';
 import {
   assetsRequiresSort,
+  getGranularAssetsForRoute,
   serialAssetsToStaticContentAssets,
   sortMatchedAssetsByEntryPoints,
 } from '../start/server/metro/serializeHtml';
@@ -235,7 +237,7 @@ export async function exportFromServerAsync(
     exp,
   });
 
-  const [resources, { manifest, serverManifest, renderAsync, executeLoaderAsync }] =
+  const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
     await Promise.all([
       devServer.getStaticResourcesAsync({
         includeSourceMaps,
@@ -256,6 +258,9 @@ export async function exportFromServerAsync(
     total: getHtmlFiles({ manifest, includeGroupVariations: false }).length,
     withLoaders: loaderReferences.size,
   });
+  const loaderExecutors = new Map(
+    Array.from(loaderReferences, (file) => [file, createLoaderExecutor(file)])
+  );
 
   // Group variations prerender several pathnames from one loader file, so these maps can differ
   // in size.
@@ -271,11 +276,12 @@ export async function exportFromServerAsync(
       const normalizedPathname =
         pathname === '' ? '/' : pathname.startsWith('/') ? pathname : `/${pathname}`;
 
-      const renderOpts: GetStaticContentOptions = {};
+      const renderOpts: Omit<GetStreamingContentOptions, 'route' | 'params'> = {};
 
       const contextKey = getLoaderRouteContextKey(route);
 
-      const loaderResponse = loaderReferences.has(path.resolve(appDir, contextKey))
+      const executeLoaderAsync = loaderExecutors.get(path.resolve(appDir, contextKey));
+      const loaderResponse = executeLoaderAsync
         ? await executeLoaderAsync(normalizedPathname, route)
         : undefined;
 
@@ -298,7 +304,7 @@ export async function exportFromServerAsync(
         // a `request` and will produce identical headers.
         loaderHeadersByFile.set(`/${fileSystemPath}`, loaderHeaders);
 
-        renderOpts.loader = { data, key: loaderKey };
+        renderOpts.loader = { data };
       }
 
       renderOpts.hydrate = true;
@@ -397,7 +403,7 @@ export async function exportFromServerAsync(
 
     // Export SSR render module and add SSR configuration to routes manifest
     if (isExportingWithSSR) {
-      await devServer.exportExpoRouterRenderModuleAsync({
+      const rendererFilename = await devServer.exportExpoRouterRenderModuleAsync({
         files,
         includeSourceMaps: true,
         platform: 'web',
@@ -413,27 +419,33 @@ export async function exportFromServerAsync(
         loaderReferences,
       });
 
-      const toAssetUrl = (filename: string) =>
-        baseUrl ? `${baseUrl}/${filename}` : `/${filename}`;
+      const toAssetUrl = (filename: string) => getChunkUrl(baseUrl, filename);
 
       const cssAssets = resources.artifacts
-        .filter((asset) => asset.type === 'css')
-        .map((asset) => toAssetUrl(asset.filename));
-
-      // External stylesheets (`@import url(https://...)`) are extracted out of the bundled CSS.
-      const externalCssAssets = resources.artifacts
-        .filter((asset) => asset.type === 'css-external')
-        .map((asset) => ({
-          href: asset.filename,
-          media: asset.metadata.media,
-        }));
+        .filter((asset) => asset.type === 'css' || asset.type === 'css-external')
+        .map((asset) =>
+          asset.type === 'css-external'
+            ? { type: 'external' as const, href: asset.filename, media: asset.metadata.media }
+            : { type: 'css' as const, href: toAssetUrl(asset.filename) }
+        );
 
       const jsArtifacts = resources.artifacts.filter((asset) => asset.type === 'js');
-      const orderedJsAssets = assetsRequiresSort(jsArtifacts);
+      const isGranular = jsArtifacts.some(
+        (asset) => asset.metadata.chunkingStrategy === 'granular'
+      );
+      const orderedJsAssets = isGranular
+        ? getGranularAssetsForRoute(jsArtifacts)
+        : assetsRequiresSort(jsArtifacts);
       const syncJs = orderedJsAssets.filter((asset) => !asset.metadata.isAsync);
       const asyncJs = orderedJsAssets.filter((asset) => asset.metadata.isAsync);
 
-      const syncJsAssets = syncJs.map((asset) => toAssetUrl(asset.filename));
+      const topLevelJs = new Set(
+        isGranular ? syncJs.filter((asset) => !asset.metadata.entryPaths?.length) : syncJs
+      );
+      const topLevelJsAssets = [...topLevelJs].map((asset) => toAssetUrl(asset.filename));
+      const fallbackJsAssets = syncJs
+        .filter((asset) => !topLevelJs.has(asset))
+        .map((asset) => toAssetUrl(asset.filename));
 
       const htmlRoutes = getHtmlFiles({ manifest, includeGroupVariations: false });
 
@@ -441,6 +453,16 @@ export async function exportFromServerAsync(
       const routeAssets = new Map<string, string[]>();
       for (const { route } of htmlRoutes) {
         if (!route.entryPoints || !Array.isArray(route.entryPoints)) {
+          continue;
+        }
+
+        if (isGranular) {
+          routeAssets.set(
+            route.contextKey,
+            getGranularAssetsForRoute(jsArtifacts, route.entryPoints)
+              .filter((asset) => !topLevelJs.has(asset))
+              .map((asset) => toAssetUrl(asset.filename))
+          );
           continue;
         }
 
@@ -472,17 +494,20 @@ export async function exportFromServerAsync(
         callback: (manifest) => {
           manifest.assets = {
             css: cssAssets,
-            externalCss: externalCssAssets,
-            js: syncJsAssets,
+            js: topLevelJsAssets,
             favicon: faviconAsset?.href,
           };
           manifest.rendering = {
             mode: 'ssr',
-            file: '_expo/server/render.js',
+            file: rendererFilename,
           };
 
-          for (const route of manifest.htmlRoutes) {
-            const asyncChunks = routeAssets.get(route.file);
+          const routes = isGranular
+            ? [...manifest.htmlRoutes, ...manifest.notFoundRoutes]
+            : manifest.htmlRoutes;
+          for (const route of routes) {
+            const asyncChunks =
+              routeAssets.get(route.file) ?? (isGranular ? fallbackJsAssets : undefined);
             if (asyncChunks) {
               route.assets = { css: [], js: asyncChunks };
             }
@@ -491,7 +516,7 @@ export async function exportFromServerAsync(
       });
     }
   } else {
-    warnPossibleInvalidExportType(appDir, mode);
+    await warnPossibleInvalidExportType(appDir, mode);
   }
 
   return files;
@@ -737,13 +762,13 @@ async function exportApiRoutesAsync({
   return files;
 }
 
-function warnPossibleInvalidExportType(appDir: string, mode: Options['mode']) {
-  const apiRoutes = getApiRoutesForDirectory(appDir);
+async function warnPossibleInvalidExportType(appDir: string, mode: Options['mode']) {
+  const apiRoutes = await getApiRoutesForDirectory(appDir);
   if (apiRoutes.length) {
     warnInvalidWebOutput(apiRoutes.map((route) => path.relative(appDir, route)));
   }
 
-  const middlewareFile = getMiddlewareForDirectory(appDir, mode);
+  const middlewareFile = await getMiddlewareForDirectory(appDir, mode);
   if (middlewareFile) {
     Log.warn(
       chalk.yellow`Skipping export for middleware because \`web.output\` is not "server" and API routes are disabled. Set \`apiRoutes: true\` in the \`expo-router\` config plugin to enable them. You may want to remove ${path.relative(appDir, middlewareFile)}`
@@ -796,7 +821,7 @@ async function exportLoadersAsync({
   const entryPointModules = entryPoints.map((e) => e.page);
   debugEvent('static:bundling_loaders', { modules: entryPointModules });
 
-  await devServer.exportExpoRouterLoadersAsync({
+  const loaderFilenames = await devServer.exportExpoRouterLoadersAsync({
     platform,
     entryPoints,
     files,
@@ -808,10 +833,10 @@ async function exportLoadersAsync({
   updateExportManifestInFiles({
     files,
     callback: (manifest) => {
-      const routesWithLoaders = new Set(entryPointModules);
       for (const route of manifest.htmlRoutes) {
-        if (routesWithLoaders.has(route.page)) {
-          route.loader = `_expo/loaders${route.page}.js`;
+        const filename = loaderFilenames.get(route.page);
+        if (filename) {
+          route.loader = filename;
         }
       }
     },

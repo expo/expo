@@ -73,7 +73,12 @@ class SAFDocumentFile(private val context: Context, override val uri: Uri) : Uni
   }
 
   override fun outputStream(append: Boolean): OutputStream {
-    val mode = if (append) "wa" else "w"
+    val mode = if (append) {
+      "wa"
+    } else {
+      // "w" alone does not truncate since Android 10, so a shorter write would keep the old tail.
+      "wt"
+    }
     return context.contentResolver.openOutputStream(uri, mode)
       ?: throw IllegalStateException("Unable to open output stream for URI: $uri")
   }

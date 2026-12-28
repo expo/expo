@@ -3,18 +3,12 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import { Stack } from 'expo-router';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
-Observe.configure({
-  environment: 'custom-env',
-  dispatchingEnabled: true,
-  dispatchInDebug: true,
-  integrations: {
-    'expo-router': { filteredParams: ['accountId', 'firstName'] },
-    'expo-image': {
-      oversizeThreshold: 1.5,
-      includeUrlParams: false,
-    },
-  },
-});
+import { E2ERun } from '@/components/E2ERun';
+import { e2eNavigation, observeConfig } from '@/utils/observeConfig';
+// Registers the example integration at launch, as an app does when it imports a library.
+import '@/modules/observe-integration-example';
+
+Observe.configure(observeConfig);
 
 // Passing `errorBoundaryFallback` opts the root into capturing render-phase errors: the boundary
 // records them and renders this in place of the crashed app, instead of leaving them to React
@@ -38,6 +32,7 @@ export default function RootLayout() {
           }}
         />
       </ThemeProvider>
+      {e2eNavigation && <E2ERun />}
     </ObserveRoot>
   );
 }

@@ -1,5 +1,5 @@
 {
-  "extends": "expo-module-scripts/tsconfig.node",
+  "extends": "@expo/internal-scripts/tsconfig.ncc",
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "src",

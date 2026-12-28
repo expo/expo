@@ -1,14 +1,49 @@
 # Changelog
 
-## Unpublished
+## 1.22.1
 
-### 🛠 Breaking changes
+### Patch Changes
 
-### 🎉 New features
+- Add `react-native-skia` 2.15.7, the new name of `@shopify/react-native-skia`, to the bundled native modules, and add an `expo-doctor` check that asks projects on the old name to migrate. ([#55901](https://github.com/expo/expo/pull/55901) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+## 1.22.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Fix dependency checks failing with `EBADDEVENGINES` in projects whose `devEngines.packageManager` is not npm. ([#53443](https://github.com/expo/expo/pull/53443) by [@Sun-Wukhan](https://github.com/Sun-Wukhan))
+- Treat non-boolean `CI` values, like `CI=yes`, as false instead of failing. ([#53019](https://github.com/expo/expo/pull/53019) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Replace glob with Node glob for local native module discovery. ([#52786](https://github.com/expo/expo/pull/52786) by [@kitten](https://github.com/kitten))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Fix the CLI failing to start with `Cannot find module '@expo/env'`. ([#53326](https://github.com/expo/expo/pull/53326) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 1.21.5
+
+### Patch Changes
+
+- Fix the "Check Expo config (app.json/ app.config.js) schema" check for `ios.icon`. A `.icon` directory was reported as "cannot access file", and a `.png` as "should point to a .icon directory". With the light/dark/tinted object form, the check reported no asset errors at all, not even a missing image or a missing file in another field such as `android.icon`. ([#51635](https://github.com/expo/expo/pull/51635) by [@brentvatne](https://github.com/brentvatne))
+
+## 1.21.4
+
+### Patch Changes
+
+- Bump `semver` to `^7.7.4`. ([#50391](https://github.com/expo/expo/pull/50391) by [@hassankhan](https://github.com/hassankhan))
+
+## 1.21.3
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+- Exit with a non-zero code when Doctor can't run its checks, for example because the app config fails to load. ([#50325](https://github.com/expo/expo/pull/50325) by [@tahakocal](https://github.com/tahakocal))
+
+## 1.21.2 — 2026-09-28
 
 ### 💡 Others
+
+- [Internal] Type the Metro config loader from `expo/metro-config` and drop the `@expo/metro` devDependency. ([#50651](https://github.com/expo/expo/pull/50651) by [@robhogan](https://github.com/robhogan))
 
 ## 1.21.1 — 2026-09-15
 

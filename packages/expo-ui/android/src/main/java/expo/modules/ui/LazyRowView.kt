@@ -5,7 +5,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
-import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
@@ -38,13 +37,8 @@ class LazyRowView(context: Context, appContext: AppContext) :
 
   private val composableChildCount: MutableIntState = mutableIntStateOf(0)
 
-  override fun onViewAdded(child: View?) {
-    super.onViewAdded(child)
-    composableChildCount.intValue = childCount
-  }
-
-  override fun onViewRemoved(child: View?) {
-    super.onViewRemoved(child)
+  override fun onComposableChildrenChanged() {
+    super.onComposableChildrenChanged()
     composableChildCount.intValue = childCount
   }
 
@@ -58,7 +52,8 @@ class LazyRowView(context: Context, appContext: AppContext) :
     val padding = props.contentPadding.value
 
     LazyRow(
-      modifier = ModifierRegistry.applyModifiers(props.modifiers.value, appContext, this@Content, globalEventDispatcher),
+      modifier = ModifierRegistry.applyModifiers(props.modifiers.value, appContext, this@Content, globalEventDispatcher)
+        .lazyRecycledItemsCrossAxis(this@LazyRowView, isVertical = false),
       horizontalArrangement = horizontalArrangement,
       verticalAlignment = verticalAlignment,
       contentPadding = PaddingValues(
@@ -71,6 +66,10 @@ class LazyRowView(context: Context, appContext: AppContext) :
       val count = composableChildCount.intValue
       for (index in 0..<count) {
         val child = getChildAt(index) as? ExpoComposeView<*> ?: continue
+        if (child is LazyItemsView) {
+          lazyRecycledItems(child, this@Content, isVertical = false)
+          continue
+        }
         item {
           with(this@Content) {
             with(child) {

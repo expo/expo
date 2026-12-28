@@ -1,8 +1,9 @@
 import { requireNativeView } from 'expo';
 import * as React from 'react';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
+import { flattenFragments } from '../../utils/flattenFragments';
 import { type ClosedRangeDate, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 /**
  * The style used to format a date in a SwiftUI `Text` view.
@@ -71,15 +72,14 @@ const TextNativeView: React.ComponentType<NativeTextProps> = requireNativeView(
 );
 
 export function Text(props: TextProps) {
-  const { children, modifiers, date, timerInterval, pauseTime, ...restProps } = props;
+  const { children, date, timerInterval, pauseTime, ...restProps } = props;
+  const nativeProps = withModifiers(restProps);
 
   // Date/timer mode: pass converted timestamps to native, ignore children
   if (date != null || timerInterval != null) {
     return (
       <TextNativeView
-        modifiers={modifiers}
-        {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-        {...restProps}
+        {...nativeProps}
         date={date ? date.getTime() : undefined}
         timerInterval={
           timerInterval
@@ -98,7 +98,7 @@ export function Text(props: TextProps) {
     return null;
   }
 
-  const childArray = React.Children.toArray(children);
+  const childArray = flattenFragments(children);
   if (childArray.length === 0) return null;
 
   const isSimpleText = childArray.every(
@@ -107,14 +107,7 @@ export function Text(props: TextProps) {
 
   if (isSimpleText) {
     const combinedText = childArray.map(String).join('');
-    return (
-      <TextNativeView
-        text={combinedText}
-        modifiers={modifiers}
-        {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-        {...restProps}
-      />
-    );
+    return <TextNativeView text={combinedText} {...nativeProps} />;
   }
 
   const finalChildren: React.ReactNode[] = [];
@@ -129,12 +122,5 @@ export function Text(props: TextProps) {
     }
   }
 
-  return (
-    <TextNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {finalChildren}
-    </TextNativeView>
-  );
+  return <TextNativeView {...nativeProps}>{finalChildren}</TextNativeView>;
 }

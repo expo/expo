@@ -121,6 +121,64 @@ function HostRerenderProbe({ onMeasured }: { onMeasured: (measured: AcrossRerend
   );
 }
 
+const SHORT_LABEL = 'Short';
+const LONG_LABEL = 'A text that is much longer than its parent is wide';
+const NARROW_WIDTH = 120;
+const WIDE_WIDTH = 300;
+const ROW_WIDTH = 200;
+const ROW_GAP = 8;
+const SIBLING_WIDTH = 100;
+
+function FitContentsProbe({
+  parentWidth,
+  label,
+  withSibling = false,
+  onMeasured,
+}: {
+  parentWidth: number;
+  label: string;
+  withSibling?: boolean;
+  onMeasured: (measured: Measured) => void;
+}) {
+  const { onLayout, onLayoutContent } = useSettledSize(onMeasured);
+
+  return (
+    <View
+      style={[
+        { width: parentWidth },
+        withSibling && { flexDirection: 'row', gap: ROW_GAP, alignItems: 'flex-start' },
+      ]}>
+      <Host fitContents onLayout={onLayout} onLayoutContent={onLayoutContent}>
+        <UIText>{label}</UIText>
+      </Host>
+      {withSibling && <View style={{ width: SIBLING_WIDTH, height: 10 }} />}
+    </View>
+  );
+}
+
+/** Measures a `fitContents` Host in a narrow parent, then again after the parent gets wider. */
+function FitContentsGrowProbe({ onMeasured }: { onMeasured: (measured: AcrossRerender) => void }) {
+  const [parentWidth, setParentWidth] = React.useState(NARROW_WIDTH);
+  const before = React.useRef<Measured | undefined>(undefined);
+
+  const { onLayout, onLayoutContent } = useSettledSize((measured) => {
+    if (!before.current) {
+      before.current = measured;
+      setParentWidth(WIDE_WIDTH);
+    } else if (parentWidth === WIDE_WIDTH) {
+      onMeasured({ before: before.current, after: measured });
+    }
+  });
+
+  return (
+    <View style={{ width: parentWidth }}>
+      <Host fitContents onLayout={onLayout} onLayoutContent={onLayoutContent}>
+        <UIText>{LONG_LABEL}</UIText>
+      </Host>
+    </View>
+  );
+}
+
 export async function test(
   { it, describe, expect, afterEach }: JasmineInterface,
   { setPortalChild, cleanupPortal }: TestPortal
@@ -128,6 +186,14 @@ export async function test(
   const measure = (matchContents: boolean | { vertical?: boolean; horizontal?: boolean }) =>
     mountAndWaitForWithTimeout<Measured>(
       <HostSizeProbe matchContents={matchContents} onMeasured={() => {}} />,
+      'onMeasured',
+      setPortalChild,
+      TIMEOUT_MS
+    );
+
+  const measureFit = (props: { parentWidth: number; label: string; withSibling?: boolean }) =>
+    mountAndWaitForWithTimeout<Measured>(
+      <FitContentsProbe {...props} onMeasured={() => {}} />,
       'onMeasured',
       setPortalChild,
       TIMEOUT_MS
@@ -173,6 +239,58 @@ export async function test(
       expect(Math.abs(after.content.height - before.content.height)).toBeLessThan(TOLERANCE);
 
       expect(Math.abs(after.laid.width - after.content.width)).toBeLessThan(TOLERANCE);
+      expect(Math.abs(after.laid.height - after.content.height)).toBeLessThan(TOLERANCE);
+    });
+
+    it('lays out a fitContents Host at its content size when its parent is wider', async () => {
+      const { laid, content } = await measureFit({ parentWidth: WIDE_WIDTH, label: SHORT_LABEL });
+
+      expect(content.width).toBeGreaterThan(0);
+      expect(laid.width).toBeLessThan(WIDE_WIDTH);
+      expect(Math.abs(laid.width - content.width)).toBeLessThan(TOLERANCE);
+      expect(Math.abs(laid.height - content.height)).toBeLessThan(TOLERANCE);
+    });
+
+    it('limits a fitContents Host to the width of its parent', async () => {
+      const { laid, content } = await measureFit({ parentWidth: NARROW_WIDTH, label: LONG_LABEL });
+      expect(laid.width).toBeGreaterThan(0);
+      expect(laid.height).toBeGreaterThan(0);
+      expect(content.width).toBeGreaterThan(0);
+
+      expect(laid.width).toBeLessThan(NARROW_WIDTH + TOLERANCE);
+      expect(content.width).toBeLessThan(laid.width + TOLERANCE);
+      expect(Math.abs(laid.height - content.height)).toBeLessThan(TOLERANCE);
+    });
+
+    it('shrinks a fitContents Host next to a sibling in a row', async () => {
+      const { laid, content } = await measureFit({
+        parentWidth: ROW_WIDTH,
+        label: LONG_LABEL,
+        withSibling: true,
+      });
+
+      expect(laid.width).toBeGreaterThan(0);
+      expect(laid.height).toBeGreaterThan(0);
+      expect(content.width).toBeGreaterThan(0);
+      expect(laid.width).toBeLessThan(ROW_WIDTH - ROW_GAP - SIBLING_WIDTH + TOLERANCE);
+      expect(content.width).toBeLessThan(laid.width + TOLERANCE);
+      expect(Math.abs(laid.height - content.height)).toBeLessThan(TOLERANCE);
+    });
+
+    it('grows a fitContents Host back when its parent gets wider', async () => {
+      const { before, after } = await mountAndWaitForWithTimeout<AcrossRerender>(
+        <FitContentsGrowProbe onMeasured={() => {}} />,
+        'onMeasured',
+        setPortalChild,
+        TIMEOUT_MS
+      );
+
+      expect(before.laid.width).toBeLessThan(NARROW_WIDTH + TOLERANCE);
+      expect(after.laid.width).toBeGreaterThan(NARROW_WIDTH + TOLERANCE);
+      expect(after.laid.width).toBeLessThan(WIDE_WIDTH + TOLERANCE);
+      expect(after.content.width).toBeGreaterThan(0);
+      // A wrapped SwiftUI text is as wide as its longest line, which can be narrower than the host.
+      expect(after.content.width).toBeLessThan(after.laid.width + TOLERANCE);
       expect(Math.abs(after.laid.height - after.content.height)).toBeLessThan(TOLERANCE);
     });
   });

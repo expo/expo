@@ -1,4 +1,4 @@
-import base from 'expo-module-scripts/oxlint.config.base';
+import base, { restrictImports } from '@expo/internal-scripts/oxlint.config.base';
 import { defineConfig } from 'oxlint';
 
 export default defineConfig({
@@ -17,14 +17,24 @@ export default defineConfig({
       rules: {
         'no-restricted-imports': [
           'error',
-          { patterns: ['./LoaderSuspenseStore', './LoaderSuspenseStore.*'] },
+          restrictImports([
+            {
+              group: ['./LoaderSuspenseStore', './LoaderSuspenseStore.*'],
+              message: 'Suspense state belongs to the React integration layer.',
+            },
+          ]),
         ],
       },
     },
   ],
   rules: {
-    'import/no-cycle': 'error',
-    // expo-router passes `children` via props in a number of places (notably tests); accepted here.
-    'react/no-children-prop': 'off',
+    'no-restricted-properties': [
+      'error',
+      {
+        object: 'Platform',
+        property: 'OS',
+        message: 'Use process.env.EXPO_OS so Expo can inline the platform at build time.',
+      },
+    ],
   },
 });

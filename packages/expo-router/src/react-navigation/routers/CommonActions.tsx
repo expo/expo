@@ -1,5 +1,5 @@
 import type { RouteState } from './attachRouteState';
-import type { NavigationState, PartialState, Route } from './types';
+import type { NavigationState, PartialState, Route, RouteReplacement } from './types';
 
 type ResetState =
   | PartialState<NavigationState>
@@ -23,6 +23,8 @@ export type NavigateAction = {
     merge?: boolean;
     pop?: boolean;
     state?: RouteState;
+    /** @hidden */
+    preloadTarget?: PartialState<NavigationState>;
   };
   source?: string;
   target?: string;
@@ -65,7 +67,7 @@ type PreloadAction = {
  */
 export type InternalRouteNamesChangedAction = {
   type: 'ROUTE_NAMES_CHANGED';
-  payload: { routeNames: string[] };
+  payload: { routeNames: string[]; replacement?: RouteReplacement };
   target?: string;
 };
 
@@ -122,7 +124,7 @@ export function navigate(...args: any): Action {
 
     if (!('name' in payload)) {
       throw new Error(
-        'You need to specify a name when calling navigate with an object as the argument. See https://reactnavigation.org/docs/navigation-actions#navigate for usage.'
+        "You need to specify a name when calling navigate with an object as the argument. Pass a route name, for example navigate({ name: 'home' })."
       );
     }
 

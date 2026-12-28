@@ -1,7 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 import Foundation
-import EXManifests
+public import EXManifests
 
 @objc(EXVersions)
 @objcMembers

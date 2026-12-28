@@ -28,13 +28,17 @@ import host.exp.exponent.di.NativeModuleDepsProvider
 import host.exp.exponent.exceptions.ManifestException
 import host.exp.exponent.kernel.ExperienceKey
 import host.exp.exponent.kernel.ExpoViewKernel
+import host.exp.exponent.kernel.ExponentUrls
 import host.exp.exponent.kernel.Kernel
 import host.exp.exponent.kernel.KernelConfig
+import host.exp.exponent.services.SessionRepository
+import host.exp.exponent.services.removeStoredSessions
 import host.exp.exponent.storage.ExponentSharedPreferences
 import host.exp.exponent.utils.HermesBundleUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -47,7 +51,7 @@ import kotlin.time.toDuration
 private const val UPDATE_AVAILABLE_EVENT = "updateAvailable"
 private const val UPDATE_NO_UPDATE_AVAILABLE_EVENT = "noUpdateAvailable"
 private const val UPDATE_ERROR_EVENT = "error"
-private val EAS_UPDATE_HOSTS = setOf("u.expo.dev", "staging-u.expo.dev")
+internal val EAS_UPDATE_HOSTS = setOf("u.expo.dev", "staging-u.expo.dev")
 
 /**
  * Entry point to expo-updates in Expo Go. Fulfills many of the
@@ -68,6 +72,9 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
 ) {
   @Inject
   lateinit var exponentSharedPreferences: ExponentSharedPreferences
+
+  @Inject
+  lateinit var sessionRepository: SessionRepository
 
   @Inject
   lateinit var database: UpdatesDatabase
@@ -139,6 +146,7 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
         this[UpdatesConfiguration.UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_KEY] = 60000
       }
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY] = requestHeaders(httpManifestUrl)
+      this[UpdatesConfiguration.UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY] = manifestRequestHeaders(httpManifestUrl)
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_RUNTIME_VERSION_KEY] = "exposdk:${Constants.SDK_VERSION}"
       // in Expo Go, embed the Expo Root Certificate and get the Expo Go intermediate certificate and development certificates from the multipart manifest response part
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE] = context.assets.open("expo-root.pem").readBytes().decodeToString()
@@ -176,6 +184,8 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
       database
     )
     loaderScope.launch {
+      runCatching { removeStoredSessions(database.openHelper.writableDatabase, exponentSharedPreferences) }
+        .onFailure { Log.w(TAG, "Failed to remove stored sessions", it) }
       startLoaderTask(configuration, fileDownloader, directory, selectionPolicy, context, logger)
     }
   }
@@ -249,7 +259,9 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
             return
           }
           setShouldShowAppLoaderStatus(update.manifest)
-          callback.onOptimisticManifest(update.manifest)
+          callback.onOptimisticManifest(
+            Manifest.fromManifestJson(ExponentUrls.resolveManifestIconUrl(update.manifest.getRawJson(), manifestUrl))
+          )
           status = AppLoaderStatus.DOWNLOADING_NEW_UPDATE
         }
 
@@ -261,7 +273,9 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
           this@ExpoUpdatesAppLoader.launcher = launcher
           this@ExpoUpdatesAppLoader.isUpToDate = isUpToDate
           try {
-            val manifestJson = processManifestJson(launcher.launchedUpdate!!.manifest)
+            val manifestJson = processManifestJson(
+              ExponentUrls.resolveManifestIconUrl(launcher.launchedUpdate!!.manifest, manifestUrl)
+            )
             val manifest = Manifest.fromManifestJson(manifestJson)
             callback.onManifestCompleted(manifest)
 
@@ -333,19 +347,17 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
     shouldShowAppLoaderStatus = !manifest.isDevelopmentSilentLaunch()
   }
 
+  private fun requestHeaders(manifestUrl: Uri): Map<String, String?> =
+    requestHeaders(manifestUrl, ExpoViewKernel.instance.versionName)
+
   // XDL expects the full "exponent-" header names
-  private fun requestHeaders(manifestUrl: Uri): Map<String, String?> {
+  internal fun requestHeaders(manifestUrl: Uri, versionName: String?): Map<String, String?> {
     val headers = mutableMapOf<String, String>()
     headers["Expo-Updates-Environment"] = clientEnvironment
     headers["Expo-Client-Environment"] = clientEnvironment
     headers.putAll(getForwardedHeaders(manifestUrl))
-    val versionName = ExpoViewKernel.instance.versionName
     if (versionName != null) {
       headers["Exponent-Version"] = versionName
-    }
-    val sessionSecret = exponentSharedPreferences.sessionSecret
-    if (sessionSecret != null) {
-      headers["Expo-Session"] = sessionSecret
     }
 
     // XDL expects the full "exponent-" header names
@@ -357,6 +369,15 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
       headers["Exponent-SDK-Version"] = Constants.SDK_VERSION
     }
     return headers
+  }
+
+  internal fun manifestRequestHeaders(manifestUrl: Uri): Map<String, String> {
+    val sessionSecret = sessionRepository.getActiveSessionSecret()
+    val url = manifestUrl.toString().toHttpUrlOrNull()
+    if (sessionSecret == null || url == null || !url.isHttps || url.host !in EAS_UPDATE_HOSTS) {
+      return emptyMap()
+    }
+    return mapOf("Expo-Session" to sessionSecret)
   }
 
   private fun getForwardedHeaders(url: Uri): Map<String, String> {

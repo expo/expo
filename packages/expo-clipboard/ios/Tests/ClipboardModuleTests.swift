@@ -1,5 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
+import ExpoModulesTestCore
 import Testing
 import UIKit
 import MobileCoreServices
@@ -20,7 +21,7 @@ struct ClipboardModuleTests {
 
   init() throws {
     _ = Self.prepareMocks
-    appContext = AppContext.create()
+    appContext = TestAppContext()
     runtime = try appContext.runtime
     appContext.moduleRegistry.register(
       holder: ModuleHolder(
@@ -38,8 +39,9 @@ struct ClipboardModuleTests {
     let expectedString = "hello"
     UIPasteboard.general.string = expectedString
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'plainText' })")
-    #expect(try result.asString() == expectedString)
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'plainText' })").ref()
+    // `evalAsync` resumes off the JavaScript thread, so the result is read on it.
+    #expect(try await runtime.execute { try result.take().asString() } == expectedString)
   }
 
   @Test
@@ -49,16 +51,16 @@ struct ClipboardModuleTests {
       kUTTypeHTML as String: expectedHtml
     ]]
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'html' })")
-    #expect(try result.asString() == expectedHtml)
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'html' })").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == expectedHtml)
   }
 
   @Test
   func `getStringAsync returns empty string if no text in clipboard`() async throws {
     UIPasteboard.general.items = []
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'plainText' })")
-    #expect(try result.asString() == "")
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getStringAsync({ preferredFormat: 'plainText' })").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "")
   }
 
   @Test
@@ -108,6 +110,25 @@ struct ClipboardModuleTests {
     #expect(try result.asBool() == false)
   }
 
+  @Test
+  func `unawaited calls run in the order of the calls`() async throws {
+    let result = try await runtime.evalAsync(
+      """
+      (() => {
+        const clipboard = expo.modules.ExpoClipboard;
+        const reads = [];
+        for (let i = 0; i < 50; i++) {
+          clipboard.setStringAsync(String(i), { inputFormat: 'plainText' });
+          reads.push(clipboard.getStringAsync({ preferredFormat: 'plainText' }));
+        }
+        return Promise.all(reads).then((values) => values.join());
+      })()
+      """
+    ).ref()
+    let reads = try await runtime.execute { try result.take().asString() }
+    #expect(reads == (0..<50).map(String.init).joined(separator: ","))
+  }
+
   // MARK: - Images
 
   /**
@@ -131,8 +152,9 @@ struct ClipboardModuleTests {
   func `setImageAsync throws when given invalid base64`() async throws {
     let error = try await runtime
       .evalAsync("expo.modules.ExpoClipboard.setImageAsync('invalid', {}).then(() => null, (e) => e)")
-      .asObject()
-    #expect(error.getProperty("message").getString().contains("Invalid base64 image"))
+      .ref()
+    let message = try await runtime.execute { try error.take().asObject().getProperty("message").getString() }
+    #expect(message.contains("Invalid base64 image"))
   }
 
   @Test
@@ -140,11 +162,18 @@ struct ClipboardModuleTests {
     let expectedImgData = Self.testImage.pngData()!.base64EncodedString()
     UIPasteboard.general.image = Self.testImage
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getImageAsync({ format: 'png' })").asObject()
-    let imgData = try result.getProperty("data").asString()
-    let size = try result.getProperty("size").asObject()
-    #expect(try size.getProperty("width").asDouble() == 1)
-    #expect(try size.getProperty("height").asDouble() == 1)
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getImageAsync({ format: 'png' })").ref()
+    let (imgData, width, height) = try await runtime.execute {
+      let result = try result.take().asObject()
+      let size = try result.getProperty("size").asObject()
+      return (
+        try result.getProperty("data").asString(),
+        try size.getProperty("width").asDouble(),
+        try size.getProperty("height").asDouble()
+      )
+    }
+    #expect(width == 1)
+    #expect(height == 1)
     #expect(imgData.hasPrefix("data:image/png;base64,\(expectedImgData)") == true)
   }
 
@@ -153,11 +182,18 @@ struct ClipboardModuleTests {
     let expectedImgData = Self.testImage.jpegData(compressionQuality: 1.0)!.base64EncodedString()
     UIPasteboard.general.image = Self.testImage
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getImageAsync({ format: 'jpeg' })").asObject()
-    let imgData = try result.getProperty("data").asString()
-    let size = try result.getProperty("size").asObject()
-    #expect(try size.getProperty("width").asDouble() == 1)
-    #expect(try size.getProperty("height").asDouble() == 1)
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getImageAsync({ format: 'jpeg' })").ref()
+    let (imgData, width, height) = try await runtime.execute {
+      let result = try result.take().asObject()
+      let size = try result.getProperty("size").asObject()
+      return (
+        try result.getProperty("data").asString(),
+        try size.getProperty("width").asDouble(),
+        try size.getProperty("height").asDouble()
+      )
+    }
+    #expect(width == 1)
+    #expect(height == 1)
     #expect(imgData.hasPrefix("data:image/jpeg;base64,\(expectedImgData)") == true)
   }
 
@@ -210,8 +246,8 @@ struct ClipboardModuleTests {
     let expectedUrl = URL(string: "http://expo.dev")
     UIPasteboard.general.url = expectedUrl
 
-    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getUrlAsync()")
-    #expect(try result.asString() == expectedUrl?.absoluteString)
+    let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.getUrlAsync()").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == expectedUrl?.absoluteString)
   }
 
   @Test
@@ -245,5 +281,28 @@ struct ClipboardModuleTests {
 
     let result = try await runtime.evalAsync("expo.modules.ExpoClipboard.hasUrlAsync()")
     #expect(try result.asBool() == false)
+  }
+
+  // MARK: - Events
+
+  @Test
+  func `onClipboardChanged listener gets events after a listener for another event is removed`() async throws {
+    let runtime = runtime
+    try await runtime.execute {
+      // Core calls the listening hooks of the module for every event name, also for `otherEvent`.
+      try runtime.eval(
+        """
+        globalThis.received = [];
+        expo.modules.ExpoClipboard.addListener('onClipboardChanged', (event) => received.push(event.contentTypes));
+        expo.modules.ExpoClipboard.addListener('otherEvent', () => {}).remove();
+        """
+      )
+    }
+    UIPasteboard.general.string = "hello"
+    NotificationCenter.default.post(name: UIPasteboard.changedNotification, object: nil)
+
+    // The event runs the listeners on the JavaScript thread before this work.
+    let events = try await runtime.execute { try runtime.eval("JSON.stringify(received)").asString() }
+    #expect(events == #"[["plain-text"]]"#)
   }
 }

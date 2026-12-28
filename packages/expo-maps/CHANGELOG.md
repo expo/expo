@@ -1,14 +1,74 @@
 # Changelog
 
-## Unpublished
+## 59.0.0
 
-### 🛠 Breaking changes
+### Major Changes
 
-### 🎉 New features
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
 
-### 🐛 Bug fixes
+### Patch Changes
 
-### 💡 Others
+- [Android] Remove the unused `material3`, `lifecycle-runtime`, and `fragment-ktx` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix `scaleBarEnabled` being ignored by rendering a scale bar when the map zoom changes. ([#51380](https://github.com/expo/expo/pull/51380) by [@julienbornstein](https://github.com/julienbornstein))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Fix `isMyLocationEnabled` crashing the app with a `SecurityException` when the location permission has not been granted. The prop is now a request that is ignored without the permission, matching iOS. ([#49235](https://github.com/expo/expo/pull/49235) by [@dennytosp](https://github.com/dennytosp))
+- [iOS] Render `AppleMaps.Annotation` icons at the image size instead of stretching them into a fixed 50×50 frame. ([#49321](https://github.com/expo/expo/pull/49321) by [@L65FREAD](https://github.com/L65FREAD))
+- [Android] Fix `GoogleMaps.View` pan gestures being taken over by a parent `ScrollView`. ([#51021](https://github.com/expo/expo/pull/51021) by [@julienbornstein](https://github.com/julienbornstein))
+
+## 58.0.10
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.23. ([#51823](https://github.com/expo/expo/pull/51823) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.9
+
+### Patch Changes
+
+- [Internal] Bump precompiled artifacts due to ABI breakage in expo-modules-jsi, which makes `JavaScriptValue` a non-copyable struct. ([#51368](https://github.com/expo/expo/pull/51368) by [@tsapeta](https://github.com/tsapeta))
+
+## 58.0.8
+
+### Patch Changes
+
+- Correct `setCameraPosition` return types to `Promise<void>`. Android reports animation completion and cancellation; iOS resolves after scheduling the camera update. ([#51102](https://github.com/expo/expo/pull/51102) by [@eliotgevers](https://github.com/eliotgevers))
+
+## 58.0.7
+
+### Patch Changes
+
+- Support immediate Android camera updates with duration 0 and reject negative durations. ([#51101](https://github.com/expo/expo/pull/51101) by [@eliotgevers](https://github.com/eliotgevers))
+
+## 58.0.6
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-core@58.0.13. ([#51138](https://github.com/expo/expo/pull/51138) by [@alanjhughes](https://github.com/alanjhughes))
+
+## 58.0.5
+
+### Patch Changes
+
+- Restored the `./plugin` subpath export so typed config plugins can be imported from `<package>/plugin` again. ([#50965](https://github.com/expo/expo/pull/50965) by [@Titozzz](https://github.com/Titozzz))
+
+## 58.0.4
+
+### Patch Changes
+
+- Bump precompiled artifacts due to ABI breakage in expo-modules-jsi@58.0.6. ([#50881](https://github.com/expo/expo/pull/50881) by [@kitten](https://github.com/kitten))
+
+## 58.0.3
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
+
+## 58.0.2 — 2026-09-21
+
+_This version does not introduce any user-facing changes._
 
 ## 58.0.1 — 2026-09-11
 

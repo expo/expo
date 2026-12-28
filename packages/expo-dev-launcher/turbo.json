@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "precompile-ios": {
+      "dependsOn": [
+        "expo-modules-core#precompile-ios",
+        "expo-manifests#precompile-ios",
+        "expo-updates-interface#precompile-ios",
+        "expo-dev-menu-interface#precompile-ios",
+        "expo-dev-menu#precompile-ios"
+      ]
+    }
+  }
+}

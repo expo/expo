@@ -383,27 +383,30 @@ public class MediaLibraryModule: Module, PhotoLibraryObserverHandler {
   private func handleLivePhoto(asset: PHAsset, shouldDownloadFromNetwork: Bool, result: [String: Any?], promise: Promise) {
     let livePhotoOptions = PHLivePhotoRequestOptions()
     livePhotoOptions.isNetworkAccessAllowed = shouldDownloadFromNetwork
+    livePhotoOptions.deliveryMode = .highQualityFormat
+
     var updatedResult = result
-      updatedResult["pairedVideoAsset"] = nil
+    updatedResult["pairedVideoAsset"] = nil
 
     PHImageManager.default()
       .requestLivePhoto(for: asset, targetSize: PHImageManagerMaximumSize, contentMode: .aspectFit, options: livePhotoOptions) { livePhoto, _ in
-      guard let livePhoto = livePhoto,
-        let videoResource = PHAssetResource.assetResources(for: livePhoto)
-        .first(where: { $0.type == .pairedVideo }) else {
-        promise.resolve(updatedResult)
-        return
-      }
-      self.writePairedVideoAsset(videoResource: videoResource, asset: asset, result: updatedResult, promise: promise)
+        guard let livePhoto = livePhoto,
+          let videoResource = PHAssetResource.assetResources(for: livePhoto)
+          .first(where: { $0.type == .pairedVideo }) else {
+          promise.resolve(updatedResult)
+          return
+        }
+        self.writePairedVideoAsset(videoResource: videoResource, asset: asset, result: updatedResult, promise: promise)
       }
   }
 
   private func writePairedVideoAsset(videoResource: PHAssetResource, asset: PHAsset, result: [String: Any?], promise: Promise) {
     let fileName = videoResource.originalFilename
-    let tempDir = FileManager.default.temporaryDirectory
+    let tempDir = appContext?.config.temporaryDirectory ?? FileManager.default.temporaryDirectory
     let fileExt = getFileExtension(from: fileName).replacingOccurrences(of: ".", with: "")
     let tempId = UUID().uuidString
     let fileUrl = tempDir.appendingPathComponent(tempId).appendingPathExtension(fileExt)
+    try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     var width = CGFloat(asset.pixelWidth)
     var height = CGFloat(asset.pixelHeight)
     PHAssetResourceManager.default().writeData(for: videoResource, toFile: fileUrl, options: nil) { error in

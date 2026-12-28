@@ -7,11 +7,16 @@ import android.util.Log
 import expo.modules.core.errors.InvalidArgumentException
 import expo.modules.updates.codesigning.CodeSigningConfiguration
 
-enum class UpdatesConfigurationValidationResult {
-  VALID,
-  INVALID_NOT_ENABLED,
-  INVALID_MISSING_URL,
-  INVALID_MISSING_RUNTIME_VERSION
+enum class UpdatesConfigurationValidationResult(
+  /**
+   * The `reason` value of the configuration log entries, the same on iOS and Android.
+   */
+  val logReason: String
+) {
+  VALID("valid"),
+  INVALID_NOT_ENABLED("notEnabled"),
+  INVALID_MISSING_URL("missingUrl"),
+  INVALID_MISSING_RUNTIME_VERSION("missingRuntimeVersion")
 }
 
 /**
@@ -43,10 +48,21 @@ data class UpdatesConfiguration(
   val enableExpoUpdatesProtocolV0CompatibilityMode: Boolean, // used only in Expo Go to prevent loading rollbacks and other directives, which don't make much sense in the context of Expo Go
   val enableBsdiffPatchSupport: Boolean,
   val disableAntiBrickingMeasures: Boolean,
+  val maxUpdatesToKeep: Int = UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE,
+  val useReactNativeHttpClient: Boolean = true,
   val hasUpdatesOverride: Boolean,
+  val manifestRequestHeaders: Map<String, String> = emptyMap(), // used only in Expo Go, sent only with the manifest request
 
   private val cachedOverrideMap: Map<String, Any>?
 ) {
+  init {
+    if (maxUpdatesToKeep < UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_MIN_VALUE) {
+      throw AssertionError(
+        "UpdatesConfiguration failed to initialize: maxUpdatesToKeep must be >= $UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_MIN_VALUE"
+      )
+    }
+  }
+
   enum class CheckAutomaticallyConfiguration {
     NEVER {
       override fun toJSString() = "NEVER"
@@ -128,7 +144,10 @@ data class UpdatesConfiguration(
       ?: context?.getMetadataValue("expo.modules.updates.ENABLE_BSDIFF_PATCH_SUPPORT")
       ?: true,
     disableAntiBrickingMeasures = getDisableAntiBrickingMeasures(context, overrideMap),
-    hasUpdatesOverride = configOverride != null
+    maxUpdatesToKeep = getMaxUpdatesToKeep(context, overrideMap),
+    useReactNativeHttpClient = getUseReactNativeHttpClient(context, overrideMap),
+    hasUpdatesOverride = configOverride != null,
+    manifestRequestHeaders = overrideMap?.readValueCheckingType<Map<String, String>>(UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY) ?: emptyMap()
   )
 
   val codeSigningConfiguration: CodeSigningConfiguration? by lazy {
@@ -152,6 +171,7 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_SCOPE_KEY_KEY = "scopeKey"
     const val UPDATES_CONFIGURATION_UPDATE_URL_KEY = "updateUrl"
     const val UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY = "requestHeaders"
+    const val UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY = "manifestRequestHeaders"
     const val UPDATES_CONFIGURATION_RUNTIME_VERSION_KEY = "runtimeVersion"
     const val UPDATES_CONFIGURATION_CHECK_ON_LAUNCH_KEY = "checkOnLaunch"
     const val UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_KEY = "launchWaitMs"
@@ -159,6 +179,8 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_ENABLE_EXPO_UPDATES_PROTOCOL_V0_COMPATIBILITY_MODE = "enableExpoUpdatesProtocolCompatibilityMode"
     const val UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES = "disableAntiBrickingMeasures"
     const val UPDATES_CONFIGURATION_ENABLE_BSDIFF_PATCH_SUPPORT = "enableBsdiffPatchSupport"
+    const val UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_KEY = "maxUpdatesToKeep"
+    const val UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY = "useReactNativeHttpClient"
 
     const val UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE = "codeSigningCertificate"
     const val UPDATES_CONFIGURATION_CODE_SIGNING_METADATA = "codeSigningMetadata"
@@ -166,12 +188,26 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_CODE_SIGNING_ALLOW_UNSIGNED_MANIFESTS = "codeSigningAllowUnsignedManifests"
 
     private const val UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_DEFAULT_VALUE = 0
+    private const val UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE = 2
+    private const val UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_MIN_VALUE = 2
 
     const val UPDATES_CONFIGURATION_RUNTIME_VERSION_READ_FINGERPRINT_FILE_SENTINEL = "file:fingerprint"
     private const val FINGERPRINT_FILE_NAME = "fingerprint"
 
     private fun getDisableAntiBrickingMeasures(context: Context?, overrideMap: Map<String, Any>?): Boolean {
       return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES) ?: context?.getMetadataValue("expo.modules.updates.DISABLE_ANTI_BRICKING_MEASURES") ?: false
+    }
+
+    private fun getUseReactNativeHttpClient(context: Context?, overrideMap: Map<String, Any>?): Boolean {
+      return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY)
+        ?: context?.getMetadataValue("expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT")
+        ?: true
+    }
+
+    private fun getMaxUpdatesToKeep(context: Context?, overrideMap: Map<String, Any>?): Int {
+      return overrideMap?.readValueCheckingType<Int>(UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_KEY)
+        ?: context?.getMetadataValue("expo.modules.updates.EXPO_UPDATES_MAX_UPDATES_TO_KEEP")
+        ?: UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE
     }
 
     private fun getHasEmbeddedUpdate(
@@ -198,8 +234,8 @@ data class UpdatesConfiguration(
       configOverride: UpdatesConfigurationOverride?
     ): Uri? {
       if (disableAntiBrickingMeasures) {
-        configOverride?.let {
-          return it.updateUrl
+        configOverride?.updateUrl?.let {
+          return it
         }
       }
       return getOriginalEmbeddedUpdateUrl(context, overrideMap)
@@ -281,7 +317,11 @@ data class UpdatesConfiguration(
         return UpdatesConfigurationValidationResult.INVALID_NOT_ENABLED
       }
       val disableAntiBrickingMeasures = getDisableAntiBrickingMeasures(context, overrideMap)
-      val configOverride = if (context != null) UpdatesConfigurationOverride.load(context) else null
+      val configOverride = if (context != null) {
+        UpdatesConfigurationOverride.load(context)
+      } else {
+        null
+      }
       getUpdateUrl(context, overrideMap, disableAntiBrickingMeasures, configOverride) ?: return UpdatesConfigurationValidationResult.INVALID_MISSING_URL
 
       if (getRuntimeVersion(context, overrideMap).isNullOrEmpty()) {
@@ -350,7 +390,11 @@ internal fun getNormalizedUrlOrigin(url: Uri): String {
   if (port == getDefaultPortForScheme(scheme)) {
     port = -1
   }
-  return if (port > -1) "$scheme://${url.host}:$port" else "$scheme://${url.host}"
+  return if (port > -1) {
+    "$scheme://${url.host}:$port"
+  } else {
+    "$scheme://${url.host}"
+  }
 }
 
 private fun maybeGetDefaultScopeKey(scopeKey: String?, updateUrl: Uri): String {

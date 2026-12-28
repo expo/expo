@@ -17,7 +17,10 @@ jest.mock('../../rest/client', () => {
 jest.mock('../otp');
 jest.mock('../user');
 
+const originalCI = process.env.CI;
+
 beforeEach(() => {
+  delete process.env.CI;
   jest.mocked(promptAsync).mockClear();
   jest.mocked(promptAsync).mockImplementation(() => {
     throw new Error('Should not be called');
@@ -31,11 +34,16 @@ beforeEach(() => {
   jest.mocked(isInteractive).mockReturnValue(false);
 });
 
+afterAll(() => {
+  process.env.CI = originalCI;
+});
+
 describe(showLoginPromptAsync, () => {
   it('prompts for OTP when 2FA is enabled', async () => {
     jest
       .mocked(promptAsync)
-      .mockImplementationOnce(async () => ({ username: 'hello', password: 'world' }))
+      .mockImplementationOnce(async () => ({ username: 'hello' }))
+      .mockImplementationOnce(async () => ({ password: 'world' }))
       .mockImplementationOnce(async () => ({ otp: '123456' }))
       .mockImplementation(() => {
         throw new Error("shouldn't happen");
@@ -105,6 +113,15 @@ describe(showLoginPromptAsync, () => {
     expect(browserLoginAsync).toHaveBeenCalledWith({ sso: false });
   });
 
+  it('refuses browser login in CI', async () => {
+    process.env.CI = '1';
+
+    await expect(showLoginPromptAsync({ sso: true })).rejects.toThrow(
+      "Browser login can't be completed in CI."
+    );
+    expect(browserLoginAsync).not.toHaveBeenCalled();
+  });
+
   it('defaults to browser login in an interactive terminal when browser is unset', async () => {
     jest.mocked(isInteractive).mockReturnValue(true);
 
@@ -120,7 +137,8 @@ describe(showLoginPromptAsync, () => {
     jest
       .mocked(promptAsync)
       .mockReset()
-      .mockImplementationOnce(async () => ({ username: 'USERNAME', password: 'PASSWORD' }));
+      .mockImplementationOnce(async () => ({ username: 'USERNAME' }))
+      .mockImplementationOnce(async () => ({ password: 'PASSWORD' }));
     jest.mocked(loginAsync).mockImplementation(async () => {});
 
     await showLoginPromptAsync();
@@ -144,12 +162,27 @@ describe(showLoginPromptAsync, () => {
     jest
       .mocked(promptAsync)
       .mockReset()
-      .mockImplementationOnce(async () => ({ username: 'USERNAME', password: 'PASSWORD' }));
+      .mockImplementationOnce(async () => ({ username: 'USERNAME' }))
+      .mockImplementationOnce(async () => ({ password: 'PASSWORD' }));
     jest.mocked(loginAsync).mockImplementation(async () => {});
 
     await showLoginPromptAsync({ browser: false });
 
     expect(loginAsync).toHaveBeenCalledTimes(1);
     expect(browserLoginAsync).not.toHaveBeenCalled();
+  });
+
+  it('asks for the email and the password as separate questions', async () => {
+    jest
+      .mocked(promptAsync)
+      .mockReset()
+      .mockResolvedValue({ username: 'hello', password: 'world' });
+
+    await showLoginPromptAsync({ browser: false });
+
+    expect(jest.mocked(promptAsync).mock.calls.map(([question]) => question)).toEqual([
+      expect.objectContaining({ message: 'Email or username' }),
+      expect.objectContaining({ message: 'Password' }),
+    ]);
   });
 });

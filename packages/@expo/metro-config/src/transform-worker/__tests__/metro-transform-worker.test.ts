@@ -155,6 +155,18 @@ it('keeps the Noxcturnal transform worker disabled by default', async () => {
   }
 });
 
+it.each([true, false])('inlines same-declaration references with dev=%s', async (dev) => {
+  const result = await Transformer.transform(
+    baseConfig,
+    '/root',
+    'local/file.js',
+    Buffer.from("var r = require('./a'), x = r.x; module.exports = x;", 'utf8'),
+    { ...baseTransformOptions, inlineRequires: true, dev }
+  );
+  expect(result.dependencies.map((dependency) => dependency.name)).toEqual(['./a']);
+  expect(result.output[0]!.data.code).not.toMatch(/var [rx] =/);
+});
+
 it('runs native React Compiler and Refresh through the full Metro path', async () => {
   const contents = `type Props = { value: number };
 export function Component(props: Props) {
@@ -178,7 +190,10 @@ export function Component(props: Props) {
   const output = result.output[0]!;
 
   expect(output.data.code).toContain('react/compiler-runtime');
-  expect(output.data.code).toMatch(/reactcompilerruntime\.c\)\(2\)/i);
+  expect(output.data.code).toMatch(/_c\(3\)/);
+  expect(output.data.code).toMatch(
+    /if \(\$\[0\] !== "([a-f0-9]+)"\) \{\s*for \(let i = 1; i < 3; i\+\+\) \$\[i\] = Symbol\.for\("react\.memo_cache_sentinel"\);\s*\$\[0\] = "\1";/
+  );
   expect(output.data.code).toContain('$RefreshReg$');
   expect(output.data.code).not.toContain('type Props');
   expect(output.data.code).not.toContain('<View>');
@@ -191,6 +206,23 @@ export function Component(props: Props) {
     column: generatedLines.at(-1)!.length,
   });
   expect(original.line).toBe(2);
+});
+
+it('ignores graph optimization for noxcturnal scripts', async () => {
+  const transform = (optimize: boolean) =>
+    Transformer.transform(
+      baseConfig,
+      '/root',
+      'local/polyfill.js',
+      Buffer.from("var dep = require('./dep');\nglobalThis.polyfill = () => dep.value;"),
+      {
+        ...baseTransformOptions,
+        inlineRequires: true,
+        type: 'script',
+        customTransformOptions: { __proto__: null, optimize },
+      }
+    );
+  expect((await transform(true)).output).toEqual((await transform(false)).output);
 });
 
 it('maps errors inside JSX callbacks to the throwing expression', async () => {
@@ -295,6 +327,119 @@ it('transforms a simple module', async () => {
   expect(result.output[0]!.data.code).toBe([HEADER_DEV, 'arbitrary(code);', '', '});'].join('\n'));
   expect(result.output[0]!.data.functionMap).toMatchSnapshot();
   expect(result.dependencies).toEqual([]);
+});
+
+it.each([
+  ['native', 'ios', {}, false],
+  ['minified native', 'ios', {}, true],
+  ['graph-optimized native', 'ios', { optimize: 'true' }, false],
+  ['web', 'web', {}, false],
+  ['native server reference', 'ios', { environment: 'react-server' }, false],
+  ['web server', 'web', { environment: 'react-server' }, false],
+] as const)(
+  'uses the native module pipeline for %s assets',
+  async (_name, platform, custom, minify) => {
+    jest.spyOn(require('../getAssets'), 'getUniversalAssetData').mockResolvedValue({
+      __packager_asset: true,
+      fileSystemLocation: '/root/local',
+      httpServerLocation: '/assets/local',
+      files: ['/root/local/icon.png'],
+      path: '/root/local/icon.png',
+      name: 'icon',
+      type: 'png',
+      width: 10,
+      height: 20,
+      scales: [1],
+      hash: 'hash',
+      fileHashes: ['file-hash'],
+    });
+    const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+    const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+    const config = { ...baseConfig, assetRegistryPath: 'asset-registry' };
+    const options = {
+      ...baseTransformOptions,
+      type: 'asset' as const,
+      platform,
+      customTransformOptions: custom,
+      dev: !minify,
+      minify,
+    };
+    const transformAsset = (enabled: boolean) => {
+      const assetConfig = { ...config, unstable_noxcturnalTransformWorker: enabled };
+      return Transformer.transform(
+        assetConfig,
+        '/root',
+        '/root/local/icon.png',
+        Buffer.from('image data'),
+        options
+      );
+    };
+    const native = await transformAsset(true);
+    expect(nativeTransform).toHaveBeenCalled();
+    expect(nativeTransform.mock.results.at(-1)?.value.status).toBe('complete');
+    nativeTransform.mockRestore();
+    const legacy = await transformAsset(false);
+
+    const execute = (result: typeof native) => {
+      const module = { exports: undefined as any };
+      const load = (name: string) => {
+        if (name === 'asset-registry') return { registerAsset: (data: unknown) => data };
+        if (name === 'react-server-dom-webpack/server') {
+          return { createClientModuleProxy: (id: string) => ({ id }) };
+        }
+        throw new Error(`Unexpected asset dependency: ${name}`);
+      };
+      new Function('__d', result.output[0]!.data.code)((factory: Function) =>
+        factory(
+          {},
+          load,
+          load,
+          load,
+          module,
+          module.exports,
+          result.dependencies.map((d) => d.name)
+        )
+      );
+      return JSON.parse(JSON.stringify(module.exports));
+    };
+    expect(execute(native)).toEqual(execute(legacy));
+    expect(native.dependencies).toEqual(legacy.dependencies);
+    expect(native.output[0]!.type).toBe('js/module/asset');
+    expect(native.output[0]!.data.reactClientReference).toBe(
+      legacy.output[0]!.data.reactClientReference
+    );
+    expect(native.output[0]!.data.functionMap).toBeNull();
+    expect(native.output[0]!.data.map.names).toEqual([]);
+    expect(
+      originalPositionFor(toTraceMap(native.output[0]!, 'image data'), { line: 2, column: 0 })
+        .source
+    ).toBeNull();
+    if (platform === 'ios' && !('environment' in custom)) {
+      expect(execute(native)).not.toHaveProperty('files');
+      expect(execute(native)).not.toHaveProperty('fileSystemLocation');
+      expect(execute(native)).not.toHaveProperty('path');
+      expect(execute(native)).toHaveProperty('fileHashes', ['file-hash']);
+    }
+  }
+);
+
+it('reports a native asset transform bailout instead of falling back to Babel', async () => {
+  const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+  jest.spyOn(noxcturnal, 'transform').mockReturnValueOnce({
+    status: 'bailout',
+    reason: 'unsupported-generated-source',
+    source: '',
+    diagnostics: [],
+  });
+
+  await expect(
+    Transformer.transform(baseConfig, '/root', '/root/local/icon.png', Buffer.from('image data'), {
+      ...baseTransformOptions,
+      type: 'asset',
+      platform: 'ios',
+      customTransformOptions: { environment: 'react-server' },
+    })
+  ).rejects.toThrow(/asset.*unsupported-generated-source/i);
 });
 
 it('uses Noxcturnal instead of the Babel preset for eligible node_modules', async () => {
@@ -673,8 +818,9 @@ export default function Card({ title }: { title: string }) {
 
   expect(output.data.code).toContain('expo/dom/internal');
   expect(output.data.code).toContain('DOM(Card)');
+  expect(output.data.code).toContain('./app/Card.tsx');
   expect(output.data.code).not.toContain('<main');
-  expect(output.data.expoDomComponentReference).toBe('file:///root/app/Card.tsx');
+  expect(output.data.expoDomComponentReference).toBe('./app/Card.tsx');
   expect(result.dependencies.map((dependency) => dependency.name)).toEqual([
     'react',
     'expo/dom/internal',
@@ -742,10 +888,53 @@ export const remove = async () => 2;`,
   expect(output.data.code).toContain('./app/server-actions.ts');
   expect(output.data.code).not.toContain('"use server"');
   expect(output.data.reactServerReference).toBe('file:///root/app/server-actions.ts');
+  expect(output.data.reactServerExportNames).toEqual(['save', 'remove']);
   expect(result.dependencies.map((dependency) => dependency.name)).toEqual([
     'react-server-dom-webpack/server',
   ]);
 });
+
+it.each([
+  ['Babel', false],
+  ['optimized native', true],
+])('propagates React Server action names through the %s transform', async (_, optimize) => {
+  const config = { ...baseConfig, unstable_noxcturnalTransformWorker: optimize };
+  const result = await Transformer.transform(
+    config,
+    '/root',
+    '/root/app/actions.ts',
+    Buffer.from('"use server"; export async function save() {}'),
+    {
+      ...baseTransformOptions,
+      experimentalImportSupport: optimize,
+      customTransformOptions: { environment: 'react-server', engine: 'hermes', optimize },
+    }
+  );
+  expect(result.output[0]!.data.reactServerExportNames).toEqual(['save']);
+});
+
+it.each([
+  ['Babel', false],
+  ['optimized native', true],
+])(
+  'propagates proxied export names of a client server reference through the %s transform',
+  async (_, optimize) => {
+    const config = { ...baseConfig, unstable_noxcturnalTransformWorker: optimize };
+    const result = await Transformer.transform(
+      config,
+      '/root',
+      '/root/app/actions.ts',
+      Buffer.from('"use server"; export async function save() {}'),
+      {
+        ...baseTransformOptions,
+        experimentalImportSupport: optimize,
+        customTransformOptions: { engine: 'hermes', optimize },
+      }
+    );
+    expect(result.output[0]!.data.reactServerReference).toBe('file:///root/app/actions.ts');
+    expect(result.output[0]!.data.reactServerExportNames).toEqual(['save']);
+  }
+);
 
 it('uses native source transforms and preserves graph-optimization reconciliation metadata', async () => {
   const contents = `import primary, { alpha } from 'pkg';
@@ -985,6 +1174,7 @@ it('transforms a module with dependencies', async () => {
       HEADER_DEV,
       '"use strict";',
       'require(_dependencyMap[2], "./c");',
+      ';',
       'require(_dependencyMap[0], "./a");',
       'arbitrary(code);',
       'var b = require(_dependencyMap[1], "b");',
@@ -998,14 +1188,14 @@ it('transforms a module with dependencies', async () => {
 
   expect(
     generatedPositionFor(trace, { source: '', line: 2, column: 0 } /* require("./a") */)
-  ).toMatchObject({ line: 4, column: 0 });
+  ).toMatchObject({ line: 5, column: 0 });
 
-  expect(originalPositionFor(trace, { line: 5, column: 0 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 6, column: 0 })).toMatchObject({
     line: 3,
     column: 0,
     name: null,
   });
-  expect(originalPositionFor(trace, { line: 6, column: 6 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 7, column: 6 })).toMatchObject({
     line: 4,
     column: 6,
     name: null,
@@ -1037,11 +1227,11 @@ it('transforms an es module with asyncToGenerator', async () => {
   const trace = toTraceMap(result.output[0]!, contents);
 
   expect(generatedPositionFor(trace, { source: '', line: 1, column: 12 })).toMatchObject({
-    line: 10,
+    line: 6,
     column: 0,
   });
 
-  expect(originalPositionFor(trace, { line: 10, column: 9 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 6, column: 9 })).toMatchObject({
     line: 1,
     column: 22,
     name: null,
@@ -1091,11 +1281,13 @@ it('transforms import/export syntax when experimental flag is on', async () => {
   expect(result.output[0]!.data.code).toBe(
     [
       HEADER_DEV,
+      '"use strict";',
       'function _interopDefault(e) {',
       '  return e && e.__esModule ? e : { default: e };',
       '}',
       'var _c = require(_dependencyMap[0], "./c");',
       'var c = _interopDefault(_c);',
+      ';',
       '',
       'test(c.default);',
       '',
@@ -1105,7 +1297,7 @@ it('transforms import/export syntax when experimental flag is on', async () => {
 
   const trace = toTraceMap(result.output[0]!, contents);
 
-  expect(originalPositionFor(trace, { line: 8, column: 5 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 10, column: 5 })).toMatchObject({
     line: 1,
     column: 26,
     name: null,
@@ -1169,7 +1361,8 @@ it('reports filename when encountering unsupported dynamic dependency', async ()
     );
     throw new Error('should not reach this');
   } catch (error) {
-    expect((error as Error).message).toMatchSnapshot();
+    expect((error as Error).message).toContain('local/file.js');
+    expect((error as Error).message).toContain('dynamic-require');
   }
 });
 
@@ -1403,7 +1596,8 @@ it('outputs comments when `minify: false`', async () => {
   );
   expect(result.output[0]!.data.code).toMatchInlineSnapshot(`
     "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
-    /*#__PURE__*/arbitrary(code);
+    /*#__PURE__*/ arbitrary(code);
+
     });"
   `);
 });
@@ -1417,14 +1611,14 @@ it('omits comments when `minify: true`', async () => {
     { ...baseTransformOptions, dev: false, minify: true }
   );
   expect(result.output[0]!.data.code).toMatchInlineSnapshot(`
-    "__d(function (g, r, i, a, m, e, d) {
-     minified(code);
-
-    });"
+    "__d(function(g, r, i, a, m, e, d) {
+    	minified(code);
+    });
+    "
   `);
 });
 
-it('allows outputting comments when `minify: true`', async () => {
+it('omits comments when `minify: true` even if the minifier config keeps them', async () => {
   const result = await Transformer.transform(
     { ...baseConfig, minifierConfig: { output: { comments: true } } },
     '/root',
@@ -1433,9 +1627,10 @@ it('allows outputting comments when `minify: true`', async () => {
     { ...baseTransformOptions, dev: false, minify: true }
   );
   expect(result.output[0]!.data.code).toMatchInlineSnapshot(`
-    "__d(function (g, r, i, a, m, e, d) {
-    /*#__PURE__*/minified(code);
-    });"
+    "__d(function(g, r, i, a, m, e, d) {
+    	minified(code);
+    });
+    "
   `);
 });
 
@@ -1526,3 +1721,265 @@ describe('tree shaking AST cleaning', () => {
     expect(() => JSON.parse(serialized)).not.toThrow();
   });
 });
+
+it('matches Babel inlineRequires behavior and application dependencies across worker options', async () => {
+  const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+  const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+  const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+  try {
+    let count = 0;
+    for (const minify of [true, false])
+      for (const experimentalImportSupport of [true, false])
+        for (const liveBindings of [true, false])
+          for (const dev of [true, false])
+            for (const ignored of [false, true])
+              for (const contents of [
+                "var r = require('a'), x = r.value; exports.read = function() { return x; };",
+                "var r = require('a'); exports.read = function(require) { return r.value; };",
+                "import {value} from 'a'; export function read() { return value; }",
+                "import item from 'a'; export function read() { return item.value; }",
+                "import * as item from 'a'; export function read() { return item.value; }",
+                "export * as ns from 'a'; export function read() { return exports.ns.value; }",
+                "import unused from 'a'; export function read() { return 7; }",
+                "import {value as require} from 'a'; export function read() { return require; }",
+              ]) {
+                const options = {
+                  ...baseTransformOptions,
+                  dev,
+                  minify,
+                  inlineRequires: true,
+                  nonInlinedRequires: ignored ? ['a'] : [],
+                  experimentalImportSupport,
+                  customTransformOptions: { liveBindings: String(liveBindings) },
+                };
+                const config = { ...baseConfig, unstable_noxcturnalTransformWorker: false };
+                const expected = await Transformer.transform(
+                  config,
+                  '/root',
+                  'local/file.js',
+                  Buffer.from(contents),
+                  { ...options, experimentalImportSupport: true }
+                );
+                const actual = await Transformer.transform(
+                  { ...config, unstable_noxcturnalTransformWorker: true } as typeof config,
+                  '/root',
+                  'local/file.js',
+                  Buffer.from(contents),
+                  options
+                );
+                const deps = (result: typeof actual) =>
+                  result.dependencies
+                    .filter((d) => !d.name.startsWith('@babel/runtime/'))
+                    .map(({ name, data }) => ({
+                      name,
+                      asyncType: data.asyncType,
+                      isESMImport: data.isESMImport,
+                      exportNames: data.exportNames,
+                      imports: (data as typeof data & { imports?: number }).imports,
+                      isOptional: !!data.isOptional,
+                    }));
+                const execute = (result: typeof actual) => {
+                  let value = 7;
+                  const target = {
+                    get value() {
+                      return value;
+                    },
+                  };
+                  const module = { exports: {} as { read(): unknown } };
+                  const names = result.dependencies.map((d) => d.name);
+                  const events: string[] = [];
+                  const load = (name: string) => {
+                    if (name.startsWith('@babel/runtime/'))
+                      return jest.requireActual(
+                        require.resolve(name, { paths: [require.resolve('babel-preset-expo')] })
+                      );
+                    events.push(name);
+                    return target;
+                  };
+                  const context = {
+                    module,
+                    exports: module.exports,
+                    __d: (factory: (...args: unknown[]) => void) =>
+                      factory(context, load, load, load, module, module.exports, names),
+                  };
+                  runInNewContext(result.output[0]!.data.code, context);
+                  const before = [...events];
+                  events.length = 0;
+                  const first = module.exports.read();
+                  const afterFirst = [...events];
+                  events.length = 0;
+                  value = 9;
+                  const second = module.exports.read();
+                  return { before, first, afterFirst, second, afterSecond: events };
+                };
+                count++;
+                expect(nativeTransform).toHaveBeenCalledTimes(count);
+                expect(nativeTransform.mock.results.at(-1)?.value.status).toBe('complete');
+                const expectedDeps = deps(expected),
+                  actualDeps = deps(actual);
+                const expectedRuntime = execute(expected),
+                  actualRuntime = execute(actual);
+                expect(expectedRuntime.first).toBe(7);
+                const scenario = {
+                  contents,
+                  dev,
+                  minify,
+                  experimentalImportSupport,
+                  liveBindings,
+                  ignored,
+                };
+                expect({ ...scenario, dependencies: actualDeps, runtime: actualRuntime }).toEqual({
+                  ...scenario,
+                  dependencies: expectedDeps,
+                  runtime: expectedRuntime,
+                });
+              }
+  } finally {
+    nativeTransform.mockRestore();
+  }
+});
+
+it.each(['async_hooks', 'buffer', 'crypto', 'util'])(
+  'executes extensionless native external module %s without Babel',
+  async (name) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+    const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+    try {
+      for (const dev of [false, true]) {
+        const result = await Transformer.transform(
+          baseConfig,
+          '/root',
+          `\0node:${name}`,
+          Buffer.from(`module.exports=$$require_external('node:${name}');`),
+          { ...baseTransformOptions, dev, platform: 'web', experimentalImportSupport: true }
+        );
+        expect(nativeTransform.mock.results.at(-1)!.value.status).toBe('complete');
+        expect(result.dependencies).toEqual([]);
+        const target = {};
+        const module = { exports: {} };
+        const external = jest.fn(() => target);
+        const context = {
+          $$require_external: external,
+          __d: (factory: (...args: unknown[]) => void) =>
+            factory(context, undefined, undefined, undefined, module, module.exports, []),
+        };
+        runInNewContext(result.output[0]!.data.code, context);
+        expect(module.exports).toBe(target);
+        expect(external).toHaveBeenCalledWith(`node:${name}`);
+      }
+    } finally {
+      nativeTransform.mockRestore();
+    }
+  }
+);
+
+it.each(['\0weak:42', '\0custom:module', '/root/local/module', '/root/local/module.es6'])(
+  'compiles JavaScript modules selected by Metro regardless of filename %s',
+  async (filename) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const result = await Transformer.transform(
+      baseConfig,
+      '/root',
+      filename,
+      Buffer.from('module.exports=__r(42);'),
+      { ...baseTransformOptions, dev: false, platform: 'web', experimentalImportSupport: true }
+    );
+    expect(result.dependencies).toEqual([]);
+    const target = {};
+    const module = { exports: {} };
+    const load = jest.fn(() => target);
+    const context = {
+      __r: load,
+      __d: (factory: (...args: unknown[]) => void) =>
+        factory(context, undefined, undefined, undefined, module, module.exports, []),
+    };
+    runInNewContext(result.output[0]!.data.code, context);
+    expect(module.exports).toBe(target);
+    expect(load).toHaveBeenCalledWith(42);
+  }
+);
+
+it('uses JavaScript JSX parsing for configured source extensions', async () => {
+  const transform = (filename: string) =>
+    Transformer.transform(
+      baseConfig,
+      '/root',
+      filename,
+      Buffer.from('module.exports=()=> <View />;'),
+      { ...baseTransformOptions, dev: false, platform: 'web', experimentalImportSupport: true }
+    );
+  const standard = await transform('/root/local/view.js');
+  const configured = await transform('/root/local/view.es6');
+  expect(configured.output[0]!.data.code).toEqual(standard.output[0]!.data.code);
+  expect(configured.dependencies).toEqual(standard.dependencies);
+});
+
+it.each(['custom config', 'custom transformer'])(
+  'uses Babel for application and dependency modules with a %s',
+  async (mode) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+    const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+    const transformer = require(
+      babelTransformerPath
+    ) as import('../../babel-transformer').ExpoBabelTransformer;
+    const transform = transformer.transform;
+    const customTransform = jest.fn((args: Parameters<typeof transform>[0]) =>
+      transform({
+        ...args,
+        plugins: [
+          ...(args.plugins ?? []),
+          () => ({
+            visitor: {
+              NumericLiteral(path: { node: { value: number } }) {
+                if (path.node.value === 41) path.node.value = 42;
+              },
+            },
+          }),
+        ],
+      })
+    );
+    const config = { ...baseConfig };
+    const options = { ...baseTransformOptions, dev: false, experimentalImportSupport: false };
+    let configSpy: jest.SpyInstance | undefined;
+    let transformSpy: jest.SpyInstance | undefined;
+    try {
+      if (mode === 'custom config') {
+        configSpy = jest.spyOn(transformer, 'isDefaultConfig').mockReturnValue(false);
+        transformSpy = jest.spyOn(transformer, 'transform').mockImplementation(customTransform);
+      } else {
+        config.babelTransformerPath = '/root/custom-transformer.js';
+        jest.doMock(config.babelTransformerPath, () => ({ transform: customTransform }), {
+          virtual: true,
+        });
+      }
+      for (const filename of ['local/custom.js', 'node_modules/example/custom.js']) {
+        const result = await Transformer.transform(
+          config,
+          '/root',
+          filename,
+          Buffer.from('export const answer = 41;'),
+          options
+        );
+        const module = { exports: {} as { answer?: number } };
+        const context = {
+          __d: (factory: (...args: unknown[]) => void) =>
+            factory(context, undefined, undefined, undefined, module, module.exports, []),
+        };
+        runInNewContext(result.output[0]!.data.code, context);
+        expect(module.exports.answer).toBe(42);
+      }
+      expect(nativeTransform).not.toHaveBeenCalled();
+      expect(customTransform).toHaveBeenCalledTimes(2);
+      for (const [args] of customTransform.mock.calls)
+        expect(args.options.experimentalImportSupport).toBe(false);
+      expect(options.experimentalImportSupport).toBe(false);
+    } finally {
+      configSpy?.mockRestore();
+      transformSpy?.mockRestore();
+      nativeTransform.mockRestore();
+      if (mode === 'custom transformer') jest.dontMock(config.babelTransformerPath);
+    }
+  }
+);

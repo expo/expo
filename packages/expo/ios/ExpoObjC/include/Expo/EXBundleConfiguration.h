@@ -3,7 +3,7 @@
 #pragma once
 
 #import <ExpoModulesCore/Platform.h>
-#import <Expo/RCTAppDelegateUmbrella.h>
+#import "RCTAppDelegateUmbrella.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

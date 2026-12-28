@@ -1,42 +1,13 @@
-# Agent instructions — expotools (`et`)
+# Expotools (`et`)
 
-Internal CLI for the Expo repository. Source in `src/`, compiled to `build/`
-by the launcher at `bin/expotools.js`, which rebuilds on every invocation.
+Use `et <command>` from the repository root to exercise the working tree. The [launcher](./bin/expotools.js) checks the source checksum and build output before deciding whether to rebuild. Running `node build/expotools.js` can exit successfully without dispatching a command.
 
-## Check exactly what CI checks
+## Verification
 
-CI (`.github/workflows/expotools.yml`) runs these from this directory, in
-this order. Run all three before pushing a change here — each has caught a
-real regression that a partial check missed:
+Run `pnpm tsc --noEmit`, `pnpm lint --max-warnings 0`, and `pnpm test` from `tools/`. The test script builds the tools first. The root `tsc` command does not check this project.
 
-```sh
-pnpm build                     # expo-build cjs:src=build — the compile that ships
-pnpm tsc --noEmit              # typecheck under THIS tsconfig (noUnusedLocals is on)
-pnpm lint --max-warnings 0     # eslint; warnings fail CI (import/order, etc.)
-```
-
-Pitfalls that produced failed pushes:
-
-- `npx tsc` from outside this directory resolves a different `tsc` and
-  checks nothing useful. Always run via `pnpm` here, or invoke
-  `./node_modules/.bin/tsc --noEmit -p .` explicitly.
-- `noUnusedLocals` means deleting a call site without deleting the callee
-  fails the build. When bypassing or removing a feature, remove everything it
-  made unreachable — the compiler lists them; iterate until silent.
-- `import/order` requires a blank line between import groups (`node:` builtins
-  vs local `../` imports).
-
-## Running a command against the working tree
-
-`./bin/expotools <command>` (or `node bin/expotools.js <command>`) uses the
-real launcher, including the rebuild. `node build/expotools.js` is NOT an
-entry point — it exists, exits 0, and runs nothing, which makes a smoke test
-look green while doing nothing.
+The [expotools workflow](../.github/workflows/expotools.yml) also builds workspace dependencies and checks SwiftPM manifests and related files. Follow the workflow for the comparison base when those checks apply.
 
 ## `et verify`
 
-Dispatch, dashboard, and `ls` delegate to the `@expo/verify` engine
-(`npx @expo/verify@<pin>` with this repo's `.verify/` profile); see the
-header of `src/commands/VerifyCommand.ts`. Bump the pin there when the
-engine releases; keep it in step with the repo variable `VERIFY_VERSION`
-that `.github/workflows/verify.yml` reads. `roundup` is still native. (Engine naming: `verify run` executes here, `verify dispatch` starts a run remotely.)
+Dispatch, status, and `ls` use `@expo/verify` with the [repository profile](../.expo-agents/verify/). The `roundup` command runs locally. When updating the engine, check the local pin in [VerifyCommand.ts](./src/commands/VerifyCommand.ts) and the [workflow fallback](../.github/workflows/verify.yml). The repository variable `VERIFY_VERSION` takes precedence over the workflow fallback.

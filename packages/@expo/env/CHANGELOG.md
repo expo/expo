@@ -1,14 +1,36 @@
 # Changelog
 
-## Unpublished
+## 2.7.0
 
-### 🛠 Breaking changes
+### Minor Changes
 
-### 🎉 New features
+- Add environment variable readers for booleans, integers, and strings, replacing getenv. Errors identify the environment variable and explain how to correct missing or invalid values. Null and undefined values are treated as unset. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
 
-### 🐛 Bug fixes
+### Patch Changes
 
-### 💡 Others
+- Compare protected and local-only dotenv keys case-insensitively so mixed-case entries cannot bypass denylist checks on Windows.
+
+  Match original-environment backups and loaded-key markers case-insensitively on Windows so alternate key casing cannot expose dotenv values to protected lookups or subprocesses.
+
+  ([#52688](https://github.com/expo/expo/pull/52688) by [@kitten](https://github.com/kitten))
+
+## 2.5.3
+
+### Patch Changes
+
+- Drop an inherited `BABEL_ENV` in `setNodeEnv` and ignore it in **.env** files. ([#51946](https://github.com/expo/expo/pull/51946) by [@ramonclaudio](https://github.com/ramonclaudio))
+
+## 2.5.2
+
+### Patch Changes
+
+- Fix `PYTHONNOUSERSITE` not being blocked in `.env` files due to a typo. ([#51321](https://github.com/expo/expo/pull/51321) by [@ramonclaudio](https://github.com/ramonclaudio))
+
+## 2.5.1
+
+### Patch Changes
+
+- Force-bump all packages, due to migration to changesets. ([#50762](https://github.com/expo/expo/pull/50762) by [@kitten](https://github.com/kitten))
 
 ## 2.5.0 — 2026-09-10
 

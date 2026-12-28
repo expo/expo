@@ -6,6 +6,7 @@
       "with": ["build:webui"]
     },
     "build:webui": {
+      "env": ["EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI"],
       "outputs": ["dev-plugin-dist/**"],
       "outputLogs": "new-only",
       "dependsOn": ["build"]

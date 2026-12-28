@@ -434,15 +434,10 @@ Maestro test files are in `apps/router-e2e/__e2e__/*/maestro/` or `apps/router-e
 
 ## Debugging Tests
 
-### Verbose Output
+For a stalled or failed CLI subprocess, [follow or replay the session](./events.md#reading-logs) for the fixture project. Headless runs can suppress terminal output. To assert on events in a test, [capture the child process's events](./events.md#testing).
 
-```bash
-# E2E tests with verbose logging
-DEBUG=expo:* pnpm test:e2e
-
-# Or enable GitHub Actions debug mode
-RUNNER_DEBUG=1 pnpm test:e2e
-```
+- To [record CLI debug events](./events.md#recording-debug-events), run `LOG_DEBUG='*' pnpm test:e2e <test-path>`.
+- To see buffered stdout and stderr even for successful subprocesses, run `EXPO_E2E_VERBOSE=1 pnpm test:e2e <test-path>`. The [test harness](../e2e/utils/log.ts) prints this output when the command finishes or the server stops.
 
 ### Playwright Debug Mode
 

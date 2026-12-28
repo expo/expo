@@ -19,7 +19,7 @@ Pod::Spec.new do |s|
   s.dependency 'ZXingObjC/PDF417'
   s.dependency 'ZXingObjC/OneD'
 
-  s.source_files = 'barcode-scanning/**/*.swift'
+  s.source_files = 'ExpoCameraBarcodeScanning/**/*.swift'
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',

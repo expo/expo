@@ -1,16 +1,18 @@
+import JsonFile from '@expo/json-file';
 import chalk from 'chalk';
 import connect from 'connect';
-import { createRequestHandler } from 'expo-server/adapter/http';
 import http from 'node:http';
 import path from 'node:path';
 import send from 'send';
 
+import type { StaticManifest } from '../export/static';
 import * as Log from '../log';
 import { directoryExistsAsync, fileExistsAsync } from '../utils/dir';
 import { CommandError } from '../utils/errors';
 import { findUpProjectRootOrAssert } from '../utils/findUp';
 import { loadEnvFiles } from '../utils/nodeEnv';
 import { resolveMetroPortAsync } from '../utils/port';
+import { createRequestHandler } from './adapter';
 import { applyStaticHeaders, loadStaticManifestAsync, resolveStaticHeaders } from './static';
 
 type Options = {
@@ -45,6 +47,12 @@ export async function serveAsync(inputDir: string, options: Options) {
 
   const isStatic = await isStaticExportAsync(serverDist);
 
+  if (!isStatic && (await isDevelopmentExportAsync(serverDist))) {
+    throw new CommandError(
+      'This export was built for development with `expo export --dev`, but `expo serve` only runs production exports. Export your app again without `--dev`.'
+    );
+  }
+
   Log.log(chalk.dim(`Starting ${isStatic ? 'static ' : ''}server in ${serverDist}`));
 
   if (isStatic) {
@@ -58,10 +66,21 @@ export async function serveAsync(inputDir: string, options: Options) {
 
 async function startStaticServerAsync(dist: string, options: Options) {
   const staticManifest = await loadStaticManifestAsync(dist);
+  const server = http.createServer(createStaticRequestHandler(dist, staticManifest));
+  server.listen(options.port!);
+}
 
-  const server = http.createServer((req, res) => {
-    // Remove query strings and decode URI
-    const filePath = decodeURI(req.url?.split('?')[0] ?? '');
+export function createStaticRequestHandler(
+  dist: string,
+  staticManifest: StaticManifest<RegExp> | null
+): http.RequestListener {
+  return (req, res) => {
+    const filePath = decodeRequestPath(req.url);
+    if (filePath == null) {
+      res.statusCode = 400;
+      res.end('Bad Request');
+      return;
+    }
 
     send(req, filePath, {
       root: dist,
@@ -90,9 +109,15 @@ async function startStaticServerAsync(dist: string, options: Options) {
         res.end('Internal Server Error');
       })
       .pipe(res);
-  });
+  };
+}
 
-  server.listen(options.port!);
+function decodeRequestPath(url: string | undefined): string | null {
+  try {
+    return decodeURI(url?.split('?')[0] ?? '');
+  } catch {
+    return null;
+  }
 }
 
 async function startDynamicServerAsync(dist: string, options: Options) {
@@ -174,6 +199,11 @@ function canParseURL(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+async function isDevelopmentExportAsync(dist: string): Promise<boolean> {
+  const manifest = await JsonFile.readAsync(path.join(dist, 'server/_expo/routes.json'));
+  return manifest.mode === 'development';
 }
 
 async function isStaticExportAsync(dist: string): Promise<boolean> {

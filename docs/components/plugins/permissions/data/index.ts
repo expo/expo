@@ -1,5 +1,5 @@
-import androidData from './android.json';
-import iosData from './ios.json';
+import androidData from './android.json' with { type: 'json' };
+import iosData from './ios.json' with { type: 'json' };
 
 export type PermissionMeta = {
   source: string;

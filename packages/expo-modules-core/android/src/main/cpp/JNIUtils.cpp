@@ -17,7 +17,12 @@ jsi::Value convertSharedObject(
 ) {
   int id = sharedObject->getId();
   if (id != 0) {
-    return jsi::Value(rt, *jsiContext->getSharedObject(id)->cthis()->get());
+    auto jsObject = jsiContext->getSharedObject(id);
+    if (jsObject != nullptr) {
+      return jsi::Value(rt, *jsObject->cthis()->get());
+    }
+    // The garbage collector clears the weak reference to the JavaScript object before it
+    // releases the native state. In that window the object gets a new JavaScript object.
   }
 
   auto jsClass = jsiContext->getJavascriptClass(sharedObject->getClass());

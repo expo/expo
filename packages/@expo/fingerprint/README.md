@@ -17,3 +17,5 @@ A library to generate a fingerprint from a React Native project
 # Contributing
 
 Contributions are very welcome! Please refer to guidelines described in the [contributing guide](https://github.com/expo/expo#contributing).
+
+`pnpm test:e2e` needs Bun and network access to create fixture apps. The `pretest:e2e` hook cleans and rebuilds the local CLI and library.

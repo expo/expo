@@ -4,7 +4,20 @@ import { use } from 'react';
 
 import { usePreviewInfo } from '../link/preview/PreviewRouteContext';
 import type { UrlObject } from './getRouteInfoFromState';
-import { RouteInfoContext } from './routeInfoContext';
+import { RouteInfoContext, RouteInfoFieldContexts, type RouteInfoFields } from './routeInfoContext';
+
+const defaultPreviewFields: RouteInfoFields = { pathname: '', segments: [], params: {} };
+
+export function useRouteInfoField<Field extends keyof RouteInfoFields>(
+  field: Field
+): RouteInfoFields[Field] {
+  const preview = usePreviewInfo();
+  if (preview.isPreview) {
+    const previewFields: Partial<RouteInfoFields> = preview;
+    return previewFields[field] ?? defaultPreviewFields[field];
+  }
+  return use(RouteInfoFieldContexts[field]);
+}
 
 export function useRouteInfo(): UrlObject {
   const routeInfo = use(RouteInfoContext);

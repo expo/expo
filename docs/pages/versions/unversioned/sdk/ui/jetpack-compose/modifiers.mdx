@@ -58,6 +58,8 @@ function ModifiersExample() {
 }
 ```
 
+> **info** You can also create custom modifiers that work with any Expo UI component. See the [Custom Jetpack Compose components](extending) guide for details.
+
 ## Padding
 
 Control the spacing around a component's content.
@@ -151,11 +153,30 @@ Fills available height.
 
 ### `width(value)`
 
-Sets an exact width.
+Sets an exact width, or the minimum or maximum [intrinsic width](https://developer.android.com/develop/ui/compose/layouts/intrinsic-measurements) of the content. The incoming constraints can still make the view narrower or wider than that width.
 
-| Parameter | Type     | Description  |
-| --------- | -------- | ------------ |
-| `value`   | `number` | Width in dp. |
+| Parameter | Type                      | Description                                                                                                                                                                                                                                                                                                                  |
+| --------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`   | `number \| IntrinsicSize` | Width in dp, or an `IntrinsicSize`. `IntrinsicSize.Min` uses the minimum intrinsic width, the smallest width at which the content still draws correctly (for a text, its widest word). `IntrinsicSize.Max` uses the maximum intrinsic width, the width the content needs when nothing limits it (for a text, a single line). |
+
+One case is a `Host` with `matchContents`: the available width has no limit, so children with `weight` in a `Row` get no space. In the following example, `width(IntrinsicSize.Max)` gives the `Row` the width its content needs, `fillMaxWidth()` before it keeps the row filling a bounded width, and `weight(1)` gives the label the space left next to the switch:
+
+```tsx
+import { Host, Row, Switch, Text } from '@expo/ui/jetpack-compose';
+import {
+  fillMaxWidth,
+  IntrinsicSize,
+  weight,
+  width,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+<Host matchContents>
+  <Row modifiers={[fillMaxWidth(), width(IntrinsicSize.Max)]}>
+    <Text modifiers={[weight(1)]}>Errors only</Text>
+    <Switch value={checked} onCheckedChange={setChecked} />
+  </Row>
+</Host>;
+```
 
 ### `height(value)`
 
@@ -330,18 +351,76 @@ import { alpha } from '@expo/ui/jetpack-compose/modifiers';
 <Button modifiers={[alpha(0.5)]}>Semi-transparent</Button>;
 ```
 
-### `blur(radius)`
+### `blur(radius, edgeTreatment?, alpha?)`
 
-Applies a blur effect to the component.
+Applies a blur effect to the component. The modifier blurs the content of the component, not the content behind it.
 
-| Parameter | Type     | Description        |
-| --------- | -------- | ------------------ |
-| `radius`  | `number` | Blur radius in dp. |
+| Parameter       | Type                         | Description                                                                                                                              |
+| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `radius`        | `number \| BlurRadiusSpec`   | Blur radius in dp, or a `BlurRadiusSpec` that changes the radius across the component.                                                   |
+| `edgeTreatment` | `'rectangle' \| 'unbounded'` | Optional. `'rectangle'` clips the blur to the component bounds. `'unbounded'` lets the blur extend past them. Defaults to `'rectangle'`. |
+| `alpha`         | `number`                     | Optional. Opacity of the blurred content (0.0–1.0). Applies only when `radius` is a `BlurRadiusSpec`. Defaults to `1`.                   |
 
 ```tsx
 import { blur } from '@expo/ui/jetpack-compose/modifiers';
 
 <Button modifiers={[blur(4)]}>Blurred button</Button>;
+```
+
+> **info** A number radius or `BlurRadiusSpec.uniform` requires Android 12 (API level 31) or later. A gradient blur requires Android 13 (API level 33) or later. On earlier versions, the content does not blur.
+
+#### Progressive blur
+
+Use the `BlurRadiusSpec` factories to make a blur that changes across the component. Each gradient takes a start and an end radius, or 2 to 16 stops. All lengths are in dp. `blur` throws an error for fewer than 2 or more than 16 stops, or a negative radius. Compose caps a gradient radius at 150 pixels.
+
+| Factory                                                                                                                | Description                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BlurRadiusSpec.uniform(radius)`                                                                                       | The same radius across the component.                                                                                                                                                                               |
+| `BlurRadiusSpec.verticalGradient(startRadius, endRadius)` or `(stops)`                                                 | From the top to the bottom.                                                                                                                                                                                         |
+| `BlurRadiusSpec.horizontalGradient(startRadius, endRadius)` or `(stops)`                                               | From the left to the right.                                                                                                                                                                                         |
+| `BlurRadiusSpec.linearGradient(start, end, startRadius, endRadius)` or `(start, end, stops)`                           | Along the line from `start` to `end`. `start` and `end` are `{ x, y }` positions in dp from the top-left corner of the component.                                                                                   |
+| `BlurRadiusSpec.radialGradient(startRadius, endRadius, center?, fallOffRadius?)` or `(stops, center?, fallOffRadius?)` | From `center` outward. `fallOffRadius` is the distance from `center` where the blur reaches the end radius. `center` defaults to the center of the component. `fallOffRadius` defaults to half of its smaller side. |
+
+A stop is `{ fraction, radius }`, where `fraction` is a position from 0 to 1.
+
+```tsx
+import {
+  blur,
+  BlurRadiusSpec,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+<Column
+  modifiers={[
+    blur(
+      BlurRadiusSpec.verticalGradient([
+        { fraction: 0, radius: 16 },
+        { fraction: 0.5, radius: 0 },
+      ])
+    ),
+  ]}>
+  {/* ... */}
+</Column>;
+```
+
+### `cornerRadius(radius)`
+
+Adds rounded corners to the component.
+
+> **info** Works only inside Android widgets built with `expo-widgets`, on Android 12 (API level 31) and later.
+
+Jetpack Compose has no exact equivalent of Glance's `cornerRadius`, so Expo UI ignores this modifier. Use [`clip(Shapes.RoundedCorner(radius))`](#clipshape) to round corners in an app.
+
+| Parameter | Type     | Description          |
+| --------- | -------- | -------------------- |
+| `radius`  | `number` | Corner radius in dp. |
+
+```tsx
+import {
+  background,
+  cornerRadius,
+} from '@expo/ui/jetpack-compose/modifiers';
+
+<Box modifiers={[cornerRadius(12), background('#3498DB')]} />;
 ```
 
 ## Shadow recipes
@@ -564,6 +643,27 @@ import { selectable } from '@expo/ui/jetpack-compose/modifiers';
 </Button>;
 ```
 
+### `openURL(url)`
+
+Opens a URL when the user taps the component, for example, a deep link into the app.
+
+> **info** Works only inside Android widgets and custom notifications built with `expo-widgets`. Expo UI ignores this modifier in an app.
+
+On a button, this modifier replaces the `onClick` action.
+
+| Parameter | Type     | Description      |
+| --------- | -------- | ---------------- |
+| `url`     | `string` | The URL to open. |
+
+```tsx
+import { Row, Text } from '@expo/ui/jetpack-compose';
+import { openURL } from '@expo/ui/jetpack-compose/modifiers';
+
+<Row modifiers={[openURL('myapp://items/42')]}>
+  <Text>Open item 42</Text>
+</Row>;
+```
+
 ## Clipping
 
 Clip a component's content to a specific shape.
@@ -623,6 +723,30 @@ Assigns a test identifier to the component for use in UI testing.
 import { testID } from '@expo/ui/jetpack-compose/modifiers';
 
 <Button modifiers={[testID('submit-button')]}>Submit</Button>;
+```
+
+### `semantics(params)`
+
+Sets semantic properties that accessibility and autofill services read.
+
+| Parameter                      | Type      | Description                                                                                 |
+| ------------------------------ | --------- | ------------------------------------------------------------------------------------------- |
+| `params.contentDescription`    | `string`  | What TalkBack announces for the element, in place of content that does not read well aloud. |
+| `params.contentType`           | `string`  | An autofill hint, such as `'email'` or `'password'`.                                        |
+| `params.hideFromAccessibility` | `boolean` | Hides the element from accessibility services. Defaults to `false`.                         |
+
+```tsx
+import { semantics } from '@expo/ui/jetpack-compose/modifiers';
+
+// The visible label is an abbreviation; TalkBack reads the full phrase.
+<Text modifiers={[semantics({ contentDescription: '1 week' })]}>
+  1W
+</Text>;
+
+// Keep a decorative separator visible without having TalkBack announce it.
+<Text modifiers={[semantics({ hideFromAccessibility: true })]}>
+  ◆ ◆ ◆
+</Text>;
 ```
 
 ## API

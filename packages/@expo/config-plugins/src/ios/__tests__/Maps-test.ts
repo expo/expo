@@ -1,3 +1,4 @@
+import type { ExportedConfig } from '../../Plugin.types';
 import rnFixture from '../../plugins/__tests__/fixtures/react-native-project';
 import {
   addGoogleMapsAppDelegateImport,
@@ -9,6 +10,7 @@ import {
   removeGoogleMapsAppDelegateInit,
   removeMapsCocoaPods,
   setGoogleMapsApiKey,
+  withMaps,
 } from '../Maps';
 
 describe('MATCH_INIT', () => {
@@ -143,5 +145,27 @@ describe(addGoogleMapsAppDelegateInit, () => {
 
   it(`fails to add to a malformed app delegate`, () => {
     expect(() => addGoogleMapsAppDelegateInit(`foobar`, 'mykey')).toThrow(/foobar/);
+  });
+});
+
+describe(withMaps, () => {
+  const ios = { config: { googleMapsApiKey: 'mykey' } };
+
+  it(`does not edit the Podfile when Swift Package Manager is enabled`, () => {
+    const config: ExportedConfig = withMaps({
+      name: 'test',
+      slug: 'test',
+      ios: { ...ios, useCocoaPods: false },
+    });
+    expect(config.mods?.ios).not.toHaveProperty('podfile');
+  });
+
+  it(`edits the Podfile by default when ios.useCocoaPods is not set`, () => {
+    const config: ExportedConfig = withMaps({
+      name: 'test',
+      slug: 'test',
+      ios,
+    });
+    expect(config.mods?.ios).toHaveProperty('podfile');
   });
 });

@@ -53,17 +53,8 @@ Use the following table to map each React Navigation import in your code to its 
 
 ## Libraries
 
-Many third-party libraries still import from `@react-navigation/core`. To ease the SDK 56 transition, Expo CLI automatically rewrites those imports to `expo-router` when they originate from **node_modules**. Your application code is unaffected by this rewrite.
+In **SDK 56 and 57**, Expo CLI rewrites imports of `@react-navigation/core` from **node_modules** to `expo-router/react-navigation` in projects that use Expo Router.
 
-This is a temporary compatibility shim. A dedicated library migration guide will explain the replacement before the automatic rewrite is removed.
+In these SDKs, set `EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1` before starting the bundler to disable both the rewrite and the bundler error that blocks `@react-navigation/*` imports in application code.
 
-To opt out, set `EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1` in your environment before starting the bundler. This also disables the bundler error for application code that imports from `@react-navigation/*`.
-
-<Terminal
-  cmd={{
-    npm: ['$ EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1 npx expo start'],
-    yarn: ['$ EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1 yarn expo start'],
-    pnpm: ['$ EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1 pnpm expo start'],
-    bun: ['$ EXPO_ROUTER_DISABLE_RN_NAVIGATION_CHECK=1 bun expo start'],
-  }}
-/>
+Expo CLI removed the rewrite, the bundler check, and the environment variable in **SDK 58**. To update a library for SDK 58, see [Update custom navigators](/router/migrate/sdk-57-to-58/#update-custom-navigators).

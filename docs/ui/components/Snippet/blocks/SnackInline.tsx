@@ -1,11 +1,12 @@
 import { mergeClasses, SnackLogo } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
-import { useEffect, useRef, useState, PropsWithChildren } from 'react';
+import { useRef, PropsWithChildren } from 'react';
 
 import { cleanCopyValue, getCodeBlockDataFromChildren } from '~/common/code-utilities';
 import { SNACK_URL, getSnackFiles } from '~/common/snack';
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { CopyAction } from '~/ui/components/Snippet/actions/CopyAction';
 import { SettingsAction } from '~/ui/components/Snippet/actions/SettingsAction';
 
@@ -38,12 +39,8 @@ export const SnackInline = ({
   children,
 }: Props) => {
   const contentRef = useRef<HTMLDivElement>(null);
-  const [isReady, setReady] = useState(false);
+  const isReady = useIsHydrated();
   const context = usePageApiVersion();
-
-  useEffect(() => {
-    setReady(true);
-  }, []);
 
   // Filter out `latest` and use the concrete latest version instead. We want to
   // keep `unversioned` in for the selected docs version though. This is used to

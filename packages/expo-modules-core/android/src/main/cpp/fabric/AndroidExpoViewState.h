@@ -1,7 +1,7 @@
 #pragma once
 
 #include "../ExpoHeader.pch"
-#include "ExpoViewState.h"
+#include <ExpoModulesCore/ExpoViewState.h>
 
 #include <react/renderer/mapbuffer/MapBuffer.h>
 #include <react/renderer/mapbuffer/MapBufferBuilder.h>

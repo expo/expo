@@ -1,9 +1,34 @@
 import type { ComponentProps } from 'react';
 
-import type { Drawer, DrawerNavigatorProps } from '../../../layouts/Drawer';
-import type { DescriptorRouteProp, DrawerNavigationState, ParamListBase } from '../../native';
+import type {
+  Drawer,
+  DrawerContentComponentProps as PublicDrawerContentComponentProps,
+  DrawerHeaderProps as PublicDrawerHeaderProps,
+  DrawerNavigationEventMap as PublicDrawerNavigationEventMap,
+  DrawerNavigationOptions as PublicDrawerNavigationOptions,
+  DrawerNavigationProp as PublicDrawerNavigationProp,
+  DrawerNavigatorProps,
+  DrawerOptionsArgs as PublicDrawerOptionsArgs,
+  DrawerScreenProps as PublicDrawerScreenProps,
+  getDrawerStatusFromState,
+} from '../../../layouts/Drawer';
+import type {
+  DescriptorRouteProp,
+  DrawerNavigationState,
+  DrawerStatus,
+  ParamListBase,
+} from '../../native';
 import type { DrawerNavigatorContentProps } from '../navigators/createDrawerNavigator';
-import type { DrawerNavigationHelpers, DrawerOptionsArgs } from '../types';
+import type {
+  DrawerContentComponentProps,
+  DrawerHeaderProps,
+  DrawerNavigationEventMap,
+  DrawerNavigationHelpers,
+  DrawerNavigationOptions,
+  DrawerNavigationProp,
+  DrawerOptionsArgs,
+  DrawerScreenProps,
+} from '../types';
 
 type Expect<T extends true> = T;
 type Equal<A, B> =
@@ -18,6 +43,31 @@ export type _OptionsRouteKeyMayBeUndefined = Expect<
   Equal<DrawerOptionsArgs<ParamListBase>['route']['key'], string | undefined>
 >;
 export type _PublicPropsMatchDrawer = Expect<Equal<DrawerNavigatorProps, DrawerProps>>;
+export type _PublicDrawerContentComponentProps = Expect<
+  Equal<PublicDrawerContentComponentProps, DrawerContentComponentProps>
+>;
+export type _PublicDrawerHeaderProps = Expect<Equal<PublicDrawerHeaderProps, DrawerHeaderProps>>;
+export type _PublicDrawerNavigationEventMap = Expect<
+  Equal<PublicDrawerNavigationEventMap, DrawerNavigationEventMap>
+>;
+export type _PublicDrawerNavigationOptions = Expect<
+  Equal<PublicDrawerNavigationOptions, DrawerNavigationOptions>
+>;
+export type _PublicDrawerNavigationProp = Expect<
+  Equal<PublicDrawerNavigationProp<ParamListBase>, DrawerNavigationProp<ParamListBase>>
+>;
+export type _PublicDrawerOptionsArgs = Expect<
+  Equal<PublicDrawerOptionsArgs<ParamListBase>, DrawerOptionsArgs<ParamListBase>>
+>;
+export type _PublicDrawerScreenProps = Expect<
+  Equal<PublicDrawerScreenProps<ParamListBase>, DrawerScreenProps<ParamListBase>>
+>;
+export type _GetDrawerStatusRequiresDefault = Expect<
+  Equal<
+    Parameters<typeof getDrawerStatusFromState>,
+    [DrawerNavigationState<ParamListBase>, DrawerStatus]
+  >
+>;
 export type _DrawerStateIsNotPublic = Expect<
   Equal<'drawerState' extends keyof DrawerProps ? true : false, false>
 >;

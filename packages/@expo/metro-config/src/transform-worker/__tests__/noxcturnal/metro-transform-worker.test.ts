@@ -1,9 +1,13 @@
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
 
-import { tryTransformJSWithNoxcturnal } from '../../noxcturnal/metro-transform-worker';
+import {
+  getNoxcturnalCacheKeyFiles,
+  tryTransformJSWithNoxcturnal,
+} from '../../noxcturnal/metro-transform-worker';
 import { transformFileFullyWithNoxcturnalSync } from '../../noxcturnal/noxcturnal-transformer';
 
 jest.mock('../../noxcturnal/noxcturnal-transformer', () => ({
+  ...jest.requireActual('../../noxcturnal/noxcturnal-transformer'),
   transformFileFullyWithNoxcturnalSync: jest.fn(() => ({
     status: 'fallback',
     reason: 'worklets',
@@ -48,4 +52,8 @@ it('falls back after one full native attempt without producing an intermediate t
 
   expect(transformFileFullyWithNoxcturnalSync).toHaveBeenCalledTimes(1);
   expect(completeFullTransform).not.toHaveBeenCalled();
+});
+
+it('resolves the files used to invalidate the native transform cache', () => {
+  expect(() => getNoxcturnalCacheKeyFiles()).not.toThrow();
 });

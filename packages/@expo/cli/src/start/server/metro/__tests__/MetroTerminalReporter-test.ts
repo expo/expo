@@ -1,12 +1,16 @@
 import type { Terminal } from '@expo/metro/metro-core';
-import { stripVTControlCharacters } from 'node:util';
+import chalk from 'chalk';
+import { format, stripVTControlCharacters } from 'node:util';
 
 import { stripAnsi } from '../../../../utils/ansi';
 import {
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
   parseErrorStringToObject,
 } from '../../serverLogLikeMetro';
+import { LiveLineTerminal } from '../LiveLineTerminal';
 import {
+  createSourceLabeler,
+  event,
   extractCodeFrame,
   formatUsingNodeStandardLibraryError,
   isNodeStdLibraryModule,
@@ -14,6 +18,7 @@ import {
   stripMetroInfo,
 } from '../MetroTerminalReporter';
 import type { BundleDetails } from '../TerminalReporter.types';
+import { createFakePipeStream, createFakeTTYStream } from './fixtures/fakeTerminalStream';
 import {
   LOG_ERROR_TEXT_STRINGS_MUST_WRAPPED_SDK_52,
   LOG_ERROR_TEXT_STRINGS_MUST_WRAPPED_SDK_54,
@@ -42,6 +47,14 @@ jest.mock('../../serverLogLikeMetro', () => {
 });
 
 describe('symbolicate React stacks', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const buildID = '1';
 
   const terminal = {
@@ -247,9 +260,81 @@ describe('symbolicate React stacks', () => {
   at index3.js:2:2"
 `);
   });
+
+  it(`shows the stack of a thrown error when all of its frames are collapsed`, async () => {
+    jest
+      .mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync)
+      .mockResolvedValueOnce({
+        isFallback: true,
+        stack: '\n\n  at fromImport (useScreens.js:189)',
+      })
+      .mockResolvedValueOnce({
+        isFallback: false,
+        stack: '\n\n  at Layout (_layout.tsx:4:10)',
+      });
+
+    reporter._log({
+      type: 'client_log',
+      level: 'error',
+      data: [
+        '[TypeError: Cannot read property of undefined]',
+        'TypeError: Cannot read property of undefined\n    at fromImport (http://localhost:8081/node_modules/expo-router/entry.bundle//&platform=ios:1:1)',
+        '\n    at Layout (http://localhost:8081/node_modules/expo-router/entry.bundle//&platform=ios:2:2)',
+      ],
+      mode: 'NOBRIDGE',
+    } as any);
+    await jest.runAllTimersAsync();
+
+    expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(''))).toMatchInlineSnapshot(`
+" ERROR [TypeError: Cannot read property of undefined]
+
+  at fromImport (useScreens.js:189)
+
+  at Layout (_layout.tsx:4:10)"
+`);
+  });
+
+  it(`hides the collapsed stack of a log call when another stack has visible frames`, async () => {
+    jest
+      .mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync)
+      .mockResolvedValueOnce({
+        isFallback: true,
+        stack: '\n\n  at warn (VirtualizedList.js:1:1)',
+      })
+      .mockResolvedValueOnce({
+        isFallback: false,
+        stack: '\n\n  at NestedList (nested-list.tsx:8:7)',
+      });
+
+    reporter._log({
+      type: 'client_log',
+      level: 'error',
+      data: [
+        'VirtualizedLists should never be nested inside plain ScrollViews',
+        '\n    at warn (http://localhost:8081/node_modules/expo-router/entry.bundle//&platform=ios:1:1)',
+        '\n    at NestedList (http://localhost:8081/node_modules/expo-router/entry.bundle//&platform=ios:2:2)',
+      ],
+      mode: 'NOBRIDGE',
+    } as any);
+    await jest.runAllTimersAsync();
+
+    expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(''))).toMatchInlineSnapshot(`
+" ERROR VirtualizedLists should never be nested inside plain ScrollViews
+
+  at NestedList (nested-list.tsx:8:7)"
+`);
+  });
 });
 
 describe('client log platform prefix and format substitution', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const terminal = {
     log: jest.fn(),
     persistStatus: jest.fn(),
@@ -614,9 +699,9 @@ describe('non-interactive terminal output', () => {
       isPrefetch: false,
     } as any);
 
-    // Progress updates (normally throttled at 100ms, we simulate the throttled event directly)
+    // Progress updates
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 500,
       totalFileCount: 964,
@@ -639,7 +724,7 @@ describe('non-interactive terminal output', () => {
 
     // Progress update for second bundle
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID2,
       transformedFileCount: 97,
       totalFileCount: 210,
@@ -706,7 +791,7 @@ describe('non-interactive terminal output', () => {
 
     // Add some progress
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 50,
       totalFileCount: 100,
@@ -718,144 +803,134 @@ describe('non-interactive terminal output', () => {
   });
 });
 
-describe('status cleared before log lines', () => {
-  beforeEach(() => mockIsInteractive.mockReturnValue(true));
-  afterEach(() => mockIsInteractive.mockReturnValue(false));
-
-  /**
-   * Metro's Terminal.#update() is async and snapshots #nextStatusStr when it starts.
-   * When _log() calls terminal.log(), Terminal starts #update() which captures
-   * whatever status is currently set. If it's a progress bar, that progress bar
-   * gets written as permanent output between log lines (it can't be reliably
-   * cleared before more output arrives).
-   *
-   * The fix: update() clears the status to empty before _log() runs, so Terminal's
-   * #update() captures an empty status and writes no progress bars alongside log lines.
-   */
-
-  const buildID1 = 'build-1';
-  const entryFile = 'node_modules/expo-router/entry.js';
-  const webDetails = asBundleDetails({
-    entryFile,
-    platform: 'web',
+describe('bundling events', () => {
+  const buildID = 'build-1';
+  const bundleDetails = asBundleDetails({
+    buildID,
+    entryFile: 'node_modules/expo-router/entry.js',
+    platform: 'ios',
     bundleType: 'bundle',
   });
 
-  function createReporter() {
-    const callOrder: { type: 'log' | 'status'; content: string }[] = [];
+  afterEach(() => jest.restoreAllMocks());
 
-    const terminal = {
-      log: jest.fn((...args: any[]) => {
-        const content = stripAnsi(args.join(' ')) ?? '';
-        callOrder.push({ type: 'log', content });
-      }),
-      persistStatus: jest.fn(),
-      status: jest.fn((...args: any[]) => {
-        const content = stripAnsi(args.join(' ')) ?? '';
-        callOrder.push({ type: 'status', content });
-        // `Terminal.status` returns the resolved status string.
-        return content;
-      }),
-      flush: jest.fn(),
-    } satisfies Partial<Terminal>;
-
+  it('reports the last progress total when a bundle is done', () => {
+    const end = jest.fn();
+    jest.spyOn(event, 'span').mockReturnValue(end);
+    const terminal = { log: jest.fn(), status: jest.fn(), flush: jest.fn() };
     const reporter = new MetroTerminalReporter('/', terminal as any);
     reporter._getElapsedTime = jest.fn(() => BigInt(100_000_000));
-    return { reporter, terminal, callOrder };
+
+    reporter.update({ type: 'bundle_build_started', buildID, bundleDetails } as any);
+    // Within one progress event interval, so only the first emits an event
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID,
+      transformedFileCount: 1,
+      totalFileCount: 5,
+    } as any);
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID,
+      transformedFileCount: 9,
+      totalFileCount: 10,
+    } as any);
+    reporter.update({ type: 'bundle_build_done', buildID, bundleDetails } as any);
+
+    expect(end).toHaveBeenCalledWith('bundling:done', expect.objectContaining({ total: 10 }));
+  });
+});
+
+describe('bundling program status', () => {
+  const bundleDetails = asBundleDetails({
+    entryFile: 'index.js',
+    platform: 'ios',
+    bundleType: 'bundle',
+  });
+  const msg = (text: string) => `:msg=${Buffer.from(text).toString('base64')}`;
+
+  beforeEach(() => mockIsInteractive.mockReturnValue(true));
+  afterEach(() => {
+    mockIsInteractive.mockReturnValue(false);
+    jest.restoreAllMocks();
+  });
+
+  function createReporter(isExporting?: boolean) {
+    const terminal = { log: jest.fn(), status: jest.fn(), flush: jest.fn() };
+    const reporter = new MetroTerminalReporter('/', terminal as any, isExporting);
+    reporter._getElapsedTime = jest.fn(() => BigInt(100_000_000));
+    return reporter;
   }
 
-  it('clears status before any log call during bundle_build_done', () => {
-    const { reporter, callOrder } = createReporter();
+  function getProgramStatusWrites(write: jest.SpyInstance) {
+    return write.mock.calls
+      .map(([data]) => String(data))
+      .filter((data) => data.startsWith('\x1b]7501;'))
+      .map((data) => data.replace(/:id=\d+/, ':id=<id>'));
+  }
 
-    // Start a bundle and add progress
+  it('reports working with progress for each bundle until it is done', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter();
+
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID: '1',
+      transformedFileCount: 5,
+      totalFileCount: 10,
+    } as any);
+    reporter.update({ type: 'bundle_build_done', buildID: '1', bundleDetails } as any);
+
+    expect(getProgramStatusWrites(write)).toEqual([
+      `\x1b]7501;state=working:app=expo:progress=0${msg('iOS Bundling index.js')}:id=<id>\x1b\\`,
+      `\x1b]7501;state=working:app=expo:progress=25${msg('iOS Bundling index.js')}:id=<id>\x1b\\`,
+      `\x1b]7501;state=clear:id=<id>\x1b\\`,
+    ]);
+  });
+
+  it('reports idle with a message while a bundle fails, until that bundle succeeds again', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter();
+    const androidDetails = { ...bundleDetails, platform: 'android' };
+
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '1' } as any);
     reporter.update({
       type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
+      buildID: '2',
+      bundleDetails: androidDetails,
     } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '2' } as any);
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
-      buildID: buildID1,
-      transformedFileCount: 50,
-      totalFileCount: 100,
+      type: 'bundle_build_started',
+      buildID: '3',
+      bundleDetails: androidDetails,
     } as any);
-
-    callOrder.length = 0;
-
-    // Bundle completes
     reporter.update({
       type: 'bundle_build_done',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
+      buildID: '3',
+      bundleDetails: androidDetails,
     } as any);
+    reporter.update({ type: 'bundle_build_started', buildID: '4', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_done', buildID: '4', bundleDetails } as any);
 
-    // The FIRST call should be status('') to clear progress bars
-    expect(callOrder[0]).toEqual({ type: 'status', content: '' });
-
-    // The log should come after the clear
-    const bundledLog = callOrder.find((c) => c.type === 'log' && c.content.includes('Bundled'));
-    expect(bundledLog).toBeDefined();
+    expect(getProgramStatusWrites(write).filter((data) => data.includes('state=idle'))).toEqual([
+      `\x1b]7501;state=idle:app=expo${msg('iOS Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo${msg('Android Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo${msg('iOS Bundling failed index.js')}\x1b\\`,
+      `\x1b]7501;state=idle:app=expo\x1b\\`,
+    ]);
   });
 
-  it('clears status before server log warnings', () => {
-    const { reporter, callOrder } = createReporter();
+  it('does not report bundles while exporting', () => {
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    const reporter = createReporter(true);
 
-    // Start a bundle (web) and add progress
-    reporter.update({
-      type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
-    } as any);
-    reporter.update({
-      type: 'bundle_transform_progressed_throttled',
-      buildID: buildID1,
-      transformedFileCount: 883,
-      totalFileCount: 886,
-    } as any);
+    reporter.update({ type: 'bundle_build_started', buildID: '1', bundleDetails } as any);
+    reporter.update({ type: 'bundle_build_failed', buildID: '1' } as any);
 
-    callOrder.length = 0;
-
-    // A server log (WARN) comes in while web bundle is still active
-    reporter.update({
-      type: 'unstable_server_log',
-      level: 'warn',
-      data: ['Deep imports from react-native are deprecated'],
-    } as any);
-
-    // The FIRST call should be status('') to clear the web progress bar
-    expect(callOrder[0]).toEqual({ type: 'status', content: '' });
-
-    // Status should be restored at the end (web bundle still active)
-    const lastStatus = [...callOrder].reverse().find((c) => c.type === 'status');
-    expect(lastStatus?.content).toContain(entryFile);
-  });
-
-  it('does not clear status for progress events', () => {
-    const { reporter, callOrder } = createReporter();
-
-    // Start a bundle
-    reporter.update({
-      type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
-    } as any);
-
-    callOrder.length = 0;
-
-    // Progress event should NOT clear the status
-    reporter.update({
-      type: 'bundle_transform_progressed_throttled',
-      buildID: buildID1,
-      transformedFileCount: 50,
-      totalFileCount: 100,
-    } as any);
-
-    // Should not start with a clear
-    const firstStatus = callOrder.find((c) => c.type === 'status');
-    expect(firstStatus?.content).not.toBe('');
+    expect(getProgramStatusWrites(write)).toEqual([]);
   });
 });
 
@@ -944,5 +1019,396 @@ Caused by: Another message
 
     const actualCodeFrame = extractCodeFrame(inputMessage);
     expect(actualCodeFrame).toBe(expectedCodeFrame);
+  });
+});
+
+describe('EXPO_UNSTABLE_CDP_LOGS', () => {
+  const terminal = {
+    log: jest.fn(),
+    persistStatus: jest.fn(),
+    status: jest.fn(),
+    flush: jest.fn(),
+    _update: jest.fn(),
+  };
+  const reporter = new MetroTerminalReporter('/', terminal as any);
+
+  beforeEach(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
+    terminal.log.mockReset();
+    reporter.setConsoleDevices(() => []);
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
+  it('prints a console call read over CDP without formatting it again', () => {
+    reporter.logDeviceConsole({ level: 'log', data: ['100%s', 'done'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      ' LOG  100%s done'
+    );
+  });
+
+  it('prefixes a console call with its device when several devices are connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro', 'Pixel 10a']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'Pixel 10a' });
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual(['iPhone 18 Pro  LOG  hello', 'Pixel 10a      LOG  hello']);
+  });
+
+  it('labels server logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter.logServerConsole('log', ['GET /api/articles %d', 200, { cached: true }]);
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'Server         LOG  GET /api/articles 200 { cached: true }'
+    );
+  });
+
+  it('omits the device while a single device is connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(' LOG  hello');
+  });
+
+  it('labels web and DOM logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter._log({ type: 'client_log', level: 'warn', data: ['hello'], mode: 'dom' } as any);
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual([
+      'Web            LOG  hello',
+      'iPhone 18 Pro  LOG  hello',
+      'DOM            WRN  hello',
+    ]);
+  });
+
+  it('indents continuation lines to the message column', () => {
+    reporter.logDeviceConsole({ level: 'warn', data: ['Parsed article {\n  words: 1\n}'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' WRN  Parsed article {',
+      '        words: 1',
+      '      }',
+    ]);
+  });
+
+  describe('with 80 columns', () => {
+    const { isTTY, columns } = process.stdout;
+
+    beforeEach(() => {
+      process.stdout.isTTY = true;
+      process.stdout.columns = 80;
+    });
+
+    afterEach(() => {
+      process.stdout.isTTY = isTTY;
+      process.stdout.columns = columns;
+    });
+
+    it('wraps a long message under the message column', () => {
+      reporter.logDeviceConsole({ level: 'log', data: [Array(20).fill('word').join(' ')] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+        ' LOG  word word word word word word word word word word word word word word word',
+        '      word word word word word',
+      ]);
+    });
+
+    it('starts a wrapped line at the message column when the line before fills the width', () => {
+      reporter.logDeviceConsole({ level: 'log', data: ['x'.repeat(74) + ' tail'] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+        ' LOG  ' + 'x'.repeat(74),
+        '      tail',
+      ]);
+    });
+
+    it('leaves a word longer than the line whole, such as a URL', () => {
+      const url = 'https://example.com/' + 'a'.repeat(80);
+      reporter.logDeviceConsole({ level: 'log', data: [`Fetching ${url}`] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toContain(url);
+    });
+
+    it('does not wrap a message when output is not a terminal', () => {
+      Object.assign(process.stdout, { isTTY: false });
+      const message = Array(40).fill('word').join(' ');
+      reporter.logDeviceConsole({ level: 'log', data: [message] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+        ` LOG  ${message}`
+      );
+    });
+  });
+
+  it('labels a server log when server code is the only source', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+
+    reporter.logServerConsole('log', ['GET /api/articles 200']);
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'Server  LOG  GET /api/articles 200'
+    );
+  });
+
+  it('prints an error string that names a bundle URL without being a stack', async () => {
+    jest.mocked(parseErrorStringToObject).mockReturnValueOnce(null);
+    jest.mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync).mockResolvedValueOnce({
+      isFallback: false,
+      stack: '\n\n  at App.js:1:1',
+    });
+
+    reporter.logDeviceConsole({
+      level: 'error',
+      data: [
+        'Failed to load http://localhost:8081/index.bundle//&platform=ios',
+        'Error: boom\n    at render (http://localhost:8081/index.bundle//&platform=ios:1:2)',
+      ],
+    });
+    await jest.runAllTimersAsync();
+
+    expect(terminal.log.mock.calls[0].join(' ')).toContain(
+      'Failed to load http://localhost:8081/index.bundle//&platform=ios'
+    );
+  });
+
+  it('prints a symbolicated stack directly under its message', async () => {
+    jest.mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync).mockResolvedValueOnce({
+      isFallback: false,
+      stack: '\n\nCall Stack\n  render (App.js:1:1)',
+    });
+
+    reporter.logDeviceConsole({
+      level: 'error',
+      data: [
+        'Failed',
+        'Error: boom\n    at render (http://localhost:8081/index.bundle//&platform=ios:1:2)',
+      ],
+    });
+    await jest.runAllTimersAsync();
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' ERR  Failed',
+      '      Call Stack',
+      '        render (App.js:1:1)',
+    ]);
+  });
+
+  it('drops the same log sent by a native app over the HMR socket', () => {
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'NOBRIDGE' } as any);
+
+    expect(terminal.log).not.toHaveBeenCalled();
+  });
+});
+
+describe('app dividers', () => {
+  const terminal = {
+    log: jest.fn(),
+    persistStatus: jest.fn(),
+    status: jest.fn(),
+    flush: jest.fn(),
+    _update: jest.fn(),
+  };
+  const reporter = new MetroTerminalReporter('/', terminal as any);
+  const columns = process.stdout.columns;
+
+  beforeEach(() => {
+    terminal.log.mockReset();
+  });
+
+  afterEach(() => {
+    process.stdout.columns = columns;
+  });
+
+  function printed() {
+    return stripVTControlCharacters(format(...terminal.log.mock.calls[0]));
+  }
+
+  it('centers the device and message in a divider as wide as the terminal', () => {
+    process.stdout.columns = 40;
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
+
+    expect(printed()).toBe('----- iPhone 18 Pro: App reloaded ------');
+  });
+
+  it('centers a message that belongs to no device', () => {
+    process.stdout.columns = 40;
+    reporter.logDivider('Reloading apps');
+
+    expect(printed()).toBe('------------ Reloading apps ------------');
+  });
+
+  it('stops the divider at 120 columns', () => {
+    process.stdout.columns = 200;
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
+
+    expect(printed()).toHaveLength(120);
+  });
+});
+
+describe('repeated CDP logs', () => {
+  beforeEach(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
+  function createReporter(fake: { stream: NodeJS.WritableStream; lines(): string[] }) {
+    const terminal = new LiveLineTerminal(fake.stream as any);
+    const reporter = new MetroTerminalReporter('/', terminal);
+    return {
+      setDevices(names: string[]) {
+        reporter.setConsoleDevices(() => names);
+      },
+      log(data: string, options: { level?: 'log' | 'warn' | 'error'; device?: string } = {}) {
+        reporter.logDeviceConsole({
+          level: options.level ?? 'log',
+          data: [data],
+          device: options.device,
+        });
+      },
+      async lines() {
+        await terminal.flush();
+        return fake.lines();
+      },
+    };
+  }
+
+  it('collapses consecutive repeats into one line with a count', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+
+    expect(await reporter.lines()).toEqual([' LOG  [x3] Tapped send']);
+  });
+
+  it('starts a new line when a different message is logged', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Sent 3 pages');
+    reporter.log('Tapped send');
+
+    expect(await reporter.lines()).toEqual([
+      ' LOG  [x2] Tapped send',
+      ' LOG  Sent 3 pages',
+      ' LOG  Tapped send',
+    ]);
+  });
+
+  it('counts repeats per device and level', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+    reporter.setDevices(['iPhone 18 Pro', 'Pixel 10a']);
+
+    reporter.log('Polling inbox', { device: 'iPhone 18 Pro' });
+    reporter.log('Polling inbox', { device: 'iPhone 18 Pro' });
+    reporter.log('Polling inbox', { device: 'Pixel 10a' });
+    reporter.log('Polling inbox', { device: 'Pixel 10a', level: 'warn' });
+
+    expect(await reporter.lines()).toEqual([
+      'iPhone 18 Pro  LOG  [x2] Polling inbox',
+      'Pixel 10a      LOG  Polling inbox',
+      'Pixel 10a      WRN  Polling inbox',
+    ]);
+  });
+
+  it('prints a summary under the first call in a pipe', async () => {
+    const reporter = createReporter(createFakePipeStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Sent 3 pages');
+
+    expect(await reporter.lines()).toEqual([
+      ' LOG  Tapped send',
+      '      ↳ repeated 2 more times',
+      ' LOG  Sent 3 pages',
+    ]);
+  });
+
+  it('starts a new count after a divider', async () => {
+    const fake = createFakeTTYStream();
+    const terminal = new LiveLineTerminal(fake.stream);
+    const reporter = new MetroTerminalReporter('/', terminal);
+
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    await terminal.flush();
+
+    expect(fake.lines()).toEqual([
+      ' LOG  [x2] Tapped send',
+      expect.stringContaining(' iPhone 18 Pro: App reloaded '),
+      ' LOG  Tapped send',
+    ]);
+  });
+
+  it('collapses repeats of a web log', async () => {
+    const fake = createFakeTTYStream();
+    const terminal = new LiveLineTerminal(fake.stream);
+    const reporter = new MetroTerminalReporter('/', terminal);
+
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    await terminal.flush();
+
+    expect(fake.lines()).toEqual(['Web  LOG  [x2] hello']);
+  });
+});
+
+describe(createSourceLabeler, () => {
+  const originalLevel = chalk.level;
+
+  beforeAll(() => {
+    chalk.level = 1;
+  });
+
+  afterAll(() => {
+    chalk.level = originalLevel;
+  });
+
+  it('labels the first source plainly and each later source in the next color', () => {
+    const labelSource = createSourceLabeler();
+
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+    expect(labelSource('static:Web', 'Web')).toBe(chalk.cyan('Web'));
+    expect(labelSource('c', 'Pixel 10a')).toBe(chalk.magenta('Pixel 10a'));
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+  });
+
+  it('gives two sources with the same name different colors', () => {
+    const labelSource = createSourceLabeler();
+
+    labelSource('a', 'iPhone 18 Pro');
+
+    expect(labelSource('b', 'iPhone 18 Pro')).toBe(chalk.cyan('iPhone 18 Pro'));
+  });
+
+  it('repeats the colors after the last one', () => {
+    const labelSource = createSourceLabeler();
+
+    const labels = ['a', 'b', 'c', 'd', 'e', 'f'].map((key) => labelSource(key, key));
+
+    expect(labels[5]).toBe(chalk.cyan('f'));
   });
 });

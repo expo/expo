@@ -4,6 +4,7 @@ import * as Log from '../../log';
 import { openInEditorAsync } from '../../utils/editor';
 import { AbortCommandError } from '../../utils/errors';
 import { getAllSpinners, ora } from '../../utils/ora';
+import { reportProgramIdle } from '../../utils/programStatus';
 import { getProgressBar, setProgressBar } from '../../utils/progress';
 import { addInteractionListener, pauseInteractions } from '../../utils/prompts';
 import { WebSupportProjectPrerequisite } from '../doctor/web/WebSupportProjectPrerequisite';
@@ -17,6 +18,7 @@ import { DevServerManagerActions } from './interactiveActions';
 const CTRL_C = '\u0003';
 const CTRL_D = '\u0004';
 const CTRL_L = '\u000C';
+const ESCAPE = '\u001B';
 
 const PLATFORM_SETTINGS: Record<
   string,
@@ -54,10 +56,18 @@ export async function startInterfaceAsync(
   await actions.printDevServerInfoAsync(usageOptions);
 
   const onPressAsync = async (key: string) => {
+    if (/^[1-9]$/.test(key) && (await actions.selectDebugTargetAsync(key))) {
+      return;
+    }
+    if (key === ESCAPE && actions.dismissDebugTargets()) {
+      return;
+    }
+
     // Auxiliary commands all escape.
     switch (key) {
       case CTRL_C:
       case CTRL_D: {
+        actions.dismissDebugTargets();
         // Prevent terminal UI from accepting commands while the process is closing.
         // Without this, fast typers will close the server then start typing their
         // next command and have a bunch of unrelated things pop up.
@@ -89,7 +99,6 @@ export async function startInterfaceAsync(
           spinner.fail('Failed to stop server');
           throw error;
         }
-        break;
       }
       case CTRL_L:
         return Log.clear();
@@ -221,4 +230,5 @@ export async function startInterfaceAsync(
 
   // Start observing...
   keyPressHandler.startInterceptingKeyStrokes();
+  reportProgramIdle();
 }

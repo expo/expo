@@ -145,6 +145,19 @@ describe(getMalformedNativeProjectsAsync, () => {
     expect(malformed).toStrictEqual(['ios', 'android']);
   });
 
+  it(`throws instead of reporting a malformed project when the iOS project uses project.xcproj`, async () => {
+    const projectRoot = '/';
+    vol.fromJSON(
+      {
+        'ios/ReactNativeProject.xcodeproj/project.xcproj': '{}',
+      },
+      projectRoot
+    );
+    await expect(getMalformedNativeProjectsAsync(projectRoot, ['ios'])).rejects.toThrow(
+      'uses the project.xcproj format'
+    );
+  });
+
   it(`finds neither platform when no native projects exist`, async () => {
     const projectRoot = '/';
     vol.fromJSON({}, projectRoot);
