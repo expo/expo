@@ -16,7 +16,9 @@ import {
 } from '../../react-navigation/native-stack';
 import type { NativeStackNavigationConfig } from '../../react-navigation/native-stack/types';
 import type { NavigatorContentProps } from '../../standard-navigation';
+import { getSheetRouteKeys } from '../../utils/sheetRouteKeys';
 import useLatestCallback from '../../utils/useLatestCallback';
+import { SheetRouteKeysContext } from '../../views/NavigationActivityContext';
 import { CompositionContext, mergeOptions, useCompositionRegistry } from './composition-options';
 import { DescriptorsContext } from './descriptors-context';
 import { usePreviewTransition } from './usePreviewTransition';
@@ -136,18 +138,25 @@ function NativeStackNavigatorContent({
     return result;
   }, [mergedDescriptors, computedState, isComputedRoutePreloaded]);
 
+  const sheetRouteKeys = React.useMemo(
+    () => getSheetRouteKeys(computedState, mergedDescriptors),
+    [computedState, mergedDescriptors]
+  );
+
   return (
     <DescriptorsContext value={fullDescriptors}>
       <CompositionContext value={contextValue}>
-        <NativeStackView
-          state={computedState}
-          descriptors={stackDescriptors}
-          emit={emit}
-          isPreloaded={isComputedRoutePreloaded}
-          isRemovalPrevented={isRemovalPrevented}
-          pop={latestPop}
-          unstable_nativeProps={unstable_nativeProps}
-        />
+        <SheetRouteKeysContext value={sheetRouteKeys}>
+          <NativeStackView
+            state={computedState}
+            descriptors={stackDescriptors}
+            emit={emit}
+            isPreloaded={isComputedRoutePreloaded}
+            isRemovalPrevented={isRemovalPrevented}
+            pop={latestPop}
+            unstable_nativeProps={unstable_nativeProps}
+          />
+        </SheetRouteKeysContext>
       </CompositionContext>
     </DescriptorsContext>
   );

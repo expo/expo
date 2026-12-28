@@ -19,6 +19,9 @@ export default function Index() {
       <Link href="/native-tabs/bar-options" asChild>
         <Button testID="e2e-open-bar-options" title="Bar options" />
       </Link>
+      <Link href="/native-tabs/color-scheme" asChild>
+        <Button testID="e2e-open-color-scheme" title="Color scheme" />
+      </Link>
     </ScrollView>
   );
 }

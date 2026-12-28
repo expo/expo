@@ -4,6 +4,8 @@ import { createStandardNavigator } from 'standard-navigation';
 
 import { useClearGuardedRoutes } from '../../../layouts/useClearGuardedRoutes';
 import type { NavigatorContentProps } from '../../../standard-navigation';
+import { getSheetRouteKeys } from '../../../utils/sheetRouteKeys';
+import { SheetRouteKeysContext } from '../../../views/NavigationActivityContext';
 import { type Route, useLocale } from '../../native';
 import type {
   StackNavigationEventMap,
@@ -57,21 +59,28 @@ function StackNavigatorContent({
   useClearGuardedRoutes(removeRoutes);
   React.useEffect(() => subscribePopToTopOnParentTabPress(), [subscribePopToTopOnParentTabPress]);
 
+  const sheetRouteKeys = React.useMemo(
+    () => getSheetRouteKeys(state, descriptors),
+    [state, descriptors]
+  );
+
   if (state.routes.length === 0) {
     return null;
   }
 
   return (
-    <StackView
-      {...rest}
-      direction={direction}
-      state={state}
-      descriptors={descriptors}
-      emit={emitter.emit}
-      isPreloaded={isPreloaded}
-      pop={pop}
-      restoreRoute={restoreRoute}
-    />
+    <SheetRouteKeysContext value={sheetRouteKeys}>
+      <StackView
+        {...rest}
+        direction={direction}
+        state={state}
+        descriptors={descriptors}
+        emit={emitter.emit}
+        isPreloaded={isPreloaded}
+        pop={pop}
+        restoreRoute={restoreRoute}
+      />
+    </SheetRouteKeysContext>
   );
 }
 
