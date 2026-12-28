@@ -8,6 +8,7 @@ import type {
   RouteInfo,
 } from '../../../manifest';
 import type { LegacyServerRenderModule, ServerRenderModule } from '../../../rendering';
+import { createRequestHandler } from '../../abstract';
 import { createEnvironment } from '../common';
 
 describe('getRoutesManifest', () => {
@@ -579,6 +580,44 @@ describe('getHtml', () => {
       })
     );
   });
+
+  it.each([
+    { status: 404, expected: 404, legacy: false, notFound: false },
+    { status: 503, expected: 503, legacy: true, notFound: false },
+    { status: 201, expected: 200, legacy: false, notFound: false },
+    { status: 503, expected: 404, legacy: false, notFound: true },
+  ])(
+    'renders HTTP $expected for a $status loader response (notFound: $notFound)',
+    async ({ status, expected, legacy, notFound }) => {
+      const data = { title: 'Post' };
+      const renderer = legacy ? createMockLegacySSRModule() : createMockSSRModule();
+      const route = { page: '/post', namedRegex: '^/post$', loader: 'loader.js' };
+      const input = createMockInput({
+        manifest: {
+          rendering: { mode: 'ssr', file: 'render.js' },
+          ...(notFound ? { notFoundRoutes: [route] } : { htmlRoutes: [route] }),
+        },
+        modules: {
+          'render.js': renderer,
+          'loader.js': { loader: () => Response.json(data, { status }) },
+        },
+      });
+      const handler = createRequestHandler(createEnvironment(input));
+      const response = await handler(new Request('http://localhost/post'));
+
+      expect(response.status).toBe(expected);
+      expect(response.headers.get('Content-Type')).toBe('text/html');
+      expect(await response.text()).toBe(
+        legacy ? '<html>Legacy SSR content</html>' : '<html>SSR content</html>'
+      );
+      const render =
+        'getStaticContent' in renderer ? renderer.getStaticContent : renderer.getStreamingContent;
+      expect(render).toHaveBeenCalledWith(
+        expect.any(URL),
+        expect.objectContaining({ loader: expect.objectContaining({ data }) })
+      );
+    }
+  );
 
   it('resolves metadata before render and passes the resolved head tags to the SSR renderer', async () => {
     const mockSSRModule = createMockSSRModule({
