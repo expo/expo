@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ShareIntoUtils looks this string up by name, so the resource shrinker sees no use of it -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+  tools:keep="@string/share_into_scheme" />
