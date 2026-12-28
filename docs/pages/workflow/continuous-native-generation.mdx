@@ -149,7 +149,7 @@ In SDK 56 and earlier, `npx expo prebuild` keeps the existing files by default. 
 
 ### Uncommitted changes
 
-Before Prebuild deletes existing native directories, you'll be warned if you have any uncommitted changes to your git code repository, as this will delete and recreate all of your native project files. This prompt is optional and will be skipped when encountered in CI. You can disable this check by enabling the environment variable `EXPO_NO_GIT_STATUS=1`.
+In SDK 55 and later, Prebuild doesn't warn you about uncommitted changes in your git repository before it deletes the existing native directories. To be warned and asked to confirm first, set the environment variable `EXPO_NO_GIT_STATUS=0`. This prompt is skipped in CI.
 
 There are cases where developers may want to swap between workflows often. For example, you may want to build custom functionality natively in Android Studio and Xcode, and then move that functionality into local config plugins.
 
