@@ -151,6 +151,8 @@ extension ObserveAttributeValue {
       return value
     case .bool(let value):
       return value
+    @unknown default:
+      return String(describing: self)
     }
   }
 }
