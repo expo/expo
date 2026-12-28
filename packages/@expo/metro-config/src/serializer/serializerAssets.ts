@@ -62,7 +62,7 @@ export function getModuleReferences(
   const references = {
     expoDomComponentReferences: collectOutputReferences(dependencies, 'expoDomComponentReference'),
     reactServerReferences,
-    loaderReferences: collectOutputReferences(dependencies, 'loaderReference'),
+    loaderReferences: [...getLoaderPaths(dependencies)],
   };
   if (!isServer) return references;
   return {
@@ -70,6 +70,21 @@ export function getModuleReferences(
     reactClientReferences: collectOutputReferences(dependencies, 'reactClientReference'),
     reactServerExportNames,
   };
+}
+
+export function getLoaderPaths(modules: Iterable<Module>): Set<string> {
+  const paths = new Set<string>();
+  for (const module of modules) {
+    for (const output of module.output) {
+      const data = output.data as { loaderReference?: unknown };
+      // A cached transform can contain an absolute path from a different checkout.
+      if (typeof data.loaderReference === 'string') {
+        paths.add(module.path);
+        break;
+      }
+    }
+  }
+  return paths;
 }
 
 function collectOutputReferences(modules: readonly Module[], key: string): string[] {
