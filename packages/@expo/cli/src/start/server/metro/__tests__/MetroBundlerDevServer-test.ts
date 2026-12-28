@@ -3,16 +3,24 @@ import type { SerializerParameters } from '@expo/metro-config/build/serializer/w
 import type { ChangeEvent } from '@expo/metro/metro-file-map/flow-types';
 import { ImmutableRequest } from 'expo-server/private';
 import { fs, vol } from 'memfs';
+import { EventEmitter } from 'node:events';
 
 import type { ExportAssetMap } from '../../../../export/saveAssets';
+import { SilentError } from '../../../../utils/errors';
 import { getEnvFiles, reloadEnvFiles } from '../../../../utils/nodeEnv';
 import type { BundlerStartOptions } from '../../BundlerDevServer';
+import { prependMiddleware } from '../../middleware/mutations';
 import { getPlatformBundlers } from '../../platformBundlers';
+import { DirectBundleCacheDisposedError } from '../DirectBundleCache';
 import { MetroBundlerDevServer } from '../MetroBundlerDevServer';
+import { MetroTerminalReporter } from '../MetroTerminalReporter';
+import * as serverComponentsMiddleware from '../createServerComponentsMiddleware';
 import { createRouteHandlerMiddleware } from '../createServerRouteMiddleware';
+import { DevServerClosedError, isDevServerShutdownError } from '../devServerShutdown';
 import { instantiateMetroAsync } from '../instantiateMetro';
 import { HAS_LOGGED_SYMBOL, IS_METRO_BUNDLE_ERROR_SYMBOL } from '../metroErrorInterface';
 import { warnInvalidWebOutput } from '../router';
+import { serializeMetroGraphUpdates } from '../serializeMetroGraphUpdates';
 import { observeAnyFileChanges, observeFileChanges } from '../waitForMetroToObserveTypeScriptFile';
 
 jest.mock('../waitForMetroToObserveTypeScriptFile', () => ({
@@ -158,10 +166,10 @@ describe('Metro error reporting', () => {
         _resolveRelativePath: async () => '/app/asyncRequire.js',
         getNewBuildNumber: () => 1,
         getBundler: () => ({
+          getRevisionByGraphId: () => Promise.resolve(revision),
           updateGraph: async () => ({ revision, delta: { reset: true, added: new Map() } }),
         }),
       } as any;
-      devServer['getMetroRevision'] = jest.fn().mockResolvedValue(revision);
       devServer['getMetroSerializer'] = jest
         .fn()
         .mockReturnValue(async (...[_entry, _pre, _graph, options]: SerializerParameters) =>
@@ -527,11 +535,16 @@ describe('startAsync', () => {
     );
   });
 
-  it('closes any active server bundle runner immediately and rejects new ones on server.close()', async () => {
+  it('closes any active server bundle runner and disposes the direct bundle cache on server.close()', async () => {
     let finishOriginalClose: ((err?: Error) => void) | undefined;
     let finishRunnerClose: (() => void) | undefined;
+    const watcher = new EventEmitter();
     jest.mocked(instantiateMetroAsync).mockResolvedValueOnce({
-      metro: { _config: { transformer: {} }, _bundler: {} },
+      metro: {
+        _config: { transformer: {} },
+        _bundler: {},
+        getBundler: () => ({ getBundler: () => ({ getWatcher: () => watcher }) }),
+      },
       middleware: { use: jest.fn() },
       server: {
         listen: jest.fn(),
@@ -542,6 +555,8 @@ describe('startAsync', () => {
     } as any);
 
     const devServer = await getStartedDevServer({ port: 3000 });
+    expect(watcher.listenerCount('change')).toBe(1);
+    const cacheBeforeClose = devServer['directBundleCache'];
     const mockClose = jest.fn(
       () =>
         new Promise<void>((resolve) => {
@@ -553,6 +568,9 @@ describe('startAsync', () => {
     const onClosed = jest.fn();
     devServer.getInstance()!.server.close(onClosed);
 
+    // Watcher detaches and the cache instance is permanently disposed until the next start
+    expect(watcher.listenerCount('change')).toBe(0);
+    expect((cacheBeforeClose as any).disposed).toBe(true);
     // Runner close starts before `originalClose` finishes so open streams cannot deadlock shutdown.
     expect(mockClose).toHaveBeenCalledTimes(1);
     expect(() => devServer['getServerBundleRunner']()).toThrow(
@@ -584,6 +602,23 @@ describe('watchEnvironmentVariables', () => {
     expect(getEnvFiles).toHaveBeenCalledWith('/', 'production');
     jest.mocked(observeFileChanges).mock.calls[0]![2]();
     expect(reloadEnvFiles).toHaveBeenCalledWith('/', 'production');
+  });
+
+  it('invalidates cached direct bundles and server workers when env files reload', async () => {
+    const devServer = createDevServerForStaticPageTests();
+    devServer['instance'] = { server: {} } as any;
+    devServer['metro'] = {} as any;
+    devServer['instanceMetroOptions'] = { mode: 'development' };
+    const invalidateCache = jest.spyOn(devServer['directBundleCache'], 'invalidateAll');
+    const invalidateWorkers = jest.fn();
+    devServer['serverBundleRunner'] = { invalidateAll: invalidateWorkers } as any;
+
+    await devServer.watchEnvironmentVariables();
+    jest.mocked(observeFileChanges).mock.calls[0]![2]();
+
+    expect(reloadEnvFiles).toHaveBeenCalledWith('/', 'development');
+    expect(invalidateCache).toHaveBeenCalledTimes(1);
+    expect(invalidateWorkers).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1251,33 +1286,6 @@ describe('exportServerRouteAsync', () => {
   });
 });
 
-it('caches API bundles by platform and output filename', async () => {
-  const devServer = new MetroBundlerDevServer('/', getPlatformBundlers('/', {}));
-  devServer['instanceMetroOptions'] = { isExporting: true } as any;
-  jest
-    .spyOn(devServer as any, 'ssrLoadModuleContents')
-    .mockImplementation(async (_file, options: any) => ({
-      src: `${options.platform}:${options.entryFilename}`,
-    }));
-  const first = await devServer['bundleApiRoute']('/hello.ts', {
-    platform: 'web',
-    entryFilename: 'first.js',
-  });
-  const second = await devServer['bundleApiRoute']('/hello.ts', {
-    platform: 'web',
-    entryFilename: 'second.js',
-  });
-  const third = await devServer['bundleApiRoute']('/hello.ts', {
-    platform: 'ios',
-    entryFilename: 'first.js',
-  });
-  expect(second?.src).toBe('web:second.js');
-  expect(third?.src).toBe('ios:first.js');
-  expect(
-    await devServer['bundleApiRoute']('/hello.ts', { platform: 'web', entryFilename: 'first.js' })
-  ).toBe(first);
-});
-
 describe('exportExpoRouterApiRoutesAsync', () => {
   it('serializes routes and middleware with their output filenames', async () => {
     const devServer = new MetroBundlerDevServer(
@@ -1402,4 +1410,730 @@ it('defaults server output extensions while preserving client requests and expli
       })
     );
   }
+});
+
+describe('_bundleDirectAsync caching', () => {
+  function createDirectBundleTestServer(options: { isExporting?: boolean } = {}) {
+    const devServer = new MetroBundlerDevServer(
+      '/app',
+      getPlatformBundlers('/app', { web: { bundler: 'metro' } })
+    );
+    devServer['instanceMetroOptions'] = {
+      isExporting: !!options.isExporting,
+    };
+
+    const watcher = new EventEmitter();
+    if (!options.isExporting) {
+      devServer['directBundleCache'].attachWatcher(watcher);
+    }
+
+    const revisions = new Map<string, any>();
+    const progressCallbacks = new Map<string, (transformed: number, total: number) => void>();
+    let buildNumber = 1;
+    let shouldFail = false;
+    let nextRevisionCounter = 1;
+    const update = jest.fn();
+    const perfPoints: string[] = [];
+    const terminal = { log: jest.fn(), status: jest.fn() };
+    const terminalReporter = new MetroTerminalReporter('/app', terminal as any);
+    devServer['terminalReporter'] = terminalReporter;
+    const reportEvent = jest.fn((evt: any) => {
+      update(evt);
+      terminalReporter.update(evt);
+    });
+    const initializeGraph = jest.fn(
+      async (entryFile: string, transformOptions: any, resolverOptions: any, otherOptions: any) => {
+        if (shouldFail) {
+          throw new Error('SyntaxError: bad token');
+        }
+        const graphId = devServer['getMetroGraphId'](entryFile, {
+          transformOptions,
+          resolverOptions,
+          graphOptions: { lazy: !!otherOptions?.lazy, shallow: !!otherOptions?.shallow },
+        });
+        if (otherOptions?.onProgress) {
+          progressCallbacks.set(graphId, otherOptions.onProgress);
+          otherOptions.onProgress(1, 1);
+        }
+        const revision = {
+          id: `rev-${nextRevisionCounter++}`,
+          graphId,
+          date: new Date(),
+          prepend: [],
+          graph: { dependencies: new Map(), transformOptions },
+        };
+        revisions.set(graphId, revision);
+        return { revision, delta: { reset: true, added: new Map() } };
+      }
+    );
+    const updateGraph = jest.fn(async (revision: any, _reset?: boolean) => {
+      // Simulate Metro's Graph.js invoking the initial build's retained onProgress callback on later updates
+      progressCallbacks.get(revision.graphId)?.(1, 2);
+      if (shouldFail) {
+        throw new Error('SyntaxError: bad token');
+      }
+      const current = revisions.get(revision.graphId) ?? revision;
+      return {
+        revision: current,
+        delta: { reset: false, added: new Map(), modified: new Map(), deleted: new Set() },
+      };
+    });
+    const serializer = jest.fn(async (_entry: string, _pre: any, graph: any, opts: any) => ({
+      code: `${graph.transformOptions.platform}:${opts.serializerOptions.entryFilename ?? 'default'}:${opts.serializerOptions.includeSourceMaps}`,
+      map: JSON.stringify({ version: 3, sources: [], names: [], mappings: '' }),
+    }));
+
+    const bundler = {
+      getRevisionByGraphId: (graphId: string) =>
+        revisions.has(graphId) ? Promise.resolve(revisions.get(graphId)) : null,
+      initializeGraph,
+      updateGraph,
+    };
+
+    devServer['metro'] = {
+      _config: {
+        projectRoot: '/app',
+        transformer: {
+          asyncRequireModulePath: 'asyncRequire',
+          unstable_allowRequireContext: false,
+        },
+        serializer: {
+          getModulesRunBeforeMainModule: () => [],
+          getRunModuleStatement: (id: number) => `__r(${id});`,
+          processModuleFilter: () => true,
+        },
+        server: {},
+        unstable_perfLoggerFactory: () => ({
+          point: (name: string) => {
+            perfPoints.push(name);
+          },
+          annotate: () => {},
+        }),
+      },
+      _createModuleId: (file: string) => (file === '/app/index.js' ? 1 : 0),
+      _reporter: { update: reportEvent },
+      _shouldAddModuleToIgnoreList: () => false,
+      _resolveRelativePath: async () => '/app/asyncRequire.js',
+      getNewBuildNumber: () => buildNumber++,
+      getBundler: () => bundler,
+    } as any;
+    devServer['getMetroSerializer'] = jest.fn().mockReturnValue(serializer);
+
+    const bundleOnce = (
+      overrides: {
+        platform?: string;
+        environment?: 'node' | 'react-server' | 'client';
+        output?: 'static';
+        entryFilename?: string;
+        includeSourceMaps?: boolean;
+        modulesOnly?: boolean;
+        getSourceUrl?: (mod: any) => string;
+      } = {}
+    ) => {
+      const platform = overrides.platform ?? 'web';
+      const environment = overrides.environment ?? 'node';
+      return devServer['_bundleDirectAsync']('/app/index.js', {
+        getSourceUrl: overrides.getSourceUrl,
+        transformOptions: {
+          dev: true,
+          minify: false,
+          platform,
+          customTransformOptions: { environment },
+          type: 'module',
+          unstable_transformProfile: 'default',
+        },
+        resolverOptions: { customResolverOptions: {}, dev: true },
+        graphOptions: { lazy: false, shallow: false },
+        serializerOptions: {
+          output: overrides.output,
+          entryFilename: overrides.entryFilename,
+          includeSourceMaps: overrides.includeSourceMaps ?? true,
+          modulesOnly: overrides.modulesOnly ?? false,
+          runModule: true,
+          inlineSourceMap: false,
+          excludeSource: false,
+          sourceUrl: `/index.bundle?platform=${platform}`,
+          sourceMapUrl: `/index.map?platform=${platform}`,
+        } as any,
+      });
+    };
+
+    return {
+      devServer,
+      watcher,
+      bundler,
+      revisions,
+      update,
+      perfPoints,
+      terminal,
+      terminalReporter,
+      initializeGraph,
+      updateGraph,
+      serializer,
+      bundleOnce,
+      bumpRevision() {
+        for (const [graphId, revision] of revisions) {
+          revisions.set(graphId, {
+            ...revision,
+            id: `rev-${nextRevisionCounter++}`,
+            date: new Date(),
+          });
+        }
+      },
+      setShouldFail(fail: boolean) {
+        shouldFail = fail;
+      },
+    };
+  }
+
+  it('reuses serialized bundles across unchanged requests and revalidates once on watched file edits', async () => {
+    const ctx = createDirectBundleTestServer();
+
+    const first = await ctx.bundleOnce();
+    const second = await ctx.bundleOnce();
+    expect(second).toBe(first);
+    expect(ctx.initializeGraph).toHaveBeenCalledTimes(1);
+    expect(ctx.updateGraph).toHaveBeenCalledTimes(0);
+    expect(ctx.serializer).toHaveBeenCalledTimes(1);
+    expect(ctx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+      'bundle_transform_progressed',
+      'bundle_build_done',
+    ]);
+
+    // Watched edit advances watcher generation and revalidates once across overlapping callers,
+    // starting build reporting before updateGraph() so warm transform time is included
+    const warmTimeline: string[] = [];
+    const originalUpdateGraphImpl = ctx.updateGraph.getMockImplementation()!;
+    ctx.updateGraph.mockImplementationOnce(async (revision: any, reset?: boolean) => {
+      warmTimeline.push(
+        `updateGraph:started=${ctx.update.mock.calls.filter(([e]) => e.type === 'bundle_build_started').length}`
+      );
+      warmTimeline.push(`perfPoints=${ctx.perfPoints.join(',')}`);
+      return await originalUpdateGraphImpl(revision, reset);
+    });
+    ctx.perfPoints.length = 0;
+    ctx.bumpRevision();
+    ctx.watcher.emit('change');
+    const [afterEdit, coalesced] = await Promise.all([ctx.bundleOnce(), ctx.bundleOnce()]);
+    expect(warmTimeline).toEqual([
+      'updateGraph:started=2',
+      'perfPoints=resolvingAndTransformingDependencies_start',
+    ]);
+    expect(ctx.perfPoints).toEqual([
+      'resolvingAndTransformingDependencies_start',
+      'resolvingAndTransformingDependencies_end',
+      'serializingBundle_start',
+      'serializingBundle_end',
+    ]);
+    expect(coalesced).toBe(afterEdit);
+    expect(afterEdit).not.toBe(first);
+    expect(afterEdit.nextRevId).toBe('rev-2');
+    expect(first.revisionOrder).toBeDefined();
+    expect(afterEdit.revisionOrder).toBeGreaterThan(first.revisionOrder!);
+    expect(ctx.updateGraph).toHaveBeenCalledTimes(1);
+    expect(ctx.serializer).toHaveBeenCalledTimes(2);
+    // Subsequent unchanged requests take the O(1) cache hit without emitting reporter events
+    await expect(ctx.bundleOnce()).resolves.toBe(afterEdit);
+    expect(ctx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+      'bundle_transform_progressed',
+      'bundle_build_done',
+      'bundle_build_started',
+      'bundle_build_done',
+    ]);
+
+    // Verify every started build ID has exactly one matching terminal event and no out-of-interval progress
+    ctx.setShouldFail(true);
+    ctx.watcher.emit('change');
+    await expect(ctx.bundleOnce()).rejects.toThrow('SyntaxError');
+
+    const activeBuilds = new Set<string>();
+    const finishedBuilds = new Set<string>();
+    for (const [evt] of ctx.update.mock.calls) {
+      if (evt.type === 'bundle_build_started') {
+        expect(activeBuilds.has(evt.buildID)).toBe(false);
+        expect(finishedBuilds.has(evt.buildID)).toBe(false);
+        activeBuilds.add(evt.buildID);
+      } else if (evt.type === 'bundle_transform_progressed') {
+        expect(activeBuilds.has(evt.buildID)).toBe(true);
+      } else if (evt.type === 'bundle_build_done' || evt.type === 'bundle_build_failed') {
+        expect(activeBuilds.delete(evt.buildID)).toBe(true);
+        finishedBuilds.add(evt.buildID);
+      }
+    }
+    expect(activeBuilds.size).toBe(0);
+    expect(finishedBuilds.size).toBe(3);
+  });
+
+  it('reports a single build failure when overlapping requests coalesce onto a broken build', async () => {
+    const ctx = createDirectBundleTestServer();
+    ctx.setShouldFail(true);
+
+    const results = await Promise.allSettled([
+      ctx.bundleOnce(),
+      ctx.bundleOnce(),
+      ctx.bundleOnce(),
+    ]);
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    expect(ctx.initializeGraph).toHaveBeenCalledTimes(1);
+    expect(ctx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+      'bundle_build_failed',
+      'bundling_error',
+    ]);
+  });
+
+  it('caches dev bundles separately by platform, output filename, and source map options', async () => {
+    const ctx = createDirectBundleTestServer();
+
+    const first = await ctx.bundleOnce({
+      platform: 'web',
+      entryFilename: 'first.js',
+      includeSourceMaps: true,
+    });
+    const second = await ctx.bundleOnce({
+      platform: 'web',
+      entryFilename: 'second.js',
+      includeSourceMaps: true,
+    });
+    const third = await ctx.bundleOnce({
+      platform: 'ios',
+      entryFilename: 'first.js',
+      includeSourceMaps: true,
+    });
+    const fourth = await ctx.bundleOnce({
+      platform: 'web',
+      entryFilename: 'first.js',
+      includeSourceMaps: false,
+    });
+
+    expect(first.bundle).toBe('web:first.js:true');
+    expect(second.bundle).toBe('web:second.js:true');
+    expect(third.bundle).toBe('ios:first.js:true');
+    expect(fourth.bundle).toBe('web:first.js:false');
+    expect(
+      await ctx.bundleOnce({ platform: 'web', entryFilename: 'first.js', includeSourceMaps: true })
+    ).toBe(first);
+    expect(ctx.serializer).toHaveBeenCalledTimes(4);
+  });
+
+  it('revalidates on watched edits even when revision.id is unchanged and bypasses caching for modulesOnly, getSourceUrl, and static export', async () => {
+    const ctx = createDirectBundleTestServer();
+    let externalInputVersion = 'v1';
+    ctx.serializer.mockImplementation(async () => ({
+      code: `bundle:${externalInputVersion}`,
+      map: '{}',
+    }));
+
+    await expect(ctx.bundleOnce()).resolves.toMatchObject({ bundle: 'bundle:v1' });
+    await expect(ctx.bundleOnce()).resolves.toMatchObject({ bundle: 'bundle:v1' });
+    expect(ctx.serializer).toHaveBeenCalledTimes(1);
+
+    // Watched non-graph file edit keeps revision.id unchanged -> re-serializes once across overlapping callers
+    externalInputVersion = 'v2';
+    ctx.watcher.emit('change');
+    const burst = await Promise.all([ctx.bundleOnce(), ctx.bundleOnce(), ctx.bundleOnce()]);
+    expect(burst.map((r) => r.bundle)).toEqual(['bundle:v2', 'bundle:v2', 'bundle:v2']);
+    expect(ctx.serializer).toHaveBeenCalledTimes(2);
+    await expect(ctx.bundleOnce()).resolves.toMatchObject({ bundle: 'bundle:v2' });
+    expect(ctx.serializer).toHaveBeenCalledTimes(2);
+
+    // modulesOnly and getSourceUrl bypass output caching
+    await ctx.bundleOnce({ modulesOnly: true });
+    await ctx.bundleOnce({ modulesOnly: true });
+    await ctx.bundleOnce({ getSourceUrl: () => '/custom.js' });
+    await ctx.bundleOnce({ getSourceUrl: () => '/custom.js' });
+    expect(ctx.serializer).toHaveBeenCalledTimes(6);
+
+    // Static export bypasses DirectBundleCache completely
+    const exportCtx = createDirectBundleTestServer({ isExporting: true });
+    await exportCtx.bundleOnce();
+    await exportCtx.bundleOnce();
+    expect(exportCtx.serializer).toHaveBeenCalledTimes(2);
+  });
+
+  it('prevents an in-flight bundle from a closed server from overwriting a restarted server worker or loader graph', async () => {
+    const ctx = createDirectBundleTestServer();
+    ctx.devServer['instanceMetroOptions'] = {
+      baseUrl: '',
+      routerRoot: 'app',
+      isExporting: false,
+      mode: 'development',
+    };
+
+    const oldUpdateEntered = Promise.withResolvers<void>();
+    const releaseOldUpdate = Promise.withResolvers<void>();
+    const oldGraph = {
+      dependencies: new Map([['/app/v1.ts', {}]]),
+      transformOptions: { platform: 'web' },
+    };
+    ctx.initializeGraph.mockImplementationOnce(async () => {
+      oldUpdateEntered.resolve();
+      await releaseOldUpdate.promise;
+      return {
+        revision: {
+          id: 'rev-old',
+          graphId: 'g-old',
+          date: new Date(),
+          prepend: [],
+          graph: oldGraph,
+        },
+        delta: { reset: true, added: new Map() },
+      };
+    });
+
+    // Start a loader bundle request on the first server start and pause it mid-update
+    const oldRequest = ctx.devServer['_bundleDirectAsync']('/app/index.js', {
+      transformOptions: {
+        dev: true,
+        minify: false,
+        platform: 'web',
+        customTransformOptions: { environment: 'node', isLoaderBundle: 'true' },
+        type: 'module',
+        unstable_transformProfile: 'default',
+      },
+      resolverOptions: { customResolverOptions: {}, dev: true },
+      graphOptions: { lazy: false, shallow: false },
+      serializerOptions: {
+        includeSourceMaps: true,
+        modulesOnly: false,
+        runModule: true,
+        inlineSourceMap: false,
+        excludeSource: false,
+        sourceUrl: '/index.bundle',
+        sourceMapUrl: '/index.map',
+      } as any,
+    });
+    await oldUpdateEntered.promise;
+
+    // Simulate server.close() followed by restart into a new start signal and fresh cache
+    ctx.devServer['serverShutdownController'].abort();
+    ctx.devServer['directBundleCache'].dispose();
+    ctx.devServer['loaderGraphs'].clear();
+
+    ctx.devServer['serverShutdownController'] = new AbortController();
+    ctx.devServer['directBundleCache'] = new (ctx.devServer['directBundleCache']
+      .constructor as any)();
+    ctx.devServer['directBundleCache'].attachWatcher(ctx.watcher);
+
+    // Warm the restarted server with v2
+    const freshV2 = await ctx.bundleOnce();
+    const orderAfterFresh = ctx.devServer['nextRevisionOrder'];
+
+    // Release the paused old request: it must reject cleanly without mutating loaderGraphs or nextRevisionOrder
+    releaseOldUpdate.resolve();
+    await expect(oldRequest).rejects.toThrow(DirectBundleCacheDisposedError);
+    expect(ctx.devServer['nextRevisionOrder']).toBe(orderAfterFresh);
+    expect(ctx.devServer['loaderGraphs'].size).toBe(0);
+    // Subsequent requests on the restarted server keep serving fresh v2
+    await expect(ctx.bundleOnce()).resolves.toBe(freshV2);
+    await expect(ctx.bundleOnce()).resolves.toBe(freshV2);
+  });
+
+  it('rejects uncached serialization and retained evaluate closures across server close and restart', async () => {
+    const ctx = createDirectBundleTestServer();
+    ctx.devServer['instanceMetroOptions'] = {
+      baseUrl: '',
+      routerRoot: 'app',
+      isExporting: false,
+      mode: 'development',
+    };
+    const setupHmr = jest.spyOn(ctx.devServer as any, 'setupHmr').mockImplementation(() => {});
+
+    // 1. Gate an uncached (modulesOnly) serialization across close + restart
+    const serializeStarted = Promise.withResolvers<void>();
+    const releaseSerialize = Promise.withResolvers<void>();
+    ctx.serializer.mockImplementationOnce(async () => {
+      serializeStarted.resolve();
+      await releaseSerialize.promise;
+      return { code: 'stale-v1', map: '{}' };
+    });
+
+    const uncachedRequest = ctx.bundleOnce({ modulesOnly: true });
+    await serializeStarted.promise;
+
+    ctx.devServer['serverShutdownController'].abort();
+    ctx.devServer['directBundleCache'].dispose();
+    ctx.devServer['serverShutdownController'] = new AbortController();
+    ctx.devServer['directBundleCache'] = new (ctx.devServer['directBundleCache']
+      .constructor as any)();
+    ctx.devServer['directBundleCache'].attachWatcher(ctx.watcher);
+
+    releaseSerialize.resolve();
+    await expect(uncachedRequest).rejects.toThrow(DirectBundleCacheDisposedError);
+    // Cancellation clears MetroTerminalReporter state without emitting bundle_build_failed or logging "Bundling failed"
+    expect(ctx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+      'bundle_transform_progressed',
+    ]);
+    expect((ctx.terminalReporter as any)._activeBundles.size).toBe(0);
+    expect(
+      ctx.terminal.log.mock.calls.some((args) => args.join(' ').includes('Bundling failed'))
+    ).toBe(false);
+    expect(setupHmr).not.toHaveBeenCalled();
+
+    // 2. An already-returned evaluate closure from an earlier start rejects after restart without calling setupHmr
+    jest.spyOn(ctx.devServer as any, 'metroLoadModuleContents').mockResolvedValueOnce({
+      filename: '/app/entry.js',
+      bundle: 'module.exports = {};',
+      map: '{}',
+    });
+    const contents = await ctx.devServer['ssrLoadModuleContents']('/app/entry.js');
+    ctx.devServer['serverShutdownController'].abort();
+    ctx.devServer['serverShutdownController'] = new AbortController();
+    expect(() => contents.evaluate({ hot: true })).toThrow(DevServerClosedError);
+    expect(setupHmr).not.toHaveBeenCalled();
+
+    // 3. Queued warm direct API update waiting behind an external HTTP update when Metro ends
+    //    ("Graph not found") normalizes to DirectBundleCacheDisposedError without emitting
+    //    bundle_build_started, bundling_error, an error overlay, or calling loadRouteModule
+    const shutdownCtx = createDirectBundleTestServer();
+    shutdownCtx.devServer['instanceMetroOptions'] = {
+      baseUrl: '',
+      routerRoot: 'app',
+      isExporting: false,
+      mode: 'development',
+    };
+    const shutdownRouteRunner = { loadRouteModule: jest.fn(), loadLoaderModule: jest.fn() };
+    shutdownCtx.devServer['serverBundleRunner'] = shutdownRouteRunner as any;
+    jest
+      .spyOn(shutdownCtx.devServer as any, 'resolveRelativePathAsync')
+      .mockResolvedValue('/app/api+api.ts');
+    serializeMetroGraphUpdates(shutdownCtx.bundler as any);
+    shutdownCtx.devServer['directBundleCache'].attachBundler(shutdownCtx.bundler);
+
+    // Warm the API route graph
+    shutdownCtx.serializer.mockResolvedValueOnce({ code: 'exports.GET = () => {};', map: '{}' });
+    await shutdownCtx.devServer['ssrLoadModuleContents']('/app/api+api.ts', {
+      platform: 'web',
+      environment: 'node',
+    });
+    const warmRev = await shutdownCtx.revisions.values().next().value;
+    shutdownCtx.update.mockClear();
+
+    // Gate an external HTTP update on the same graph, trigger a file change, and queue a warm API request
+    const httpEntered = Promise.withResolvers<void>();
+    const releaseHttp = Promise.withResolvers<void>();
+    let calculatorsCleared = false;
+    shutdownCtx.updateGraph.mockImplementationOnce(async () => {
+      httpEntered.resolve();
+      await releaseHttp.promise;
+      return {
+        revision: warmRev,
+        delta: { added: new Map(), modified: new Map(), deleted: new Set(), reset: false },
+      };
+    });
+    shutdownCtx.updateGraph.mockImplementationOnce(async () => {
+      if (calculatorsCleared) {
+        throw new Error('Graph not found');
+      }
+      return {
+        revision: warmRev,
+        delta: { added: new Map(), modified: new Map(), deleted: new Set(), reset: false },
+      };
+    });
+
+    const queuedEntered = Promise.withResolvers<void>();
+    const serializedUpdateGraph = shutdownCtx.bundler.updateGraph.bind(shutdownCtx.bundler);
+    let updateGraphCallCount = 0;
+    (shutdownCtx.bundler as any).updateGraph = (rev: any, reset: boolean) => {
+      updateGraphCallCount += 1;
+      if (updateGraphCallCount === 2) {
+        queuedEntered.resolve();
+      }
+      return serializedUpdateGraph(rev, reset);
+    };
+
+    const externalHttpUpdate = shutdownCtx.bundler.updateGraph(warmRev, false);
+    await httpEntered.promise;
+    shutdownCtx.watcher.emit('change');
+    const queuedApiRequest = shutdownCtx.devServer['ssrImportApiRoute']('/app/api+api.ts', {
+      platform: 'web',
+    });
+    await queuedEntered.promise;
+
+    // Close server and simulate Metro DeltaBundler.end() clearing its calculators before releasing HTTP
+    shutdownCtx.devServer['serverShutdownController'].abort();
+    shutdownCtx.devServer['directBundleCache'].dispose();
+    calculatorsCleared = true;
+    releaseHttp.resolve();
+    await externalHttpUpdate;
+
+    const queuedApiError = await queuedApiRequest.catch((e) => e);
+    expect(isDevServerShutdownError(queuedApiError)).toBe(true);
+    expect(queuedApiError?.cause).toBeInstanceOf(DirectBundleCacheDisposedError);
+    expect(shutdownCtx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+    ]);
+    expect((shutdownCtx.terminalReporter as any)._activeBundles.size).toBe(0);
+    expect(
+      shutdownCtx.terminal.log.mock.calls.some((args) => args.join(' ').includes('Bundling failed'))
+    ).toBe(false);
+    expect(shutdownRouteRunner.loadRouteModule).not.toHaveBeenCalled();
+
+    // 4. Rejecting a gated serializer after close clears terminal status silently without bundle_build_failed or bundling_error
+    const rejectSerializeCtx = createDirectBundleTestServer();
+    const rejectSerializeEntered = Promise.withResolvers<void>();
+    const releaseRejectSerialize = Promise.withResolvers<void>();
+    rejectSerializeCtx.serializer.mockImplementationOnce(async () => {
+      rejectSerializeEntered.resolve();
+      await releaseRejectSerialize.promise;
+      throw new Error('Metro worker pool ended');
+    });
+    const pendingSerializeRequest = rejectSerializeCtx.bundleOnce();
+    await rejectSerializeEntered.promise;
+    rejectSerializeCtx.devServer['serverShutdownController'].abort();
+    rejectSerializeCtx.devServer['directBundleCache'].dispose();
+    releaseRejectSerialize.resolve();
+    await expect(pendingSerializeRequest).rejects.toThrow(DirectBundleCacheDisposedError);
+    expect(rejectSerializeCtx.update.mock.calls.map(([evt]) => evt.type)).toEqual([
+      'bundle_build_started',
+      'bundle_transform_progressed',
+    ]);
+    expect((rejectSerializeCtx.terminalReporter as any)._activeBundles.size).toBe(0);
+    expect(
+      rejectSerializeCtx.terminal.log.mock.calls.some((args) =>
+        args.join(' ').includes('Bundling failed')
+      )
+    ).toBe(false);
+
+    // 5. Disposing an in-flight loader propagates DirectBundleCacheDisposedError without wrapping
+    jest
+      .spyOn(ctx.devServer as any, 'ssrLoadModuleContents')
+      .mockRejectedValueOnce(new DirectBundleCacheDisposedError());
+    const loadLoaderModule = jest.fn();
+    ctx.devServer['serverBundleRunner'] = { loadLoaderModule } as any;
+    await expect(
+      ctx.devServer['executeServerDataLoaderAsync'](
+        new URL('http://localhost:8081/posts'),
+        {
+          file: 'posts.tsx',
+          page: '/posts',
+          namedRegex: '^/posts$',
+          routeKeys: {},
+        } as any,
+        undefined
+      )
+    ).rejects.toThrow(DirectBundleCacheDisposedError);
+    expect(loadLoaderModule).not.toHaveBeenCalled();
+  });
+
+  it('preserves LOADER_EXECUTION_FAILED with route context for SilentError from an active loader', async () => {
+    const devServer = createDevServerForStaticPageTests();
+    const loaderError = await devServer['executeLoaderModuleAsync'](
+      new URL('http://localhost:8081/posts/123'),
+      { file: 'posts/[id].tsx', params: { id: '123' } } as any,
+      Promise.resolve({
+        loader: async () => {
+          throw new SilentError('lookup failed');
+        },
+      })
+    ).catch((e) => e);
+    expect(loaderError).toMatchObject({
+      code: 'LOADER_EXECUTION_FAILED',
+      message: expect.stringContaining('/posts/123'),
+    });
+    const serverFrames = String(loaderError.stack)
+      .split('\n')
+      .filter((line) => line.trim().startsWith('at ') && line.includes('MetroBundlerDevServer.ts'));
+    expect(serverFrames).toHaveLength(1);
+    expect(serverFrames[0]).toContain('executeLoaderModuleAsync');
+
+    // Disposal and close errors still propagate directly without wrapping
+    await expect(
+      devServer['executeLoaderModuleAsync'](
+        new URL('http://localhost:8081/posts/123'),
+        { file: 'posts/[id].tsx', params: { id: '123' } } as any,
+        Promise.reject(new DirectBundleCacheDisposedError())
+      )
+    ).rejects.toThrow(DirectBundleCacheDisposedError);
+    await expect(
+      devServer['executeLoaderModuleAsync'](
+        new URL('http://localhost:8081/posts/123'),
+        { file: 'posts/[id].tsx', params: { id: '123' } } as any,
+        Promise.reject(new DevServerClosedError())
+      )
+    ).rejects.toThrow(DevServerClosedError);
+  });
+
+  it('rejects old RSC middleware callbacks after server close and restart without entering the new server', async () => {
+    const mockRscMiddleware = jest
+      .spyOn(serverComponentsMiddleware, 'createServerComponentsMiddleware')
+      .mockReturnValue({
+        handler: { GET: jest.fn(), POST: jest.fn() },
+        onReloadRscEvent: jest.fn(),
+      } as any);
+    try {
+      jest.mocked(getConfig).mockReturnValue({
+        pkg: { dependencies: { 'expo-router': '*' } },
+        exp: {
+          name: 'app',
+          slug: 'app',
+          web: { output: 'server' },
+          experiments: { reactServerComponentRoutes: true },
+        },
+      } as any);
+      const makeMockMetro = () => ({
+        metro: {
+          _config: { transformer: {}, server: {} },
+          _bundler: {},
+          _createModuleId: jest.fn(),
+          getBundler: () => ({ getBundler: () => ({ getWatcher: () => new EventEmitter() }) }),
+        },
+        middleware: { use: jest.fn() },
+        server: {
+          listen: jest.fn(),
+          close: jest.fn((cb?: (err?: Error) => void) => cb?.()),
+        },
+      });
+      jest
+        .mocked(instantiateMetroAsync)
+        .mockResolvedValueOnce(makeMockMetro() as any)
+        .mockResolvedValueOnce(makeMockMetro() as any);
+
+      const devServer = await getStartedDevServer({ port: 3000 });
+      const firstMiddlewareUse = jest.mocked(devServer.getInstance()!.middleware.use as jest.Mock);
+      const prependedHandlers = jest
+        .mocked(prependMiddleware)
+        .mock.calls.map(([, handler]) => handler);
+      expect(firstMiddlewareUse.mock.calls.at(-1)?.[0]).toHaveLength(4);
+      const firstRscCallbacks = mockRscMiddleware.mock.calls[0]![1];
+      const ssrLoadSpy = jest.spyOn(devServer as any, 'ssrLoadModule').mockResolvedValue({});
+      const ssrContentsSpy = jest
+        .spyOn(devServer as any, 'ssrLoadModuleContents')
+        .mockResolvedValue({});
+
+      // Close start #1 and verify the last prepended handler (index 0) is its shutdown boundary
+      await new Promise<void>((resolve) => devServer.getInstance()!.server.close(() => resolve()));
+      const lateRes = { writableEnded: false, destroyed: false, destroy: jest.fn() };
+      const lateNext = jest.fn();
+      const firstPrependedHandler = prependedHandlers.at(-1) as (
+        req: any,
+        res: any,
+        next: any
+      ) => void;
+      firstPrependedHandler({}, lateRes, lateNext);
+      expect(lateRes.destroy).toHaveBeenCalledTimes(1);
+      expect(lateNext).not.toHaveBeenCalled();
+
+      // Restart into start #2
+      await devServer.startAsync({ port: 3000, location: { hostType: 'localhost' } } as any);
+
+      // Resuming a paused RSC request from start #1 must reject before entering start #2
+      await expect(firstRscCallbacks.ssrLoadModule('/app/action.ts')).rejects.toThrow(
+        DevServerClosedError
+      );
+      await expect(firstRscCallbacks.ssrLoadModuleContents('/app/action.ts')).rejects.toThrow(
+        DevServerClosedError
+      );
+      await expect(firstRscCallbacks.ssrLoadModuleArtifacts('/app/action.ts')).rejects.toThrow(
+        DevServerClosedError
+      );
+      expect(ssrLoadSpy).not.toHaveBeenCalled();
+      expect(ssrContentsSpy).not.toHaveBeenCalled();
+    } finally {
+      mockRscMiddleware.mockRestore();
+    }
+  });
 });

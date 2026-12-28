@@ -27,6 +27,7 @@ import type {
   SnippetError,
   TerminalReportableEvent,
 } from './TerminalReporter.types';
+import { isDevServerShuttingDown } from './devServerShutdown';
 import { NODE_STDLIB_MODULES } from './externals';
 import {
   attachImportStackToRootMessage,
@@ -438,6 +439,10 @@ export class MetroTerminalReporter extends TerminalReporter {
    * https://github.com/facebook/metro/blob/main/packages/metro/src/Server.js#L939-L945
    */
   _logBundleBuildFailed(buildID: string): void {
+    if (isDevServerShuttingDown()) {
+      this.cancelBundleBuild(buildID);
+      return;
+    }
     this.#lastFailedBuildID = buildID;
     const span = this.#bundleSpans.get(buildID);
     if (span?.status) {
@@ -451,7 +456,22 @@ export class MetroTerminalReporter extends TerminalReporter {
     super._logBundleBuildFailed(buildID);
   }
 
+  /** Clear an active bundle build on shutdown without logging or recording a bundling failure. */
+  cancelBundleBuild(buildID: string): void {
+    const span = this.#bundleSpans.get(buildID);
+    if (span) {
+      this.#bundleSpans.delete(buildID);
+      span.status?.clear();
+    }
+    (this as unknown as { _activeBundles?: Map<string, unknown> })._activeBundles?.delete(buildID);
+    this.terminal.status(this._getStatusMessage());
+  }
+
   _logBundlingError(error: SnippetError & { [HAS_LOGGED_SYMBOL]?: boolean }): void {
+    if (isDevServerShuttingDown()) {
+      this.#lastFailedBuildID = undefined;
+      return;
+    }
     const buildID = this.#lastFailedBuildID ?? null;
     this.#lastFailedBuildID = undefined;
     error[HAS_LOGGED_SYMBOL] = true;

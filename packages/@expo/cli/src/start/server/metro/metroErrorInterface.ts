@@ -20,6 +20,7 @@ import { stripAnsi } from '../../../utils/ansi';
 import { env } from '../../../utils/env';
 import { CommandError, SilentError } from '../../../utils/errors';
 import { createBundleUrlPath } from '../middleware/metroOptions';
+import { isDevServerShutdownError } from './devServerShutdown';
 import type { LogBoxLogData } from './log-box/LogBoxLog';
 import { LogBoxLog } from './log-box/LogBoxLog';
 import type { CodeFrame, StackFrame as MetroStackFrame } from './log-box/LogBoxSymbolication';
@@ -75,7 +76,11 @@ export async function logMetroErrorWithStack(
   }
 ) {
   const normalizedError = normalizeMetroError(error);
-  if (normalizedError instanceof SilentError || normalizedError[HAS_LOGGED_SYMBOL]) {
+  if (
+    normalizedError instanceof SilentError ||
+    normalizedError[HAS_LOGGED_SYMBOL] ||
+    isDevServerShutdownError(normalizedError)
+  ) {
     return;
   }
   if (Object.isExtensible(normalizedError)) {
@@ -258,7 +263,11 @@ export async function logMetroError(
   }
 ) {
   const normalizedError = normalizeMetroError(error);
-  if (normalizedError instanceof SilentError || normalizedError[HAS_LOGGED_SYMBOL]) {
+  if (
+    normalizedError instanceof SilentError ||
+    normalizedError[HAS_LOGGED_SYMBOL] ||
+    isDevServerShutdownError(normalizedError)
+  ) {
     return;
   }
   const stack = parseErrorStack(projectRoot, normalizedError.stack);
@@ -306,6 +315,9 @@ export async function logMetroErrorAsync({
   error: Error;
   projectRoot: string;
 }) {
+  if (isDevServerShutdownError(error)) {
+    return;
+  }
   const log = logFromError({ projectRoot, error });
 
   await new Promise<void>((res) => log.symbolicate('stack', () => res()));
@@ -327,6 +339,9 @@ export async function getErrorOverlayHtmlAsync({
   projectRoot: string;
   routerRoot: string;
 }) {
+  if (isDevServerShutdownError(error)) {
+    return '';
+  }
   const log = logFromError({ projectRoot, error });
 
   await new Promise<void>((res) => log.symbolicate('stack', () => res()));
