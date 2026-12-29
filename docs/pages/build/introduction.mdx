@@ -1,4 +1,25 @@
----
+---// Philip_Gold_Scalper_Pro v5 - Philip Mulwa - XAUUSD M5
+#property copyright "Philip Mulwa"
+#property version "5.00"
+input double RiskPercent=0.5;
+input int TakeProfitPips=30;
+input int StopLossPips=30;
+input int EMAPeriod=50;
+input int RSIPeriod=14;
+input int MaxSpreadPoints=350;
+input bool UseTrailing=true;
+input int TrailStartPips=15;
+input int TrailStepPips=10;
+input int BreakEvenPips=2;
+input double MaxDailyLossUSD=20.0;
+input double MaxDailyProfitUSD=40.0;
+input int MagicNumber=28122027;
+int emaH,rsiH; double emaB[],rsiB[]; datetime lastDay=0; bool limitHit=false;
+int OnInit(){emaH=iMA(_Symbol,PERIOD_M5,EMAPeriod,0,MODE_EMA,PRICE_CLOSE);rsiH=iRSI(_Symbol,PERIOD_M5,RSIPeriod,PRICE_CLOSE);return(INIT_SUCCEEDED);}
+void OnDeinit(const int r){IndicatorRelease(emaH);IndicatorRelease(rsiH);}
+double GetTodayProfit(){MqlDateTime dt;TimeToStruct(TimeCurrent(),dt);dt.hour=0;dt.min=0;dt.sec=0;datetime ds=StructToTime(dt);if(ds!=lastDay){lastDay=ds;limitHit=false;}double p=0;if(HistorySelect(ds,TimeCurrent())){uint t=HistoryDealsTotal();for(uint i=0;i<t;i++){ulong tk=HistoryDealGetTicket(i);if(tk==0)continue;if(HistoryDealGetInteger(tk,DEAL_MAGIC)!=MagicNumber)continue;long e=HistoryDealGetInteger(tk,DEAL_ENTRY);if(e!=DEAL_ENTRY_OUT&&e!=DEAL_ENTRY_INOUT)continue;p+=HistoryDealGetDouble(tk,DEAL_PROFIT)+HistoryDealGetDouble(tk,DEAL_SWAP)+HistoryDealGetDouble(tk,DEAL_COMMISSION);}}if(PositionSelect(_Symbol))p+=PositionGetDouble(POSITION_PROFIT);return p;}
+void Trail(){if(!UseTrailing)return;if(!PositionSelect(_Symbol))return;long ty=PositionGetInteger(POSITION_TYPE);double op=PositionGetDouble(POSITION_PRICE_OPEN);double sl=PositionGetDouble(POSITION_SL);double tp=PositionGetDouble(POSITION_TP);ulong tk=PositionGetTicket(0);double ask=SymbolInfoDouble(_Symbol,SYMBOL_ASK);double bid=SymbolInfoDouble(_Symbol,SYMBOL_BID);double pt=SymbolInfoDouble(_Symbol,SYMBOL_POINT);int dg=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);double ps=pt*10;double nsl=0;if(ty==POSITION_TYPE_BUY){double pr=(bid-op)/ps;if(pr>=TrailStartPips){nsl=NormalizeDouble(bid-TrailStepPips*ps,dg);double be=NormalizeDouble(op+BreakEvenPips*ps,dg);if(nsl<be)nsl=be;if(nsl>sl+pt){MqlTradeRequest q={};MqlTradeResult r={};q.action=TRADE_ACTION_SLTP;q.position=tk;q.symbol=_Symbol;q.sl=nsl;q.tp=tp;q.magic=MagicNumber;OrderSend(q,r);}}}else{double pr=(op-ask)/ps;if(pr>=TrailStartPips){nsl=NormalizeDouble(ask+TrailStepPips*ps,dg);double be=NormalizeDouble(op-BreakEvenPips*ps,dg);if(nsl>be)nsl=be;if(nsl<sl-pt||sl==0){MqlTradeRequest q={};MqlTradeResult r={};q.action=TRADE_ACTION_SLTP;q.position=tk;q.symbol=_Symbol;q.sl=nsl;q.tp=tp;q.magic=MagicNumber;OrderSend(q,r);}}}}
+void OnTick(){Trail();double tpToday=GetTodayProfit();if(tpToday<=-MaxDailyLossUSD||tpToday>=MaxDailyProfitUSD){if(!limitHit){Print("Daily Limit Hit: ",tpToday);limitHit=true;}return;}MqlDateTime dt;TimeToStruct(TimeCurrent(),dt);if(dt.hour<7||dt.hour>=16)return;if(dt.day_of_week==0||dt.day_of_week==6)return;static datetime lb=0;datetime cb=iTime(_Symbol,PERIOD_M5,0);if(cb==lb)return;lb=cb;if(SymbolInfoInteger(_Symbol,SYMBOL_SPREAD)>MaxSpreadPoints)return;if(PositionSelect(_Symbol))return;CopyBuffer(emaH,0,0,2,emaB);CopyBuffer(rsiH,0,0,2,rsiB);if(ArraySize(emaB)<2||ArraySize(rsiB)<2)return;double cl=iClose(_Symbol,PERIOD_M5,1);double em=emaB[1];double rs=rsiB[1];double ask=SymbolInfoDouble(_Symbol,SYMBOL_ASK);double bid=SymbolInfoDouble(_Symbol,SYMBOL_BID);double pt=SymbolInfoDouble(_Symbol,SYMBOL_POINT);int dg=(int)SymbolInfoInteger(_Symbol,SYMBOL_DIGITS);double ps=pt*10;double bal=AccountInfoDouble(ACCOUNT_BALANCE);double risk=bal*RiskPercent/100.0;double sld=StopLossPips*ps;double tv=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_VALUE);double ts=SymbolInfoDouble(_Symbol,SYMBOL_TRADE_TICK_SIZE);if(ts==0||tv==0)return;double lot=NormalizeDouble(risk/((sld/ts)*tv),2);if(bal<1000&&lot>0.05)lot=0.01;if(lot<SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN))lot=SymbolInfoDouble(_Symbol,SYMBOL_VOLUME_MIN);MqlTradeRequest q={};MqlTradeResult r={};q.action=TRADE_ACTION_DEAL;q.symbol=_Symbol;q.volume=lot;q.deviation=20;q.magic=MagicNumber;q.comment="Philip_Gold";q.type_filling=ORDER_FILLING_FOK;if(cl>em&&rs<30){q.type=ORDER_TYPE_BUY;q.price=ask;q.sl=NormalizeDouble(ask-sld,dg);q.tp=NormalizeDouble(ask+TakeProfitPips*ps,dg);OrderSend(q,r);}else if(cl<em&&rs>70){q.type=ORDER_TYPE_SELL;q.price=bid;q.sl=NormalizeDouble(bid+sld,dg);q.tp=NormalizeDouble(bid-TakeProfitPips*ps,dg);OrderSend(q,r);}}
 title: Expo Build
 sidebar_title: Introduction
 description: Expo Build is a hosted service for building app binaries for your Expo and React Native projects.
