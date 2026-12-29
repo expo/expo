@@ -80,6 +80,7 @@ type Options<
   router: Router<State, NavigationAction>;
   emitter: NavigationEventEmitter<EventMapCore<State>>;
   routeNode: RouteNode | null;
+  getFocusedRouteKey: () => string | undefined;
 };
 
 /**
@@ -110,6 +111,7 @@ export function useDescriptors<
   router,
   emitter,
   routeNode,
+  getFocusedRouteKey,
 }: Options<State, ScreenOptions, EventMap>) {
   const theme = use(ThemeContext);
   const [options, setOptions] = React.useState<Record<string, ScreenOptions>>({});
@@ -133,6 +135,7 @@ export function useDescriptors<
     router,
     // The same runtime emitter handles custom events; this generic only exposes core events here.
     emitter: emitter as unknown as NavigationEventEmitter<EventMap>,
+    getFocusedRouteKey,
   });
 
   const { cachedRoutes, getMissingRoute } = useRouteCache(routes);

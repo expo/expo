@@ -581,6 +581,10 @@ export function useNavigationBuilder<
     focusedListeners: childListeners.focus,
   });
 
+  // The stored state can still focus a blocked route that render already replaced, until the
+  // queued `ROUTE_NAMES_CHANGED` action reaches it. `navigation.isFocused()` follows render.
+  const getFocusedRouteKey = useLatestCallback(() => state.routes[state.index]?.key);
+
   const { describe, descriptors } = useDescriptors<State, ActionHelpers, ScreenOptions, EventMap>({
     routes: state.routes,
     routeNames: state.routeNames,
@@ -595,6 +599,7 @@ export function useNavigationBuilder<
     router,
     emitter,
     routeNode,
+    getFocusedRouteKey,
   });
   useCurrentRender({
     state,
