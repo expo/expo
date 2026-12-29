@@ -3,7 +3,7 @@
  *
  * This method was added because some iOS 26 beta versions do not have this API available, which can
  * lead to crashes. You should check this before using `GlassView` and `GlassContainer` in your app to ensure compatibility.
- * @see https://github.com/expo/expo/issues/40911
+ * @see [GitHub issue about the iOS 26 crash](https://github.com/expo/expo/issues/40911)
  * @platform ios
  */
 

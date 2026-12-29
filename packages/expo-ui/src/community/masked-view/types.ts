@@ -4,7 +4,7 @@ import type { ViewProps } from 'react-native';
 /**
  * Drop-in props for `@react-native-masked-view/masked-view`'s `MaskedView`.
  *
- * @see https://github.com/callstack/masked-view
+ * @see [`@react-native-masked-view/masked-view`](https://github.com/callstack/masked-view)
  */
 export interface MaskedViewProps extends ViewProps {
   /**

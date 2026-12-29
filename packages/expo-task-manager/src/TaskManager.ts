@@ -339,7 +339,7 @@ if (ExpoTaskManager) {
  * Determine if the `TaskManager` API can be used in this app.
  * @return A promise which fulfills with `true` if the API can be used, and `false` otherwise.
  * With Expo Go, `TaskManager` is not available on Android, and does not support background execution on iOS.
- * Use a development build to avoid limitations: https://expo.fyi/dev-client.
+ * Use a [development build](https://expo.fyi/dev-client) to avoid limitations.
  * On the web, it always returns `false`.
  */
 export async function isAvailableAsync(): Promise<boolean> {

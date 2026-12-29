@@ -358,7 +358,7 @@ When you publish an update with Expo Update, Expo Update creates a manifest that
 
 Inside your project's app config (**app.json**/**app.config.json**), the URL you can GET is under `updates.url`.
 
-This `url` is Expo Update's "https://u.expo.dev" domain, followed by the project's ID on Expo servers. If you go to the URL directly, you'll see an error about missing a header. You can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If you published an update with a runtime version of `1.0.0`, a channel of `production`, and a platform of `android`, the full URL you could visit would be similar to this:
+This `url` is Expo Update's `https://u.expo.dev` domain, followed by the project's ID on Expo servers. If you go to the URL directly, you'll see an error about missing a header. You can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If you published an update with a runtime version of `1.0.0`, a channel of `production`, and a platform of `android`, the full URL you could visit would be similar to this:
 
 ```text
 https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production&platform=android
@@ -370,9 +370,9 @@ Another way to identify the root cause of an issue is to look at the network req
 
 With either program, you'll need to follow their instructions for installing an SSL certificate, so that the program can decode HTTPS requests. Once that's set up in a simulator or on an actual device, you can open your app and watch requests.
 
-The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev contain an update manifest, which specifies which assets the app needs to fetch to run the update. Responses from https://assets.eascdn.net contain assets, like images, font files, and so on, that are required for the update to run.
+The requests you're interested in are from `https://u.expo.dev` and `https://assets.eascdn.net`. Responses from `https://u.expo.dev` contain an update manifest, which specifies which assets the app needs to fetch to run the update. Responses from `https://assets.eascdn.net` contain assets, like images, font files, and so on, that are required for the update to run.
 
-When inspecting the request to https://u.expo.dev, you can look for the following request headers:
+When inspecting the request to `https://u.expo.dev`, you can look for the following request headers:
 
 - `Expo-Runtime-Version`: this should match the runtime version you made your build and update with.
 - `expo-channel-name`: this should be the channel name specified in the **eas.json** build profile.

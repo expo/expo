@@ -481,9 +481,9 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
    * The format in which the image data should be decoded.
    * It's not guaranteed that the platform will use the specified format.
    *
-   * - `'argb'` - The image is decoded into a 32-bit color space with alpha channel (https://developer.android.com/reference/android/graphics/Bitmap.Config#ARGB_8888).
+   * - `'argb'` - The image is decoded into a 32-bit color space with alpha channel ([`ARGB_8888`](https://developer.android.com/reference/android/graphics/Bitmap.Config#ARGB_8888)).
    *
-   * - `'rgb'` - The image is decoded into a 16-bit color space without alpha channel (https://developer.android.com/reference/android/graphics/Bitmap.Config#RGB_565).
+   * - `'rgb'` - The image is decoded into a 16-bit color space without alpha channel ([`RGB_565`](https://developer.android.com/reference/android/graphics/Bitmap.Config#RGB_565)).
    *
    * @default 'argb'
    * @platform android
@@ -497,7 +497,7 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
    * The default implementation from Apple is faster and uses less memory but may render animated images with incorrect blending or play them at the wrong framerate.
    * Some animated WebP files also decode very slowly with Apple's codec, which can make the image take a long time to appear and keep a CPU core busy while it loads.
    * If you run into that, try setting this prop to `false` to switch to libwebp instead.
-   * @see https://github.com/SDWebImage/SDWebImage/wiki/Advanced-Usage#awebp-coder
+   * @see [SDWebImage animated WebP coder](https://github.com/SDWebImage/SDWebImage/wiki/Advanced-Usage#awebp-coder)
    *
    * @default true
    * @platform ios

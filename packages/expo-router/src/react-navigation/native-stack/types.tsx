@@ -497,7 +497,7 @@ export type NativeStackNavigationOptions = {
    *
    * @deprecated For all apps targeting Android SDK 35 or above edge-to-edge is enabled by default.
    *  This prop is subject to removal in the future.
-   *  See: https://developer.android.com/about/versions/15/behavior-changes-15#ux.
+   *  See: [Android 15 edge-to-edge changes](https://developer.android.com/about/versions/15/behavior-changes-15#ux).
    *
    * @platform android
    */
@@ -507,7 +507,7 @@ export type NativeStackNavigationOptions = {
    *
    * @deprecated For all apps targeting Android SDK 35 or above edge-to-edge is enabled by default.
    *  This prop is subject to removal in the future.
-   *  See: https://developer.android.com/about/versions/15/behavior-changes-15#ux.
+   *  See: [Android 15 edge-to-edge changes](https://developer.android.com/about/versions/15/behavior-changes-15#ux).
    *
    * @platform android
    */
@@ -535,7 +535,7 @@ export type NativeStackNavigationOptions = {
    *
    * @deprecated For all apps targeting Android SDK 35 or above edge-to-edge is enabled by default.
    *  This prop is subject to removal in the future.
-   *  See: https://developer.android.com/about/versions/15/behavior-changes-15#ux.
+   *  See: [Android 15 edge-to-edge changes](https://developer.android.com/about/versions/15/behavior-changes-15#ux).
    *
    * @platform android
    */
@@ -566,7 +566,7 @@ export type NativeStackNavigationOptions = {
    *
    * @deprecated For all apps targeting Android SDK 35 or above edge-to-edge is enabled by default.
    *  This prop is subject to removal in the future.
-   *  See: https://developer.android.com/about/versions/15/behavior-changes-15#ux.
+   *  See: [Android 15 edge-to-edge changes](https://developer.android.com/about/versions/15/behavior-changes-15#ux).
    *
    * @platform android
    */
@@ -935,13 +935,13 @@ type SharedHeaderItem = {
    * The variant of the item.
    * "prominent" only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/style-swift.property
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/style-swift.property)
    */
   variant?: 'plain' | 'done' | 'prominent';
   /**
    * The tint color to apply to the item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/tintcolor
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/tintcolor)
    */
   tintColor?: ColorValue;
   /**
@@ -951,21 +951,21 @@ type SharedHeaderItem = {
   /**
    * The width of the item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/width
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/width)
    */
   width?: number;
   /**
    * Whether the background this item may share with other items in the bar should be hidden.
    * Only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/hidessharedbackground
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/hidessharedbackground)
    */
   hidesSharedBackground?: boolean;
   /**
    * Whether this item can share a background with other items.
    * Only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/sharesbackground
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/sharesbackground)
    */
   sharesBackground?: boolean;
   /**
@@ -978,7 +978,7 @@ type SharedHeaderItem = {
    * Header items need a `react-native-screens` release that reads `axisBehavior`. Until then, they
    * stay on `automatic`.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/axisbehavior-swift.property
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/axisbehavior-swift.property)
    *
    * @default 'automatic'
    */
@@ -987,14 +987,14 @@ type SharedHeaderItem = {
    * An identifier used to match items across transitions.
    * Only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/identifier
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/identifier)
    */
   identifier?: string;
   /**
    * A badge to display on an item.
    * Only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitembadge
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitembadge)
    */
   badge?: {
     /**
@@ -1037,7 +1037,7 @@ export type NativeStackHeaderItemButton = SharedHeaderItem & {
   /**
    * Whether the item is in a selected state.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/isselected
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/isselected)
    */
   selected?: boolean;
 };
@@ -1066,31 +1066,31 @@ export type NativeStackHeaderItemMenuAction = {
   /**
    * The state of an action- or command-based menu item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/state
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/state)
    */
   state?: 'on' | 'off' | 'mixed';
   /**
    * Whether to apply disabled style to the item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/attributes/disabled
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/attributes/disabled)
    */
   disabled?: boolean;
   /**
    * Whether to apply destructive style to the item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/attributes/destructive
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/attributes/destructive)
    */
   destructive?: boolean;
   /**
    * Whether to apply hidden style to the item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/attributes/hidden
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/attributes/hidden)
    */
   hidden?: boolean;
   /**
    * Whether to keep the menu presented after firing the element’s action.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/attributes/keepsmenupresented
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/attributes/keepsmenupresented)
    */
   keepsMenuPresented?: boolean;
   /**
@@ -1099,7 +1099,7 @@ export type NativeStackHeaderItemMenuAction = {
    * On iOS, the system displays this title in the discoverability heads-up display (HUD).
    * If this is not set, the HUD displays the title property.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uiaction/discoverabilitytitle
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uiaction/discoverabilitytitle)
    */
   discoverabilityLabel?: string;
 };
@@ -1124,7 +1124,7 @@ export type NativeStackHeaderItemMenuSubmenu = {
    *
    * Defaults to `false`.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayinline
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayinline)
    */
   inline?: boolean;
   /**
@@ -1134,13 +1134,13 @@ export type NativeStackHeaderItemMenuSubmenu = {
    *
    * Defaults to `default`.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayaspalette
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayaspalette)
    */
   layout?: 'default' | 'palette';
   /**
    * Whether to apply destructive style to the menu item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenuelement/attributes/destructive
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenuelement/attributes/destructive)
    */
   destructive?: boolean;
   /**
@@ -1148,7 +1148,7 @@ export type NativeStackHeaderItemMenuSubmenu = {
    *
    * Defaults to `false`.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/singleselection
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/singleselection)
    */
   multiselectable?: boolean;
   /**
@@ -1166,7 +1166,7 @@ export type NativeStackHeaderItemMenu = SharedHeaderItem & {
    * Whether the menu is a selection menu.
    * Tapping an item in a selection menu will add a checkmark to the selected item.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/changesselectionasprimaryaction
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/changesselectionasprimaryaction)
    */
   changesSelectionAsPrimaryAction?: boolean;
   /**
@@ -1182,7 +1182,7 @@ export type NativeStackHeaderItemMenu = SharedHeaderItem & {
      *
      * Defaults to `false`.
      *
-     * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/singleselection
+     * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/singleselection)
      */
     multiselectable?: boolean;
     /**
@@ -1192,7 +1192,7 @@ export type NativeStackHeaderItemMenu = SharedHeaderItem & {
      *
      * Defaults to `default`.
      *
-     * Read more: https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayaspalette
+     * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uimenu/options-swift.struct/displayaspalette)
      */
     layout?: 'default' | 'palette';
     /**
@@ -1226,7 +1226,7 @@ export type NativeStackHeaderItemCustom = {
    * Whether the background this item may share with other items in the bar should be hidden.
    * Only available from iOS 26.0 and later.
    *
-   * Read more: https://developer.apple.com/documentation/uikit/uibarbuttonitem/hidessharedbackground
+   * Read more: [Apple documentation](https://developer.apple.com/documentation/uikit/uibarbuttonitem/hidessharedbackground)
    */
   hidesSharedBackground?: boolean;
 };

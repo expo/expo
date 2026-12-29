@@ -170,7 +170,7 @@ export enum AppleMapsColorScheme {
 
 /**
  * @platform ios
- * @see https://developer.apple.com/documentation/mapkit/AppleMapPointOfInterestCategory
+ * @see [`MKPointOfInterestCategory`](https://developer.apple.com/documentation/mapkit/mkpointofinterestcategory)
  */
 export enum AppleMapPointOfInterestCategory {
   // Arts and culture

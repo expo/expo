@@ -45,6 +45,7 @@ const SKIP_HEADERS = new Set(['DESCRIPTION']);
 
 const FILE_TOKEN_REGEX = /(\.[\dA-Za-z][\w.-]*|[\dA-Za-z][\w.-]*\.[\dA-Za-z][\w.-]*)/g;
 const URL_REGEX = /https?:\/\/[^\s)]+/g;
+const PLACEHOLDER_URL_REGEX = /^https?:\/\/([^/]+\.)?example\.com\b/;
 const INLINE_TOKEN_REGEX = /(--[\d[\]a-z-]+(?:=<[^\s>]+>|=[^\s),.]+)?|\bstderr\b)/gi;
 
 export function parseUsageSections(usage: string): CommandSections {
@@ -239,6 +240,19 @@ function trimUrlSuffix(url: string): UrlPart {
   return { value, suffix };
 }
 
+function getUrlLabel(url: string) {
+  const [host, ...segments] = url
+    .replace(/^https?:\/\//, '')
+    .split('/')
+    .filter(Boolean);
+  const slug = segments.at(-1);
+  if (!slug) {
+    return host;
+  }
+  const words = slug.replaceAll('-', ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function normalizeBrokenUrls(text: string) {
   let normalized = text;
   const regex = /(https?:\/\/\S+)-\s+(\S+)/g;
@@ -277,10 +291,17 @@ export function renderInlineContent(text: string): ReactNode[] {
     const urlParts = splitUrls(normalizeBrokenUrls(normalizeAbbreviations(part)));
     urlParts.forEach((urlPart, urlIndex) => {
       if (urlPart.type === 'url') {
+        const key = `url-${index}-${urlIndex}`;
         nodes.push(
-          <A key={`url-${index}-${urlIndex}`} href={urlPart.value} openInNewTab>
-            {urlPart.value}
-          </A>
+          PLACEHOLDER_URL_REGEX.test(urlPart.value) ? (
+            <CODE key={key} className="text-xs">
+              {urlPart.value}
+            </CODE>
+          ) : (
+            <A key={key} href={urlPart.value} openInNewTab>
+              {getUrlLabel(urlPart.value)}
+            </A>
+          )
         );
         if (urlPart.suffix) {
           nodes.push(urlPart.suffix);
