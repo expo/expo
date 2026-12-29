@@ -25,7 +25,11 @@ export function useKeyboardManager({ enabled, focused }: { enabled: boolean; foc
 
     clearKeyboardTimeout();
 
-    const input = TextInput.State.currentlyFocusedInput();
+    // react-native-web exposes `currentlyFocusedField` but not `currentlyFocusedInput`.
+    const input =
+      typeof TextInput.State.currentlyFocusedInput === 'function'
+        ? TextInput.State.currentlyFocusedInput()
+        : ((TextInput.State.currentlyFocusedField?.() ?? null) as unknown as HostInstance | null);
 
     // When a page change begins, blur the currently focused input
     input?.blur();
