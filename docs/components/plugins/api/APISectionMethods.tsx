@@ -137,7 +137,7 @@ export const renderMethod = (
     const platforms = getAllTagData('platform', comment);
     return (
       <div
-        key={`method-signature-${method.name || name}-${parameters?.length ?? 0}`}
+        key={`method-signature-${method.name || name}-${overloadIndex}`}
         className={mergeClasses(
           !nested && STYLES_APIBOX,
           !nested && STYLES_APIBOX_NESTED,
