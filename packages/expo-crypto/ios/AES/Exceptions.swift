@@ -22,7 +22,7 @@ final class InvalidBase64Exception: Exception, @unchecked Sendable {
 final class NonceGenerationFailedException: GenericException<Int>,
   @unchecked Sendable {
   override var reason: String {
-    "Failed to generate IV of size '\(param)'"
+    "Failed to generate IV of size '\(param)', the maximum is 1024 bytes"
   }
 }
 
