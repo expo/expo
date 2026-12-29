@@ -67,7 +67,7 @@ export class VideoPlayer extends SharedObject<VideoPlayerEvents> {
   bufferedPosition: number = 0;
   bufferOptions: BufferOptions = {
     // The documented `preferredForwardBufferDuration` default differs per
-    // platform (Android: 20, iOS: 0); the mock uses the iOS value.
+    // platform (Android: 50, iOS: 0); the mock uses the iOS value.
     preferredForwardBufferDuration: 0,
     waitsToMinimizeStalling: true,
     minBufferForPlayback: 2,

@@ -15,6 +15,7 @@ export declare class VideoPlayer extends SharedObject<VideoPlayerEvents> {
 
   /**
    * Determines whether the player should automatically replay after reaching the end of the video.
+   * > On Android, the player downloads a remote video again on every loop unless [`useCaching`](#videosource) is set to `true`.
    * @default false
    */
   loop: boolean;
@@ -519,7 +520,7 @@ export type BufferOptions = {
    * On iOS when set to `0` the player will automatically decide appropriate buffer duration.
    *
    * Equivalent to [`AVPlayerItem.preferredForwardBufferDuration`](https://developer.apple.com/documentation/avfoundation/avplayeritem/1643630-preferredforwardbufferduration).
-   * @default Android: 20, iOS: 0
+   * @default Android: 50, iOS: 0
    * @platform android
    * @platform ios
    */
