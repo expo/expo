@@ -47,4 +47,7 @@ export {
   type GeofencingRegion,
   type GeofencingEvent,
   type GeofencingTaskOptions,
+  type WatchError,
+  type WatchStatus,
+  type WatchUpdate,
 } from './types';

@@ -53,6 +53,7 @@ export const nonLinkableTypes = [
   'ContextMenuContentProps',
   'CreateProps',
   'CreatePropsOption',
+  'Data',
   'DefaultRouterOptions',
   'DeletingOptions',
   'DependencyList',

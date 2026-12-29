@@ -1,3 +1,6 @@
+/**
+ * The reason a watcher stopped delivering updates.
+ */
 export type WatchError = {
   /**
    * A stable identifier of the failure, for branching in code.
