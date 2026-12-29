@@ -74,7 +74,7 @@ export async function convertFormDataAsync(
       // @ts-expect-error: File or ExpoBlob don't extend Blob but implement the interface.
       results.push(await entry.bytes());
     } else {
-      throw new Error('Unsupported FormDataPart implementation');
+      throw new Error(`Unsupported FormDataPart implementation for field "${name}". If you appended a React Native { uri, name, type } object, append a File from expo-file-system instead, e.g. formData.append('${name}', new File(uri))`);
     }
     results.push(`\r\n`);
   }
