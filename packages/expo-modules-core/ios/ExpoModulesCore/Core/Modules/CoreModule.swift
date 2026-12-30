@@ -143,16 +143,22 @@ internal final class CoreModule: Module {
     }
 
     // The runtime is created, prepared and stored on the main thread, which is the thread of the UI runtime.
-    // `DispatchQueue.main.sync` doesn't escape its closure and rethrows, so the closure can borrow the
-    // holder and the error reaches the caller directly.
-    if Thread.isMainThread {
+    try runOnMainThreadSync {
       try installUIRuntime(factory: factory, holder: uiRuntimeHolder, runtime: runtime, appContext: appContext)
-    } else {
-      try DispatchQueue.main.sync {
-        try installUIRuntime(factory: factory, holder: uiRuntimeHolder, runtime: runtime, appContext: appContext)
-      }
     }
   }
+}
+
+/// Runs `closure` on the main thread and waits for it. While the main thread waits for JavaScript in a synchronous
+/// event, it runs only the work that this React Native function sends, so `DispatchQueue.main.sync` can deadlock.
+private func runOnMainThreadSync(_ closure: () throws -> Void) throws {
+  var result: Result<Void, any Error>?
+  withoutActuallyEscaping(closure) { closure in
+    RCTUnsafeExecuteOnMainQueueSync {
+      result = Result(catching: closure)
+    }
+  }
+  try result?.get()
 }
 
 private func installUIRuntime(
