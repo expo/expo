@@ -2,4 +2,4 @@
 'expo-modules-core': patch
 ---
 
-[iOS] Fix `installOnUIRuntime` deadlocking when the main thread waits for JavaScript in a synchronous event.
+[iOS] Fix deadlocks in `installOnUIRuntime`, native constants and view lookups when the main thread waits for JavaScript in a synchronous event.
