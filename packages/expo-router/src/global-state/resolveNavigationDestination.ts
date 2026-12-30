@@ -2,6 +2,7 @@ import isEqual from '../../vendor/react-fast-compare';
 import type { RouteNode } from '../Route';
 import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import {
   appendInternalExpoRouterParams,
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
@@ -61,7 +62,7 @@ export function resolveNavigationDestination({
   action,
   withAnchor = false,
   internalParams = {},
-}: Options): DestinationAction | undefined {
+}: Options): DestinationAction | NavigationRejection {
   if (!supportedActionTypes.has(action.type)) {
     throw new Error(`Unsupported destination action type: ${action.type}`);
   }
@@ -174,7 +175,7 @@ function createResolvedAction({
 }: Omit<Options, 'action'> & {
   action: DestinationAction;
   rootRouteNode: RouteNode;
-}): DestinationAction | undefined {
+}): DestinationAction | NavigationRejection {
   const targetRoute = getFocusedRoute(targetState);
   if (!targetRoute) {
     return action;
@@ -199,8 +200,9 @@ function createResolvedAction({
   const baseAction = { ...action, payload };
   const entry = registry.get(navigationState.key);
   // A rejection at any level rejects the whole navigation, so no parent focuses this navigator.
-  if (entry?.isRejectedNavigation?.(baseAction)) {
-    return undefined;
+  const rejection = entry?.getRejection?.(baseAction);
+  if (rejection) {
+    return rejection;
   }
   const result = entry?.reduce(navigationState, baseAction);
   const selectedRoute = getSelection(result)?.route;
@@ -230,8 +232,8 @@ function createResolvedAction({
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.
     pop: pop === true || action.type === 'POP_TO',
   });
-  if (!childState) {
-    return undefined;
+  if ('rejectedRouteName' in childState) {
+    return childState;
   }
 
   return {
@@ -266,7 +268,7 @@ function resolveState({
   previewKey?: string;
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
-}): NavigationState | undefined {
+}): NavigationState | NavigationRejection {
   if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
@@ -289,8 +291,8 @@ function resolveState({
     withAnchor,
     internalParams,
   });
-  if (!action) {
-    return undefined;
+  if ('rejectedRouteName' in action) {
+    return action;
   }
   const result = registry.get(navigationState.key)?.reduce(navigationState, action);
   const selection = getSelection(result);

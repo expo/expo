@@ -4,6 +4,7 @@ import { sortRoutesWithInitial, useRouteSegments, type RouteNode } from '../Rout
 import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { resolveNavigationDestination } from '../global-state/resolveNavigationDestination';
 import type { RouterRegistry } from '../global-state/routerRegistry';
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import { resolveHref, resolveHrefStringWithSegments } from '../link/href';
 import type {
   LinkingOptions,
@@ -61,7 +62,7 @@ export function buildTabAction(
   state: NavigationState,
   registry: RouterRegistry,
   resetOnFocus?: boolean
-): NavigationAction | undefined {
+): NavigationAction | NavigationRejection {
   const { route, isSwitching } = getTabRoute(state, config.routeNode.route);
   const shouldResolve =
     config.deep || route?.state === undefined || Boolean(resetOnFocus && isSwitching);
@@ -91,7 +92,7 @@ export function buildTabAction(
         registry,
         action,
         // The resolver preserves the supplied action type.
-      }) as NavigationAction | undefined)
+      }) as NavigationAction | NavigationRejection)
     : action;
 }
 

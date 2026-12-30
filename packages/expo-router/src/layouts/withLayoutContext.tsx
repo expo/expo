@@ -45,16 +45,19 @@ export function useFilterScreenChildren<
 
     const screens: (ScreenProps<TOptions, TState, TEventMap> & { name: string })[] = [];
     const guardedRedirects: GuardedRedirects = new Map();
+    const rejectHandlers = new Map<string, ProtectedProps['onReject']>();
 
     function flattenChild(
       child: ReactNode,
       exclude = false,
-      redirectTo?: ProtectedProps['redirectTo']
+      redirectTo?: ProtectedProps['redirectTo'],
+      onReject?: ProtectedProps['onReject']
     ) {
       if (isScreen(child, contextKey)) {
         screens.push(child.props as ScreenProps<TOptions, TState, TEventMap> & { name: string });
         if (exclude) {
           guardedRedirects.set(child.props.name, redirectTo);
+          rejectHandlers.set(normalizeRouteName(child.props.name), onReject);
         }
         return;
       }
@@ -67,6 +70,7 @@ export function useFilterScreenChildren<
         } as ScreenProps<TOptions, TState, TEventMap> & { name: string });
         if (exclude) {
           guardedRedirects.set(child.props.name, redirectTo);
+          rejectHandlers.set(normalizeRouteName(child.props.name), onReject);
         }
         return;
       }
@@ -83,12 +87,14 @@ export function useFilterScreenChildren<
               'Open external URLs with `Linking.openURL`.'
           );
         }
-        // The outermost failing guard decides the redirect, so inner guards are not read.
+        // The outermost failing guard decides the redirect and the callback, so inner guards are
+        // not read.
         const guardFails = !exclude && !child.props.guard;
         const excludeChildren = exclude || guardFails;
         const childRedirectTo = guardFails ? child.props.redirectTo : redirectTo;
+        const childOnReject = guardFails ? child.props.onReject : onReject;
         Children.forEach(child.props.children, (protectedChild) => {
-          flattenChild(protectedChild, excludeChildren, childRedirectTo);
+          flattenChild(protectedChild, excludeChildren, childRedirectTo, childOnReject);
         });
         return;
       }
@@ -126,6 +132,7 @@ export function useFilterScreenChildren<
       screens,
       children: customChildren,
       guardedRedirects,
+      rejectHandlers,
     };
   }, [children]);
 }
@@ -183,10 +190,11 @@ export function withLayoutContext<
       const contextKey = useContextKey();
       const node = useRouteNode();
 
-      const { screens, guardedRedirects } = useFilterScreenChildren<TOptions, TState, TEventMap>(
-        userDefinedChildren,
-        { contextKey }
-      );
+      const { screens, guardedRedirects, rejectHandlers } = useFilterScreenChildren<
+        TOptions,
+        TState,
+        TEventMap
+      >(userDefinedChildren, { contextKey });
 
       const screenNames =
         processScreens && process.env.NODE_ENV !== 'production'
@@ -213,7 +221,10 @@ export function withLayoutContext<
       const sorted = useSortedScreens(processed ?? [], guardedRedirects);
 
       return (
-        <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
+        <GuardContextProvider
+          node={node}
+          guardedRedirects={guardedRedirects}
+          rejectHandlers={rejectHandlers}>
           {/* The navigator throws when it has no screens. */}
           {sorted.length ? <Nav {...props} id={contextKey} ref={ref} children={sorted} /> : null}
         </GuardContextProvider>

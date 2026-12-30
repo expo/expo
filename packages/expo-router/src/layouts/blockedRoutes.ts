@@ -9,16 +9,18 @@ import type {
 } from '../react-navigation/routers';
 import { getChainFromRouteKey } from '../react-navigation/routers/stateKeys';
 import { findRouteNodeByName } from '../routeNode';
-import { BlockedRoutesContext, type BlockedRoutes } from './BlockedRoutesContext';
+import {
+  BlockedRoutesContext,
+  type BlockedRoutes,
+  type NavigationRejection,
+} from './BlockedRoutesContext';
 
 type Replacements = BlockedRoutes['replacements'] | undefined;
 
 // The blocked routes of this layout's navigator. A nested navigator ignores the value of its parent.
-export function useBlockedReplacements(contextKey: string | undefined): Replacements {
+export function useBlockedRoutes(contextKey: string | undefined): BlockedRoutes | undefined {
   const blockedRoutes = use(BlockedRoutesContext);
-  return blockedRoutes && blockedRoutes.contextKey === contextKey
-    ? blockedRoutes.replacements
-    : undefined;
+  return blockedRoutes?.contextKey === contextKey ? blockedRoutes : undefined;
 }
 
 // The route that takes the place of the focused route when a guard removed it.
@@ -33,7 +35,7 @@ export function getFocusedReplacement(
     : undefined;
 }
 
-export function warnRejectedNavigation(href: string) {
+function warnRejectedNavigation(href: string) {
   if (process.env.NODE_ENV !== 'production') {
     console.warn(
       `Expo Router did not navigate to "${href}" because a \`Protected\` guard blocks the route and no \`redirectTo\` leads to a route that is not protected. ` +
@@ -73,6 +75,46 @@ export function redirectBlockedNavigation(
     ...action,
     payload: { ...payload, name: replacement.name, params: replacement.params },
   };
+}
+
+// The rejection of an action for which `redirectBlockedNavigation` returns `null`.
+export function getNavigationRejection(
+  action: NavigationAction,
+  routeNames: string[],
+  blockedRoutes: BlockedRoutes | undefined
+): NavigationRejection | undefined {
+  const routeName = getNavigationRouteName(action);
+  if (
+    !blockedRoutes ||
+    routeName === undefined ||
+    redirectBlockedNavigation(action, routeNames, blockedRoutes.replacements) !== null
+  ) {
+    return undefined;
+  }
+  const { getRejectHandlers } = blockedRoutes;
+  return {
+    rejectedRouteName: routeName.replace(/\/index$/, ''),
+    rejectHandlers: getRejectHandlers(),
+    getRejectHandlers,
+  };
+}
+
+// Calls the `onReject` of the guard that blocked the route, or warns when it has none. Call it only
+// after a commit, because reducers can run more than once.
+export function deliverNavigationRejection(
+  { rejectedRouteName, rejectHandlers, getRejectHandlers }: NavigationRejection,
+  href: string
+) {
+  const latestHandlers = getRejectHandlers();
+  // The guard can pass in the same commit that rejects the navigation. Its handlers are then gone.
+  const onReject = (latestHandlers.has(rejectedRouteName) ? latestHandlers : rejectHandlers).get(
+    rejectedRouteName
+  );
+  if (onReject) {
+    onReject({ href });
+  } else {
+    warnRejectedNavigation(href);
+  }
 }
 
 // Actions whose `payload.name` is the route to open. Other actions keep their payload.

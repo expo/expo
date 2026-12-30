@@ -8,10 +8,18 @@ import {
   type StackNavigationState,
 } from '../../react-navigation/routers';
 import { expectHandled } from '../../react-navigation/routers/__tests__/__fixtures__/expectHandled';
-import { resolveNavigationDestination } from '../resolveNavigationDestination';
+import { resolveNavigationDestination as resolveDestination } from '../resolveNavigationDestination';
 import type { RouterRegistry } from '../routerRegistry';
 import { node } from './__fixtures__/routeNode';
 import { entry } from './__fixtures__/routerEntry';
+
+function resolveNavigationDestination(options: Parameters<typeof resolveDestination>[0]) {
+  const action = resolveDestination(options);
+  if ('rejectedRouteName' in action) {
+    throw new Error('No navigator of these tests blocks a route.');
+  }
+  return action;
+}
 
 const tabs: NavigationState = {
   stale: false,

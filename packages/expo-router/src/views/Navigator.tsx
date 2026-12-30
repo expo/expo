@@ -64,6 +64,7 @@ export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRou
     screens,
     children: nonScreenChildren,
     guardedRedirects,
+    rejectHandlers,
   } = useFilterScreenChildren(children, {
     isCustomNavigator: true,
     contextKey,
@@ -78,7 +79,10 @@ export function Navigator<T extends UseNavigationBuilderRouter = typeof StackRou
   }
 
   return (
-    <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
+    <GuardContextProvider
+      node={node}
+      guardedRedirects={guardedRedirects}
+      rejectHandlers={rejectHandlers}>
       {sortedScreens.length ? (
         <NavigatorContent {...props} sortedScreens={sortedScreens}>
           {nonScreenChildren}

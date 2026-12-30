@@ -7,7 +7,10 @@ it('throws when a navigator has no route node', async () => {
 
   await expect(
     render(
-      <GuardContextProvider node={null} guardedRedirects={new Map([['secret', undefined]])}>
+      <GuardContextProvider
+        node={null}
+        guardedRedirects={new Map([['secret', undefined]])}
+        rejectHandlers={new Map()}>
         {null}
       </GuardContextProvider>
     )

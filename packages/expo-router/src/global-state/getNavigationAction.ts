@@ -1,6 +1,7 @@
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { resolveRedirects } from '../getRoutesRedirects';
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import { resolveHrefStringWithSegments } from '../link/href';
 import {
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
@@ -19,7 +20,7 @@ export type NavigationResolution =
   | { status: 'external'; href: string }
   | { status: 'invalid'; href: string }
   // A mounted navigator rejects the navigation to a blocked route.
-  | { status: 'rejected' };
+  | { status: 'rejected'; rejection: NavigationRejection };
 
 export type NavigateActionConfig = {
   registry: RouterRegistry;
@@ -80,5 +81,7 @@ export function getNavigateAction(
     internalParams,
   });
 
-  return action ? { status: 'action', action } : { status: 'rejected' };
+  return 'rejectedRouteName' in action
+    ? { status: 'rejected', rejection: action }
+    : { status: 'action', action };
 }

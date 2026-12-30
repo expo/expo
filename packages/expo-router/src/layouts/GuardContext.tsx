@@ -18,8 +18,13 @@ import {
 import type { RouteReplacement } from '../react-navigation/routers';
 import { getValidInitialRoute } from '../routeNode';
 import type { Href } from '../types';
+import useLatestCallback from '../utils/useLatestCallback';
 import type { ProtectedProps, ProtectedRedirectRoute } from '../views/Protected';
-import { BlockedRoutesContext, type BlockedRoutes } from './BlockedRoutesContext';
+import {
+  BlockedRoutesContext,
+  type BlockedRoutes,
+  type RejectHandlers,
+} from './BlockedRoutesContext';
 
 // The `redirectTo` of the outermost failing guard of each guarded route. A route without
 // `redirectTo`, or with a route name of the navigator, is blocked: the navigator does not declare it.
@@ -42,18 +47,29 @@ const GuardFallbackContext = createContext<GuardFallback[]>([]);
 export function GuardContextProvider({
   node,
   guardedRedirects,
+  rejectHandlers,
   children,
 }: {
   node: RouteNode | null;
   guardedRedirects: GuardedRedirects;
+  rejectHandlers: RejectHandlers;
   children: ReactNode;
 }) {
   const parentFallbacks = use(GuardFallbackContext);
   const params = use(LocalRouteParamsContext);
+  const getRejectHandlers = useLatestCallback(() => rejectHandlers);
   const guardConfigurationKey = serializeGuardedRedirects(guardedRedirects);
   const { fallbacks, navigatorFallback, resolvedGuards, blockedRoutes } = useMemo(
-    () => computeGuardState(node, guardedRedirects, params, parentFallbacks),
-    [node, node?.children, node?.contextKey, params, parentFallbacks, guardConfigurationKey]
+    () => computeGuardState(node, guardedRedirects, params, parentFallbacks, getRejectHandlers),
+    [
+      node,
+      node?.children,
+      node?.contextKey,
+      params,
+      parentFallbacks,
+      guardConfigurationKey,
+      getRejectHandlers,
+    ]
   );
   useWarnLinkRedirects(node?.contextKey, resolvedGuards);
   // A route with an href `redirectTo` stays declared and renders its redirect.
@@ -114,7 +130,8 @@ function computeGuardState(
   node: RouteNode | null,
   guardedRedirects: GuardedRedirects,
   params: object | undefined,
-  parentFallbacks: GuardFallback[]
+  parentFallbacks: GuardFallback[],
+  getRejectHandlers: BlockedRoutes['getRejectHandlers']
 ) {
   if (!node) {
     throw new Error(
@@ -137,14 +154,15 @@ function computeGuardState(
     fallbacks,
     navigatorFallback,
     resolvedGuards: resolveGuardRedirects(node, guardedRedirects),
-    blockedRoutes: getBlockedRoutes(node, guardedRedirects, navigatorFallback),
+    blockedRoutes: getBlockedRoutes(node, guardedRedirects, navigatorFallback, getRejectHandlers),
   };
 }
 
 function getBlockedRoutes(
   node: RouteNode,
   guardedRedirects: GuardedRedirects,
-  navigatorFallback: GuardFallback | undefined
+  navigatorFallback: GuardFallback | undefined,
+  getRejectHandlers: BlockedRoutes['getRejectHandlers']
 ): BlockedRoutes | undefined {
   const blockedNames = Array.from(guardedRedirects.keys()).filter((name) =>
     isRouteBlocked(name, guardedRedirects, node)
@@ -163,7 +181,7 @@ function getBlockedRoutes(
     replacements.set(normalizedName, replacement);
     replacements.set(`${normalizedName}/index`, replacement);
   }
-  return { contextKey: node.contextKey, replacements };
+  return { contextKey: node.contextKey, replacements, getRejectHandlers };
 }
 
 export function isRouteBlocked(
