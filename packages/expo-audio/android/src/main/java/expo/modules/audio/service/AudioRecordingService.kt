@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import expo.modules.audio.AudioRecorder
+import expo.modules.audio.AudioStream
 import expo.modules.audio.getRecordingServiceErrorMessage
 import expo.modules.kotlin.AppContext
 import java.lang.ref.WeakReference
@@ -22,6 +23,7 @@ private const val TAG = "AudioRecordingService"
 class AudioRecordingService : Service() {
   private val binder = AudioRecordingServiceBinder(this)
   private val activeRecorders = mutableSetOf<WeakReference<AudioRecorder>>()
+  private val activeStreams = mutableSetOf<WeakReference<AudioStream>>()
   private val recorderLock = Any()
   private var notificationId = NOTIFICATION_ID
 
@@ -41,11 +43,19 @@ class AudioRecordingService : Service() {
     createNotificationChannelIfNeeded()
   }
 
+  private fun hasActiveClientsLocked(): Boolean {
+    activeRecorders.removeAll { it.get() == null }
+    activeStreams.removeAll { it.get() == null }
+    return activeRecorders.isNotEmpty() || activeStreams.isNotEmpty()
+  }
+
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       ACTION_START_RECORDING -> {
-        if (activeRecorders.isNotEmpty()) {
-          startForegroundWithNotification()
+        synchronized(recorderLock) {
+          if (hasActiveClientsLocked() && !isRunningForeground) {
+            startForegroundWithNotification()
+          }
         }
       }
       ACTION_STOP_RECORDING -> {
@@ -100,6 +110,7 @@ class AudioRecordingService : Service() {
       .setContentText("Tap to return to app")
       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
       .setOngoing(true)
+      .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .setContentIntent(contentIntent)
       .addAction(
         android.R.drawable.ic_delete,
@@ -109,14 +120,15 @@ class AudioRecordingService : Service() {
       .setCategory(NotificationCompat.CATEGORY_SERVICE)
       .setSilent(true)
       .setShowWhen(false)
-      .setVisibility(NotificationCompat.VISIBILITY_SECRET) // Hide from lock screen on secure devices
+      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .build()
   }
 
-  private fun startForegroundWithNotification() {
+  private fun startForegroundWithNotification(): Boolean {
+    createNotificationChannelIfNeeded()
     val notification = buildNotification()
 
-    try {
+    return try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         startForeground(
           notificationId,
@@ -127,12 +139,15 @@ class AudioRecordingService : Service() {
         startForeground(notificationId, notification)
       }
       isRunningForeground = true
+      true
     } catch (e: Exception) {
+      Log.w(TAG, "Failed to start foreground recording service", e)
       appContext?.jsLogger?.error(
         getRecordingServiceErrorMessage("Failed to start the expo-audio foreground service for background recording"),
         e
       )
       isRunningForeground = false
+      false
     }
   }
 
@@ -146,12 +161,15 @@ class AudioRecordingService : Service() {
       activeRecorders.removeAll { it.get() == null }
 
       if (activeRecorders.any { it.get() === recorder }) {
+        if (!isRunningForeground) {
+          startForegroundWithNotification()
+        }
         return
       }
 
       activeRecorders.add(WeakReference(recorder))
 
-      if (activeRecorders.size == 1 || !isRunningForeground) {
+      if (!isRunningForeground) {
         startForegroundWithNotification()
       }
     }
@@ -159,9 +177,48 @@ class AudioRecordingService : Service() {
 
   fun unregisterRecorder(recorder: AudioRecorder) {
     synchronized(recorderLock) {
-      activeRecorders.removeAll { it.get() == recorder || it.get() == null }
+      activeRecorders.removeAll { it.get() === recorder || it.get() == null }
 
-      if (activeRecorders.isEmpty()) {
+      if (!hasActiveClientsLocked()) {
+        stopForegroundWithNotification()
+        stopSelf()
+      }
+    }
+  }
+
+  fun registerStream(stream: AudioStream): Boolean {
+    synchronized(recorderLock) {
+      activeStreams.removeAll { it.get() == null }
+
+      if (activeStreams.any { it.get() === stream }) {
+        return if (!isRunningForeground) {
+          startForegroundWithNotification()
+        } else {
+          true
+        }
+      }
+
+      activeStreams.add(WeakReference(stream))
+
+      if (!isRunningForeground) {
+        val started = startForegroundWithNotification()
+        if (!started) {
+          activeStreams.removeAll { it.get() === stream }
+          if (!hasActiveClientsLocked()) {
+            stopSelf()
+          }
+          return false
+        }
+      }
+      return true
+    }
+  }
+
+  fun unregisterStream(stream: AudioStream) {
+    synchronized(recorderLock) {
+      activeStreams.removeAll { it.get() === stream || it.get() == null }
+
+      if (!hasActiveClientsLocked()) {
         stopForegroundWithNotification()
         stopSelf()
       }
@@ -169,12 +226,17 @@ class AudioRecordingService : Service() {
   }
 
   private fun stopRecordingAndService() {
+    val recordersToStop: List<AudioRecorder>
+    val streamsToStop: List<AudioStream>
     synchronized(recorderLock) {
-      activeRecorders.forEach { weakRef ->
-        weakRef.get()?.stopRecording()
-      }
+      recordersToStop = activeRecorders.mapNotNull { it.get() }
+      streamsToStop = activeStreams.mapNotNull { it.get() }
       activeRecorders.clear()
+      activeStreams.clear()
     }
+
+    recordersToStop.forEach { it.stopRecording() }
+    streamsToStop.forEach { it.stop() }
 
     stopForegroundWithNotification()
     stopSelf()
@@ -190,6 +252,7 @@ class AudioRecordingService : Service() {
     stopForegroundWithNotification()
     synchronized(recorderLock) {
       activeRecorders.clear()
+      activeStreams.clear()
     }
   }
 

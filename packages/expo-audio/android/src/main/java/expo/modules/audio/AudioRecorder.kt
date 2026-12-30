@@ -278,7 +278,7 @@ class AudioRecorder @JS constructor(
     var stopFailed = false
     var stopError: String? = null
 
-    if (useForegroundService) {
+    if (serviceConnectionDelegate.isInitialized()) {
       serviceConnection.recordingServiceBinder?.service?.unregisterRecorder(this)
     }
 
@@ -414,12 +414,9 @@ class AudioRecorder @JS constructor(
 
     if (serviceConnectionDelegate.isInitialized()) {
       serviceConnection.release()
-
-      if (useForegroundService) {
-        serviceConnection.recordingServiceBinder?.service?.unregisterRecorder(this)
-        serviceConnection.unbind()
-        serviceConnection.cleanup()
-      }
+      serviceConnection.recordingServiceBinder?.service?.unregisterRecorder(this)
+      serviceConnection.unbind()
+      serviceConnection.cleanup()
     }
     reset()
   }
@@ -478,9 +475,8 @@ class AudioRecorder @JS constructor(
       MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED -> {
         val url = currentFileUrl()
 
-        if (useForegroundService) {
+        if (serviceConnectionDelegate.isInitialized()) {
           serviceConnection.recordingServiceBinder?.service?.unregisterRecorder(this)
-          // Unbind the service connection
           serviceConnection.unbind()
         }
 
