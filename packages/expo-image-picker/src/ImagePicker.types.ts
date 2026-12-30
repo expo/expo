@@ -303,17 +303,18 @@ export type ImagePickerAsset = {
    * Otherwise, it is `null` on Android and iOS, or `undefined` on web.
    *
    * The encoded format depends on the platform:
-   * - **Android:** Original file bytes when `quality` is `1` (the default), or JPEG data when
-   *   `quality` is less than `1`. With `allowsEditing` enabled and `quality` set to `1`, cropped
-   *   PNG, GIF, BMP, and WebP images return PNG bytes. Videos return `null`.
+   * - **Android:** Original file bytes when `quality` is `1` (the default). When `quality` is less
+   *   than `1`, always JPEG data, even when `mimeType` differs. With `allowsEditing` enabled and
+   *   `quality` set to `1`, cropped PNG, GIF, BMP, and WebP images return PNG bytes, and other
+   *   formats return JPEG bytes. Videos return `null`.
    * - **iOS:** Always JPEG data for images regardless of the original file format (such as HEIC or
-   *   PNG), even when `mimeType` differs. Live Photos return the original photo resource bytes, and
-   *   videos return `null`.
-   * - **Web:** Original selected file bytes (such as JPEG or PNG) matching `mimeType`. The picker
-   *   does not convert files to JPEG.
+   *   PNG), even when `mimeType` differs. Assets with a `type` of `'livePhoto'` return the original
+   *   photo resource bytes, and videos return `null`.
+   * - **Web:** Original selected file bytes (such as JPEG or PNG) matching `mimeType`. Videos also
+   *   return their original file bytes.
    *
    * To use `base64` as the source of an `Image` element, prepend a data URL prefix that matches
-   * the encoded format. For images picked with the default `quality` of `1`:
+   * the encoded format. For assets with a `type` of `'image'` and the default `quality` of `1`:
    * ```tsx
    * const mimeType =
    *   Platform.OS === 'ios'
