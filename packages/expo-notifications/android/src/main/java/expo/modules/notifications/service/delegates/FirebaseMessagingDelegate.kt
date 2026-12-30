@@ -37,6 +37,56 @@ open class FirebaseMessagingDelegate(protected val context: Context) : FirebaseM
       sTokenListeners.remove(listener)
     }
 
+    private val registrationListeners = mutableSetOf<(String) -> Unit>()
+    private var pendingRegistration: String? = null
+
+    private fun registrationPreferences(context: Context) =
+      context.getSharedPreferences("expo.modules.notifications.fcm", Context.MODE_PRIVATE)
+
+    internal fun getFcmRegistrationGeneration(context: Context): String? =
+      registrationPreferences(context).getString("generation", null)
+
+    @Synchronized
+    internal fun addRegistrationListener(listener: (String) -> Unit) {
+      registrationListeners.add(listener)
+      pendingRegistration?.let(listener)
+      pendingRegistration = null
+    }
+
+    @Synchronized
+    internal fun removeRegistrationListener(listener: (String) -> Unit) {
+      registrationListeners.remove(listener)
+    }
+
+    @Synchronized
+    internal fun notifyRegistrationListeners(context: Context, installationId: String) {
+      val preferences = registrationPreferences(context)
+      if (preferences.getBoolean("unregistered", false)) {
+        preferences.edit().remove("unregistered").apply()
+      }
+      if (registrationListeners.isEmpty()) {
+        // Auto-init can register before React starts observing.
+        pendingRegistration = installationId
+      } else {
+        registrationListeners.forEach { it(installationId) }
+      }
+    }
+
+    @Synchronized
+    internal fun invalidateRegistration(context: Context, installationId: String? = null) {
+      if (installationId == null || installationId == pendingRegistration) {
+        pendingRegistration = null
+      }
+      val preferences = registrationPreferences(context)
+      if (!preferences.getBoolean("unregistered", false)) {
+        // Both the explicit unregister task and the service callback can report one unregistration.
+        preferences.edit()
+          .putBoolean("unregistered", true)
+          .putString("generation", UUID.randomUUID().toString())
+          .apply()
+      }
+    }
+
     /**
      * A set of background task consumers, notified when a notification is received
      * while the app is not in the foreground.
@@ -77,6 +127,10 @@ open class FirebaseMessagingDelegate(protected val context: Context) : FirebaseM
   override fun onNewToken(token: String) {
     sTokenListeners.forEach { it(token) }
   }
+
+  override fun onRegistered(installationId: String) = notifyRegistrationListeners(context, installationId)
+
+  override fun onUnregistered(installationId: String) = invalidateRegistration(context, installationId)
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     // the entry point for notifications. For its behavior, see table at https://firebase.google.com/docs/cloud-messaging/android/receive

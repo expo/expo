@@ -2,181 +2,179 @@ import { CodedError, Platform, UnavailabilityError } from 'expo';
 import * as Application from 'expo-application';
 
 import ServerRegistrationModule from '../ServerRegistrationModule';
-import type { DevicePushToken } from '../Tokens.types';
+import type { DevicePushToken, ExpoPushTokenOptions, FcmTargetType } from '../Tokens.types';
 import { computeNextBackoffInterval } from './backoff';
+import { getFcmRegistrationGeneration, getFcmTargetType } from './devicePushToken';
 
 const updateDevicePushTokenUrl = 'https://exp.host/--/api/v2/push/updateDeviceToken';
+const REGISTRATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-const LAST_TOKEN_KEY = 'lastRegisteredDeviceToken';
+type RegistrationOverrides = Pick<
+  ExpoPushTokenOptions,
+  'deviceId' | 'applicationId' | 'development' | 'type'
+>;
 
-type StoredTokenData = {
+type RegisteredDevice = {
   deviceToken: string;
+  deviceId?: string;
   appId: string | null;
   development: boolean;
   type: string;
-  registeredAt: number;
+  fcmTargetType?: FcmTargetType;
+  fcmRegistrationGeneration?: string;
 };
 
-// Force re-registration after 7 days even if nothing changed, in case the
-// server lost the device record (cleanup, migration, etc.).
-const REGISTRATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export type DevicePushTokenRegistration = {
+  isEnabled: boolean;
+  registrationOverrides?: RegistrationOverrides;
+  lastRegisteredDeviceToken?: RegisteredDevice & { registeredAt: number };
+};
 
-async function getLastRegisteredTokenDataAsync(): Promise<StoredTokenData | null> {
-  try {
-    if (!ServerRegistrationModule.getRegistrationInfoAsync) {
-      return null;
-    }
-    const info = await ServerRegistrationModule.getRegistrationInfoAsync();
-    if (!info) {
-      return null;
-    }
-    const parsed = JSON.parse(info);
-    return parsed?.[LAST_TOKEN_KEY] ?? null;
-  } catch {
-    return null;
-  }
+let pendingWrites = Promise.resolve();
+let autoUpdate: AbortController | undefined;
+let cacheNeedsRefresh = false;
+
+export function invalidateRegistrationCache() {
+  cacheNeedsRefresh = true;
 }
 
-async function setLastRegisteredTokenDataAsync(tokenData: StoredTokenData): Promise<void> {
-  try {
-    if (
-      !ServerRegistrationModule.getRegistrationInfoAsync ||
-      !ServerRegistrationModule.setRegistrationInfoAsync
-    ) {
-      return;
-    }
-    const info = await ServerRegistrationModule.getRegistrationInfoAsync();
-    const existing = info ? JSON.parse(info) : {};
-    existing[LAST_TOKEN_KEY] = tokenData;
-    await ServerRegistrationModule.setRegistrationInfoAsync(JSON.stringify(existing));
-  } catch {
-    // Best-effort — next app open will re-register
-  }
+// Reserve a place before resolving native inputs. Only the server write and its cache commit
+// need to wait for the preceding write. A preparation failure must not release its predecessor.
+export function enqueueRegistrationWrite<Input, Result>(
+  input: Input | Promise<Input>,
+  write: (input: Input) => Promise<Result>,
+  supersedePreviousUpdate = false
+): Promise<Result> {
+  const previous = pendingWrites;
+  const previousUpdate = supersedePreviousUpdate ? autoUpdate : undefined;
+  const result = Promise.all([previous, input]).then(async ([, value]) => {
+    const result = await write(value);
+    previousUpdate?.abort();
+    return result;
+  });
+  pendingWrites = Promise.allSettled([previous, result]).then(() => {});
+  return result;
 }
 
-/**
- * Returns `true` if the device token or metadata has changed since the last
- * successful registration, or if the check cannot be performed (fail-open).
- */
-export async function hasDeviceTokenChangedAsync(token: DevicePushToken): Promise<boolean> {
-  try {
-    const development = await shouldUseDevelopmentNotificationService();
-    const lastTokenData = await getLastRegisteredTokenDataAsync();
+export function startAutoUpdate() {
+  autoUpdate?.abort();
+  autoUpdate = new AbortController();
+  return autoUpdate.signal;
+}
 
-    if (lastTokenData == null) {
-      return true;
-    }
+async function readRegistrationAsync(): Promise<DevicePushTokenRegistration | null> {
+  const info = await ServerRegistrationModule.getRegistrationInfoAsync?.();
+  return info ? JSON.parse(info) : null;
+}
 
-    const age = Date.now() - (lastTokenData.registeredAt ?? 0);
-    if (age < 0 || age >= REGISTRATION_TTL_MS) {
-      return true;
-    }
-
-    return (
-      token.data !== lastTokenData.deviceToken ||
-      Application.applicationId !== lastTokenData.appId ||
-      development !== lastTokenData.development ||
-      getTypeOfToken(token) !== lastTokenData.type
-    );
-  } catch {
-    return true;
+async function saveRegistrationAsync(
+  registration: DevicePushTokenRegistration,
+  device: RegisteredDevice
+) {
+  if (!ServerRegistrationModule.setRegistrationInfoAsync) {
+    throw new UnavailabilityError('ServerRegistrationModule', 'setRegistrationInfoAsync');
   }
+  await ServerRegistrationModule.setRegistrationInfoAsync(
+    JSON.stringify({
+      ...registration,
+      lastRegisteredDeviceToken: { ...device, registeredAt: Date.now() },
+    })
+  );
+  cacheNeedsRefresh = false;
+}
+
+export async function saveExpoRegistrationAsync(
+  options: ExpoPushTokenOptions,
+  device: RegisteredDevice
+) {
+  const { deviceId, applicationId, type, development } = options;
+  await saveRegistrationAsync(
+    {
+      ...(await readRegistrationAsync().catch(() => null)),
+      isEnabled: true,
+      registrationOverrides: { deviceId, applicationId, type, development },
+    },
+    device
+  );
+}
+
+async function getUpdateBodyAsync(token: DevicePushToken, overrides: RegistrationOverrides = {}) {
+  const [development, deviceId] = await Promise.all([
+    overrides.development ?? shouldUseDevelopmentNotificationService(),
+    overrides.deviceId || getDeviceIdAsync(),
+  ]);
+  const type = overrides.type || getTypeOfToken(token);
+  return {
+    deviceId: deviceId.toLowerCase(),
+    development,
+    deviceToken: token.data,
+    appId: overrides.applicationId || Application.applicationId,
+    type,
+    fcmTargetType: getFcmTargetType(token, type),
+  };
+}
+
+function hasChanged(registration: DevicePushTokenRegistration, device: RegisteredDevice) {
+  const last = registration.lastRegisteredDeviceToken;
+  if (!last) return true;
+  const age = Date.now() - last.registeredAt;
+  return (
+    !(age >= 0 && age < REGISTRATION_TTL_MS) ||
+    (last.deviceId !== undefined && last.deviceId !== device.deviceId) ||
+    last.deviceToken !== device.deviceToken ||
+    last.appId !== device.appId ||
+    last.development !== device.development ||
+    last.type !== device.type ||
+    (last.type === 'fcm' ? (last.fcmTargetType ?? 'token') : undefined) !== device.fcmTargetType ||
+    last.fcmRegistrationGeneration !== device.fcmRegistrationGeneration
+  );
 }
 
 export async function updateDevicePushTokenAsync(signal: AbortSignal, token: DevicePushToken) {
-  const doUpdateDevicePushTokenAsync = async (retry: () => void) => {
-    const [development, deviceId] = await Promise.all([
-      shouldUseDevelopmentNotificationService(),
-      getDeviceIdAsync(),
-    ]);
-    const body = {
-      deviceId: deviceId.toLowerCase(),
-      development,
-      deviceToken: token.data,
-      appId: Application.applicationId,
-      type: getTypeOfToken(token),
-    };
-
-    try {
-      const response = await fetch(updateDevicePushTokenUrl, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-        signal,
-      });
-
-      // Help debug erroring servers
-      if (!response.ok) {
-        console.debug(
-          '[expo-notifications] Error encountered while updating the device push token with the server:',
-          await response.text()
-        );
-      }
-
-      if (response.ok) {
-        await setLastRegisteredTokenDataAsync({
-          deviceToken: token.data,
-          appId: Application.applicationId,
-          development,
-          type: getTypeOfToken(token),
-          registeredAt: Date.now(),
+  const generation = getFcmRegistrationGeneration(token);
+  let retries = 0;
+  while (!signal.aborted) {
+    const retry = await enqueueRegistrationWrite(token, async (token) => {
+      if (signal.aborted) return false;
+      const registration = await readRegistrationAsync();
+      if (!registration?.isEnabled) return false;
+      const body = await getUpdateBodyAsync(token, registration.registrationOverrides);
+      const device = { ...body, fcmRegistrationGeneration: generation };
+      if (signal.aborted || (!cacheNeedsRefresh && !hasChanged(registration, device))) return false;
+      try {
+        // An aborted fetch can still commit on the server. Let an in-flight write finish before
+        // sending its replacement. The signal cancels queued writes and further retries.
+        invalidateRegistrationCache();
+        const response = await fetch(updateDevicePushTokenUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
         });
+        if (!response.ok) {
+          console.debug(
+            '[expo-notifications] Error encountered while updating the device push token with the server:',
+            await response.text()
+          );
+          return true;
+        }
+      } catch (error) {
+        if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) return false;
+        console.warn(
+          '[expo-notifications] Error thrown while updating the device push token with the server:',
+          error
+        );
+        return true;
       }
-
-      // Retry if request failed
-      if (!response.ok) {
-        retry();
+      try {
+        await saveRegistrationAsync(registration, device);
+      } catch {
+        // The next registration will repeat this write if the cache cannot be saved.
       }
-    } catch (error: any) {
-      // Depending on the fetch implementation, an aborted request may reject
-      // with `AbortError` or a native cancellation error.
-      if (signal.aborted || (typeof error === 'object' && error?.name === 'AbortError')) {
-        // An aborted request is not a failure, so don't log or retry it.
-        return;
-      }
-
-      console.warn(
-        '[expo-notifications] Error thrown while updating the device push token with the server:',
-        error
-      );
-
-      retry();
-    }
-  };
-
-  let shouldTry = true;
-  const retry = () => {
-    shouldTry = true;
-  };
-
-  let retriesCount = 0;
-  const initialBackoff = 500; // 0.5 s
-  const backoffOptions = {
-    maxBackoff: 2 * 60 * 1000, // 2 minutes
-  };
-  let nextBackoffInterval = computeNextBackoffInterval(
-    initialBackoff,
-    retriesCount,
-    backoffOptions
-  );
-
-  while (shouldTry && !signal.aborted) {
-    // Will be set to true by `retry` if it's called
-    shouldTry = false;
-    await doUpdateDevicePushTokenAsync(retry);
-
-    // Do not wait if we won't retry
-    if (shouldTry && !signal.aborted) {
-      nextBackoffInterval = computeNextBackoffInterval(
-        initialBackoff,
-        retriesCount,
-        backoffOptions
-      );
-      retriesCount += 1;
-      await new Promise((resolve) => setTimeout(resolve, nextBackoffInterval));
-    }
+      return false;
+    });
+    if (!retry || signal.aborted) return;
+    const delay = computeNextBackoffInterval(500, retries++, { maxBackoff: 2 * 60 * 1000 });
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
 }
 

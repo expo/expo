@@ -32,6 +32,12 @@ export type NotificationsPluginProps = {
    */
   defaultChannel?: string;
   /**
+   * Register with Firebase Cloud Messaging using a Firebase Installation ID.
+   * @default false
+   * @platform android
+   */
+  useFcmInstallationId?: boolean;
+  /**
    * Array of local paths to sound files (.wav recommended) that can be used as custom notification sounds.
    */
   sounds?: string[];

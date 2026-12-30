@@ -1,14 +1,13 @@
 import * as Application from 'expo-application';
 
+import PushTokenManager from '../../PushTokenManager';
 import ServerRegistrationModule from '../../ServerRegistrationModule';
 import type { DevicePushToken } from '../../Tokens.types';
-import {
-  updateDevicePushTokenAsync,
-  hasDeviceTokenChangedAsync,
-} from '../updateDevicePushTokenAsync';
+import { updateDevicePushTokenAsync } from '../updateDevicePushTokenAsync';
 
 const TOKEN: DevicePushToken = { type: 'ios', data: 'i-am-token' };
 
+jest.mock('../../PushTokenManager', () => ({}));
 jest.mock('../../ServerRegistrationModule', () => ({
   getInstallationIdAsync: () => 'abcdefg',
   getRegistrationInfoAsync: jest.fn(),
@@ -40,10 +39,39 @@ describe('given valid registration info', () => {
 
   beforeEach(() => {
     global.fetch.mockClear();
+    jest
+      .mocked(ServerRegistrationModule.getRegistrationInfoAsync!)
+      .mockResolvedValue(JSON.stringify({ isEnabled: true }));
   });
 
   afterAll(() => {
     global.fetch = originalFetch;
+  });
+
+  it('uploads and caches the address kind when an Android installation switches to FID', async () => {
+    const fid = { type: 'android', data: 'same-address', fcmTargetType: 'fid' } as const;
+    jest.mocked(ServerRegistrationModule.getRegistrationInfoAsync!).mockResolvedValue(
+      JSON.stringify({
+        isEnabled: true,
+        lastRegisteredDeviceToken: {
+          deviceToken: fid.data,
+          type: 'fcm',
+          appId: Application.applicationId,
+          development: false,
+          registeredAt: Date.now(),
+        },
+      })
+    );
+    global.fetch.mockResolvedValue(successResponse);
+    await updateDevicePushTokenAsync(new AbortController().signal, fid);
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toMatchObject({
+      type: 'fcm',
+      fcmTargetType: 'fid',
+      deviceToken: fid.data,
+    });
+    const saved = jest.mocked(ServerRegistrationModule.setRegistrationInfoAsync!).mock
+      .lastCall?.[0];
+    expect(JSON.parse(String(saved)).lastRegisteredDeviceToken.fcmTargetType).toBe('fid');
   });
 
   it('submits the request to proper URL', async () => {
@@ -118,7 +146,8 @@ describe('given valid registration info', () => {
   });
 });
 
-describe('hasDeviceTokenChangedAsync', () => {
+describe('automatic registration cache', () => {
+  const originalFetch = global.fetch;
   const mockedGetRegistrationInfoAsync =
     ServerRegistrationModule.getRegistrationInfoAsync as jest.MockedFunction<
       NonNullable<typeof ServerRegistrationModule.getRegistrationInfoAsync>
@@ -126,21 +155,29 @@ describe('hasDeviceTokenChangedAsync', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    global.fetch = jest.fn().mockResolvedValue({ ok: true });
   });
 
-  it('returns true when no stored data exists', async () => {
+  afterAll(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('skips registration when no stored data exists', async () => {
     mockedGetRegistrationInfoAsync.mockResolvedValue(null);
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('returns true when stored data has no lastRegisteredDeviceToken key', async () => {
+  it('updates when stored data has no lastRegisteredDeviceToken key', async () => {
     mockedGetRegistrationInfoAsync.mockResolvedValue(JSON.stringify({ isEnabled: true }));
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('returns false when all fields match and TTL is valid', async () => {
+  it('skips the update when all fields match and TTL is valid', async () => {
     mockedGetRegistrationInfoAsync.mockResolvedValue(
       JSON.stringify({
+        isEnabled: true,
         lastRegisteredDeviceToken: {
           deviceToken: TOKEN.data,
           appId: Application.applicationId,
@@ -150,12 +187,38 @@ describe('hasDeviceTokenChangedAsync', () => {
         },
       })
     );
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(false);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('returns true when deviceToken differs', async () => {
+  it('uploads the same FID again after a successful unregistration', async () => {
+    const fid = { type: 'android', data: 'same-fid', fcmTargetType: 'fid' } as const;
     mockedGetRegistrationInfoAsync.mockResolvedValue(
       JSON.stringify({
+        isEnabled: true,
+        lastRegisteredDeviceToken: {
+          deviceToken: fid.data,
+          appId: Application.applicationId,
+          development: false,
+          type: 'fcm',
+          fcmTargetType: 'fid',
+          registeredAt: Date.now(),
+        },
+      })
+    );
+    Object.assign(PushTokenManager, { fcmRegistrationGeneration: 'after-unregister' });
+    try {
+      await updateDevicePushTokenAsync(new AbortController().signal, fid);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.assign(PushTokenManager, { fcmRegistrationGeneration: undefined });
+    }
+  });
+
+  it('updates when deviceToken differs', async () => {
+    mockedGetRegistrationInfoAsync.mockResolvedValue(
+      JSON.stringify({
+        isEnabled: true,
         lastRegisteredDeviceToken: {
           deviceToken: 'different-token',
           appId: Application.applicationId,
@@ -165,13 +228,15 @@ describe('hasDeviceTokenChangedAsync', () => {
         },
       })
     );
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('returns true when TTL has expired', async () => {
+  it('updates when TTL has expired', async () => {
     const eightDaysAgo = Date.now() - 8 * 24 * 60 * 60 * 1000;
     mockedGetRegistrationInfoAsync.mockResolvedValue(
       JSON.stringify({
+        isEnabled: true,
         lastRegisteredDeviceToken: {
           deviceToken: TOKEN.data,
           appId: Application.applicationId,
@@ -181,13 +246,15 @@ describe('hasDeviceTokenChangedAsync', () => {
         },
       })
     );
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('returns true when registeredAt is in the future (clock skew)', async () => {
+  it('updates when registeredAt is in the future (clock skew)', async () => {
     const oneHourInFuture = Date.now() + 60 * 60 * 1000;
     mockedGetRegistrationInfoAsync.mockResolvedValue(
       JSON.stringify({
+        isEnabled: true,
         lastRegisteredDeviceToken: {
           deviceToken: TOKEN.data,
           appId: Application.applicationId,
@@ -197,11 +264,15 @@ describe('hasDeviceTokenChangedAsync', () => {
         },
       })
     );
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await updateDevicePushTokenAsync(new AbortController().signal, TOKEN);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
-  it('returns true when storage throws (fail-open)', async () => {
+  it('preserves the registration when its settings cannot be read', async () => {
     mockedGetRegistrationInfoAsync.mockRejectedValue(new Error('keychain error'));
-    expect(await hasDeviceTokenChangedAsync(TOKEN)).toBe(true);
+    await expect(updateDevicePushTokenAsync(new AbortController().signal, TOKEN)).rejects.toThrow(
+      'keychain error'
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });

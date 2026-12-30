@@ -2,10 +2,16 @@ import { Platform, CodedError, UnavailabilityError } from 'expo';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 
-import { setAutoServerRegistrationEnabledAsync } from './DevicePushTokenAutoRegistration.fx';
+import './DevicePushTokenAutoRegistration.fx';
 import ServerRegistrationModule from './ServerRegistrationModule';
 import type { DevicePushToken, ExpoPushToken, ExpoPushTokenOptions } from './Tokens.types';
 import { getDevicePushTokenAsync } from './getDevicePushTokenAsync';
+import { getFcmRegistrationGeneration, getFcmTargetType } from './utils/devicePushToken';
+import {
+  invalidateRegistrationCache,
+  enqueueRegistrationWrite,
+  saveExpoRegistrationAsync,
+} from './utils/updateDevicePushTokenAsync';
 
 const productionBaseUrl = 'https://exp.host/--/api/v2/';
 
@@ -53,8 +59,22 @@ const productionBaseUrl = 'https://exp.host/--/api/v2/';
 export async function getExpoPushTokenAsync(
   options: ExpoPushTokenOptions = {}
 ): Promise<ExpoPushToken> {
+  const customEndpoint = !!(options.url || options.baseUrl);
+  const prepared = prepareRegistrationAsync(options);
+  if (customEndpoint) {
+    return await requestExpoPushTokenAsync(await prepared, options, false);
+  }
+  return enqueueRegistrationWrite(
+    prepared,
+    (registration) => requestExpoPushTokenAsync(registration, options, true),
+    true
+  );
+}
+
+async function prepareRegistrationAsync(options: ExpoPushTokenOptions) {
   const devicePushToken = options.devicePushToken || (await getDevicePushTokenAsync());
 
+  const generation = getFcmRegistrationGeneration(devicePushToken);
   const deviceId = options.deviceId || (await getDeviceIdAsync());
   // Depending on the runtime environment, the default may be located in various places.
   const projectId =
@@ -77,26 +97,35 @@ export async function getExpoPushTokenAsync(
     );
   }
   const type = options.type || getTypeOfToken(devicePushToken);
-  const development = options.development || (await shouldUseDevelopmentNotificationService());
+  const development = options.development ?? (await shouldUseDevelopmentNotificationService());
 
   const baseUrl = options.baseUrl ?? productionBaseUrl;
   const url = options.url ?? `${baseUrl}push/getExpoPushToken`;
 
-  const body = {
+  const device = {
     type,
+    fcmTargetType: getFcmTargetType(devicePushToken, type),
     deviceId: deviceId.toLowerCase(),
     development,
     appId: applicationId,
     deviceToken: getDeviceToken(devicePushToken),
-    projectId,
   };
 
+  return { url, device, projectId, generation };
+}
+
+async function requestExpoPushTokenAsync(
+  { url, device, projectId, generation }: Awaited<ReturnType<typeof prepareRegistrationAsync>>,
+  options: ExpoPushTokenOptions,
+  enableAutoRegistration: boolean
+): Promise<ExpoPushToken> {
+  if (enableAutoRegistration) invalidateRegistrationCache();
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
     },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...device, projectId }),
   }).catch((error) => {
     throw new CodedError(
       'ERR_NOTIFICATIONS_NETWORK_ERROR',
@@ -121,12 +150,15 @@ export async function getExpoPushTokenAsync(
   const expoPushToken = getExpoPushToken(await parseResponse(response));
 
   try {
-    if (options.url || options.baseUrl) {
+    if (!enableAutoRegistration) {
       console.debug(
         `[expo-notifications] Since the URL endpoint to register in has been customized in the options, expo-notifications won't try to auto-update the device push token on the server.`
       );
     } else {
-      await setAutoServerRegistrationEnabledAsync(true);
+      await saveExpoRegistrationAsync(options, {
+        ...device,
+        fcmRegistrationGeneration: generation,
+      });
     }
   } catch (e) {
     console.warn(

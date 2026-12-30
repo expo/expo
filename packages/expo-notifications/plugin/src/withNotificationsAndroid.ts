@@ -81,17 +81,20 @@ export const withNotificationIconColor: ConfigPlugin<{ color: string | null }> =
   });
 };
 
-export const withNotificationManifest: ConfigPlugin<{
+type NotificationManifestProps = {
   icon: string | null;
   largeIcon: string | null;
   color: string | null;
   defaultChannel: string | null;
-}> = (config, { icon, largeIcon, color, defaultChannel }) => {
+  useFcmInstallationId?: boolean;
+};
+
+export const withNotificationManifest: ConfigPlugin<NotificationManifestProps> = (
+  config,
+  props
+) => {
   return withAndroidManifest(config, (config) => {
-    config.modResults = setNotificationConfig(
-      { icon, largeIcon, color, defaultChannel },
-      config.modResults
-    );
+    config.modResults = setNotificationConfig(props, config.modResults);
     return config;
   });
 };
@@ -149,12 +152,7 @@ async function setDrawableIconAsync(
 }
 
 function setNotificationConfig(
-  props: {
-    icon: string | null;
-    largeIcon?: string | null;
-    color: string | null;
-    defaultChannel?: string | null;
-  },
+  props: NotificationManifestProps,
   manifest: AndroidConfig.Manifest.AndroidManifest
 ) {
   const mainApplication = getMainApplicationOrThrow(manifest);
@@ -215,6 +213,12 @@ function setNotificationConfig(
       mainApplication,
       META_DATA_FCM_NOTIFICATION_DEFAULT_CHANNEL_ID
     );
+  }
+  const fidSetting = 'firebase_messaging_installation_id_enabled';
+  if (props.useFcmInstallationId) {
+    addMetaDataItemToMainApplication(mainApplication, fidSetting, 'true');
+  } else {
+    removeMetaDataItemFromMainApplication(mainApplication, fidSetting);
   }
   return manifest;
 }
@@ -312,11 +316,24 @@ function writeNotificationSoundFile(soundFileRelativePath: string, projectRoot: 
 
 export const withNotificationsAndroid: ConfigPlugin<NotificationsPluginProps> = (
   config,
-  { icon = null, largeIcon = null, color = null, sounds = [], defaultChannel = null }
+  {
+    icon = null,
+    largeIcon = null,
+    color = null,
+    sounds = [],
+    defaultChannel = null,
+    useFcmInstallationId,
+  }
 ) => {
   config = withNotificationIconColor(config, { color });
   config = withNotificationIcons(config, { icon, largeIcon });
-  config = withNotificationManifest(config, { icon, largeIcon, color, defaultChannel });
+  config = withNotificationManifest(config, {
+    icon,
+    largeIcon,
+    color,
+    defaultChannel,
+    useFcmInstallationId,
+  });
   config = withNotificationSounds(config, { sounds });
   return config;
 };
