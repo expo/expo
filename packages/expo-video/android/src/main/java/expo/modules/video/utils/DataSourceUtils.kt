@@ -2,6 +2,8 @@ package expo.modules.video
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.webkit.CookieManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
@@ -11,11 +13,15 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
+import expo.modules.kotlin.devtools.toSingleMap
 import expo.modules.video.cache.CachePolicy
 import expo.modules.video.cache.CacheVariantIndex
 import expo.modules.video.cache.ExpoVideoCacheKeyFactory
 import expo.modules.video.records.VideoSource
 import expo.modules.video.managers.VideoManager
+import expo.modules.video.utils.VideoSourceCookieJar
+import okhttp3.CookieJar
+import okhttp3.Headers.Companion.toHeaders
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -28,10 +34,11 @@ import java.util.concurrent.ConcurrentHashMap
 fun buildBaseDataSourceFactory(
   context: Context,
   videoSource: VideoSource,
-  cacheStorageKey: String? = null
+  cacheStorageKey: String? = null,
+  videoSourceCookieJar: CookieJar
 ): DataSource.Factory {
   return if (videoSource.uri?.scheme?.startsWith("http") == true) {
-    buildOkHttpDataSourceFactory(context, videoSource, cacheStorageKey)
+    buildOkHttpDataSourceFactory(context, videoSource, cacheStorageKey, videoSourceCookieJar)
   } else {
     DefaultDataSource.Factory(context)
   }
@@ -41,13 +48,16 @@ fun buildBaseDataSourceFactory(
 fun buildOkHttpDataSourceFactory(
   context: Context,
   videoSource: VideoSource,
-  cacheStorageKey: String? = null
+  cacheStorageKey: String? = null,
+  videoSourceCookieJar: CookieJar = CookieJar.NO_COOKIES
 ): OkHttpDataSource.Factory {
   val clientBuilder = OkHttpClient.Builder()
   if (videoSource.useCaching) {
     clientBuilder.addNetworkInterceptor(buildCacheVariantRecorder(context, videoSource, cacheStorageKey))
   }
-  val client = clientBuilder.build()
+  // add a cookieJar for client to store set-cookie from server
+  // used on later requests of the same asset.
+  val client = clientBuilder.cookieJar(videoSourceCookieJar).build()
 
   // If the application name has ANY non-ASCII characters, we need to strip them out. This is because using non-ASCII characters
   // in the User-Agent header can cause issues with getting the media to play.
@@ -68,11 +78,13 @@ fun buildOkHttpDataSourceFactory(
 @OptIn(UnstableApi::class)
 fun buildCacheDataSourceFactory(
   context: Context,
-  videoSource: VideoSource
+  videoSource: VideoSource,
+  videoSourceCookieJar: CookieJar
 ): DataSource.Factory {
   val requestHeaders = videoSource.headers ?: emptyMap()
+  val cacheRequestHeaders = buildCacheRequestHeaders(videoSource.uri, requestHeaders)
   val sourceUrl = videoSource.uri?.toString()
-  val storageKeyResult = sourceUrl?.let { CacheVariantIndex.storageKeyResult(context, it, requestHeaders) }
+  val storageKeyResult = sourceUrl?.let { CacheVariantIndex.storageKeyResult(context, it, cacheRequestHeaders) }
   val storageKey = storageKeyResult?.storageKey
   if (storageKeyResult?.cacheable == false) {
     // Non-cacheable URL (e.g. `Vary: *`): bypass the cache so leftover byte spans
@@ -80,7 +92,7 @@ fun buildCacheDataSourceFactory(
     if (sourceUrl != null && storageKey != null) {
       evictCacheEntry(sourceUrl, storageKey)
     }
-    return buildBaseDataSourceFactory(context, videoSource, storageKey)
+    return buildBaseDataSourceFactory(context, videoSource, storageKey, videoSourceCookieJar)
   }
   if (storageKeyResult?.canReadFromCache != true) {
     if (sourceUrl != null && storageKey != null) {
@@ -90,8 +102,8 @@ fun buildCacheDataSourceFactory(
   return CacheDataSource.Factory().apply {
     setCache(VideoManager.cache.instance)
     setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-    setCacheKeyFactory(ExpoVideoCacheKeyFactory(context, requestHeaders, sourceUrl, storageKey))
-    setUpstreamDataSourceFactory(buildBaseDataSourceFactory(context, videoSource, storageKey))
+    setCacheKeyFactory(ExpoVideoCacheKeyFactory(context, cacheRequestHeaders, sourceUrl, storageKey))
+    setUpstreamDataSourceFactory(buildBaseDataSourceFactory(context, videoSource, storageKey, videoSourceCookieJar))
   }
 }
 
@@ -191,10 +203,15 @@ fun buildExpoVideoMediaSource(
   context: Context,
   videoSource: VideoSource
 ): MediaSource {
-  val dataSourceFactory = if (videoSource.useCaching) {
-    buildCacheDataSourceFactory(context, videoSource)
+  val videoSourceCookieJar = if (hasExplicitCookieHeader(videoSource.headers)) {
+    CookieJar.NO_COOKIES
   } else {
-    buildBaseDataSourceFactory(context, videoSource)
+    VideoSourceCookieJar()
+  }
+  val dataSourceFactory = if (videoSource.useCaching) {
+    buildCacheDataSourceFactory(context, videoSource, videoSourceCookieJar)
+  } else {
+    buildBaseDataSourceFactory(context, videoSource, null, videoSourceCookieJar)
   }
   // With caching on, some renditions may be servable from the cache while the network is gone.
   // Let a rendition that cannot be reached fall back to another one instead of failing playback.
@@ -215,4 +232,29 @@ private fun getApplicationName(context: Context): String {
   } else {
     context.getString(stringId)
   }
+}
+
+private fun hasExplicitCookieHeader(sourceHeaders: Map<String, String>?): Boolean {
+  return sourceHeaders?.toHeaders()?.get("cookie") != null
+}
+
+fun buildCacheRequestHeaders(
+  uri: Uri?,
+  requestHeaders: Map<String, String>,
+): Map<String, String> {
+  // skip copy cookie from CookieManager if source has cookie in header
+  if (uri == null || hasExplicitCookieHeader(requestHeaders)) {
+    return requestHeaders
+  }
+  val cacheRequestHeaders = requestHeaders.toHeaders().newBuilder()
+  try {
+    val cookieFromManager = CookieManager.getInstance().getCookie(uri.toString())
+    cacheRequestHeaders.add("cookie", cookieFromManager)
+  } catch (e: Exception) {
+    // Fail silently
+  }
+  return cacheRequestHeaders
+    .build()
+    .toMultimap()
+    .mapValues { it.value.joinToString(separator = ",") }
 }
