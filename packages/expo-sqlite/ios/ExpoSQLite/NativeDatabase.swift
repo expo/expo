@@ -12,6 +12,7 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
   var isClosed = false
   let closeLock = NSLock()
   // Protect statement registration and cleanup through the final close attempt.
+  // `exec`, `serialize` and `loadExtension` hold it too, so a close cannot free the connection during the call.
   // Running statements use their own locks, so interruption need not wait for them.
   let statementLifecycleLock = NSRecursiveLock()
   var statements: [NativeStatement] = []
@@ -135,6 +136,8 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
   }
 
   private func exec(source: String) throws {
+    statementLifecycleLock.lock()
+    defer { statementLifecycleLock.unlock() }
     try ensureOpen()
     var error: UnsafeMutablePointer<CChar>?
     let ret = exsqlite3_exec(pointer, source, nil, nil, &error)
@@ -146,6 +149,8 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
   }
 
   private func serialize(databaseName: String) throws -> Data {
+    statementLifecycleLock.lock()
+    defer { statementLifecycleLock.unlock() }
     try ensureOpen()
     var size: sqlite3_int64 = 0
     guard let bytes = exsqlite3_serialize(pointer, databaseName, &size, 0) else {
@@ -182,6 +187,8 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
   }
 
   private func loadExtension(libPath: String, entryPoint: String?) throws {
+    statementLifecycleLock.lock()
+    defer { statementLifecycleLock.unlock() }
     try ensureOpen()
     if let allowedExtensions, !allowedExtensions.contains(libPath) {
       throw ExtensionNotAllowedException(libPath)
