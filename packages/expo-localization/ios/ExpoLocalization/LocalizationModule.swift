@@ -65,23 +65,45 @@ public class LocalizationModule: Module {
     return configValue ?? (wasSetByConfig ? defaultValue : nil)
   }
 
-  // If the application isn't manually localized for the device language then the
-  // native `Locale.current` will fallback on using English US
-  // [cite](https://stackoverflow.com/questions/48136456/locale-current-reporting-wrong-language-on-device).
-  // This method will attempt to return the locale that the device is using regardless of the app,
-  // providing better parity across platforms.
-  static func getLocale() -> Locale {
-    guard let preferredIdentifier = Locale.preferredLanguages.first else {
-      return Locale.current
-    }
-    return Locale(identifier: preferredIdentifier)
+  @objc
+  private func localeChanged() {
+    onLocalizationSettingsChanged()
   }
-  /**
-   Maps ios unique identifiers to [BCP 47 calendar types]
-   (https://github.com/unicode-org/cldr/blob/main/common/bcp47/calendar.xml)
-   */
-  static func getUnicodeCalendarIdentifier(calendar: Calendar) -> String {
-    switch calendar.identifier {
+
+  @JS
+  func getLocales() -> [LocaleInfo] {
+    return (Locale.preferredLanguages.isEmpty ? [Locale.current.identifier] : Locale.preferredLanguages)
+      .map { languageTag -> LocaleInfo in
+        let languageLocale = Locale.init(identifier: languageTag)
+
+        return LocaleInfo(
+          languageTag: languageTag,
+          languageCode: languageLocale.language.languageCode?.identifier,
+          scriptCode: languageLocale.language.script?.identifier,
+          regionCode: languageLocale.region?.identifier,
+          textDirection: languageLocale.language.characterDirection == .rightToLeft ? "rtl" : "ltr"
+        )
+      }
+  }
+
+  @JS
+  func getCurrencies() -> [CurrencyInfo] {
+    let locales = [Locale.current] + Locale.preferredLanguages.map { Locale(identifier: $0) }
+    var codes = Set<String>()
+
+    return locales.compactMap { locale in
+      guard let code = locale.currency?.identifier, let symbol = locale.currencySymbol, codes.insert(code).inserted else {
+        return nil
+      }
+      return CurrencyInfo(code: code, symbol: symbol)
+    }
+  }
+
+  @JS
+  func getCalendar() -> String {
+    let identifier = Locale.current.calendar.identifier
+
+    switch identifier {
     case .buddhist:
       return "buddhist"
     case .chinese:
@@ -116,56 +138,52 @@ public class LocalizationModule: Module {
       return "iso8601"
     @unknown default:
       log.error(
-        "Unhandled `Calendar.Identifier` value: \(calendar.identifier), returning `iso8601` as fallback. Add the missing case as soon as possible."
+        "Unhandled `Calendar.Identifier` value: \(identifier), returning `iso8601` as fallback. Add the missing case as soon as possible."
       )
       return "iso8601"
     }
   }
 
-  static func getMeasurementSystemForLocale(_ locale: Locale) -> String {
-    let measurementSystems = [
-      Locale.MeasurementSystem.us: "us",
-      Locale.MeasurementSystem.uk: "uk",
-      Locale.MeasurementSystem.metric: "metric",
-    ]
-    return measurementSystems[locale.measurementSystem] ?? "metric"
+  @JS
+  func getFirstWeekday() -> Int {
+    return Locale.current.calendar.firstWeekday
   }
 
   @JS
-  func getLocales() -> [LocaleInfo] {
-    let userSettingsLocale = Locale.current
-
-    return (Locale.preferredLanguages.isEmpty ? [Locale.current.identifier] : Locale.preferredLanguages)
-      .map { languageTag -> LocaleInfo in
-        let languageLocale = Locale.init(identifier: languageTag)
-
-        return LocaleInfo(
-          languageTag: languageTag,
-          languageCode: languageLocale.language.languageCode?.identifier,
-          languageScriptCode: languageLocale.language.script?.identifier,
-          languageRegionCode: languageLocale.region?.identifier,
-          regionCode: userSettingsLocale.region?.identifier,
-          textDirection: languageLocale.language.characterDirection == .rightToLeft ? "rtl" : "ltr",
-          decimalSeparator: userSettingsLocale.decimalSeparator,
-          digitGroupingSeparator: userSettingsLocale.groupingSeparator,
-          measurementSystem: Self.getMeasurementSystemForLocale(userSettingsLocale),
-          currencyCode: userSettingsLocale.currency?.identifier,
-          currencySymbol: userSettingsLocale.currencySymbol,
-          languageCurrencyCode: languageLocale.currency?.identifier,
-          languageCurrencySymbol: languageLocale.currencySymbol,
-          temperatureUnit: Self.getTemperatureUnit()
-        )
-      }
+  func getMeasurementSystem() -> String {
+    switch Locale.current.measurementSystem {
+    case .us:
+      return "us"
+    case .uk:
+      return "uk"
+    default:
+      return "metric"
+    }
   }
 
-  @objc
-  private func localeChanged() {
-    onLocalizationSettingsChanged()
+  @JS
+  func getNumberFormat() -> NumberFormatInfo {
+    let locale = Locale.current
+    return NumberFormatInfo(
+      decimalSeparator: locale.decimalSeparator,
+      groupingSeparator: locale.groupingSeparator
+    )
   }
 
-  static func getTemperatureUnit() -> String? {
+  @JS
+  func getRegion() -> String? {
+    return Locale.current.region?.identifier
+  }
+
+  @JS
+  func getTemperatureUnit() -> String {
     let unit = UnitTemperature(forLocale: .current, usage: .weather)
     return unit == .fahrenheit ? "fahrenheit" : "celsius"
+  }
+
+  @JS
+  func getTimeZone() -> String {
+    return TimeZone.autoupdatingCurrent.identifier
   }
 
   static func uses24HourClock(locale: Locale = .current) -> Bool {
@@ -174,15 +192,7 @@ public class LocalizationModule: Module {
   }
 
   @JS
-  func getCalendars() -> [CalendarInfo] {
-    let calendar = Locale.current.calendar
-    return [
-      CalendarInfo(
-        calendar: Self.getUnicodeCalendarIdentifier(calendar: calendar),
-        timeZone: "\(calendar.timeZone.identifier)",
-        uses24hourClock: Self.uses24HourClock(),
-        firstWeekday: calendar.firstWeekday
-      )
-    ]
+  func getUses24hourClock() -> Bool {
+    return Self.uses24HourClock()
   }
 }

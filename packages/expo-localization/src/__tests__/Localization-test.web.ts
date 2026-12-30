@@ -32,44 +32,55 @@ describe(`Localization methods`, () => {
       languageTag,
       languageCode,
       textDirection,
-      digitGroupingSeparator,
-      decimalSeparator,
-      temperatureUnit,
       regionCode,
-      languageRegionCode,
       // following values are null on web
-      languageScriptCode,
-      measurementSystem,
-      currencyCode,
-      currencySymbol,
-      languageCurrencyCode,
-      languageCurrencySymbol,
+      scriptCode,
     } = Localization.getLocales()[0];
     validateString(languageTag);
     validateString(languageCode);
     validateString(textDirection);
-    validateString(decimalSeparator);
-    validateString(digitGroupingSeparator);
-    validateString(temperatureUnit);
     validateString(regionCode);
-    validateString(languageRegionCode);
 
-    validateNull(languageScriptCode);
-    validateNull(measurementSystem);
-    validateNull(currencyCode);
-    validateNull(currencySymbol);
-    validateNull(languageCurrencyCode);
-    validateNull(languageCurrencySymbol);
+    validateNull(scriptCode);
   });
 
-  it(`expect getCalendars to return calendar`, async () => {
-    const { calendar, timeZone, uses24hourClock, firstWeekday } = Localization.getCalendars()[0];
+  it(`expect getCurrencies to return an empty list`, async () => {
+    expect(Localization.getCurrencies()).toEqual([]);
+  });
 
-    validateString(calendar);
-    validateString(timeZone);
-    // null in jest runner for web, but should be supported in most browsers
-    validateNull(uses24hourClock);
-    validateNull(firstWeekday);
+  it(`expect getCalendar to return calendar`, async () => {
+    validateString(Localization.getCalendar());
+  });
+
+  it(`expect getFirstWeekday to return the first day of the week`, async () => {
+    expect(Localization.getFirstWeekday()).toBe(Localization.Weekday.SUNDAY);
+  });
+
+  it(`expect getMeasurementSystem to return null`, async () => {
+    validateNull(Localization.getMeasurementSystem());
+  });
+
+  it(`expect getNumberFormat to return separators`, async () => {
+    const { decimalSeparator, groupingSeparator } = Localization.getNumberFormat();
+
+    validateString(decimalSeparator);
+    validateString(groupingSeparator);
+  });
+
+  it(`expect getRegion to return region`, async () => {
+    validateString(Localization.getRegion());
+  });
+
+  it(`expect getTimeZone to return time zone`, async () => {
+    validateString(Localization.getTimeZone());
+  });
+
+  it(`expect getTemperatureUnit to return temperature unit`, async () => {
+    validateString(Localization.getTemperatureUnit());
+  });
+
+  it(`expect getUses24hourClock to return a boolean`, async () => {
+    expect(typeof Localization.getUses24hourClock()).toBe('boolean');
   });
 });
 

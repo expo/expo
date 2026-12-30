@@ -29,50 +29,66 @@ export function test(t) {
     t.it('expect to getLocales return preferred locales', () => {
       const locales = Localization.getLocales();
       t.expect(locales.length).toBeGreaterThanOrEqual(1);
-      const {
-        languageTag,
-        languageCode,
-        regionCode,
-        currencyCode,
-        currencySymbol,
-        decimalSeparator,
-        digitGroupingSeparator,
-        textDirection,
-        measurementSystem,
-      } = locales[0];
+      const { languageTag, languageCode, textDirection } = locales[0];
       validateString(languageTag);
       validateString(languageCode);
-      // following properties can be nullish if the locale does not provide/override them
-      t.expect(regionCode).toBeDefined();
-      t.expect(currencyCode).toBeDefined();
-      t.expect(currencySymbol).toBeDefined();
-      t.expect(decimalSeparator).toBeDefined();
-      t.expect(digitGroupingSeparator).toBeDefined();
-      t.expect(textDirection).toBeDefined();
-      if (textDirection) {
-        t.expect(['rtl', 'ltr'].includes(textDirection)).toBe(true);
-      }
-      t.expect(measurementSystem).toBeDefined();
-      if (measurementSystem) {
-        t.expect(['metric', 'us', 'uk'].includes(measurementSystem)).toBe(true);
-      }
+      t.expect(['rtl', 'ltr'].includes(textDirection)).toBe(true);
     });
 
-    t.it('expect getCalendars to return at least a single calendar', () => {
-      const calendars = Localization.getCalendars();
-      t.expect(calendars.length).toBeGreaterThanOrEqual(1);
-      const { calendar, uses24hourClock, firstWeekday, timeZone } = calendars[0];
-      t.expect(calendar).toBeDefined();
-      t.expect(timeZone).toBeDefined();
-      // following properties can be nullish if the locale does not provide/override them
-      t.expect(uses24hourClock).toBeDefined();
-      if (uses24hourClock !== null) {
-        t.expect(typeof uses24hourClock).toBe('boolean');
+    t.it('expect getCurrencies to return unique currencies', () => {
+      const currencies = Localization.getCurrencies();
+      t.expect(Array.isArray(currencies)).toBe(true);
+      for (const { code, symbol } of currencies) {
+        validateString(code);
+        validateString(symbol);
       }
-      t.expect(firstWeekday).toBeDefined();
-      if (firstWeekday !== null) {
-        t.expect(typeof firstWeekday).toBe('number');
-      }
+      t.expect(new Set(currencies.map(({ code }) => code)).size).toBe(currencies.length);
+    });
+
+    t.it('expect getCalendar to return a string or null', () => {
+      const calendar = Localization.getCalendar();
+      t.expect(calendar === null || typeof calendar === 'string').toBe(true);
+    });
+
+    t.it('expect getFirstWeekday to return a number or null', () => {
+      const firstWeekday = Localization.getFirstWeekday();
+      t.expect(firstWeekday === null || typeof firstWeekday === 'number').toBe(true);
+    });
+
+    t.it('expect getMeasurementSystem to return a known system or null', () => {
+      const measurementSystem = Localization.getMeasurementSystem();
+      t.expect(
+        measurementSystem === null || ['metric', 'us', 'uk'].includes(measurementSystem)
+      ).toBe(true);
+    });
+
+    t.it('expect getNumberFormat to return separators', () => {
+      const { decimalSeparator, groupingSeparator } = Localization.getNumberFormat();
+      // following properties can be nullish if the locale does not provide them
+      t.expect(decimalSeparator).toBeDefined();
+      t.expect(groupingSeparator).toBeDefined();
+    });
+
+    t.it('expect getRegion to return a string or null', () => {
+      const region = Localization.getRegion();
+      t.expect(region === null || typeof region === 'string').toBe(true);
+    });
+
+    t.it('expect getTemperatureUnit to return a known unit or null', () => {
+      const temperatureUnit = Localization.getTemperatureUnit();
+      t.expect(
+        temperatureUnit === null || ['celsius', 'fahrenheit'].includes(temperatureUnit)
+      ).toBe(true);
+    });
+
+    t.it('expect getTimeZone to return a string or null', () => {
+      const timeZone = Localization.getTimeZone();
+      t.expect(timeZone === null || typeof timeZone === 'string').toBe(true);
+    });
+
+    t.it('expect getUses24hourClock to return a boolean or null', () => {
+      const uses24hourClock = Localization.getUses24hourClock();
+      t.expect(uses24hourClock === null || typeof uses24hourClock === 'boolean').toBe(true);
     });
   });
 

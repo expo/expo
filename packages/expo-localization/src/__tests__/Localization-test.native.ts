@@ -32,42 +32,59 @@ function validateBoolean(result: unknown): asserts result is boolean {
 
 describe(`Localization methods`, () => {
   it(`expect getLocales to return locale`, async () => {
-    const {
-      languageTag,
-      languageCode,
-      languageScriptCode,
-      textDirection,
-      digitGroupingSeparator,
-      decimalSeparator,
-      currencyCode,
-      languageCurrencyCode,
-      languageCurrencySymbol,
-      currencySymbol,
-      regionCode,
-      temperatureUnit,
-    } = Localization.getLocales()[0];
+    const { languageTag, languageCode, scriptCode, regionCode, textDirection } =
+      Localization.getLocales()[0];
 
     validateString(languageTag);
     validateString(languageCode);
-    validateString(languageScriptCode);
-    validateString(textDirection);
-    validateString(currencyCode);
-    validateString(currencySymbol);
+    validateString(scriptCode);
     validateString(regionCode);
-    validateString(decimalSeparator);
-    validateString(digitGroupingSeparator);
-    validateString(languageCurrencyCode);
-    validateString(languageCurrencySymbol);
-    validateString(temperatureUnit);
+    validateString(textDirection);
   });
 
-  it(`expect getCalendars to return calendar`, async () => {
-    const { calendar, timeZone, uses24hourClock, firstWeekday } = Localization.getCalendars()[0];
+  it(`expect getCurrencies to return currencies`, async () => {
+    const currencies = Localization.getCurrencies();
 
-    validateString(calendar);
-    validateString(timeZone);
-    validateNumber(firstWeekday);
-    validateBoolean(uses24hourClock);
+    expect(currencies.length).toBeGreaterThan(0);
+    for (const { code, symbol } of currencies) {
+      validateString(code);
+      validateString(symbol);
+    }
+  });
+
+  it(`expect getCalendar to return calendar`, async () => {
+    validateString(Localization.getCalendar());
+  });
+
+  it(`expect getFirstWeekday to return a number`, async () => {
+    validateNumber(Localization.getFirstWeekday());
+  });
+
+  it(`expect getMeasurementSystem to return measurement system`, async () => {
+    validateString(Localization.getMeasurementSystem());
+  });
+
+  it(`expect getNumberFormat to return separators`, async () => {
+    const { decimalSeparator, groupingSeparator } = Localization.getNumberFormat();
+
+    validateString(decimalSeparator);
+    validateString(groupingSeparator);
+  });
+
+  it(`expect getRegion to return region`, async () => {
+    validateString(Localization.getRegion());
+  });
+
+  it(`expect getTemperatureUnit to return temperature unit`, async () => {
+    validateString(Localization.getTemperatureUnit());
+  });
+
+  it(`expect getTimeZone to return time zone`, async () => {
+    validateString(Localization.getTimeZone());
+  });
+
+  it(`expect getUses24hourClock to return a boolean`, async () => {
+    validateBoolean(Localization.getUses24hourClock());
   });
 });
 

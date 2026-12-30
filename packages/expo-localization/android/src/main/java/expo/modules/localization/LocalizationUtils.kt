@@ -1,11 +1,14 @@
 package expo.modules.localization
 
+import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
 import android.text.TextUtils
-import java.util.*
+import androidx.core.app.LocaleManagerCompat
+import java.util.Calendar
+import java.util.Locale
 
 val USES_IMPERIAL = listOf("US", "LR", "MM")
 
@@ -31,11 +34,25 @@ fun getSystemProperty(key: String): String {
   }.getOrNull() ?: ""
 }
 
-fun getRegionCode(locale: Locale): String? {
+fun getSystemLocale(context: Context?): Locale {
+  return context?.let { LocaleManagerCompat.getSystemLocales(it).get(0) } ?: Locale.getDefault()
+}
+
+fun getRegionLocale(context: Context?): Locale {
+  val systemLocale = getSystemLocale(context)
   val miuiRegion = getSystemProperty("ro.miui.region")
-  return miuiRegion.ifEmpty {
-    getCountryCode(locale)
+
+  if (miuiRegion.isEmpty()) {
+    return systemLocale
   }
+
+  return runCatching {
+    Locale.Builder().setLocale(systemLocale).setRegion(miuiRegion).build()
+  }.getOrDefault(systemLocale)
+}
+
+fun getRegion(context: Context?): String? {
+  return getCountryCode(getRegionLocale(context))
 }
 
 fun getMeasurementSystem(locale: Locale): String? {
@@ -53,14 +70,30 @@ fun getMeasurementSystem(locale: Locale): String? {
       else -> "metric"
     }
   } else {
-    if (getRegionCode(locale).equals("uk")) {
+    val countryCode = getCountryCode(locale)
+    if (countryCode == "GB") {
       "uk"
-    } else if (USES_IMPERIAL.contains(getRegionCode(locale))) {
+    } else if (USES_IMPERIAL.contains(countryCode)) {
       "us"
     } else {
       "metric"
     }
   }
+}
+
+fun getFirstWeekday(locale: Locale): Int {
+  // Android stores the "First day of week" regional preference as the `fw` keyword.
+  when (locale.getUnicodeLocaleType("fw")) {
+    "sun" -> return Calendar.SUNDAY
+    "mon" -> return Calendar.MONDAY
+    "tue" -> return Calendar.TUESDAY
+    "wed" -> return Calendar.WEDNESDAY
+    "thu" -> return Calendar.THURSDAY
+    "fri" -> return Calendar.FRIDAY
+    "sat" -> return Calendar.SATURDAY
+  }
+
+  return Calendar.getInstance(locale).firstDayOfWeek
 }
 
 fun getTemperatureUnit(locale: Locale): String? {
@@ -69,7 +102,7 @@ fun getTemperatureUnit(locale: Locale): String? {
     // BCP 47 limits a keyword value to 8 characters.
     "fahrenhe" -> return "fahrenheit"
   }
-  val countryCode = getRegionCode(locale) ?: return null
+  val countryCode = getCountryCode(locale) ?: return null
   return if (USES_FAHRENHEIT.contains(countryCode)) {
     "fahrenheit"
   } else {
