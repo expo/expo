@@ -1,11 +1,11 @@
 ---
 title: GDPR compliance and Expo
-description: Learn about how applications built with Expo can be GDPR compliant.
+description: Learn about how applications built with Expo can be GDPR compliant, and how Expo services handle end-user data.
 sidebar_title: GDPR compliance
-hideTOC: true
 ---
 
 import { BoxLink } from '~/ui/components/BoxLink';
+import { FAQ } from '~/ui/components/FAQ';
 
 ## Are apps built with Expo GDPR compliant?
 
@@ -18,3 +18,103 @@ While Expo ensures the proper handling and processing of developer data and end-
   description="For more information about GDPR, see European Commission's data protection page."
   href="https://ec.europa.eu/info/law/law-topic/data-protection_en"
 />
+
+## Frequently asked questions
+
+<FAQ>
+
+### General
+
+#### Which Expo services process end-user personal data?
+
+Expo services are mainly used by app developers and have limited contact with your app's end users. The main points of contact are [EAS Update](/eas-update/introduction/) and [push notifications](/push-notifications/overview/). These can send IP addresses, a random, non-identifying token that Expo generates when the app is installed, and device push tokens. See [privacy explained](https://expo.dev/privacy-explained) for what Expo collects across its services.
+
+#### If my app does not use EAS Update or push notifications, does it contact Expo servers?
+
+No. If EAS Update and push notifications are turned off, and no other Expo service that runs in the app is turned on (such as EAS Insights or EAS Observe), your app's end users make no requests to Expo servers.
+
+#### How fast does Expo notify customers of a data breach?
+
+Expo notifies affected customers without undue delay.
+
+#### How can I see earlier versions of the sub-processor list?
+
+Subscribe to the RSS feed on the [sub-processors page](https://expo.dev/privacy/subprocessors) to follow changes over time.
+
+#### What happens to my data when my contract ends?
+
+Data is kept as usual after a contract ends. Data is deleted when you delete your account, whether or not a contract is in place.
+
+#### How is staff access to infrastructure controlled?
+
+Staff access to infrastructure goes through Google Cloud Identity-Aware Proxy and is logged. Sensitive operations need elevated access through Google Cloud Privileged Access Manager, and each elevation is logged.
+
+#### Are there extra contract terms for health or wellness apps?
+
+No. Expo services are mainly used by app developers and have limited contact with app end users, so HIPAA and protected health information (PHI) concerns do not apply. Never send PHI in push notifications: Apple and Google do not offer extra HIPAA protections for push notification data. See [HIPAA compliance and Expo](/regulatory-compliance/hipaa/) for more information.
+
+#### Can Expo sign custom paperwork, such as a letter for a regulator?
+
+All self-serve plans accept the standard terms. Custom paperwork is available on annual Enterprise plans. [Contact our sales team](https://expo.dev/contact) if you are interested.
+
+### Push notifications
+
+#### Is a push token personal data?
+
+Yes. Expo treats push tokens as personal data. A push token is a unique identifier for one app installation on one device, and it can be used to send notifications to that device.
+
+#### What does Expo use push tokens and notification content for?
+
+Only to run the push notification service.
+
+#### Which sub-processors handle push tokens and notification content?
+
+Apple and Google. Every push notification is sent through Apple Push Notification service (APNs) or Firebase Cloud Messaging (FCM). Apple and Google may process this data in any country where they operate. Check the terms and policies you agree to when you use Apple's and Google's developer services.
+
+#### How long does Expo keep push receipts?
+
+About one day. A notification that cannot be delivered results in a failed [push receipt](/push-notifications/sending-notifications/#push-receipts), which is cleared after that time.
+
+#### What happens to a push token when a device stops using the app?
+
+When Apple or Google reports a device as unregistered, Expo marks its push token as unregistered. From then on, the token is no longer tied to a user or an app installation.
+
+#### Do backups include push token records?
+
+Yes. Backups include push token records, and the 90-day backup deletion applies to them.
+
+### EAS Update
+
+#### What data does EAS Update store about each update request?
+
+EAS Update stores the client ID and the IP address of each update request. Expo does not use the IP address to determine location. See [store privacy declarations](/eas-update/store-privacy-declarations/) for more information.
+
+#### What does Expo use update request records for?
+
+Only for delivery, reliability, and billing. The identifiers are not kept in aggregated data.
+
+#### How long does Expo keep update request records?
+
+Update request records are kept for delivery, reliability, and billing, and are not deleted, including after an app stops using EAS Update.
+
+#### Can I reduce the data that EAS Update collects?
+
+Expo collects the minimum data needed for delivery, reliability, and billing. You can send update requests through your own server with [request proxying](/eas-update/request-proxying/), which can remove end-user IP addresses before requests reach Expo. The EAS client ID must still be forwarded to Expo servers.
+
+#### Can I remove an update that contains sensitive data?
+
+Yes. Run `eas update:delete` to delete the update. Its manifest can no longer be downloaded. The asset files, such as the JavaScript bundle, stay on the server for up to 30 days, but clients can no longer find them.
+
+### EAS Observe
+
+#### How long does Expo keep EAS Observe data?
+
+90 days. Deletion can take up to 93 days.
+
+### Data residency
+
+#### Is an EU data region available for push notifications, EAS Observe, or EAS Update?
+
+No, and there are no current plans for other regions for these services. If your end users must connect to a server in their region, use EAS Update [request proxying](/eas-update/request-proxying/).
+
+</FAQ>
