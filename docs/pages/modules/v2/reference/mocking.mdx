@@ -268,4 +268,10 @@ In a test for Android, the object that `requireNative` returns has only the modu
 
 `jest-expo` loads the mocks of a local module from the **mocks** directory of the module, for example **modules/my-module/mocks**. So, generate the mocks in the directory of the local module, the same as for a package. To replace a mock only in your app, export a class with the same name from a **mocks/native.ts** file in the root of the app.
 
-In the code that you test, get a local module with `requireNativeModule`. The `$local` package has no mocks, so `requireNative('$local')` throws an error in a test.
+`jest-expo` finds these mocks only when a file of the local module calls `requireNativeModule`, for example **modules/my-module/src/MyModule.ts**. In the code of your app and in your tests, import the module from that file. If the code of your app calls `requireNativeModule('MyModule')` itself, export the mock from **mocks/native.ts** in the root of the app:
+
+```ts mocks/native.ts
+export { MyModule } from '../modules/my-module/mocks/native';
+```
+
+The `$local` package has no mocks, so `requireNative('$local')` throws an error in a test.
