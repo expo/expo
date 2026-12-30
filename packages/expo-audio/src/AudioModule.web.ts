@@ -31,7 +31,7 @@ async function getPermissionWithQueryAsync(
   }
 }
 
-export async function setAudioModeAsync(mode: AudioMode) {}
+export async function setAudioModeAsync(mode: Partial<AudioMode>) {}
 export async function setIsAudioActiveAsync(active: boolean) {
   isAudioActive = active;
   if (!active) {
