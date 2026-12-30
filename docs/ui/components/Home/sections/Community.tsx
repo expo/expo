@@ -32,7 +32,7 @@ const LINKS: {
 
 export function Community() {
   return (
-    <div className="flex flex-col items-center gap-4 py-24">
+    <div className="flex flex-col items-center gap-4 py-24 max-md:py-10">
       <p className="text-base leading-[1.4] font-medium text-secondary">Join the community</p>
       <ul className="m-0! flex list-none flex-wrap justify-center gap-3 p-2">
         {LINKS.map(({ label, href, Icon, shouldLeakReferrer }) => (

@@ -12,7 +12,7 @@ export function SectionHeader({ title, description, action, className }: Props) 
   return (
     <div
       className={mergeClasses(
-        'flex items-start justify-between gap-4 pt-16 pb-6 max-md:items-center',
+        'flex items-start justify-between gap-4 pt-16 pb-6 max-md:items-center max-md:pt-10 max-md:pb-4',
         className
       )}>
       <div className="flex flex-col gap-1">

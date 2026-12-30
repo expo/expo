@@ -15,7 +15,7 @@ export function LatestTalks() {
         title="Watch our latest talks"
         action={<SectionButton href="/additional-resources/#talks" label="view all" />}
       />
-      <div className="grid grid-cols-2 gap-6 max-md:grid-cols-1">
+      <div className="grid grid-cols-2 gap-6 max-md:grid-cols-1 max-md:gap-4">
         {talks.map(({ title, event, description, videoId, thumbnail, link }) => (
           <A
             key={videoId}

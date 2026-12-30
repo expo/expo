@@ -87,7 +87,7 @@ export function Ecosystem() {
         title="Ecosystem"
         description="Build with the Expo Framework, Exact, or your own React Native setup."
       />
-      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
+      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:auto-rows-auto max-sm:grid-cols-1 max-sm:gap-y-4">
         {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, badge }) => (
           <HomeCard
             key={title}
@@ -96,6 +96,7 @@ export function Ecosystem() {
             badge={badge}
             title={title}
             description={description}
+            className="max-sm:gap-5"
             icon={<Icon aria-hidden className="icon-lg text-icon-default" />}
           />
         ))}

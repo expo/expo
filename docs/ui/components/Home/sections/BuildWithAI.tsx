@@ -47,7 +47,7 @@ export function BuildWithAI() {
     <>
       <SectionHeader
         title="Quick Links"
-        className="pt-0"
+        className="pt-0 max-md:pt-0"
         action={
           <SectionButton
             href="/agents/"
@@ -64,7 +64,8 @@ export function BuildWithAI() {
             href={href}
             title={title}
             description={description}
-            className="h-[273px] flex-col-reverse justify-between gap-4 p-4">
+            // On small screens, the titles start at the same height when a description wraps.
+            className="h-[273px] flex-col-reverse justify-between gap-4 p-4 max-lg:justify-end max-sm:h-auto">
             <Illustration
               aria-hidden="true"
               className="h-[150px] max-w-full shrink-0 self-center overflow-visible text-palette-gray6"
