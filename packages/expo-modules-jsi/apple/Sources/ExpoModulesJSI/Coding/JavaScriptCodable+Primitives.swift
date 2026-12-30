@@ -83,7 +83,7 @@ extension String: JavaScriptCodable {
   public static func encode(_ value: String, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptValue
   {
-    return JavaScriptValue(runtime, value)
+    return try JavaScriptValue(runtime, encoding: value)
   }
 
   @JavaScriptActor
@@ -93,7 +93,7 @@ extension String: JavaScriptCodable {
     into slot: borrowing JavaScriptValue.Slot,
     in runtime: borrowing JavaScriptRuntime
   ) throws {
-    slot.emplace(string: value, in: runtime)
+    try slot.tryEmplace(string: value, in: runtime)
   }
 }
 

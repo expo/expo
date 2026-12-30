@@ -188,6 +188,12 @@ public struct Conversions {
     if let converted = value as? ConvertedJavaScriptValue {
       return converted.takeValue()
     }
+    if let string = value as? String {
+      // Unlike `representing(value:in:)`, this throws when the engine can't create the string.
+      return try JavaScriptActor.assumeIsolated {
+        return try String.encode(string, in: runtime)
+      }
+    }
     if let value = value as? JavaScriptRepresentable {
       return .representing(value: value, in: runtime)
     }
@@ -205,8 +211,6 @@ public struct Conversions {
         return .false()
       }
       return .number(number.doubleValue)
-    case let string as NSString:
-      return .representing(value: string as String, in: runtime)
     case let data as Data:
       return try JavaScriptActor.assumeIsolated {
         return try Data.encode(data, in: runtime)

@@ -215,4 +215,26 @@ struct JavaScriptCodablePrimitivesTests {
       _ = try Int.decode(runtime.eval("'not a number'"), in: runtime)
     }
   }
+
+  @Test
+  func `String encode throws a JS error when the engine rejects the string`() throws {
+    // One character over the longest string that Hermes accepts.
+    let tooLong = String(repeating: "a", count: 256 * 1024 * 1024 + 1)
+
+    let error = #expect(throws: JavaScriptError.self) {
+      _ = try String.encode(tooLong, in: runtime)
+    }
+    #expect(error?.message.contains("String length exceeds limit") == true)
+
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    #expect(throws: JavaScriptError.self) {
+      try buffer.emplace(tooLong, at: 0, in: runtime)
+    }
+    let isUndefined = buffer.borrowedValue(at: 0).isUndefined()
+    #expect(isUndefined)
+
+    // The caught error doesn't reach the next call.
+    let next = try String.encode("expo", in: runtime).getString()
+    #expect(next == "expo")
+  }
 }

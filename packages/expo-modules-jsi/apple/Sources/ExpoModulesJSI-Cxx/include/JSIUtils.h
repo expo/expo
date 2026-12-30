@@ -316,6 +316,16 @@ inline void emplaceStringFromUtf8(jsi::Value *_Nonnull slot, jsi::IRuntime &runt
 }
 
 /**
+ Same as `emplaceStringFromUtf8`, but returns `false` and leaves the slot as it was when the engine throws, for
+ example for a string over its length limit.
+ */
+inline bool tryEmplaceStringFromUtf8(jsi::Value *_Nonnull slot, jsi::IRuntime &runtime, const uint8_t *_Nonnull utf8, size_t length) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    emplaceStringFromUtf8(slot, runtime, utf8, length);
+  });
+}
+
+/**
  Moves the value at `source` into the engine's result slot. Placement new, like the `emplace*`
  helpers above: the slot must hold a value that owns nothing. `source` is left holding a null
  pointer, so destroying it afterwards releases nothing.
