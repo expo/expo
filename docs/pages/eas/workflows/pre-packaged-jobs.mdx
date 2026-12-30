@@ -3120,7 +3120,6 @@ name: continuous-deploy-fingerprint
 
 jobs:
   fingerprint:
-    id: fingerprint
     type: fingerprint
     # @info Match your build profile's environment #
     environment: production
@@ -3128,7 +3127,6 @@ jobs:
 
   android_get_build:
     needs: [fingerprint]
-    id: android_get_build
     type: get-build
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
@@ -3136,7 +3134,6 @@ jobs:
 
   android_repack:
     needs: [android_get_build]
-    id: android_repack
     if: ${{ needs.android_get_build.outputs.build_id }}
     type: repack
     params:
@@ -3144,7 +3141,6 @@ jobs:
 
   android_build:
     needs: [android_get_build]
-    id: android_build
     if: ${{ !needs.android_get_build.outputs.build_id }}
     type: build
     params:
@@ -3153,7 +3149,6 @@ jobs:
 
   android_maestro:
     after: [android_repack, android_build]
-    id: android_maestro
     type: maestro
     image: latest
     params:
@@ -3162,7 +3157,6 @@ jobs:
 
   ios_get_build:
     needs: [fingerprint]
-    id: ios_get_build
     type: get-build
     params:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
@@ -3170,7 +3164,6 @@ jobs:
 
   ios_repack:
     needs: [ios_get_build]
-    id: ios_repack
     if: ${{ needs.ios_get_build.outputs.build_id }}
     type: repack
     params:
@@ -3178,7 +3171,6 @@ jobs:
 
   ios_build:
     needs: [ios_get_build]
-    id: ios_build
     if: ${{ !needs.ios_get_build.outputs.build_id }}
     type: build
     params:
@@ -3187,7 +3179,6 @@ jobs:
 
   ios_maestro:
     after: [ios_repack, ios_build]
-    id: ios_maestro
     type: maestro
     image: latest
     params:
