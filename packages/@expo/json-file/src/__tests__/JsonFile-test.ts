@@ -110,6 +110,17 @@ describe('async', () => {
     expect((await fs.promises.stat(testFilename)).mode & 0o777).toBe(0o600);
   });
 
+  it(`keeps the existing file mode when no mode is requested`, async () => {
+    vol.fromJSON({ [testFilename]: JSON.stringify({}) });
+    await fs.promises.chmod(testFilename, 0o600);
+
+    const file = new JsonFile(testFilename);
+    await file.writeAsync(testObject);
+
+    expect((await fs.promises.stat(testFilename)).mode & 0o777).toBe(0o600);
+    await expect(file.readAsync()).resolves.toEqual(testObject);
+  });
+
   it(`rewrite async`, async () => {
     vol.fromJSON({ [testFilename]: loadFixture('test.json') });
 
@@ -258,6 +269,17 @@ describe('sync', () => {
     file.write(testObject);
 
     expect(fs.statSync(testFilename).mode & 0o777).toBe(0o600);
+  });
+
+  it(`keeps the existing file mode when no mode is requested`, () => {
+    vol.fromJSON({ [testFilename]: JSON.stringify({}) });
+    fs.chmodSync(testFilename, 0o755);
+
+    const file = new JsonFile(testFilename);
+    file.write(testObject);
+
+    expect(fs.statSync(testFilename).mode & 0o777).toBe(0o755);
+    expect(file.read()).toEqual(testObject);
   });
 
   it(`rewrite async`, () => {
