@@ -21,6 +21,7 @@ import type {
 } from '../transform-worker/collect-dependencies';
 import { collectDependenciesForShaking } from '../transform-worker/metro-transform-worker';
 import type { ExpoSerializerOptions } from './fork/baseJSBundle';
+import { forkGraph } from './forkGraph';
 import { isExpoJsOutput } from './jsOutput';
 import { sortDependencies } from './reconcileTransformSerializerPlugin';
 import { hasSideEffectWithDebugTrace } from './sideEffects';
@@ -181,6 +182,9 @@ export async function treeShakeSerializer(
     // Useful for testing the transform reconciler...
     return [entryPoint, preModules, graph, options];
   }
+
+  // Tree shaking edits ASTs and removes modules and dependencies in place.
+  graph = forkGraph(graph);
 
   const starExportsForModules = new Map<string, ModuleStarExports>();
 

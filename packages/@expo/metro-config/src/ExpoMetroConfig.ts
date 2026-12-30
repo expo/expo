@@ -432,11 +432,9 @@ export function getDefaultConfig(
     // NOTE: All of these values are used in the cache key. They should not contain any absolute paths.
     transformer: {
       unstable_workerThreads: true,
-      // NOTE(@robhogan): Shared transform results break two Expo mechanisms. PostCSS output marked
-      // `skipCache` must be transformed again on every traversal (see
-      // `patchMetroGraphToSupportUncachedModules`), but sharing returns the first result. Graph
-      // optimization and tree shaking write into module outputs and dependencies, which sharing gives
-      // to every graph that holds the module. Turn this on once both are fixed.
+      // NOTE(@robhogan): Shared transform results break PostCSS output marked `skipCache`, which must
+      // be transformed again on every traversal (see `patchMetroGraphToSupportUncachedModules`), but
+      // sharing returns the first result. Turn this on once that is fixed.
       unstable_shareTransformResults: false,
       // Custom: These are passed to `getCacheKey` and ensure invalidation when the version changes.
       postcssHash: getPostcssConfigHash(projectRoot),
