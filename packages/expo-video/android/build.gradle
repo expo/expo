@@ -19,6 +19,9 @@ dependencies {
 
   // Remember to keep this in sync with the version in `expo-audio`
   def androidxMedia3Version = "1.9.1"
+  // The data source provider API (`expo.modules.video.transport`) exposes these types.
+  api "androidx.media3:media3-common:${androidxMedia3Version}"
+  api "androidx.media3:media3-datasource:${androidxMedia3Version}"
   implementation "androidx.media3:media3-session:${androidxMedia3Version}"
   implementation "androidx.media3:media3-exoplayer:${androidxMedia3Version}"
   implementation "androidx.media3:media3-exoplayer-dash:${androidxMedia3Version}"
@@ -31,4 +34,5 @@ dependencies {
   implementation "androidx.fragment:fragment-ktx:$fragment_version"
 
   testImplementation 'junit:junit:4.13.2'
+  testImplementation 'io.mockk:mockk:1.14.9'
 }
