@@ -8,7 +8,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 Unit tests with [Jest](https://jestjs.io/) can't run native code. So, a module provides mocks of its native API, and the `jest-expo` preset loads them in the tests of the module and in the tests of the apps that use it. The `expo-modules` command generates the mocks from the Swift source files of the module.
 
-To set up Jest and `jest-expo` in a project, see [Unit testing with Jest](/develop/unit-testing/). A module created with `create-expo-module` already has this setup.
+To set up Jest and `jest-expo` in a project, see [Unit testing with Jest](/develop/unit-testing/). A standalone module created with `create-expo-module` already has this setup. For a [local module](#local-modules), set up Jest in the app.
 
 ## Generate the mocks
 
@@ -97,7 +97,7 @@ A function returns a default value of its result type, and a property starts wit
 | Swift type                             | Default value                         |
 | -------------------------------------- | ------------------------------------- |
 | `Bool`                                 | `false`                               |
-| A number                               | `0`                                   |
+| A number                               | `0` (`0n` for `Int64` and `UInt64`)   |
 | `String`                               | `''`                                  |
 | An optional type                       | `null`                                |
 | An array                               | `[]`                                  |
@@ -121,13 +121,15 @@ export default requireNativeModule<MyModule>('MyModule');
 ```
 
 ```ts src/index.ts
+import type { EventSubscription } from 'expo';
+
 import MyModule from './MyModule';
 
 export function greet(name: string): string {
   return MyModule.greet(name.trim());
 }
 
-export function addProgressListener(listener: (percent: number) => void) {
+export function addProgressListener(listener: (percent: number) => void): EventSubscription {
   return MyModule.addListener('progress', ({ percent }) => listener(percent));
 }
 
@@ -225,11 +227,30 @@ export class MyModule extends generated.MyModule {
 
 `jest-expo` also makes mock functions of the functions that you add.
 
+A module has the classes of `@ExpoModule(classes:)` as members, and these members are the generated classes. So, when you replace the mock of a shared object, also replace the member of the module. Otherwise, `new MyModule.Player()` still creates the generated mock:
+
+```ts mocks/native.ts
+import * as generated from './native.generated';
+
+export * from './native.generated';
+
+export class Player extends generated.Player {
+  // Only the Kotlin class has this function.
+  pause(): void {}
+}
+
+export class MyModule extends generated.MyModule {
+  override Player = Player;
+}
+```
+
+The generated functions and properties also create instances of the generated classes. Override the ones that return an instance of the class that you replace.
+
 In this file, import only types from the code of the module, with `import type`. The code of the module loads the mocks, so another import can make a cycle.
 
 ## Use the mocks in an app
 
-In the tests of an app, `jest-expo` loads the mocks from the package of the module. The mocks are TypeScript files, so Jest must transform them. By default, `jest-expo` transforms only some packages in **node_modules**, such as the packages with a name that starts with `expo` or `react-native`. For another package, add its name to the exceptions in [`transformIgnorePatterns`](/develop/unit-testing/#installation-and-configuration) in the Jest configuration of the app. Otherwise, the tests fail with the "Cannot load the Jest mock" error.
+In the tests of an app, `jest-expo` loads the mocks from the package of the module. The mocks are TypeScript files, so Jest must transform them. By default, `jest-expo` transforms only some packages in **node_modules**, such as the packages with a name that starts with `expo` or `react-native`. For another package, add its name to the exceptions in [`transformIgnorePatterns`](/develop/unit-testing/#installation-and-configuration) in the Jest configuration of the app. Otherwise, the tests fail with an error such as "Must use import to load ES Module" or "Cannot load the Jest mock".
 
 When the package doesn't export its native module, a test can get it with `requireNative` and the name of the package:
 
