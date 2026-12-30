@@ -2,6 +2,7 @@ import type { ExpoConfig, ProjectConfig } from '@expo/config';
 import type { DefinedNativePlugin } from 'noxcturnal';
 
 import { expoPluginInput, type Noxcturnal } from '../noxcturnal-transformer';
+import { addCacheVary } from './cache-vary';
 
 interface ExpoManifestConfig {
   config: ProjectConfig;
@@ -109,6 +110,9 @@ export function createExpoInlineManifestPlugin(
             expoPluginInput(member.context).projectRoot
           ));
           member.replaceWith(JSON.stringify(manifest));
+          // Keep in sync with `expo-inline-manifest-plugin` in `babel-preset-expo`.
+          addCacheVary(member.context, { scheme: 'env', name: 'APP_MANIFEST' });
+          addCacheVary(member.context, { scheme: 'env', name: '__EXPO_APP_CONFIG_FINGERPRINT' });
         }
       ),
     ],
