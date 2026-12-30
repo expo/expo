@@ -1,5 +1,5 @@
 import { Cache } from '@expo/metro/metro-cache';
-import { getDefaultConfig as getDefaultMetroConfig, mergeConfig } from '@expo/metro/metro-config';
+import { mergeConfig } from '@expo/metro/metro-config';
 import { vol } from 'memfs';
 import os from 'os';
 import path from 'path';
@@ -175,15 +175,9 @@ describe(getDefaultConfig, () => {
     expect(emptyModulePath).toMatch(/[\\/]metro-runtime[\\/]src[\\/]modules[\\/]empty-module\.js$/);
   });
 
-  it('leaves the run statement to the Metro that loads the config', () => {
-    const hostDefaults = getDefaultMetroConfig.getDefaultValues(projectRoot);
-    const getRunModuleStatement = () => '';
-    // As Metro's `loadConfig` puts its own defaults under the config
-    const config = mergeConfig(
-      { ...hostDefaults, serializer: { ...hostDefaults.serializer, getRunModuleStatement } },
-      getDefaultConfig(projectRoot)
-    );
-    expect(config.serializer.getRunModuleStatement).toBe(getRunModuleStatement);
+  it(`uses Metro's run statement, which calls the prefixed require`, () => {
+    const { getRunModuleStatement } = getDefaultConfig(projectRoot).serializer;
+    expect(getRunModuleStatement(1, 'gp_')).toBe('gp___r(1);');
   });
 
   describe('file map extensions', () => {

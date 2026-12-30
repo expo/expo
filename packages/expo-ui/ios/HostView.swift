@@ -60,6 +60,8 @@ internal final class HostViewProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaC
   @Field var layoutDirection: ExpoLayoutDirection = .leftToRight
   @Field var matchContentsHorizontal = false
   @Field var matchContentsVertical = false
+  @Field var fitContentsHorizontal = false
+  @Field var fitContentsVertical = false
   @Field var alignment: AlignmentOptions?
   @Field var ignoreSafeArea: ExpoSwiftUI.IgnoreSafeArea?
   @Field var modifiers: ModifierArray?
@@ -87,17 +89,43 @@ struct HostView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       let HostLayout = props.useViewportSizeMeasurement
         ? AnyLayout(ViewportSizeMeasurementLayout(layoutDirection: layoutDirection, hostingView: props.hostingView))
         : AnyLayout(ZStackLayout(alignment: alignment))
-      HostLayout {
-        Children()
+      let fitHorizontal = !props.useViewportSizeMeasurement && props.fitContentsHorizontal
+      let fitVertical = !props.useViewportSizeMeasurement && props.fitContentsVertical
+      let fitsContents = fitHorizontal || fitVertical
+      Group {
+        if fitsContents {
+          FitContentsLayout(fitHorizontal: fitHorizontal, fitVertical: fitVertical) {
+            // The probe must measure the content with the host modifiers, such as `padding`.
+            HostLayout {
+              Children()
+            }
+            .modifier(LayoutDirectionModifier(layoutDirection: layoutDirection))
+            .modifier(ColorSchemeModifier(colorScheme: props.colorScheme?.toColorScheme()))
+            .modifier(SeedColorModifier(seedColor: props.seedColor))
+            .applyModifiers(
+              props.modifiers,
+              appContext: props.appContext,
+              globalEventDispatcher: props.globalEventDispatcher
+            )
+            FitContentsProbe(props: props)
+          }
+        } else {
+          HostLayout {
+            Children()
+          }
+        }
       }
       .environment(\.expoHostingView, props.hostingViewReference)
       .environment(\.universalPercentageParent, true)
-      .fixedSize(horizontal: props.matchContentsHorizontal, vertical: props.matchContentsVertical)
+      .fixedSize(
+        horizontal: props.matchContentsHorizontal && !fitHorizontal,
+        vertical: props.matchContentsVertical && !fitVertical
+      )
       .modifier(LayoutDirectionModifier(layoutDirection: layoutDirection))
       .modifier(ColorSchemeModifier(colorScheme: props.colorScheme?.toColorScheme()))
       .modifier(SeedColorModifier(seedColor: props.seedColor))
       .applyModifiers(
-        props.modifiers,
+        fitsContents ? nil : props.modifiers,
         appContext: props.appContext,
         globalEventDispatcher: props.globalEventDispatcher
       )
@@ -220,13 +248,113 @@ private struct ViewportSizeMeasurementLayout: Layout {
 }
 
 /**
+ Sizes the host content like CSS `fit-content` on each fit axis: the content takes its ideal size,
+ but not more than the size that Yoga gave the host. The second subview, when present, is a
+ `FitContentsProbe`. It gets the size that Yoga must give the host, so a change of that size reaches
+ Yoga in the same layout pass.
+ */
+@available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
+private struct FitContentsLayout: Layout {
+  let fitHorizontal: Bool
+  let fitVertical: Bool
+
+  private struct Measurement {
+    let fitted: CGSize
+    let proposal: ProposedViewSize
+    let styleSize: CGSize
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let content = subviews.first else {
+      return .zero
+    }
+    return measure(content, proposal: proposal).fitted
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard let content = subviews.first else {
+      return
+    }
+    let measurement = measure(content, proposal: proposal)
+    content.place(at: bounds.origin, anchor: .topLeading, proposal: measurement.proposal)
+    if subviews.count > 1 {
+      subviews[1].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(measurement.styleSize))
+    }
+  }
+
+  private func measure(_ content: LayoutSubview, proposal: ProposedViewSize) -> Measurement {
+    var width = proposal.width
+    var idealWidth: CGFloat = 0
+    if fitHorizontal {
+      idealWidth = content.sizeThatFits(ProposedViewSize(width: nil, height: fitVertical ? nil : proposal.height)).width
+      width = min(idealWidth, bounded(proposal.width) ?? idealWidth)
+    }
+    var height = proposal.height
+    var idealHeight: CGFloat = 0
+    if fitVertical {
+      // Before Yoga gets the first style size, it can give the host a width of 0. A height
+      // measured at that width is the height of a label with one character on each line.
+      let widthForHeight = fitHorizontal && width == 0 ? idealWidth : width
+      idealHeight = content.sizeThatFits(ProposedViewSize(width: widthForHeight, height: nil)).height
+      height = min(idealHeight, bounded(proposal.height) ?? idealHeight)
+    }
+    let contentProposal = ProposedViewSize(width: width, height: height)
+    let fitted = content.sizeThatFits(contentProposal)
+    return Measurement(
+      fitted: fitted,
+      proposal: contentProposal,
+      styleSize: CGSize(
+        width: fitHorizontal ? idealWidth : fitted.width,
+        height: fitVertical ? idealHeight : fitted.height
+      )
+    )
+  }
+
+  private func bounded(_ value: CGFloat?) -> CGFloat? {
+    guard let value, value.isFinite else {
+      return nil
+    }
+    return value
+  }
+}
+
+/**
+ An empty view that `FitContentsLayout` sizes to the size that Yoga must give the host. A
+ geometry change sends that size to Yoga. `setStyleSize` commits on the main thread before this
+ frame is drawn, so the host does not show at the old size first.
+ */
+@available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
+private struct FitContentsProbe: View {
+  let props: HostViewProps
+
+  var body: some View {
+    Color.clear
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+      .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { size in
+        guard size.width.isFinite, size.height.isFinite else {
+          return
+        }
+        let horizontal = props.fitContentsHorizontal || props.matchContentsHorizontal
+        let vertical = props.fitContentsVertical || props.matchContentsVertical
+        props.shadowNodeProxy.setStyleSize?(
+          horizontal ? NSNumber(value: Float(size.width)) : nil,
+          vertical ? NSNumber(value: Float(size.height)) : nil
+        )
+      })
+  }
+}
+
+/**
  A ViewModifier that listens for view size changes and dispatches the `onLayoutContent` event
  */
 private struct GeometryChangeModifier: ViewModifier {
   let props: HostViewProps
 
   private func dispatchOnLayoutContent(_ size: CGSize) {
-    if props.matchContentsHorizontal || props.matchContentsVertical {
+    // `FitContentsProbe` sends the style size of a `fitContents` host.
+    let fitsContents = !props.useViewportSizeMeasurement && (props.fitContentsHorizontal || props.fitContentsVertical)
+    if !fitsContents && (props.matchContentsHorizontal || props.matchContentsVertical) {
       let styleWidth = props.matchContentsHorizontal ? NSNumber(value: Float(size.width)) : nil
       let styleHeight = props.matchContentsVertical ? NSNumber(value: Float(size.height)) : nil
       props.shadowNodeProxy.setStyleSize?(styleWidth, styleHeight)

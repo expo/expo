@@ -1,10 +1,14 @@
 import { events, SerializedError } from '2g';
 import { type WebSocket, WebSocketServer, type RawData as WebSocketRawData } from 'ws';
 
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 import { createBroadcaster } from './utils/createSocketBroadcaster';
 import { createSocketMap, type SocketId } from './utils/createSocketMap';
-import { parseRawMessage, serializeMessage } from './utils/socketMessages';
+import {
+  isAllowedClientBroadcastMethod,
+  parseRawMessage,
+  serializeMessage,
+} from './utils/socketMessages';
 
 declare module '2g' {
   interface EventRegistry {
@@ -26,7 +30,7 @@ type MessageSocketOptions = {
   serverBaseUrl: string;
 };
 
-const CLIENT_BROADCAST_ALLOWED_METHODS = new Set(['reload', 'devMenu']);
+const MAX_PENDING_PEER_REQUESTS = 256;
 
 const event = events.debug('command_socket');
 
@@ -37,13 +41,23 @@ const event = events.debug('command_socket');
 export function createMessagesSocket(options: MessageSocketOptions) {
   const clients = createSocketMap();
   const broadcast = createBroadcaster(clients.map);
+  const pendingRequests: PendingPeerRequests = new Map();
 
   const server = new WebSocketServer({ noServer: true });
 
   server.on('connection', (socket, req) => {
     const client = clients.registerSocket(socket);
-    const isTrustedClient =
-      isLocalSocket(req.socket) && isMatchingOrigin(req, options.serverBaseUrl);
+    const isTrustedClient = isLocalRequest(req) && isMatchingOrigin(req, options.serverBaseUrl);
+    const disconnect = () => {
+      pendingRequests.delete(client.id);
+      for (const [requester, requests] of pendingRequests) {
+        for (const [requestId, target] of requests) {
+          if (target === client.id) requests.delete(requestId);
+        }
+        if (!requests.size) pendingRequests.delete(requester);
+      }
+      client.terminate();
+    };
 
     // Assign the query parameters to the socket, used for `getpeers` requests
     // NOTE(cedric): this looks like a legacy feature, might be able to drop it
@@ -60,19 +74,26 @@ export function createMessagesSocket(options: MessageSocketOptions) {
 
     // Register disconnect handlers
     socket.on('close', () => {
-      client.terminate();
+      disconnect();
       event('disconnected', { clientId: client.id });
     });
 
     socket.on('error', (error) => {
-      client.terminate();
+      disconnect();
       event('disconnected', { clientId: client.id, error: event.error(error as Error) });
     });
 
     // Register message handler
     socket.on(
       'message',
-      createClientMessageHandler(socket, client.id, clients, broadcast, isTrustedClient)
+      createClientMessageHandler(
+        socket,
+        client.id,
+        clients,
+        broadcast,
+        isTrustedClient,
+        pendingRequests
+      )
     );
   });
 
@@ -97,7 +118,8 @@ function createClientMessageHandler(
   clientId: SocketId,
   clients: ReturnType<typeof createSocketMap>,
   broadcast: ReturnType<typeof createBroadcaster>,
-  isTrustedClient: boolean
+  isTrustedClient: boolean,
+  pendingRequests: PendingPeerRequests
 ) {
   function handleServerRequest(message: RequestMessage) {
     // Ignore messages without identifiers, unable to link responses
@@ -109,11 +131,13 @@ function createClientMessageHandler(
 
     if (message.method === 'getpeers') {
       const peers: Record<string, any> = {};
-      clients.map.forEach((peerSocket, peerSocketId) => {
-        if (peerSocketId !== clientId) {
-          peers[peerSocketId] = '_upgradeQuery' in peerSocket ? peerSocket._upgradeQuery : {};
-        }
-      });
+      if (isTrustedClient) {
+        clients.map.forEach((peerSocket, peerSocketId) => {
+          if (peerSocketId !== clientId) {
+            peers[peerSocketId] = '_upgradeQuery' in peerSocket ? peerSocket._upgradeQuery : {};
+          }
+        });
+      }
       return socket.send(serializeMessage({ id: message.id, result: peers }));
     }
   }
@@ -124,7 +148,7 @@ function createClientMessageHandler(
 
     // Handle broadcast messages
     if (messageIsBroadcast(message)) {
-      if (!isTrustedClient || !CLIENT_BROADCAST_ALLOWED_METHODS.has(message.method)) {
+      if (!isTrustedClient || !isAllowedClientBroadcastMethod(message.method)) {
         return;
       }
       return broadcast(null, data.toString());
@@ -134,27 +158,46 @@ function createClientMessageHandler(
     if (messageIsRequest(message)) {
       if (message.target === 'server') {
         return handleServerRequest(message);
+      } else if (!isTrustedClient) {
+        return;
       }
 
-      return clients.findSocket(message.target)?.send(
+      const target = clients.findSocket(message.target);
+      if (!target) return;
+      const requestId = message.id || undefined;
+      if (requestId !== undefined) {
+        if (typeof requestId !== 'string' && typeof requestId !== 'number') return;
+        let requests = pendingRequests.get(clientId);
+        if (!requests) {
+          requests = new Map();
+          pendingRequests.set(clientId, requests);
+        }
+        if (requests.has(requestId)) return;
+        if (requests.size >= MAX_PENDING_PEER_REQUESTS) {
+          const oldest = requests.keys().next();
+          if (!oldest.done) requests.delete(oldest.value);
+        }
+        requests.set(requestId, message.target);
+      }
+      return target.send(
         serializeMessage({
           method: message.method,
           params: message.params,
-          id: !message.id
-            ? undefined
-            : {
-                requestId: message.id,
-                clientId,
-              },
+          id: requestId === undefined ? undefined : { requestId, clientId },
         })
       );
     }
 
     // Handle incoming responses
     if (messageIsResponse(message)) {
-      return clients.findSocket(message.id.clientId)?.send(
+      const { clientId: requester, requestId } = message.id;
+      const requests = pendingRequests.get(requester);
+      if (!requests || requests.get(requestId) !== clientId) return;
+      requests.delete(requestId);
+      if (!requests.size) pendingRequests.delete(requester);
+      return clients.findSocket(requester)?.send(
         serializeMessage({
-          id: message.id.requestId,
+          id: requestId,
           result: message.result,
           error: message.error,
         })
@@ -163,8 +206,11 @@ function createClientMessageHandler(
   };
 }
 
+type RequestId = string | number;
+type PendingPeerRequests = Map<SocketId, Map<RequestId, SocketId>>;
+
 type MessageId = {
-  requestId: string;
+  requestId: RequestId;
   clientId: SocketId;
 };
 
@@ -179,7 +225,7 @@ type RequestMessage = {
   method: string;
   params?: Record<string, any>;
   target: string;
-  id?: string;
+  id?: RequestId;
 };
 
 type ResponseMessage = {
@@ -209,8 +255,9 @@ function messageIsRequest(message: IncomingClientMessage): message is RequestMes
 function messageIsResponse(message: IncomingClientMessage): message is ResponseMessage {
   return (
     'id' in message &&
+    message.id !== null &&
     typeof message.id === 'object' &&
-    typeof message.id.requestId !== 'undefined' &&
+    (typeof message.id.requestId === 'string' || typeof message.id.requestId === 'number') &&
     typeof message.id.clientId === 'string' &&
     (('result' in message && !!message.result) || ('error' in message && !!message.error))
   );

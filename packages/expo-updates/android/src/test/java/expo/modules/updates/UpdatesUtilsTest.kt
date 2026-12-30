@@ -125,7 +125,9 @@ class UpdatesUtilsTest : TestCase() {
       " form-data; filename=\"file_name.html\"; name=\"field_value\"" to "field_value",
       "text/plain;a=1;b=2;name=manifest-wat;c=3" to "manifest-wat",
       "Message/Partial; number=2; total=3; name=\"oc=abc@example.com\"" to "oc=abc@example.com",
-      "multipart/mixed; name=2; name=3" to "2"
+      "multipart/mixed; name=2; name=3" to "2",
+      "inline" to null,
+      "" to null
     )
 
     expected.forEach { (case, expectedName) ->

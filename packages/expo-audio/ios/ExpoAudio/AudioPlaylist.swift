@@ -1,14 +1,12 @@
-import ExpoModulesCore
 import AVFoundation
 import Combine
+import ExpoMediaSession
+import ExpoModulesCore
 
-private enum PlaylistConstants {
-  static let playlistStatusUpdate = "playlistStatusUpdate"
-  static let trackChanged = "trackChanged"
-}
-
-public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayable {
-  let id = UUID().uuidString
+@SharedObject
+public final class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayable, SessionCommandTarget {
+  @JS
+  let id: String = UUID().uuidString
   private let interval: Double
   private(set) var currentRate: Float = 1.0
   var isActiveForLockScreen = false
@@ -16,14 +14,19 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
   var lockScreenOptions: LockScreenOptions?
 
   var loopMode: LoopMode = .none
-  var wasPlaying = false
+  var continuesInBackground = false
+  var canStartPlayback: () -> Bool = { true }
+  let sessionUse: SessionUseSlot
+  // Only touched on the session use queue.
+  private var volumeBeforeDuck: Float?
 
   private(set) var sources: [AudioSource] = []
 
   private var playerItems: [AVPlayerItem?] = []
   private var previousTrackIndex = 0
 
-  var currentTrackIndex: Int {
+  @JS("currentIndex")
+  nonisolated var currentTrackIndex: Int {
     guard let current = ref.currentItem,
           let index = playerItems.firstIndex(where: { $0 === current }) else {
       return min(max(previousTrackIndex, 0), max(sources.count - 1, 0))
@@ -41,20 +44,24 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
 
   weak var owningRegistry: AudioComponentRegistry?
 
-  var duration: Double {
+  @JS
+  nonisolated var duration: Double {
     let d = ref.currentItem?.duration.seconds ?? 0.0
     return d.isNaN ? 0.0 : d
   }
 
-  var currentTime: Double {
+  @JS
+  nonisolated var currentTime: Double {
     ref.currentItem?.currentTime().seconds ?? 0.0
   }
 
-  var isLoaded: Bool {
+  @JS
+  nonisolated var isLoaded: Bool {
     ref.currentItem?.status == .readyToPlay
   }
 
-  var isPlaying: Bool {
+  @JS("playing")
+  nonisolated var isPlaying: Bool {
     ref.timeControlStatus == .playing
   }
 
@@ -74,24 +81,93 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     true
   }
 
-  var isBuffering: Bool {
+  @JS
+  nonisolated var isBuffering: Bool {
     ref.isBuffering(isPlaying: isPlaying)
   }
 
-  var trackCount: Int {
+  @JS
+  nonisolated var trackCount: Int {
     sources.count
   }
 
-  init(_ ref: AVQueuePlayer, sources: [AudioSource], items: [AVPlayerItem?], interval: Double, loopMode: LoopMode) {
+  init(
+    _ ref: AVQueuePlayer,
+    sources: [AudioSource],
+    items: [AVPlayerItem?],
+    interval: Double,
+    loopMode: LoopMode,
+    session: any MediaSessionManaging = MediaSessionManager.shared
+  ) {
     self.interval = interval
     self.loopMode = loopMode
     self.sources = sources
     self.playerItems = items
+    self.sessionUse = SessionUseSlot(session: session, label: "playlist")
     super.init(ref)
+    sessionUse.client = "expo-audio:playlist:\(id)"
+    sessionUse.target = self
 
     ref.actionAtItemEnd = loopMode == .single ? .pause : .advance
     setupPublisher()
     addPlaybackEndNotification()
+  }
+
+  @Event("playlistStatusUpdate")
+  var onPlaylistStatusUpdate: (AudioPlaylistStatus) -> Void
+
+  @Event("trackChanged")
+  var onTrackChanged: (TrackChangedEvent) -> Void
+
+  @JS("sources")
+  var sourcesFromJS: [AudioSource] {
+    getSourceInfo()
+  }
+
+  @JS
+  nonisolated var muted: Bool {
+    get { ref.isMuted }
+    set { ref.isMuted = newValue }
+  }
+
+  @JS
+  nonisolated var playbackRate: Float {
+    get { isPlaying ? ref.rate : currentRate }
+    set { setPlaybackRate(newValue) }
+  }
+
+  @JS
+  nonisolated var loop: LoopMode {
+    get { loopMode }
+    set { setLoopMode(newValue) }
+  }
+
+  @JS("currentStatus")
+  var currentStatusFromJS: AudioPlaylistStatus {
+    currentStatus()
+  }
+
+  @JS("isActiveForLockScreen")
+  var isActiveForLockScreenFromJS: Bool {
+    isActiveForLockScreen
+  }
+
+  @JS
+  nonisolated func updateLockScreenMetadata(_ metadata: Metadata?) {
+    if isActiveForLockScreen {
+      self.metadata = metadata
+      MediaController.shared.refreshActivePlayable(self, options: lockScreenOptions)
+    }
+  }
+
+  @JS
+  nonisolated func clearLockScreenControls() {
+    if isActiveForLockScreen {
+      metadata = nil
+      lockScreenOptions = nil
+      isActiveForLockScreen = false
+      MediaController.shared.setActivePlayable(nil)
+    }
   }
 
   func play(at rate: Float) {
@@ -103,7 +179,48 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
-  func pause() {
+  @JS
+  nonisolated func pause() {
+    sessionUse.sync {
+      pausePlayback()
+      endUseOnQueue()
+    }
+  }
+
+  func play() {
+    guard canStartPlayback() else {
+      return
+    }
+    sessionUse.sync {
+      sessionUse.begin(sessionRequirements)
+      restoreVolumeAfterDuck()
+      play(at: currentRate)
+    }
+  }
+
+  func endSessionUse() {
+    sessionUse.sync {
+      endUseOnQueue()
+    }
+  }
+
+  func setContinuesInBackground(_ continuesInBackground: Bool) {
+    sessionUse.sync {
+      self.continuesInBackground = continuesInBackground
+      sessionUse.update(sessionRequirements)
+    }
+  }
+
+  private func endUseOnQueue() {
+    sessionUse.end()
+    restoreVolumeAfterDuck()
+  }
+
+  private var sessionRequirements: SessionRequirements {
+    SessionRequirements(continuesInBackground: continuesInBackground)
+  }
+
+  private func pausePlayback() {
     ref.pause()
 
     if isActiveForLockScreen {
@@ -111,7 +228,15 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
-  func next() {
+  private func restoreVolumeAfterDuck() {
+    if let volumeBeforeDuck {
+      ref.volume = volumeBeforeDuck
+      self.volumeBeforeDuck = nil
+    }
+  }
+
+  @JS
+  nonisolated func next() {
     if currentTrackIndex < sources.count - 1 {
       ref.advanceToNextItem()
     } else if loopMode == .all && !sources.isEmpty {
@@ -119,7 +244,8 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
-  func previous() {
+  @JS
+  nonisolated func previous() {
     if currentTrackIndex > 0 {
       let wasPlaying = isPlaying
       rebuildPlaylist(startingAt: currentTrackIndex - 1)
@@ -139,7 +265,8 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     previous()
   }
 
-  func skipTo(index: Int) {
+  @JS
+  nonisolated func skipTo(index: Int) {
     guard validIndex(index) else {
       return
     }
@@ -152,29 +279,33 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
+  @JS
   func seekTo(seconds: Double) async {
     let time = CMTime(seconds: seconds, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
     await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
       ref.seek(to: time) { [weak self] _ in
         if let self {
-          self.updateStatus(with: ["currentTime": self.currentTime])
+          let currentTime = self.currentTime
+          self.updateStatus { $0.currentTime = currentTime }
         }
         continuation.resume()
       }
     }
   }
 
-  func add(source: AudioSource) {
+  @JS
+  nonisolated func add(source: AudioSource) {
     sources.append(source)
     let item = AudioUtils.createAVPlayerItem(from: source)
     if let item {
       ref.insert(item, after: nil)
     }
     playerItems.append(item)
-    updateStatus(with: ["trackCount": trackCount])
+    updateStatus()
   }
 
-  func insert(source: AudioSource, at index: Int) {
+  @JS
+  nonisolated func insert(source: AudioSource, at index: Int) {
     guard index >= 0 && index <= sources.count else {
       return
     }
@@ -193,10 +324,11 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     if wasPlaying {
       play(at: currentRate)
     }
-    updateStatus(with: ["trackCount": trackCount])
+    updateStatus()
   }
 
-  func remove(at index: Int) {
+  @JS
+  nonisolated func remove(at index: Int) {
     guard validIndex(index) else {
       return
     }
@@ -226,27 +358,28 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
       playerItems.remove(at: index)
     }
 
-    updateStatus(with: ["trackCount": trackCount])
+    updateStatus()
   }
 
-  func clear() {
+  @JS
+  nonisolated func clear() {
     ref.pause()
     ref.removeAllItems()
     sources.removeAll()
     playerItems.removeAll()
     previousTrackIndex = 0
 
-    updateStatus(with: [
-      "trackCount": 0,
-      "currentIndex": 0,
-      "playing": false
-    ])
+    updateStatus {
+      $0.trackCount = 0
+      $0.currentIndex = 0
+      $0.playing = false
+    }
   }
 
   func setLoopMode(_ mode: LoopMode) {
     loopMode = mode
     ref.actionAtItemEnd = mode == .single ? .pause : .advance
-    updateStatus(with: ["loop": mode.rawValue])
+    updateStatus()
   }
 
   func setPlaybackRate(_ rate: Float) {
@@ -257,7 +390,12 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
-  func setActiveForLockScreen(_ active: Bool = true, metadata: Metadata? = nil, options: LockScreenOptions?) {
+  @JS
+  nonisolated func setActiveForLockScreen(
+    _ active: Bool = true,
+    metadata: Metadata? = nil,
+    options: LockScreenOptions?
+  ) {
     self.metadata = metadata
     self.isActiveForLockScreen = active
     self.lockScreenOptions = active ? options : nil
@@ -268,28 +406,28 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     }
   }
 
-  func currentStatus() -> [String: Any] {
-    return [
-      "id": id,
-      "currentIndex": currentTrackIndex,
-      "trackCount": trackCount,
-      "currentTime": currentTime,
-      "duration": duration,
-      "playing": isPlaying,
-      "isBuffering": isBuffering,
-      "isLoaded": isLoaded,
-      "playbackRate": isPlaying ? ref.rate : currentRate,
-      "muted": ref.isMuted,
-      "volume": ref.volume,
-      "loop": loopMode.rawValue,
-      "didJustFinish": false
-    ]
+  func currentStatus() -> AudioPlaylistStatus {
+    return AudioPlaylistStatus(
+      id: id,
+      currentIndex: currentTrackIndex,
+      trackCount: trackCount,
+      currentTime: currentTime,
+      duration: duration,
+      playing: isPlaying,
+      isBuffering: isBuffering,
+      isLoaded: isLoaded,
+      playbackRate: isPlaying ? ref.rate : currentRate,
+      muted: ref.isMuted,
+      volume: ref.volume,
+      loop: loopMode,
+      didJustFinish: false
+    )
   }
 
-  func updateStatus(with dict: [String: Any]) {
-    var arguments = currentStatus()
-    arguments.merge(dict) { _, new in new }
-    self.emit(event: PlaylistConstants.playlistStatusUpdate, payload: arguments)
+  func updateStatus(_ modify: (inout AudioPlaylistStatus) -> Void = { _ in }) {
+    var status = currentStatus()
+    modify(&status)
+    onPlaylistStatusUpdate(status)
 
     if isActiveForLockScreen {
       MediaController.shared.updateNowPlayingInfo(for: self)
@@ -301,11 +439,8 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
   }
 
   private func emitTrackChanged(previousIndex: Int, currentIndex: Int) {
-    self.emit(event: PlaylistConstants.trackChanged, payload: [
-      "previousIndex": previousIndex,
-      "currentIndex": currentIndex
-    ])
-    updateStatus(with: [:])
+    onTrackChanged(TrackChangedEvent(previousIndex: previousIndex, currentIndex: currentIndex))
+    updateStatus()
   }
 
   private func rebuildPlaylist(startingAt index: Int) {
@@ -330,7 +465,7 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
           return
         }
         if status == .readyToPlay {
-          self.updateStatus(with: ["isLoaded": true])
+          self.updateStatus { $0.isLoaded = true }
         }
       }
       .store(in: &cancellables)
@@ -345,7 +480,7 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
           self.emitTrackChanged(previousIndex: self.previousTrackIndex, currentIndex: index)
           self.previousTrackIndex = index
         } else {
-          self.updateStatus(with: [:])
+          self.updateStatus()
         }
       }
       .store(in: &cancellables)
@@ -378,10 +513,11 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
 
       case .none:
         if isLastTrack {
-          self.updateStatus(with: [
-            "playing": false,
-            "didJustFinish": true
-          ])
+          self.updateStatus {
+            $0.playing = false
+            $0.didJustFinish = true
+          }
+          self.endSessionUse()
         }
       }
     }
@@ -399,20 +535,91 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
       guard let self else {
         return
       }
-      self.updateStatus(with: ["currentTime": time.seconds])
+      self.updateStatus { $0.currentTime = time.seconds }
     }
   }
 
-  var volume: Float {
+  @JS
+  nonisolated var volume: Float {
     get { ref.volume }
     set { ref.volume = newValue }
   }
 
-  func resumePlayback() {
-    play(at: currentRate)
+  func handleMediaServicesReset() {
+    // Do not use `isPlaying`. It is false while the player waits to play, for example
+    // while it buffers or moves to the next track, and that playlist must resume too.
+    let shouldResume = ref.timeControlStatus != .paused
+    let index = currentTrackIndex
+    let savedTime = currentTime
+    let hadCurrentItem = ref.currentItem != nil
+    let hadTimeObserver = timeToken != nil
+    let volume = ref.volume
+    let isMuted = ref.isMuted
+
+    teardownPlayer()
+
+    ref = AVQueuePlayer()
+    ref.volume = volume
+    ref.isMuted = isMuted
+    ref.actionAtItemEnd = loopMode == .single ? .pause : .advance
+    setupPublisher()
+    if hadTimeObserver {
+      registerTimeObserver()
+    }
+
+    // A playlist that played to its end has no current item. Do not load its last track again.
+    guard hadCurrentItem else {
+      playerItems = [AVPlayerItem?](repeating: nil, count: sources.count)
+      return
+    }
+
+    rebuildPlaylist(startingAt: index)
+    let restoredItem = ref.currentItem
+
+    // Wait for the current item, not the rebuilt one: `next()` or `skipTo()` can replace it first.
+    ref.publisher(for: \.currentItem?.status)
+      .compactMap { $0 }
+      .filter { $0 == .readyToPlay }
+      .first()
+      .sink { [weak self, weak restoredItem] _ in
+        guard let self else {
+          return
+        }
+        let time = self.ref.currentItem === restoredItem ? savedTime : 0
+        self.restorePlaybackState(time: time, shouldResume: shouldResume)
+      }
+      .store(in: &cancellables)
+  }
+
+  private func teardownPlayer() {
+    ref.currentItem?.cancelPendingSeeks()
+    if let timeToken {
+      ref.removeTimeObserver(timeToken)
+      self.timeToken = nil
+    }
+    cancellables.removeAll()
+    ref.pause()
+  }
+
+  private func restorePlaybackState(time: Double, shouldResume: Bool) {
+    let canSeek = time > 0 && time.isFinite && (duration <= 0 || time < duration)
+    guard canSeek else {
+      if shouldResume {
+        play(at: currentRate)
+      }
+      return
+    }
+    let cmTime = CMTime(seconds: time, preferredTimescale: CMTimeScale(NSEC_PER_SEC))
+    ref.seek(to: cmTime) { [weak self] _ in
+      guard let self, shouldResume else {
+        return
+      }
+      self.play(at: self.currentRate)
+    }
   }
 
   public override func sharedObjectWillRelease() {
+    endSessionUse()
     ref.currentItem?.cancelPendingSeeks()
     owningRegistry?.remove(self)
     cancellables.removeAll()
@@ -432,4 +639,33 @@ public class AudioPlaylist: SharedRef<AVQueuePlayer>, Playable, LockScreenPlayab
     ref.pause()
     ref.removeAllItems()
   }
+
+  func sessionPause(reason: SessionPauseReason) {
+    pausePlayback()
+  }
+
+  func sessionResume() {
+    play(at: currentRate)
+  }
+
+  func sessionDuck(_ isDucked: Bool) {
+    if isDucked {
+      guard volumeBeforeDuck == nil else {
+        return
+      }
+      volumeBeforeDuck = ref.volume
+      ref.volume *= 0.5
+    } else {
+      restoreVolumeAfterDuck()
+    }
+  }
+
+  func sessionDidFail(_ error: Error) {
+    pausePlayback()
+    appContext?.jsLogger.warn(
+      "[expo-audio] Playback was paused because the audio session could not be activated: \(error.localizedDescription). Another app may hold a higher-priority session (for example, a phone call), or the app tried to activate a non-mixable session in the background. Call `play()` again later."
+    )
+  }
+
+  func sessionDidEnd() {}
 }

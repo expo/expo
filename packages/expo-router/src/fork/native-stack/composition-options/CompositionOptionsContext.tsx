@@ -13,6 +13,7 @@ import {
 
 import { useRoute } from '../../../react-navigation/native';
 import type { NativeStackNavigationOptions } from '../../../react-navigation/native-stack';
+import { useActivityLayoutEffect } from '../../../views/useActivityLayoutEffect';
 import { useSafeLayoutEffect } from '../../../views/useSafeLayoutEffect';
 import type { CompositionContextValue, CompositionRegistry } from './types';
 
@@ -108,19 +109,23 @@ export function useCompositionRegistry(routes: readonly { key: string }[]) {
  */
 export function CompositionActivityScope({ children }: { children: ReactNode }) {
   const parent = use(CompositionContext);
-  // Options of descendants unregistered while hidden, with their route keys, or null while shown.
+  // Options that descendants unregistered by being hidden, with their route keys, or null while shown.
   const keptOptions = useRef<Map<Partial<NativeStackNavigationOptions>, string> | null>(null);
+  const optionsSetWhileHidden = useRef(new Set<Partial<NativeStackNavigationOptions>>());
 
   const contextValue = useMemo(
     () =>
       parent &&
       ({
         set(routeKey, options) {
-          keptOptions.current?.delete(options);
+          if (keptOptions.current) {
+            keptOptions.current.delete(options);
+            optionsSetWhileHidden.current.add(options);
+          }
           parent.set(routeKey, options);
         },
         unset(routeKey, options) {
-          if (keptOptions.current) {
+          if (keptOptions.current && !optionsSetWhileHidden.current.has(options)) {
             keptOptions.current.set(options, routeKey);
           } else {
             parent.unset(routeKey, options);
@@ -140,6 +145,7 @@ export function CompositionActivityScope({ children }: { children: ReactNode }) 
     }
     return () => {
       keptOptions.current = new Map();
+      optionsSetWhileHidden.current = new Set();
     };
   }, [parent]);
 
@@ -149,7 +155,7 @@ export function CompositionActivityScope({ children }: { children: ReactNode }) 
 /**
  * Hook used by composition components to register their options in the composition registry.
  *
- * Registers options on mount/update via useSafeLayoutEffect, and unregisters on unmount.
+ * Registers options on mount/update via useActivityLayoutEffect, and unregisters on unmount.
  * Callers should memoize the options object to avoid unnecessary re-registrations.
  */
 export function useCompositionOption(options: Partial<NativeStackNavigationOptions>) {
@@ -163,10 +169,11 @@ export function useCompositionOption(options: Partial<NativeStackNavigationOptio
   const route = useRoute();
   const { set, unset } = context;
 
-  useSafeLayoutEffect(() => {
+  const register = useCallback(() => {
     set(route.key, options);
     return () => {
       unset(route.key, options);
     };
   }, [route.key, set, unset, options]);
+  useActivityLayoutEffect(register);
 }

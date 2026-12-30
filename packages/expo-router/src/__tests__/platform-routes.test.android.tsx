@@ -1,7 +1,16 @@
-import { Platform } from 'react-native';
+import { act } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
 import { getRoutes } from '../getRoutes';
+import { useLocalSearchParams } from '../hooks';
+import { router } from '../imperative-api';
+import Stack from '../layouts/Stack';
+import { renderRouter, screen } from '../testing-library';
 import { inMemoryContext } from '../testing-library/context-stubs';
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 // This test needs to run in a web environment, as it needs to follow the platform extensions for `ctx-web.tsx`
 
@@ -19,7 +28,7 @@ it(`should only load android and native routes`, () => {
         './(app)/page4.ts': () => null,
         './(app)/page4.ios.ts': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [
@@ -80,7 +89,7 @@ it(`should work with layout routes`, () => {
         './(app)/_layout.tsx': () => null,
         './(app)/_layout.android.tsx': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [
@@ -112,4 +121,38 @@ it(`should work with layout routes`, () => {
     route: '',
     type: 'layout',
   });
+});
+
+it('opens the native catch-all on Android when there is no Android file', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'guide/[...rest]': () => <Text>Universal guide</Text>,
+      'guide/[...rest].ios': () => <Text>iOS guide</Text>,
+      'guide/[...rest].native': function NativeGuide() {
+        const { rest } = useLocalSearchParams();
+        return <Text>{`Native ${JSON.stringify(rest)}`}</Text>;
+      },
+      'guide/[...rest].web': () => <Text>Web guide</Text>,
+    },
+    { initialUrl: '/guide/setup/linux' }
+  );
+  expect(screen.getByText('Native ["setup","linux"]')).toBeVisible();
+  expect(screen).toHavePathname('/guide/setup/linux');
+});
+
+it('opens the universal catch-all on Android when only a web variant exists', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Home</Text>,
+    'reference/[...rest]': function UniversalReference() {
+      const { rest } = useLocalSearchParams();
+      return <Text>{`Universal reference ${JSON.stringify(rest)}`}</Text>;
+    },
+    'reference/[...rest].web': () => <Text>Web reference</Text>,
+  });
+
+  await act(() => router.push('/reference/intro'));
+  expect(screen.getByText('Universal reference ["intro"]')).toBeVisible();
+  expect(screen).toHavePathname('/reference/intro');
 });

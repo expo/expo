@@ -65,7 +65,7 @@ public final class InsightsModule: Module {
    Sends the `APP_LAUNCH` event.
    */
   private func dispatchLaunchEvent() async throws {
-    guard let manifest = appContext?.constants?.constants()["manifest"] as? [String: Any] else {
+    guard let manifest = appContext?.constants?.constant(forKey: "manifest") as? [String: Any] else {
       log.warn("Insights: Unable to read the manifest")
       return
     }

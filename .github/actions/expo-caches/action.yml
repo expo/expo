@@ -59,7 +59,14 @@ inputs:
       Name of the build workload that owns a ccache lineage, e.g. 'unit-tests-debug'.
       The on-disk ccache is size-capped and runs full, so workloads compiling different
       configurations evict each other's objects whenever they share a lineage.
-      Required for macOS callers that enable ccache.
+      Required for macOS callers that enable ccache or swift-compile-cache.
+    required: false
+  swift-compile-cache:
+    description: >
+      Restore the Xcode Swift compilation cache (CAS) in `$RUNNER_TEMP/.swift-cas`. The build
+      must set `SWIFT_ENABLE_COMPILE_CACHE` and `COMPILATION_CACHE_CAS_PATH`, as
+      `.github/xcode/e2e-release.xcconfig` and `test-suite-macos.yml` do. Uses `ccache-variant`
+      to name its lineage.
     required: false
   react-native-gradle-downloads:
     description: 'Restore Gradle downloads cache for React Native libraries'
@@ -255,10 +262,10 @@ runs:
     # as a low hit rate, never as an error, so reject it here. `required: true` on the input
     # would not help: GitHub Actions does not enforce it for composite actions.
     - name: 🚨 Require ccache-variant on macOS
-      if: inputs.ccache == 'true' && runner.os == 'macOS' && inputs.ccache-variant == ''
+      if: (inputs.ccache == 'true' || inputs.swift-compile-cache == 'true') && runner.os == 'macOS' && inputs.ccache-variant == ''
       shell: bash
       run: |
-        echo "::error::expo-caches: this macOS job sets ccache: 'true' without ccache-variant, so it would share a ccache lineage with every other variant-less macOS job and evict their objects. Add ccache-variant: '<name of this build workload>'; the existing ones are 'unit-tests-debug', 'e2e-release' and 'macos-app'."
+        echo "::error::expo-caches: this macOS job sets ccache: 'true' or swift-compile-cache: 'true' without ccache-variant, so it would share a cache lineage with every other variant-less macOS job and evict their objects. Add ccache-variant: '<name of this build workload>'; the existing ones are 'unit-tests-debug', 'e2e-release' and 'macos-app'."
         exit 1
 
     - name: 🔑 Compute ccache key (iOS)
@@ -287,6 +294,47 @@ runs:
         path: ${{ runner.temp }}/.ccache
         key: ${{ steps.ccache-ios-key.outputs.key }}
         restore-keys: ${{ steps.ccache-ios-key.outputs.restore-key }}
+
+    - name: 🔑 Compute Swift compilation cache key
+      if: inputs.swift-compile-cache == 'true' && runner.os == 'macOS'
+      id: swift-cas-key
+      shell: bash
+      env:
+        KEY_PREFIX: ${{ runner.os }}-swift-cas-${{ inputs.ccache-variant }}
+        SOURCES_HASH: ${{ hashFiles('apps/*/ios/Podfile.lock', 'apps/*/macos/Podfile.lock', 'pnpm-lock.yaml', 'packages/**/*.swift', 'packages/**/*.h', 'apps/*/ios/**/*.swift', 'apps/*/macos/**/*.swift', 'apps/*/modules/**/*.swift') }}
+      run: |
+        restore_key="$KEY_PREFIX-$(xcodebuild -version | md5)-"
+        echo "restore-key=$restore_key" >> $GITHUB_OUTPUT
+        echo "key=$restore_key$SOURCES_HASH" >> $GITHUB_OUTPUT
+    - name: ♻️ Restore Swift compilation cache
+      if: inputs.swift-compile-cache == 'true' && runner.os == 'macOS' && steps.cache-policy.outputs.read-only != 'true'
+      id: swift-cas-cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/.swift-cas
+        key: ${{ steps.swift-cas-key.outputs.key }}
+        restore-keys: ${{ steps.swift-cas-key.outputs.restore-key }}
+    - name: ♻️ Restore Swift compilation cache (read-only)
+      if: inputs.swift-compile-cache == 'true' && runner.os == 'macOS' && steps.cache-policy.outputs.read-only == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/.swift-cas
+        key: ${{ steps.swift-cas-key.outputs.key }}
+        restore-keys: ${{ steps.swift-cas-key.outputs.restore-key }}
+    # The build caps the store with `COMPILATION_CACHE_LIMIT_SIZE`, but LLVM applies that limit only
+    # to the newest part of the store, so the folder can grow past it. This is a safety net. It
+    # runs only when a new cache entry will be saved: on a read-only run or an exact key hit,
+    # deleting the store would only force a cold build and save nothing.
+    - name: 🧹 Reset a large Swift compilation cache
+      if: inputs.swift-compile-cache == 'true' && runner.os == 'macOS' && steps.cache-policy.outputs.read-only != 'true' && steps.swift-cas-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CAS_PATH: ${{ runner.temp }}/.swift-cas
+      run: |
+        if [ -d "$CAS_PATH" ] && [ "$(du -sm "$CAS_PATH" | cut -f1)" -gt 4096 ]; then
+          echo "Removing the Swift compilation cache: $(du -sh "$CAS_PATH" | cut -f1) is over 4 GB."
+          rm -rf "$CAS_PATH"
+        fi
 
     # The key is divided into two parts:
     #

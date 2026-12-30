@@ -250,12 +250,19 @@ function mostSpecific(refusals) {
  * the SwiftPM packages already declared as frameworks, matched on the root of the
  * pod name so that a subspec (`libavif/libdav1d`) is covered by its package —
  * the match CocoaPods makes in `precompiled_modules.rb#strip_matching_dependencies`.
+ * `packageNames` holds the identities of the remote packages the module's manifest
+ * declares. A pod and its package are often named alike but spelled apart
+ * (`ReachabilitySwift`, `reachability.swift`), so those match ignoring case and
+ * punctuation.
  */
-function unmappedPodDependencies(deps, satisfied = new Set()) {
+function unmappedPodDependencies(deps, satisfied = new Set(), packageNames = []) {
+  const looseName = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const declaredPackages = new Set(packageNames.map(looseName));
   return deps.filter(
     (dep) =>
       !UNMAPPED_POD_ALLOWLIST.has(dep) &&
       !satisfied.has(dep.split('/')[0]) &&
+      !declaredPackages.has(looseName(dep.split('/')[0])) &&
       !COVERED_POD_PREFIXES.some((prefix) => dep.startsWith(prefix))
   );
 }
@@ -983,10 +990,14 @@ function renderLeftOutCompanionWarning(entries) {
           `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
           [
             `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
-            `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
             ...(skipReason != null
-              ? [`The plugin could not generate a package for "${productName}": ${skipReason}`]
-              : []),
+              ? [
+                  `The plugin could not generate a package for "${productName}": ${skipReason}`,
+                  `If the app needs "${productName}", build the app with CocoaPods.`,
+                ]
+              : [
+                  `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
+                ]),
           ],
           moduleRoot
         )
@@ -1181,14 +1192,17 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
     settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
   }
-  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
-  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (
-    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
-    podfileProperties['expo-image.disable-libdav1d'] == null
+  // ExpoImage.podspec lets expo-image.enable-libdav1d override the variable.
+  const enableLibdav1dProperty = podfileProperties['expo-image.enable-libdav1d'];
+  const enableLibdav1dVariable = env.EXPO_IMAGE_ENABLE_LIBDAV1D;
+  if (enableLibdav1dProperty === 'true') {
+    settings.push(`expo-image.enable-libdav1d = "true" ${fromProperties}`);
+  } else if (
+    enableLibdav1dProperty == null &&
+    (enableLibdav1dVariable === '1' || enableLibdav1dVariable === 'true')
   ) {
     settings.push(
-      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
+      `EXPO_IMAGE_ENABLE_LIBDAV1D = ${JSON.stringify(enableLibdav1dVariable)} (environment variable)`
     );
   }
   return settings;

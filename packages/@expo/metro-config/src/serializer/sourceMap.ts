@@ -7,7 +7,6 @@
 
 import type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -51,7 +50,6 @@ function getExportSourceUrl(modulePath: string, serverRoot: string): string {
 
 export type {
   BabelDecodedMap,
-  BabelSourceMapSegment,
   BasicSourceMap,
   FBSourceFunctionMap,
   HermesFunctionOffsets,
@@ -307,7 +305,7 @@ export function normalizeSourceMapString(
   return debugId ? appendDebugIdToSourceMap(json, debugId) : json;
 }
 
-function repairInvalidNegativeIndices(map: ComposableSourceMap): ComposableSourceMap {
+function repairInvalidSegments(map: ComposableSourceMap): ComposableSourceMap {
   const { decode, encode } = loadSourcemapCodec();
   const decoded = decode(map.mappings);
 
@@ -316,9 +314,13 @@ function repairInvalidNegativeIndices(map: ComposableSourceMap): ComposableSourc
     for (let i = 0; i < line.length; i++) {
       const segment = line[i];
       // A `[genCol, srcIdx, srcLine, ...]` segment crashes `trace-mapping`
-      // when either the source index or the source line is negative
-      // (Hermes' no-location sentinel)
-      if (segment != null && segment.length > 1 && (segment[1]! < 0 || segment[2]! < 0)) {
+      // when the source line is negative (Hermes' no-location sentinel), and
+      // crashes `remapping` when the source index is outside `sources`
+      if (
+        segment != null &&
+        segment.length > 1 &&
+        (segment[1]! < 0 || segment[1]! >= map.sources.length || segment[2]! < 0)
+      ) {
         line[i] = [segment[0]!];
         changed = true;
       }
@@ -368,15 +370,16 @@ export function composeSourceMaps(
     composed = remap(input, () => null);
   } catch (error) {
     // `@jridgewell/trace-mapping` (through `@jridgewell/remapping`) crashes
-    // on any mapping where original line/column is negative. Hermes may emit
-    // such segments and we should gracefully recover from this on a crash.
+    // on any mapping where original line/column is negative or the source
+    // index is out of range. Hermes may emit such segments and we should
+    // gracefully recover from this on a crash.
     // See:
     // - https://github.com/jridgewell/sourcemaps/issues/54
     // - https://github.com/expo/expo/issues/46843
     let didRepair = false;
     try {
       input = input.map((map) => {
-        const fixed = repairInvalidNegativeIndices(map);
+        const fixed = repairInvalidSegments(map);
         didRepair ||= fixed !== map;
         return fixed;
       });
@@ -423,76 +426,4 @@ export function composeSourceMaps(
   }
 
   return result;
-}
-
-// Replaces the mozilla `source-map` round-trip the worker would
-// otherwise do for the encoded sourcemap fed into a minifier.
-type GenMappingModule = typeof import('@jridgewell/gen-mapping');
-
-let _genMapping: GenMappingModule | undefined;
-function loadGenMapping(): GenMappingModule {
-  if (!_genMapping) {
-    _genMapping = require('@jridgewell/gen-mapping');
-  }
-  return _genMapping!;
-}
-
-// Matches what `metro-minify-terser` (and equivalents) accept as their
-// `map` input — nullable fields from `gen-mapping.toEncodedMap` are
-// normalized away.
-export interface EncodedTransformerSourceMap {
-  version: 3;
-  file?: string;
-  mappings: string;
-  names: string[];
-  sources: string[];
-  sourcesContent?: (string | null)[];
-}
-
-// Convert Babel's `result.rawMappings` directly to an encoded sourcemap
-// for feeding into a minifier. `BabelSourceMapSegment` lines are
-// 1-based; `gen-mapping`'s `addSegment` is 0-based — subtract 1 at the
-// boundary. Skipping a tuple intermediate avoids one Array allocation
-// per segment.
-export function rawMappingsToEncodedMap(opts: {
-  filename: string;
-  source: string;
-  rawMappings: readonly BabelSourceMapSegment[];
-}): EncodedTransformerSourceMap {
-  const { GenMapping, addSegment, setSourceContent, toEncodedMap } = loadGenMapping();
-  const map = new GenMapping({ file: opts.filename });
-  setSourceContent(map, opts.filename, opts.source);
-
-  for (const m of opts.rawMappings) {
-    const genLine = m.generated.line - 1;
-    const genCol = m.generated.column;
-    if (m.original == null) {
-      addSegment(map, genLine, genCol);
-    } else if (typeof m.name !== 'string') {
-      addSegment(map, genLine, genCol, opts.filename, m.original.line - 1, m.original.column);
-    } else {
-      addSegment(
-        map,
-        genLine,
-        genCol,
-        opts.filename,
-        m.original.line - 1,
-        m.original.column,
-        m.name
-      );
-    }
-  }
-
-  const encoded = toEncodedMap(map);
-  // gen-mapping always registers `opts.filename` as the single source, so
-  // hard-coding avoids a `.map(...)` allocation and a `(string | null)[]`
-  // narrowing.
-  return {
-    version: encoded.version,
-    file: encoded.file ?? undefined,
-    mappings: encoded.mappings,
-    names: encoded.names as string[],
-    sources: [opts.filename],
-    sourcesContent: encoded.sourcesContent as (string | null)[] | undefined,
-  };
 }

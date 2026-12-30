@@ -28,6 +28,9 @@ export interface ProjectProperties {
 
   /** Whether to use local expo/expo repository rather than clone a new one */
   useExpoRepoPath: string | undefined;
+
+  /** Whether iOS uses Swift Package Manager instead of CocoaPods */
+  useSwiftPM: boolean;
 }
 
 /**
@@ -60,6 +63,7 @@ export async function createExpoApp(
   await setupMetroConfigAsync(projectRoot, expoRepoPath);
   await setupAppJsonAsync(projectRoot, {
     appId: props.appId,
+    useSwiftPM: props.useSwiftPM,
   });
 
   return expoRepoPath;
@@ -290,7 +294,10 @@ export async function installCocoaPodsAsync(projectRoot: string) {
 /**
  * Setup app.json
  */
-async function setupAppJsonAsync(projectRoot: string, { appId }: { appId: string }) {
+async function setupAppJsonAsync(
+  projectRoot: string,
+  { appId, useSwiftPM }: { appId: string; useSwiftPM: boolean }
+) {
   const appJsonPath = path.join(projectRoot, 'app.json');
   const appJson = await readJsonFileAsync(appJsonPath);
 
@@ -304,6 +311,8 @@ async function setupAppJsonAsync(projectRoot: string, { appId }: { appId: string
   // Add app id
   sectionAndroid.package = appId;
   sectionIos.bundleIdentifier = appId;
+
+  sectionIos.useCocoaPods = !useSwiftPM;
 
   const plugins = exp.plugins ?? [];
   assert(isJSONArray(plugins));

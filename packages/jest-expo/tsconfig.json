@@ -1,6 +1,6 @@
 {
   "extends": "@expo/internal-scripts/tsconfig.node",
-  "include": ["./src"],
+  "include": ["./src", "../@expo/internal-scripts/types/react-server-dom-webpack.d.ts"],
   "compilerOptions": {
     "noEmit": true,
     "allowJs": true,

@@ -1,13 +1,23 @@
+import { loadModule } from '@expo/require-utils';
 import { once } from 'node:events';
 import http from 'node:http';
 import net, { type AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { WebSocket } from 'ws';
+import { WebSocket, type WebSocketServer } from 'ws';
 
-import { createWebSocketOriginValidator } from '../../middleware/CorsMiddleware';
+import { createWebSocketOriginValidator } from '../../devServerOrigins';
+import { createDevToolsPluginWebsocketEndpoint } from '../../metro/DevToolsPluginWebsocketEndpoint';
 import type DevToolsPluginManager from '../DevToolsPluginManager';
 import type { DevToolsPluginRequestHandler } from '../DevToolsPluginServerHelpers';
+import { loadWebSocketServerAsync } from '../DevToolsPluginSocketHelpers';
 import { createDevToolsPluginUpgradeHandler } from '../DevToolsPluginUpgradeHandler';
+
+jest.mock('@expo/require-utils', () => ({
+  ...jest.requireActual('@expo/require-utils'),
+  loadModule: jest.fn(),
+}));
+
+const isAllowedOrigin = createWebSocketOriginValidator({ name: 'test', slug: 'test' });
 
 // Jest runs `afterEach` after a test timeout, but a timed-out test never reaches its `finally`.
 const openServers = new Set<() => Promise<void>>();
@@ -396,6 +406,46 @@ describe(createDevToolsPluginUpgradeHandler, () => {
   });
 });
 
+describe('registered DevTools WebSocket upgrades', () => {
+  it.each([
+    { path: '/_expo/plugins/test-plugin/ws', isStaticPlugin: true },
+    { path: '/expo-dev-plugins/broadcast', isStaticPlugin: false },
+  ])('checks Origin before accepting $path', async ({ path, isStaticPlugin }) => {
+    const handler = jest.fn();
+    const connected = jest.fn();
+    let endpoint: WebSocketServer;
+    if (isStaticPlugin) {
+      jest.mocked(loadModule).mockResolvedValueOnce({ webSocketHandlers: { '/ws': handler } });
+      const endpoints = await loadWebSocketServerAsync({
+        packageName: 'test-plugin',
+        serverEntryPoint: 'server.js',
+        isAllowedOrigin,
+      });
+      endpoint = endpoints['/ws']!;
+    } else {
+      endpoint = createDevToolsPluginWebsocketEndpoint({ isAllowedOrigin })[path]!;
+    }
+    endpoint.on('connection', connected);
+    const { origin, close } = await startServer(undefined, 'test-plugin', { [path]: endpoint });
+    const connect = (pageOrigin?: string) =>
+      new WebSocket(`${origin}${path}`, { origin: pageOrigin });
+
+    try {
+      await expect(once(connect('https://other.example'), 'open')).rejects.toThrow(
+        'Unexpected server response: 403'
+      );
+      expect(connected).not.toHaveBeenCalled();
+      expect(handler).not.toHaveBeenCalled();
+
+      await once(connect(origin.replace('ws:', 'http:')), 'open');
+      await once(connect(), 'open');
+      expect(connected).toHaveBeenCalledTimes(2);
+    } finally {
+      await close();
+    }
+  });
+});
+
 function createPluginManager(
   requestHandler: DevToolsPluginRequestHandler | undefined,
   packageName: string
@@ -415,11 +465,12 @@ function createPluginManager(
 
 async function startServer(
   requestHandler: DevToolsPluginRequestHandler | undefined,
-  packageName = 'hello-plugin'
+  packageName = 'hello-plugin',
+  endpoints: Record<string, WebSocketServer> = {}
 ) {
   const { upgradeHandler, dummyUpgradeEndpoint } = createDevToolsPluginUpgradeHandler(
     createPluginManager(requestHandler, packageName),
-    { isAllowedOrigin: createWebSocketOriginValidator({ name: 'test', slug: 'test' }) }
+    { isAllowedOrigin }
   );
   // Mirrors how `instantiateMetro` registers the endpoint: values are closed on server shutdown,
   // while the non-pathname key keeps it out of the exact-path upgrade dispatch.
@@ -431,6 +482,15 @@ async function startServer(
   const handledResults: boolean[] = [];
   const upgrades: { socket: Duplex; handled: Promise<boolean> }[] = [];
   server.on('upgrade', (request, socket, head) => {
+    const path = URL.parse(request.url ?? '/', 'http://localhost')?.pathname;
+    const endpoint = path && endpoints[path];
+    if (endpoint) {
+      upgrades.push({ socket, handled: Promise.resolve(true) });
+      endpoint.handleUpgrade(request, socket, head, (client) => {
+        endpoint.emit('connection', client, request);
+      });
+      return;
+    }
     const handled = upgradeHandler(request, socket, head).then((result) => {
       handledResults.push(result);
       if (!result) {
@@ -446,8 +506,10 @@ async function startServer(
     if (!openServers.delete(close)) {
       return;
     }
-    webSocketServer.close();
-    webSocketServer.clients.forEach((client) => client.terminate());
+    for (const endpoint of [webSocketServer, ...Object.values(endpoints)]) {
+      endpoint.close();
+      endpoint.clients.forEach((client) => client.terminate());
+    }
     // `closeAllConnections()` does not track upgraded sockets.
     upgrades.forEach(({ socket }) => socket.destroy());
     await new Promise<void>((resolve) => {

@@ -41,6 +41,7 @@ import {
   packageLinks,
   packagesWithoutReplaceableTypes,
   replaceableTypes,
+  replaceableTypesByPackage,
   sdkVersionHardcodedTypeLinks,
 } from './APIStaticData';
 import { ELEMENT_SPACING, STYLES_OPTIONAL, STYLES_SECONDARY } from './styles';
@@ -132,7 +133,9 @@ const TypeLink = ({ name, type, typePackage, sdkVersion }: TypeLinkProps) => {
   const skipReplacement = packageNames.some(packageName =>
     packagesWithoutReplaceableTypes.includes(packageName)
   );
-  const replacedName = skipReplacement ? name : (replaceableTypes[name] ?? name);
+  const packageReplacements = typePackage ? replaceableTypesByPackage[typePackage] : undefined;
+  const replacedName =
+    packageReplacements?.[name] ?? (skipReplacement ? name : (replaceableTypes[name] ?? name));
 
   if (name.includes('.')) {
     return name;

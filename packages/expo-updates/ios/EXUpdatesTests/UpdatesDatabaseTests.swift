@@ -1,5 +1,6 @@
 //  Copyright (c) 2020 650 Industries, Inc. All rights reserved.
 
+import ExpoStructuredHeaders
 import Testing
 
 @testable import EXUpdates
@@ -656,16 +657,11 @@ class UpdatesDatabaseTests {
       db.databaseQueue.sync {
         do {
           try db.setExtraParam(key: "Hello", value: "World", withScopeKey: "test")
-          Issue.record("Expected to throw SerializerError")
-        } catch let error as SerializerError {
-          if case SerializerError.invalidCharacterInKey(let key, let character) = error {
-            #expect(key == "Hello")
-            #expect(character == "H")
-          } else {
-            Issue.record("Expected invalidCharacterInKey error")
-          }
+          Issue.record("Expected to throw StructuredHeadersError")
+        } catch let error as StructuredHeadersError {
+          #expect(error == .invalidKey("Hello"))
         } catch {
-          Issue.record("Expected SerializerError but got \(error)")
+          Issue.record("Expected StructuredHeadersError but got \(error)")
         }
       }
     }

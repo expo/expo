@@ -102,6 +102,10 @@ class SharedObjectRegistry(runtime: Runtime) {
     synchronized(this) {
       pairs.remove(id)
     }?.let { (native, _) ->
+      // The native object was paired with a new JS object before this release ran.
+      if (native.sharedObjectId != id) {
+        return
+      }
       native.sharedObjectId = SharedObjectId(0)
       native.sharedObjectDidRelease()
     }

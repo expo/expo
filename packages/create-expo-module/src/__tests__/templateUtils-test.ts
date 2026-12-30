@@ -15,6 +15,8 @@ import {
 } from '../templateUtils';
 import type { SubstitutionData } from '../types';
 
+const MODULES_API_V1 = { apple: 'v1', android: 'v1' } as const;
+
 const mockData: SubstitutionData = {
   project: {
     slug: 'my-module',
@@ -125,11 +127,14 @@ describe('updateWebStub', () => {
     await fs.promises.rm(tmpDir, { recursive: true, force: true });
   });
 
+  const renderData = () =>
+    buildAugmentedData(path.join(templateDir, 'snippets'), mockData, MODULES_API_V1);
+
   it('refuses to overwrite a custom web implementation', async () => {
     const webFile = path.join(targetDir, 'src', 'MyModuleModule.web.ts');
     await fs.promises.writeFile(webFile, 'export default class CustomWebModule {}\n');
 
-    await expect(updateWebStub(templateDir, targetDir, mockData)).rejects.toThrow(
+    await expect(updateWebStub(templateDir, targetDir, await renderData())).rejects.toThrow(
       'does not look like the generated web stub'
     );
   });
@@ -141,7 +146,7 @@ describe('updateWebStub', () => {
       `// ${getGeneratedWebStubSentinel(mockData.project.moduleName)}.\n`
     );
 
-    await updateWebStub(templateDir, targetDir, mockData);
+    await updateWebStub(templateDir, targetDir, await renderData());
 
     await expect(fs.promises.readFile(webFile, 'utf8')).resolves.toBe(
       'export default class MyModuleModule {}\n'
@@ -160,7 +165,7 @@ describe('podspec module metadata', () => {
   it.each(['standalone', 'remote'])(
     'uses package metadata for the %s module type',
     async (type) => {
-      const data = await buildAugmentedData(SNIPPETS_DIR, mockData);
+      const data = await buildAugmentedData(SNIPPETS_DIR, mockData, MODULES_API_V1);
       const podspec = await renderTemplateFile('ios/{%- project.name %}.podspec', {
         ...data,
         type,
@@ -172,7 +177,7 @@ describe('podspec module metadata', () => {
   );
 
   it('renders local metadata without a repository or package.json', async () => {
-    const data = await buildAugmentedData(SNIPPETS_DIR, mockData);
+    const data = await buildAugmentedData(SNIPPETS_DIR, mockData, MODULES_API_V1);
     const podspec = await renderTemplateFile('ios/{%- project.name %}.podspec', {
       ...data,
       type: 'local',
@@ -189,10 +194,11 @@ describe('spm.config.json', () => {
     [[], undefined],
     [['SwiftUIView'], ['@expo/ui/ExpoUI']],
   ] as const)('renders the source-only product for features %j', async (features, expoUI) => {
-    const data = await buildAugmentedData(SNIPPETS_DIR, {
-      ...mockData,
-      project: { ...mockData.project, features: [...features] },
-    });
+    const data = await buildAugmentedData(
+      SNIPPETS_DIR,
+      { ...mockData, project: { ...mockData.project, features: [...features] } },
+      MODULES_API_V1
+    );
     const config = JSON.parse(await renderTemplateFile('$spm.config.json', data));
     expect(config).toEqual({
       products: [
@@ -217,10 +223,14 @@ describe('spm.config.json', () => {
       false,
     ],
   ] as const)('%s', async (_, platforms, platformsOnly, written) => {
-    const data = await buildAugmentedData(SNIPPETS_DIR, {
-      ...mockData,
-      project: { ...mockData.project, platforms: [...platforms], features: ['SwiftUIView'] },
-    });
+    const data = await buildAugmentedData(
+      SNIPPETS_DIR,
+      {
+        ...mockData,
+        project: { ...mockData.project, platforms: [...platforms], features: ['SwiftUIView'] },
+      },
+      MODULES_API_V1
+    );
     const files = new Map<string, string>();
 
     await copyTemplateFiles(
@@ -245,10 +255,11 @@ describe('spm.config.json', () => {
   it('keeps the spm.config.json of a module that already has one, when adding Apple support', async () => {
     const moduleRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'spm-config-'));
     fs.writeFileSync(path.join(moduleRoot, 'spm.config.json'), '{ "products": [] }\n');
-    const data = await buildAugmentedData(SNIPPETS_DIR, {
-      ...mockData,
-      project: { ...mockData.project, platforms: ['apple'] },
-    });
+    const data = await buildAugmentedData(
+      SNIPPETS_DIR,
+      { ...mockData, project: { ...mockData.project, platforms: ['apple'] } },
+      MODULES_API_V1
+    );
     const files = new Map<string, string>();
 
     try {
@@ -276,10 +287,11 @@ describe('Android module metadata', () => {
     ['remote', '1.2.3'],
     ['local', '0.1.0'],
   ])('uses the correct version for the %s module type', async (type, version) => {
-    const data = await buildAugmentedData(SNIPPETS_DIR, {
-      ...mockData,
-      project: { ...mockData.project, version: '1.2.3' },
-    });
+    const data = await buildAugmentedData(
+      SNIPPETS_DIR,
+      { ...mockData, project: { ...mockData.project, version: '1.2.3' } },
+      MODULES_API_V1
+    );
     const gradle = await renderTemplateFile('android/build.gradle', { ...data, type });
     expect(gradle).toContain(`version = '${version}'`);
     expect(gradle).toContain(`versionName "${version}"`);

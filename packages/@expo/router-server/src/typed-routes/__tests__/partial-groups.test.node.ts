@@ -6,11 +6,12 @@ import { formatDiagnostics, getTypeErrors, ts } from './tsHarness';
 const routes = getTypedRoutesDeclarationFile(
   inMemoryContext({
     '/(group)/static': () => null,
+    '/(g1)/(g2)/grp': () => null,
     '/(group)/(a,b)/folder/index': () => null,
     '/(group)/(a,b)/folder/[slug]': () => null,
     '/(group)/(a,b)/folder/[...slug]': () => null,
   }),
-  { partialTypedGroups: true, testIgnoreComments: true }
+  { partialRouteTypes: true, testIgnoreComments: true }
 );
 
 const assertions = ts`
@@ -21,6 +22,7 @@ const assertions = ts`
   const router = useRouter();
 
   // Partial group routes (a group segment omitted) are valid Hrefs
+  expectTypeOf('/(g1)/grp' as const).toExtend<Href>();
   expectTypeOf('/(a)/folder/slug1' as const).toExtend<Href>();
   expectTypeOf('/(group)/folder/slug1' as const).toExtend<Href>();
   expectTypeOf({

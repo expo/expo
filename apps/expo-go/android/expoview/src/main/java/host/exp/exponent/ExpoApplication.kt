@@ -3,7 +3,6 @@ package host.exp.exponent
 
 import android.app.Application
 import android.os.Debug
-import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
@@ -11,9 +10,7 @@ import expo.modules.devmenu.api.DevMenuApi
 import host.exp.exponent.branch.BranchManager
 import host.exp.exponent.di.NativeModuleDepsProvider
 import host.exp.exponent.kernel.*
-import host.exp.exponent.kernel.ExponentKernelModuleProvider.ExponentKernelModuleFactory
 import host.exp.exponent.kernel.KernelProvider.KernelFactory
-import host.exp.exponent.modules.ExponentKernelModule
 import host.exp.exponent.storage.ExponentSharedPreferences
 import host.exp.expoview.ExpoViewBuildConfig
 import host.exp.expoview.Exponent
@@ -36,7 +33,6 @@ abstract class ExpoApplication : Application() {
     )
 
     ExpoViewBuildConfig.DEBUG = isDebug
-    ExpoViewBuildConfig.USE_EMBEDDED_KERNEL = shouldUseEmbeddedKernel()
 
     if (ExpoViewBuildConfig.DEBUG && Constants.WAIT_FOR_DEBUGGER) {
       Debug.waitForDebugger()
@@ -47,14 +43,6 @@ abstract class ExpoApplication : Application() {
     KernelProvider.setFactory(object : KernelFactory {
       override fun create(): KernelInterface {
         return Kernel()
-      }
-    })
-
-    ExponentKernelModuleProvider.setFactory(object : ExponentKernelModuleFactory {
-      override fun create(reactContext: ReactApplicationContext): ExponentKernelModuleInterface {
-        return ExponentKernelModule(
-          reactContext
-        )
       }
     })
 
@@ -82,11 +70,5 @@ abstract class ExpoApplication : Application() {
         applicationContext
       )
     )
-  }
-
-  // we're leaving this stub in here so that if people don't modify their MainApplication to
-  // remove the override of shouldUseInternetKernel() their project will still build without errors
-  private fun shouldUseEmbeddedKernel(): Boolean {
-    return !isDebug
   }
 }

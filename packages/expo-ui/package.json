@@ -1,6 +1,6 @@
 {
   "name": "@expo/ui",
-  "version": "58.0.23",
+  "version": "59.0.6",
   "description": "A collection of UI components",
   "keywords": [
     "Jetpack Compose",
@@ -145,6 +145,8 @@
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
     "test": "jest",
+    "typegen": "expo-modules typegen",
+    "mockgen": "expo-modules mockgen",
     "test:e2e:web": "playwright test --config e2e/web/playwright.config.ts",
     "prepack": "expo-module prepack",
     "prepublishOnly": "expo-module prepublishOnly",
@@ -166,8 +168,8 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "react-native-reanimated": "4.7.0",
-    "react-native-web": "0.22.0-rc.0",
-    "react-native-worklets": "0.14.0"
+    "react-native-web": "0.22.0",
+    "react-native-worklets": "0.14.1"
   },
   "peerDependencies": {
     "@babel/core": "*",

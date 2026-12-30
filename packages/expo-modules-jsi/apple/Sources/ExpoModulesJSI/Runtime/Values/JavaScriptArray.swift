@@ -477,7 +477,7 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   /// `JavaScriptBorrowedValue` instead of wrapping it in a new `JavaScriptValue`. An element is valid only
   /// for the duration of its `transform` call and must not be stored or escaped.
   @inlinable
-  public func mapBorrowed<T>(_ transform: (borrowing JavaScriptBorrowedValue) throws -> T) rethrows -> [T] {
+  public func mapBorrowed<T>(_ transform: (borrowing JavaScriptBorrowedValue) throws -> T) throws -> [T] {
     // Inlinable, so the caller specializes the result array and `transform` for its `T`. The JSI calls
     // stay in `forEachBorrowed(count:_:)`, because the C++ types are not visible outside this module.
     // The array initializer gets a nonisolated closure here, so it has no executor check.
@@ -493,12 +493,16 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   /// Lends the first `count` elements to `body` in order, each as a `JavaScriptBorrowedValue` that is valid
   /// only for the duration of its `body` call.
   @usableFromInline
-  internal func forEachBorrowed(count: Int, _ body: (borrowing JavaScriptBorrowedValue) throws -> Void) rethrows {
+  internal func forEachBorrowed(count: Int, _ body: (borrowing JavaScriptBorrowedValue) throws -> Void) throws {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
+    var element = facebook.jsi.Value.undefined()
     for index in 0..<count {
-      let element = pointee.getValueAtIndex(jsiRuntime, index)
+      try throwCppErrorUnlessSucceeded(
+        expo.getValueAtIndexInto(jsiRuntime, pointee, index, &element),
+        in: runtimeHandle
+      )
       try withBorrowed(element, in: jsiRuntime, body)
     }
   }

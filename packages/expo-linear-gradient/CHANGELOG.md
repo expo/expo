@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Draw gradients with `CAGradientLayer` instead of painting each one into a screen-sized bitmap, which used width × height × scale² × 4 bytes of memory per gradient. ([#53476](https://github.com/expo/expo/pull/53476) by [@Aduomas](https://github.com/Aduomas))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.3
 
 ### Patch Changes

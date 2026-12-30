@@ -45,6 +45,31 @@ enum DisplayMode: String, Enumerable {
     }
   }
 }
+
+@Record
+struct ClipboardSize {
+  var width: Double
+  var height: Double
+}
+
+@Record
+struct TextPasteEvent {
+  var type: String
+  var text: String?
+}
+
+@Record
+struct ImagePasteEvent {
+  var type: String
+  var data: String
+  var size: ClipboardSize
+}
+
+@Union
+enum PasteEvent {
+  case text(TextPasteEvent)
+  case image(ImagePasteEvent)
+}
 #endif
 
 enum AcceptedTypes: String, Enumerable {

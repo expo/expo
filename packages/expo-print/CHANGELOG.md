@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix a crash in `printToFileAsync` when the `html` option is not set. ([#52780](https://github.com/expo/expo/pull/52780) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Migrate to the Expo Modules API 2.0. ([#52780](https://github.com/expo/expo/pull/52780) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Add support for the `preferredPaperSize` option of `printAsync`. The print dialog then selects the standard paper that best fits the given size in points, for example 4 x 6 inch paper for a recipe card, instead of the printer's default paper. ([#53281](https://github.com/expo/expo/pull/53281) by [@behenate](https://github.com/behenate))
+- [iOS] Add the `preferredPaperSize` option to `printAsync`. The print dialog, or a job sent to `printerUrl`, then selects the paper that best fits the given size in points, for example 4 x 6 inch paper for a recipe card, instead of the printer's default paper. ([#53218](https://github.com/expo/expo/pull/53218) by [@frankcalise](https://github.com/frankcalise))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.7
 
 ### Patch Changes

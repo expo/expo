@@ -13,7 +13,7 @@ module Expo
       Pod::UI.warn "[Expo] ".blue << "The Swift packages in `ios.swiftPackages` (#{products.join(', ')}) were not linked, " \
         "because this app builds with CocoaPods and CocoaPods does not read `ios.swiftPackages`. " \
         "Add the CocoaPods pods that provide the same code to `ios.extraPods`, " \
-        "or build the app with Swift Package Manager by setting `experiments.swiftPackageManager` to `true`.".yellow
+        "or build the app with Swift Package Manager by setting `ios.useCocoaPods` to `false` in the app config.".yellow
     end
   end
 end

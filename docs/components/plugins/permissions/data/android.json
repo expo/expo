@@ -1,7 +1,7 @@
 {
   "meta": {
     "source": "https://developer.android.com/reference/android/Manifest.permission",
-    "scrapedAt": "2026-12-05T08:07:35.214Z"
+    "scrapedAt": "2026-12-18T08:07:18.774Z"
   },
   "data": {
     "ACCEPT_HANDOVER": {
@@ -229,8 +229,8 @@
       "apiDeprecated": null,
       "apiReplaced": null,
       "name": "APPLY_PICTURE_PROFILE",
-      "description": "Allows an app to apply a ERROR(/MediaQualityManager.PictureProfile) to a layer via ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE) and, additionally, system apps via ERROR(/android.view.SurfaceControl.Transaction#setPictureProfileHandle).",
-      "explanation": "Allows an app to apply a <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaQualityManager.PictureProfile)</a></code> to a layer via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE)</a></code> and, additionally, system apps via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/android.view.SurfaceControl.Transaction#setPictureProfileHandle)</a></code>.",
+      "description": "Allows an app to apply a ERROR(/MediaQualityManager.PictureProfile) to a layer via ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE) and, additionally, system apps via ERROR[hidden: android.view.SurfaceControl.Transaction#setPictureProfileHandle].",
+      "explanation": "Allows an app to apply a <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaQualityManager.PictureProfile)</a></code> to a layer via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE)</a></code> and, additionally, system apps via ERROR[hidden: android.view.SurfaceControl.Transaction#setPictureProfileHandle].",
       "constant": "android.permission.APPLY_PICTURE_PROFILE",
       "protection": null,
       "warning": null
@@ -1425,7 +1425,7 @@
     },
     "INSTANT_APP_FOREGROUND_SERVICE": {
       "apiAdded": 26,
-      "apiDeprecated": null,
+      "apiDeprecated": 10000,
       "apiReplaced": null,
       "name": "INSTANT_APP_FOREGROUND_SERVICE",
       "description": "Allows an instant app to create foreground services.",
@@ -1962,6 +1962,17 @@
       "protection": "internal|role",
       "warning": null
     },
+    "MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE": {
+      "apiAdded": 10000,
+      "apiDeprecated": null,
+      "apiReplaced": null,
+      "name": "MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE",
+      "description": "Allows an application to manage policy related to lock screen info.",
+      "explanation": null,
+      "constant": "android.permission.MANAGE_DEVICE_POLICY_LOCK_SCREEN_MESSAGE",
+      "protection": "internal|role",
+      "warning": null
+    },
     "MANAGE_DEVICE_POLICY_LOCK_TASK": {
       "apiAdded": 34,
       "apiDeprecated": null,
@@ -2025,6 +2036,17 @@
       "description": "Allows an application to set policy related to mobile networks.",
       "explanation": null,
       "constant": "android.permission.MANAGE_DEVICE_POLICY_MOBILE_NETWORK",
+      "protection": "internal|role",
+      "warning": null
+    },
+    "MANAGE_DEVICE_POLICY_MODES_SYNC": {
+      "apiAdded": 10000,
+      "apiDeprecated": null,
+      "apiReplaced": null,
+      "name": "MANAGE_DEVICE_POLICY_MODES_SYNC",
+      "description": "Allows an application to manage policy related to syncing Mode states across nearby devices.",
+      "explanation": null,
+      "constant": "android.permission.MANAGE_DEVICE_POLICY_MODES_SYNC",
       "protection": "internal|role",
       "warning": null
     },
@@ -2663,6 +2685,28 @@
       "description": "Allows applications to perform I/O operations over NFC.",
       "explanation": null,
       "constant": "android.permission.NFC",
+      "protection": "normal",
+      "warning": null
+    },
+    "NFC_PAYMENT_AID_CE": {
+      "apiAdded": 10000,
+      "apiDeprecated": null,
+      "apiReplaced": null,
+      "name": "NFC_PAYMENT_AID_CE",
+      "description": "Allows applications to register Card Emulation services.",
+      "explanation": "If any registered AID is a protected payment AID, the entire registration will be rejected unless the application holds this permission.",
+      "constant": "android.permission.NFC_PAYMENT_AID_CE",
+      "protection": "normal",
+      "warning": null
+    },
+    "NFC_PAYMENT_AID_READER": {
+      "apiAdded": 10000,
+      "apiDeprecated": null,
+      "apiReplaced": null,
+      "name": "NFC_PAYMENT_AID_READER",
+      "description": "Allows applications to read external NFC cards.",
+      "explanation": "SELECT commands matching protected payment AIDs will be blocked, throwing a SecurityException.",
+      "constant": "android.permission.NFC_PAYMENT_AID_READER",
       "protection": "normal",
       "warning": null
     },
@@ -3645,6 +3689,17 @@
       "protection": null,
       "warning": "This constant was deprecated in API level 31. The API that used this permission is no longer functional."
     },
+    "START_ACTIVITIES_ON_LOGIN_SCREEN": {
+      "apiAdded": 10000,
+      "apiDeprecated": null,
+      "apiReplaced": null,
+      "name": "START_ACTIVITIES_ON_LOGIN_SCREEN",
+      "description": "Allows an application to launch activities on the login screen.",
+      "explanation": null,
+      "constant": "android.permission.START_ACTIVITIES_ON_LOGIN_SCREEN",
+      "protection": "internal|appop",
+      "warning": null
+    },
     "START_FOREGROUND_SERVICES_FROM_BACKGROUND": {
       "apiAdded": 31,
       "apiDeprecated": null,
@@ -3829,7 +3884,7 @@
       "description": "Allows to read device identifiers and use ICC based authentication like EAP-AKA.",
       "explanation": "Often required in authentication to access the carrier's server and manage services of the subscriber.",
       "constant": "android.permission.USE_ICC_AUTH_WITH_DEVICE_IDENTIFIER",
-      "protection": "signature|appop",
+      "protection": "signature|module|appop",
       "warning": null
     },
     "USE_LOCATION_BUTTON": {
@@ -3849,7 +3904,7 @@
       "apiReplaced": null,
       "name": "USE_PINNED_WINDOWING_LAYER",
       "description": "Allows an application to use ActivityManager.AppTask.WINDOWING_LAYER_PINNED for its Tasks, typically requested via ActivityManager.AppTask.requestWindowingLayer(int, Executor, OutcomeReceiver).",
-      "explanation": "Allows an application to use <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/ActivityManager.AppTask#WINDOWING_LAYER_PINNED\">ActivityManager.AppTask.WINDOWING_LAYER_PINNED</a></code> for its Tasks, typically requested via <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/ActivityManager.AppTask#requestWindowingLayer(int,%20java.util.concurrent.Executor,%20android.os.OutcomeReceiver<java.lang.Integer,java.lang.Exception>)\">ActivityManager.AppTask.requestWindowingLayer(int, Executor, OutcomeReceiver)</a></code>.",
+      "explanation": "Allows an application to use <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/ActivityManager.AppTask#WINDOWING_LAYER_PINNED\">ActivityManager.AppTask.WINDOWING_LAYER_PINNED</a></code> for its Tasks, typically requested via <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/ActivityManager.AppTask#requestWindowingLayer(int,%20java.util.concurrent.Executor,%20android.os.OutcomeReceiver<java.lang.Integer,java.lang.Exception>)\">ActivityManager.AppTask.requestWindowingLayer(int, Executor, OutcomeReceiver<integer,exception>)</integer,exception></a></code>.",
       "constant": "android.permission.USE_PINNED_WINDOWING_LAYER",
       "protection": "normal",
       "warning": null

@@ -137,11 +137,12 @@ struct JavaScriptCodableTaskTests {
     await #expect(throws: Error.self) {
       _ = try await promise.value.await()
     }
-    // Only `promise` itself stays registered; `PromiseSettler` deregistered on settlement.
+    // Only `promise` and its stored rejection `JavaScriptError` stay registered; `PromiseSettler`
+    // deregistered on settlement.
     let registeredCount = try await runtime.scheduler.runIsolated {
       runtime.runtime.longLivedObjects.count
     }
-    #expect(registeredCount == 1)
+    #expect(registeredCount == 2)
   }
 
   @Test
@@ -186,8 +187,21 @@ struct JavaScriptCodableTaskTests {
       #expect(throws: Error.self) {
         _ = try Task.encode(task, in: runtime.runtime)
       }
-      #expect(runtime.runtime.longLivedObjects.count == 0)
     }
+    // Dropping the thrown `JavaScriptError` on the JS thread batches its deregistration through
+    // `scheduleRelease`, so wait for the batch to drain before asserting the collection is empty.
+    let deadline = ContinuousClock.now + .seconds(5)
+    var registeredCount = -1
+    while ContinuousClock.now < deadline {
+      registeredCount = try await runtime.scheduler.runIsolated {
+        runtime.runtime.longLivedObjects.count
+      }
+      if registeredCount == 0 {
+        break
+      }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(registeredCount == 0)
   }
 
   @Test(.timeLimit(.minutes(1)))

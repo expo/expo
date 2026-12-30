@@ -1,6 +1,6 @@
 import { act, fireEvent } from '@testing-library/react-native';
-import { useEffect } from 'react';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Button, Text, View } from 'react-native';
 
 import { router } from '../../imperative-api';
 import type { ParamListBase } from '../../react-navigation/native';
@@ -107,6 +107,58 @@ describe('native header user interface style', () => {
     expect(latestStackItemProps('c')?.headerConfig?.experimental_userInterfaceStyle).toBe('light');
     expect(latestStackItemProps('a')?.headerConfig?.experimental_userInterfaceStyle).toBe('dark');
   });
+});
+
+it('uses the BackButton label from a named layout screen and returns to the previous screen', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="detail">
+          <Stack.Screen.BackButton>Return to library</Stack.Screen.BackButton>
+        </Stack.Screen>
+      </Stack>
+    ),
+    index: () => <Text>Library content</Text>,
+    detail: () => <Text>Detail content</Text>,
+  });
+
+  await act(() => router.push('/detail'));
+  expect(screen.getByText('Detail content')).toBeVisible();
+
+  const detail = latestStackItemProps('detail');
+  expect(detail?.headerConfig?.backTitle).toBe('Return to library');
+  expect(detail?.onHeaderBackButtonClicked).toBeDefined();
+  await act(() => detail?.onHeaderBackButtonClicked?.());
+
+  expect(screen.getByText('Library content')).toBeVisible();
+});
+
+it('falls back to the earlier BackButton label and then the default as labels unmount', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Library content</Text>,
+    detail: function Detail() {
+      const [showFirst, setShowFirst] = useState(true);
+      const [showLast, setShowLast] = useState(true);
+      return (
+        <>
+          {showFirst && <Stack.Screen.BackButton>Library</Stack.Screen.BackButton>}
+          {showLast && <Stack.Screen.BackButton>Return to library</Stack.Screen.BackButton>}
+          <Button title="Remove last label" onPress={() => setShowLast(false)} />
+          <Button title="Remove first label" onPress={() => setShowFirst(false)} />
+        </>
+      );
+    },
+  });
+
+  await act(() => router.push('/detail'));
+  expect(latestStackItemProps('detail')?.headerConfig?.backTitle).toBe('Return to library');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove last label' }));
+  expect(latestStackItemProps('detail')?.headerConfig?.backTitle).toBe('Library');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Remove first label' }));
+  expect(latestStackItemProps('detail')?.headerConfig?.backTitle).toBeUndefined();
 });
 
 describe('native dismissal', () => {

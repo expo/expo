@@ -20,10 +20,12 @@ import expo.modules.updates.logging.UpdatesLogger
 import expo.modules.updates.reloadscreen.ReloadScreenOptions
 import expo.modules.updates.statemachine.UpdatesStateContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.lang.ref.WeakReference
 import java.util.Date
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import expo.modules.kotlin.types.OptimizedRecord
 
 private const val UpdatesStateChangeEvent = "Expo.nativeUpdatesStateChangeEvent"
@@ -51,15 +53,15 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     }
 
     OnStartObserving(UpdatesStateChangeEvent) {
-      UpdatesController.setUpdatesEventManagerObserver(WeakReference(this@UpdatesModule))
+      UpdatesController.setUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnStopObserving(UpdatesStateChangeEvent) {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     OnDestroy {
-      UpdatesController.removeUpdatesEventManagerObserver()
+      UpdatesController.removeUpdatesEventManagerObserver(this@UpdatesModule)
     }
 
     AsyncFunction("reload") Coroutine { options: ReloadScreenOptions? ->
@@ -157,15 +159,7 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
     }
 
     AsyncFunction("clearLogEntriesAsync") Coroutine { ->
-      clearLogEntries(context.filesDir) { error ->
-        if (error != null) {
-          throw CodedException(
-            "ERR_UPDATES_READ_LOGS",
-            "There was an error when clearing the expo-updates log file",
-            error
-          )
-        }
-      }
+      clearLogEntries(context.filesDir)
     }
 
     Function("setUpdateURLAndRequestHeadersOverride") { configOverride: UpdatesConfigurationOverrideParam? ->
@@ -231,8 +225,23 @@ class UpdatesModule : Module(), IUpdatesEventManagerObserver {
           }
       }
 
-    internal suspend fun clearLogEntries(filesDirectory: File, completionHandler: (_: Exception?) -> Unit) {
-      UpdatesLogReader(filesDirectory).clearLogEntries(completionHandler)
+    internal suspend fun clearLogEntries(filesDirectory: File) = suspendCancellableCoroutine { continuation ->
+      UpdatesLogReader(filesDirectory).clearLogEntries { error ->
+        if (!continuation.isActive) {
+          return@clearLogEntries
+        }
+        if (error != null) {
+          continuation.resumeWithException(
+            CodedException(
+              "ERR_UPDATES_READ_LOGS",
+              "There was an error when clearing the expo-updates log file",
+              error
+            )
+          )
+        } else {
+          continuation.resume(Unit)
+        }
+      }
     }
   }
 

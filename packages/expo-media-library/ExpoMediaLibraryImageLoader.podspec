@@ -25,5 +25,5 @@ Pod::Spec.new do |s|
   s.dependency 'React-Core'
   s.dependency 'React-RCTImage'
 
-  s.source_files = 'ios/MediaLibraryImageLoader.{h,m}'
+  s.source_files = 'ios/ImageLoader/*.{h,m}'
 end

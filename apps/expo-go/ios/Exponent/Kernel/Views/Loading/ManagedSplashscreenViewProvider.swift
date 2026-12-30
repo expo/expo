@@ -1,5 +1,6 @@
 import UIKit
 import React
+import EXManifests
 
 @objc(EXManagedAppSplashScreenViewProvider)
 class ManagedAppSplashscreenViewProvider: NSObject, SplashScreenViewProvider {

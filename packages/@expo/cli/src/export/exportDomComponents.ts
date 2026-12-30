@@ -8,7 +8,6 @@ import assert from 'assert';
 import crypto from 'crypto';
 import path from 'path';
 import resolveFrom from 'resolve-from';
-import url from 'url';
 
 import type { MetroBundlerDevServer } from '../start/server/metro/MetroBundlerDevServer';
 import { serializeHtmlWithAssets } from '../start/server/metro/serializeHtml';
@@ -52,9 +51,7 @@ export async function exportDomComponentAsync({
   // MUST MATCH THE BABEL PLUGIN!
   const hash = crypto.createHash('md5').update(filePath).digest('hex');
   const outputName = `${DOM_COMPONENTS_BUNDLE_DIR}/${hash}.html`;
-  const generatedEntryPath = path.resolve(
-    filePath.startsWith('file://') ? url.fileURLToPath(filePath) : filePath
-  );
+  const generatedEntryPath = path.resolve(projectRoot, filePath);
   const baseUrl = `/${DOM_COMPONENTS_BUNDLE_DIR}`;
   // The relative import path will be used like URI so it must be POSIX.
   const relativeImport =

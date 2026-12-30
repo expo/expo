@@ -1,6 +1,7 @@
-import { act } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
 
-import { router, useRouter } from '../exports';
+import { router, useLocalSearchParams } from '../exports';
 import Stack from '../layouts/Stack';
 import { renderRouter } from '../testing-library';
 import { useNavigation } from '../useNavigation';
@@ -9,49 +10,32 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('warns once when router.canGoBack() is called during render', async () => {
+test('warns once when a screen calls the router singleton canGoBack() during render', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'nested/_layout': () => <Stack />,
-      'nested/index': function Index() {
-        useRouter().canGoBack();
-        return null;
-      },
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Home</Text>,
+    detail: function Detail() {
+      router.canGoBack();
+      const { value } = useLocalSearchParams();
+      return <Text>Detail: {value}</Text>;
     },
-    { initialUrl: '/nested' }
-  );
-  // Re-render the screen to check that the warning is not repeated.
-  await act(() => router.setParams({ value: '1' }));
+  });
+  expect(screen.getByText('Home')).toBeVisible();
 
-  // `router.canGoBack()` calls `navigation.isFocused()` and `navigation.canGoBack()` internally.
+  await act(() => router.push('/detail?value=before'));
+  expect(screen.getByText('Detail: before')).toBeVisible();
   expect(warn.mock.calls).toEqual([
     [
       'router.canGoBack() was called during render, which can return a stale value. Use the useCanGoBack() hook to read it during render, or call router.canGoBack() in an effect or event handler.',
     ],
   ]);
-});
 
-test('warns once when router.canDismiss() is called during render', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await act(() => router.setParams({ value: 'after' }));
 
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: function Index() {
-      useRouter().canDismiss();
-      return null;
-    },
-  });
-  // Re-render the screen to check that the warning is not repeated.
-  await act(() => router.setParams({ value: '1' }));
-
-  expect(warn.mock.calls).toEqual([
-    [
-      'router.canDismiss() was called during render, which can return a stale value. Use the useCanDismiss() hook to read it during render, or call router.canDismiss() in an effect or event handler.',
-    ],
-  ]);
+  expect(screen.getByText('Detail: after')).toBeVisible();
+  expect(warn).toHaveBeenCalledTimes(1);
 });
 
 test('warns once when navigation.canGoBack() is called during render', async () => {

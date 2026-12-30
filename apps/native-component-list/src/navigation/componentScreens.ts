@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { componentScreensToListElements } from '../screens/ComponentListScreen';
 import { type ScreenConfig } from '../types/ScreenConfig';
 import { optionalRequire, optionalScreens } from './routeBuilder';
@@ -12,6 +14,9 @@ const CameraScreens: ScreenConfig[] = optionalScreens(
 );
 const MapsScreens: ScreenConfig[] = optionalScreens(
   () => require('../screens/ExpoMaps/MapsScreen').MapsScreens
+);
+const GestureHandlerScreens: ScreenConfig[] = optionalScreens(
+  () => require('../screens/GestureHandler/GestureHandlerScreen').GestureHandlerScreens
 );
 const GLScreens: ScreenConfig[] = optionalScreens(
   () => require('../screens/GL/GLScreen').GLScreens
@@ -70,6 +75,7 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/GlassView/GlassViewScreen'));
     },
     name: 'GlassView',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
@@ -152,24 +158,9 @@ export const ScreensList: ScreenConfig[] = [
   },
   {
     getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerPinchScreen'));
+      return optionalRequire(() => require('../screens/GestureHandler/GestureHandlerScreen'));
     },
-    name: 'GestureHandlerPinch',
-    options: { title: 'Pinch and Rotate' },
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerListScreen'));
-    },
-    name: 'GestureHandlerList',
-    options: { title: 'Gesture Handler List' },
-  },
-  {
-    getComponent() {
-      return optionalRequire(() => require('../screens/GestureHandlerSwipeableScreen'));
-    },
-    name: 'GestureHandlerSwipeable',
-    options: { title: 'Swipeable Rows' },
+    name: 'Gesture Handler',
   },
   {
     getComponent() {
@@ -285,12 +276,14 @@ export const ScreensList: ScreenConfig[] = [
       return optionalRequire(() => require('../screens/ClipboardPasteButtonScreen'));
     },
     name: 'ClipboardPasteButton',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
       return optionalRequire(() => require('../screens/LivePhotoScreen'));
     },
     name: 'LivePhoto',
+    hidden: Platform.OS === 'android',
   },
   {
     getComponent() {
@@ -306,6 +299,7 @@ export const Screens: ScreenConfig[] = [
   ...BlurScreens,
   ...GLScreens,
   ...CameraScreens,
+  ...GestureHandlerScreens,
   ...ImageScreens,
   ...VideoScreens,
   ...UIScreens,
@@ -314,4 +308,6 @@ export const Screens: ScreenConfig[] = [
   ...MapsScreens,
 ];
 
-export const screenApiItems = componentScreensToListElements(ScreensList);
+export const screenApiItems = componentScreensToListElements(
+  ScreensList.filter((screen) => !screen.hidden)
+);

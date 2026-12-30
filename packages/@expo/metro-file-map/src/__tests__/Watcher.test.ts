@@ -98,6 +98,7 @@ function makeWatcher(
 ) {
   return new Watcher({
     abortSignal: new AbortController().signal,
+    additionalFiles: [],
     computeSha1: false,
     console,
     enableSymlinks: false,

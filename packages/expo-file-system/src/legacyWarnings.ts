@@ -16,20 +16,20 @@ import type {
 } from './legacy/FileSystem.types';
 
 function errorOnLegacyMethodUse(methodName: string): Error {
-  const message = `Method ${methodName} imported from "expo-file-system" is deprecated.\nYou can migrate to the new filesystem API using "File" and "Directory" classes or import the legacy API from "expo-file-system/legacy".\nAPI reference and examples are available in the filesystem docs: https://docs.expo.dev/versions/v54.0.0/sdk/filesystem/`;
+  const message = `Method ${methodName} imported from "expo-file-system" is deprecated.\nYou can migrate to the new filesystem API using "File" and "Directory" classes.\nAPI reference and examples are available in the filesystem docs: https://docs.expo.dev/versions/latest/sdk/filesystem/`;
   console.warn(message);
   return new Error(message);
 }
 
 /**
- * @deprecated Use `new File().info` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new File().info`. This method will throw in runtime.
  */
 export async function getInfoAsync(fileUri: string, options: InfoOptions = {}): Promise<FileInfo> {
   throw errorOnLegacyMethodUse('getInfoAsync');
 }
 
 /**
- * @deprecated Use `new File().text()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new File().text()`. This method will throw in runtime.
  */
 export async function readAsStringAsync(
   fileUri: string,
@@ -39,14 +39,14 @@ export async function readAsStringAsync(
 }
 
 /**
- * @deprecated Import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated This method will throw in runtime.
  */
 export async function getContentUriAsync(fileUri: string): Promise<string> {
   throw errorOnLegacyMethodUse('getContentUriAsync');
 }
 
 /**
- * @deprecated Use `await new File().write()` or `new File().writeSync()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `await new File().write()` or `new File().writeSync()`. This method will throw in runtime.
  */
 export async function writeAsStringAsync(
   fileUri: string,
@@ -57,7 +57,7 @@ export async function writeAsStringAsync(
 }
 
 /**
- * @deprecated Use `new File().delete()` or `new Directory().delete()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new File().delete()` or `new Directory().delete()`. This method will throw in runtime.
  */
 export async function deleteAsync(fileUri: string, options: DeletingOptions = {}): Promise<void> {
   throw errorOnLegacyMethodUse('deleteAsync');
@@ -71,21 +71,21 @@ export async function deleteLegacyDocumentDirectoryAndroid(): Promise<void> {
 }
 
 /**
- * @deprecated Use `new File().move()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new File().move()`. This method will throw in runtime.
  */
 export async function moveAsync(options: RelocatingOptions): Promise<void> {
   throw errorOnLegacyMethodUse('moveAsync');
 }
 
 /**
- * @deprecated Use `new File().copy()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new File().copy()`. This method will throw in runtime.
  */
 export async function copyAsync(options: RelocatingOptions): Promise<void> {
   throw errorOnLegacyMethodUse('copyAsync');
 }
 
 /**
- * @deprecated Use `new Directory().create()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new Directory().create()`. This method will throw in runtime.
  */
 export async function makeDirectoryAsync(
   fileUri: string,
@@ -95,28 +95,28 @@ export async function makeDirectoryAsync(
 }
 
 /**
- * @deprecated Use `new Directory().list()` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `new Directory().list()`. This method will throw in runtime.
  */
 export async function readDirectoryAsync(fileUri: string): Promise<string[]> {
   throw errorOnLegacyMethodUse('readDirectoryAsync');
 }
 
 /**
- * @deprecated Use `Paths.availableDiskSpace` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `Paths.availableDiskSpace`. This method will throw in runtime.
  */
 export async function getFreeDiskStorageAsync(): Promise<number> {
   throw errorOnLegacyMethodUse('getFreeDiskStorageAsync');
 }
 
 /**
- * @deprecated Use `Paths.totalDiskSpace` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `Paths.totalDiskSpace`. This method will throw in runtime.
  */
 export async function getTotalDiskCapacityAsync(): Promise<number> {
   throw errorOnLegacyMethodUse('getTotalDiskCapacityAsync');
 }
 
 /**
- * @deprecated Use `File.downloadFileAsync` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `File.downloadFileAsync`. This method will throw in runtime.
  */
 export async function downloadAsync(
   uri: string,
@@ -127,7 +127,7 @@ export async function downloadAsync(
 }
 
 /**
- * @deprecated Use `@expo/fetch` or import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated Use `@expo/fetch`. This method will throw in runtime.
  */
 export async function uploadAsync(
   url: string,
@@ -138,7 +138,7 @@ export async function uploadAsync(
 }
 
 /**
- * @deprecated Import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated This method will throw in runtime.
  */
 export function createDownloadResumable(
   uri: string,
@@ -151,7 +151,7 @@ export function createDownloadResumable(
 }
 
 /**
- * @deprecated Import this method from `expo-file-system/legacy`. This method will throw in runtime.
+ * @deprecated This method will throw in runtime.
  */
 export function createUploadTask(
   url: string,

@@ -14,6 +14,14 @@ const config = getDefaultConfig(__dirname);
 module.exports = config;
 ```
 
+## Diagnostics
+
+To investigate a bundling issue, use `pnpx 2g` to [follow or replay events](../cli/docs/events.md#reading-logs) from the Expo CLI session. Filter by [`config`](./src/events.ts), [`transform`](./src/transform-worker/events.ts), or [`serializer`](./src/serializer/events.ts).
+
+If a transform fails, check `transform:failed` for the file path and error.
+
+All `config` and `serializer` events and some `transform` events are debug events. To inspect them, [enable debug recording and replay](../cli/docs/events.md#recording-debug-events).
+
 ## Exotic
 
 > As of SDK 51, the exotic transformer has been fully removed in favor of the default `@expo/metro-config` transformer. The export `@expo/metro-config/transformer` no longer exists.

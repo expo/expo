@@ -142,7 +142,7 @@ function MenuGroups({
 export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
   const {
     expoUI: { Box, DropdownMenuItem, DropdownMenuPopup, Icon, IconButton, Text: ComposeText },
-    modifiers: { background, verticalScroll },
+    modifiers: { background, semantics, verticalScroll },
   } = requireExpoUI(EXPO_UI_REQUIRED_MESSAGE);
   const [expanded, setExpanded] = useState(false);
   const parentClose = use(ToolbarMenuCloseContext);
@@ -195,17 +195,37 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
             textColor: tintColor,
             leadingIconColor: tintColor,
             trailingIconColor: tintColor,
+            ...(props.disabledTintColor !== undefined && {
+              disabledTextColor: props.disabledTintColor,
+              disabledLeadingIconColor: props.disabledTintColor,
+              disabledTrailingIconColor: props.disabledTintColor,
+            }),
           }}>
           {props.source && (
             <DropdownMenuItem.LeadingIcon>
-              <Icon source={props.source} tint={sourceTint} size={MENU_ITEM_ICON_SIZE} />
+              <Icon
+                source={props.source}
+                tint={props.disabled && sourceTint !== null ? undefined : sourceTint}
+                size={MENU_ITEM_ICON_SIZE}
+              />
             </DropdownMenuItem.LeadingIcon>
           )}
           <DropdownMenuItem.Text>
-            <ComposeText>{props.label}</ComposeText>
+            <ComposeText
+              modifiers={
+                props.accessibilityLabel !== undefined
+                  ? [semantics({ contentDescription: props.accessibilityLabel })]
+                  : undefined
+              }>
+              {props.label}
+            </ComposeText>
           </DropdownMenuItem.Text>
           <DropdownMenuItem.TrailingIcon>
-            <Icon source={arrowRightIcon} tint={tintColor} size={MENU_ITEM_ICON_SIZE} />
+            <Icon
+              source={arrowRightIcon}
+              tint={props.disabled ? undefined : tintColor}
+              size={MENU_ITEM_ICON_SIZE}
+            />
           </DropdownMenuItem.TrailingIcon>
         </DropdownMenuItem>
         <DropdownMenuPopup
@@ -233,12 +253,17 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
     <IconButton
       onClick={() => setExpanded(true)}
       enabled={!props.disabled}
-      colors={getIconButtonContainerColors(toolbarColors.buttonContainerColor)}
+      colors={{
+        ...getIconButtonContainerColors(toolbarColors.buttonContainerColor),
+        ...(props.disabledTintColor !== undefined && {
+          disabledContentColor: props.disabledTintColor,
+        }),
+      }}
       // The background modifier would paint a square behind the round container
       modifiers={toolbarColors.buttonContainerColor ? [] : [background(backgroundColor)]}>
       <Icon
         source={props.source}
-        tint={sourceTint}
+        tint={props.disabled && sourceTint !== null ? undefined : sourceTint}
         size={24}
         contentDescription={getBadgeContentDescription(
           props.accessibilityLabel ?? props.label,

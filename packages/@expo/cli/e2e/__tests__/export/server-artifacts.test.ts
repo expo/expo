@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { createExpoServe, executeExpoAsync } from '../../utils/expo';
+import { linkNodeModulesAsync } from '../../utils/path';
 import { processFindPrefixedValue } from '../../utils/process';
 import { setupServer } from '../../utils/runtime';
 import { createBackgroundServer } from '../../utils/server';
@@ -33,11 +34,7 @@ it.each([
         { recursive: true }
       );
       projectRoot = await fs.promises.realpath(projectRoot);
-      await fs.promises.symlink(
-        path.join(getRouterE2ERoot(), 'node_modules'),
-        path.join(projectRoot, 'node_modules'),
-        'junction'
-      );
+      await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
       const packagePath = path.join(projectRoot, 'package.json');
       const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
       await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));
@@ -110,11 +107,7 @@ it.each(['commonjs', 'module'])(
         { recursive: true }
       );
       projectRoot = await fs.promises.realpath(projectRoot);
-      await fs.promises.symlink(
-        path.join(getRouterE2ERoot(), 'node_modules'),
-        path.join(projectRoot, 'node_modules'),
-        'junction'
-      );
+      await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
       const packagePath = path.join(projectRoot, 'package.json');
       const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
       await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));
@@ -192,11 +185,7 @@ describe.each([
       { recursive: true }
     );
     projectRoot = await fs.promises.realpath(projectRoot);
-    await fs.promises.symlink(
-      path.join(getRouterE2ERoot(), 'node_modules'),
-      path.join(projectRoot, 'node_modules'),
-      'junction'
-    );
+    await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
     const packagePath = path.join(projectRoot, 'package.json');
     const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
     await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));
@@ -238,10 +227,6 @@ export async function invokeInline() { return action(); }
         env: { NODE_ENV: 'production', TEST_RSC: mode === 'RSC' ? '1' : '0' },
       }
     );
-  });
-
-  afterAll(async () => {
-    await fs.promises.rm(projectRoot, { recursive: true, force: true });
   });
 
   const server = setupServer({
@@ -287,6 +272,12 @@ export async function invokeInline() { return action(); }
       await expect(loader.json()).resolves.toEqual({ message: 'Hello from server artifacts' });
     });
   }
+
+  // Keep this below `setupServer`. Jest runs `afterAll` hooks in declaration order, and on Windows
+  // the folder cannot be removed while a server process uses it as its working directory (EBUSY).
+  afterAll(async () => {
+    await fs.promises.rm(projectRoot, { recursive: true, force: true, maxRetries: 5 });
+  });
 
   it('persists server artifacts with required and optional source maps', () => {
     const root = path.join(outputDir, 'server');
@@ -371,7 +362,7 @@ export async function invokeInline() { return action(); }
       const response = await server.fetchAsync('/hello?error=1');
       expect(response.status).toBe(200);
       const { stack } = await response.json();
-      expect(stack).toMatch(/\(\/app\/hello\+api\.ts:4:\d+\)/);
+      expect(stack).toMatch(/\((?:[A-Z]:)?[\\/]app[\\/]hello\+api\.ts:4:\d+\)/);
       const loader = await server.fetchAsync('/_expo/loaders/index');
       expect(loader.status).toBe(200);
       await expect(loader.json()).resolves.toEqual({ message: 'Hello from server artifacts' });
@@ -389,7 +380,7 @@ export async function invokeInline() { return action(); }
       expect(response.status).toBe(200);
       const payload = await response.text();
       expect(payload).toContain('mapped action error');
-      if (sourceMaps) expect(payload).toMatch(/\(\/actions\.ts:4:\d+\)/);
+      if (sourceMaps) expect(payload).toMatch(/\((?:[A-Z]:)?[\\/]actions\.ts:4:\d+\)/);
       const { encodeReply, createServerReference } = createRequire(
         require.resolve('@expo/router-server/package.json')
       )('react-server-dom-webpack/client.edge');

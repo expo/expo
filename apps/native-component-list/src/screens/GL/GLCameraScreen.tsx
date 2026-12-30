@@ -2,7 +2,8 @@ import { Camera, CameraView } from 'expo-camera';
 import * as GL from 'expo-gl';
 import { GLView } from 'expo-gl';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const vertShaderSource = `#version 300 es
 precision highp float;
@@ -159,7 +160,7 @@ class GLCameraScreen extends React.Component<object, State> {
           }}
         />
 
-        <View style={styles.buttons}>
+        <SafeAreaView style={styles.buttons} edges={Platform.OS === 'ios' ? ['bottom'] : []}>
           <TouchableOpacity style={styles.button} onPress={this.toggleFacing}>
             <Text>Flip</Text>
           </TouchableOpacity>
@@ -169,7 +170,7 @@ class GLCameraScreen extends React.Component<object, State> {
           <TouchableOpacity style={styles.button} onPress={this.zoomOut}>
             <Text>Zoom out</Text>
           </TouchableOpacity>
-        </View>
+        </SafeAreaView>
       </View>
     );
   }

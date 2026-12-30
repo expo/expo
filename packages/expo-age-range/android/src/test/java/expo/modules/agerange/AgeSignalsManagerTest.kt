@@ -22,6 +22,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Date
 
+private const val PLAY_SERVICES_VERSION_OUTDATED_MESSAGE =
+  "Age Signals request failed (code -7) because Google Play services is out of date. Update Google Play services, then retry."
+
 @RunWith(RobolectricTestRunner::class)
 class AgeSignalsManagerTest {
 
@@ -70,8 +73,30 @@ class AgeSignalsManagerTest {
 
     assertEquals(null, ageRangeResult)
     assertNotNull("Expected error callback to be called", errorResult)
-    assertEquals("Age Signals Error: -7", errorResult!!.message)
+    assertEquals(PLAY_SERVICES_VERSION_OUTDATED_MESSAGE, errorResult!!.message)
     assertEquals(AgeSignalsErrorCode.PLAY_SERVICES_VERSION_OUTDATED.toString(), errorResult.code)
+  }
+
+  @Test
+  fun `explains how to resolve an app that Google Play did not install`() {
+    val fakeManager = FakeAgeSignalsManager().apply {
+      setNextAgeSignalsException(AgeSignalsException(AgeSignalsErrorCode.APP_NOT_OWNED))
+    }
+
+    var errorResult: CodedException? = null
+    requestAgeRange(
+      ageSignalsManager = fakeManager,
+      onSuccess = { throw AssertionError("Unexpected success: $it") },
+      onError = { errorResult = it }
+    )
+    shadowOf(Looper.getMainLooper()).idle()
+
+    assertNotNull("Expected error callback to be called", errorResult)
+    assertEquals(
+      "Age Signals request failed (code -9) because Google Play did not install this app. Install the app from Google Play. To test without a Play install, call `setFakeAgeSignals` in a debuggable build.",
+      errorResult!!.message
+    )
+    assertEquals(AgeSignalsErrorCode.APP_NOT_OWNED.toString(), errorResult.code)
   }
 
   @Test
@@ -117,7 +142,7 @@ class AgeSignalsManagerTest {
     shadowOf(Looper.getMainLooper()).idle()
 
     assertNotNull("Expected error callback to be called", errorResult)
-    assertEquals("Age Signals Error: -7", errorResult!!.message)
+    assertEquals(PLAY_SERVICES_VERSION_OUTDATED_MESSAGE, errorResult!!.message)
     assertEquals(AgeSignalsErrorCode.PLAY_SERVICES_VERSION_OUTDATED.toString(), errorResult.code)
   }
 

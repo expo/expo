@@ -48,6 +48,7 @@ export abstract class ExpoMiddleware {
           res.end(
             JSON.stringify({
               error: error.toString(),
+              code: typeof error.code === 'string' ? error.code : undefined,
             })
           );
         } else {

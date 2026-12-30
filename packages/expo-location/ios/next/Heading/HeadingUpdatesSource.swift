@@ -4,9 +4,11 @@ final class HeadingUpdatesSource: NSObject, CLLocationManagerDelegate {
   var onHeading: (Heading) -> Void = { _ in }
   var onError: (Error) -> Void = { _ in }
   private var manager: CLLocationManager?
+  private var trueHeading = false
 
-  func start(filter: CLLocationDegrees?) {
+  func start(filter: CLLocationDegrees?, trueHeading: Bool) {
     stop()
+    self.trueHeading = trueHeading
     let manager = CLLocationManager()
     self.manager = manager
     if let filter {
@@ -33,7 +35,7 @@ final class HeadingUpdatesSource: NSObject, CLLocationManagerDelegate {
   }
 
   func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-    guard manager === self.manager, isAuthorizedForLocation(manager) else {
+    guard manager === self.manager, trueHeading, isAuthorizedForLocation(manager) else {
       return
     }
     manager.desiredAccuracy = kCLLocationAccuracyThreeKilometers

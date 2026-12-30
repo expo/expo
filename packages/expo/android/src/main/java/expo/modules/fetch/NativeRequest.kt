@@ -64,8 +64,9 @@ internal class NativeRequest(appContext: AppContext, internal val response: Nati
     this.requestHolder.request = request
 
     this.task = newClient.newCall(request)
-    this.task?.enqueue(this.response)
+    // An interceptor can fail the call before `enqueue` returns, and the response ignores failures until it has started.
     response.onStarted()
+    this.task?.enqueue(this.response)
   }
 
   fun cancel() {

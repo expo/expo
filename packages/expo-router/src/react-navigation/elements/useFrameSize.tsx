@@ -1,7 +1,7 @@
 'use client';
 import * as React from 'react';
 import { use } from 'react';
-import { type LayoutChangeEvent, Platform, type ViewInstance } from 'react-native';
+import { type LayoutChangeEvent, type ViewInstance } from 'react-native';
 
 import useLatestCallback from '../../utils/useLatestCallback';
 import { useSyncExternalStoreWithSelector } from '../../utils/useSyncExternalStoreWithSelector';
@@ -127,7 +127,7 @@ export function FrameSizeProvider({ initialFrame, render }: FrameSizeProviderPro
   const viewRef = React.useRef<ViewInstance>(null);
 
   React.useEffect(() => {
-    if (Platform.OS === 'web') {
+    if (process.env.EXPO_OS === 'web') {
       // We use ResizeObserver on web
       return;
     }
@@ -145,7 +145,7 @@ export function FrameSizeProvider({ initialFrame, render }: FrameSizeProviderPro
 
   return (
     <FrameContext.Provider value={context}>
-      {Platform.OS === 'web' ? <FrameSizeListenerWeb onChange={onChange} /> : null}
+      {process.env.EXPO_OS === 'web' ? <FrameSizeListenerWeb onChange={onChange} /> : null}
       {render({ ref: viewRef, onLayout })}
     </FrameContext.Provider>
   );

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      "dependsOn": [
+        "@expo/config#build",
+        "@expo/env#build",
+        "@expo/json-file#build",
+        "@expo/metro-config#build",
+        "@expo/schemer#build",
+        "@expo/sdk-compatibility#build",
+        "expo-modules-autolinking#build"
+      ]
+    }
+  }
+}

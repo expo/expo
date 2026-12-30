@@ -69,7 +69,13 @@ export default function SmallTouchTargetsExample() {
 
 When autofill fills a text field, Compose paints a semi-transparent yellow over it. Set `autofillHighlightColor` to change that color, or to `transparent` to remove it.
 
-```tsx AutofillHighlightExample.tsx
+<ComponentExample
+  title="AutofillHighlightExample.tsx"
+  src="/static/images/expo-ui/examples/compositionlocalprovider-autofill-highlight-android-light.webp"
+  darkSrc="/static/images/expo-ui/examples/compositionlocalprovider-autofill-highlight-android-dark.webp"
+  alt="A full-width light gray text field that contains name@example.com">
+
+```tsx
 import {
   BasicTextField,
   CompositionLocalProvider,
@@ -95,6 +101,7 @@ export default function AutofillHighlightExample() {
         <BasicTextField
           value={email}
           singleLine
+          textStyle={{ color: '#000000' }}
           modifiers={[
             fillMaxWidth(),
             background('#f3f4f6'),
@@ -107,6 +114,8 @@ export default function AutofillHighlightExample() {
   );
 }
 ```
+
+</ComponentExample>
 
 ## API
 

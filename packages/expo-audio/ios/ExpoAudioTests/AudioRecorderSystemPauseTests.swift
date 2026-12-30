@@ -1,11 +1,13 @@
 #if os(iOS)
 import Testing
 import AVFoundation
+import ExpoMediaSession
 
 @testable import ExpoAudio
 
-private final class StubRecorder: AVAudioRecorder, @unchecked Sendable {
+final class StubRecorder: AVAudioRecorder, @unchecked Sendable {
   var acceptsRecord = true
+  var finishesInsideStop = false
 
   override func record() -> Bool {
     acceptsRecord
@@ -18,16 +20,23 @@ private final class StubRecorder: AVAudioRecorder, @unchecked Sendable {
   override func record(atTime time: TimeInterval) -> Bool {
     acceptsRecord
   }
+
+  override func stop() {
+    super.stop()
+    if finishesInsideStop {
+      delegate?.audioRecorderDidFinishRecording?(self, successfully: true)
+    }
+  }
 }
 
-private func makeStubbedRecorder() throws -> AudioRecorder {
+func makeStubbedRecorder(session: any MediaSessionManaging = MediaSessionManager.shared) throws -> AudioRecorder {
   let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
   let avRecorder = try StubRecorder(url: url, settings: [
     AVFormatIDKey: kAudioFormatMPEG4AAC,
     AVSampleRateKey: 44_100,
     AVNumberOfChannelsKey: 1
   ])
-  let recorder = AudioRecorder(avRecorder, options: RecordingOptions())
+  let recorder = AudioRecorder(avRecorder, options: RecordingOptions(), session: session)
   recorder.allowsRecording = true
   return recorder
 }
@@ -130,6 +139,16 @@ struct AudioRecorderSystemPauseTests {
     try recorder.resumeAfterSystemPause()
 
     #expect(!isRecording(recorder))
+  }
+}
+
+@Suite("AudioRecorder status")
+struct AudioRecorderStatusTests {
+  @Test
+  func `reports the file size as an Int`() throws {
+    let recorder = try makeStubbedRecorder()
+
+    #expect(recorder.getRecordingStatus()["fileSize"] is Int)
   }
 }
 #endif

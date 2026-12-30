@@ -286,6 +286,14 @@ This difference is intentional. `@gorhom/bottom-sheet` owns the gesture and anim
 
 On iOS, SwiftUI applies the window's safe area inside the sheet. On a window with a horizontal inset, such as the side rail of a folded iPhone Duo, the sheet's content then stops short of the sheet's edge. Pass `ignoreSafeArea` through `modifiers` to let the content fill the sheet. The content is then responsible for its own insets, which `react-native-safe-area-context` reports inside the sheet.
 
+<ComponentExample
+  title="EdgeToEdgeSheet.tsx"
+  ios={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-ios-dark.webp',
+    alt: 'A sheet whose tomato content fills the sheet from edge to edge',
+  }}>
+
 ```tsx
 import { View } from 'react-native';
 import BottomSheet from '@expo/ui/community/bottom-sheet';
@@ -300,9 +308,19 @@ export default function EdgeToEdgeSheet() {
 }
 ```
 
+</ComponentExample>
+
 ## Edge-to-edge content on Android
 
 On Android, the sheet pads the top and bottom of its content clear of the system bars, display cutouts, and the keyboard. As a result, a scrolling list stops above the navigation bar. Pass `contentWindowInsets` with only the top inset to let the content run under the navigation bar, and pad the end of the list instead. With that value, the sheet adds no padding for the keyboard.
+
+<ComponentExample
+  title="EdgeToEdgeListSheet.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-list-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/community-bottomsheet-edge-to-edge-list-android-dark.webp',
+    alt: 'A half-height sheet with a list that runs under the navigation bar',
+  }}>
 
 ```tsx
 import { ScrollView } from 'react-native';
@@ -320,6 +338,8 @@ export default function EdgeToEdgeListSheet({ children }: { children: React.Reac
   );
 }
 ```
+
+</ComponentExample>
 
 ## API
 

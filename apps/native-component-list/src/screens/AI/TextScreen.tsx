@@ -1,6 +1,6 @@
 import { categorizeAsync, generateAsync, summarizeAsync } from 'expo-ai';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import { BodyText } from '../../components/BodyText';
 import Button from '../../components/Button';
@@ -13,6 +13,7 @@ import {
   useAIAction,
 } from './shared';
 
+const REPLY_OPTIONS = Platform.OS === 'android' ? { maximumOutputTokens: 128 } : undefined;
 const TICKET_CATEGORIES = ['bug report', 'billing question', 'feature request', 'praise'] as const;
 
 export default function TextScreen() {
@@ -20,7 +21,7 @@ export default function TextScreen() {
   const [input, setInput] = useState(SOURCE_TEXT);
 
   const generate = () =>
-    run('generate', async () => describeGeneration(await generateAsync(input)));
+    run('generate', async () => describeGeneration(await generateAsync(input, REPLY_OPTIONS)));
 
   const summarize = () =>
     run('summarize', async () =>

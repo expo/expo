@@ -61,6 +61,7 @@ function setupTestDirectory(): void {
   fs.mkdirSync(`${TEST_DIR}/test-page`, { recursive: true });
   fs.mkdirSync(`${TEST_DIR}/html-only-page`, { recursive: true });
   fs.mkdirSync(`${TEST_DIR}/bare/upgrade/52-to-57`, { recursive: true });
+  fs.mkdirSync(`${TEST_DIR}/router/basics/navigation-layouts`, { recursive: true });
 
   // Copy worker files, including the real _redirects: its /*.md wildcard
   // rewrite shapes how .md URLs resolve, so tests must run against it
@@ -102,7 +103,9 @@ export default {
   },
 };
 `;
-  const redirectsContent = fs.readFileSync('public/_redirects', 'utf8');
+  const redirectsContent =
+    '/slash-only-redirect/ /router/basics/navigation-layouts 301\n' +
+    fs.readFileSync('public/_redirects', 'utf8');
 
   fs.writeFileSync(`${TEST_DIR}/_routes.json`, routesContent);
   fs.writeFileSync(`${TEST_DIR}/_worker.js`, workerContent);
@@ -148,6 +151,14 @@ export default {
   );
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/index.md`, '# Default Upgrade Markdown');
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/52-to-57/index.md`, '# Upgrade Pair 52 To 57');
+  fs.writeFileSync(
+    `${TEST_DIR}/router/basics/navigation-layouts/index.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/router/basics/navigation-layouts/"></head><body><h1>Navigation layouts</h1></body></html>'
+  );
+  fs.writeFileSync(
+    `${TEST_DIR}/router/basics/navigation-layouts/index.md`,
+    '# Navigation layouts\n\nMoved router layout page.'
+  );
   fs.writeFileSync(`${TEST_DIR}/asset.js`, 'export {};');
   fs.mkdirSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing`, { recursive: true });
   fs.writeFileSync(
@@ -597,6 +608,105 @@ async function testDeletedPageRedirectsAsync(): Promise<void> {
   console.log('✓ Accept: text/markdown request passes through page redirects');
 }
 
+async function testMirroredMarkdownRedirectsAsync(): Promise<void> {
+  console.log('\n--- Testing mirrored .md redirects for HTML page redirects ---');
+
+  const redirectCases = [
+    { from: '/router/basics/layout.md', to: '/router/basics/navigation-layouts.md' },
+    { from: '/router/basics/layout/index.md', to: '/router/basics/navigation-layouts.md' },
+    { from: '/slash-only-redirect.md', to: '/router/basics/navigation-layouts.md' },
+    { from: '/router/reference/static-rendering.md', to: '/router/web/static-rendering.md' },
+    { from: '/eas-update/faq.md', to: '/eas-update/introduction.md' },
+    {
+      from: '/develop/development-builds/create-a-build.md',
+      to: '/develop/development-builds/introduction.md?buildenv=build-with-expo-services#how-would-you-like-to-build-your-development-build',
+    },
+    {
+      from: '/develop/development-builds/expo-go-to-dev-build.md',
+      to: '/develop/development-builds/introduction.md#build-locally',
+    },
+    {
+      from: '/router/basics/layout.md?utm=agent',
+      to: '/router/basics/navigation-layouts.md?utm=agent',
+    },
+    { from: '/home/overview.md', to: '/index.md' },
+    { from: '/versions/v54.0.0.md', to: '/versions/latest.md' },
+    { from: '/agents/introduction.md', to: '/agents.md' },
+    { from: '/versions/latest/sdk/url.md', to: '/versions/latest/sdk/expo.md#url-api' },
+    { from: '/preview/simulators/introduction.md', to: '/eas/simulators/introduction.md' },
+    { from: '/build-reference/eas-json', to: '/eas/json' },
+    { from: '/build-reference/eas-json/', to: '/eas/json' },
+    { from: '/build-reference/eas-json.md', to: '/eas/json.md' },
+    { from: '/versions/latest/sdk/image-picker', to: '/versions/latest/sdk/imagepicker' },
+    { from: '/versions/latest/sdk/image-picker/', to: '/versions/latest/sdk/imagepicker' },
+    { from: '/versions/latest/sdk/image-picker.md', to: '/versions/latest/sdk/imagepicker.md' },
+  ];
+
+  for (const { from, to } of redirectCases) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(`${BASE_URL}${from}`, { method, redirect: 'manual' });
+      const location = response.headers.get('location') ?? '';
+      const body = await response.text();
+
+      if (response.status !== 301 || location !== to || (method === 'HEAD' && body !== '')) {
+        throw new Error(
+          `Expected ${method} ${from} to 301 to ${to}, got: HTTP ${response.status} -> ${location}`
+        );
+      }
+    }
+    console.log(`✓ ${from} redirects to ${to}`);
+  }
+
+  const followed = await fetch(`${BASE_URL}/router/basics/layout.md`);
+  const followedBody = await followed.text();
+  if (
+    followed.status !== 200 ||
+    !(followed.headers.get('content-type') ?? '').includes('text/markdown') ||
+    !followedBody.includes('Moved router layout page.')
+  ) {
+    throw new Error(
+      `Expected following /router/basics/layout.md to return target markdown, got: HTTP ${followed.status}`
+    );
+  }
+  console.log('✓ Following a mirrored .md redirect lands on the moved page markdown');
+
+  const stayNotFound = [
+    '/html-only-page.md',
+    '/html-only-page/index.md',
+    '/contact.md',
+    '/api.md',
+    '/llms-full.txt.md',
+    '/versions/latest/sdk/av.md.md',
+    '/pricing.md.md',
+    '/router/basics/layout/.md',
+    '/nonexistent-page.md',
+  ];
+
+  for (const route of stayNotFound) {
+    const response = await fetch(`${BASE_URL}${route}`, { redirect: 'manual' });
+    const contentType = response.headers.get('content-type') ?? '';
+    if (response.status !== 404 || !contentType.includes('text/markdown')) {
+      throw new Error(
+        `Expected ${route} to stay a markdown 404, got: HTTP ${response.status} ${contentType} -> ${response.headers.get('location') ?? ''}`
+      );
+    }
+  }
+  console.log(
+    '✓ HTML-only pages, external redirects, double extensions, and missing pages stay 404'
+  );
+
+  const navigated = await navigateAsync('/router/basics/layout.md');
+  if (
+    navigated.statusCode !== 301 ||
+    navigated.headers.location !== '/router/basics/navigation-layouts.md'
+  ) {
+    throw new Error(
+      `Expected browser navigation to /router/basics/layout.md to 301 before AI recovery, got: HTTP ${navigated.statusCode} -> ${navigated.headers.location ?? ''}`
+    );
+  }
+  console.log('✓ Deterministic mirrored .md redirects take precedence over AI URL recovery');
+}
+
 async function testRemovedSdkRedirectsAsync(): Promise<void> {
   console.log('\n--- Testing removed SDK 54 and expo-av redirects ---');
 
@@ -896,6 +1006,7 @@ async function mainAsync(): Promise<void> {
     await testAiUserAgentMarkdownAsync();
     await testUpgradePairNegotiationAsync();
     await testDeletedPageRedirectsAsync();
+    await testMirroredMarkdownRedirectsAsync();
     await testRemovedSdkRedirectsAsync();
     await testAgentDiscoveryRedirectsAsync();
     await testHtmlNotFoundAsync();

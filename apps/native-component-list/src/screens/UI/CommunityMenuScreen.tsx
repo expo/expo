@@ -192,6 +192,16 @@ export default function CommunityMenuScreen() {
         </MenuView>
       </Section>
 
+      <Section title="Accessibility label (iOS)">
+        <MenuView
+          actions={basicActions}
+          onPressAction={onPressAction}
+          accessibilityLabel="More options"
+          accessibilityHint="Shows the basic actions">
+          <TriggerView>Tap me</TriggerView>
+        </MenuView>
+      </Section>
+
       <Section title="Pressable as trigger">
         <MenuView actions={basicActions} onPressAction={onPressAction}>
           <Pressable style={({ pressed }) => [styles.trigger, pressed && { opacity: 0.6 }]}>

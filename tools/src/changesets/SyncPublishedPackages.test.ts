@@ -15,6 +15,8 @@ const plan: PublishedPackagesPlan = {
   sdkVersion: '58.0.0',
   tag: 'sdk-58',
   expoVersion: '~58.0.1',
+  facebookReactNativeVersion: '0.88.2',
+  facebookReactVersion: '19.3.0',
   templates: [{ name: 'expo-template-default', version: '58.0.10' }],
   packages: [
     { name: 'expo', version: '58.0.1' },
@@ -62,6 +64,7 @@ describe('sync-published-packages', () => {
         'packages/expo/package.json': { name: 'expo', version: '58.0.1' },
         'packages/expo/bundledNativeModules.json': {
           'expo-asset': '~58.0.9',
+          react: '19.3.0',
           'react-native': '0.88.0-rc.3',
         },
         'templates/default/package.json': { name: 'expo-template-default', version: '58.0.10' },
@@ -72,9 +75,12 @@ describe('sync-published-packages', () => {
       }
       const result = await getPublishedPackagesPlanAsync(root);
       assert.equal(result.tag, 'sdk-58');
+      assert.equal(result.facebookReactNativeVersion, '0.88.0-rc.3');
+      assert.equal(result.facebookReactVersion, '19.3.0');
       assert.deepEqual(result.templates, plan.templates);
-      assert.deepEqual(result.packages.slice(-2), [
+      assert.deepEqual(result.packages.slice(-3), [
         { name: 'expo-asset', version: '58.0.9' },
+        { name: 'react', version: '19.3.0' },
         { name: 'react-native', version: '0.88.0-rc.3' },
       ]);
     } finally {
@@ -132,6 +138,8 @@ describe('sync-published-packages', () => {
       assert.equal(written.host, VersionsApiHost.STAGING);
       assert.deepEqual(written.value.sdkVersions['58.0.0'], {
         expoVersion: '~58.0.1',
+        facebookReactNativeVersion: '0.88.2',
+        facebookReactVersion: '19.3.0',
         iosClientVersion: 'keep',
       });
     } finally {
@@ -162,6 +170,8 @@ describe('sync-published-packages', () => {
       assert.equal(written.host, VersionsApiHost.PRODUCTION);
       assert.deepEqual(written.value.sdkVersions['58.0.0'], {
         expoVersion: '~58.0.1',
+        facebookReactNativeVersion: '0.88.2',
+        facebookReactVersion: '19.3.0',
         iosClientVersion: 'keep',
       });
     } finally {

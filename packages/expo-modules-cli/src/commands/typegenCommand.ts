@@ -1,26 +1,29 @@
 import type { ScanStats } from 'expo-modules-macros';
 import path from 'path';
 
-import { generateTypes, type GenerateTypesWarning } from '../typegen/generateTypes';
+import {
+  DEFAULT_OUTPUT_PATH,
+  generateTypes,
+  type GenerateTypesWarning,
+} from '../typegen/generateTypes';
 import type { DeclarationCounts, RenderedDeclaration } from '../typegen/renderSurface';
 import { parseArgs } from './args';
 import { styleComment, styleFileName, styleKind, styleTypeName, styleWarning } from './styles';
-
-const DEFAULT_OUTPUT_PATH = path.join('src', 'native.types.ts');
 
 const HELP = `Usage: expo-modules typegen [options] [packageDir]
 
 Generates TypeScript types for the native API an Expo module exports to
 JavaScript: its @ExpoModule, @SharedObject, @Record, and @Union types,
 Enumerable enums, @ExpoView views, and NativePackage, the type of the object
-that requireNative returns for the package. The default export of the file is
-that object, or null on platforms without it. Scans the package directory
+that requireNative returns for the package. Scans the package directory
 (default: the current directory) for Swift sources and writes them to a single
 TypeScript file. Doc comments written in that file stay on the next run.
 
 Options:
   -o, --out <path>  The TypeScript file to write, relative to the package
-                    directory. Defaults to ${DEFAULT_OUTPUT_PATH}.
+                    directory. Overrides "typegen.output" in
+                    expo-module.config.json. Defaults to
+                    ${DEFAULT_OUTPUT_PATH}.
   --scanner <path>  Path to the Expo Modules scanner executable. Defaults to the
                     scanner of the expo-modules-macros version that
                     expo-modules-core depends on.
@@ -53,7 +56,23 @@ export async function typegenCommand(argv: string[]) {
   }
 
   const packageDir = path.resolve(args._[0] ?? '.');
-  const outputPath = path.resolve(packageDir, args['--out'] ?? DEFAULT_OUTPUT_PATH);
+  const rawOut = args['--out'];
+  let outputPath: string | undefined;
+  if (rawOut !== undefined) {
+    if (!rawOut.trim() || rawOut !== rawOut.trim()) {
+      throw new Error(
+        'Invalid `--out` value: expected a non-empty file path without leading or trailing ' +
+          'whitespace. Run `expo-modules typegen --help` to see the usage.'
+      );
+    }
+    outputPath = path.resolve(packageDir, rawOut);
+    if (outputPath === packageDir) {
+      throw new Error(
+        `Invalid \`--out\` value "${rawOut}": expected a file path, not the package directory ` +
+          'itself. Run `expo-modules typegen --help` to see the usage.'
+      );
+    }
+  }
   const scannerPath = args['--scanner'] ? path.resolve(args['--scanner']) : undefined;
 
   const result = await generateTypes({
@@ -120,7 +139,7 @@ export async function typegenCommand(argv: string[]) {
 }
 
 /** `1 module`, `2 modules`. */
-function count(n: number, noun: string, plural = `${noun}s`): string {
+export function count(n: number, noun: string, plural = `${noun}s`): string {
   return `${n} ${n === 1 ? noun : plural}`;
 }
 
@@ -208,7 +227,7 @@ export function describeCounts(counts: DeclarationCounts): string {
 }
 
 /** Relative to the working directory when the file is inside it, absolute otherwise. */
-function displayPath(filePath: string): string {
+export function displayPath(filePath: string): string {
   const relative = path.relative(process.cwd(), filePath);
   return relative.startsWith('..') ? filePath : relative;
 }

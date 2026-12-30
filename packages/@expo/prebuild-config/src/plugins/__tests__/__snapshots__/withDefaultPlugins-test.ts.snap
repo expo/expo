@@ -543,6 +543,22 @@ exports[`built-in plugins introspects mods 1`] = `
           },
           {
             "type": "comment",
+            "value": "Use OkHttp 5 in place of the OkHttp 4 version that React Native depends on.",
+          },
+          {
+            "type": "comment",
+            "value": "Set to false if a library in your app does not work with OkHttp 5.",
+          },
+          {
+            "key": "expo.useOkHttp5",
+            "type": "property",
+            "value": "true",
+          },
+          {
+            "type": "empty",
+          },
+          {
+            "type": "comment",
             "value": "Opt out of built-in kotlin and new DSL behavior that ships with AGP 9.",
           },
           {

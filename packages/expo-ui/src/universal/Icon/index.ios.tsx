@@ -1,6 +1,7 @@
 import { Image as SwiftUIImage } from '@expo/ui/swift-ui';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { IconName, IconProps, IconSelectSpec } from './types';
 
@@ -33,15 +34,16 @@ export function Icon({
   testID,
   modifiers: extraModifiers,
 }: IconProps) {
+  const autoHost = useAutoHost('style', style);
   const systemName = resolveIosName(name);
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Icon' }
   );
 
-  return (
+  return autoHost.render(
     <SwiftUIImage
       systemName={systemName}
       size={size}

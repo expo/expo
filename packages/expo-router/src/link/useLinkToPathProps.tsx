@@ -1,6 +1,5 @@
 import type { MouseEvent } from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { Platform } from 'react-native';
 
 import { emitDomLinkEvent } from '../domComponents/emitDomEvent';
 import { appendBaseUrl } from '../fork/getPathFromState-forks';
@@ -64,7 +63,7 @@ export default function useLinkToPathProps({ href, ...options }: UseLinkToPathPr
 export function shouldHandleMouseEvent(
   event?: MouseEvent<HTMLAnchorElement> | GestureResponderEvent
 ) {
-  if (Platform.OS !== 'web') {
+  if (process.env.EXPO_OS !== 'web') {
     return !event?.defaultPrevented;
   }
 

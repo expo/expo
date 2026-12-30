@@ -183,9 +183,10 @@ describe(browserLoginAsync, () => {
 
     await browserLoginAsync({ sso: false });
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(writesWhileWaiting).toEqual([
       [
-        '\x1b]7501;state=blocked:app=expo:kind=auth:msg=V2FpdGluZyBmb3IgYnJvd3NlciBsb2dpbg==:id=3\x1b\\',
+        `\x1b]7501;state=blocked:app=expo:kind=auth:msg=V2FpdGluZyBmb3IgYnJvd3NlciBsb2dpbg==:id=${id}\x1b\\`,
       ],
     ]);
   });

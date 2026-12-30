@@ -1,13 +1,14 @@
 import { renderHook, cleanup, waitFor } from '@testing-library/react-native';
 
-import { allowScreenCapture, preventScreenCapture } from '../ExpoScreenCapture';
 import * as ScreenCapture from '../ScreenCapture';
 
 jest.mock('../ExpoScreenCapture', () => ({
   // Mock methods used in the hook
-  preventScreenCapture: jest.fn().mockResolvedValue(),
-  allowScreenCapture: jest.fn().mockResolvedValue(),
+  preventScreenCapture: jest.fn().mockResolvedValue(undefined),
+  allowScreenCapture: jest.fn().mockResolvedValue(undefined),
 }));
+
+const { allowScreenCapture, preventScreenCapture } = jest.requireMock('../ExpoScreenCapture');
 
 describe('hooks', () => {
   afterEach(async () => {
@@ -17,7 +18,7 @@ describe('hooks', () => {
 
   it('calls native methods once if mounted & unmounted', async () => {
     const hook = await renderHook(ScreenCapture.usePreventScreenCapture);
-    await hook.rerender();
+    await hook.rerender(undefined);
     expect(preventScreenCapture).toHaveBeenCalledTimes(1);
 
     await hook.unmount();
@@ -26,7 +27,7 @@ describe('hooks', () => {
 
   it('calls native methods once if mounted & unmounted', async () => {
     const hook = await renderHook(ScreenCapture.usePreventScreenCapture);
-    await hook.rerender();
+    await hook.rerender(undefined);
     expect(preventScreenCapture).toHaveBeenCalledTimes(1);
 
     await hook.unmount();

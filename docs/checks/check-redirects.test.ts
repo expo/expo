@@ -1,7 +1,19 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { LATEST_VERSION } from '../constants/versions.js';
+
 const REDIRECTS_FILE = fileURLToPath(new URL('../public/_redirects', import.meta.url));
+const PAGES_DIR = fileURLToPath(new URL('../pages', import.meta.url));
+const PAGE_FILE_SUFFIXES = ['.mdx', '.tsx', '.js'].flatMap(extension => [
+  extension,
+  `/index${extension}`,
+]);
+
+function isBuiltPage(pagePath: string) {
+  const sourcePath = pagePath.replace(/^\/versions\/latest\//, `/versions/${LATEST_VERSION}/`);
+  return PAGE_FILE_SUFFIXES.some(suffix => fs.existsSync(`${PAGES_DIR}${sourcePath}${suffix}`));
+}
 
 // Cloudflare Pages hard limit for static (non-splat) rules.
 const CLOUDFLARE_STATIC_RULE_LIMIT = 2000;
@@ -63,5 +75,36 @@ describe('public/_redirects', () => {
 
   test('stays within the Cloudflare Pages static rule limit', () => {
     expect(parseRules().length).toBeLessThanOrEqual(CLOUDFLARE_STATIC_RULE_LIMIT);
+  });
+
+  test('does not duplicate same-origin HTML page redirects as .md rules', () => {
+    const rules = parseRules();
+    const bySource = new Map(rules.map(rule => [rule.source, rule]));
+    const duplicates: string[] = [];
+
+    for (const rule of rules) {
+      if (
+        !rule.source.endsWith('.md') ||
+        rule.source.includes('*') ||
+        rule.source === '/index.md' ||
+        /^https?:\/\//.test(rule.destination)
+      ) {
+        continue;
+      }
+      const htmlSource = rule.source.slice(0, -3);
+      const htmlRule = bySource.get(htmlSource) ?? bySource.get(`${htmlSource}/`);
+      if (
+        htmlRule &&
+        !/^https?:\/\//.test(htmlRule.destination) &&
+        htmlRule.status === rule.status &&
+        !isBuiltPage(htmlSource)
+      ) {
+        duplicates.push(
+          `${rule.source} (line ${rule.line}) duplicates ${htmlRule.source} (line ${htmlRule.line}); remove it because public/_worker.js mirrors same-origin HTML page redirects to .md automatically`
+        );
+      }
+    }
+
+    expect(duplicates).toEqual([]);
   });
 });

@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix `StatusBar` hidden and style changes having no effect in apps built with the iOS 27 SDK. ([#52729](https://github.com/expo/expo/pull/52729) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix `getOrientationAsync()` returning `UNKNOWN` after `lockAsync(OrientationLock.LANDSCAPE)` rotates the screen, and returning `PORTRAIT_UP` after the next `unlockAsync()` while the screen stays in landscape. ([#48860](https://github.com/expo/expo/pull/48860) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Fix `getOrientationAsync()` returning `UNKNOWN` after a cold launch until the device rotates. ([#52632](https://github.com/expo/expo/pull/52632) by [@expo-bot](https://github.com/expo-bot))
+
 ## 58.0.3
 
 ### Patch Changes

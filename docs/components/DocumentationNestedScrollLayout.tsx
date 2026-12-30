@@ -1,4 +1,10 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import {
+  Button,
+  mergeClasses,
+  TooltipContent,
+  TooltipRoot,
+  TooltipTrigger,
+} from '@expo/styleguide';
 import { LayoutLeftIcon } from '@expo/styleguide-icons/outline/LayoutLeftIcon';
 import {
   cloneElement,
@@ -15,7 +21,6 @@ import { Search } from '~/ui/components/Search';
 import { SidebarFooter } from '~/ui/components/Sidebar/SidebarFooter';
 import { SidebarHead } from '~/ui/components/Sidebar/SidebarHead';
 import { TableOfContentsProps } from '~/ui/components/TableOfContents';
-import * as Tooltip from '~/ui/components/Tooltip';
 
 type Props = PropsWithChildren<{
   onContentScroll?: (scrollTop: number) => void;
@@ -226,8 +231,8 @@ function SidebarToggleButton({
 }) {
   const label = isSidebarCollapsed ? 'Show navigation' : 'Hide navigation';
   return (
-    <Tooltip.Root delayDuration={300}>
-      <Tooltip.Trigger asChild>
+    <TooltipRoot delayDuration={300}>
+      <TooltipTrigger asChild>
         <Button
           type="button"
           theme="quaternary"
@@ -243,11 +248,11 @@ function SidebarToggleButton({
           <LayoutLeftIcon aria-hidden="true" className="icon-sm" />
           <span className="sr-only">{label}</span>
         </Button>
-      </Tooltip.Trigger>
-      <Tooltip.Content sideOffset={8} className="max-w-65 text-center text-sm">
+      </TooltipTrigger>
+      <TooltipContent sideOffset={8}>
         Use Cmd/Ctrl + Shift + Enter to toggle immersive mode.
-      </Tooltip.Content>
-    </Tooltip.Root>
+      </TooltipContent>
+    </TooltipRoot>
   );
 }
 

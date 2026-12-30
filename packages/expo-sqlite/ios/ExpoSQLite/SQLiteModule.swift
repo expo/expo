@@ -3,6 +3,7 @@
 import ExpoModulesCore
 
 private let MEMORY_DB_NAME = ":memory:"
+private let VEC_ENTRY_POINT = "sqlite3_vec_init"
 
 private let moduleQueue = DispatchQueue(label: "expo.module.sqlite.AsyncQueue", qos: .userInitiated, attributes: .concurrent)
 
@@ -31,14 +32,15 @@ public final class SQLiteModule: Module, @unchecked Sendable {
 
   @JS
   var bundledExtensions: [String: [String: String?]] {
-    var bundledExtensions: [String: [String: String?]] = [:]
-    if let vecBundle = Bundle(identifier: "sqlite-vec") {
-      bundledExtensions["sqlite-vec"] = [
-        "libPath": vecBundle.path(forResource: "vec", ofType: ""),
-        "entryPoint": "sqlite3_vec_init"
-      ]
+    guard let vecLibraryPath = findSQLiteVecLibraryPath() else {
+      return [:]
     }
-    return bundledExtensions
+    return [
+      "sqlite-vec": [
+        "libPath": vecLibraryPath,
+        "entryPoint": VEC_ENTRY_POINT
+      ]
+    ]
   }
 
   @Event("onDatabaseChange")
@@ -141,6 +143,7 @@ public final class SQLiteModule: Module, @unchecked Sendable {
         }
 
         let database = NativeDatabase(db, databasePath: databasePath, openOptions: options)
+        restrictToProjectDirectories(database)
         addCachedDatabase(database)
         return database
       }
@@ -171,7 +174,35 @@ public final class SQLiteModule: Module, @unchecked Sendable {
     }
   }
 
-  private func ensureDatabasePathExists(path: String) throws -> URL {
+  private func canAccess(filePath: String, _ permission: FileSystemPermissionFlags) -> Bool {
+    return FileSystemUtilities.permissions(appContext, for: URL(fileURLWithPath: filePath)).contains(permission)
+  }
+
+  private func canOpen(filePath: String) -> Bool {
+    let fileManager = FileManager.default
+    guard fileManager.fileExists(atPath: filePath) else {
+      return canAccess(filePath: filePath, .write)
+    }
+    if appContext?.config.scoped == true, fileManager.isWritableFile(atPath: filePath) {
+      return canAccess(filePath: filePath, .write)
+    }
+    return canAccess(filePath: filePath, .read)
+  }
+
+  internal func restrictToProjectDirectories(_ database: NativeDatabase) {
+    guard appContext?.config.scoped == true else {
+      return
+    }
+    database.allowedExtensions = Set([findSQLiteVecLibraryPath()].compactMap { $0 })
+    database.restrictAttach { [weak self] fileName in
+      guard let self, let fileName else {
+        return false
+      }
+      return fileName.isEmpty || fileName == MEMORY_DB_NAME || self.canOpen(filePath: fileName)
+    }
+  }
+
+  private func ensureDatabasePathExists(path: String, forWriting: Bool = false) throws -> URL {
     if path == MEMORY_DB_NAME {
       guard let url = URL(string: path) else {
         throw DatabaseException()
@@ -186,10 +217,15 @@ public final class SQLiteModule: Module, @unchecked Sendable {
       throw DatabaseInvalidPathException(path)
     }
     let filePath = pathUrl.toFilePath()
+    guard forWriting ? canAccess(filePath: filePath, .write) : canOpen(filePath: filePath) else {
+      throw DatabaseAccessDeniedException(path)
+    }
     fileSystem.ensureDirExists(withPath: pathUrl.deletingLastPathComponent().toFilePath())
 
     // Installs made on iOS 17+ before this resolution opened a percent-encoded file name.
-    if let legacyPath = DatabaseFileUtils.legacyEncodedPath(forDatabasePath: path, resolvedPath: filePath) {
+    if let legacyPath = DatabaseFileUtils.legacyEncodedPath(forDatabasePath: path, resolvedPath: filePath),
+      canAccess(filePath: legacyPath, .write)
+    {
       try DatabaseFileUtils.migrateLegacyDatabaseFiles(fromPath: legacyPath, toPath: filePath)
     }
 
@@ -272,18 +308,23 @@ public final class SQLiteModule: Module, @unchecked Sendable {
     if databasePath == MEMORY_DB_NAME {
       return
     }
-    let path = try ensureDatabasePathExists(path: databasePath).toFilePath()
+    let path = try ensureDatabasePathExists(path: databasePath, forWriting: true).toFilePath()
     try DatabaseFileUtils.deleteDatabaseFiles(atPath: path)
   }
 
   private func importAssetDatabase(databasePath: String, assetDatabasePath: String, forceOverwrite: Bool) throws {
-    let path = try ensureDatabasePathExists(path: databasePath)
+    let path = try ensureDatabasePathExists(path: databasePath, forWriting: true)
     let fileManager = FileManager.default
     if fileManager.fileExists(atPath: path.toFilePath()) && !forceOverwrite {
       return
     }
-    guard let assetPath = Utilities.urlFrom(string: assetDatabasePath)?.path,
-      fileManager.fileExists(atPath: assetPath) else {
+    guard let assetPath = Utilities.urlFrom(string: assetDatabasePath)?.path else {
+      throw DatabaseNotFoundException(assetDatabasePath)
+    }
+    guard canAccess(filePath: assetPath, .read) else {
+      throw DatabaseAccessDeniedException(assetDatabasePath)
+    }
+    guard fileManager.fileExists(atPath: assetPath) else {
       throw DatabaseNotFoundException(assetDatabasePath)
     }
     DatabaseFileUtils.removeDatabaseFiles(atPath: path.toFilePath())
@@ -385,7 +426,11 @@ public final class SQLiteModule: Module, @unchecked Sendable {
     }
     // Finalize through the wrappers so even a failed close leaves them invalidated.
     // Do not destroy SQLite-internal statements owned by concurrent exec/backup operations.
-    for statement in database.statements {
+    // `finalize` removes its statement from `database.statements`. Empty the list first,
+    // so that removal does not scan the whole list for each statement.
+    let statements = database.statements
+    database.statements.removeAll()
+    for statement in statements {
       do {
         try statement.finalize(database: database)
       } catch {
@@ -393,4 +438,20 @@ public final class SQLiteModule: Module, @unchecked Sendable {
       }
     }
   }
+}
+
+/// Returns the path of the sqlite-vec library, or `nil` when the app does not link `vec.framework`.
+private func findSQLiteVecLibraryPath() -> String? {
+  // JavaScript reads this at import. On a miss, `Bundle(identifier:)` reads the bundle of every loaded framework from disk.
+  guard let handle = dlopen("@rpath/vec.framework/vec", RTLD_LAZY | RTLD_NOLOAD) else {
+    return nil
+  }
+  defer {
+    dlclose(handle)
+  }
+  var info = Dl_info()
+  guard let entryPoint = dlsym(handle, VEC_ENTRY_POINT), dladdr(entryPoint, &info) != 0, let path = info.dli_fname else {
+    return nil
+  }
+  return String(cString: path)
 }

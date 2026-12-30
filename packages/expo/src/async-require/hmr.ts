@@ -12,6 +12,8 @@ import MetroHMRClient from '@expo/metro/metro-runtime/modules/HMRClient';
 import prettyFormat, { plugins } from 'pretty-format';
 
 import type { MarshalledProps } from '../dom/dom-entry';
+import { getBundleOrigin } from '../utils/getBundleOrigin';
+import getDevServer from '../utils/getDevServer';
 import {
   getConnectionError,
   getFullBundlerUrl,
@@ -37,6 +39,7 @@ const prettyFormatFunc = typeof prettyFormat === 'function' ? prettyFormat : pre
 let hmrClient: MetroHMRClient | null = null;
 let hmrUnavailableReason: string | null = null;
 const buildErrorQueue = new Set<unknown>();
+let compileErrorRevisionId: string | undefined;
 let didConnect: boolean = false;
 const pendingLogs: [LogLevel, any[]][] = [];
 
@@ -102,6 +105,9 @@ const HMRClient = {
 
   registerBundle(requestUrl: string) {
     assert(hmrClient, 'Expected HMRClient.setup() call at startup.');
+    if (!isDevServerBundle(requestUrl)) {
+      return;
+    }
     pendingEntryPoints.push(requestUrl);
     registerBundleEntryPoints(hmrClient);
   },
@@ -218,18 +224,23 @@ const HMRClient = {
       'update',
       ({
         isInitialUpdate,
+        revisionId,
         added,
         modified,
         deleted,
       }: {
         isInitialUpdate?: boolean;
+        revisionId: string;
         added: unknown[];
         modified: unknown[];
         deleted: unknown[];
       }) => {
-        // NOTE(@krystofwoldrich): I don't know why sometimes empty updates are sent. But they should not reset the overlay.
+        // Undoing a syntax error can restore the same code. Metro keeps the revision ID
+        // for an empty update, so we can distinguish that recovery from other bundles.
         const isEmpty = added.length === 0 && modified.length === 0 && deleted.length === 0;
-        if (client.isEnabled() && !isInitialUpdate && !isEmpty) {
+        const recovered = compileErrorRevisionId != null && compileErrorRevisionId === revisionId;
+        if (client.isEnabled() && !isInitialUpdate && (!isEmpty || recovered)) {
+          compileErrorRevisionId = undefined;
           resetErrorOverlay();
         }
       }
@@ -324,6 +335,14 @@ function setHMRUnavailableReason(reason: string) {
   }
 }
 
+// Metro resolves each entry point in its own project and fails on a bundle from another server.
+// Compare with the bundle origin and not with the `setup()` host: Android adds the default port there.
+function isDevServerBundle(requestUrl: string): boolean {
+  const requestOrigin = getBundleOrigin(requestUrl);
+  const serverOrigin = getBundleOrigin(getDevServer().url);
+  return requestOrigin === null || serverOrigin === null || requestOrigin === serverOrigin;
+}
+
 function registerBundleEntryPoints(client: MetroHMRClient | null) {
   if (hmrUnavailableReason != null) {
     // "Bundle Splitting – Metro disconnected"
@@ -359,6 +378,7 @@ function showCompileError() {
 
   const cause: any = buildErrorQueue.values().next().value;
   buildErrorQueue.clear();
+  compileErrorRevisionId = cause.revisionId;
   handleCompileError(cause);
 }
 

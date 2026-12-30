@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53078](https://github.com/expo/expo/pull/53078) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add the `appWillEnterForeground`, `appDidBecomeActive`, and `appDidEnterBackground` lifecycle hooks to modules. They are equivalents of the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` DSL components, run on the main actor, and work in `@ExpoModule` modules.
+
+  If your module already has a method with one of these names, check it:
+
+  - In a `Module` subclass, the method no longer compiles. Rename it, or add `override` and remove the `NotificationCenter` observer that calls it.
+  - In an `@ExpoModule` class that doesn't inherit `Module`, a non-private method with one of these names becomes the hook. If your module also calls it from its own `NotificationCenter` observer, it runs twice. Rename it, or remove that observer.
+
+  ([#53164](https://github.com/expo/expo/pull/53164) by [@tsapeta](https://github.com/tsapeta))
+
+- [Android] Migrate to the Expo Modules API 2.0. ([#52778](https://github.com/expo/expo/pull/52778) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.3
 
 ### Patch Changes

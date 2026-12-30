@@ -17,14 +17,14 @@ For how the parts connect, see [Expo Simulators security model](/eas/simulators/
 
 | Action                          | Required role                                           |
 | ------------------------------- | ------------------------------------------------------- |
-| Start a session                 | Developer role or higher                                |
-| Stop a session                  | Developer role or higher                                |
+| Start a session                 | Runner role or higher                                   |
+| Stop a session                  | Runner role or higher                                   |
 | Delete a finished session       | Developer role or higher                                |
 | View sessions and their details | Any role that can view the project, including View Only |
 
 > **warning** Read access to a session includes its connection details while the session runs. A member with the View Only role can read the controller tokens of a running session through the REST API or the Expo GraphQL API.
 
-For automation, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the [Developer role](/accounts/account-types/#manage-access). Developer is the minimum role that can create and stop sessions.
+For automation, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the [Runner role](/accounts/account-types/#manage-access). Runner is the minimum role that can create and stop sessions.
 
 If the user who started a session is deleted, Expo Simulators stops the session.
 
@@ -79,7 +79,10 @@ See [Network traffic and local egress in Expo Simulators](/eas/simulators/how-it
 | Screen recordings                                            | Recording player and **Artifacts**                  |
 | Traces, performance metrics, native profiles, React profiles | **Artifacts** on the session page                   |
 | Session activity events                                      | `eas simulator:events` and the session page         |
+| App logs, saved network captures, and crash reports          | **Artifacts** on the session page                   |
 | Job logs                                                     | Logs section on the session page                    |
+
+To save network captures after the session stops, [enable network capture recording](/eas/simulators/how-it-works/network-inspection/#record-network-traffic).
 
 One artifact can be up to about 5 GiB.
 
@@ -94,7 +97,7 @@ The `downloadUrl` does not change. Each request to it redirects to a new signed 
 ## Retention and deletion
 
 - Job logs on the session page are available for 30 days after the session is created.
-- Expo Simulators keeps session artifacts, such as screenshots and recordings, until you delete the session.
+- Expo Simulators keeps session artifacts, such as screenshots and recordings, for 30 days after they upload. Download the files that you want to keep.
 - You can delete a session after it finishes. You cannot delete a running session.
 - When you delete a session, Expo Simulators also deletes its recordings and screenshots. You cannot undo this.
 - When you delete the project, Expo Simulators also deletes its sessions and their artifacts.
@@ -105,7 +108,7 @@ The `downloadUrl` does not change. Each request to it redirects to a new signed 
 
 <Collapsible summary="Can a member with the View Only role start a session?">
 
-No. Starting a session requires the Developer role or higher.
+No. Starting a session requires the Runner role or higher.
 
 </Collapsible>
 

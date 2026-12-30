@@ -9,12 +9,14 @@ import {
   width,
 } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { SwitchProps } from './types';
 
 // Material's minimum touch target.
 const MIN_INTERACTIVE_SIZE = 48;
 
 export function Switch({ value, onValueChange, label, disabled, testID, modifiers }: SwitchProps) {
+  const autoHost = useAutoHost('content');
   const isLabeled = label != null;
   const toggle = (
     <ComposeSwitch
@@ -31,9 +33,9 @@ export function Switch({ value, onValueChange, label, disabled, testID, modifier
     />
   );
 
-  if (!isLabeled) return toggle;
+  if (!isLabeled) return autoHost.render(toggle);
 
-  return (
+  return autoHost.render(
     <Row
       verticalAlignment="center"
       horizontalArrangement={{ spacedBy: 8 }}

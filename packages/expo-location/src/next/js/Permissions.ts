@@ -1,5 +1,5 @@
-import { Platform, UnavailabilityError, createPermissionHook } from 'expo';
-import type { PermissionResponse } from 'expo';
+import { PermissionStatus, Platform, UnavailabilityError, createPermissionHook } from 'expo';
+import type { PermissionHookOptions, PermissionResponse } from 'expo';
 
 import { NativeLocationModuleNext } from '../native';
 import type { LocationPermissionResponse, RequestPermissionsOptions } from '../types';
@@ -50,7 +50,7 @@ export async function getBackgroundPermissions(): Promise<LocationPermissionResp
  *
  * See [Request the background permission](#request-the-background-permission).
  *
- * @param options The accuracy to ask for
+ * @param options The accuracy to ask for.
  * @return A promise that resolves to the permission after the user answered.
  */
 export async function requestBackgroundPermissions(
@@ -93,7 +93,8 @@ export async function requestNotificationPermissions(): Promise<PermissionRespon
 
 /**
  * Checks or requests the foreground location permission from a component.
- * See [Request the precise location](#request-the-precise-location).
+ * See [Request the precise location](#request-the-precise-location) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -111,7 +112,8 @@ export const useForegroundLocationPermissions = createPermissionHook({
 
 /**
  * Checks or requests the background location permission from a component.
- * See [Request the background permission](#request-the-background-permission).
+ * See [Request the background permission](#request-the-background-permission) and
+ * [Check permissions from a component](#check-permissions-from-a-component).
  *
  * @example
  * ```tsx
@@ -132,10 +134,42 @@ export const useBackgroundLocationPermissions = createPermissionHook({
 });
 
 /**
- * Checks or requests the permission for posting notifications.
+ * Checks or requests the permission for posting notifications from a component.
+ * See [Check permissions from a component](#check-permissions-from-a-component).
+ *
+ * @example
+ * ```tsx
+ * const [permission, requestPermission] = useNotificationPermissions();
+ *
+ * if (!permission?.granted) {
+ *   return <Button title="Allow notifications" onPress={requestPermission} />;
+ * }
+ * ```
  * @platform android
  */
-export const useNotificationPermissions = createPermissionHook({
+export function useNotificationPermissions(
+  options?: PermissionHookOptions<object>
+): ReturnType<typeof createNotificationPermissionHook> {
+  if (Platform.OS !== 'android') {
+    return [UNAVAILABLE_RESPONSE, getUnavailableResponse, getUnavailableResponse];
+  }
+  return createNotificationPermissionHook(options);
+}
+
+const createNotificationPermissionHook = createPermissionHook({
   getMethod: getNotificationPermissions,
   requestMethod: requestNotificationPermissions,
 });
+
+// Module-level so the hook returns the same references on every render;
+// a new object each time would re-run effects that depend on it.
+const UNAVAILABLE_RESPONSE: PermissionResponse = {
+  canAskAgain: false,
+  expires: 'never',
+  granted: false,
+  status: PermissionStatus.DENIED,
+};
+
+async function getUnavailableResponse(): Promise<PermissionResponse> {
+  return UNAVAILABLE_RESPONSE;
+}

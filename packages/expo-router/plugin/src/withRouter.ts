@@ -111,7 +111,7 @@ export type Props = {
    * polyfilled to support relative requests from this origin in production. The development
    * origin is inferred using the Expo CLI development server.
    */
-  origin?: string | boolean;
+  origin?: string | false;
   /**
    * A more specific origin URL used in the `expo-router/head` module for iOS handoff.
    * @default origin
@@ -146,7 +146,7 @@ export type Props = {
       };
   /**
    * Enable or disable partial route type generation.
-   * @default true
+   * @default false
    */
   partialRouteTypes?: boolean;
   /**

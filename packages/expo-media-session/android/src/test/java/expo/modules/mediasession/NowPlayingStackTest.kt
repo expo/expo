@@ -201,7 +201,7 @@ class NowPlayingStackTest {
   @Test
   fun mixingFollowsLiveUsesAndPolicyWithoutHold() {
     val scheduler = TestCoroutineScheduler()
-    val manager = MediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler))
+    val manager = DefaultMediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler))
     manager.coordinator.log = {}
     val stack = NowPlayingStack(center, { manager.coordinator.effectiveInterruptionMode })
     manager.setPolicy(AudioPolicyUpdate(interruptionMode = InterruptionMode.MIX_WITH_OTHERS))

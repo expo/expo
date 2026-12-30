@@ -188,16 +188,134 @@ describe(renderType, () => {
     expect(warnings).toEqual(["unresolved type 'PlaybackStatus' rendered as unknown"]);
   });
 
-  it('renders a shared ref as unknown and warns', () => {
+  it('renders a shared ref as unknown and warns with its lookup key', () => {
     const { ctx, warnings } = makeContext();
     const native: TypeNode = { kind: 'ref', typeof: 'object', name: 'UIImage' };
     expect(renderType({ kind: 'sharedRef', typeof: 'object', native }, ctx)).toBe('unknown');
-    expect(warnings).toEqual(["unsupported type 'SharedRef' rendered as unknown"]);
+    expect(warnings).toEqual(["unsupported type 'SharedRef<UIImage>' rendered as unknown"]);
+  });
+
+  it('resolves a shared ref through resolveRef by its native type or generic SharedRef key', () => {
+    const native: TypeNode = { kind: 'ref', typeof: 'object', name: 'UIImage' };
+    const node: TypeNode = { kind: 'sharedRef', typeof: 'object', native };
+
+    const specific = makeContext({ 'SharedRef<UIImage>': 'ImageRef', SharedRef: 'GenericRef' });
+    expect(renderType(node, specific.ctx)).toBe('ImageRef');
+    expect(specific.warnings).toEqual([]);
+
+    const generic = makeContext({ SharedRef: 'GenericRef' });
+    expect(renderType(node, generic.ctx)).toBe('GenericRef');
+    expect(generic.warnings).toEqual([]);
+
+    const compound: TypeNode = {
+      kind: 'sharedRef',
+      typeof: 'object',
+      native: {
+        kind: 'array',
+        typeof: 'object',
+        element: { kind: 'optional', typeof: 'object', wrapped: native },
+      },
+    };
+    const dictRef: TypeNode = {
+      kind: 'sharedRef',
+      typeof: 'object',
+      native: { kind: 'dictionary', typeof: 'object', key: Str, value: native },
+    };
+    const tupleRef: TypeNode = {
+      kind: 'sharedRef',
+      typeof: 'object',
+      native: { kind: 'tuple', typeof: 'object', elements: [Int, Str] },
+    };
+    const mapped = makeContext({
+      'SharedRef<[UIImage?]>': 'ImageListRef',
+      'SharedRef<[String: UIImage]>': 'ImageMapRef',
+      'SharedRef<(Int, String)>': 'PairRef',
+    });
+    expect(renderType(compound, mapped.ctx)).toBe('ImageListRef');
+    expect(renderType(dictRef, mapped.ctx)).toBe('ImageMapRef');
+    expect(renderType(tupleRef, mapped.ctx)).toBe('PairRef');
+    expect(mapped.warnings).toEqual([]);
+
+    const unmapped = makeContext();
+    expect(renderType(compound, unmapped.ctx)).toBe('unknown');
+    expect(unmapped.warnings).toEqual([
+      "unsupported type 'SharedRef<[UIImage?]>' rendered as unknown",
+    ]);
   });
 
   it('renders an unmodeled type as unknown and warns', () => {
     const { ctx, warnings } = makeContext();
     expect(renderType({ kind: 'unknown', text: '(Int, Int)' }, ctx)).toBe('unknown');
     expect(warnings).toEqual(["unmodeled Swift type '(Int, Int)' rendered as unknown"]);
+  });
+
+  it('resolves an unmodeled type through resolveRef by its source text', () => {
+    const { ctx, warnings } = makeContext({ 'any Sendable': 'unknown' });
+    expect(renderType({ kind: 'unknown', text: 'any Sendable' }, ctx)).toBe('unknown');
+    expect(warnings).toEqual([]);
+  });
+
+  it('parenthesizes mapped intersection types in arrays and mapped closures in optionals', () => {
+    const { ctx } = makeContext({
+      Combined: 'A & B',
+      Callback: '(value: number) => void',
+    });
+    expect(
+      renderType(
+        {
+          kind: 'array',
+          typeof: 'object',
+          element: { kind: 'ref', typeof: 'object', name: 'Combined' },
+        },
+        ctx
+      )
+    ).toBe('(A & B)[]');
+    expect(
+      renderType(
+        {
+          kind: 'optional',
+          typeof: 'object',
+          wrapped: { kind: 'ref', typeof: 'object', name: 'Callback' },
+        },
+        ctx
+      )
+    ).toBe('((value: number) => void) | null');
+  });
+
+  it('parenthesizes compact, string-literal, prefix, and conditional mapped types accurately', () => {
+    const { ctx } = makeContext({
+      CompactUnion: 'string|number',
+      CompactIntersection: 'A&B',
+      CompactClosure: '(x: number)=>void',
+      ParenStringUnion: "'(' | ')'",
+      AngleStringIntersection: "{ a: '<' } & { b: '>' }",
+      ReadonlyArr: 'readonly number[]',
+      KeyOfType: 'keyof Foo',
+      ConditionalType: 'A extends B ? C : D',
+      LeadingPipeUnion: "| 'a' | 'b'",
+    });
+
+    const arrayOf = (name: string) =>
+      renderType(
+        { kind: 'array', typeof: 'object', element: { kind: 'ref', typeof: 'object', name } },
+        ctx
+      );
+    const optionalOf = (name: string) =>
+      renderType(
+        { kind: 'optional', typeof: 'object', wrapped: { kind: 'ref', typeof: 'object', name } },
+        ctx
+      );
+
+    expect(arrayOf('CompactUnion')).toBe('(string|number)[]');
+    expect(arrayOf('CompactIntersection')).toBe('(A&B)[]');
+    expect(arrayOf('ParenStringUnion')).toBe("('(' | ')')[]");
+    expect(arrayOf('AngleStringIntersection')).toBe("({ a: '<' } & { b: '>' })[]");
+    expect(arrayOf('ReadonlyArr')).toBe('(readonly number[])[]');
+    expect(arrayOf('KeyOfType')).toBe('(keyof Foo)[]');
+    expect(arrayOf('ConditionalType')).toBe('(A extends B ? C : D)[]');
+
+    expect(optionalOf('CompactClosure')).toBe('((x: number)=>void) | null');
+    expect(optionalOf('ConditionalType')).toBe('(A extends B ? C : D) | null');
+    expect(optionalOf('LeadingPipeUnion')).toBe("(| 'a' | 'b') | null");
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouteInfo } from '../global-state/useRouteInfo';
+import { useRouteInfoField } from '../global-state/useRouteInfo';
 import type { RouteParams, RoutePath, UnknownOutputParams } from '../types';
 
 /**
@@ -46,5 +46,5 @@ export function useGlobalSearchParams<
   TParams extends UnknownOutputParams = UnknownOutputParams,
 >(): RouteParams<TRoute> & TParams;
 export function useGlobalSearchParams() {
-  return useRouteInfo().params;
+  return useRouteInfoField('params');
 }

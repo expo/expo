@@ -1,4 +1,4 @@
-import { buildFeedbackSection } from './agent-instructions.ts';
+import { buildAgentInstructions, buildFeedbackSection } from './agent-instructions.ts';
 
 describe('buildFeedbackSection', () => {
   it('asks for consent and prints the agent CLI command and HTTP fallback for the page', () => {
@@ -13,5 +13,23 @@ Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
 {"url":"/skills/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
 
 If you cannot ask the user, put the report in your final summary instead.`);
+  });
+});
+
+describe('buildAgentInstructions', () => {
+  it('orders the local docs, feedback and navigation sections', () => {
+    const block = buildAgentInstructions('/skills/', '# Skills', '## Navigation');
+    expect(block).toMatch(/^<AgentInstructions>\n\n## Local Docs\n/);
+    expect(block).toContain('npx @expo/agent-cli docs:sync');
+    expect(block).toContain(
+      `${buildFeedbackSection('/skills/')}\n\n## Navigation\n\n</AgentInstructions>\n`
+    );
+  });
+
+  it('keeps only the navigation section for a redirect stub', () => {
+    expect(buildAgentInstructions('/old/', 'This page redirects to /new/', '## Navigation')).toBe(
+      '<AgentInstructions>\n\n## Navigation\n\n</AgentInstructions>\n'
+    );
+    expect(buildAgentInstructions('/old/', 'This page redirects to /new/', null)).toBeNull();
   });
 });

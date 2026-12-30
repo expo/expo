@@ -17,7 +17,7 @@ export default function NestedModal() {
       <Text style={[styles.body, { color: theme.text.secondary }]}>
         Presented via {`presentation: 'modal'`} from the nested stack.
       </Text>
-      <Button title="Close" onPress={() => router.back()} />
+      <Button title="Close" testID="nested-modal-close" onPress={() => router.back()} />
     </ScrollView>
   );
 }

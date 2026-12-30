@@ -16,6 +16,7 @@ import {
 import { useImperativeHandle, useRef } from 'react';
 import type { KeyboardTypeOptions, ReturnKeyTypeOptions } from 'react-native';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { TextInputProps } from './types';
 import { enterKeyHintToReturnKeyType, inputModeToKeyboardType, resolveEditable } from './utils';
@@ -107,6 +108,7 @@ export function TextInput({
   selectTextOnFocus,
   modifiers: userModifiers,
 }: TextInputProps) {
+  const autoHost = useAutoHost('fullWidth', style);
   const editable = resolveEditable(editableProp, readOnly);
   const numberOfLines = numberOfLinesProp ?? rows;
   const keyboardType = keyboardTypeProp ?? inputModeToKeyboardType(inputMode);
@@ -178,11 +180,11 @@ export function TextInput({
       }
     : undefined;
 
-  return (
+  return autoHost.render(
     <BasicTextField
       ref={innerRef}
       modifiers={[
-        ...transformToModifiers(style, {}, userModifiers, { componentName: 'TextInput' }),
+        ...transformToModifiers(autoHost.style, {}, userModifiers, { componentName: 'TextInput' }),
         ...(testID ? [testIDModifier(testID)] : []),
         ...(autoComplete ? [semantics({ contentType: autoComplete })] : []),
         ...(onContentSizeChange ? [onSizeChanged(onContentSizeChange)] : []),

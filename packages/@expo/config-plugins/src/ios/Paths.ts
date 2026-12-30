@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'fs';
 import * as path from 'path';
 import { globSync } from 'tinyglobby';
 
-import { UnexpectedError } from '../utils/errors';
+import { UnexpectedError, UnsupportedXcodeProjectFormatError } from '../utils/errors';
 import { withSortedGlobResult } from '../utils/glob';
 import { addWarningIOS } from '../utils/warnings';
 import * as Entitlements from './Entitlements';
@@ -216,6 +216,18 @@ export function getAllPBXProjectPaths(projectRoot: string): string[] {
     .filter((value) => existsSync(value));
 
   if (!paths.length) {
+    const xcprojProjectPath = projectPaths.find((value) =>
+      existsSync(path.join(value, 'project.xcproj'))
+    );
+    if (xcprojProjectPath) {
+      const relativeProjectPath = path.relative(projectRoot, xcprojProjectPath);
+      throw new UnsupportedXcodeProjectFormatError(
+        `Expo can't read the Xcode project "${relativeProjectPath}" because it uses the project.xcproj format. ` +
+          `Config plugins and prebuild support only the project.pbxproj format. ` +
+          `Convert the project back with Xcode 27.2 or later:\n` +
+          `xcodebuild -project ${relativeProjectPath} -convert-project pbxproj`
+      );
+    }
     throw new UnexpectedError(
       `Failed to locate the ios/*.xcodeproj/project.pbxproj files relative to path "${projectRoot}".`
     );

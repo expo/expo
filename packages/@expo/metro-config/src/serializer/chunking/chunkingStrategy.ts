@@ -79,7 +79,8 @@ export function createChunkCollector(
     entryPath: string,
     preModules: readonly Module[],
     isAsync: boolean = false,
-    isEntry: boolean = false
+    isEntry: boolean = false,
+    isSealed: boolean = false
   ): Chunk | undefined {
     const existingChunk = chunksByEntryPath.get(entryPath);
     if (existingChunk) return existingChunk;
@@ -97,13 +98,16 @@ export function createChunkCollector(
       isEntry
     );
 
+    // Seal before walking dependencies so the chunk keeps the modules that it imports asynchronously.
+    if (isSealed) entryChunk.seal();
     entryChunk.preModules = new Set(preModules);
     // Register before walking dependencies so circular imports reuse this chunk.
     chunksByEntryPath.set(entryPath, entryChunk);
     chunks.add(entryChunk);
 
     function includeModule(entryModule: Module<MixedOutput>) {
-      const splitChunks = entryChunk.options.serializerOptions?.splitChunks !== false;
+      const splitChunks =
+        !entryChunk.sealed && entryChunk.options.serializerOptions?.splitChunks !== false;
       for (const dependency of entryModule.dependencies.values()) {
         const asyncType = dependency.data.data.asyncType as AsyncDependencyType | null;
         const isWorker = asyncType === 'worker';
@@ -121,13 +125,12 @@ export function createChunkCollector(
             dependency.absolutePath,
             isWorker ? runtimePremodules : [],
             true,
+            isWorker,
+            // Workers must be self-sufficient chunks.
             isWorker
           );
-
-          // Workers must be self-sufficient chunks.
           if (isWorker) {
             assert(asyncChunk, `Worker chunk not found for: ${dependency.absolutePath}`);
-            asyncChunk.seal();
           }
         } else {
           const module = graph.dependencies.get(dependency.absolutePath);

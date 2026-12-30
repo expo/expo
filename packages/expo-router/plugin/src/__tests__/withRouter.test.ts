@@ -1,16 +1,19 @@
-import type { ExpoConfig } from 'expo/config';
 import type { ExportedConfig } from 'expo/config-plugins';
 
 import withRouter from '../withRouter';
 
+it('forwards an explicit sitemap: false to the router config', () => {
+  const config = withRouter({ name: 'test', slug: 'test' }, { sitemap: false });
+  expect(config.extra?.router.sitemap).toBe(false);
+});
+
 describe('react-native-screens gamma flag', () => {
   it('does not edit the Podfile when Swift Package Manager is enabled', () => {
-    // `experiments.swiftPackageManager` is not in the ExpoConfig schema yet.
     const config: ExportedConfig = withRouter({
       name: 'test',
       slug: 'test',
-      experiments: { swiftPackageManager: true },
-    } as ExpoConfig);
+      ios: { useCocoaPods: false },
+    });
     expect(config.mods?.ios).not.toHaveProperty('podfile');
   });
 });

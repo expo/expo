@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import send from 'send';
 
+import type { StaticManifest } from '../export/static';
 import * as Log from '../log';
 import { directoryExistsAsync, fileExistsAsync } from '../utils/dir';
 import { CommandError } from '../utils/errors';
@@ -65,10 +66,21 @@ export async function serveAsync(inputDir: string, options: Options) {
 
 async function startStaticServerAsync(dist: string, options: Options) {
   const staticManifest = await loadStaticManifestAsync(dist);
+  const server = http.createServer(createStaticRequestHandler(dist, staticManifest));
+  server.listen(options.port!);
+}
 
-  const server = http.createServer((req, res) => {
-    // Remove query strings and decode URI
-    const filePath = decodeURI(req.url?.split('?')[0] ?? '');
+export function createStaticRequestHandler(
+  dist: string,
+  staticManifest: StaticManifest<RegExp> | null
+): http.RequestListener {
+  return (req, res) => {
+    const filePath = decodeRequestPath(req.url);
+    if (filePath == null) {
+      res.statusCode = 400;
+      res.end('Bad Request');
+      return;
+    }
 
     send(req, filePath, {
       root: dist,
@@ -97,9 +109,15 @@ async function startStaticServerAsync(dist: string, options: Options) {
         res.end('Internal Server Error');
       })
       .pipe(res);
-  });
+  };
+}
 
-  server.listen(options.port!);
+function decodeRequestPath(url: string | undefined): string | null {
+  try {
+    return decodeURI(url?.split('?')[0] ?? '');
+  } catch {
+    return null;
+  }
 }
 
 async function startDynamicServerAsync(dist: string, options: Options) {

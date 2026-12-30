@@ -42,7 +42,7 @@ it.each(['server', 'static'] as const)(
     const options = {
       route: { file: './post.tsx', page: '/post' },
       assets: { css: [], js: scripts },
-      loader: { key: '/post', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -86,7 +86,7 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -102,13 +102,42 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     expect(globals.__EXPO_ROUTER_LOADER_DATA__).toEqual({ [expectedKey]: loaderData });
   });
 
+  it.each([
+    ['non-ASCII', 'caf%C3%A9', '/caf%C3%A9/index'],
+    ['space', 'a%20b', '/a%20b/index'],
+    ['slash', 'a%2Fb', '/a%2Fb/index'],
+  ])(
+    'renders and stores loader data for a percent-encoded %s in the path',
+    async (_name, locale, expectedKey) => {
+      const location = new URL(`http://localhost/${locale}`);
+      const loaderData = { message: 'LOADER DATA RENDERED' };
+      const options = {
+        route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
+        params: { locale },
+        loader: { data: loaderData },
+      };
+      const content =
+        output === 'static'
+          ? await getStreamingContent(location, { ...options, output: 'static' })
+          : await new Response(await getStreamingContent(location, options)).text();
+      const html = parse(content);
+
+      expect(html.querySelector('#root')?.textContent).toContain(loaderData.message);
+      const bootstrap = html.querySelector('script:not([src])');
+      expect(bootstrap).not.toBeNull();
+      const globals: Record<string, unknown> = {};
+      runInNewContext(bootstrap!.textContent, globals);
+      expect(globals.__EXPO_ROUTER_LOADER_DATA__).toEqual({ [expectedKey]: loaderData });
+    }
+  );
+
   it('omits the query separator when only a route parameter is in the query', async () => {
     const location = new URL('http://localhost/en?locale=fr');
     const loaderData = { message: 'LOADER DATA RENDERED' };
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 

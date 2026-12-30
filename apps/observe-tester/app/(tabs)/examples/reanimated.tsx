@@ -101,7 +101,11 @@ export default function ReanimatedExample() {
         errors become `reanimated.error` errors in EAS Observe. Each distinct message is reported at
         most once every 15 minutes, so a second tap within 15 minutes only prints to the console.
       </Text>
-      <Button title="Run all" onPress={() => SAMPLES.forEach(runSample)} />
+      <Button
+        title="Run all"
+        testID="reanimated-run-all"
+        onPress={() => SAMPLES.forEach(runSample)}
+      />
       {SAMPLES.map((sample) => {
         const key = sampleKey(sample);
         return (

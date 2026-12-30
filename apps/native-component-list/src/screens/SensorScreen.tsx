@@ -91,14 +91,14 @@ abstract class SensorBlock<Measurement> extends React.Component<object, State<Me
   renderData() {
     return (
       this.state.data && (
-        <Text>
+        <BodyText>
           {Object.entries(this.state.data)
             .sort(([keyA], [keyB]) => {
               return keyA.localeCompare(keyB);
             })
             .map(([key, value]) => `${key}: ${typeof value === 'number' ? round(value) : 0}`)
             .join('\n')}
-        </Text>
+        </BodyText>
       )
     );
   }

@@ -1,13 +1,6 @@
 'use client';
 import * as React from 'react';
-import {
-  Animated,
-  Platform,
-  type StyleProp,
-  StyleSheet,
-  type TextProps,
-  type TextStyle,
-} from 'react-native';
+import { Animated, type StyleProp, StyleSheet, type TextProps, type TextStyle } from 'react-native';
 
 import { isLight } from '../../utils/color';
 import { useTheme } from '../native';
@@ -31,7 +24,7 @@ type Props = TextProps & {
   style?: Animated.WithAnimatedValue<StyleProp<TextStyle>>;
 };
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 export function Badge({ children, style, visible = true, size = 18, ...rest }: Props) {
   const [opacity] = React.useState(() => new Animated.Value(visible ? 1 : 0));

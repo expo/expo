@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `com.google.android.play:review-ktx` dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53893](https://github.com/expo/expo/pull/53893) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix `requestReview` crashing the app with `MissingActivity` when the activity is destroyed before the review flow is ready. The promise now rejects instead. ([#52203](https://github.com/expo/expo/pull/52203) by [@pedablio](https://github.com/pedablio))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.2
 
 ### Patch Changes

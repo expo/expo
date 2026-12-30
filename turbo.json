@@ -19,6 +19,10 @@
       ]
     },
     "typecheck": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/@expo/internal-scripts/tsconfig.*.json"
+      ],
       "outputs": [
         ".tsbuildinfo",
         "*/.tsbuildinfo"
@@ -52,6 +56,7 @@
     "precompile-ios": {
       "dependsOn": ["expo-modules-core#precompile-ios"],
       "inputs": [
+        "Package.swift",
         "spm.config.json",
         "*.podspec",
         "ios/**",

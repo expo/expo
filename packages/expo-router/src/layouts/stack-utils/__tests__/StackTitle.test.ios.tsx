@@ -129,11 +129,12 @@ describe(appendStackTitlePropsToOptions, () => {
     it('passes through other style properties', () => {
       const result = appendStackTitlePropsToOptions(
         {},
-        { children: 'Title', style: { fontSize: 18, fontFamily: 'Helvetica' } }
+        { children: 'Title', style: { fontSize: 18, fontFamily: 'Helvetica', letterSpacing: -0.5 } }
       );
       expect(result.headerTitleStyle).toMatchObject({
         fontSize: 18,
         fontFamily: 'Helvetica',
+        letterSpacing: -0.5,
       });
     });
 
@@ -192,11 +193,12 @@ describe(appendStackTitlePropsToOptions, () => {
     it('passes through other large style properties', () => {
       const result = appendStackTitlePropsToOptions(
         {},
-        { children: 'Title', largeStyle: { fontSize: 34, color: 'black' } }
+        { children: 'Title', largeStyle: { fontSize: 34, color: 'black', letterSpacing: -0.9 } }
       );
       expect(result.headerLargeTitleStyle).toMatchObject({
         fontSize: 34,
         color: 'black',
+        letterSpacing: -0.9,
       });
     });
   });

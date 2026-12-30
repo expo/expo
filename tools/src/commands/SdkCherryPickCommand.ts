@@ -2,7 +2,7 @@ import { Command } from '@expo/commander';
 import fs from 'node:fs';
 
 import logger from '../Logger';
-import { BackportRebuild, backportAsync } from '../sdk-cherry-pick/Backport';
+import { BackportConflict, BackportRebuild, backportAsync } from '../sdk-cherry-pick/Backport';
 import { ghCli } from '../sdk-cherry-pick/GitHub';
 
 /** `LABELS` is a JSON string for a `labeled` event, and a JSON array when the pull request merged. */
@@ -31,9 +31,10 @@ async function action() {
     : undefined;
 
   const rebuilds: BackportRebuild[] = [];
+  const conflicts: BackportConflict[] = [];
   for (const sdkVersion of readSdkVersions(env)) {
     try {
-      const rebuild = await backportAsync({
+      const result = await backportAsync({
         repoDir: env.REPO_DIR || process.cwd(),
         prNumber,
         sdkVersion,
@@ -46,8 +47,10 @@ async function action() {
         runLogUrl,
         log: (message) => logger.log(message),
       });
-      if (rebuild) {
-        rebuilds.push(rebuild);
+      if (result && 'base' in result) {
+        conflicts.push(result);
+      } else if (result) {
+        rebuilds.push(result);
       }
     } catch (error) {
       logger.error(`The backport to sdk-${sdkVersion} failed:`, error);
@@ -57,7 +60,7 @@ async function action() {
   if (env.GITHUB_OUTPUT) {
     await fs.promises.appendFile(
       env.GITHUB_OUTPUT,
-      `merge-sha=${pullRequest.mergeSha}\nrebuilds=${JSON.stringify(rebuilds)}\n`
+      `merge-sha=${pullRequest.mergeSha}\nrebuilds=${JSON.stringify(rebuilds)}\nconflicts=${JSON.stringify(conflicts)}\nauthor=${pullRequest.author}\n`
     );
   }
 }

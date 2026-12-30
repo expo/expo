@@ -3,12 +3,14 @@ title: Set up Expo Observe
 sidebar_title: Get started
 description: Learn how to install Expo Observe and start collecting performance metrics from your production app.
 searchRank: 9
+hasVideoLink: true
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Tabs, Tab, TabsGroup } from '~/ui/components/Tabs';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 import EasObserveAgentPrompt from '~/scenes/eas/observe/instructions/agent-prompt.mdx';
 
@@ -19,6 +21,13 @@ import EasObserveAgentPrompt from '~/scenes/eas/observe/instructions/agent-promp
 Expo Observe tracks your app's startup performance in production. This guide walks you through installing the library, setting up your app, and viewing your first metrics.
 
 > **important** Expo Observe is not available in Expo Go because it relies on the `expo-observe` native library. To use it, create a [development build](/develop/development-builds/introduction/) or a production build.
+
+<VideoBoxLink
+  videoId="HjXhj14U0Iw"
+  time={82}
+  title="The agentic guide to Expo Observe"
+  description="Follow the setup steps and see where your first startup metrics appear in the dashboard."
+/>
 
 ## Prerequisites
 

@@ -9,6 +9,7 @@ import { isEnableHermesManaged } from '../../../export/exportHermes';
 import * as Log from '../../../log';
 import { env } from '../../../utils/env';
 import { toPosixPath } from '../../../utils/filePath';
+import type { ForwardedRequestInfo } from '../../../utils/net';
 import * as ProjectDevices from '../../project/devices';
 import type { UrlCreator } from '../UrlCreator';
 import { getRouterDirectoryModuleIdWithManifest, isExpoRouterApp } from '../metro/router';
@@ -24,7 +25,6 @@ import {
   createBundleUrlPathFromExpoConfig,
 } from './metroOptions';
 import { resolveGoogleServicesFile, resolveManifestAssets } from './resolveAssets';
-import type { ForwardedRequestInfo } from './resolveForwarded';
 import type { RuntimePlatform } from './resolvePlatform';
 import { parsePlatformHeader } from './resolvePlatform';
 import type { ServerNext, ServerRequest, ServerResponse } from './server.types';

@@ -2,7 +2,6 @@ import type { ConfigPlugin } from 'expo/config-plugins';
 
 import {
   withBuildPropertiesPlugin,
-  withCocoaPodsRequired,
   withPodfilePlugin,
   withPodfilePropertiesPlugin,
   withXcodeProjectPlugin,
@@ -11,7 +10,6 @@ import type { PluginProps } from './types';
 import { getPluginConfig } from './utils';
 
 const withIosPlugin: ConfigPlugin<PluginProps> = (config, props) => {
-  config = withCocoaPodsRequired(config);
   const pluginConfig = getPluginConfig(props, config);
 
   config = withXcodeProjectPlugin(config, pluginConfig);

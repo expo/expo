@@ -11,6 +11,7 @@ import wrapAnsi from 'wrap-ansi';
 import { env } from '../../../utils/env';
 import { isInteractive, shouldReduceLogs } from '../../../utils/interactive';
 import { learnMore } from '../../../utils/link';
+import { reportProgramIdle, startProgramStatus } from '../../../utils/programStatus';
 import {
   printConsoleCallWithChip,
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
@@ -26,6 +27,7 @@ import type {
   SnippetError,
   TerminalReportableEvent,
 } from './TerminalReporter.types';
+import { isDevServerShuttingDown } from './devServerShutdown';
 import { NODE_STDLIB_MODULES } from './externals';
 import {
   attachImportStackToRootMessage,
@@ -149,6 +151,7 @@ const LIGHT_BLOCK_CHAR = '\u2591';
  */
 export class MetroTerminalReporter extends TerminalReporter {
   #lastFailedBuildID: string | undefined;
+  #failedBundles = new Map<string, string>();
   #bundleSpans = new Map<
     string,
     {
@@ -158,12 +161,15 @@ export class MetroTerminalReporter extends TerminalReporter {
       // When the last progress event was emitted, from `performance.now()`
       progressTime: number;
       start: { id: string; platform: null | string; environment: null | string; entry: string };
+      label: string;
+      status?: ReturnType<typeof startProgramStatus>;
     }
   >();
 
   constructor(
     public serverRoot: string,
-    terminal: Terminal
+    terminal: Terminal,
+    private isExporting = false
   ) {
     super(terminal);
   }
@@ -346,10 +352,10 @@ export class MetroTerminalReporter extends TerminalReporter {
     return this.#labelSource(key, name);
   }
 
-  /** Prints a full-width divider that marks an event in an app, such as a reload. */
-  logDeviceDivider(device: string, message: string): void {
+  /** Prints a full-width divider that marks an event, such as a reload, in one app or in all. */
+  logDivider(message: string, device?: string): void {
     this.#repeatedLog = null;
-    this.terminal.log('%s', formatDivider(device, message));
+    this.terminal.log('%s', formatDivider(message, device));
   }
 
   #consoleDeviceNames: () => string[] = () => [];
@@ -433,12 +439,39 @@ export class MetroTerminalReporter extends TerminalReporter {
    * https://github.com/facebook/metro/blob/main/packages/metro/src/Server.js#L939-L945
    */
   _logBundleBuildFailed(buildID: string): void {
+    if (isDevServerShuttingDown()) {
+      this.cancelBundleBuild(buildID);
+      return;
+    }
     this.#lastFailedBuildID = buildID;
+    const span = this.#bundleSpans.get(buildID);
+    if (span?.status) {
+      span.status.clear();
+      this.#reportFailedBundle(
+        `${span.label} ${span.start.entry}`,
+        `${span.label} Bundling failed ${span.start.entry}`
+      );
+    }
     this.#bundleSpans.delete(buildID);
     super._logBundleBuildFailed(buildID);
   }
 
+  /** Clear an active bundle build on shutdown without logging or recording a bundling failure. */
+  cancelBundleBuild(buildID: string): void {
+    const span = this.#bundleSpans.get(buildID);
+    if (span) {
+      this.#bundleSpans.delete(buildID);
+      span.status?.clear();
+    }
+    (this as unknown as { _activeBundles?: Map<string, unknown> })._activeBundles?.delete(buildID);
+    this.terminal.status(this._getStatusMessage());
+  }
+
   _logBundlingError(error: SnippetError & { [HAS_LOGGED_SYMBOL]?: boolean }): void {
+    if (isDevServerShuttingDown()) {
+      this.#lastFailedBuildID = undefined;
+      return;
+    }
     const buildID = this.#lastFailedBuildID ?? null;
     this.#lastFailedBuildID = undefined;
     error[HAS_LOGGED_SYMBOL] = true;
@@ -482,6 +515,18 @@ export class MetroTerminalReporter extends TerminalReporter {
       }
 
       return super._logBundlingError(error);
+    }
+  }
+
+  #reportFailedBundle(key: string, msg: string) {
+    this.#failedBundles.delete(key);
+    this.#failedBundles.set(key, msg);
+    reportProgramIdle(msg);
+  }
+
+  #clearFailedBundle(key: string) {
+    if (this.#failedBundles.delete(key)) {
+      reportProgramIdle([...this.#failedBundles.values()].at(-1));
     }
   }
 
@@ -636,6 +681,10 @@ export class MetroTerminalReporter extends TerminalReporter {
           customTransformOptions.dom.includes(path.sep)
             ? customTransformOptions.dom.replace(/^(\.?\.[\\/])+/, '')
             : this.#normalizePath(evt.bundleDetails.entryFile);
+        const label = stripVTControlCharacters(
+          getEnvironmentForBuildDetails(evt.bundleDetails) ||
+            getPlatformTagForBuildDetails(evt.bundleDetails)
+        ).trim();
         this.#bundleSpans.set(evt.buildID, {
           end: event.span(),
           total: 1,
@@ -647,6 +696,15 @@ export class MetroTerminalReporter extends TerminalReporter {
             environment: customTransformOptions?.environment ?? null,
             entry,
           },
+          label,
+          status:
+            this.isExporting || this.shouldFilterBundleEvent(evt)
+              ? undefined
+              : startProgramStatus({
+                  state: 'working',
+                  msg: `${label} Bundling ${entry}`,
+                  progress: 0,
+                }),
         });
         event('bundling:start', {
           id: evt.buildID ?? null,
@@ -671,6 +729,11 @@ export class MetroTerminalReporter extends TerminalReporter {
           const now = performance.now();
           if (now - span.progressTime >= PROGRESS_EVENT_INTERVAL_MS) {
             span.progressTime = now;
+            span.status?.update({
+              state: 'working',
+              msg: `${span.label} Bundling ${span.start.entry}`,
+              progress: span.ratio * 100,
+            });
             event('bundling:progress', {
               id: evt.buildID,
               progress: span.ratio,
@@ -686,6 +749,10 @@ export class MetroTerminalReporter extends TerminalReporter {
         if (span) {
           this.#bundleSpans.delete(evt.buildID);
           span.end('bundling:done', { ...span.start, total: span.total });
+          span.status?.clear();
+          if (span.status) {
+            this.#clearFailedBundle(`${span.label} ${span.start.entry}`);
+          }
         }
         return;
       }
@@ -889,14 +956,15 @@ function wrapLines(message: string, width: number): string {
     .join('\n');
 }
 
-function formatDivider(device: string, message: string): string {
+function formatDivider(message: string, device?: string): string {
   const width = Math.min(process.stdout.columns ?? 80, DIVIDER_MAX_WIDTH);
-  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(device)}: ${message} `.length);
+  const prefix = device ? `${device}: ` : '';
+  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(prefix)}${message} `.length);
   const left = Math.floor(dashes / 2);
   return chalk.bgAnsi256(DIM_BACKGROUND)(
     chalk.dim('-'.repeat(left) + ' ') +
-      chalk.bold(device) +
-      chalk.dim(`: ${message} ` + '-'.repeat(dashes - left))
+      (device ? chalk.bold(device) + chalk.dim(': ') : '') +
+      chalk.dim(`${message} ` + '-'.repeat(dashes - left))
   );
 }
 
@@ -953,7 +1021,9 @@ function getPlatformTagForClientLog(mode?: string): string | null {
 }
 
 /** @returns platform specific tag for a `BundleDetails` object */
-function getPlatformTagForBuildDetails(bundleDetails?: BundleDetails | null): string {
+function getPlatformTagForBuildDetails(
+  bundleDetails?: Pick<BundleDetails, 'platform'> | null
+): string {
   const platform = bundleDetails?.platform ?? null;
   if (platform) {
     let formatted: string;
@@ -979,7 +1049,9 @@ function getPlatformTagForBuildDetails(bundleDetails?: BundleDetails | null): st
   return '';
 }
 /** @returns platform specific tag for a `BundleDetails` object */
-function getEnvironmentForBuildDetails(bundleDetails?: BundleDetails | null): string {
+function getEnvironmentForBuildDetails(
+  bundleDetails?: Pick<BundleDetails, 'platform' | 'customTransformOptions'> | null
+): string {
   // Expo CLI will pass `customTransformOptions.environment = 'node'` when bundling for the server.
   const customTransformOptions = bundleDetails?.customTransformOptions as
     | ExpoCustomTransformOptions

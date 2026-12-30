@@ -172,16 +172,15 @@ export function updateModulesAppDelegateSwift(
     }
   }
 
-  // Replace superclass with ExpoAppDelegate
-  contents = contents.replace(
-    /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m,
-    '$1ExpoAppDelegate$2'
-  );
-  // Add `override` keyword and return super call to didFinishLaunchingWithOptions
-  contents = contents.replace(
-    /\b(func application\([\s\S]+?didFinishLaunchingWithOptions launchOptions[\s\S]+?\{[\s\S]+?)(return true)([\s\S]+?\})/m,
-    'override $1return super.application(application, didFinishLaunchingWithOptions: launchOptions)$3'
-  );
+  const reactNativeSuperclass =
+    /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m;
+  if (reactNativeSuperclass.test(contents)) {
+    contents = contents.replace(reactNativeSuperclass, '$1ExpoAppDelegate$2');
+    contents = contents.replace(
+      /\b(func application\([\s\S]+?didFinishLaunchingWithOptions launchOptions[\s\S]+?\{[\s\S]+?)(return true)([\s\S]+?\})/m,
+      'override $1return super.application(application, didFinishLaunchingWithOptions: launchOptions)$3'
+    );
+  }
 
   // Use Expo classes
   contents = contents.replace(/\b(RCTReactNativeFactory)(\()/, 'ExpoReactNativeFactory$2');

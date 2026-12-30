@@ -1,11 +1,15 @@
 package expo.modules.observe.shared.jserrors
 
 import expo.modules.observe.shared.logevents.Severity
+import expo.modules.observe.shared.logevents.sanitizeLogEventAttributes
 import expo.modules.observe.shared.storage.LogRecord
 import expo.modules.observe.shared.utils.JsonAny
 import expo.modules.observe.shared.utils.TimeUtils
 
 internal const val JS_EXCEPTION_LOG_NAME = "js.exception"
+
+/** The OTel exception keys the SDK sets on every `js.exception` event. Caller attributes can't use them. */
+internal val EXCEPTION_ATTRIBUTE_KEYS = setOf("exception.type", "exception.message", "exception.stacktrace")
 
 /**
  * An unhandled JavaScript error forwarded from the JS-side `global.ErrorUtils` handler. Recorded as
@@ -17,7 +21,8 @@ internal data class ErrorReport(
   val message: String = "",
   val stacktrace: String? = null,
   val componentStack: String? = null,
-  val isFatal: Boolean = false
+  val isFatal: Boolean = false,
+  val attributes: Map<String, Any?>? = null
 ) {
   /** Builds the `js.exception` log event for the live path. */
   fun toLogRecord(sessionId: String): LogRecord =
@@ -28,7 +33,8 @@ internal data class ErrorReport(
       message = message,
       stacktrace = stacktrace,
       componentStack = componentStack,
-      isFatal = isFatal
+      isFatal = isFatal,
+      callerAttributes = attributes
     )
 
   /**
@@ -58,10 +64,10 @@ internal enum class ErrorSource(val rawValue: String) {
 }
 
 /**
- * Builds the `js.exception` log event for a fatal error ingested from disk on the next launch, using the
- * session and timestamp captured at fatal time.
+ * Builds the `js.exception` log event for an error ingested from disk on the next launch, using the
+ * timestamp captured when it was written. `sessionId` is the session the error is attributed to.
  */
-internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
+internal fun PendingErrorStore.PendingError.toLogRecord(sessionId: String): LogRecord =
   makeExceptionLogRecord(
     sessionId = sessionId,
     source = source,
@@ -69,7 +75,9 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
     message = message,
     stacktrace = stacktrace,
     componentStack = null,
-    isFatal = true,
+    isFatal = isFatal ?: true,
+    code = code,
+    integration = integration,
     timestamp = timestamp
   )
 
@@ -82,9 +90,9 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
  * Absent `type`/`stacktrace` are kept as explicit `null` rather than omitted, so every `js.exception`
  * event carries the same attribute keys. The React component stack only exists for error-boundary
  * captures, so `expo.error.component_stack` is omitted entirely when absent rather than logged as
- * `null` on every event.
+ * `null` on every event. The same applies to `expo.error.code` and `expo.integration.name`.
  */
-private fun makeExceptionLogRecord(
+internal fun makeExceptionLogRecord(
   sessionId: String,
   source: String,
   type: String?,
@@ -92,9 +100,18 @@ private fun makeExceptionLogRecord(
   stacktrace: String?,
   componentStack: String?,
   isFatal: Boolean,
+  callerAttributes: Map<String, Any?>? = null,
+  code: String? = null,
+  integration: String? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
+  val sanitized = sanitizeLogEventAttributes(
+    callerAttributes,
+    source = "reportError",
+    extraReservedKeys = EXCEPTION_ATTRIBUTE_KEYS
+  )
   val attributes = buildMap {
+    putAll(sanitized.attributes.orEmpty())
     put("expo.error.source", source)
     put("expo.error.is_fatal", isFatal)
     put("exception.type", type)
@@ -102,6 +119,12 @@ private fun makeExceptionLogRecord(
     put("exception.stacktrace", stacktrace)
     if (componentStack != null) {
       put("expo.error.component_stack", componentStack)
+    }
+    if (code != null) {
+      put("expo.error.code", code)
+    }
+    if (integration != null) {
+      put(INTEGRATION_NAME_ATTRIBUTE_KEY, integration)
     }
   }
   return LogRecord(
@@ -115,6 +138,7 @@ private fun makeExceptionLogRecord(
         Severity.ERROR
       }
       ).rawValue,
-    attributes = JsonAny.encodeMapToJsonString(attributes)
+    attributes = JsonAny.encodeMapToJsonString(attributes),
+    droppedAttributesCount = sanitized.droppedCount
   )
 }

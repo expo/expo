@@ -8,6 +8,9 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.GzipSource
+import okio.buffer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -248,7 +251,7 @@ class EventDispatcherTest {
 
       // Assert
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resource = json.getJSONArray("resourceMetrics").getJSONObject(0).getJSONObject("resource")
       val attributes = resource.getJSONArray("attributes")
@@ -286,7 +289,7 @@ class EventDispatcherTest {
       assertEquals(1, mockServer.requestCount)
 
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resourceMetrics = json.getJSONArray("resourceMetrics")
 
@@ -371,7 +374,7 @@ class EventDispatcherTest {
 
       // Assert
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resource = json.getJSONArray("resourceMetrics").getJSONObject(0).getJSONObject("resource")
       val attributes = resource.getJSONArray("attributes")
@@ -437,39 +440,64 @@ class EventDispatcherTest {
     }
 
   @Test
-  fun `metrics, logs, and spans are sent as compact JSON`() =
+  fun `metrics, logs, and spans are sent as gzip-compressed compact JSON`() =
     runTest {
-      repeat(3) {
-        mockServer.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
-      }
-      val log = LogEvent(
-        sessionId = "test-session",
-        timestamp = "2025-11-26T10:00:00.000Z",
-        name = "test_log",
-        severity = "info"
-      )
-      val span = OTSpan(
-        traceId = "0af7651916cd43dd8448eb211c80319c",
-        spanId = "b7ad6b7169203331",
-        name = "GET",
-        kind = 3,
-        startTimeUnixNano = 1_000_000,
-        endTimeUnixNano = 2_000_000,
-        attributes = emptyList(),
-        events = emptyList()
-      )
-      val results = listOf(
-        eventDispatcher.dispatch(listOf(createTestEvent())),
-        eventDispatcher.dispatchLogs(listOf(createTestEvent().copy(logs = listOf(log)))),
-        eventDispatcher.dispatchSpans(listOf(SpanBatch(event = createTestEvent(), spans = listOf(span))))
-      )
-      assertEquals(List(3) { DispatchResult.Success }, results)
+      assertEquals(List(3) { DispatchResult.Success }, dispatchAllSignals(eventDispatcher))
       repeat(3) {
         val request = requireNotNull(mockServer.takeRequest(5, TimeUnit.SECONDS)) { "Expected a request" }
-        val body = request.body.readUtf8()
+        assertEquals("gzip", request.getHeader("Content-Encoding"))
+        val body = request.jsonBody()
         assertFalse("Request body is pretty-printed: $body", body.contains('\n'))
       }
     }
+
+  @Test
+  fun `metrics, logs, and spans are sent as plain JSON when gzip is off`() =
+    runTest {
+      val dispatcher = EventDispatcher(
+        projectId = testProjectId,
+        httpClient = httpClient,
+        baseUrl = mockServer.url("/").toString(),
+        useGzip = false
+      )
+
+      assertEquals(List(3) { DispatchResult.Success }, dispatchAllSignals(dispatcher))
+      repeat(3) {
+        val request = requireNotNull(mockServer.takeRequest(5, TimeUnit.SECONDS)) { "Expected a request" }
+        assertNull(request.getHeader("Content-Encoding"))
+        JSONObject(request.body.readUtf8())
+      }
+    }
+
+  /** Sends one metrics, one logs, and one traces request, each answered with a 200 response. */
+  private suspend fun dispatchAllSignals(dispatcher: EventDispatcher): List<DispatchResult> {
+    repeat(3) {
+      mockServer.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
+    }
+    val log = LogEvent(
+      sessionId = "test-session",
+      timestamp = "2025-11-26T10:00:00.000Z",
+      name = "test_log",
+      severity = "info"
+    )
+    val span = OTSpan(
+      traceId = "0af7651916cd43dd8448eb211c80319c",
+      spanId = "b7ad6b7169203331",
+      name = "GET",
+      kind = 3,
+      startTimeUnixNano = 1_000_000,
+      endTimeUnixNano = 2_000_000,
+      attributes = emptyList(),
+      events = emptyList()
+    )
+    return listOf(
+      dispatcher.dispatch(listOf(createTestEvent())),
+      dispatcher.dispatchLogs(listOf(createTestEvent().copy(logs = listOf(log)))),
+      dispatcher.dispatchSpans(listOf(SpanBatch(event = createTestEvent(), spans = listOf(span))))
+    )
+  }
+
+  private fun RecordedRequest.jsonBody(): String = GzipSource(body).buffer().use { it.readUtf8() }
 
   // Helper function to create test events
   private fun createTestEvent(metricName: String = "test_metric"): Event {

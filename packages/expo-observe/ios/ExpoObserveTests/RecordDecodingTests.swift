@@ -20,6 +20,7 @@ struct RecordDecodingTests {
     #expect(report.stacktrace == nil)
     #expect(report.componentStack == nil)
     #expect(report.isFatal == false)
+    #expect(report.attributes == nil)
   }
 
   @Test
@@ -28,7 +29,7 @@ struct RecordDecodingTests {
     let value = try runtime.eval(
       """
       ({ source: 'errorBoundary', type: 'TypeError', message: 'boom', stacktrace: 'at f',
-         componentStack: 'at App', isFatal: true })
+         componentStack: 'at App', isFatal: true, attributes: { 'api.operation': 'syncCart' } })
       """
     )
     let report = try JsErrorReport.decode(value, in: runtime).toErrorReport()
@@ -38,6 +39,7 @@ struct RecordDecodingTests {
     #expect(report.stacktrace == "at f")
     #expect(report.componentStack == "at App")
     #expect(report.isFatal == true)
+    #expect(report.attributes?["api.operation"] as? String == "syncCart")
   }
 
   @Test

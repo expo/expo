@@ -58,6 +58,8 @@ describe(getAppPathAsync, () => {
       ...getXcodeBuildArgs(props),
       '-showBuildSettings',
       '-json',
+      '-resultBundlePath',
+      expect.stringMatching(/build-settings\.xcresult$/),
     ]);
   });
 

@@ -111,6 +111,7 @@ function ReminderRow({ reminder, onComplete }: { reminder: Reminder; onComplete:
   const { title, categories, date } = reminder;
   const row = (
     <ListItem
+      onPress={Platform.OS === 'android' ? onComplete : undefined}
       supportingText={
         categories.length > 0 || date ? (
           <Column spacing={4}>

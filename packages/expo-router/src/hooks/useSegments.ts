@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouteInfo } from '../global-state/useRouteInfo';
+import { useRouteInfoField } from '../global-state/useRouteInfo';
 import type { RoutePath, RouteSegments } from '../types';
 
 /**
@@ -45,5 +45,5 @@ export function useSegments<TSegments extends RoutePath = RoutePath>(): RouteSeg
  */
 export function useSegments<TSegments extends RouteSegments<RoutePath>>(): TSegments;
 export function useSegments() {
-  return useRouteInfo().segments;
+  return useRouteInfoField('segments');
 }

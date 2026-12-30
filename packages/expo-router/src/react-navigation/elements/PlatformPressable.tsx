@@ -36,9 +36,9 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const ANDROID_VERSION_LOLLIPOP = 21;
 const ANDROID_SUPPORTS_RIPPLE =
-  Platform.OS === 'android' && Platform.Version >= ANDROID_VERSION_LOLLIPOP;
+  process.env.EXPO_OS === 'android' && Number(Platform.Version) >= ANDROID_VERSION_LOLLIPOP;
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 /**
  * PlatformPressable provides an abstraction on top of Pressable to handle platform differences.
@@ -76,7 +76,7 @@ function PlatformPressableInternal({
   const handlePress = (
     e: React.MouseEvent<HTMLAnchorElement, MouseEvent> | GestureResponderEvent
   ) => {
-    if (Platform.OS === 'web' && rest.href !== null) {
+    if (process.env.EXPO_OS === 'web' && rest.href !== null) {
       // ignore clicks with modifier keys
       const hasModifierKey =
         ('metaKey' in e && e.metaKey) ||
@@ -121,7 +121,7 @@ function PlatformPressableInternal({
       ref={ref}
       accessible
       disabled={disabled}
-      role={Platform.OS === 'web' && rest.href != null ? 'link' : 'button'}
+      role={process.env.EXPO_OS === 'web' && rest.href != null ? 'link' : 'button'}
       onPress={disabled ? undefined : handlePress}
       onPressIn={disabled ? undefined : handlePressIn}
       onPressOut={disabled ? undefined : handlePressOut}
@@ -141,7 +141,7 @@ function PlatformPressableInternal({
       style={[
         {
           cursor:
-            (Platform.OS === 'web' || Platform.OS === 'ios') && !disabled
+            (process.env.EXPO_OS === 'web' || process.env.EXPO_OS === 'ios') && !disabled
               ? // Pointer cursor on web
                 // Hover effect on iPad and visionOS
                 'pointer'
@@ -187,7 +187,7 @@ const CSS_TEXT = css`
 `;
 
 const HoverEffect = ({ color, hoverOpacity = 0.08, activeOpacity = 0.16 }: HoverEffectProps) => {
-  if (Platform.OS !== 'web' || color == null) {
+  if (process.env.EXPO_OS !== 'web' || color == null) {
     return null;
   }
 

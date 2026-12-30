@@ -1,6 +1,7 @@
 import { Spacer as SwiftUISpacer } from '@expo/ui/swift-ui';
 import { frame } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { SpacerProps } from './types';
 
@@ -27,19 +28,24 @@ export function Spacer({
   testID,
   modifiers: extraModifiers,
 }: SpacerProps) {
+  const autoHost = useAutoHost('style', style);
   const baseModifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Spacer' }
   );
 
   if (flexible) {
-    return <SwiftUISpacer minLength={size} modifiers={baseModifiers} testID={testID} />;
+    return autoHost.render(
+      <SwiftUISpacer minLength={size} modifiers={baseModifiers} testID={testID} />
+    );
   }
 
   const sizeModifier = size != null ? [frame({ width: size, height: size })] : [];
-  return <SwiftUISpacer modifiers={[...sizeModifier, ...baseModifiers]} testID={testID} />;
+  return autoHost.render(
+    <SwiftUISpacer modifiers={[...sizeModifier, ...baseModifiers]} testID={testID} />
+  );
 }
 
 export * from './types';

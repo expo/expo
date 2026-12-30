@@ -12,6 +12,7 @@ import {
 
 import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
+import { resolveFitContents } from '../../utils/matchContents';
 import { useMergeRefs } from '../../utils/useMergeRefs';
 import {
   getMaterialColors,
@@ -28,6 +29,14 @@ export interface HostProps extends PrimitiveBaseProps {
    * @default false
    */
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * When true, the host takes the size of its Jetpack Compose content, but not more than the free space in its
+   * parent. The content wraps or truncates to fit, and grows back when the space grows.
+   * Takes precedence over `matchContents`. Can be only set once on mount.
+   * @default false
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
    * Callback function that is triggered when the Jetpack Compose content completes its layout.
@@ -98,6 +107,8 @@ export interface HostProps extends PrimitiveBaseProps {
 type NativeHostProps = Omit<HostProps, 'colorScheme'> & {
   matchContentsVertical?: boolean;
   matchContentsHorizontal?: boolean;
+  fitContentsVertical?: boolean;
+  fitContentsHorizontal?: boolean;
   colorScheme?: ColorSchemeName;
   seedColor?: ColorValue;
   ref?: Ref<any>;
@@ -111,6 +122,7 @@ const HostNativeView: React.ComponentType<NativeHostProps> = requireNativeView(
 export function Host(props: HostProps) {
   const {
     matchContents,
+    fitContents,
     modifiers,
     onLayoutContent,
     layoutDirection,
@@ -142,12 +154,14 @@ export function Host(props: HostProps) {
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
   useWarnIfNestedHost('Jetpack Compose');
+  const fit = resolveFitContents(fitContents);
 
   return (
     <HostPaletteContext.Provider value={palette}>
       <TextInputHostProvider hostRef={hostRef}>
         <HostNativeView
           {...restProps}
+          style={fit.style ? [fit.style, restProps.style] : restProps.style}
           modifiers={modifiers}
           matchContentsVertical={
             typeof matchContents === 'object' ? matchContents.vertical : matchContents
@@ -155,6 +169,8 @@ export function Host(props: HostProps) {
           matchContentsHorizontal={
             typeof matchContents === 'object' ? matchContents.horizontal : matchContents
           }
+          fitContentsVertical={fit.vertical}
+          fitContentsHorizontal={fit.horizontal}
           colorScheme={schemeString}
           seedColor={seedColor}
           contrastLevel={contrastLevel}

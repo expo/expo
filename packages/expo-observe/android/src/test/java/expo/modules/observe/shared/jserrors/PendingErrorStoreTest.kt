@@ -3,6 +3,7 @@ package expo.modules.observe.shared.jserrors
 import expo.modules.observe.shared.ObserveConsentGrantedRule
 import org.junit.Rule
 import android.content.Context
+import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import expo.modules.observe.shared.ObserveConsent
 import io.mockk.every
@@ -81,16 +82,31 @@ class PendingErrorStoreTest {
     assertTrue(directory.listFiles().isNullOrEmpty())
   }
 
+  @Test
+  fun `an error is from the current process only with its pid and a time after the process started`() {
+    val start = "2026-01-01T00:00:00.000Z"
+    fun error(processId: Int?, timestamp: String) =
+      makePendingError(message = "boom", sessionId = null, timestamp = timestamp, processId = processId)
+
+    assertTrue(error(Process.myPid(), "2026-01-01T00:00:01.000Z").isFromCurrentProcess(start))
+    assertTrue(error(Process.myPid(), start).isFromCurrentProcess(start))
+    assertFalse(error(Process.myPid(), "2025-12-31T23:59:59.000Z").isFromCurrentProcess(start))
+    assertFalse(error(Process.myPid() + 1, "2026-01-01T00:00:01.000Z").isFromCurrentProcess(start))
+    assertFalse(error(null, "2026-01-01T00:00:01.000Z").isFromCurrentProcess(start))
+  }
+
   private fun makePendingError(
     message: String,
-    sessionId: String,
-    timestamp: String = "2026-01-01T00:00:00Z"
+    sessionId: String?,
+    timestamp: String = "2026-01-01T00:00:00Z",
+    processId: Int? = null
   ) = PendingErrorStore.PendingError(
     source = "global",
     type = "Error",
     message = message,
     stacktrace = "at f (app.js:1:1)",
     sessionId = sessionId,
-    timestamp = timestamp
+    timestamp = timestamp,
+    processId = processId
   )
 }

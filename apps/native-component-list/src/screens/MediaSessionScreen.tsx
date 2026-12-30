@@ -6,6 +6,7 @@ import {
   addNowPlayingOwnerChangeListener,
   addRouteChangeListener,
   type AudioPolicy,
+  createSessionUse,
   getAudioPolicy,
   getNowPlayingOwner,
   holdSession,
@@ -17,6 +18,7 @@ import {
   releaseSession,
   type RemoteCommand,
   type RemoteCommandKind,
+  type SessionUse,
   setAudioPolicyAsync,
 } from 'expo-media-session';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,6 +27,7 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import HeadingText from '../components/HeadingText';
 import TitledSwitch from '../components/TitledSwitch';
+import { createWavHeader } from '../utilities/createWavHeader';
 
 const interruptionModes: InterruptionMode[] = [
   'mixWithOthers',
@@ -50,22 +53,7 @@ async function silentToneUri(): Promise<string> {
   const sampleRate = 8000;
   const dataSize = sampleRate * 2;
   const bytes = new Uint8Array(44 + dataSize);
-  const view = new DataView(bytes.buffer);
-  const ascii = (offset: number, text: string) =>
-    [...text].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));
-  ascii(0, 'RIFF');
-  view.setUint32(4, 36 + dataSize, true);
-  ascii(8, 'WAVE');
-  ascii(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  ascii(36, 'data');
-  view.setUint32(40, dataSize, true);
+  bytes.set(createWavHeader({ size: dataSize, sampleRate, channels: 1, encoding: 'int16' }));
   if (Platform.OS === 'web') {
     return URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
   }
@@ -233,6 +221,10 @@ export default function MediaSessionScreen() {
   const [log, setLog] = useState<string[]>([]);
   const [owners, setOwners] = useState<DemoOwner[]>([]);
   const [, setRevision] = useState(0);
+  const sessionUseRef = useRef<SessionUse | null>(null);
+  const [isUseStarted, setIsUseStarted] = useState(false);
+  const [useStatus, setUseStatus] = useState('idle');
+  const [continuesInBackground, setContinuesInBackground] = useState(false);
 
   const appendLog = useCallback((line: string) => {
     setLog((lines) => [`${new Date().toLocaleTimeString()} ${line}`, ...lines].slice(0, 50));
@@ -301,6 +293,51 @@ export default function MediaSessionScreen() {
     };
   }, [appendLog]);
 
+  useEffect(() => {
+    const use = createSessionUse('demo-js-use', { mixing: 'doNotMix' });
+    sessionUseRef.current = use;
+    const subscriptions = [
+      use.addListener('pause', ({ reason }) => {
+        appendLog(`session use paused (${reason})`);
+        setUseStatus(`paused (${reason})`);
+      }),
+      use.addListener('resume', () => {
+        appendLog('session use resumed');
+        setUseStatus('live');
+      }),
+      use.addListener('duck', ({ isDucked }) => appendLog(`session use duck ${isDucked}`)),
+      use.addListener('fail', ({ message }) => appendLog(`session use failed: ${message}`)),
+      use.addListener('ended', () => {
+        appendLog('session use ended by the module');
+        setIsUseStarted(false);
+        setUseStatus('ended by the module');
+      }),
+    ];
+    return () => {
+      subscriptions.forEach((subscription) => subscription.remove());
+      use.end();
+      sessionUseRef.current = null;
+    };
+  }, [appendLog]);
+
+  useEffect(() => {
+    sessionUseRef.current?.update({ mixing: 'doNotMix', continuesInBackground });
+  }, [continuesInBackground]);
+
+  const startUse = () => {
+    sessionUseRef.current?.start();
+    setIsUseStarted(true);
+    setUseStatus('live');
+    appendLog(`started session use, continuesInBackground ${continuesInBackground}`);
+  };
+
+  const endUse = () => {
+    sessionUseRef.current?.end();
+    setIsUseStarted(false);
+    setUseStatus('idle');
+    appendLog('ended session use');
+  };
+
   const updatePolicy = async (update: Partial<AudioPolicy>) => {
     try {
       await setAudioPolicyAsync(update);
@@ -352,6 +389,31 @@ export default function MediaSessionScreen() {
         title={held ? 'Release session' : 'Hold session'}
         onPress={toggleHold}
       />
+
+      <HeadingText>Session use</HeadingText>
+      <Text testID="media-session-use-status">Use: {useStatus}</Text>
+      <TitledSwitch
+        testID="media-session-use-background"
+        title="Continues in background"
+        value={continuesInBackground}
+        setValue={setContinuesInBackground}
+      />
+      <View style={styles.row}>
+        <Button
+          testID="media-session-use-start"
+          style={styles.button}
+          title="Start use"
+          disabled={isUseStarted}
+          onPress={startUse}
+        />
+        <Button
+          testID="media-session-use-end"
+          style={styles.button}
+          title="End use"
+          disabled={!isUseStarted}
+          onPress={endUse}
+        />
+      </View>
 
       <HeadingText>Now Playing</HeadingText>
       <Text testID="media-session-owner">Owner: {ownerName ?? 'none'}</Text>

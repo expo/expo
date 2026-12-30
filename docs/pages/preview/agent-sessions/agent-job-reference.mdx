@@ -24,6 +24,12 @@ jobs:
         simulator_minutes: number | null # optional - default: no limit
         sandbox_minutes: number | null # optional - default: no limit
         concurrent_sandboxes: number | null # optional - default: 3
+      mcp_servers: # optional - default: no external servers
+        my_server:
+          url: string # required
+          headers: # optional - default: no headers
+            Header-Name: string
+          allowed_tools: string[] # optional - default: every tool of the server
 ```
 
 ## Parameters
@@ -38,6 +44,7 @@ You can pass the following parameters into the `params` list:
 | `effort`               | string | Optional. The reasoning effort level that the agent uses, for example `high`. Expo passes the value to the agent without changes. Defaults to the agent's default level.                   |
 | `max_duration_minutes` | number | Optional. Maximum agent runtime, in minutes. Cannot be more than the account's job runtime limit minus 5 minutes for setup, which is 115 minutes on a paid plan. Defaults to that maximum. |
 | `limits`               | object | Optional. Resource limits for the agent job. See [Resource limits](#resource-limits).                                                                                                      |
+| `mcp_servers`          | object | Optional. External Model Context Protocol (MCP) servers that the agent can use, keyed by server name. See [External MCP servers](#external-mcp-servers).                                   |
 
 Expo no longer supports `max_duration_seconds`. A workflow that uses it fails validation.
 
@@ -51,6 +58,18 @@ Each field under `params.limits` is an optional nonnegative integer or `null`. S
 | `simulator_minutes`    | number \| null | Optional. Total simulator usage, in minutes. Defaults to no limit.         |
 | `sandbox_minutes`      | number \| null | Optional. Total sandbox usage, in minutes. Defaults to no limit.           |
 | `concurrent_sandboxes` | number \| null | Optional. Sandboxes starting or running at the same time. Defaults to `3`. |
+
+## External MCP servers
+
+Each key under `params.mcp_servers` is a server name. A name can contain only letters, digits, underscores, and hyphens. Do not use `expo`, because Expo adds the [Expo MCP server](/mcp/) to every agent job.
+
+| Field           | Type     | Description                                                                                                                                                                                                                                                              |
+| --------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `url`           | string   | **Required.** The URL of the server's Streamable HTTP endpoint. It must use `https://` and a domain name.                                                                                                                                                                |
+| `headers`       | object   | Optional. HTTP headers that the agent sends with every request to the server. Defaults to no headers.                                                                                                                                                                    |
+| `allowed_tools` | string[] | Optional. Names of the server's tools that the agent can call, as the server names them. A name can contain only letters, digits, dots, underscores, and hyphens. It can have up to 128 characters. An empty list allows no tools. Defaults to every tool of the server. |
+
+If the agent cannot connect to one of the servers, the job fails. See [MCP tools](/preview/agent-sessions/mcp-tools/#external-mcp-servers).
 
 ## Permissions
 

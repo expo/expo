@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import type { DefinedNativePlugin } from 'noxcturnal';
 
 import {
@@ -108,9 +107,12 @@ export function createExpoDomComponentPlugin(
           context.unsupported('dom-component-api-route');
         }
       }
-      const outputKey = pathToFileURL(absoluteFilename).href;
+      const outputKey =
+        './' + path.relative(state.input.projectRoot, absoluteFilename).split(path.sep).join('/');
       const filePath = state.input.options.dev
-        ? `${JSON.stringify(`${basename}?file=`)} + ${JSON.stringify(outputKey)}`
+        ? `${JSON.stringify(`${encodeURIComponent(basename)}?file=`)} + ${JSON.stringify(
+            outputKey.split('/').map(encodeURIComponent).join('/')
+          )}`
         : JSON.stringify(`${createHash('md5').update(outputKey).digest('hex')}.html`);
       const proxy = `import React from "react";
 import { WebView } from "expo/dom/internal";

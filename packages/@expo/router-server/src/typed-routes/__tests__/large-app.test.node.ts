@@ -24,7 +24,7 @@ for (let i = 0; i < 15; i++) {
 }
 
 const routes = getTypedRoutesDeclarationFile(inMemoryContext(screens), {
-  partialTypedGroups: true,
+  partialRouteTypes: true,
   testIgnoreComments: true,
 });
 

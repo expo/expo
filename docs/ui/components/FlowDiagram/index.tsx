@@ -10,7 +10,6 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { DottedBackground } from './DottedBackground';
 import { TutorialNode } from './TutorialNode';
 
 export type DiagramNode = {
@@ -90,7 +89,7 @@ export function FlowDiagram({ nodes, edges, height = 320, minWidth = 700, alt }:
       data-md="diagram"
       data-md-alt={alt}>
       <div className="relative" style={{ height, minWidth }}>
-        <DottedBackground />
+        <div className="absolute inset-0 size-full bg-dots opacity-10" />
         <ReactFlow
           disableKeyboardA11y
           nodes={rfNodes}

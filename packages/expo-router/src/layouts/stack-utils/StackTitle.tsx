@@ -27,6 +27,7 @@ export type StackTitleProps = {
     fontFamily?: TextStyle['fontFamily'];
     fontSize?: TextStyle['fontSize'];
     fontWeight?: Exclude<TextStyle['fontWeight'], number>;
+    letterSpacing?: TextStyle['letterSpacing'];
     color?: ColorValue;
     textAlign?: 'left' | 'center';
   }>;
@@ -39,6 +40,7 @@ export type StackTitleProps = {
     fontFamily?: TextStyle['fontFamily'];
     fontSize?: TextStyle['fontSize'];
     fontWeight?: Exclude<TextStyle['fontWeight'], number>;
+    letterSpacing?: TextStyle['letterSpacing'];
     color?: ColorValue;
   }>;
   /**

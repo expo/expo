@@ -15,6 +15,7 @@ describe('isIncluded', () => {
     extensions: new Set(['js', 'json', 'env', 'local', 'd.ts']),
     basenames: new Set(['package.json', 'BUCK']),
     basenamePrefixes: ['.metro-health-check'],
+    paths: new Set([join('app', '.env.development')]),
   };
 
   test.each([
@@ -35,6 +36,10 @@ describe('isIncluded', () => {
     [join('src', 'types.d.ts'), true],
     ['.envrc', false],
     [join('src', 'index.js.map'), false],
+    [join('app', '.env.development'), true],
+    ['.env.development', false],
+    [join('app', 'nested', '.env.development'), false],
+    [join('app', '.env.production'), false],
   ])('regular file %s -> %s', (relativePath, expected) => {
     expect(isIncluded('f', included, relativePath)).toBe(expected);
   });

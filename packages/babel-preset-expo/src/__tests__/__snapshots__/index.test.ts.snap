@@ -260,7 +260,7 @@ console.log("Hey I'm running on the UI thread");
 `;
 
 exports[`metro supports reanimated worklets 1`] = `
-"var _interopRequireDefault=require("@babel/runtime/helpers/interopRequireDefault").default;var _slicedToArray2=_interopRequireDefault(require("@babel/runtime/helpers/slicedToArray"));var _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"someWorklet_workletJs1\\",\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"AAAA,SAAAA,uBAAAC,QAAA,EAAAC,OAAA,CAAAC,GAAA,qCACA\\",\\"ignoreList\\":[]}"};var someWorklet=
+"var _interopRequireDefault=require("@babel/runtime/helpers/interopRequireDefault").default;var _slicedToArray2=_interopRequireDefault(require("@babel/runtime/helpers/slicedToArray"));var _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"iCACqBA,QAAQ,CAAE,CAE7BC,OAAO,CAACC,GAAG,CAAC,kCAAkC,CAAC,CACjD\\",\\"ignoreList\\":[]}"};var someWorklet=
 function someWorklet_workletJs1Factory(_ref){var _ref2=(0,_slicedToArray2.default)(_ref,1),_worklet_12052387590108_init_data=_ref2[0];var _e=[new global.Error(),1,-27];var someWorklet=function(greeting){"use no memo";
 
 console.log("Hey I'm running on the UI thread");
@@ -292,7 +292,7 @@ console.log("Hey I'm running on the UI thread");
 `;
 
 exports[`metro+hermes supports reanimated worklets 1`] = `
-"var _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"someWorklet_workletJs1\\",\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"AAAA,SAAAA,uBAAAC,QAAA,EAAAC,OAAA,CAAAC,GAAA,qCACA\\",\\"ignoreList\\":[]}"};var someWorklet=
+"var _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"iCACqBA,QAAQ,CAAE,CAE7BC,OAAO,CAACC,GAAG,CAAC,kCAAkC,CAAC,CACjD\\",\\"ignoreList\\":[]}"};var someWorklet=
 function someWorklet_workletJs1Factory([_worklet_12052387590108_init_data]){var _e=[new global.Error(),1,-27];var someWorklet=function(greeting){"use no memo";
 
 console.log("Hey I'm running on the UI thread");
@@ -324,7 +324,7 @@ console.log("Hey I'm running on the UI thread");
 `;
 
 exports[`webpack supports reanimated worklets 1`] = `
-"const _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"someWorklet_workletJs1\\",\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"AAAA,SAAAA,uBAAAC,QAAA,EAAAC,OAAA,CAAAC,GAAA,qCACA\\",\\"ignoreList\\":[]}"};const someWorklet=
+"const _worklet_12052387590108_init_data={code:"(function someWorklet_workletJs1(greeting){console.log(\\"Hey I'm running on the UI thread\\");})",location:"[mock]/worklet.js",sourceMap:"{\\"version\\":3,\\"names\\":[\\"greeting\\",\\"console\\",\\"log\\"],\\"sources\\":[\\"[mock]/worklet.js\\"],\\"mappings\\":\\"iCACqBA,QAAQ,CAAE,CAE7BC,OAAO,CAACC,GAAG,CAAC,kCAAkC,CAAC,CACjD\\",\\"ignoreList\\":[]}"};const someWorklet=
 function someWorklet_workletJs1Factory([_worklet_12052387590108_init_data]){const _e=[new global.Error(),1,-27];const someWorklet=function(greeting){"use no memo";
 
 console.log("Hey I'm running on the UI thread");

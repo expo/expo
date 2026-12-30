@@ -72,6 +72,21 @@ function basePackages(): Packages {
   };
 }
 
+/** The `packages/` directory holding the config of a third-party package. */
+function externalConfig(packageName: string): string {
+  return `expo-modules-autolinking/external-configs/ios/${packageName}`;
+}
+
+/** Installs a third-party package where the generator resolves it from. */
+function installExternalPackage(root: string, packageName: string): void {
+  const packageRoot = path.join(root, 'apps/bare-expo/node_modules', packageName);
+  fs.mkdirSync(path.join(packageRoot, 'ios'), { recursive: true });
+  fs.writeFileSync(
+    path.join(packageRoot, 'package.json'),
+    JSON.stringify({ name: packageName, version: '1.0.0' })
+  );
+}
+
 const fixtureRoots: string[] = [];
 after(() => {
   for (const root of fixtureRoots) fs.rmSync(root, { recursive: true, force: true });
@@ -488,6 +503,52 @@ describe('check-spm-manifest-collateral', () => {
       /INFO: SwiftPM products removed with their package \(not compared\): fixture-leaf\/FixtureLeaf/
     );
     assert.equal(comparedManifests(result), 2);
+  });
+
+  it('reports a renamed third-party package as removed, and compares the others', () => {
+    const { root, baseCommit } = fixtureRepo({
+      base: {
+        ...basePackages(),
+        [externalConfig('@fixture/external')]: [product('FixtureExternal')],
+      },
+      editHead: (packages) => {
+        delete packages[externalConfig('@fixture/external')];
+        packages[externalConfig('fixture-external')] = [product('FixtureExternal')];
+      },
+      editWorkingTree: (root) => installExternalPackage(root, 'fixture-external'),
+    });
+    const result = runGate(root, baseCommit);
+
+    assert.equal(result.status, 0, output(result));
+    assert.match(
+      result.stdout,
+      /INFO: SwiftPM products removed with their package \(not compared\): @fixture\/external\/FixtureExternal\n/
+    );
+    assert.match(
+      result.stdout,
+      /INFO: Current-only SwiftPM products \(not compared\): fixture-external\/FixtureExternal\n/
+    );
+    assert.equal(comparedManifests(result), 3);
+  });
+
+  it('fails when the config of a third-party package that is still installed disappears', () => {
+    const { root, baseCommit } = fixtureRepo({
+      base: {
+        ...basePackages(),
+        [externalConfig('fixture-external')]: [product('FixtureExternal')],
+      },
+      editHead: (packages) => {
+        delete packages[externalConfig('fixture-external')];
+      },
+      editWorkingTree: (root) => installExternalPackage(root, 'fixture-external'),
+    });
+    const result = runGate(root, baseCommit);
+
+    assert.notEqual(result.status, 0, output(result));
+    assert.match(
+      output(result),
+      /Baseline SwiftPM products disappeared: fixture-external\/FixtureExternal/
+    );
   });
 
   it('fails when a removed package leaves a dependent product behind', () => {

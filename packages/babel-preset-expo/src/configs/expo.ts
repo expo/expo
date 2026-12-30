@@ -101,7 +101,7 @@ module.exports = function (api: ConfigAPI, options: ExpoConfigOptions) {
     // Process `loader()` functions for client, loader and server bundles (excluding RSC)
     // - Client bundles: Remove loader exports, they run on server only
     // - Server bundles: Keep loader exports (needed for SSG)
-    // - Loader-only bundles: Keep only loader exports, remove everything else
+    // - Loader-only bundles: Keep only loader exports and the code they use
     if (!options.isReactServer) {
       plugins.push(serverDataLoadersPlugin);
     }

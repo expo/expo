@@ -11,3 +11,5 @@ export type ExpoV2DemoModule = {
 export function getExpoV2Demo(): ExpoV2DemoModule | null {
   return requireOptionalNativeModule<ExpoV2DemoModule>('ExpoV2Demo');
 }
+
+export { DemoView, type DemoViewProps } from './DemoView';

@@ -19,6 +19,7 @@ internal class ObservabilityManager(
   private val context: Context,
   projectId: String,
   baseUrl: String,
+  useGzip: Boolean,
   val sessionManager: SessionManager
 ) {
   private val baseManager = BaseObservabilityManager(
@@ -26,6 +27,7 @@ internal class ObservabilityManager(
     sessionManager = sessionManager,
     projectId = projectId,
     baseUrl = baseUrl,
+    useGzip = useGzip,
     isDebugBuild = BuildConfig.DEBUG
   )
 
@@ -48,7 +50,8 @@ internal class ObservabilityManager(
     ObservabilityBackgroundWorker.scheduleBackgroundDispatch(
       context = context,
       projectId = baseManager.projectId,
-      baseUrl = baseManager.baseUrl
+      baseUrl = baseManager.baseUrl,
+      useGzip = baseManager.useGzip
     )
   }
 }
@@ -58,13 +61,15 @@ internal class BaseObservabilityManager(
   private val sessionManager: SessionManager,
   val projectId: String,
   val baseUrl: String,
+  val useGzip: Boolean = true,
   private val isDebugBuild: Boolean = false,
   private val currentTimeMs: () -> Long = { TimeUtils.getWallClockMillis() },
   private val dispatchChunkSize: Int = DISPATCH_CHUNK_SIZE
 ) {
   private val eventDispatcher = EventDispatcher(
     projectId = projectId,
-    baseUrl = baseUrl
+    baseUrl = baseUrl,
+    useGzip = useGzip
   )
 
   /**

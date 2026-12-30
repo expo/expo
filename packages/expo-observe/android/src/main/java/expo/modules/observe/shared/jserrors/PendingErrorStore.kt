@@ -1,6 +1,7 @@
 package expo.modules.observe.shared.jserrors
 
 import android.content.Context
+import android.os.Process
 import android.util.Log
 import expo.modules.observe.shared.writeCrashFileIfGranted
 import java.io.File
@@ -9,7 +10,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * Durable store for fatal JavaScript errors.
+ * Durable store for fatal JavaScript errors, and for integration errors that are reported just
+ * before the process can end (see [IntegrationReports.reportIntegrationError]).
  *
  * A fatal error terminates the process moments after the `global.ErrorUtils` handler returns, so the
  * normal async (coroutine + Room) log path can race the shutdown and lose the record. Instead, the
@@ -24,7 +26,7 @@ internal object PendingErrorStore {
   private const val MAX_PENDING_ERRORS = 5
 
   /**
-   * The single error captured at fatal time. Carries the owning session id and timestamp resolved at
+   * The single error captured at write time. Carries the owning session id and timestamp resolved at
    * write time, since by drain time (next launch) the main session has rotated.
    */
   @Serializable
@@ -33,12 +35,30 @@ internal object PendingErrorStore {
     val type: String? = null,
     val message: String,
     val stacktrace: String? = null,
-    val sessionId: String,
-    val timestamp: String
-  )
+    /**
+     * `null` for an integration error reported before the main session started. Then [processId]
+     * finds the session.
+     */
+    val sessionId: String?,
+    val timestamp: String,
+    /** `null` in a file that an earlier version wrote, which means `true`. */
+    val isFatal: Boolean? = null,
+    val code: String? = null,
+    /** The name of the integration that reported the error, if any. */
+    val integration: String? = null,
+    /** The process that wrote the error. `null` in a file that an earlier version wrote. */
+    val processId: Int? = null
+  ) {
+    /**
+     * Whether this process wrote the error. A later process can get the same pid, so the error must
+     * also be from after [processStartTimestamp], the start of this process.
+     */
+    fun isFromCurrentProcess(processStartTimestamp: String): Boolean =
+      processId == Process.myPid() && timestamp >= processStartTimestamp
+  }
 
   /**
-   * Writes a fatal error to disk synchronously. Best-effort: any failure is swallowed (we're on the
+   * Writes an error to disk synchronously. Best-effort: any failure is swallowed (we're on the
    * way to a crash and must not throw out of the error handler).
    */
   fun write(context: Context, error: PendingError) {

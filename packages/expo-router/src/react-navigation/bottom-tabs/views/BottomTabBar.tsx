@@ -85,7 +85,12 @@ const isCompact = ({ state, descriptors, dimensions }: Options): boolean => {
     dimensions,
   });
 
-  if (Platform.OS === 'ios' && !Platform.isPad && isLandscape && horizontalLabels) {
+  if (
+    process.env.EXPO_OS === 'ios' &&
+    !('isPad' in Platform && Platform.isPad) &&
+    isLandscape &&
+    horizontalLabels
+  ) {
     return true;
   }
 

@@ -29,7 +29,9 @@ function isRouteEqual(a: RouteProp<ParamListBase>, b: RouteProp<ParamListBase>) 
   }
 
   return (
-    aKeys.every((key) => key === 'params' || Object.is(a[key], b[key])) &&
+    aKeys.every(
+      (key) => key === 'params' || (Object.hasOwn(b, key) && Object.is(a[key], b[key]))
+    ) &&
     // `params` is typed as `object`, but it is always a plain record of param values.
     isRecordEqual(
       (a.params ?? EMPTY_PARAMS) as Record<string, unknown>,

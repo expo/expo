@@ -12,6 +12,7 @@
 // swiftlint:disable no_grouping_extension
 
 import EXUpdatesInterface
+import ExpoStructuredHeaders
 import Foundation
 import EASClient
 
@@ -70,6 +71,35 @@ private extension Dictionary where Iterator.Element == (key: String, value: Any)
   }
 }
 
+/// Keeps the `manifestRequestHeaders` only for redirects to the origin of the original request.
+private final class ManifestRedirectDelegate: NSObject, URLSessionTaskDelegate {
+  private let headerNames: [String]
+
+  init(headerNames: [String]) {
+    self.headerNames = headerNames
+  }
+
+  func urlSession(
+    _ session: URLSession,
+    task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest,
+    completionHandler: @escaping (URLRequest?) -> Void
+  ) {
+    let original = task.originalRequest?.url
+    let isSameOrigin = request.url?.scheme == original?.scheme && request.url?.host == original?.host && request.url?.port == original?.port
+    guard !isSameOrigin else {
+      completionHandler(request)
+      return
+    }
+    var redirectRequest = request
+    for name in headerNames {
+      redirectRequest.setValue(nil, forHTTPHeaderField: name)
+    }
+    completionHandler(redirectRequest)
+  }
+}
+
 /**
  * Utility class that holds all the logic for downloading data and files, such as update manifests
  * and assets, using NSURLSession.
@@ -111,9 +141,13 @@ public final class FileDownloader {
     updatesDirectory: URL,
     database: UpdatesDatabase
   ) {
+    let urlSessionConfiguration = URLSessionConfiguration.default
+    if !config.manifestRequestHeaders.isEmpty {
+      urlSessionConfiguration.urlCache = nil
+    }
     self.init(
       config: config,
-      urlSessionConfiguration: URLSessionConfiguration.default,
+      urlSessionConfiguration: urlSessionConfiguration,
       logger: logger,
       updatesDirectory: updatesDirectory,
       database: database
@@ -132,7 +166,11 @@ public final class FileDownloader {
     self.logger = logger
     self.updatesDirectory = updatesDirectory
     self.database = database
-    self.session = URLSession(configuration: sessionConfiguration)
+    self.session = URLSession(
+      configuration: sessionConfiguration,
+      delegate: config.manifestRequestHeaders.isEmpty ? nil : ManifestRedirectDelegate(headerNames: Array(config.manifestRequestHeaders.keys)),
+      delegateQueue: nil
+    )
   }
 
   deinit {
@@ -378,10 +416,8 @@ public final class FileDownloader {
 
     if let extraClientParams {
       do {
-        let structuredHeaderDictionary = try StringDictionary(value: extraClientParams.mapValues({ value in
-          try StringItem(value: value)
-        }))
-        extraHeaders["Expo-Extra-Params"] = structuredHeaderDictionary.serialize()
+        let dictionary = StructuredDictionary(extraClientParams.map { ($0.key, .string($0.value)) })
+        extraHeaders["Expo-Extra-Params"] = try StructuredHeaders.serialize(dictionary)
       } catch {
         logger.warn(.remoteExtraParamsHeaderInvalid, cause: error)
       }
@@ -398,10 +434,8 @@ public final class FileDownloader {
     do {
       let failedUpdateIDs = try database.recentUpdateIdsWithFailedLaunch()
       if !failedUpdateIDs.isEmpty {
-        let structuredHeaderList = try StringList(value: failedUpdateIDs.map({ item in
-          try StringItem(value: item.uuidString.lowercased())
-        }))
-        extraHeaders["Expo-Recent-Failed-Update-IDs"] = structuredHeaderList.serialize()
+        let list = StructuredList(failedUpdateIDs.map { .string($0.uuidString.lowercased()) })
+        extraHeaders["Expo-Recent-Failed-Update-IDs"] = try StructuredHeaders.serialize(list)
       }
     } catch {
       logger.warn(.localMetadataReadFailed, cause: error, values: ["field": "recentFailedUpdateIds"])
@@ -492,7 +526,7 @@ public final class FileDownloader {
       request.setValue(previousFatalError.truncate(toMaxLength: 1024), forHTTPHeaderField: "Expo-Fatal-Error")
     }
 
-    for (key, value) in config.requestHeaders {
+    for (key, value) in config.requestHeaders.merging(config.manifestRequestHeaders, uniquingKeysWith: { _, new in new }) {
       request.setValue(value, forHTTPHeaderField: key)
     }
 
@@ -906,7 +940,7 @@ public final class FileDownloader {
     let manifestResponseInfo = manifestPartHeadersAndData.let { it in
       ResponsePartInfo(
         responseHeaderData: responseHeaderData,
-        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.optionalValue(forKey: "expo-signature")),
+        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.stringValueForCaseInsensitiveKey("expo-signature")),
         body: it.1
       )
     }
@@ -917,7 +951,7 @@ public final class FileDownloader {
     directivePartHeadersAndData.let { it in
       ResponsePartInfo(
         responseHeaderData: responseHeaderData,
-        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.optionalValue(forKey: "expo-signature")),
+        responsePartHeaderData: ResponsePartHeaderData(signature: it.0.stringValueForCaseInsensitiveKey("expo-signature")),
         body: it.1
       )
     }

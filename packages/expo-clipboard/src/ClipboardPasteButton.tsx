@@ -106,10 +106,13 @@ export type ClipboardPasteButtonProps = {
  * Instead, you should use the backgroundColor and foregroundColor properties to set the colors of the button, the cornerStyle property to change the border radius,
  * and the displayMode property to change the appearance of the icon and label. The word "Paste" is not editable and neither is the icon.
  *
- * Make sure to attach height and width via the style props as without these styles, the button will
- * not appear on the screen. If the button is smaller than its content, iOS draws it as an empty box.
- * The content grows with longer translations of "Paste" and with larger text sizes, so use
- * [`onFittingSizeChange`](#onfittingsizechange) to make the button big enough.
+ * Without a width and a height in the style, the button takes the size of its content. iOS measures
+ * the content shortly after the button appears, so the button has no size until then. The content
+ * grows with longer translations of "Paste" and with larger text sizes. In a parent that stretches
+ * its children (the default `alignItems`), the button takes the width of the parent. Set `alignSelf`
+ * to keep the width of the content. If you set a size in the style and the button is smaller than
+ * its content, iOS draws it as an empty box, so use [`onFittingSizeChange`](#onfittingsizechange)
+ * to make the button big enough.
  *
  * @see [Apple Documentation](https://developer.apple.com/documentation/uikit/uipastecontrol) for more details.
  */

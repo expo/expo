@@ -1,3 +1,4 @@
+import { isInteractive } from '../../../utils/interactive';
 import type { DevServerManager } from '../../server/DevServerManager';
 import { DevToolsPlugin } from '../../server/devtools/DevToolsPlugin';
 import type { MetroInspectorProxyApp } from '../../server/middleware/inspector/JsInspector';
@@ -6,6 +7,11 @@ import {
   queryAllInspectorAppsAsync,
 } from '../../server/middleware/inspector/JsInspector';
 import { DevServerManagerActions, getDevToolsPluginCliBannerItems } from '../interactiveActions';
+
+jest.mock('../../../utils/interactive', () => ({
+  ...jest.requireActual('../../../utils/interactive'),
+  isInteractive: jest.fn(() => false),
+}));
 
 jest.mock('../../server/middleware/inspector/JsInspector', () => ({
   ...jest.requireActual('../../server/middleware/inspector/JsInspector'),
@@ -126,5 +132,22 @@ describe('open debugger', () => {
     expect(devServer.setTerminalMenu).toHaveBeenLastCalledWith(null);
     expect(actions.dismissDebugTargets()).toBe(false);
     expect(await actions.selectDebugTargetAsync('1')).toBe(false);
+  });
+
+  it('reports blocked while the menu shows', async () => {
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+    jest.mocked(queryAllInspectorAppsAsync).mockResolvedValue(apps);
+    const actions = createActions();
+
+    await actions.openJsInspectorAsync();
+    actions.dismissDebugTargets();
+
+    expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+      `\x1b]7501;state=blocked:app=expo:kind=question:msg=${Buffer.from('Select a debug target').toString('base64')}\x1b\\`,
+      `\x1b]7501;state=clear\x1b\\`,
+    ]);
+    write.mockRestore();
+    jest.mocked(isInteractive).mockReturnValue(false);
   });
 });

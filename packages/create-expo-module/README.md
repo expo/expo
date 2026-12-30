@@ -27,3 +27,12 @@ npx create-expo-module@sdk-55 --local
 
 To use this version's template in an older SDK anyway, pass `--ignore-compatibility-check`. The
 generated native code may not build in that SDK.
+
+### Contributing
+
+The [end-to-end test helper](./e2e/__tests__/utils.ts) runs `build/index.js` directly. After changing the CLI, run these commands in `packages/create-expo-module`.
+
+```sh
+pnpm build
+pnpm test:e2e
+```

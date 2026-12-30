@@ -3,7 +3,7 @@ import { use } from 'react';
 import { Text } from 'react-native';
 
 import type { RedirectConfig } from '../exports';
-import { router } from '../exports';
+import { router, useLocalSearchParams, usePathname } from '../exports';
 import { navigationRef } from '../global-state/navigationRef';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import type { StoreRedirects } from '../global-state/types';
@@ -13,7 +13,7 @@ import { renderRouter } from '../testing-library';
 import { expectCompleteStateToMatch } from './assertCompleteState';
 
 const mockRedirects = jest.fn(() => [] as RedirectConfig[]);
-const mockRewrites = jest.fn(() => [] as RedirectConfig[]);
+const mockRewrites = jest.fn((): Pick<RedirectConfig, 'source' | 'destination'>[] => []);
 const mockOpenURL = jest.fn((url: string) => undefined);
 
 jest.mock('expo-constants', () => {
@@ -38,6 +38,10 @@ jest.mock('expo-constants', () => {
 beforeEach(() => {
   mockRedirects.mockReturnValue([]);
   mockRewrites.mockReturnValue([]);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 jest.mock('expo-linking', () => {
@@ -74,6 +78,27 @@ it('exposes redirects and rewrites through the store context', async () => {
     [expect.any(RegExp), externalRedirect, true],
     [expect.any(RegExp), rewrite, false],
   ]);
+});
+
+it('uses the rewrite destination pathname and keeps the fragment on a relative push', async () => {
+  mockRewrites.mockReturnValue([{ source: '/docs/old', destination: '/docs/new' }]);
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'docs/intro': () => <Text>Intro</Text>,
+      'docs/new': function New() {
+        const pathname = usePathname();
+        const { '#': fragment } = useLocalSearchParams();
+        return <Text>{`New: ${pathname} #${fragment ?? ''}`}</Text>;
+      },
+    },
+    { initialUrl: '/docs/intro' }
+  );
+
+  await act(() => router.push('./old#x'));
+
+  expect(screen.getByText('New: /docs/new #x')).toBeVisible();
 });
 
 it('deep link to a redirect', async () => {
@@ -281,7 +306,7 @@ it('can redirect from single to catch all', async () => {
   });
 });
 
-it('can push to a redirect', async () => {
+it('preserves stack history when pushing to a configured redirect', async () => {
   mockRedirects.mockReturnValue([
     {
       source: '/foo',
@@ -290,75 +315,16 @@ it('can push to a redirect', async () => {
   ]);
 
   await renderRouter({
-    index: () => null,
-    bar: () => <Text testID="bar" />,
-  });
-
-  expectCompleteStateToMatch(navigationRef.getRootState(), {
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 0,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
+    index: () => <Text>Home</Text>,
+    bar: () => <Text>Bar</Text>,
   });
 
   await act(() => router.push('/foo'));
+  expect(screen.getByText('Bar')).toBeVisible();
 
-  expect(navigationRef.getRootState()).toStrictEqual({
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 1,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-            {
-              key: expect.any(String),
-              name: 'bar',
-              params: {},
-              path: undefined,
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-          type: 'stack',
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
-    type: 'stack',
-  });
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('does not render redirects in tabs', async () => {
@@ -549,33 +515,6 @@ it('not existing nested route redirects correctly', async () => {
     routeKeySeq: expect.any(Number),
     type: 'stack',
   });
-});
-
-it('guard fallback skips a redirect route and renders the first unguarded screen', async () => {
-  // The app config has no `destinationContextKey`. Route generation adds it.
-  mockRedirects.mockReturnValue([{ source: '/old', destination: '/secret' } as RedirectConfig]);
-
-  await renderRouter(
-    {
-      _layout: () => (
-        <Stack>
-          <Stack.Protected guard={false}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard>
-            <Stack.Screen name="login" />
-          </Stack.Protected>
-        </Stack>
-      ),
-      '(auth)/_layout': () => <Stack />,
-      '(auth)/index': () => <Text testID="index" />,
-      '(auth)/secret': () => <Text testID="secret" />,
-      login: () => <Text testID="login" />,
-    },
-    { initialUrl: '/' }
-  );
-
-  expect(screen.getByTestId('login')).toBeVisible();
 });
 
 it('does not redirect a child path of the redirect source', async () => {

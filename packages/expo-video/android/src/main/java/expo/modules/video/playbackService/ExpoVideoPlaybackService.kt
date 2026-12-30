@@ -207,6 +207,10 @@ class ExpoVideoPlaybackService : MediaSessionService() {
   }
 
   private fun cleanup() {
+    // No player can register before the connection sets the app context, so there is nothing to release.
+    if (!::weakContext.isInitialized) {
+      return
+    }
     appContext.mainQueue.launch {
       stopForeground(Service.STOP_FOREGROUND_REMOVE)
       isForeground = false

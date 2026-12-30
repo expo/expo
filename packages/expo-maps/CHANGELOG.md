@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `material3`, `lifecycle-runtime`, and `fragment-ktx` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Fix `scaleBarEnabled` being ignored by rendering a scale bar when the map zoom changes. ([#51380](https://github.com/expo/expo/pull/51380) by [@julienbornstein](https://github.com/julienbornstein))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Fix `isMyLocationEnabled` crashing the app with a `SecurityException` when the location permission has not been granted. The prop is now a request that is ignored without the permission, matching iOS. ([#49235](https://github.com/expo/expo/pull/49235) by [@dennytosp](https://github.com/dennytosp))
+- [iOS] Render `AppleMaps.Annotation` icons at the image size instead of stretching them into a fixed 50×50 frame. ([#49321](https://github.com/expo/expo/pull/49321) by [@L65FREAD](https://github.com/L65FREAD))
+- [Android] Fix `GoogleMaps.View` pan gestures being taken over by a parent `ScrollView`. ([#51021](https://github.com/expo/expo/pull/51021) by [@julienbornstein](https://github.com/julienbornstein))
+
 ## 58.0.10
 
 ### Patch Changes

@@ -10,6 +10,13 @@ export const CameraScreens = [
     },
   },
   {
+    name: 'Camera Permissions',
+    route: 'camera/permissions',
+    getComponent() {
+      return optionalRequire(() => require('../CameraPermissions/CameraPermissionsScreen'));
+    },
+  },
+  {
     name: 'Camera (barcode)',
     route: 'camera/expo-camera-barcode',
     getComponent() {

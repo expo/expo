@@ -7,7 +7,7 @@ describe(getGradleArgs, () => {
     { variant: 'debug', outputType: 'apk', task: 'app:assembleDebug' },
     { variant: 'release', outputType: 'apk', task: 'app:assembleRelease' },
   ] as const)(`returns the $task arguments`, ({ variant, outputType, task }) => {
-    expect(getGradleArgs({ variant, outputType })).toEqual([
+    expect(getGradleArgs({ variant, outputType, buildCache: true })).toEqual([
       task,
       '-x',
       'lint',

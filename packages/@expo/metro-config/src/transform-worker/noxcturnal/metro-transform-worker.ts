@@ -14,11 +14,6 @@ interface NoxcturnalFile {
   type: 'js/script' | 'js/module' | 'js/module/asset';
   ast?: unknown;
   functionMap: unknown;
-  inputSourceMap?: {
-    mappings: string;
-    names: string[];
-    originalCode: string;
-  };
   hasCjsExports?: boolean;
 }
 

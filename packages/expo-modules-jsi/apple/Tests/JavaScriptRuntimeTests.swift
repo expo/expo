@@ -1209,8 +1209,9 @@ struct JavaScriptRuntimeTests {
       await #expect(throws: Error.self) {
         _ = try await promise.await()
       }
-      // Only the test's own `promise` wrapper should be registered; the settler was never registered.
-      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
+      // Only the test's own `promise` wrapper and its stored rejection `JavaScriptError` should be
+      // registered; the settler was never registered.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 2)
     }
   }
 
@@ -1275,6 +1276,56 @@ struct JavaScriptRuntimeTests {
       #expect(!isDeferred)
       #expect(ranOffJSThread.value == true)
     }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `async function suspending off-thread releases the thrown error on the JavaScript thread`() async throws {
+    // An error can hold JSI values. The thread that threw it must not release it after the JavaScript thread
+    // rejected the promise, because the runtime can be gone by then.
+    final class ReleaseThreadError: Error, @unchecked Sendable {
+      private let jsThread: Thread
+      private let isThrownOnJSThread: Bool
+      private let onDeinit: @Sendable (_ isThrownOnJSThread: Bool, _ isReleasedOnJSThread: Bool) -> Void
+
+      init(jsThread: Thread, onDeinit: @escaping @Sendable (Bool, Bool) -> Void) {
+        self.jsThread = jsThread
+        self.isThrownOnJSThread = Thread.current === jsThread
+        self.onDeinit = onDeinit
+      }
+
+      deinit {
+        onDeinit(isThrownOnJSThread, Thread.current === jsThread)
+      }
+    }
+
+    // The settle task runs before the thread that rejects the promise continues.
+    let testRuntime = await ReleasableTestRuntime(dispatch: scheduleOnTestRuntimeAndWait)
+    let jsThread = await testRuntime.scheduler.run {
+      UncheckedSendable(value: Thread.current)
+    }
+    let released = AsyncStream<(isThrownOnJSThread: Bool, isReleasedOnJSThread: Bool)>.makeStream()
+
+    try await testRuntime.scheduler.runIsolated {
+      let runtime = try #require(testRuntime.runtime)
+      let fn = runtime.createAsyncFunction("rejectOffThread") { _, _, _ in
+        return { _ in
+          try await Task.sleep(nanoseconds: 1_000_000)
+          throw ReleaseThreadError(jsThread: jsThread.value) { isThrownOnJSThread, isReleasedOnJSThread in
+            released.continuation.yield((isThrownOnJSThread, isReleasedOnJSThread))
+            released.continuation.finish()
+          }
+        }
+      }
+      _ = try fn.call()
+    }
+
+    var release: (isThrownOnJSThread: Bool, isReleasedOnJSThread: Bool)?
+    for await value in released.stream {
+      release = value
+    }
+    #expect(release?.isThrownOnJSThread == false)
+    #expect(release?.isReleasedOnJSThread == true)
+    await testRuntime.tearDown()
   }
 
   @Test(.timeLimit(.minutes(1)))
@@ -1380,7 +1431,8 @@ struct JavaScriptRuntimeTests {
     // payloads while Hermes is still alive.
     let (resolveCollected, rejectCollected) = try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime!
-      #expect(runtime.longLivedObjects.count == 2)
+      // Two `PromiseSettler`s plus the pending `JavaScriptError`.
+      #expect(runtime.longLivedObjects.count == 3)
       runtime.longLivedObjects.clear()
       let bothCollected = {
         (weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false)

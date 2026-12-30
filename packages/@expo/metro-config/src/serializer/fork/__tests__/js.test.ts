@@ -265,4 +265,31 @@ describe(wrapModule, () => {
       },"/app/index.js",{"0":"/app/node_modules/bacon/index.js","1":"/app/node_modules/expo-mock/async-require/index.js","paths":{"/app/node_modules/bacon/index.js":"/node_modules/bacon/index.bundle?platform=web&dev=true&minify=false&modulesOnly=true&runModule=false"}});"
     `);
   });
+
+  it('fills in the module ID of a Static Hermes module factory', async () => {
+    const module = await parseModule('index.js', `require('./dep');`, {
+      dev: false,
+      minify: false,
+      type: 'module',
+      platform: 'ios',
+      unstable_transformProfile: 'hermes-stable',
+      customTransformOptions: { unstable_staticHermesOptimizedRequire: true },
+    });
+    const ids = new Map<string, number>();
+    const res = wrapModule(module, {
+      computedAsyncModulePaths: null,
+      createModuleId: (m) => {
+        if (!ids.has(m)) ids.set(m, ids.size);
+        return ids.get(m)!;
+      },
+      dev: false,
+      includeAsyncPaths: false,
+      projectRoot,
+      serverRoot: projectRoot,
+      splitChunks: false,
+    });
+    const placeholder = '_$$_METRO_MODULE_ID';
+    expect(res.src).toContain(`$SHBuiltin.moduleFactory(${'0'.padEnd(placeholder.length)},`);
+    expect(res.src).not.toContain(placeholder);
+  });
 });

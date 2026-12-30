@@ -1,18 +1,20 @@
-import { Platform, UnavailabilityError } from 'expo';
 import type { EventSubscription } from 'expo';
 
 import { NativeLocationModuleNext } from '../native';
 import type { NativeHeadingWatchHandleClass } from '../native';
-import type { Heading, HeadingWatchError, HeadingWatchStatus, WatchHeadingParams } from '../types';
+import type {
+  Heading,
+  HeadingWatchError,
+  HeadingWatchOptions,
+  HeadingWatchStatus,
+  WatchHeadingParams,
+} from '../types';
 
 export class HeadingWatchHandle {
   private readonly nativeHandle: NativeHeadingWatchHandleClass;
 
-  constructor(filter?: number) {
-    if (Platform.OS !== 'ios') {
-      throw new UnavailabilityError('expo-location', 'watchHeading');
-    }
-    this.nativeHandle = NativeLocationModuleNext.watchHeading(filter);
+  constructor(options: HeadingWatchOptions = {}) {
+    this.nativeHandle = NativeLocationModuleNext.watchHeading(options);
   }
 
   pause(): void {
@@ -25,6 +27,16 @@ export class HeadingWatchHandle {
 
   withFilter(degrees: number): this {
     this.nativeHandle.withFilter(degrees);
+    return this;
+  }
+
+  /**
+   * Stages whether the watcher uses location to report `trueHeading`. Applied on `restart()`.
+   *
+   * @return The same handle, for chaining.
+   */
+  withTrueHeading(enabled: boolean): this {
+    this.nativeHandle.withTrueHeading(enabled);
     return this;
   }
 
@@ -58,11 +70,11 @@ export class HeadingWatchHandle {
 }
 
 export function watchHeading({
-  filter,
   onHeading,
   onError,
+  ...options
 }: WatchHeadingParams): HeadingWatchHandle {
-  const handle = new HeadingWatchHandle(filter);
+  const handle = new HeadingWatchHandle(options);
   handle.addListener(onHeading, onError);
   return handle;
 }

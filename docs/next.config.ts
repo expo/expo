@@ -98,7 +98,7 @@ const nextConfig: NextConfig = {
           ...config.optimization.splitChunks.cacheGroups,
           webmcp: {
             name: 'webmcp',
-            test: /[/\\]ui[/\\]components[/\\]WebMcpTools[/\\](WebMcpTools|tools)\.tsx?$/,
+            test: /[/\\]ui[/\\]components[/\\]WebMcpTools[/\\](WebMcpTools|tools|ToolError)\.tsx?$/,
             chunks: 'initial',
             enforce: true,
             priority: 50,

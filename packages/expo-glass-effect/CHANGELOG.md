@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#53210](https://github.com/expo/expo/pull/53210) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.5
 
 ### Patch Changes

@@ -10,6 +10,7 @@ import expo.modules.filesystem.DestinationAlreadyExistsException
 import expo.modules.filesystem.DestinationContainsSourceException
 import expo.modules.filesystem.DestinationDoesNotExistException
 import expo.modules.filesystem.UnableToMoveException
+import expo.modules.filesystem.directChildOrNull
 import expo.modules.filesystem.unifiedfile.AssetFile
 import expo.modules.filesystem.unifiedfile.ContentProviderFile
 import expo.modules.filesystem.unifiedfile.JavaFile
@@ -61,6 +62,12 @@ sealed class CopyMoveStrategy(
       val sourceIsDir = source.isDirectory()
       val fileName = source.fileName
         ?: throw IllegalArgumentException("Source has no file name")
+      // The name can come from a content provider or from a URI that ends in "..". Only `file`
+      // passed the permission check, so the target has to be a direct child of it.
+      val child = {
+        file.directChildOrNull(fileName)
+          ?: throw IllegalArgumentException("Source file name is not a single path segment")
+      }
 
       val target: JavaFile = when {
         // Directory → File: error
@@ -68,7 +75,7 @@ sealed class CopyMoveStrategy(
         // Directory → Directory
         sourceIsDir && spec.isDirectory -> {
           if (file.exists()) {
-            JavaFile(File(file, fileName).toUri())
+            JavaFile(child().toUri())
           } else {
             if (file.parentFile?.exists() != true) {
               throw DestinationDoesNotExistException()
@@ -81,7 +88,7 @@ sealed class CopyMoveStrategy(
           if (!file.exists()) {
             throw DestinationDoesNotExistException()
           }
-          JavaFile(File(file, fileName).toUri())
+          JavaFile(child().toUri())
         }
         // File → File
         else -> {

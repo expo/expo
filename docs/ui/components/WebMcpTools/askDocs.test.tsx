@@ -68,9 +68,10 @@ describe(askKapaAsync, () => {
   it('rejects when Kapa reports an error', async () => {
     chatState = { error: 'captcha failed', isGeneratingAnswer: false };
 
-    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toThrow(
-      'Kapa could not answer: captcha failed'
-    );
+    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toMatchObject({
+      message: 'Kapa could not answer: captcha failed',
+      reason: 'kapa_error',
+    });
   });
 
   it('rejects when the agent aborts while the answer is still streaming', async () => {
@@ -85,5 +86,26 @@ describe(askKapaAsync, () => {
     controller.abort(new Error('stopped'));
 
     await expect(pending).rejects.toThrow('stopped');
+  });
+
+  it('rejects with kapa_timeout when Kapa does not finish in time', async () => {
+    jest.useFakeTimers();
+    try {
+      chatState = {
+        error: null,
+        isGeneratingAnswer: true,
+        latest: { status: 'streaming', answer: 'Use', sources: [] },
+      };
+
+      const pending = askKapaAsync('Hi', new AbortController().signal);
+      jest.advanceTimersByTime(60_000);
+
+      await expect(pending).rejects.toMatchObject({
+        message: 'Kapa did not answer within 60 seconds.',
+        reason: 'kapa_timeout',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

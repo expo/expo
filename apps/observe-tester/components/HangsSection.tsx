@@ -18,9 +18,10 @@ export function HangsSection() {
       <Text style={[styles.sectionHint, { color: theme.text.secondary }]}>
         Block a thread or use up memory. The events show in the session logs.
       </Text>
-      {HANG_TRIGGERS.map(({ title, description, run }) => (
+      {HANG_TRIGGERS.map(({ id, title, description, run }) => (
         <Button
-          key={title}
+          key={id}
+          testID={`hang-${id}`}
           title={title}
           description={description}
           onPress={run}

@@ -1,6 +1,7 @@
 'use strict';
 
-global.__DEV__ = true;
-
-// Workaround undefined ShadowRoot in react-native-web
-global.ShadowRoot = function () {};
+Object.assign(global, {
+  __DEV__: true,
+  // Workaround undefined ShadowRoot in react-native-web
+  ShadowRoot: function () {},
+});

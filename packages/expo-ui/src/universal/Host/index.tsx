@@ -3,7 +3,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
 import View from 'react-native-web/dist/exports/View';
 
-import { resolveMatchContents } from '../../utils/matchContents';
+import { resolveFitContents, resolveMatchContents } from '../../utils/matchContents';
 import { generatePrimaryColorScale, globalCss, type WebStyle } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
@@ -39,6 +39,7 @@ export function Host({
   ignoreSafeArea,
   layoutDirection,
   matchContents = false,
+  fitContents = false,
   onLayout,
   onLayoutContent,
   style,
@@ -57,6 +58,7 @@ export function Host({
         : undefined;
 
   const { horizontal, vertical } = resolveMatchContents(matchContents);
+  const fit = resolveFitContents(fitContents);
 
   return (
     <>
@@ -82,9 +84,15 @@ export function Host({
           primaryColorScale,
           ignoreSafeArea !== 'all' &&
             (ignoreSafeArea === 'keyboard' ? styles.safeAreaWithoutKeyboard : styles.safeArea),
-          horizontal && styles.fitWidth,
-          vertical && styles.fitHeight,
-          !horizontal && !vertical && useViewportSizeMeasurement && styles.matchViewport,
+          (horizontal || fit.horizontal) && styles.fitWidth,
+          (vertical || fit.vertical) && styles.fitHeight,
+          !horizontal &&
+            !vertical &&
+            !fit.horizontal &&
+            !fit.vertical &&
+            useViewportSizeMeasurement &&
+            styles.matchViewport,
+          fit.style as WebStyle,
           style as WebStyle,
         ]}
         {...rest}>

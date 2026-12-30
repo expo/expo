@@ -2,11 +2,24 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * @typedef {object} IosProduct
+ * @property {string} name
+ * @property {boolean} [sourceOnly]
+ * @property {boolean} [headersXCFramework]
+ * @property {boolean} [publishAbiDescriptor]
+ * @property {{ script: string, output: string }} [customBuild]
+ * @property {{ productName: string, variants?: { name: string }[] }[]} [spmPackages]
+ *
+ * @typedef {{ productName: string, directory: string, label: string }} SpmDependency
+ */
+
 const FLAVORS = ['debug', 'release'];
 
 export function readPublishedIosProducts(packageRoot = process.cwd()) {
   const configPath = path.join(packageRoot, 'spm.config.json');
   if (!fs.existsSync(configPath)) return null;
+  /** @type {{ publishPrebuilds?: boolean, products?: IosProduct[] }} */
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   if (config.publishPrebuilds !== true) return null;
   return (config.products ?? []).filter((product) => product.sourceOnly !== true);
@@ -15,6 +28,10 @@ export function readPublishedIosProducts(packageRoot = process.cwd()) {
 /** The rule of tools/src/prebuilds/SPMIdentifier.ts, which names the variant's build directory. */
 const SAFE_SPM_IDENTIFIER = /^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$/;
 
+/**
+ * @param {string} productName
+ * @param {unknown} name
+ */
 function assertSpmVariantName(productName, name) {
   if (typeof name === 'string' && SAFE_SPM_IDENTIFIER.test(name) && !name.includes('..')) return;
   throw new Error(
@@ -28,8 +45,10 @@ function assertSpmVariantName(productName, name) {
  * Each SPM dependency build to publish: the default one, staged at `xcframeworks/<product>`, and
  * each variant, staged at `xcframeworks/<product>-<variant>/<product>`. Both publish to
  * `spm-deps/<directory>`.
+ * @param {IosProduct[]} products
  */
 function getSpmDependencies(products) {
+  /** @type {Map<string, SpmDependency>} */
   const dependencies = new Map();
   for (const product of products) {
     if (product.customBuild) continue;
@@ -45,6 +64,11 @@ function getSpmDependencies(products) {
   return [...dependencies.values()];
 }
 
+/**
+ * @param {string} packageRoot
+ * @param {SpmDependency} dependency
+ * @param {string} flavor
+ */
 function rawSpmDependencyPath(packageRoot, { productName, directory }, flavor) {
   return path.join(
     packageRoot,
@@ -56,10 +80,16 @@ function rawSpmDependencyPath(packageRoot, { productName, directory }, flavor) {
   );
 }
 
+/**
+ * @param {string} root
+ * @param {SpmDependency} dependency
+ * @param {string} flavor
+ */
 function publishedSpmDependencyPath(root, { productName, directory }, flavor) {
   return path.join(root, 'spm-deps', directory, flavor, `${productName}.xcframework`);
 }
 
+/** @param {IosProduct} product */
 function getFlavors(product) {
   const headers = product.headersXCFramework === true ? ['headers'] : [];
   if (!product.customBuild) return [...FLAVORS, ...headers];
@@ -76,6 +106,12 @@ function getFlavors(product) {
   return headers;
 }
 
+/**
+ * @param {string} packageRoot
+ * @param {IosProduct} product
+ * @param {string} flavor
+ * @param {string} root
+ */
 function expectedPaths(packageRoot, product, flavor, root) {
   const directory = path.join(packageRoot, root, flavor, 'xcframeworks');
   const name = flavor === 'headers' ? `${product.name}Headers` : product.name;
@@ -89,6 +125,10 @@ function expectedPaths(packageRoot, product, flavor, root) {
 
 const ABI_FILE = 'arm64-apple-ios-simulator.abi.json';
 
+/**
+ * @param {string} packageRoot
+ * @param {IosProduct} product
+ */
 function abiPaths(packageRoot, product) {
   const { framework } = expectedPaths(packageRoot, product, 'release', '.expo-prebuild/output');
   return {
@@ -104,6 +144,10 @@ function abiPaths(packageRoot, product) {
   };
 }
 
+/**
+ * @param {string} directory
+ * @param {string} description
+ */
 function requireDirectory(directory, description) {
   let stat;
   try {
@@ -115,10 +159,15 @@ function requireDirectory(directory, description) {
   }
 }
 
+/**
+ * @param {string} directory
+ * @param {string} description
+ */
 function requireRawXCFramework(directory, description) {
   try {
     requireDirectory(directory, description);
   } catch (error) {
+    if (!(error instanceof Error)) throw error;
     throw new Error(
       `${error.message}\nRun \`et prebuild-package-for-publish\` in this package to rebuild the prebuilds.`
     );
@@ -190,6 +239,10 @@ export function validatePublishedIosPrebuilds(packageRoot = process.cwd()) {
   return true;
 }
 
+/**
+ * @param {string} [packageRoot]
+ * @param {(command: string, args: string[], options: { encoding: 'utf8' }) => { status: number | null, stderr: string }} [runTar]
+ */
 export function stageIosPrebuilds(packageRoot = process.cwd(), runTar = spawnSync) {
   const stagingRoot = path.join(packageRoot, 'prebuilds');
   const products = readPublishedIosProducts(packageRoot);

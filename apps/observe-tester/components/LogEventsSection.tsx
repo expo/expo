@@ -131,6 +131,7 @@ export function LogEventsSection() {
         return (
           <Button
             key={severity}
+            testID={`log-event-${severity}`}
             title={title}
             description={description}
             onPress={() =>

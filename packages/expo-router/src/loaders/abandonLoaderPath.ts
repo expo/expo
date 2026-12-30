@@ -3,7 +3,7 @@ import type { LoaderContextValue } from './LoaderContext';
 /** Abandons an unobserved pending loader without disturbing settled or replacement state. */
 export function abandonLoaderPath({ client, store }: LoaderContextValue, path: string): void {
   const entry = store.get(path);
-  if (!(entry instanceof Promise)) {
+  if (entry?.status !== 'pending') {
     return;
   }
 

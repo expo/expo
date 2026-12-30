@@ -9,6 +9,10 @@ class Asset: SharedObject {
   private let assetMapper: AssetMapper
   var phAsset: PHAsset?
 
+  private var temporaryDirectory: URL {
+    appContext?.config.temporaryDirectory ?? FileManager.default.temporaryDirectory
+  }
+
   init(id: String, assetMapper: AssetMapper) {
     self.id = id
     self.localIdentifier = String(id.dropFirst("ph://".count))
@@ -87,7 +91,7 @@ class Asset: SharedObject {
 
   func getLivePhotoVideoUri() async throws -> String? {
     let phAsset = try await requirePHAsset()
-    return try await LivePhotoVideoUriExtractor.extract(from: phAsset)?.absoluteString
+    return try await LivePhotoVideoUriExtractor.extract(from: phAsset, temporaryDirectory: temporaryDirectory)?.absoluteString
   }
 
   func getIsInCloud() async throws -> Bool {
@@ -127,7 +131,7 @@ class Asset: SharedObject {
     guard try await getMediaType() == MediaTypeNext.IMAGE else {
       return [:]
     }
-    let uri = try await UriExtractor.extract(from: phAsset, version: .CURRENT)
+    let uri = try await UriExtractor.extract(from: phAsset, version: .CURRENT, temporaryDirectory: temporaryDirectory)
     guard let ciImage = CIImage(contentsOf: uri) else {
       return [:]
     }
@@ -136,12 +140,12 @@ class Asset: SharedObject {
 
   func getUri(options: AssetUriOptions) async throws -> String {
     let phAsset = try await requirePHAsset()
-    return try await assetMapper.mapUri(phAsset, version: options.version)
+    return try await assetMapper.mapUri(phAsset, version: options.version, temporaryDirectory: temporaryDirectory)
   }
 
   func getInfo() async throws -> AssetInfo {
     let phAsset = try await requirePHAsset()
-    return try await assetMapper.toDto(phAsset)
+    return try await assetMapper.toDto(phAsset, temporaryDirectory: temporaryDirectory)
   }
 
   func getAlbums() async throws -> [Album] {

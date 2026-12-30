@@ -1,5 +1,6 @@
 {
   "extends": "@expo/internal-scripts/tsconfig.base",
+  "exclude": ["./fixtures/*.js", "./fixtures/all-*.ts"],
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "."

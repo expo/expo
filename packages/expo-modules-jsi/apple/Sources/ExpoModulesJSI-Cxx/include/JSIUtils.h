@@ -11,6 +11,9 @@
 #include <type_traits>
 #include <utility>
 #include <TargetConditionals.h>
+#if defined(__ARM_NEON)
+#include <arm_neon.h>
+#endif
 
 // `jsi.h` only forward-declares `jsi::Instrumentation`.
 #include <jsi/instrumentation.h>
@@ -216,6 +219,10 @@ inline const jsi::Value valueFromError(jsi::IRuntime &runtime, const jsi::JSErro
   return jsi::Value(runtime, error.value());
 }
 
+inline std::string messageFromError(const jsi::JSError &error) {
+  return error.getMessage();
+}
+
 inline jsi::JSError errorFromValue(jsi::IRuntime &runtime, jsi::Value value) {
   return jsi::JSError(runtime, std::move(value));
 }
@@ -398,6 +405,49 @@ inline bool callFunctionInto(jsi::IRuntime &runtime, const jsi::Function &functi
   });
 }
 
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::PropNameID &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::String &name,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = object.getProperty(runtime, name);
+  });
+}
+
+inline bool getPropertyNamesInto(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = jsi::Value(object.getPropertyNames(runtime));
+  });
+}
+
+inline bool getValueAtIndexInto(
+  jsi::IRuntime &runtime,
+  const jsi::Array &array,
+  size_t index,
+  jsi::Value *_Nonnull result
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    *result = array.getValueAtIndex(runtime, index);
+  });
+}
+
 inline jsi::Value callFunctionWithThis(jsi::IRuntime &runtime, const jsi::Function &function, const jsi::Object &jsThis, const jsi::Value *_Nullable args, size_t count) {
   return expo::CppError::tryCatch(runtime, [&] {
     return function.callWithThis(runtime, jsThis, args, count);
@@ -500,6 +550,46 @@ inline void getPropNameIdData(
   };
   propNameId.getPropNameIdData(runtime, forward);
 #endif
+}
+
+/**
+ Whether every one of the `count` UTF-16 code units is ASCII. Stops at the first block with a
+ non-ASCII unit, so text that starts with one costs almost nothing.
+ */
+inline bool isAsciiUtf16(const uint16_t *units, size_t count) noexcept {
+  size_t index = 0;
+#if defined(__ARM_NEON)
+  for (; index + 32 <= count; index += 32) {
+    uint16x8_t a = vorrq_u16(vld1q_u16(units + index), vld1q_u16(units + index + 8));
+    uint16x8_t b = vorrq_u16(vld1q_u16(units + index + 16), vld1q_u16(units + index + 24));
+    if (vmaxvq_u16(vorrq_u16(a, b)) > 0x7F) {
+      return false;
+    }
+  }
+#endif
+  uint16_t accumulated = 0;
+  for (; index < count; index++) {
+    accumulated |= units[index];
+  }
+  return accumulated <= 0x7F;
+}
+
+/**
+ Writes the low byte of each of the `count` UTF-16 code units to `output`. For ASCII-only units,
+ that is their UTF-8 encoding.
+ */
+inline void narrowUtf16(const uint16_t *units, size_t count, uint8_t *output) noexcept {
+  size_t index = 0;
+#if defined(__ARM_NEON)
+  for (; index + 16 <= count; index += 16) {
+    uint8x8_t low = vmovn_u16(vld1q_u16(units + index));
+    uint8x8_t high = vmovn_u16(vld1q_u16(units + index + 8));
+    vst1q_u8(output + index, vcombine_u8(low, high));
+  }
+#endif
+  for (; index < count; index++) {
+    output[index] = static_cast<uint8_t>(units[index]);
+  }
 }
 
 template <typename T>

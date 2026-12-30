@@ -1,83 +1,11 @@
-import type {
-  ExportedAvailability,
-  ExportedEvent,
-  ExportedFunction,
-  ExportedJSClass,
-  ExportedProperty,
-  ExportedSurface,
-  TypeNode,
-} from 'expo-modules-macros';
+import type { TypeNode } from 'expo-modules-macros';
 
-import { renderSurface, type PackageManifest } from '../renderSurface';
-
-/** A type with the `platforms` of every declaration and member left out. */
-type WithoutPlatforms<T> = T extends (infer Element)[]
-  ? WithoutPlatforms<Element>[]
-  : T extends object
-    ? { [K in keyof T as K extends 'platforms' ? never : K]: WithoutPlatforms<T[K]> }
-    : T;
-
-/** A surface as the tests write it: the renderer doesn't read platforms, so they are left out. */
-type SurfaceFixture = WithoutPlatforms<ExportedSurface>;
-
-const IOS: ExportedAvailability = { platforms: [{ name: 'iOS' }] };
-
-/** The `package.json` of the package that the fixtures come from. */
-const MANIFEST: PackageManifest = {
-  path: '/repo/packages/expo-video/package.json',
-  name: 'expo-video',
-};
+import { renderSurface, type RenderSurfaceOptions } from '../renderSurface';
+import { emptySurface, withPlatforms, type SurfaceFixture } from './surfaceFixture';
 
 /** Renders the fixture with every declaration and member built for iOS. */
-function render(fixture: SurfaceFixture, manifest = MANIFEST) {
-  const fn = (f: WithoutPlatforms<ExportedFunction>): ExportedFunction => ({ ...f, ...IOS });
-  const property = (p: WithoutPlatforms<ExportedProperty>): ExportedProperty => ({ ...p, ...IOS });
-  const event = (e: WithoutPlatforms<ExportedEvent>): ExportedEvent => ({ ...e, ...IOS });
-  const jsClass = (c: WithoutPlatforms<ExportedJSClass>): ExportedJSClass => ({
-    ...c,
-    ...IOS,
-    initializer: c.initializer && { ...c.initializer, ...IOS },
-    functions: c.functions.map(fn),
-    properties: c.properties.map(property),
-    events: c.events.map(event),
-  });
-  return renderSurface(
-    {
-      enums: fixture.enums.map((e) => ({
-        ...e,
-        ...IOS,
-        cases: e.cases.map((c) => ({ ...c, ...IOS })),
-      })),
-      records: fixture.records.map((r) => ({
-        ...r,
-        ...IOS,
-        properties: r.properties.map((p) => ({ ...p, ...IOS })),
-      })),
-      unions: fixture.unions.map((u) => ({
-        ...u,
-        ...IOS,
-        members: u.members.map((m) => ({ ...m, ...IOS })),
-      })),
-      sharedObjects: fixture.sharedObjects.map(jsClass),
-      classes: fixture.classes.map(jsClass),
-      modules: fixture.modules.map((m) => ({
-        ...m,
-        ...IOS,
-        functions: m.functions.map(fn),
-        properties: m.properties.map(property),
-        events: m.events.map(event),
-      })),
-      views: fixture.views.map((v) => ({
-        ...v,
-        ...IOS,
-        props: v.props?.map((p) => ({ ...p, ...IOS })),
-        events: v.events?.map((e) => ({ ...e, ...IOS })),
-        functions: v.functions.map(fn),
-        properties: v.properties.map(property),
-      })),
-    },
-    manifest
-  );
+function render(fixture: SurfaceFixture, options?: RenderSurfaceOptions) {
+  return renderSurface(withPlatforms(fixture), options);
 }
 
 const Bool: TypeNode = { kind: 'primitive', name: 'Bool', typeof: 'boolean' };
@@ -209,16 +137,6 @@ const sampleSurface: SurfaceFixture = {
       ],
     },
   ],
-};
-
-const emptySurface: SurfaceFixture = {
-  modules: [],
-  sharedObjects: [],
-  classes: [],
-  records: [],
-  enums: [],
-  unions: [],
-  views: [],
 };
 
 describe(renderSurface, () => {
@@ -353,6 +271,7 @@ export declare class MathUtils {
 
 export declare class Shapes extends NativeModule {
   length(point: Point): number;
+  Point: typeof Point;
 }
 `
     );
@@ -569,6 +488,40 @@ export declare class M extends NativeModule {
     expect(result.warnings).toEqual([]);
     expect(result.source).toContain('readonly "some-name": number;');
     expect(result.source).toContain('"do-it"(default_: number): void;');
+  });
+
+  it('gives each parameter a name that strict mode accepts and no other parameter has', () => {
+    const result = render({
+      ...emptySurface,
+      modules: [
+        {
+          name: 'M',
+          jsName: 'M',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [],
+          functions: [
+            {
+              name: 'invoke',
+              jsName: 'invoke',
+              parameters: ['arguments', 'eval', '_', '_'].map((name) => ({
+                label: '_',
+                name,
+                type: Int,
+                optional: false,
+              })),
+              async: false,
+              throws: false,
+              static: false,
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.source).toContain(
+      'invoke(arguments_: number, eval_: number, _: number, arg3: number): void;'
+    );
   });
 
   it('escapes line terminators in quoted member names', () => {
@@ -823,6 +776,123 @@ export declare class M extends NativeModule {
     ]);
   });
 
+  it('leaves out the private members, whose JS names start with two underscores', () => {
+    const property = (name: string, jsName: string, type: TypeNode) => ({
+      name,
+      jsName,
+      type,
+      readonly: true,
+      static: false,
+    });
+    const fn = (name: string) => ({
+      name,
+      jsName: name,
+      parameters: [],
+      async: false,
+      throws: false,
+      static: false,
+    });
+    const result = render({
+      ...emptySurface,
+      sharedObjects: [
+        {
+          name: 'State',
+          jsName: 'State',
+          file: FILE,
+          events: [],
+          properties: [
+            property('isState', '__expo_state__', Bool),
+            property('value', 'value', Double),
+          ],
+          functions: [fn('__reset'), fn('reset')],
+        },
+      ],
+      modules: [
+        {
+          name: 'ExpoState',
+          jsName: 'ExpoState',
+          file: FILE,
+          classes: [],
+          events: [],
+          properties: [property('version', '__version', Str)],
+          functions: [fn('__install')],
+        },
+      ],
+      views: [
+        {
+          name: 'StateView',
+          jsName: 'StateView',
+          propsType: 'StateViewProps',
+          file: FILE,
+          props: [],
+          events: [],
+          properties: [property('isStateView', '__brand', Bool)],
+          functions: [fn('__focus')],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export declare class State extends SharedObject {
+  private constructor();
+  readonly value: number;
+  reset(): void;
+}`);
+    expect(result.source).toContain('export declare class ExpoState extends NativeModule {');
+    expect(result.source).toContain('export type StateViewRef = HostInstance;');
+    expect(result.source).not.toContain('__');
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('declares the classes of a module as its members, like native', () => {
+    const jsClass = (name: string, jsName: string) => ({
+      name,
+      jsName,
+      file: FILE,
+      events: [],
+      properties: [],
+      functions: [],
+    });
+    const result = render({
+      ...emptySurface,
+      sharedObjects: [jsClass('Database.Statement', 'Statement')],
+      classes: [jsClass('Row', 'Row')],
+      modules: [
+        {
+          name: 'SQLiteModule',
+          jsName: 'ExpoSQLite',
+          file: FILE,
+          events: [],
+          functions: [],
+          properties: [{ name: 'Row', jsName: 'Row', type: Str, readonly: true, static: false }],
+          // The scan found no class named `Cursor`, so it has no JS name.
+          classes: [
+            { name: 'Database.Statement', jsName: 'Statement' },
+            { name: 'Row', jsName: 'Row' },
+            { name: 'Cursor' },
+          ],
+        },
+      ],
+    });
+    expect(result.source).toContain(`export declare class ExpoSQLite extends NativeModule {
+  readonly Row: string;
+  Statement: typeof Statement;
+}`);
+    expect(result.warnings).toEqual([
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'SQLiteModule.Row',
+        message: "another member already uses the JS name 'Row', so this one was skipped",
+      },
+      {
+        kind: 'skipped',
+        file: FILE,
+        location: 'SQLiteModule.Cursor',
+        message:
+          "the scan found no @SharedObject or @JSClass class named 'Cursor', so the module has no member for it",
+      },
+    ]);
+  });
+
   it('keeps functions sharing a JS name, which TypeScript reads as overloads', () => {
     const fn = (name: string, type: TypeNode) => ({
       name,
@@ -942,22 +1012,15 @@ export declare class M extends NativeModule {
     });
     expect(result.warnings).toEqual([]);
     expect(result.source).toContain(
-      [
-        'export enum DigestAlgorithm {',
-        "  sha1 = 'SHA-1',",
-        "  sha256 = 'SHA-256',",
-        "  quoted = 'it\\'s',",
-        "  plain = 'plain',",
-        '}',
-      ].join('\n')
+      "export type DigestAlgorithm = 'SHA-1' | 'SHA-256' | 'it\\'s' | 'plain';\n"
     );
     expect(result.source).toContain('algorithm: DigestAlgorithm;');
-    expect(result.source!.indexOf('export enum DigestAlgorithm')).toBeLessThan(
+    expect(result.source!.indexOf('export type DigestAlgorithm')).toBeLessThan(
       result.source!.indexOf('export type Options')
     );
   });
 
-  it('renders an integer enum with the written raw values and leaves the carried ones to TS', () => {
+  it('renders an integer enum as a union of numeric literals, filling in implicit cases', () => {
     const result = render({
       ...emptySurface,
       enums: [
@@ -965,17 +1028,22 @@ export declare class M extends NativeModule {
           name: 'KeySize',
           file: FILE,
           rawType: Int,
-          cases: [{ name: 'a' }, { name: 'b' }, { name: 'c', rawValue: '5' }, { name: 'd' }],
+          cases: [
+            { name: 'a' },
+            { name: 'b' },
+            { name: 'c', rawValue: '5' },
+            { name: 'd' },
+            { name: 'e', rawValue: '-2' },
+            { name: 'f' },
+          ],
         },
       ],
     });
     expect(result.warnings).toEqual([]);
-    expect(result.source).toContain(
-      ['export enum KeySize {', '  a,', '  b,', '  c = 5,', '  d,', '}'].join('\n')
-    );
+    expect(result.source).toContain('export type KeySize = 0 | 1 | 5 | 6 | -2 | -1;\n');
   });
 
-  it('normalizes integer literals in any base to decimal, as Swift reads them', () => {
+  it('normalizes numeric literals in any base to decimal, as Swift reads them', () => {
     const result = render({
       ...emptySurface,
       enums: [
@@ -996,19 +1064,7 @@ export declare class M extends NativeModule {
       ],
     });
     expect(result.warnings).toEqual([]);
-    expect(result.source).toContain(
-      [
-        'export enum Bases {',
-        '  octalLooking = 123,',
-        '  hex = 255,',
-        '  binary = 5,',
-        '  octal = 15,',
-        '  separated = 1000,',
-        '  negative = -1,',
-        '  decimal = 1.5,',
-        '}',
-      ].join('\n')
-    );
+    expect(result.source).toContain('export type Bases = 123 | 255 | 5 | 15 | 1000 | -1 | 1.5;\n');
   });
 
   it('renders an integer enum with a raw value TS would evaluate differently as number and warns', () => {
@@ -1038,7 +1094,57 @@ export declare class M extends NativeModule {
     ]);
   });
 
-  it('quotes an enum case name that is not an identifier', () => {
+  it.each([
+    ['an underscore-only prefixed literal', '0x_'],
+    ['an overflowing decimal literal', `${'9'.repeat(320)}.5`],
+  ])('renders a numeric enum with %s as number and warns without throwing', (_, rawValue) => {
+    const result = render({
+      ...emptySurface,
+      enums: [
+        {
+          name: 'Edge',
+          file: FILE,
+          rawType: Double,
+          cases: [{ name: 'bad', rawValue }],
+        },
+      ],
+    });
+    expect(result.source).toContain('export type Edge = number;');
+    expect(result.warnings).toEqual([
+      {
+        kind: 'loosened',
+        file: FILE,
+        location: 'Edge.bad',
+        message: `raw value '${rawValue}' cannot be evaluated without compiling, so the enum was rendered as number`,
+      },
+    ]);
+  });
+
+  it('renders a numeric enum with an implicit case after a non-integer raw value as number and warns', () => {
+    const result = render({
+      ...emptySurface,
+      enums: [
+        {
+          name: 'Scale',
+          file: FILE,
+          rawType: Double,
+          cases: [{ name: 'half', rawValue: '0.5' }, { name: 'next' }],
+        },
+      ],
+    });
+    expect(result.source).toContain('export type Scale = number;');
+    expect(result.warnings).toEqual([
+      {
+        kind: 'loosened',
+        file: FILE,
+        location: 'Scale.next',
+        message:
+          'implicit raw value after a non-integer raw value cannot be evaluated, so the enum was rendered as number',
+      },
+    ]);
+  });
+
+  it('renders string enum raw values regardless of case identifier spelling', () => {
     const result = render({
       ...emptySurface,
       enums: [
@@ -1050,11 +1156,7 @@ export declare class M extends NativeModule {
         },
       ],
     });
-    expect(result.source).toContain(
-      ['export enum Odd {', '  "kebab-case" = \'kebab-case\',', "  default = 'default',", '}'].join(
-        '\n'
-      )
-    );
+    expect(result.source).toContain("export type Odd = 'kebab-case' | 'default';\n");
   });
 
   it('drops the backticks Swift needs around reserved words from every name', () => {
@@ -1065,7 +1167,7 @@ export declare class M extends NativeModule {
           name: 'Kind',
           file: FILE,
           rawType: Str,
-          cases: [{ name: '`default`', rawValue: 'd' }],
+          cases: [{ name: '`default`', rawValue: 'd' }, { name: '`case`' }],
         },
       ],
       modules: [
@@ -1093,18 +1195,18 @@ export declare class M extends NativeModule {
       ],
     });
     expect(result.warnings).toEqual([]);
-    expect(result.source).toContain("  default = 'd',");
+    expect(result.source).toContain("export type Kind = 'd' | 'case';");
     expect(result.source).toContain('  readonly class: number;');
     expect(result.source).toContain('  default(in_: number): number;');
   });
 
-  it('renders an empty enum as an empty TS enum', () => {
+  it('renders an empty enum as never', () => {
     const result = render({
       ...emptySurface,
       enums: [{ name: 'Empty', file: FILE, rawType: Int, cases: [] }],
     });
     expect(result.warnings).toEqual([]);
-    expect(result.source).toContain('export enum Empty {}\n');
+    expect(result.source).toContain('export type Empty = never;\n');
   });
 
   it('renders an enum without a raw type as unknown and warns', () => {
@@ -1458,7 +1560,7 @@ export declare class M extends NativeModule<MEvents> {}
       ],
     });
     expect(result.warnings).toEqual([]);
-    expect(result.source).toContain('export enum Encoding {}');
+    expect(result.source).toContain('export type Encoding = never;');
     expect(result.source).toContain('encoding: Encoding;');
     expect(result.source).toContain('export type Inner = {};');
     expect(result.source).toContain('export type Value = Inner;');
@@ -1815,10 +1917,7 @@ export declare class M extends NativeModule<MEvents> {}
 
 import type { HostInstance, NativeSyntheticEvent, ViewProps } from 'react-native';
 
-export enum Quality {
-  low = 'low',
-  high = 'high',
-}
+export type Quality = 'low' | 'high';
 
 export type LoadError = {
   message?: string;
@@ -2050,7 +2149,7 @@ export type CardView = React.ComponentType<CardViewProps>;
       });
       expect(result.source).toContain('export type NativePackage = {};');
       expect(result.source).not.toContain('Video: Video;');
-      expect(result.source).not.toContain('requireOptionalNative');
+      expect(result.source).not.toContain('requireNative');
       expect(result.warnings).toEqual([
         {
           kind: 'skipped',
@@ -2062,48 +2161,604 @@ export type CardView = React.ComponentType<CardViewProps>;
       ]);
     });
 
-    it('is the default export of the file, from requireOptionalNative with the name of the package', () => {
+    it('emits only type imports and does not default-export the native package', () => {
       const result = render({ ...emptySurface, modules: [module('Video', 'public')] });
       expect(result.warnings).toEqual([]);
-      expect(result.source).toContain(
-        "import { requireOptionalNative, type NativeModule } from 'expo';\n"
-      );
-      expect(result.source).toMatch(
-        /\nexport type NativePackage = {\n  Video: Video;\n};\n\nexport default requireOptionalNative<NativePackage>\('expo-video'\);\n$/
-      );
-    });
-
-    it('is not exported, with a warning, when the package has no name', () => {
-      const manifest = { path: '/pkg/package.json', name: null };
-      const result = render({ ...emptySurface, modules: [module('Video', 'public')] }, manifest);
-      expect(result.source).toContain('export type NativePackage = {');
+      expect(result.source).toContain("import type { NativeModule } from 'expo';\n");
+      expect(result.source).toMatch(/\nexport type NativePackage = {\n  Video: Video;\n};\n$/);
+      expect(result.source).not.toContain('export default');
+      expect(result.source).not.toContain('requireNative');
       expect(result.source).not.toContain('requireOptionalNative');
-      expect(result.warnings).toEqual([
-        {
-          kind: 'skipped',
-          file: '/pkg/package.json',
-          location: 'name',
-          message:
-            'the package has no name, so the file does not export its native package. Add the npm name of the package',
-        },
-      ]);
     });
 
-    it('takes the name of the requireOptionalNative import from the declarations', () => {
+    it('does not reserve requireNative or requireOptionalNative', () => {
       const result = render({
         ...emptySurface,
-        modules: [module('Video', 'public'), module('requireOptionalNative', 'public')],
+        modules: [
+          module('Video', 'public'),
+          module('requireNative', 'public'),
+          module('requireOptionalNative', 'public'),
+        ],
       });
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain('export declare class requireNative extends');
+      expect(result.source).toContain('export declare class requireOptionalNative extends');
+      expect(result.source).not.toContain('export default');
+    });
+  });
+
+  describe('custom type mappings', () => {
+    function moduleWithMethod(paramType: TypeNode, returnType?: TypeNode): SurfaceFixture {
+      return {
+        ...emptySurface,
+        modules: [
+          {
+            name: 'DemoModule',
+            jsName: 'Demo',
+            accessLevel: 'public',
+            file: FILE,
+            events: [],
+            classes: [],
+            properties: [],
+            functions: [
+              {
+                name: 'run',
+                jsName: 'run',
+                parameters: [{ label: 'input', name: 'input', type: paramType, optional: false }],
+                returns: returnType,
+                async: false,
+                throws: false,
+                static: false,
+              },
+            ],
+          },
+        ],
+      };
+    }
+
+    it('renders unresolved refs with inline TypeScript types without warnings or imports', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'CGPoint' },
+          { kind: 'ref', typeof: 'object', name: 'UIColor' }
+        ),
+        {
+          types: {
+            CGPoint: '{ x: number; y: number }',
+            UIColor: 'string | number',
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain('run(input: { x: number; y: number }): string | number;');
+      expect(result.source).toContain("import type { NativeModule } from 'expo';\n");
+    });
+
+    it('imports external types and defaults the imported name from the Swift key', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'ExpoImage.ImageRef' },
+          { kind: 'ref', typeof: 'object', name: 'UIImage' }
+        ),
+        {
+          types: {
+            'ExpoImage.ImageRef': { from: 'expo-image' },
+            UIImage: { from: 'expo-image', name: 'ImageSource' },
+            Unused: { from: 'unused-pkg', name: 'UnusedType' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain("import type { ImageRef, ImageSource } from 'expo-image';\n");
+      expect(result.source).not.toContain('unused-pkg');
+      expect(result.source).toContain('run(input: ImageRef): ImageSource;');
+    });
+
+    it('merges imported custom types into existing expo and react-native imports', () => {
+      const result = render(
+        {
+          ...moduleWithMethod(
+            { kind: 'ref', typeof: 'object', name: 'Color' },
+            { kind: 'ref', typeof: 'object', name: 'CustomCore' }
+          ),
+          views: [
+            {
+              name: 'CardView',
+              jsName: 'CardView',
+              propsType: 'CardProps',
+              accessLevel: 'public',
+              file: FILE,
+              props: [],
+              events: [],
+              functions: [],
+              properties: [],
+            },
+          ],
+        },
+        {
+          types: {
+            Color: { from: 'react-native', name: 'ColorValue' },
+            CustomCore: { from: 'expo', name: 'EventSubscription' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(
+        "import type { EventSubscription, NativeModule } from 'expo';\n"
+      );
+      expect(result.source).toContain(
+        "import type { ColorValue, HostInstance, ViewProps } from 'react-native';\n"
+      );
+      expect(result.source).toContain('run(input: ColorValue): EventSubscription;');
+    });
+
+    it('maps SharedRef<T> and unmodeled Swift types', () => {
+      const result = render(
+        moduleWithMethod(
+          {
+            kind: 'sharedRef',
+            typeof: 'object',
+            native: { kind: 'ref', typeof: 'object', name: 'UIImage' },
+          },
+          { kind: 'unknown', text: 'any Sendable' }
+        ),
+        {
+          types: {
+            'SharedRef<UIImage>': { from: 'expo-image', name: 'ImageRef' },
+            'any Sendable': 'Record<string, unknown>',
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain("import type { ImageRef } from 'expo-image';\n");
+      expect(result.source).toContain('run(input: ImageRef): Record<string, unknown>;');
+    });
+
+    it('supports aliasing imported types with "as" and omits redundant aliases', () => {
+      const result = render(
+        {
+          ...moduleWithMethod(
+            { kind: 'ref', typeof: 'object', name: 'ExternalOptions' },
+            { kind: 'ref', typeof: 'object', name: 'Asset' }
+          ),
+          records: [
+            {
+              name: 'Options',
+              file: FILE,
+              properties: [{ name: 'flag', type: Bool, optional: false, required: true }],
+            },
+          ],
+        },
+        {
+          types: {
+            ExternalOptions: { from: 'other-pkg', name: 'Options', as: 'ExternalOptions' },
+            Asset: { from: 'other-pkg', name: 'Asset', as: 'Asset' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(
+        "import type { Asset, Options as ExternalOptions } from 'other-pkg';\n"
+      );
+      expect(result.source).toContain('run(input: ExternalOptions): Asset;');
+    });
+
+    it('prefers local scanned declarations over custom mappings, and custom mappings over core types', () => {
+      const result = render(
+        {
+          ...moduleWithMethod(
+            { kind: 'ref', typeof: 'object', name: 'Options', refKind: 'record' },
+            { kind: 'ref', typeof: 'object', name: 'TypedArray' }
+          ),
+          records: [
+            {
+              name: 'Options',
+              file: FILE,
+              properties: [{ name: 'flag', type: Bool, optional: false, required: true }],
+            },
+          ],
+        },
+        {
+          types: {
+            Options: 'string',
+            TypedArray: 'Uint8Array',
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain('run(input: Options): Uint8Array;');
+      expect(result.source).not.toContain('TypedArray');
+    });
+
+    it('deduplicates identical imports referenced by multiple Swift types', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'UIImage' },
+          {
+            kind: 'sharedRef',
+            typeof: 'object',
+            native: { kind: 'ref', typeof: 'object', name: 'UIImage' },
+          }
+        ),
+        {
+          types: {
+            UIImage: { from: 'expo-image', name: 'ImageRef' },
+            'SharedRef<UIImage>': { from: 'expo-image', name: 'ImageRef' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain("import type { ImageRef } from 'expo-image';\n");
+      expect(result.source).toContain('run(input: ImageRef): ImageRef;');
+    });
+
+    it('warns and falls back to unknown when a custom import conflicts with a local declaration', () => {
+      const result = render(
+        {
+          ...moduleWithMethod({ kind: 'ref', typeof: 'object', name: 'ExternalOptions' }),
+          records: [
+            {
+              name: 'Options',
+              file: FILE,
+              properties: [{ name: 'flag', type: Bool, optional: false, required: true }],
+            },
+          ],
+        },
+        {
+          types: {
+            ExternalOptions: { from: 'other-pkg', name: 'Options' },
+          },
+        }
+      );
+
+      expect(result.source).toContain('run(input: unknown): void;');
+      expect(result.source).not.toContain('other-pkg');
       expect(result.warnings).toEqual([
         {
-          kind: 'skipped',
+          kind: 'unknown',
           file: FILE,
-          location: 'requireOptionalNativeModule',
+          location: 'DemoModule.run(input)',
           message:
-            "the TypeScript name 'requireOptionalNative' belongs to the function imported from 'expo', so this declaration was skipped",
+            "mapped type 'ExternalOptions' imports 'Options' from 'other-pkg', which conflicts with a declaration in this file; set \"as\" in typegen.types to alias it, rendered as unknown",
         },
       ]);
-      expect(result.source).toContain('export default requireOptionalNative<NativePackage>');
+    });
+
+    it('warns and falls back to unknown when two custom imports bind the same local name from different modules', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'First' },
+          { kind: 'ref', typeof: 'object', name: 'Second' }
+        ),
+        {
+          types: {
+            First: { from: 'pkg-a', name: 'Item' },
+            Second: { from: 'pkg-b', name: 'Item' },
+          },
+        }
+      );
+
+      expect(result.source).toContain("import type { Item } from 'pkg-a';\n");
+      expect(result.source).not.toContain('pkg-b');
+      expect(result.source).toContain('run(input: Item): unknown;');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run()',
+          message:
+            "mapped type 'Second' imports 'Item' from 'pkg-b', which conflicts with 'Item' imported from 'pkg-a'; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('warns and falls back to unknown when a custom import conflicts with a built-in import', () => {
+      const result = render(
+        moduleWithMethod({ kind: 'ref', typeof: 'object', name: 'OtherModule' }),
+        {
+          types: {
+            OtherModule: { from: 'other-pkg', name: 'NativeModule' },
+          },
+        }
+      );
+
+      expect(result.source).toContain('run(input: unknown): void;');
+      expect(result.source).not.toContain('other-pkg');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run(input)',
+          message:
+            "mapped type 'OtherModule' imports 'NativeModule' from 'other-pkg', which conflicts with 'NativeModule' imported from 'expo'; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('imports a default export when aliased with "as"', () => {
+      const result = render(
+        moduleWithMethod({ kind: 'ref', typeof: 'object', name: 'DefaultType' }),
+        {
+          types: {
+            DefaultType: { from: 'pkg-a', name: 'default', as: 'DefaultExport' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain("import type { default as DefaultExport } from 'pkg-a';\n");
+      expect(result.source).toContain('run(input: DefaultExport): void;');
+    });
+
+    it('reserves NativePackage against custom imports when the package type will be emitted', () => {
+      const result = render(
+        moduleWithMethod({ kind: 'ref', typeof: 'object', name: 'ExternalPackage' }),
+        {
+          types: {
+            ExternalPackage: { from: 'other-pkg', name: 'NativePackage' },
+          },
+        }
+      );
+
+      expect(result.source).toContain('export type NativePackage = {');
+      expect(result.source).toContain('run(input: unknown): void;');
+      expect(result.source).not.toContain('other-pkg');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run(input)',
+          message:
+            "mapped type 'ExternalPackage' imports 'NativePackage' from 'other-pkg', which conflicts with a declaration in this file; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('prevents duplicate TypedArray imports when another mapped type claims TypedArray first', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'OtherArr' },
+          { kind: 'ref', typeof: 'object', name: 'TypedArray' }
+        ),
+        {
+          types: {
+            OtherArr: { from: 'other-pkg', name: 'TypedArray' },
+          },
+        }
+      );
+
+      expect(result.source).toContain("import type { NativeModule } from 'expo';\n");
+      expect(result.source).toContain("import type { TypedArray } from 'other-pkg';\n");
+      expect(result.source).toContain('run(input: TypedArray): unknown;');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run()',
+          message:
+            "core type 'TypedArray' imports 'TypedArray' from 'expo', which conflicts with 'TypedArray' imported from 'other-pkg'; set \"as\" on the conflicting entry in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('handles reserved view imports: merges matching react-native imports and warns on conflicts', () => {
+      const withView = (paramType: TypeNode, returnType: TypeNode): SurfaceFixture => ({
+        ...moduleWithMethod(paramType, returnType),
+        views: [
+          {
+            name: 'CardView',
+            jsName: 'CardView',
+            propsType: 'CardProps',
+            accessLevel: 'public',
+            file: FILE,
+            props: [],
+            events: [],
+            functions: [],
+            properties: [],
+          },
+        ],
+      });
+
+      const result = render(
+        withView(
+          { kind: 'ref', typeof: 'object', name: 'NativeViewProps' },
+          { kind: 'ref', typeof: 'object', name: 'OtherHostInstance' }
+        ),
+        {
+          types: {
+            NativeViewProps: { from: 'react-native', name: 'ViewProps' },
+            OtherHostInstance: { from: 'other-pkg', name: 'HostInstance' },
+          },
+        }
+      );
+
+      expect(result.source).toContain(
+        "import type { HostInstance, ViewProps } from 'react-native';"
+      );
+      expect(result.source).not.toContain('other-pkg');
+      expect(result.source).toContain('run(input: ViewProps): unknown;');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run()',
+          message:
+            "mapped type 'OtherHostInstance' imports 'HostInstance' from 'other-pkg', which conflicts with 'HostInstance' imported from 'react-native'; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('prevents custom imports from shadowing generated global types unless aliased with "as"', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'OtherBuffer' },
+          { kind: 'ref', typeof: 'object', name: 'ArrayBuffer' }
+        ),
+        {
+          types: {
+            OtherBuffer: { from: 'other-pkg', name: 'ArrayBuffer' },
+          },
+        }
+      );
+
+      expect(result.source).not.toContain('other-pkg');
+      expect(result.source).toContain('run(input: unknown): ArrayBuffer;');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run(input)',
+          message:
+            "mapped type 'OtherBuffer' imports 'ArrayBuffer' from 'other-pkg', which shadows the global 'ArrayBuffer' type used in generated code; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+
+      const wrappers = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'CustomPromise' },
+          { kind: 'ref', typeof: 'object', name: 'CustomRecord' }
+        ),
+        {
+          types: {
+            CustomPromise: { from: 'other-pkg', name: 'Promise' },
+            CustomRecord: { from: 'other-pkg', name: 'Record', as: 'OtherRecord' },
+          },
+        }
+      );
+
+      expect(wrappers.source).toContain(
+        "import type { Record as OtherRecord } from 'other-pkg';\n"
+      );
+      expect(wrappers.source).toContain('run(input: unknown): OtherRecord;');
+      expect(wrappers.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run(input)',
+          message:
+            "mapped type 'CustomPromise' imports 'Promise' from 'other-pkg', which shadows the global 'Promise' type used in generated code; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+
+      const iterators = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'CustomIterator' },
+          { kind: 'ref', typeof: 'object', name: 'CustomSymbol' }
+        ),
+        {
+          types: {
+            CustomIterator: { from: 'other-pkg', name: 'Iterator' },
+            CustomSymbol: { from: 'other-pkg', name: 'Symbol' },
+          },
+        }
+      );
+
+      expect(iterators.source).not.toContain('other-pkg');
+      expect(iterators.source).toContain('run(input: unknown): unknown;');
+      expect(iterators.warnings).toEqual([
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run(input)',
+          message:
+            "mapped type 'CustomIterator' imports 'Iterator' from 'other-pkg', which shadows the global 'Iterator' type used in generated code; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+        {
+          kind: 'unknown',
+          file: FILE,
+          location: 'DemoModule.run()',
+          message:
+            "mapped type 'CustomSymbol' imports 'Symbol' from 'other-pkg', which shadows the global 'Symbol' type used in generated code; set \"as\" in typegen.types to alias it, rendered as unknown",
+        },
+      ]);
+    });
+
+    it('sorts import specifiers in deterministic code-unit order independent of locale', () => {
+      const result = render(
+        moduleWithMethod(
+          { kind: 'ref', typeof: 'object', name: 'Lower' },
+          { kind: 'ref', typeof: 'object', name: 'Upper' }
+        ),
+        {
+          types: {
+            Lower: { from: './types', name: 'Lower' },
+            Upper: { from: './Types', name: 'Upper' },
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      const upperIdx = result.source!.indexOf("from './Types';");
+      const lowerIdx = result.source!.indexOf("from './types';");
+      expect(upperIdx).toBeGreaterThan(-1);
+      expect(upperIdx).toBeLessThan(lowerIdx);
+    });
+
+    it('parenthesizes mapped closures in @Union types and defaulted parameters before required ones', () => {
+      const result = render(
+        {
+          ...emptySurface,
+          unions: [
+            {
+              name: 'HandlerOrName',
+              file: FILE,
+              members: [
+                { name: 'cb', type: { kind: 'ref', typeof: 'object', name: 'Callback' } },
+                { name: 'name', type: Str },
+              ],
+            },
+          ],
+          modules: [
+            {
+              name: 'DemoModule',
+              jsName: 'Demo',
+              accessLevel: 'public',
+              file: FILE,
+              events: [],
+              classes: [],
+              properties: [],
+              functions: [
+                {
+                  name: 'run',
+                  jsName: 'run',
+                  parameters: [
+                    {
+                      label: 'cb',
+                      name: 'cb',
+                      type: { kind: 'ref', typeof: 'object', name: 'Callback' },
+                      optional: true,
+                    },
+                    { label: 'id', name: 'id', type: Int, optional: false },
+                  ],
+                  async: false,
+                  throws: false,
+                  static: false,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          types: {
+            Callback: '(x: number) => void',
+          },
+        }
+      );
+
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(
+        'export type HandlerOrName = ((x: number) => void) | string;'
+      );
+      expect(result.source).toContain(
+        'run(cb: ((x: number) => void) | undefined, id: number): void;'
+      );
     });
   });
 });

@@ -6,7 +6,7 @@ import android.content.res.Resources
 import androidx.core.net.toUri
 import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.core.errors.InvalidArgumentException
-import expo.modules.kotlin.devtools.ExpoNetworkReporter
+import expo.modules.kotlin.devtools.addExpoNetworkReporter
 import expo.modules.kotlin.okhttp.await
 import okhttp3.Request
 import java.io.InputStream
@@ -67,7 +67,7 @@ private fun findResourceIdForAndroidResPath(context: Context, resourceFilePath: 
 private val remoteClient by lazy {
   OkHttpClientProvider.getOkHttpClient()
     .newBuilder()
-    .apply { interceptors().add(0, ExpoNetworkReporter()) }
+    .addExpoNetworkReporter(index = 0)
     .build()
 }
 

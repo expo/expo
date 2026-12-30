@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { TriangleDownIcon } from '@expo/styleguide-icons/custom/TriangleDownIcon';
 import { motion } from 'framer-motion';
 import { useRouter } from 'next/compat/router';
@@ -97,7 +97,8 @@ const Collapsible: ComponentType<CollapsibleProps> = withHeadingManager(
             )}>
             {summary}
           </DEMI>
-          <LinkBase
+          <Link
+            unstyled
             href={'#' + heading.current.slug}
             ref={heading.current.ref}
             as="a"
@@ -107,7 +108,7 @@ const Collapsible: ComponentType<CollapsibleProps> = withHeadingManager(
             className="ml-auto inline rounded-md p-1 hocus:bg-element"
             aria-label="Permalink">
             <PermalinkIcon className="invisible inline-flex icon-sm group-hover:visible group-focus-visible:visible" />
-          </LinkBase>
+          </Link>
           <div />
         </summary>
         <motion.div

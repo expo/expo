@@ -1,14 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-# Runs the app target's "Build ExpoModulesJSI" phase, which expo's SwiftPM plugin adds to apps
-# that consume Expo modules through Swift Package Manager. The plugin's launcher in that phase
-# resolves react-native and this package at build time, then runs this script with RN_DIR set to
-# the react-native package.
+# Runs the "Build ExpoModulesJSI" phase. Expo's SwiftPM plugin adds the phase to apps that consume
+# Expo modules through Swift Package Manager, and prebuild copies it to framework targets such as
+# the expo-brownfield framework. The plugin's launcher in that phase resolves react-native and this
+# package at build time, then runs this script with RN_DIR set to the react-native package.
 #
 # npm ships ExpoModulesJSI as a headers-only XCFramework, because the framework must be compiled
 # against the app's React Native. Swift packages compile against those headers; this phase builds
-# the real ExpoModulesJSI.framework and puts it where the app links and embeds it.
+# the real ExpoModulesJSI.framework and puts it where the target links it. An app target also
+# embeds and signs it.
 
 : "${RN_DIR:?RN_DIR must point at the react-native package of the app}"
 JSI_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -22,9 +23,8 @@ case "${PLATFORM_NAME:-}" in
     ;;
 esac
 
-# One per build folder, so Clean Build Folder rebuilds it and builds in different build folders
-# never race. Every configuration in the folder shares it: build-xcframework.sh always builds
-# Release.
+# One per build folder, so Clean Build Folder rebuilds it. Every configuration in the folder
+# shares it: build-xcframework.sh always builds Release.
 JSI_ROOT="$OBJROOT/ExpoModulesJSI"
 
 # build-xcframework.sh reads headers from a CocoaPods-shaped Headers/Public tree. A SwiftPM app has
@@ -40,6 +40,29 @@ for required in "$REACT_HEADERS/hermes/hermes.h" "$DEPENDENCIES_HEADERS/folly"; 
     exit 1
   fi
 done
+
+# Targets in the same build folder, such as an app and the expo-brownfield framework, each run
+# this phase and share JSI_ROOT, the framework in BUILT_PRODUCTS_DIR and the dSYM folder. Xcode can
+# run their phases in parallel, so the rest of this script runs again under lockf. The kernel holds
+# the lock and releases it when the holder exits, even when the holder is killed. -k keeps the file:
+# without it, lockf deletes the file while a waiter can still lock the deleted copy.
+LOCK="$JSI_ROOT/build.lock"
+if [ -z "${EXPO_JSI_LOCK_HELD:-}" ]; then
+  LOCK_TIMEOUT_SECONDS="${EXPO_JSI_LOCK_TIMEOUT_SECONDS:-900}"
+  mkdir -p "$JSI_ROOT"
+  if ! /usr/bin/lockf -k -s -t 0 "$LOCK" true; then
+    echo "Waiting for another Build ExpoModulesJSI phase in this build folder to finish"
+  fi
+  status=0
+  EXPO_JSI_LOCK_HELD=1 /usr/bin/lockf -k -t "$LOCK_TIMEOUT_SECONDS" "$LOCK" "$BASH" "$0" "$@" ||
+    status=$?
+  # 75 is EX_TEMPFAIL: lockf timed out and did not run the script.
+  if [ "$status" -eq 75 ]; then
+    echo "error: ExpoModulesJSI could not be built because another Build ExpoModulesJSI phase held the lock $LOCK for ${LOCK_TIMEOUT_SECONDS}s. Wait for the other build in this build folder to finish, or stop it, then build again." >&2
+    exit 1
+  fi
+  exit "$status"
+fi
 
 stage_link() {
   mkdir -p "$(dirname "$PUBLIC/$2")"
@@ -78,13 +101,17 @@ FRAMEWORK="$JSI_ROOT/custom-build/Products/ExpoModulesJSI.xcframework/$SLICE/Exp
 # search path.
 /usr/bin/rsync -a --delete "$FRAMEWORK/" "$BUILT_PRODUCTS_DIR/ExpoModulesJSI.framework/"
 
-EMBEDDED="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
-# rsync creates only the last path component, and this phase can run before Xcode creates Frameworks/.
-mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
-/usr/bin/rsync -a --delete "$FRAMEWORK/" "$EMBEDDED/"
-if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
-  /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none \
-    --preserve-metadata=identifier,entitlements,flags "$EMBEDDED"
+# The App Store rejects frameworks nested in a framework or an app extension, so only an app
+# target embeds ExpoModulesJSI. Other targets link it, and the app that hosts them embeds it.
+if [ "${WRAPPER_EXTENSION:-}" = "app" ]; then
+  EMBEDDED="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
+  # rsync creates only the last path component, and this phase can run before Xcode creates Frameworks/.
+  mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+  /usr/bin/rsync -a --delete "$FRAMEWORK/" "$EMBEDDED/"
+  if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
+    /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none \
+      --preserve-metadata=identifier,entitlements,flags "$EMBEDDED"
+  fi
 fi
 
 # Archives collect dSYMs from DWARF_DSYM_FOLDER_PATH; without this one, JSI crashes are not

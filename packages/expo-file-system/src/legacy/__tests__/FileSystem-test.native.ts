@@ -88,4 +88,35 @@ describe('FileSystem', () => {
       expect(downloadPauseState).toMatchObject(fakeObject);
     });
   });
+
+  describe('deprecation warning', () => {
+    // The legacy API will be removed in SDK 60. Apps that still call it must see the warning,
+    // but only once, so that it does not flood the logs.
+    it(`warns once, on the first legacy call`, async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        let IsolatedFileSystem!: typeof FileSystem;
+        jest.isolateModules(() => {
+          IsolatedFileSystem = require('../FileSystem');
+        });
+        const deprecationWarnings = () =>
+          warn.mock.calls
+            .map(([message]) => String(message))
+            .filter((message) => message.includes('is deprecated'));
+
+        expect(deprecationWarnings()).toHaveLength(0);
+
+        await IsolatedFileSystem.getInfoAsync('file:///a');
+        expect(deprecationWarnings()).toHaveLength(1);
+        expect(deprecationWarnings()[0]).toContain('expo-file-system/legacy');
+        expect(deprecationWarnings()[0]).toContain('SDK 60');
+
+        await IsolatedFileSystem.getInfoAsync('file:///a');
+        IsolatedFileSystem.createDownloadResumable('http://example.com/a', 'file:///a');
+        expect(deprecationWarnings()).toHaveLength(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
 });

@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 
 import { KAPA_INTEGRATION_ID } from '~/ui/components/AskPageAI/kapaIntegrationId';
 
+import { ToolError } from './ToolError';
+
 export type DocsAnswer = { answer: string; sources: { title: string; url: string }[] };
 
 const ANSWER_TIMEOUT_MS = 60_000;
@@ -30,7 +32,7 @@ function Question({ question, onAnswer, onError }: QuestionProps) {
       return;
     }
     if (error) {
-      onError(new Error(`Kapa could not answer: ${error}`));
+      onError(new ToolError(`Kapa could not answer: ${error}`, 'kapa_error'));
       return;
     }
     const latest = conversation.getLatest();
@@ -74,7 +76,12 @@ export function askKapaAsync(question: string, signal: AbortSignal) {
     signal.addEventListener('abort', onAbort, { once: true });
     const timeout = setTimeout(() => {
       settle(() => {
-        reject(new Error(`Kapa did not answer within ${ANSWER_TIMEOUT_MS / 1000} seconds.`));
+        reject(
+          new ToolError(
+            `Kapa did not answer within ${ANSWER_TIMEOUT_MS / 1000} seconds.`,
+            'kapa_timeout'
+          )
+        );
       });
     }, ANSWER_TIMEOUT_MS);
 

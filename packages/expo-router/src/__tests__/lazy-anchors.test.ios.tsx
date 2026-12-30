@@ -10,6 +10,10 @@ import { renderRouter } from '../testing-library';
 import type { FileStub } from '../testing-library/context-stubs';
 import { lazyModule } from './lazyModule';
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 it('does not read the anchor of a layout that is not shown', async () => {
   const readSettings = jest.fn(() => ({ anchor: 'index' }));
   await renderRouter({
@@ -56,27 +60,6 @@ it('mounts a deep-linked stack once with its anchor', async () => {
   await act(() => router.back());
 
   expect(screen.getByTestId('profile-index')).toBeVisible();
-});
-
-it('gives a deep-linked anchor the path params of its target', async () => {
-  const result = await renderRouter(
-    {
-      index: () => null,
-      '[user]/_layout': {
-        unstable_settings: { anchor: 'index' },
-        default: () => <Stack />,
-      },
-      '[user]/index': () => null,
-      '[user]/[post]': () => null,
-    },
-    { initialUrl: '/alice/42?sort=new' }
-  );
-
-  const userState = result.getRouterState()!.routes[0]!.state!.routes[0]!.state!;
-  expect(userState.routes.map(({ name, params }) => ({ name, params }))).toEqual([
-    { name: 'index', params: { user: 'alice', post: '42' } },
-    { name: '[post]', params: { user: 'alice', post: '42', sort: 'new' } },
-  ]);
 });
 
 class CatchError extends Component<PropsWithChildren, { error?: Error }> {

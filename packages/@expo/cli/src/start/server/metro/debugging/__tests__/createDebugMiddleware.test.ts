@@ -10,6 +10,8 @@ jest.mock('../../../../../utils/net', () => ({
   shouldThrottleRemoteDevCall: jest.fn(() => false),
 }));
 
+jest.mock('../console/streamConsoleLogs', () => ({ streamConsoleLogs: jest.fn() }));
+
 jest.mock('@react-native/dev-middleware', () => ({
   createDevMiddleware: jest.fn(() => ({
     middleware: jest.fn(),

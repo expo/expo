@@ -28,6 +28,27 @@ If you omit `--id`, the command uses the session ID from **.env.eas-simulator** 
 
 A private preview link works with direct controls. You do not need `--public-link`.
 
+## Change settings and app permissions
+
+<Terminal
+  cmd={[
+    '$ eas simulator:control appearance.set dark --id <session-id>',
+    '$ eas simulator:control hardwareKeyboard.set off --id <session-id>',
+    '$ eas simulator:control reduceMotion.set on --id <session-id>',
+    '$ eas simulator:control permissions.set grant camera com.example.app --id <session-id>',
+  ]}
+/>
+
+Use the matching `get` action, such as `appearance.get`, to read a setting. A permission change applies to the app whose bundle identifier you pass.
+
+With serve-sim 0.14.7 or later, you can change the permission state while the app runs. Some frameworks cache their status until relaunch. Read the Simulator's service authorization after a change:
+
+<Terminal
+  cmd={['$ eas simulator:control permissions.list com.example.app --id <session-id> --json']}
+/>
+
+On iOS 27.1, an app that has never requested notification permission may still need its normal request flow after a grant. Call `UNUserNotificationCenter.requestAuthorization` from the app, or `Notifications.requestPermissionsAsync()` with [expo-notifications](/versions/latest/sdk/notifications/). This initializes notification capabilities. Restarting alone does not. Service authorization does not confirm notification delivery.
+
 ## Tap and enter text
 
 Tap coordinates range from 0 to 1, relative to the screen. This example taps the center:
@@ -96,13 +117,11 @@ Hinge actions return an error on a device that does not fold.
 
 ## Install an app
 
-`app.install` uploads a file from your computer and installs it on the simulator. Pass an **.ipa** file that contains an iOS Simulator build, not a device build:
+`app.install` uploads an iOS Simulator build from your computer and installs it on the simulator. Pass the **.app** folder, or a **.tar.gz** or **.tgz** archive of it:
 
-<Terminal cmd={['$ eas simulator:control app.install ./MyApp.ipa --id <session-id>']} />
+<Terminal cmd={['$ eas simulator:control app.install ./MyApp.app --id <session-id>']} />
 
-The upload accepts a file, not a folder. To install a **.app** folder, put it in a **Payload** folder and compress that folder into an **.ipa** file:
-
-<Terminal cmd={['$ mkdir Payload && cp -R MyApp.app Payload/', '$ zip -qry MyApp.ipa Payload']} />
+EAS CLI compresses a **.app** folder before the upload. It refuses any **.ipa** or **.zip** file, including an **.ipa** that contains an iOS Simulator build. To install such an **.ipa**, unzip it and pass the **.app** folder inside its **Payload** folder.
 
 A controller can also install a **.app** folder. See [Install a local build](/eas/simulators/how-to/install-your-app/#install-a-local-build).
 

@@ -66,7 +66,10 @@ open class ExpoModuleRegistryAdapter(
       moduleRegistry
     ) { appContext ->
       with(appContext.services) {
-        register(FilePermissionService::class.java, ScopedFilePermissionService(scopedContext))
+        register(
+          FilePermissionService::class.java,
+          ScopedFilePermissionService(scopedContext) { getUpdateAssets(experienceProperties) }
+        )
         register(AppDirectoriesService::class.java, AppDirectoriesService(scopedContext))
         register(
           ConstantsInterface::class.java,

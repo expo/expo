@@ -5,7 +5,8 @@ import Foundation
 struct User: Codable {
   let id: String
   let appCount: Int?
-  let username: String
+  // `UserActor` and `PartnerActor` have a username. Other actor types do not.
+  let username: String?
   let accounts: [UserAccount]
   let isExpoAdmin: Bool
 }
@@ -22,12 +23,24 @@ struct OwnerUserActor: Codable {
   let primaryAccountProfileImageUrl: String?
 }
 
-struct MeUserActorResponse: Codable {
-  let data: MeUserActorData
+struct MeActorResponse: Codable {
+  let data: MeActorData
+  let errors: [MeActorError]?
+
+  /// The server answers a rejected session with a null `meActor` and no errors. A null `meActor`
+  /// with errors is a server failure, not a sign out. Same rule as Expo Go and the Android launcher.
+  var isRevokedSession: Bool {
+    data.meActor == nil && (errors ?? []).isEmpty
+  }
 }
 
-struct MeUserActorData: Codable {
-  let meUserActor: User
+struct MeActorError: Codable {
+  let message: String?
+}
+
+struct MeActorData: Codable {
+  // `meActor`, not `meUserActor`: `meUserActor` is null for a Partner API user.
+  let meActor: User?
 }
 
 struct Branch: Codable {

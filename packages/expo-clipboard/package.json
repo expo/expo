@@ -1,6 +1,6 @@
 {
   "name": "expo-clipboard",
-  "version": "58.0.4",
+  "version": "59.0.1",
   "description": "Provides an interface for getting and setting Clipboard content on Android, iOS, macOS and Web.",
   "keywords": [
     "expo",
@@ -27,6 +27,8 @@
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
     "test": "jest",
+    "typegen": "expo-modules typegen",
+    "mockgen": "expo-modules mockgen",
     "prepublishOnly": "expo-module prepublishOnly",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -p tsconfig.json",

@@ -5,6 +5,7 @@ import arg from 'arg';
 import chalk from 'chalk';
 
 import { markAsParentCommand } from './utils/parentCommand';
+import { reportProgramStartup } from './utils/programStatus';
 
 // Bridge the legacy `EXPO_DEBUG`/`DEBUG=expo:*` switches onto `2g`'s `LOG_DEBUG` so existing
 // muscle memory keeps surfacing debug events. This must run before `installEventLogger()` so the
@@ -94,6 +95,9 @@ if (!isCommandInspection) {
       version: process.env.__EXPO_VERSION,
     },
   });
+  if (!commandArgs.includes('--json')) {
+    reportProgramStartup();
+  }
 }
 
 if (args['--version']) {

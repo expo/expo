@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Implement `Enumerable` on the haptics enums so R8 keeps their values in release builds. ([#52559](https://github.com/expo/expo/pull/52559) by [@1kuko3](https://github.com/1kuko3))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#52077](https://github.com/expo/expo/pull/52077) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.7
 
 ### Patch Changes

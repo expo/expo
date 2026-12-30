@@ -1,11 +1,16 @@
 import type { ComponentType, HTMLAttributes, PropsWithChildren } from 'react';
 
+import { NavigationRoute } from '~/types/common';
+
+import { SidebarBadges } from './SidebarBadges';
+
 type SidebarTitleProps = {
   Icon?: ComponentType<HTMLAttributes<SVGSVGElement>>;
   sectionName?: string;
+  info?: NavigationRoute;
 } & PropsWithChildren;
 
-export const SidebarTitle = ({ children, sectionName }: SidebarTitleProps) => (
+export const SidebarTitle = ({ children, sectionName, info }: SidebarTitleProps) => (
   <div
     className="relative flex items-center px-3 py-2"
     {...(sectionName && { 'data-section-name': sectionName })}>
@@ -14,5 +19,6 @@ export const SidebarTitle = ({ children, sectionName }: SidebarTitleProps) => (
       data-nosnippet>
       {children}
     </span>
+    {info && <SidebarBadges info={info} className="ml-2" />}
   </div>
 );

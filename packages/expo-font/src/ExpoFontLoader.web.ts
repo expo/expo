@@ -132,7 +132,7 @@ const ExpoFontLoader: Required<Omit<ExpoFontLoaderModule, 'loadFontFamilyAsync'>
 
     const element = document.getElementById(ID);
     if (element && element instanceof HTMLStyleElement) {
-      document.removeChild(element);
+      element.remove();
     }
   },
 

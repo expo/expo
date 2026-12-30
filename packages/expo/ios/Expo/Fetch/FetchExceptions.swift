@@ -20,6 +20,13 @@ internal final class FetchRedirectException: Exception {
   }
 }
 
+internal final class FetchFilePermissionException: GenericException<String>, @unchecked Sendable {
+  override var reason: String {
+    "Cannot read '\(param)' because it is outside the directories that this project can access. "
+      + "Copy the file to the document or cache directory of the project first"
+  }
+}
+
 internal final class FetchBlobModuleUnavailableException: Exception {
   override var reason: String {
     "Unable to store the response body as a blob because React Native's BlobModule is not available. " +

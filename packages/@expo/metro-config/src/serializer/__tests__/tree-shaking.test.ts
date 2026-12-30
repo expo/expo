@@ -703,8 +703,11 @@ it(`export var with trailing exports`, async () => {
           return add;
         }
       });
-      var client = _interopDefault(require(_dependencyMap[0]));
-      var add = client.default.add;
+      var _client;
+      function _clientGetter() {
+        return _client || (_client = _interopDefault(require(_dependencyMap[0])));
+      }
+      var add = _clientGetter().default.add;
     },"/app/lib.js",["/app/b.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1086,10 +1089,10 @@ export { Worm as default };
       Object.defineProperty(exports, "AArrowDown", {
         enumerable: true,
         get: function () {
-          return _aArrowDownJs2.default;
+          return (_aArrowDownJs2 || (_aArrowDownJs2 = _interopDefault(require(_dependencyMap[0])))).default;
         }
       });
-      var _aArrowDownJs2 = _interopDefault(require(_dependencyMap[0]));
+      var _aArrowDownJs2;
     },"/app/lucide.js",["/app/a-arrow-down.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1108,8 +1111,11 @@ export { Worm as default };
           return AArrowDown;
         }
       });
-      var createLucideIcon = _interopDefault(require(_dependencyMap[0]));
-      const AArrowDown = (0, createLucideIcon.default)();
+      var _createLucideIcon;
+      function _createLucideIconGetter() {
+        return _createLucideIcon || (_createLucideIcon = _interopDefault(require(_dependencyMap[0])));
+      }
+      const AArrowDown = (0, _createLucideIconGetter().default)();
     },"/app/a-arrow-down.js",["/app/createLucideIcon.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1495,8 +1501,11 @@ it(`recursively expands unused with overlapping exports`, async () => {
           default: e
         };
       }
-      var m = _interopDefault(require(_dependencyMap[0]));
-      console.log(m.default.z1, DDD);
+      var _m;
+      function _mGetter() {
+        return _m || (_m = _interopDefault(require(_dependencyMap[0])));
+      }
+      console.log(_mGetter().default.z1, DDD);
     },"/app/index.js",["/app/x0.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1515,8 +1524,11 @@ it(`recursively expands unused with overlapping exports`, async () => {
           return _default;
         }
       });
-      var X = _interopDefault(require(_dependencyMap[0]));
-      var _default = X.default;
+      var _X;
+      function _XGetter() {
+        return _X || (_X = _interopDefault(require(_dependencyMap[0])));
+      }
+      var _default = _XGetter().default;
     },"/app/x0.js",["/app/x1.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1610,8 +1622,11 @@ it(`TODO: removes default export with overlapping exports (export-all and defaul
           return _default;
         }
       });
-      var X = _interopDefault(require(_dependencyMap[0]));
-      var _default = X.default;
+      var _X;
+      function _XGetter() {
+        return _X || (_X = _interopDefault(require(_dependencyMap[0])));
+      }
+      var _default = _XGetter().default;
     },"/app/x0.js",["/app/x1.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
@@ -1890,8 +1905,11 @@ it(`recursively expands export all statements while omitting existing and defaul
         n.default = e;
         return n;
       }
-      var _all = _interopNamespace(require(_dependencyMap[0]));
-      console.log(_all);
+      var _all2;
+      function _all2Getter() {
+        return _all2 || (_all2 = _interopNamespace(require(_dependencyMap[0])));
+      }
+      console.log(_all2Getter());
     },"/app/index.js",["/app/x0.js"]);
     __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";

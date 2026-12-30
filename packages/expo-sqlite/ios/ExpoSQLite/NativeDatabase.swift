@@ -17,6 +17,8 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
   var statements: [NativeStatement] = []
   var extraPointer: OpaquePointer?
   private var refCount = AtomicInteger(1)
+  var allowedExtensions: Set<String>?
+  private var canAttach: ((_ fileName: String?) -> Bool)?
 
   init(_ pointer: OpaquePointer?, databasePath: String, openOptions: OpenDatabaseOptions) {
     self.pointer = pointer
@@ -39,6 +41,23 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
     if isClosed {
       throw AccessClosedResourceException()
     }
+  }
+
+  // SQLite reports no file name when the SQL does not have it as a string literal.
+  func restrictAttach(_ canAttach: @escaping (_ fileName: String?) -> Bool) {
+    self.canAttach = canAttach
+    exsqlite3_set_authorizer(
+      pointer,
+      { context, action, fileName, _, _, _ in
+        guard action == SQLITE_ATTACH, let context else {
+          return SQLITE_OK
+        }
+        let database = Unmanaged<NativeDatabase>.fromOpaque(context).takeUnretainedValue()
+        let isAllowed = database.canAttach?(fileName.map { String(cString: $0) }) ?? true
+        return isAllowed ? SQLITE_OK : SQLITE_DENY
+      },
+      Unmanaged.passUnretained(self).toOpaque()
+    )
   }
 
   /// The code and message of the most recent error on this connection.
@@ -164,7 +183,15 @@ final class NativeDatabase: SharedObject, @unchecked Sendable {
 
   private func loadExtension(libPath: String, entryPoint: String?) throws {
     try ensureOpen()
+    if let allowedExtensions, !allowedExtensions.contains(libPath) {
+      throw ExtensionNotAllowedException(libPath)
+    }
     exsqlite3_enable_load_extension(pointer, 1)
+    defer {
+      if allowedExtensions != nil {
+        exsqlite3_enable_load_extension(pointer, 0)
+      }
+    }
     var error: UnsafeMutablePointer<CChar>?
     let ret = exsqlite3_load_extension(pointer, libPath.cString(using: .utf8), entryPoint, &error)
     if ret != SQLITE_OK, let error = error {

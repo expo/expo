@@ -407,8 +407,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         for index in 0..<count {
           // The element is encoded straight into the chunk, so a number or a string never becomes a
           // `JavaScriptValue`, whose moves and destroys call into the engine.
-          try element(index, JavaScriptValue.Slot(start + pending))
+          let slot = start + pending
+          expo.emplaceUndefined(slot)
           pending += 1
+          try element(index, JavaScriptValue.Slot(slot))
           if pending == chunk.count {
             expo.pushValues(pointee, array, pushed, start, pending)
             pushed += pending
@@ -416,8 +418,6 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
           }
         }
       } catch {
-        // The values in the buffer were never pushed to the array. The slot of the element that threw
-        // holds no value.
         expo.destroyValues(start, pending)
         throw error
       }
@@ -474,7 +474,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
     // The factory gets the name as data, never as source. This check keeps the contract that a name
     // which is not a valid JS identifier throws `InvalidIdentifierError`.
-    if name.wholeMatch(of: /^[a-zA-Z_$][a-zA-Z0-9_$]*$/) == nil {
+    if !Self.isValidClassName(name) {
       throw InvalidIdentifierError(identifier: name)
     }
 
@@ -514,6 +514,27 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
     // Return the constructor function
     return klassValue.getFunction()
+  }
+
+  /// Returns whether the name matches `/^[a-zA-Z_$][a-zA-Z0-9_$]*$/`: ASCII letters, digits, `_` and `$`, and no digit
+  /// first. It scans the UTF-8 bytes, because a `Regex` match takes longer than the rest of `createClass`. Modules
+  /// create their classes when JS first uses them, often at app launch.
+  private static func isValidClassName(_ name: String) -> Bool {
+    var isFirst = true
+    for byte in name.utf8 {
+      switch byte {
+      case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"), UInt8(ascii: "_"),
+        UInt8(ascii: "$"):
+        break
+      case UInt8(ascii: "0")...UInt8(ascii: "9") where !isFirst:
+        break
+      default:
+        return false
+      }
+      isFirst = false
+    }
+    // An empty name is not valid.
+    return !isFirst
   }
 
   /// Creates a synchronous host function that runs the given closure when it's called.
@@ -590,7 +611,9 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
             let result = try await body(runtime)
             settler.resolve(result)
           } catch {
-            settler.reject(error)
+            // Moved into the settle task, so this thread doesn't release the error after the JavaScript thread
+            // rejected the promise. The runtime can be gone by then, and the error can hold JSI values.
+            settler.reject(consume error)
           }
         }
       } catch {
@@ -728,15 +751,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func eval(label: String? = nil, _ source: String) throws -> JavaScriptValue {
     let stringBuffer = expo.makeSharedStringBuffer(std.string(source))
-
-    do {
-      let jsiValue = try capturingCppErrors {
-        return expo.evaluateJavaScript(pointee, stringBuffer, std.string(label ?? "<<evaluated>>"))
-      }
-      return JavaScriptValue(self, jsiValue)
-    } catch let error as expo.CppError {
-      throw ScriptEvaluationError(message: error.message)
+    let jsiValue = try capturingEvalCppErrors {
+      return expo.evaluateJavaScript(pointee, stringBuffer, std.string(label ?? "<<evaluated>>"))
     }
+    return JavaScriptValue(self, jsiValue)
   }
 
   /// Evaluates the JavaScript in the given file. The file can hold source code or Hermes bytecode.
@@ -756,14 +774,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
           + "Pass the URL of a local file, for example one made with `URL(fileURLWithPath:)`."
       )
     }
-    do {
-      let jsiValue = try capturingCppErrors {
-        return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
-      }
-      return JavaScriptValue(self, jsiValue)
-    } catch let error as expo.CppError {
-      throw ScriptEvaluationError(message: error.message)
+    let jsiValue = try capturingEvalCppErrors {
+      return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
     }
+    return JavaScriptValue(self, jsiValue)
   }
 
   /// Evaluates the given JavaScript source code made by joining an array of strings with a newline separator.
@@ -812,11 +826,11 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func drainMicrotasks() throws {
     do {
-      _ = try capturingCppErrors {
+      _ = try capturingCppErrors(in: handle) {
         expo.drainMicrotasks(pointee)
       }
-    } catch let error as expo.CppError {
-      throw JavaScriptError(self, error.jsError)
+    } catch let error as JavaScriptError {
+      throw error
     } catch {
       throw JavaScriptError(self, message: String(describing: error))
     }
@@ -845,7 +859,8 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         object.pointee,
         propertyName.toJSIPropNameID(in: pointee),
         value.pointee
-      )
+      ),
+      in: handle
     )
   }
 
@@ -857,7 +872,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     _ function: borrowing JavaScriptFunction,
     this: borrowing JavaScriptValue
   ) throws -> JavaScriptValue {
-    return try capturingCppErrors {
+    return try capturingCppErrors(in: handle) {
       return JavaScriptValue(
         self,
         expo.invokeHostFunctionWithThis(runtimePointee, function.pointee, this.pointee)

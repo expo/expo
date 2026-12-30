@@ -18,6 +18,7 @@ public struct SecureFieldProps {
 public final class SecureFieldState: ViewState<SecureFieldProps>, ExpoSwiftUI.FocusableView {
   let fallbackText = ObservableState(value: "")
   @Published var isFocused = false
+  var lastTypedText: String?
 
   var effectiveText: ObservableState {
     props.text ?? fallbackText
@@ -86,17 +87,17 @@ private struct StatefulSecureField: View {
   @FocusState.Binding var isFocused: Bool
   let promptText: Text?
 
-  // See `StatefulTextField.userMutatingState` in TextFieldView.swift.
-  @State private var userMutatingState = false
-
   private var textBinding: Binding<String> {
     Binding(
       get: { (textState.value as? String) ?? "" },
       set: { newValue in
         let current = (textState.value as? String) ?? ""
         guard newValue != current else { return }
-        userMutatingState = true
+        viewState.lastTypedText = newValue
         textState.value = newValue
+        let text = props.maxLength.map { newValue.prefix(utf16Count: $0) } ?? newValue
+        guard text != current else { return }
+        props.onTextChange(TextChangeEvent(value: text))
       }
     )
   }
@@ -114,14 +115,14 @@ private struct StatefulSecureField: View {
       }
     }
     .onChange(of: textState.value as? String) { newValue in
-      guard userMutatingState else { return }
-      let str = newValue ?? ""
+      guard let str = newValue, str == viewState.lastTypedText else { return }
       if let max = props.maxLength, str.utf16.count > max {
-        textState.value = str.prefix(utf16Count: max)
+        let cut = str.prefix(utf16Count: max)
+        viewState.lastTypedText = cut
+        textState.value = cut
         return
       }
-      userMutatingState = false
-      props.onTextChange(TextChangeEvent(value: str))
+      viewState.lastTypedText = nil
       props.onTextChangeSync?.invoke(arguments: [str])
     }
     .onChange(of: viewState.isFocused) { newValue in

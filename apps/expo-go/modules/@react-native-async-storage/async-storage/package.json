@@ -1,12 +1,13 @@
 {
   "name": "@react-native-async-storage/async-storage",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Asynchronous, persistent, key-value storage system for React Native.",
   "main": "lib/commonjs/index.js",
   "module": "lib/module/index.js",
   "react-native": "src/index.ts",
   "types": "lib/typescript/index.d.ts",
   "files": [
+    "Package.swift",
     "RNCAsyncStorage.podspec",
     "android/",
     "!android/.gradle",
@@ -39,7 +40,7 @@
     "directory": "packages/default-storage-backend"
   },
   "scripts": {
-    "prepack": "pnpm build",
+    "prepack": "yarn build",
     "build": "bob build",
     "start": "(cd example && react-native start)",
     "test:lint": "eslint $(git ls-files '*.js' '*.ts' '*.tsx')",
@@ -111,5 +112,8 @@
       "outputDirectory": "windows/code/codegen",
       "separateDataTypes": true
     }
+  },
+  "swiftpmConfig": {
+    "name": "RNCAsyncStorage"
   }
 }

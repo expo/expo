@@ -149,7 +149,10 @@ func downloadFileWithStore(
           let destination: URL
           if let to = to as? FileSystemDirectory {
             let filename = httpResponse.suggestedFilename ?? url.lastPathComponent
-            destination = to.url.appendingPathComponent(filename)
+            guard let childUrl = directChildUrl(of: to.url, name: filename) else {
+              throw UnableToDownloadException("the response does not give a valid file name")
+            }
+            destination = childUrl
           } else {
             destination = to.url
           }
@@ -265,7 +268,10 @@ class DownloadDelegate: NSObject, URLSessionDownloadDelegate {
         let dest: URL
         if let dir = destination as? FileSystemDirectory {
           let filename = httpResponse.suggestedFilename ?? sourceUrl.lastPathComponent
-          dest = dir.url.appendingPathComponent(filename)
+          guard let childUrl = directChildUrl(of: dir.url, name: filename) else {
+            throw UnableToDownloadException("the response does not give a valid file name")
+          }
+          dest = childUrl
         } else {
           dest = destination.url
         }

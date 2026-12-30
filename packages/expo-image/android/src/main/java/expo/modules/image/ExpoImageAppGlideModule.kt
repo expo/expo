@@ -42,7 +42,9 @@ class ExpoImageAppGlideModule : AppGlideModule() {
     // APNG4Android's GIF decoder can crash on small interlaced frames. Prepending
     // Glide's decoders keeps GIFs animated without routing them through that decoder.
     val parsers = registry.imageHeaderParsers
-    val byteBufferDecoder = ByteBufferGifDecoder(context, parsers, glide.bitmapPool, glide.arrayPool)
+    val byteBufferDecoder = GifDownsampleStrategyDecoder(
+      ByteBufferGifDecoder(context, parsers, glide.bitmapPool, glide.arrayPool)
+    )
     val streamDecoder = StreamGifDecoder(parsers, byteBufferDecoder, glide.arrayPool)
 
     registry.prepend(InputStream::class.java, GifDrawable::class.java, streamDecoder)

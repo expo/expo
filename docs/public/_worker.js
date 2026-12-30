@@ -147,6 +147,85 @@ function upgradeHelperPairPath(url) {
   return `/bare/upgrade/${from}-to-${to}/index.md`;
 }
 
+function markdownToHtmlPath(pathname) {
+  if (pathname.endsWith("/.md")) return null;
+  const htmlPath =
+    pathname === "/index.md"
+      ? "/"
+      : pathname.endsWith("/index.md")
+        ? pathname.slice(0, -"/index.md".length)
+        : pathname.slice(0, -".md".length);
+  if (/\.[a-z]+$/i.test(htmlPath)) return null;
+  return htmlPath.replace(/\/+$/, "") || "/";
+}
+
+function htmlToMarkdownPath(pathname) {
+  if (pathname.startsWith("//")) return null;
+  const trimmed = pathname.replace(/\/+$/, "");
+  if (!trimmed) return "/index.md";
+  if (/\.[a-z]+$/i.test(trimmed)) return null;
+  return `${trimmed}.md`;
+}
+
+async function fetchHtmlRedirectAsync(env, url, htmlPath) {
+  const candidates = htmlPath === "/" ? [htmlPath] : [htmlPath, `${htmlPath}/`];
+  for (const candidate of candidates) {
+    const htmlUrl = new URL(url);
+    htmlUrl.pathname = candidate;
+    const htmlResponse = await env.ASSETS.fetch(
+      new Request(htmlUrl, { method: "HEAD", redirect: "manual" })
+    );
+    htmlResponse.body?.cancel().catch(() => {});
+    if (
+      htmlResponse.status === 301 ||
+      htmlResponse.status === 302 ||
+      htmlResponse.status === 307 ||
+      htmlResponse.status === 308
+    ) {
+      return { htmlUrl, htmlResponse };
+    }
+    if (htmlResponse.status !== 404) {
+      return null;
+    }
+  }
+  return null;
+}
+
+async function mirrorMarkdownRedirectAsync(env, url) {
+  const htmlPath = markdownToHtmlPath(url.pathname);
+  if (!htmlPath) return null;
+
+  const matched = await fetchHtmlRedirectAsync(env, url, htmlPath);
+  if (!matched) return null;
+
+  const { htmlUrl, htmlResponse } = matched;
+
+  const location = htmlResponse.headers.get("Location");
+  if (!location) return null;
+
+  let target;
+  try {
+    target = new URL(location, htmlUrl);
+  } catch {
+    return null;
+  }
+
+  if (target.origin !== url.origin) return null;
+
+  const targetPagePath = target.pathname.replace(/\/+$/, "") || "/";
+  if (targetPagePath === htmlPath) return null;
+
+  const mdPath = htmlToMarkdownPath(target.pathname);
+  if (!mdPath || mdPath === url.pathname) return null;
+
+  const headers = new Headers(htmlResponse.headers);
+  headers.set("Location", `${mdPath}${target.search}${target.hash}`);
+  headers.delete("Content-Length");
+  headers.delete("Content-Type");
+  headers.delete("Content-Encoding");
+  return new Response(null, { status: htmlResponse.status, headers });
+}
+
 export default {
   async fetch(request, env) {
     const accept = request.headers.get("Accept") || "";
@@ -216,8 +295,18 @@ export default {
       }
 
       if (passthrough.status === 404) {
+        if (directMarkdown) {
+          const redirected = await mirrorMarkdownRedirectAsync(env, url).catch(() => null);
+          if (redirected) {
+            passthrough.body?.cancel().catch(() => {});
+            return redirected;
+          }
+        }
         const recovered = await recoverNotFoundAsync(request, env, true).catch(() => null);
-        if (recovered) return recovered;
+        if (recovered) {
+          passthrough.body?.cancel().catch(() => {});
+          return recovered;
+        }
       }
 
       return new Response(request.method === "HEAD" ? null : NOT_FOUND_MARKDOWN, {

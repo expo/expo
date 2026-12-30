@@ -152,9 +152,9 @@ whatever the text around them says.
 
 ## What an Expo package is
 
-- Every package under `packages/` publishes to npm on its own, and thousands of apps install
-  it. A change to an exported symbol, an option, a default or a CLI flag is a change to a
-  public contract.
+- Published packages under `packages/` version independently. Check which exports,
+  options, defaults and CLI flags reach users, including through a published package
+  that bundles a private workspace.
 - A module package is TypeScript in `src/`, Swift in `ios/` and Kotlin in `android/`, and
   sometimes a web implementation. The platforms must agree on names, types, defaults, events
   and errors, or say in the docs why they differ.
@@ -498,3 +498,5 @@ multiple lines, no `…` elisions, no paraphrasing). For a structural/"missing" 
 quote the single most relevant real line (e.g. the early `return` that skips the
 handling). If you have no findings, return an empty `findings` array and still include
 the trace plus any applicable `researchDecisions`. Emit no prose outside the JSON block.
+
+<!-- @ref-ignore secrets build/ android/ ios/ src/ src/__tests__/ -->

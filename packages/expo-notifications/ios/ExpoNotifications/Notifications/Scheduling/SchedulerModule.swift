@@ -39,12 +39,18 @@ open class SchedulerModule: Module {
 
     AsyncFunction("scheduleNotificationAsync") { (identifier: String, content: NotificationContentRecord, triggerSpec: [String: Any]?, promise: Promise) in
       do {
+        var content = content
+        var imageCopy: URL?
+        content.onImageCopy = { imageCopy = $0 }
         guard let request = try buildNotificationRequest(identifier: identifier, content: content, triggerInput: triggerSpec) else {
           promise.reject("ERR_NOTIFICATIONS_FAILED_TO_SCHEDULE", "Failed to build notification request")
           return
         }
-        UNUserNotificationCenter.current().add(request) { error in
+        UNUserNotificationCenter.current().add(request) { [imageCopy] error in
           if let error = error {
+            if let imageCopy {
+              try? FileManager.default.removeItem(at: imageCopy)
+            }
             promise.reject("ERR_NOTIFICATIONS_FAILED_TO_SCHEDULE", "Failed to schedule notification, \(error)")
           } else {
             promise.resolve(identifier)
@@ -130,10 +136,11 @@ open class SchedulerModule: Module {
         "Make sure the sound file (e.g. 'custom_sound.wav') is included in the expo-notifications config plugin sounds array in app config."
       )
     }
-    return try UNNotificationRequest(
+    let trigger = try triggerFromParams(triggerInput, appContext: appContext)
+    return UNNotificationRequest(
       identifier: identifier,
       content: content.toUNMutableNotificationContent(),
-      trigger: triggerFromParams(triggerInput, appContext: appContext)
+      trigger: trigger
     )
   }
 

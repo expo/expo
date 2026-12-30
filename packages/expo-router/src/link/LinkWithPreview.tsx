@@ -17,7 +17,7 @@ import { NativeLinkPreview } from './preview/native';
 import { usePreviewActivationPath } from './preview/usePreviewActivationPath';
 import type { LinkProps } from './useLinkHooks';
 
-const isPad = Platform.OS === 'ios' && Platform.isPad;
+const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.isPad;
 
 interface LinkWithPreviewProps extends LinkProps {
   hrefForPreviewNavigation: Href;
@@ -28,20 +28,20 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
   const { setOpenPreviewKey } = useLinkPreviewContext();
   const [isCurrentPreviewOpen, setIsCurrenPreviewOpen] = useState(false);
 
-  const hrefWithoutQuery = resolveHref(rest.hrefForPreviewNavigation).split('?')[0];
-  const prevHrefWithoutQuery = useRef(hrefWithoutQuery);
+  const hrefPath = resolveHref(rest.hrefForPreviewNavigation).split(/[?#]/, 1)[0];
+  const prevHrefPath = useRef(hrefPath);
 
   useEffect(() => {
     if (isCurrentPreviewOpen) {
-      if (prevHrefWithoutQuery.current !== hrefWithoutQuery) {
+      if (prevHrefPath.current !== hrefPath) {
         throw new Error(
           'Link does not support changing the href prop after the preview has been opened. Please ensure that the href prop is stable and does not change between renders.'
         );
       }
     } else {
-      prevHrefWithoutQuery.current = hrefWithoutQuery;
+      prevHrefPath.current = hrefPath;
     }
-  }, [hrefWithoutQuery]);
+  }, [hrefPath]);
 
   const [activationPath, prefetch, cancelPrefetch] = usePreviewActivationPath();
 
@@ -139,6 +139,9 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         }
       }}
       style={{ display: 'contents' }}
+      // A `display: contents` wrapper must not be a touch target itself, or React Native's
+      // hit test (for example, the element inspector) returns it for taps outside the link.
+      pointerEvents="box-none"
       disableForceFlatten>
       <NativeMenuContext value>
         <InternalLinkPreviewContext

@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { PrivacyChoicesButton } from '@expo/styleguide-cookie-consent';
 import { ChevronLeftIcon } from '@expo/styleguide-icons/outline/ChevronLeftIcon';
 import { ChevronRightIcon } from '@expo/styleguide-icons/outline/ChevronRightIcon';
@@ -38,7 +38,8 @@ function PageLink({
 }) {
   const isNext = direction === 'next';
   return (
-    <LinkBase
+    <Link
+      unstyled
       href={page.href}
       className={mergeClasses(
         'flex w-full flex-col gap-1 rounded-lg border-[0.5px] border-default p-6 transition',
@@ -53,7 +54,7 @@ function PageLink({
       <span className="text-sm leading-[1.4] font-medium text-default">
         {page.sidebarTitle ?? page.name}
       </span>
-    </LinkBase>
+    </Link>
   );
 }
 

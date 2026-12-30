@@ -30,6 +30,19 @@ struct CodeSigningConfigurationTests {
     #expect(chainWithABunchOfNewlinesAndStuff.count == 2)
   }
 
+  @Test
+  func `separateCertificateChain handles end delimiter before begin delimiter`() {
+    let leafCert = getTestCertificate(TestCertificate.chainLeaf)
+    let malformed = "-----END CERTIFICATE-----\n" + leafCert
+    #expect(
+      CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: malformed) == [
+        leafCert.trimmingCharacters(in: .whitespacesAndNewlines)
+      ]
+    )
+    #expect(CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: "-----END CERTIFICATE-----").isEmpty)
+    #expect(CodeSigningConfiguration.separateCertificateChain(certificateChainInManifestResponse: "-----BEGIN CERTIFICATE-----").isEmpty)
+  }
+
   // MARK: - createAcceptSignatureHeader
 
   @Suite("createAcceptSignatureHeader")
@@ -94,6 +107,26 @@ struct CodeSigningConfigurationTests {
           allowUnsignedManifests: false)
       } throws: { error in
         guard case CodeSigningError.AlgorithmParseError = error else {
+          return false
+        }
+        return true
+      }
+    }
+
+    @Test
+    func `throws for non-ASCII keyId`() {
+      let cert = getTestCertificate(TestCertificate.test)
+      #expect {
+        _ = try CodeSigningConfiguration(
+          embeddedCertificateString: cert,
+          metadata: [
+            CodeSigningMetadataFields.KeyIdFieldKey: "key-é"
+          ],
+          includeManifestResponseCertificateChain: false,
+          allowUnsignedManifests: false
+        )
+      } throws: { error in
+        guard case CodeSigningError.AcceptSignatureHeaderSerializationError = error else {
           return false
         }
         return true

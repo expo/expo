@@ -6,6 +6,8 @@ import {
   height,
   size,
   background,
+  blur,
+  BlurRadiusSpec,
   border,
   clip,
   dropShadow,
@@ -133,6 +135,17 @@ export default function ModifiersScreen() {
             </Box>
           </Host>
         </Section>
+        <Section title="Progressive blur">
+          <BlurSample
+            spec={BlurRadiusSpec.verticalGradient([
+              { fraction: 0, radius: 16 },
+              { fraction: 0.5, radius: 0 },
+            ])}
+          />
+        </Section>
+        <Section title="Radial blur">
+          <BlurSample spec={BlurRadiusSpec.radialGradient(0, 16)} />
+        </Section>
       </ScrollView>
       {showImePadding && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -156,6 +169,23 @@ export default function ModifiersScreen() {
         </View>
       )}
     </>
+  );
+}
+
+function BlurSample({ spec }: { spec: BlurRadiusSpec }) {
+  return (
+    <Host style={{ height: 180 }}>
+      <Column
+        verticalArrangement="spaceEvenly"
+        horizontalAlignment="center"
+        modifiers={[fillMaxSize(), background('#6200EE'), blur(spec)]}>
+        {['Jetpack Compose', 'Progressive blur', 'BlurRadiusSpec', 'Android 13+'].map((line) => (
+          <Text key={line} color="#ffffff" style={{ typography: 'headlineSmall' }}>
+            {line}
+          </Text>
+        ))}
+      </Column>
+    </Host>
   );
 }
 

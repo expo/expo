@@ -53,6 +53,37 @@ const BLOCKING_IOS_SCRIPT = `
 })();
 `;
 
+const BLOCKING_WEBMCP_READINESS_SCRIPT = `
+(function() {
+  var modelContext = document.modelContext;
+  if (!modelContext || typeof modelContext.waitForToolsUntil !== 'function') {
+    return;
+  }
+  try {
+    var resolveReady;
+    var timer;
+    function finish() {
+      clearTimeout(timer);
+      if (window.__expoWebMcpReady === finish) {
+        delete window.__expoWebMcpReady;
+      }
+      if (resolveReady) {
+        var resolve = resolveReady;
+        resolveReady = null;
+        resolve();
+      }
+    }
+    modelContext.waitForToolsUntil(
+      new Promise(function(resolve) {
+        resolveReady = resolve;
+      })
+    );
+    window.__expoWebMcpReady = finish;
+    timer = setTimeout(finish, 10000);
+  } catch (error) {}
+})();
+`;
+
 type DocsDocumentProps = {
   locale: SupportedLocale;
 };
@@ -76,6 +107,7 @@ export default class DocsDocument extends Document<DocsDocumentProps> {
           <script dangerouslySetInnerHTML={{ __html: BLOCKING_THEME_SCRIPT }} />
           <script dangerouslySetInnerHTML={{ __html: BLOCKING_PACKAGE_MANAGER_SCRIPT }} />
           <script dangerouslySetInnerHTML={{ __html: BLOCKING_IOS_SCRIPT }} />
+          <script dangerouslySetInnerHTML={{ __html: BLOCKING_WEBMCP_READINESS_SCRIPT }} />
         </Head>
         <body className="text-pretty">
           <Main />

@@ -83,6 +83,8 @@ These metadata items include:
 - `hasVideoLink`: To display a video link icon in the sidebar for the page that has a video tutorial link. Defaults to `false`.
 - `cliVersion`: The CLI version to display for pages that include the CLI badge. Currently, this field is used for EAS CLI reference page and is populated automatically by `pnpm eas-cli-sync`.
 
+The `isNew`, `isAlpha`, `isBeta`, and `isPreview` badges also work on sidebar sections. Pass them as options of `makeSection` in **constants/navigation.js**, for example `makeSection('Section name', [...], { isBeta: true })`.
+
 ### Edit Code
 
 The docs are written with Next.js and TypeScript. If you need to make code changes, follow steps from the [To run locally in development mode](#to-run-locally-in-development-mode) section, then open a separate terminal and run the TypeScript compiler in watch mode &mdash; it will watch your code changes and notify you about errors.
@@ -180,7 +182,7 @@ Some agents prefer to append `.md` to a URL rather than negotiate via headers. T
 /*.md /:splat/index.md 200
 ```
 
-The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files.
+The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files. When a `.md` URL returns 404 and its HTML path has a same-origin page redirect in `_redirects`, `public/_worker.js` mirrors that redirect to the destination's `.md` URL. If the build still writes the page that a redirect hides, such as a `/versions/latest/` page that redirects to an older SDK version, its `.md` URL does not return 404, so add an explicit `.md` rule for it.
 
 A markdown file cannot hold a `<link rel="canonical">` tag, so the worker sends `Link: <canonical URL>; rel="canonical"` with each `.md` copy of a page. It reads that URL from the page's HTML, so a versioned page's markdown names the same `/versions/latest/` URL as its HTML. A `.md` file without an HTML page, such as an upgrade helper pair, gets no canonical. This tells search engines that the markdown is a copy of the page, not a page of its own.
 
@@ -213,7 +215,7 @@ A single page (for example, `/get-started/set-up-your-environment/`) is reachabl
 | ------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
 | `search_docs`       | `query`, optional `limit`           | Searches the Algolia index for the current SDK version. Returns a title and a path for each result.                                                                                                                           | Yes       |
 | `get_page_markdown` | optional `path`, optional `section` | Returns a page as markdown. Without a `path`, it returns the current page. With a `section`, it returns only the parts under the matching headings, each with its parent headings.                                            | Yes       |
-| `get_page_info`     | optional `path`                     | Returns the frontmatter fields and the headings of a page as JSON, without the page text.                                                                                                                                     | Yes       |
+| `get_page_info`     | optional `path`                     | Returns the frontmatter fields and the headings of a page, without the page text.                                                                                                                                             | Yes       |
 | `get_site_overview` | none                                | Returns `/llms.txt`.                                                                                                                                                                                                          | Yes       |
 | `list_sections`     | optional `area`, optional `section` | Without input, returns each sidebar area with its section names. With an `area`, returns the pages of that area or of one section.                                                                                            | Yes       |
 | `read_skill`        | `skill_name`                        | Returns the `SKILL.md` of a skill listed in `/.well-known/agent-skills/index.json`.                                                                                                                                           | Yes       |
@@ -221,9 +223,11 @@ A single page (for example, `/get-started/set-up-your-environment/`) is reachabl
 | `navigate_page`     | `path`                              | Opens a docs page in the current tab.                                                                                                                                                                                         | No        |
 | `send_feedback`     | `feedback`, optional `path`         | Sends feedback about a page to the endpoint that the footer feedback form uses. Agents send feedback only when they have something specific and actionable to report, such as an error or misleading or outdated information. | No        |
 
+`search_docs`, `get_page_info`, `list_sections`, and `ask_docs` declare an `outputSchema` and return an object that matches it, so an agent knows the fields (such as `path` and `headings[].text`) that it can pass to the next tool. The other tools return text and declare no `outputSchema`, as [Chrome's guidance](https://developer.chrome.com/docs/ai/webmcp/imperative-api#output_schema_optional) suggests for narrow reads, actions, and navigation. When a call fails, every tool returns `{ "error": "<message>" }` instead of throwing, because Chrome replaces a thrown error with `OperationError: Tool execution failed.` Each `outputSchema` has `"type": "object"` at the root, which MCP clients require, and lists that error object as a `oneOf` branch, so an agent that validates results against the schema also accepts errors.
+
 Tools that take a `path` accept a path that starts with `/` or a full `https://docs.expo.dev` URL. They read or open that path on the current site, so the same input works on previews and in local development. They reject other origins before any request or navigation.
 
-Each call sends a `webmcp_tool_call` event to Google Analytics, through `reportWebMcpToolCall` in `providers/Analytics.tsx`. The event has 3 parameters: `webmcp_tool_name`, `webmcp_outcome` (`success`, `invalid_input`, `not_found`, `error`, or `cancelled`), and `webmcp_tool_page`, the path of the page where the call started. `invalid_input` means the input failed a check, in the schema or in the tool. `not_found` means the page, heading, section, or skill does not exist. `error` means any other failure, such as a failed request. The event never includes tool input, such as a search query or feedback text. It follows the same cookie consent rules as the other analytics events.
+Each call sends a `webmcp_tool_call` event to Google Analytics, through `reportWebMcpToolCall` in `providers/Analytics.tsx`. The event sends `webmcp_tool_name`, `webmcp_outcome` (`success`, `invalid_input`, `not_found`, `error`, or `cancelled`), and `webmcp_tool_page`, the path of the page where the call started. On `not_found` and `error` outcomes, it also sends `webmcp_error` with a fixed reason code (such as `http_404`, `heading`, `skill`, `sidebar_section`, `http_500`, `feedback_rejected`, `kapa_timeout`, or `kapa_error`) or the thrown error's name (such as `TypeError`). `invalid_input` means the input failed a check, in the schema or in the tool. `not_found` means the page, heading, section, or skill does not exist. `error` means any other failure, such as a failed request. The event never includes tool input, such as a search query or feedback text. It follows the same cookie consent rules as the other analytics events.
 
 ## Search
 
@@ -280,106 +284,42 @@ Since the navbar is automatically generated from the directory structure, the de
 
 ### Update API reference docs
 
-The API reference docs are generated from the TypeScript source code.
-
-This section walks through the process of updating documentation for an Expo package. Throughout this document, we will assume we want to update TypeDoc definitions of property inside `expo-constants` as an example.
-
-> For more information on how TypeDoc/JSDoc parses comments, see [**Doc comments in TypeDoc documentation**](https://typedoc.org/documents/Doc_Comments.html).
-
 #### Which data to update and when
 
-The `et generate-docs-api-data` command (alias `et gdad`) reads the **src** directory of a package from the branch that you have checked out. It writes one JSON file for each package to **public/static/data**.
+When a public type or [TSDoc comment](https://typedoc.org/documents/Doc_Comments.html) changes, regenerate the references that display it. If no reference uses it, update the package documentation instead. Check prose and examples for behavior changes even when the JSON stays the same.
 
-| Reference                          | Data directory                     | How the data updates                                                                                                                       |
-| ---------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Next SDK (`unversioned`)           | **public/static/data/unversioned** | The deploy workflow regenerates this data when it deploys from `main`. It does not commit the result. PR previews use the committed files. |
-| Released SDK (for example, SDK 58) | **public/static/data/v58.0.0**     | No workflow regenerates this data. It changes only when a PR commits a new JSON file.                                                      |
+1. Find the page's `APISection` in [pages](./pages/). Match each name in the `packageName` string or array to a key in [`PACKAGES_MAPPING`](../tools/src/commands/GenerateDocsAPIData.ts). Each key produces one JSON file. Pages outside the SDK reference can also use this data, as in the [type generation reference](./pages/modules/type-generation-reference.mdx).
+2. Follow the mapped source files and their re-exports. For example, [Expo](../packages/expo/src/Expo.ts) re-exports types from `expo-modules-core`. Named exports from `plugin/src/index.ts` appear only on the main entry where the key matches the package directory and `plugin/tsconfig.json` exists.
+3. Select the affected keys. For example, [Accelerometer](./pages/versions/unversioned/sdk/accelerometer.mdx) uses `expo-accelerometer`. The `-p` option also matches exact values in the mapping entry. A shared source directory like `expo-sensors` selects all its pages. For Expo UI, see the [component and modifier checklist](../packages/expo-ui/CONTRIBUTING.md#before-opening-a-pr).
 
-Keep these rules in mind:
+#### Update the next SDK reference
 
-- If your PR changes the TSDoc comments or the public types of a package, run `et gdad` and commit the JSON file in the same PR. The docs team regenerates the data for all packages only during an SDK release.
-- The docs site deploys only from the `main` branch. A JSON file that you commit only to an `sdk-NN` branch does not appear on the site.
-- The `--sdk` option selects the output directory. It does not select the source. The source is always the branch that you have checked out.
-- The same split applies to MDX pages. Edit **pages/versions/unversioned** for the next SDK and **pages/versions/vNN.0.0** for a released SDK.
+[Set up Expotools](../CONTRIBUTING.md#set-up-for-development) and run `et generate-docs-api-data -p <key>` from the repository root. This example uses the `et gdad` alias after editing the comment on `expoConfig` in [Constants.types.ts](../packages/expo-constants/src/Constants.types.ts).
 
-#### Prerequisites
-
-Before proceeding, make sure you:
-
-- Have [**expo/**](https://github.com/expo/expo) repo cloned on your machine
-- Make sure to [install `direnv`](https://direnv.net/docs/installation.html) and run `direnv allow` at the root of the **expo/** repo.
-- Have gone through the steps mentioned in [**"Download and Setup" in the contribution guideline**](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-download-and-setup).
-- Can run **expo/docs** app **[locally](https://github.com/expo/expo/tree/main/docs#to-run-locally-in-development-mode)**.
-- Can run [`et` (Expotools)](https://github.com/expo/expo/blob/main/tools/README.md) command locally.
-
-Once you have made sure the development setup is ready, proceed to the next section:
-
-#### Step 1: Update the package's TypeDoc
-
-- After you have identified which package docs you want to update, open a terminal window and navigate to that packages directory. For example:
-
-```shell
-# Navigate to expo-constants package directory inside expo/ repo
-cd expo/packages/expo-constants
+```sh
+et gdad -p expo-constants
 ```
 
-- Then, open **.ts** file in your code editor/IDE where you want to make changes/updates.
-- Make the update. For example, to update the TypeDoc description of the [`expoConfig` property](https://docs.expo.dev/versions/latest/sdk/constants/#nativeconstants):
-  - Inside the **src/** directory, open **Constants.types.ts** file.
-  - Search for the `expoConfig` property.
-  - Edit the TSDoc comment above the property. The API reference shows the text of this comment:
+The generator reads source from your checkout. If generation fails after an install with `--ignore-scripts`, check for missing build outputs and build only the dependencies you need. The [deployment workflow](../.github/workflows/docs.yml) builds expotools and, on an API data cache miss, `expo-task-manager`.
 
-  ```ts
-  /**
-   * The description of the property.
-   */
-  expoConfig: ...
-  ```
+An unknown selector only prints a warning. Verify the generated filenames and review the diff in [public/static/data/unversioned](./public/static/data/unversioned/). [Preview the page locally](#to-run-locally-in-development-mode) with the unversioned SDK selected.
 
-- You do not have to build the package. The `et generate-docs-api-data` command reads the **src** directory.
+Commit the relevant JSON with the source change. [PR previews](../.github/workflows/docs-pr.yml) use committed data. Most package-only pushes do not trigger deployment. Qualifying builds on `main` regenerate unversioned data on a cache miss without committing it.
 
-#### Step 2: Apply TypeDoc updates to expo/docs repo
-
-In the terminal window, run the following command to generate the JSON data file for the package:
-
-```shell
-# Next SDK: writes docs/public/static/data/unversioned/expo-constants.json
-et generate-docs-api-data --packageName expo-constants
-
-# Released SDK: writes docs/public/static/data/v58.0.0/expo-constants.json
-et gdad -p expo-constants --sdk 58
-
-# For more information about et command, run: et gdad --help
-```
-
-If the change is new, update only `unversioned`. The change then ships with the next SDK version. To update the reference of a released SDK, see [Update the reference of a released SDK](#update-the-reference-of-a-released-sdk).
-
-#### Step 3: See the changes in the docs repo
-
-Now, in the terminal window, navigate to **expo/docs** repo and run the command `pnpm dev` to see the changes applied
-
-- Open [http://localhost:3002/](http://localhost:3002/) in the browser and go to the API doc to see the changes you have made. Make sure to select the right SDK version to see the changes in the left sidebar.
+Changes limited to TSDoc and generated JSON [do not need a changeset](../CONTRIBUTING.md#-recording-package-changes).
 
 #### Update the reference of a released SDK
 
-Use these steps when a change is cherry-picked to an `sdk-NN` branch after the release, and the `vNN.0.0` reference must show it. The SDK team decides which changes to cherry-pick.
+For changes the SDK team cherry-picks to `sdk-NN`, generate the released reference from that branch. `--sdk` selects the output directory. The checked-out branch supplies the source. No workflow regenerates released SDK data. The site uses the JSON committed to `main`.
 
 1. Make sure that the code change is on the `main` branch and on the `sdk-NN` branch.
-2. Check out the `sdk-NN` branch and run `et gdad -p expo-library --sdk NN`. For example, run `et gdad -p expo-font --sdk 58` on the `sdk-58` branch.
-3. Store the generated **docs/public/static/data/vNN.0.0/expo-library.json** file with `git stash`.
-4. Create a branch from `main` and apply the stored file with `git stash pop`.
-5. If the `unversioned` reference is also out of date, run `et gdad -p expo-library` on this branch.
+2. Check out the `sdk-NN` branch and run `et gdad -p <key> --sdk NN`. For example, run `et gdad -p expo-font --sdk 58` on the `sdk-58` branch.
+3. Review the diff and any new files under `docs/public/static/data/vNN.0.0/`. If there are changes, stash only the affected files with `git stash push -u -- <paths>`.
+4. Create a branch from `main`. Run `git stash pop` only if the previous step created a stash.
+5. If the `unversioned` reference is also out of date, run `et gdad -p <key>` on this branch.
 6. Open the pull request against `main`, not against the `sdk-NN` branch.
 
-#### Tips
-
-##### Changesets
-
-If your PR only updates TSDoc comments and the generated JSON data, it does not need a changeset. Changes that only affect documentation do not need one. See [Recording Package Changes](https://github.com/expo/expo/blob/main/CONTRIBUTING.md#-recording-package-changes).
-
-##### Use the correct package name
-
-Some of the packages have documentation spread over multiple pages. For example, `expo-sensors` package has a separate overview page in Expo Sensors reference, and rest of the information is separated into components such as, `Accelerometer`, `Gyroscope`, `Magnetometer`, and more. For such packages, always make sure to check the name of the package in [`PACKAGES_MAPPING`](https://github.com/expo/expo/blob/main/tools/src/commands/GenerateDocsAPIData.ts) for the `et` command.
+Edit released MDX pages under `pages/versions/vNN.0.0/` and copy applicable changes to `pages/versions/unversioned/`.
 
 ### Sync app config with the schema
 

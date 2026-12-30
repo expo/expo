@@ -1,4 +1,5 @@
 // NOTE(@kitten): Similar to `./jest-swc-transform.cjs` but for node_modules
+/** @type {[string, object]} */
 const SWC_ESM_TRANSFORM = [
   require.resolve('@swc/jest'),
   {

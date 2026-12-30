@@ -250,6 +250,7 @@ class UpdatesStateMachine(
         is UpdatesStateEvent.DownloadCompleteWithRollback -> context.copyAndIncrementSequenceNumber(
           isDownloading = false,
           downloadError = null,
+          downloadedManifest = null,
           isUpdatePending = true,
           downloadProgress = 1.0,
           downloadStartTime = null,

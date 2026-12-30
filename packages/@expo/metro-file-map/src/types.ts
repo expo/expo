@@ -43,6 +43,7 @@ export type PerfLoggerFactory = (
 // These inputs affect the internal data collected for a given filesystem
 // state, and changes may invalidate a cache.
 export interface BuildParameters {
+  readonly additionalFiles: readonly string[];
   readonly computeSha1: boolean;
   readonly enableSymlinks: boolean;
   readonly extensions: readonly string[];
@@ -152,6 +153,9 @@ interface CrawlerPreviousState {
 
 export interface CrawlerOptions {
   abortSignal: AbortSignal | undefined | null;
+  // Absolute paths of regular files to include whatever their extension, when
+  // they are under one of `roots`.
+  additionalFiles?: readonly string[];
   computeSha1: boolean;
   console: Console;
   extensions: readonly string[];
@@ -304,6 +308,15 @@ export interface FileSystem {
   getAllFiles(): Path[];
 
   /**
+   * Whether a canonical path is within a mapped root: one whose every retained
+   * file this file system holds, such as a root from `addRoot` once its crawl
+   * is applied. If not, its absence here says nothing about the disk. For a
+   * missing lookup, test the path looked for (`canonicalMissingPath` followed
+   * by `remainingPath`): `canonicalMissingPath` may be above a mapped root.
+   */
+  isMapped(canonicalPath: CanonicalPath): boolean;
+
+  /**
    * Given a map of files, determine which of them are new or modified
    * (changedFiles), and which of them are missing from the input
    * (removedFiles), vs the current state of this instance of FileSystem.
@@ -338,15 +351,18 @@ export interface FileSystem {
    *
    * X = mixedStartPath
    * do
-   *   if basename(X) === opts.breakOnSegment
-   *     return null
    *   if X + subpath exists and has type opts.subpathType
    *     return {
    *       absolutePath: realpath(X + subpath)
    *       containerRelativePath: relative(mixedStartPath, X)
    *     }
    *   X = dirname(X)
+   *   if basename(X) === opts.breakOnSegment
+   *     return null
    * while X !== dirname(X)
+   *
+   * As in Node.js's LOOKUP_PACKAGE_SCOPE, a parent named `breakOnSegment` stops
+   * the walk whether or not it exists.
    *
    * If `observations` is given, records the paths this result depends upon.
    *
@@ -389,30 +405,47 @@ export interface FileSystem {
    */
   lookup(mixedPath: Path, observations?: Observations | undefined | null): LookupResult;
 
-  matchFiles(opts: {
-    /* Filter relative paths against a pattern. */
-    filter?: RegExp | null | undefined;
-    /* `filter` is applied against absolute paths, vs rootDir-relative. (default: false) */
-    filterCompareAbsolute?: boolean | undefined;
-    /* `filter` is applied against posix-delimited paths, even on Windows. (default: false) */
-    filterComparePosix?: boolean | undefined;
-    /* Follow symlinks when enumerating paths. (default: false) */
-    follow?: boolean | undefined;
-    /* Should search for files recursively. (default: true) */
-    recursive?: boolean | undefined;
-    /* Match files under a given root, or null for all files */
-    rootDir?: Path | null | undefined;
-  }): Iterable<Path>;
+  /**
+   * Enumerate the files under `rootDir` that match `filter`.
+   *
+   * If `observations` is given, records the paths the result depends upon as
+   * it is iterated: every directory enumerated, any symlink traversed or
+   * enumerated and what it resolved to, and either `rootDir` or the first
+   * segment of it that did not exist.
+   */
+  matchFiles(
+    opts: {
+      /* Filter relative paths against a pattern. */
+      filter?: RegExp | null | undefined;
+      /* `filter` is applied against absolute paths, vs rootDir-relative. (default: false) */
+      filterCompareAbsolute?: boolean | undefined;
+      /* `filter` is applied against posix-delimited paths, even on Windows. (default: false) */
+      filterComparePosix?: boolean | undefined;
+      /* Follow symlinks when enumerating paths. (default: false) */
+      follow?: boolean | undefined;
+      /* Should search for files recursively. (default: true) */
+      recursive?: boolean | undefined;
+      /* Match files under a given root, or null for all files */
+      rootDir?: Path | null | undefined;
+    },
+    observations?: Observations | undefined | null
+  ): Iterable<Path>;
 }
 
 export type JsonData = string | number | boolean | null | JsonData[] | { [key: string]: JsonData };
 
 export type LookupResult =
   | {
-      // The node is missing from the FileSystem implementation (note this
-      // could indicate an unwatched path, or a directory containing no watched
-      // files).
+      // The node is missing from the FileSystem implementation: absent from
+      // the disk, a directory containing no watched files, or outside every
+      // mapped root (see `isMapped`).
       exists: false;
+      // Where the lookup stopped, relative to the root, with symlinks
+      // resolved: the topmost missing path, or a file where a directory was
+      // needed.
+      canonicalMissingPath: CanonicalPath;
+      // The normal path following canonicalMissingPath, or '' if none.
+      remainingPath: string;
     }
   | {
       exists: true;
@@ -464,6 +497,15 @@ export interface Observations {
    * the result.
    */
   readonly content: Set<CanonicalPath>;
+
+  /**
+   * Paths that `lookup` and `hierarchicalLookup` looked for and found missing
+   * outside every mapped root (see `isMapped`), in full rather than where the
+   * lookup stopped (as in `existence`). A query that observed one may have a
+   * different answer once the path is mapped, e.g. by `addRoot`. Recorded only
+   * if the record has this bucket.
+   */
+  readonly unmapped?: Set<CanonicalPath> | undefined | null;
 }
 
 export interface MockMap {
@@ -619,12 +661,14 @@ export interface WatcherBackendOptions {
 
 /**
  * Regular files a watcher reports changes to: those matching any of the
- * extensions (without a leading dot), basenames, or basename prefixes.
+ * extensions (without a leading dot), basenames, basename prefixes, or paths
+ * relative to the watcher's root.
  */
 export interface WatcherIncludedFiles {
   readonly extensions: ReadonlySet<string>;
   readonly basenames: ReadonlySet<string>;
   readonly basenamePrefixes: readonly string[];
+  readonly paths: ReadonlySet<string>;
 }
 
 export type WatchmanClockSpec = string | { readonly scm: { readonly 'mergebase-with': string } };

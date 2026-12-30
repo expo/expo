@@ -1,4 +1,4 @@
-globalThis.__DEV__ = true;
+Object.assign(globalThis, { __DEV__: true });
 
 const { Blob, File } = require('node:buffer');
 const { ReadableStream, TransformStream } = require('node:stream/web');

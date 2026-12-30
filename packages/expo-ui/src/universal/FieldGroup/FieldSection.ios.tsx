@@ -1,5 +1,6 @@
 import { Section } from '@expo/ui/swift-ui';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import { extractFieldSectionSlots } from './FieldSectionSlots';
 import type { FieldSectionProps } from './types';
@@ -22,16 +23,17 @@ export function FieldSection({
   testID,
   modifiers: extraModifiers,
 }: FieldSectionProps) {
+  const autoHost = useAutoHost('fullWidth', style);
   const { header, footer, rows } = extractFieldSectionSlots(children);
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'FieldSection' }
   );
 
-  return (
+  return autoHost.render(
     <Section
       title={header ? undefined : title}
       header={header}

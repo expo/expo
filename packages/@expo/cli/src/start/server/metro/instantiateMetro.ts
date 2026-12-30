@@ -22,11 +22,11 @@ import { Log } from '../../../log';
 import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { shouldReduceLogs } from '../../../utils/interactive';
+import { createWebSocketOriginValidator } from '../devServerOrigins';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
 import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
-import { createCorsMiddleware, createWebSocketOriginValidator } from '../middleware/CorsMiddleware';
-import { prependMiddleware } from '../middleware/mutations';
+import { createCorsMiddleware } from '../middleware/CorsMiddleware';
 import { getPlatformBundlers } from '../platformBundlers';
 import { createDevToolsPluginWebsocketEndpoint } from './DevToolsPluginWebsocketEndpoint';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
@@ -43,6 +43,7 @@ import {
   type SecureServerOptions,
   type WebsocketUpgradeHandler,
 } from './runServer-fork';
+import { serializeMetroGraphUpdates } from './serializeMetroGraphUpdates';
 import {
   patchGetDeltaForCacheVary,
   patchTransformFileForCacheVary,
@@ -118,7 +119,7 @@ export class LogRespectingTerminal extends LiveLineTerminal {
   #writeStderr = (text: string) => process.stderr.write(text);
 
   constructor(stream: import('node:net').Socket | import('node:stream').Writable) {
-    super(stream, { ttyPrint: true });
+    super(stream);
 
     const sendLog = (...msg: any[]) => {
       if (!msg.length) {
@@ -127,8 +128,6 @@ export class LogRespectingTerminal extends LiveLineTerminal {
         const [format, ...args] = msg;
         this.log(format, ...args);
       }
-      // Flush the logs to the terminal immediately so logs at the end of the process are not lost.
-      this.flush();
     };
 
     const sendStderr = (level: 'warn' | 'error', ...msg: any[]) => {
@@ -266,7 +265,7 @@ export async function loadMetroConfigAsync(
     Log.warn(`React 19 is enabled by default. Remove unused experiments.reactCanary flag.`);
   }
 
-  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal);
+  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal, isExporting);
 
   let config: ExpoMetroConfig = await loadUserConfig({
     projectRoot,
@@ -450,30 +449,38 @@ export async function instantiateMetroAsync(
   const serverBaseUrl = metroBundler
     .getUrlCreator()
     .constructUrl({ scheme: 'http', hostType: 'localhost' });
+  const isAllowedOrigin = isExporting ? () => false : createWebSocketOriginValidator(exp);
 
   // Create the core middleware stack for Metro, including websocket listeners
   const { middleware, messagesSocket, eventsSocket, websocketEndpoints } = createMetroMiddleware(
     metroConfig,
-    { getMetroBundler, serverBaseUrl }
+    { getMetroBundler, isAllowedOrigin, serverBaseUrl }
   );
 
   let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
   let closeDebugMiddleware: (() => void) | undefined;
+  let expectReloads: (() => void) | undefined;
 
   if (!isExporting) {
-    // Enable correct CORS headers for Expo Router features
-    prependMiddleware(middleware, createCorsMiddleware(exp));
+    // Metro runs `server.unstable_priorityMiddleware` before `enhanceMiddleware`,
+    // so the CORS check must come first in it to cover all middleware.
+    asWritable(metroConfig.server).unstable_priorityMiddleware = [
+      createCorsMiddleware(exp),
+      ...metroConfig.server.unstable_priorityMiddleware,
+    ];
 
     // Enable debug middleware for CDP-related debugging
     const {
       debugMiddleware,
       debugWebsocketEndpoints,
       close: closeDebug,
+      expectReloads: expectDebugReloads,
     } = createDebugMiddleware({
       serverBaseUrl,
       reporter,
     });
     closeDebugMiddleware = closeDebug;
+    expectReloads = expectDebugReloads;
     Object.assign(websocketEndpoints, debugWebsocketEndpoints);
     middleware.use(debugMiddleware);
 
@@ -491,11 +498,11 @@ export async function instantiateMetroAsync(
       return middleware.use(metroMiddleware);
     };
 
-    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint();
+    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint({ isAllowedOrigin });
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
 
     const pluginUpgradeHandler = createDevToolsPluginUpgradeHandler(devToolsPluginManager, {
-      isAllowedOrigin: createWebSocketOriginValidator(exp),
+      isAllowedOrigin,
     });
     websocketUpgradeHandler = pluginUpgradeHandler.upgradeHandler;
     Object.assign(websocketEndpoints, pluginUpgradeHandler.dummyUpgradeEndpoint);
@@ -507,7 +514,9 @@ export async function instantiateMetroAsync(
     // fetch-based request handler, plugin server modules are loaded eagerly here.
     for (const plugin of await devToolsPluginManager.queryPluginsAsync()) {
       try {
-        for (const [route, server] of Object.entries(await plugin.getWebSocketServersAsync())) {
+        for (const [route, server] of Object.entries(
+          await plugin.getWebSocketServersAsync(isAllowedOrigin)
+        )) {
           Object.assign(websocketEndpoints, {
             [`${DevToolsPluginEndpoint}/${plugin.packageName}${route}`]: server,
           });
@@ -606,6 +615,7 @@ export async function instantiateMetroAsync(
   // Make ambient-value (cache-vary) staleness visible to the graph and delta layers.
   patchTransformFileForCacheVary(metro.getBundler().getBundler());
   patchGetDeltaForCacheVary();
+  serializeMetroGraphUpdates(metro.getBundler());
 
   // Warm the transform worker pool during the idle window before the first bundle request
   if (!isExporting) {
@@ -715,7 +725,7 @@ export async function instantiateMetroAsync(
         });
         return {
           type: 'error',
-          body: formattedError,
+          body: { ...formattedError, revisionId: group.revisionId },
         };
       }
     };
@@ -726,7 +736,15 @@ export async function instantiateMetroAsync(
     hmrServer,
     server,
     middleware,
-    messageSocket: messagesSocket,
+    messageSocket: {
+      ...messagesSocket,
+      broadcast(...message: Parameters<typeof messagesSocket.broadcast>) {
+        if (message[0] === 'reload' && messagesSocket.getClientCount() > 0) {
+          expectReloads?.();
+        }
+        return messagesSocket.broadcast(...message);
+      },
+    },
     address,
     reporter,
   };

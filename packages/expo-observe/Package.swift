@@ -17,6 +17,7 @@ let package = Package(
     .package(path: "../ExpoModulesCoreHeaders"),
     .package(path: "../EASClientHeaders"),
     .package(path: "../EXUpdatesInterfaceHeaders"),
+    .package(path: "../ExpoObserveInterfaceHeaders"),
     .package(path: "../ExpoObserveSettings"),
   ],
   targets: [
@@ -27,6 +28,7 @@ let package = Package(
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
         .product(name: "EASClientHeaders", package: "EASClientHeaders"),
         .product(name: "EXUpdatesInterfaceHeaders", package: "EXUpdatesInterfaceHeaders"),
+        .product(name: "ExpoObserveInterfaceHeaders", package: "ExpoObserveInterfaceHeaders"),
       ],
       path: "ios/ExpoObserve",
       resources: [.copy("PrivacyInfo.xcprivacy")]

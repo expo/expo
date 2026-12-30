@@ -83,10 +83,20 @@ function convertRawHeaders(requestHeaders: readonly string[]): Headers {
   return headers;
 }
 
+function createRequestUrl(req: http.IncomingMessage): URL {
+  const proto = 'encrypted' in req.socket && !!req.socket.encrypted ? 'https' : 'http';
+  const origin = `${proto}://${req.headers.host}`;
+  let target = req.url!;
+  if (!target.startsWith('/')) {
+    const { pathname, search } = new URL(target, origin);
+    target = pathname + search;
+  }
+  return new URL(origin + target);
+}
+
 // Convert an http request to an expo request
 export function convertRequest(req: http.IncomingMessage, res: http.ServerResponse): Request {
-  const proto = 'encrypted' in req.socket && !!req.socket.encrypted ? 'https' : 'http';
-  const url = new URL(req.url!, `${proto}://${req.headers.host}`);
+  const url = createRequestUrl(req);
 
   // Abort action/loaders once we can no longer write a response or request aborts
   const controller = new AbortController();
@@ -101,6 +111,18 @@ export function convertRequest(req: http.IncomingMessage, res: http.ServerRespon
       }
     }
   });
+
+  // Error the body when the client disconnects after an early response, because Node no longer does
+  const { socket } = req;
+  if (typeof socket?.once === 'function' && typeof socket.off === 'function') {
+    const onSocketClose = (): void => {
+      if (!req.complete && !req.destroyed) {
+        req.destroy();
+      }
+    };
+    socket.once('close', onSocketClose);
+    req.once('close', () => socket.off('close', onSocketClose));
+  }
 
   res.once('error', (err) => {
     if (err.name !== 'AbortError' && !controller.signal.aborted) {

@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix a crash at launch in release builds with R8. `GLView` failed with `Didn't find a correct constructor for class ...`. `expo-gl` now ships ProGuard rules that keep the `GLView` constructor and `GLContext.flush()`. ([#51951](https://github.com/expo/expo/pull/51951) by [@fixfon](https://github.com/fixfon))
+- Fix WebGL 2 contexts being `instanceof WebGLRenderingContext`, which made three.js r163 and later reject them as WebGL 1. ([#51572](https://github.com/expo/expo/pull/51572) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54612](https://github.com/expo/expo/pull/54612) by [@chrfalch](https://github.com/chrfalch))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+
 ## 58.0.3
 
 ### Patch Changes

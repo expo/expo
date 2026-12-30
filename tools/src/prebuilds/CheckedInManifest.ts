@@ -179,13 +179,17 @@ function manifestError(product: string, target: string, what: string, how: strin
 export const DIRECT_BUILD_STAND_INS: Record<string, Record<string, string>> = {
   easclientheaders: { EASClientHeaders: 'expo-eas-client/EASClient' },
   exmanifestsheaders: { EXManifestsHeaders: 'expo-manifests/EXManifests' },
+  expomediasessionheaders: { ExpoMediaSessionHeaders: 'expo-media-session/ExpoMediaSession' },
   expomodulescoreheaders: { ExpoModulesCoreHeaders: 'expo-modules-core/ExpoModulesCore' },
   expomodulesworkletsheaders: {
     ExpoModulesWorkletsHeaders: 'expo-modules-core/ExpoModulesWorklets',
   },
+  expoobserveinterfaceheaders: {
+    ExpoObserveInterfaceHeaders: 'expo-observe-interface/ExpoObserveInterface',
+  },
   expouiheaders: { ExpoUIHeaders: '@expo/ui/ExpoUI' },
-  exstructuredheadersheaders: {
-    EXStructuredHeadersHeaders: 'expo-structured-headers/EXStructuredHeaders',
+  expostructuredheadersheaders: {
+    ExpoStructuredHeadersHeaders: 'expo-structured-headers/ExpoStructuredHeaders',
   },
   exupdatesinterfaceheaders: {
     EXUpdatesInterfaceHeaders: 'expo-updates-interface/EXUpdatesInterface',

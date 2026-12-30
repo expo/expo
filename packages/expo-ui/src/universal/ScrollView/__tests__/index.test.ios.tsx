@@ -59,4 +59,22 @@ describe('ScrollView', () => {
       })
     );
   });
+
+  it.each([
+    ['vertical', 'VStackView'],
+    ['horizontal', 'HStackView'],
+  ] as const)(
+    'lets a %s scroll view resolve child percentages, like on Android',
+    async (direction, stackName) => {
+      await render(
+        <ScrollView direction={direction}>
+          <View />
+        </ScrollView>
+      );
+
+      expect(findNativeViewProps(stackName)).toEqual(
+        expect.objectContaining({ resolvesChildPercentages: true })
+      );
+    }
+  );
 });

@@ -3,6 +3,7 @@
 package expo.modules.kotlin.devtools
 
 import com.google.common.truth.Truth
+import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -16,7 +17,9 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.BufferedSink
 import org.junit.Assert.assertThrows
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -26,6 +29,10 @@ private class RecordingSink : ExpoNetworkReporter.Sink {
 
   override fun willSendRequest(requestId: String, request: Request) {
     events.add("start $requestId ${request.method} ${request.url}")
+  }
+
+  override fun willFollowRedirect(requestId: String, request: Request, redirectResponse: Response) {
+    events.add("redirect $requestId ${request.method} ${request.url} from ${redirectResponse.code} ${redirectResponse.request.url}")
   }
 
   override fun didReceiveResponse(requestId: String, response: Response) {
@@ -49,6 +56,9 @@ private class RecordingSink : ExpoNetworkReporter.Sink {
 }
 
 class ExpoNetworkReporterTest {
+  @get:Rule
+  val temporaryFolder = TemporaryFolder()
+
   private val sink = RecordingSink()
 
   /** A client that answers every request with [body] instead of reaching the network. */
@@ -202,5 +212,83 @@ class ExpoNetworkReporterTest {
 
     Truth.assertThat(ExpoNetworkReporter.requestBodyPreview(unknownLength)).isEmpty()
     Truth.assertThat(ExpoNetworkReporter.requestBodyPreview(unwritable)).isEmpty()
+  }
+
+  @Test
+  fun `reports each redirect a request follows`() {
+    MockWebServer().use { server ->
+      server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/next"))
+      server.enqueue(MockResponse().setResponseCode(301).setHeader("Location", "/final"))
+      server.enqueue(MockResponse().setBody("done"))
+      val client = OkHttpClient.Builder()
+        .addExpoNetworkReporter(ExpoNetworkReporter(sink))
+        .build()
+      val request = Request.Builder()
+        .url(server.url("/start"))
+        .tag(DevToolsRequestId::class.java, DevToolsRequestId("js-3"))
+        .build()
+
+      client.newCall(request).execute().use { it.body?.string() }
+
+      Truth.assertThat(sink.events).containsExactly(
+        "start js-3 GET ${server.url("/start")}",
+        "redirect js-3 GET ${server.url("/next")} from 302 ${server.url("/start")}",
+        "redirect js-3 GET ${server.url("/final")} from 301 ${server.url("/next")}",
+        "response js-3 200",
+        "data js-3 4",
+        "end js-3 4"
+      ).inOrder()
+    }
+  }
+
+  @Test
+  fun `reports the redirects a request followed before it fails`() {
+    MockWebServer().use { server ->
+      repeat(21) { server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "/loop")) }
+      val client = OkHttpClient.Builder()
+        .addExpoNetworkReporter(ExpoNetworkReporter(sink))
+        .build()
+      val request = Request.Builder()
+        .url(server.url("/loop"))
+        .tag(DevToolsRequestId::class.java, DevToolsRequestId("js-6"))
+        .build()
+
+      assertThrows(IOException::class.java) { client.newCall(request).execute() }
+
+      Truth.assertThat(sink.events.count { it.startsWith("redirect js-6 GET ${server.url("/loop")} from 302 ") }).isEqualTo(20)
+      Truth.assertThat(sink.events.last()).isEqualTo("failed js-6 cancelled=false")
+    }
+  }
+
+  @Test
+  fun `does not report a redirect served from the HTTP cache`() {
+    MockWebServer().use { server ->
+      server.enqueue(MockResponse().setResponseCode(301).setHeader("Location", "/final").setHeader("Cache-Control", "max-age=60"))
+      server.enqueue(MockResponse().setHeader("Cache-Control", "no-store").setBody("first"))
+      server.enqueue(MockResponse().setHeader("Cache-Control", "no-store").setBody("again"))
+      val client = OkHttpClient.Builder()
+        .cache(Cache(temporaryFolder.newFolder(), 1_048_576))
+        .addExpoNetworkReporter(ExpoNetworkReporter(sink))
+        .build()
+      fun fetch(requestId: String) {
+        val request = Request.Builder()
+          .url(server.url("/start"))
+          .tag(DevToolsRequestId::class.java, DevToolsRequestId(requestId))
+          .build()
+        client.newCall(request).execute().use { it.body?.string() }
+      }
+
+      fetch("js-4")
+      sink.events.clear()
+      fetch("js-5")
+
+      Truth.assertThat(server.requestCount).isEqualTo(3)
+      Truth.assertThat(sink.events).containsExactly(
+        "start js-5 GET ${server.url("/start")}",
+        "response js-5 200",
+        "data js-5 5",
+        "end js-5 5"
+      ).inOrder()
+    }
   }
 }

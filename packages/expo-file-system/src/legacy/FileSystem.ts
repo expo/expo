@@ -30,6 +30,17 @@ if (!ExponentFileSystem) {
   );
 }
 
+let didWarnAboutDeprecation = false;
+
+function warnAboutDeprecation() {
+  if (!didWarnAboutDeprecation) {
+    didWarnAboutDeprecation = true;
+    console.warn(
+      'The legacy API from "expo-file-system/legacy" is deprecated and will be removed in SDK 60. Use the "File", "Directory" and "Paths" API from "expo-file-system" instead: https://docs.expo.dev/versions/latest/sdk/filesystem/'
+    );
+  }
+}
+
 function normalizeEndingSlash(p: string | null): string | null {
   if (p != null) {
     return p.replace(/\/*$/, '') + '/';
@@ -41,6 +52,7 @@ function normalizeEndingSlash(p: string | null): string | null {
  * `file://` URI pointing to the directory where user documents for this app will be stored.
  * Files stored here will remain until explicitly deleted by the app. Ends with a trailing `/`.
  * Example uses are for files the user saves that they expect to see again.
+ * @deprecated Use `Paths.document` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export const documentDirectory = normalizeEndingSlash(ExponentFileSystem.documentDirectory);
 
@@ -48,11 +60,13 @@ export const documentDirectory = normalizeEndingSlash(ExponentFileSystem.documen
  * `file://` URI pointing to the directory where temporary files used by this app will be stored.
  * Files stored here may be automatically deleted by the system when low on storage.
  * Example uses are for downloaded or generated files that the app just needs for one-time usage.
+ * @deprecated Use `Paths.cache` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export const cacheDirectory = normalizeEndingSlash(ExponentFileSystem.cacheDirectory);
 
 /**
  * URI to the directory where assets bundled with the application are stored.
+ * @deprecated Use `Paths.bundle` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export const bundleDirectory = normalizeEndingSlash(ExponentFileSystem.bundleDirectory);
 
@@ -62,8 +76,10 @@ export const bundleDirectory = normalizeEndingSlash(ExponentFileSystem.bundleDir
  * @param options A map of options represented by [`InfoOptions`](#infooptions) type.
  * @return A Promise that resolves to a `FileInfo` object. If no item exists at this URI,
  * the returned Promise resolves to `FileInfo` object in form of `{ exists: false, isDirectory: false }`.
+ * @deprecated Use `file.info()`, `directory.info()` or `Paths.info()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function getInfoAsync(fileUri: string, options: InfoOptions = {}): Promise<FileInfo> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.getInfoAsync) {
     throw new UnavailabilityError('expo-file-system', 'getInfoAsync');
   }
@@ -75,11 +91,13 @@ export async function getInfoAsync(fileUri: string, options: InfoOptions = {}): 
  * @param fileUri `file://` or [SAF](#saf-uri) URI to the file or directory.
  * @param options A map of read options represented by [`ReadingOptions`](#readingoptions) type.
  * @return A Promise that resolves to a string containing the entire contents of the file.
+ * @deprecated Use `file.text()` or `file.base64()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function readAsStringAsync(
   fileUri: string,
   options: ReadingOptions = {}
 ): Promise<string> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.readAsStringAsync) {
     throw new UnavailabilityError('expo-file-system', 'readAsStringAsync');
   }
@@ -102,8 +120,10 @@ export async function readAsStringAsync(
  * @return Returns a Promise that resolves to a `string` containing a `content://` URI pointing to the file.
  * The URI is the same as the `fileUri` input parameter but in a different format.
  * @platform android
+ * @deprecated Use `file.contentUri` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function getContentUriAsync(fileUri: string): Promise<string> {
+  warnAboutDeprecation();
   if (Platform.OS === 'android') {
     if (!ExponentFileSystem.getContentUriAsync) {
       throw new UnavailabilityError('expo-file-system', 'getContentUriAsync');
@@ -120,12 +140,14 @@ export async function getContentUriAsync(fileUri: string): Promise<string> {
  * > Note: when you're using SAF URI the file needs to exist. You can't create a new file.
  * @param contents The string to replace the contents of the file with.
  * @param options A map of write options represented by [`WritingOptions`](#writingoptions) type.
+ * @deprecated Use `file.write()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function writeAsStringAsync(
   fileUri: string,
   contents: string,
   options: WritingOptions = {}
 ): Promise<void> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.writeAsStringAsync) {
     throw new UnavailabilityError('expo-file-system', 'writeAsStringAsync');
   }
@@ -136,15 +158,21 @@ export async function writeAsStringAsync(
  * Delete a file or directory. If the URI points to a directory, the directory and all its contents are recursively deleted.
  * @param fileUri `file://` or [SAF](#saf-uri) URI to the file or directory.
  * @param options A map of write options represented by [`DeletingOptions`](#deletingoptions) type.
+ * @deprecated Use `file.delete()` or `directory.delete()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function deleteAsync(fileUri: string, options: DeletingOptions = {}): Promise<void> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.deleteAsync) {
     throw new UnavailabilityError('expo-file-system', 'deleteAsync');
   }
   return await ExponentFileSystem.deleteAsync(fileUri, options);
 }
 
+/**
+ * @deprecated This function has no replacement. The legacy API will be removed in SDK 60.
+ */
 export async function deleteLegacyDocumentDirectoryAndroid(): Promise<void> {
+  warnAboutDeprecation();
   if (Platform.OS !== 'android' || documentDirectory == null) {
     return;
   }
@@ -155,8 +183,10 @@ export async function deleteLegacyDocumentDirectoryAndroid(): Promise<void> {
 /**
  * Move a file or directory to a new location.
  * @param options A map of move options represented by [`RelocatingOptions`](#relocatingoptions) type.
+ * @deprecated Use `file.move()` or `directory.move()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function moveAsync(options: RelocatingOptions): Promise<void> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.moveAsync) {
     throw new UnavailabilityError('expo-file-system', 'moveAsync');
   }
@@ -167,8 +197,10 @@ export async function moveAsync(options: RelocatingOptions): Promise<void> {
  * Create a copy of a file or directory. Directories are recursively copied with all of their contents.
  * It can be also used to copy content shared by other apps to local filesystem.
  * @param options A map of move options represented by [`RelocatingOptions`](#relocatingoptions) type.
+ * @deprecated Use `file.copy()` or `directory.copy()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function copyAsync(options: RelocatingOptions): Promise<void> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.copyAsync) {
     throw new UnavailabilityError('expo-file-system', 'copyAsync');
   }
@@ -179,11 +211,13 @@ export async function copyAsync(options: RelocatingOptions): Promise<void> {
  * Create a new empty directory.
  * @param fileUri `file://` URI to the new directory to create.
  * @param options A map of create directory options represented by [`MakeDirectoryOptions`](#makedirectoryoptions) type.
+ * @deprecated Use `directory.create()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function makeDirectoryAsync(
   fileUri: string,
   options: MakeDirectoryOptions = {}
 ): Promise<void> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.makeDirectoryAsync) {
     throw new UnavailabilityError('expo-file-system', 'makeDirectoryAsync');
   }
@@ -194,8 +228,10 @@ export async function makeDirectoryAsync(
  * Enumerate the contents of a directory.
  * @param fileUri `file://` URI to the directory.
  * @return A Promise that resolves to an array of strings, each containing the name of a file or directory contained in the directory at `fileUri`.
+ * @deprecated Use `directory.list()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function readDirectoryAsync(fileUri: string): Promise<string[]> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.readDirectoryAsync) {
     throw new UnavailabilityError('expo-file-system', 'readDirectoryAsync');
   }
@@ -205,8 +241,10 @@ export async function readDirectoryAsync(fileUri: string): Promise<string[]> {
 /**
  * Gets the available internal disk storage size, in bytes. This returns the free space on the data partition that hosts all of the internal storage for all apps on the device.
  * @return Returns a Promise that resolves to the number of bytes available on the internal disk.
+ * @deprecated Use `Paths.availableDiskSpace` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function getFreeDiskStorageAsync(): Promise<number> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.getFreeDiskStorageAsync) {
     throw new UnavailabilityError('expo-file-system', 'getFreeDiskStorageAsync');
   }
@@ -216,8 +254,10 @@ export async function getFreeDiskStorageAsync(): Promise<number> {
 /**
  * Gets total internal disk storage size, in bytes. This is the total capacity of the data partition that hosts all the internal storage for all apps on the device.
  * @return Returns a Promise that resolves to a number that specifies the total internal disk storage capacity in bytes.
+ * @deprecated Use `Paths.totalDiskSpace` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function getTotalDiskCapacityAsync(): Promise<number> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.getTotalDiskCapacityAsync) {
     throw new UnavailabilityError('expo-file-system', 'getTotalDiskCapacityAsync');
   }
@@ -244,12 +284,14 @@ export async function getTotalDiskCapacityAsync(): Promise<number> {
  *   });
  * ```
  * @return Returns a Promise that resolves to a `FileSystemDownloadResult` object.
+ * @deprecated Use `File.downloadFileAsync()` or `DownloadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function downloadAsync(
   uri: string,
   fileUri: string,
   options: DownloadOptions = {}
 ): Promise<FileSystemDownloadResult> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.downloadAsync) {
     throw new UnavailabilityError('expo-file-system', 'downloadAsync');
   }
@@ -287,12 +329,14 @@ export async function downloadAsync(
  *
  * Refer to the "[Server: Handling multipart requests](#server-handling-multipart-requests)" example - there is code for a simple Node.js server.
  * @return Returns a Promise that resolves to `FileSystemUploadResult` object.
+ * @deprecated Use `file.upload()` or `UploadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export async function uploadAsync(
   url: string,
   fileUri: string,
   options: FileSystemUploadOptions = {}
 ): Promise<FileSystemUploadResult> {
+  warnAboutDeprecation();
   if (!ExponentFileSystem.uploadAsync) {
     throw new UnavailabilityError('expo-file-system', 'uploadAsync');
   }
@@ -320,6 +364,7 @@ export async function uploadAsync(
  * > **Note**: When the app has been moved to the background, this callback won't be fired until it's moved to the foreground.
  * @param resumeData The string which allows the api to resume a paused download. This is set on the `DownloadResumable` object automatically when a download is paused.
  * When initializing a new `DownloadResumable` this should be `null`.
+ * @deprecated Use `DownloadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export function createDownloadResumable(
   uri: string,
@@ -328,24 +373,36 @@ export function createDownloadResumable(
   callback?: FileSystemNetworkTaskProgressCallback<DownloadProgressData>,
   resumeData?: string
 ): DownloadResumable {
+  warnAboutDeprecation();
   return new DownloadResumable(uri, fileUri, options, callback, resumeData);
 }
 
+/**
+ * @deprecated Use `UploadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
+ */
 export function createUploadTask(
   url: string,
   fileUri: string,
   options?: FileSystemUploadOptions,
   callback?: FileSystemNetworkTaskProgressCallback<UploadProgressData>
 ): UploadTask {
+  warnAboutDeprecation();
   return new UploadTask(url, fileUri, options, callback);
 }
 
+/**
+ * @deprecated Use `DownloadTask` or `UploadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
+ */
 export abstract class FileSystemCancellableNetworkTask<
   T extends DownloadProgressData | UploadProgressData,
 > {
   private _uuid = uuid.v4();
   protected taskWasCanceled = false;
   private subscription?: EventSubscription | null;
+
+  constructor() {
+    warnAboutDeprecation();
+  }
 
   // @docsMissing
   public async cancelAsync(): Promise<void> {
@@ -402,6 +459,9 @@ export abstract class FileSystemCancellableNetworkTask<
   }
 }
 
+/**
+ * @deprecated Use `UploadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
+ */
 export class UploadTask extends FileSystemCancellableNetworkTask<UploadProgressData> {
   private options: FileSystemUploadOptions;
 
@@ -454,6 +514,9 @@ export class UploadTask extends FileSystemCancellableNetworkTask<UploadProgressD
   }
 }
 
+/**
+ * @deprecated Use `DownloadTask` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
+ */
 export class DownloadResumable extends FileSystemCancellableNetworkTask<DownloadProgressData> {
   constructor(
     private url: string,
@@ -651,6 +714,7 @@ const baseCopyAsync = copyAsync;
  * }
  * ```
  * @platform Android
+ * @deprecated Use `Directory.pickDirectoryAsync()` and the `Directory` and `File` classes from `expo-file-system` instead. The legacy API will be removed in SDK 60.
  */
 export namespace StorageAccessFramework {
   /**
@@ -659,8 +723,10 @@ export namespace StorageAccessFramework {
    * @param folderName The name of the folder which is located in the Android root directory.
    * @return Returns a [SAF URI](#saf-uri) to a folder.
    * @platform Android
+   * @deprecated This function has no replacement. The legacy API will be removed in SDK 60.
    */
   export function getUriForDirectoryInRoot(folderName: string) {
+    warnAboutDeprecation();
     return `content://com.android.externalstorage.documents/tree/primary:${folderName}/document/primary:${folderName}`;
   }
 
@@ -670,10 +736,12 @@ export namespace StorageAccessFramework {
    * If URI is incorrect or points to a non-existing folder, it's ignored.
    * @platform android 11+
    * @return Returns a Promise that resolves to `FileSystemRequestDirectoryPermissionsResult` object.
+   * @deprecated Use `Directory.pickDirectoryAsync()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export async function requestDirectoryPermissionsAsync(
     initialFileUrl: string | null = null
   ): Promise<FileSystemRequestDirectoryPermissionsResult> {
+    warnAboutDeprecation();
     if (!ExponentFileSystem.requestDirectoryPermissionsAsync) {
       throw new UnavailabilityError(
         'expo-file-system',
@@ -689,8 +757,10 @@ export namespace StorageAccessFramework {
    * @param dirUri [SAF](#saf-uri) URI to the directory.
    * @return A Promise that resolves to an array of strings, each containing the full [SAF URI](#saf-uri) of a file or directory contained in the directory at `fileUri`.
    * @platform Android
+   * @deprecated Use `directory.list()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export async function readDirectoryAsync(dirUri: string): Promise<string[]> {
+    warnAboutDeprecation();
     if (!ExponentFileSystem.readSAFDirectoryAsync) {
       throw new UnavailabilityError(
         'expo-file-system',
@@ -706,8 +776,10 @@ export namespace StorageAccessFramework {
    * @param dirName The name of new directory.
    * @return A Promise that resolves to a [SAF URI](#saf-uri) to the created directory.
    * @platform Android
+   * @deprecated Use `directory.createDirectory()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export async function makeDirectoryAsync(parentUri: string, dirName: string): Promise<string> {
+    warnAboutDeprecation();
     if (!ExponentFileSystem.makeSAFDirectoryAsync) {
       throw new UnavailabilityError(
         'expo-file-system',
@@ -724,12 +796,14 @@ export namespace StorageAccessFramework {
    * @param mimeType The MIME type of new file.
    * @return A Promise that resolves to a [SAF URI](#saf-uri) to the created file.
    * @platform Android
+   * @deprecated Use `directory.createFile()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export async function createFileAsync(
     parentUri: string,
     fileName: string,
     mimeType: string
   ): Promise<string> {
+    warnAboutDeprecation();
     if (!ExponentFileSystem.createSAFFileAsync) {
       throw new UnavailabilityError('expo-file-system', 'StorageAccessFramework.createFileAsync');
     }
@@ -738,22 +812,27 @@ export namespace StorageAccessFramework {
 
   /**
    * Alias for [`writeAsStringAsync`](#filesystem-legacywriteasstringasyncfileuri-contents-options) method.
+   * @deprecated Use `file.write()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export const writeAsStringAsync = baseWriteAsStringAsync;
   /**
    * Alias for [`readAsStringAsync`](#filesystem-legacyreadasstringasyncfileuri-options) method.
+   * @deprecated Use `file.text()` or `file.base64()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export const readAsStringAsync = baseReadAsStringAsync;
   /**
    * Alias for [`deleteAsync`](#filesystem-legacydeleteasyncfileuri-options) method.
+   * @deprecated Use `file.delete()` or `directory.delete()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export const deleteAsync = baseDeleteAsync;
   /**
    * Alias for [`moveAsync`](#filesystem-legacymoveasyncoptions) method.
+   * @deprecated Use `file.move()` or `directory.move()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export const moveAsync = baseMoveAsync;
   /**
    * Alias for [`copyAsync`](#filesystem-legacycopyasyncoptions) method.
+   * @deprecated Use `file.copy()` or `directory.copy()` from `expo-file-system` instead. The legacy API will be removed in SDK 60.
    */
   export const copyAsync = baseCopyAsync;
 }

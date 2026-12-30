@@ -5,6 +5,7 @@ import {
   TextButton,
 } from '@expo/ui/jetpack-compose';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { ButtonProps, ButtonVariant } from './types';
@@ -23,12 +24,16 @@ export function Button({
   modifiers: extraModifiers,
 }: ButtonProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('style', style);
 
   if (hidden) return null;
 
-  const modifiers = transformToModifiers(style, { disabled, hidden, testID }, extraModifiers, {
-    componentName: 'Button',
-  });
+  const modifiers = transformToModifiers(
+    autoHost.style,
+    { disabled, hidden, testID },
+    extraModifiers,
+    { componentName: 'Button' }
+  );
 
   const content = children ?? <Text>{label ?? ''}</Text>;
   const commonProps = {
@@ -39,7 +44,7 @@ export function Button({
 
   const ButtonComponent = variantComponentMap[variant];
 
-  return <ButtonComponent {...commonProps}>{content}</ButtonComponent>;
+  return autoHost.render(<ButtonComponent {...commonProps}>{content}</ButtonComponent>);
 }
 
 const variantComponentMap: Record<

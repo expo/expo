@@ -1190,6 +1190,8 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
   const textualHeaderModules = new Set<string>(); // modules that need textual headers
 
   const checkedInHeaderPaths = await resolveCheckedInHeaderDirectoriesAsync(pkg, product);
+  // macOS volumes are usually case-insensitive, so `Thing.h` and `thing.h` are one file.
+  const headerSourcePathsByCaseFoldedDestination = new Map<string, string>();
 
   for (const target of product.targets) {
     if (target.type === 'swift' || target.type === 'framework') {
@@ -1197,9 +1199,16 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
     }
     spinner.info(`Processing target ${target.name}...`);
 
+    const moduleName = target.moduleName ? target.moduleName : product.name;
+    const checkedInHeaderPath = checkedInHeaderPaths.get(target.name);
     const targetHeaderFilesPath =
-      checkedInHeaderPaths.get(target.name) ??
-      SPMGenerator.getHeaderFilesPath(pkg, product, target);
+      checkedInHeaderPath ?? SPMGenerator.getHeaderFilesPath(pkg, product, target);
+    // A checked-in `include/<moduleName>/` serves `<moduleName/Header.h>` imports in a SwiftPM
+    // build; the framework's Headers folder is already that module's namespace.
+    const strippedModulePrefix =
+      checkedInHeaderPath && (await fs.pathExists(path.join(checkedInHeaderPath, moduleName)))
+        ? `${moduleName}/`
+        : undefined;
 
     // Recursively collect all header files including from subdirectories
     const collectHeadersRecursively = async (
@@ -1226,11 +1235,31 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
       return headers;
     };
 
-    const headerFiles = await collectHeadersRecursively(targetHeaderFilesPath);
-
-    // Check if this target has a moduleName that differs from the product name
-    const moduleName = target.moduleName ? target.moduleName : product.name;
     const useSubdirectory = moduleName !== product.name;
+    const headerSourcesByDestination = new Map<string, string>();
+    for (const sourceHeaderFile of await collectHeadersRecursively(targetHeaderFilesPath)) {
+      const headerFile =
+        strippedModulePrefix && sourceHeaderFile.startsWith(strippedModulePrefix)
+          ? sourceHeaderFile.slice(strippedModulePrefix.length)
+          : sourceHeaderFile;
+      const destination = path.join(useSubdirectory ? moduleName : '', headerFile);
+      const sourcePath = path.join(targetHeaderFilesPath, sourceHeaderFile);
+      const collidingSourcePath = headerSourcePathsByCaseFoldedDestination.get(
+        destination.toLowerCase()
+      );
+      if (collidingSourcePath) {
+        throw new Error(
+          `Could not compose the Headers folder of ${product.name}: ` +
+            `${collidingSourcePath} and ${sourcePath} both map to ${path.join('Headers', destination)}. ` +
+            `Headers of all targets of a product are copied into one Headers folder, and headers in ` +
+            `include/${moduleName}/ are copied without that folder, so two headers with the same ` +
+            `resulting path collide. Paths that differ only in letter case also collide on a ` +
+            `case-insensitive volume. Rename or move one of them.`
+        );
+      }
+      headerSourcePathsByCaseFoldedDestination.set(destination.toLowerCase(), sourcePath);
+      headerSourcesByDestination.set(headerFile, sourceHeaderFile);
+    }
 
     // Check if this target has moduleMapContent with 'textual header' - if so, mark the module
     // as needing textual headers in the final framework modulemap
@@ -1243,8 +1272,8 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
       spinner.info(`Target ${target.name} uses textual headers for module ${moduleName}`);
     }
 
-    for (const headerFile of headerFiles) {
-      const sourceHeaderFilePath = path.join(targetHeaderFilesPath, headerFile);
+    for (const [headerFile, sourceHeaderFile] of headerSourcesByDestination) {
+      const sourceHeaderFilePath = path.join(targetHeaderFilesPath, sourceHeaderFile);
       let destHeaderFilePath: string;
 
       spinner.info(`Copying header file ${path.basename(headerFile)}...`);
@@ -1468,7 +1497,7 @@ const copySwiftModuleInterfacesAsync = async (
 
 /**
  * Rewrites references to internal SPM target modules in a `.swiftinterface` so they name the
- * product module instead (e.g., ExpoModulesCore_ios_objc -> ExpoModulesCore). Internal targets
+ * product module instead (e.g., ExpoModulesCoreObjC -> ExpoModulesCore). Internal targets
  * only exist while the product is built; consumers can only see the product module.
  *
  * @param content Contents of the .swiftinterface file
@@ -1527,7 +1556,7 @@ const fixSwiftInterfaceModuleReferencesAsync = async (
 /**
  * Post-processes a generated ProductName-Swift.h header to remove or fix internal SPM
  * module imports. The generated header may contain @import statements for internal SPM
- * target modules (e.g., @import ExpoModulesCore_ios_objc) that don't exist when the
+ * target modules (e.g., @import ExpoModulesCoreObjC) that don't exist when the
  * framework is consumed via CocoaPods.
  *
  * @param swiftHeaderPath Path to the ProductName-Swift.h file

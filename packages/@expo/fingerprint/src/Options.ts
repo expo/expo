@@ -72,6 +72,7 @@ export const DEFAULT_IGNORE_PATHS = [
   // Ignore known 3rd party binaries artifacts
   // It happens mostly on iOS because the autolinking root is the whole package root as its podspec
   '**/node_modules/@shopify/react-native-skia/libs/**/*',
+  '**/node_modules/react-native-skia/libs/**/*',
 ];
 
 export const DEFAULT_SOURCE_SKIPS = resolvePreset(DEFAULT_PRESET).sourceSkips;

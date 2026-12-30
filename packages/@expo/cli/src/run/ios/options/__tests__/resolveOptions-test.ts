@@ -38,6 +38,7 @@ describe(resolveOptionsAsync, () => {
       projectRoot: '/',
       scheme: 'ReactNativeProject',
       shouldSkipInitialBundling: false,
+      shouldReuseDevServer: false,
       shouldStartBundler: true,
       xcodeProject: { isWorkspace: false, name: '/ios/ReactNativeProject.xcodeproj' },
     });
@@ -67,6 +68,7 @@ describe(resolveOptionsAsync, () => {
       projectRoot: '/',
       scheme: 'MyScheme',
       shouldSkipInitialBundling: false,
+      shouldReuseDevServer: false,
       shouldStartBundler: true,
       xcodeProject: { isWorkspace: false, name: '/ios/ReactNativeProject.xcodeproj' },
     });

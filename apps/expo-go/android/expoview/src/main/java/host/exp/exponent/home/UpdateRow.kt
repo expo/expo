@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import host.exp.exponent.EAS_UPDATE_HOSTS
 import host.exp.exponent.generated.ExponentBuildConstants
 import host.exp.exponent.graphql.BranchDetailsQuery
 import host.exp.exponent.graphql.BranchesForProjectQuery
@@ -27,21 +28,18 @@ internal fun isSdkVersionCompatible(
   return expoGoMajorVersion != null && expoGoMajorVersion == updateMajorVersion
 }
 
-private fun toExp(httpUrl: String): String {
-  return try {
-    val uri = httpUrl.toUri()
-    uri.buildUpon().scheme("exp").build().toString()
-  } catch (_: Exception) {
-    httpUrl
-  }
+// Projects with request proxying have permalinks on their own host.
+internal fun updateLaunchUrl(manifestPermalink: String): String {
+  val uri = manifestPermalink.toUri()
+  val host = uri.host?.takeIf { it in EAS_UPDATE_HOSTS } ?: "u.expo.dev"
+  return uri.buildUpon().scheme("exp").authority(host).build().toString()
 }
 
 private fun openUpdateManifestPermalink(
   uriHandler: androidx.compose.ui.platform.UriHandler,
   manifestPermalink: String
 ) {
-  val expUrl = toExp(manifestPermalink)
-  uriHandler.openUri(normalizeUrl(expUrl))
+  uriHandler.openUri(updateLaunchUrl(manifestPermalink))
 }
 
 @Composable

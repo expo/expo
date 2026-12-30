@@ -1,7 +1,7 @@
-// @ts-ignore
-import { WithSkiaWeb } from '@shopify/react-native-skia/lib/module/web';
 import { version as CanvasKitVersion } from 'canvaskit-wasm/package.json';
 import { Text } from 'react-native';
+// @ts-ignore
+import { WithSkiaWeb } from 'react-native-skia/lib/module/web';
 
 export default function SkiaScreen() {
   return (

@@ -1,4 +1,7 @@
+import { types as t, type NodePath } from '@babel/core';
+import type { BabelTransformerArgs } from '@expo/metro/metro-babel-transformer';
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
+import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import * as fs from 'fs';
 import { vol } from 'memfs';
 import { constants, runInNewContext } from 'node:vm';
@@ -74,7 +77,7 @@ async function pair(
   }
 }
 type Result = Awaited<ReturnType<typeof worker.transform>>;
-function execute(result: Result, globalRequire = true) {
+function execute(result: Result, globalRequire = true, modules?: Record<string, unknown>) {
   let value = 7;
   const loads: string[] = [];
   const target = {
@@ -93,7 +96,7 @@ function execute(result: Result, globalRequire = true) {
         require.resolve(name, { paths: [require.resolve('babel-preset-expo')] })
       );
     loads.push(name);
-    return target;
+    return modules?.[name] ?? target;
   };
   const context = {
     module,
@@ -109,6 +112,201 @@ function execute(result: Result, globalRequire = true) {
   const second = module.exports.read();
   return { before, first, second, loads };
 }
+it.each(['android', 'ios', 'web'])(
+  'defers live interop until first use on %s',
+  async (platform) => {
+    const source = `
+      import item from 'a';
+      import * as ns from 'b';
+      import { value } from 'c';
+      let previous;
+      export function read() {
+        const result = [item(), ns.value, value, previous === ns];
+        previous = ns;
+        return result;
+      }
+    `;
+    for (const minify of [false, true]) {
+      const { babel, native } = await pair(source, { platform, dev: false, minify });
+      for (const result of [babel, native]) {
+        let reads = 0;
+        const { before, first, second, loads } = execute(result, true, {
+          a: {
+            __esModule: true,
+            get default() {
+              const value = ++reads;
+              return function (this: unknown) {
+                return this === undefined ? value : -1;
+              };
+            },
+          },
+        });
+        expect(before).toEqual([]);
+        expect(first).toEqual([1, 7, 7, false]);
+        expect(second).toEqual([2, 9, 9, true]);
+        expect(loads).toEqual(['a', 'b', 'c', 'c']);
+      }
+    }
+  }
+);
+
+it('keeps lazy interop caches distinct from helpers and shadowed aliases', async () => {
+  const { babel } = await pair(`
+    import interopDefault from 'a';
+    import item from 'a';
+    import * as interopNamespace from 'b';
+    import * as ns from 'b';
+    export function read(interopDefault, interopNamespace) {
+      return [item.value, ns.value];
+    }
+  `);
+  const { before, first, second } = execute(babel);
+  expect(before).toEqual([]);
+  expect(first).toEqual([7, 7]);
+  expect(second).toEqual([9, 9]);
+});
+
+it('reuses direct re-export getters and shares interop across multiple readers', async () => {
+  for (const [source, shared] of [
+    ["export { default as item } from 'a';", false],
+    ["export * as item from 'a';", false],
+    ["import unused from 'a'; export { default as item } from 'a';", false],
+    ["export * as item from 'a'; import * as unused from 'a';", false],
+    ["export { default as item, default as other } from 'a';", true],
+    ["export { default as item } from 'a'; import other from 'a'; export { other };", true],
+    ["import * as other from 'a'; export * as item from 'a'; export { other };", true],
+  ] as const) {
+    const { native } = await pair(`
+      ${source}
+      export function read() {
+        return [exports.item.value, exports.item === exports.other];
+      }
+    `);
+    const { before, first, second, loads } = execute(native);
+    expect(before).toEqual([]);
+    expect(first).toEqual([7, shared]);
+    expect(second).toEqual([9, shared]);
+    expect(loads).toEqual(['a']);
+    expect(native.output[0]!.data.code.match(/function _get_\w+\(/g) ?? []).toHaveLength(
+      shared ? 1 : 0
+    );
+  }
+});
+
+it('keeps named, default and namespace re-exports from one dependency live', async () => {
+  const source = `
+    export { default as item, value } from 'a';
+    export * as ns from 'a';
+    export function read() {
+      return [exports.item.value, exports.value, exports.ns.value, exports.ns.default === exports.item];
+    }
+  `;
+  for (const minify of [false, true]) {
+    const { babel, native } = await pair(source, { dev: false, minify });
+    for (const result of [native, babel]) {
+      expect(result.dependencies.map((dep) => [dep.name, dep.data.isESMImport])).toEqual([
+        ['a', true],
+      ]);
+      const { before, first, second } = execute(result);
+      expect(before).toEqual([]);
+      expect(first).toEqual([7, 7, 7, true]);
+      expect(second).toEqual([9, 9, 9, true]);
+    }
+  }
+});
+
+it.each([
+  "import 'b'; export * as ns from 'b';",
+  "export * as ns from 'b'; export * from 'b';",
+  "import * as ns from 'b'; export { ns }; import 'b';",
+])('discards a partial namespace read during a require cycle for %s', async (source) => {
+  const { babel, native } = await pair(source, { dev: false });
+  for (const result of [babel, native]) {
+    const a = { exports: {} as { ns: { final?: number } } };
+    const b: { final?: number } = {};
+    let started = false;
+    const load = () => {
+      if (!started) {
+        started = true;
+        // b reads a's namespace re-export before adding its last CommonJS export.
+        void a.exports.ns;
+        b.final = 42;
+      }
+      return b;
+    };
+    runInNewContext(result.output[0]!.data.code, {
+      __d: (factory: (...args: unknown[]) => void) =>
+        factory({}, load, load, load, a, a.exports, ['b']),
+    });
+    expect(started).toBe(true);
+    const ns = a.exports.ns;
+    expect(ns.final).toBe(42);
+    expect(a.exports.ns).toBe(ns);
+  }
+});
+
+it('uses the star re-export to satisfy a bare import once in source order', async () => {
+  const { babel, native } = await pair(`
+    import 'a';
+    import 'b';
+    export * from 'a';
+    export function read() { return exports.value; }
+  `);
+  for (const result of [babel, native]) {
+    const { before, first, second } = execute(result);
+    expect(before).toEqual(['a', 'b']);
+    expect([first, second]).toEqual([7, 9]);
+  }
+});
+
+it('keeps an empty re-export eager while deferring interop from the same source', async () => {
+  const { babel, native } = await pair(`
+    export { default as item } from 'a';
+    export {} from 'a';
+    export function read() {
+      require('markRead')();
+      return exports.item;
+    }
+  `);
+  for (const result of [native, babel]) {
+    const events: string[] = [];
+    let reads = 0;
+    const { before, first, second } = execute(result, true, {
+      markRead: () => events.push('read'),
+      a: {
+        get __esModule() {
+          events.push('interop');
+          return true;
+        },
+        get default() {
+          return ++reads;
+        },
+      },
+    });
+    expect(before).toEqual(['a']);
+    expect(events).toEqual(['read', 'interop', 'read']);
+    expect([first, second]).toEqual([1, 2]);
+  }
+});
+
+it('keeps explicit side effects and excluded imports eager alongside lazy re-exports', async () => {
+  const { babel, native } = await pair(
+    `import item from 'a';
+     import 'a';
+     import * as ignored from 'b';
+     export { default as other } from 'c';
+     export * as ns from 'd';
+     export function read() { return [item.value, ignored.value, exports.other.value, exports.ns.value]; }`,
+    { nonInlinedRequires: ['b'] }
+  );
+  for (const result of [babel, native]) {
+    const { before, first, second } = execute(result);
+    expect(before).toEqual(['a', 'b']);
+    expect(first).toEqual([7, 7, 7, 7]);
+    expect(second).toEqual([9, 9, 9, 9]);
+  }
+});
+
 it('avoids captures of real runtime helpers and dependency maps after ESM inlining', async () => {
   for (const name of ['require', 'r', 'd', 'i', 'a'])
     for (const liveBindings of [true, false])
@@ -797,3 +995,42 @@ it.each(['node', 'react-server'])(
     }
   }
 );
+
+it('keeps the mappings of nodes from another file when minifying', async () => {
+  const babelTransformerPath = '/root/relocating-transformer.js';
+  jest.doMock(
+    babelTransformerPath,
+    () => ({
+      transform: (args: BabelTransformerArgs) =>
+        require(transformerPath).transform({
+          ...args,
+          // Like `react-native-worklets/plugin` does for the files it generates
+          plugins: [
+            {
+              visitor: {
+                Program({ node }: NodePath) {
+                  t.traverseFast(node, ({ loc }) => {
+                    if (loc) loc.filename = '/root/local/original.js';
+                  });
+                },
+              },
+            },
+          ],
+        }),
+    }),
+    { virtual: true }
+  );
+  const result = await worker.transform(
+    { ...config, babelTransformerPath },
+    '/root',
+    'local/file.js',
+    Buffer.from('\nglobalThis.answer = value;'),
+    { dev: true, minify: true, platform: 'android', type: 'module' } as JsTransformOptions
+  );
+  const { code, map } = result.output[0]!.data;
+  const trace = new TraceMap({ ...map, version: 3, sources: ['local/file.js'] });
+  expect(originalPositionFor(trace, { line: 1, column: code.indexOf('value') })).toMatchObject({
+    line: 2,
+    column: 'globalThis.answer = '.length,
+  });
+});

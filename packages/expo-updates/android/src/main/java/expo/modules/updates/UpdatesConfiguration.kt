@@ -49,7 +49,9 @@ data class UpdatesConfiguration(
   val enableBsdiffPatchSupport: Boolean,
   val disableAntiBrickingMeasures: Boolean,
   val maxUpdatesToKeep: Int = UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_DEFAULT_VALUE,
+  val useReactNativeHttpClient: Boolean = true,
   val hasUpdatesOverride: Boolean,
+  val manifestRequestHeaders: Map<String, String> = emptyMap(), // used only in Expo Go, sent only with the manifest request
 
   private val cachedOverrideMap: Map<String, Any>?
 ) {
@@ -143,7 +145,9 @@ data class UpdatesConfiguration(
       ?: true,
     disableAntiBrickingMeasures = getDisableAntiBrickingMeasures(context, overrideMap),
     maxUpdatesToKeep = getMaxUpdatesToKeep(context, overrideMap),
-    hasUpdatesOverride = configOverride != null
+    useReactNativeHttpClient = getUseReactNativeHttpClient(context, overrideMap),
+    hasUpdatesOverride = configOverride != null,
+    manifestRequestHeaders = overrideMap?.readValueCheckingType<Map<String, String>>(UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY) ?: emptyMap()
   )
 
   val codeSigningConfiguration: CodeSigningConfiguration? by lazy {
@@ -167,6 +171,7 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_SCOPE_KEY_KEY = "scopeKey"
     const val UPDATES_CONFIGURATION_UPDATE_URL_KEY = "updateUrl"
     const val UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY = "requestHeaders"
+    const val UPDATES_CONFIGURATION_MANIFEST_REQUEST_HEADERS_KEY = "manifestRequestHeaders"
     const val UPDATES_CONFIGURATION_RUNTIME_VERSION_KEY = "runtimeVersion"
     const val UPDATES_CONFIGURATION_CHECK_ON_LAUNCH_KEY = "checkOnLaunch"
     const val UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_KEY = "launchWaitMs"
@@ -175,6 +180,7 @@ data class UpdatesConfiguration(
     const val UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES = "disableAntiBrickingMeasures"
     const val UPDATES_CONFIGURATION_ENABLE_BSDIFF_PATCH_SUPPORT = "enableBsdiffPatchSupport"
     const val UPDATES_CONFIGURATION_MAX_UPDATES_TO_KEEP_KEY = "maxUpdatesToKeep"
+    const val UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY = "useReactNativeHttpClient"
 
     const val UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE = "codeSigningCertificate"
     const val UPDATES_CONFIGURATION_CODE_SIGNING_METADATA = "codeSigningMetadata"
@@ -190,6 +196,12 @@ data class UpdatesConfiguration(
 
     private fun getDisableAntiBrickingMeasures(context: Context?, overrideMap: Map<String, Any>?): Boolean {
       return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_DISABLE_ANTI_BRICKING_MEASURES) ?: context?.getMetadataValue("expo.modules.updates.DISABLE_ANTI_BRICKING_MEASURES") ?: false
+    }
+
+    private fun getUseReactNativeHttpClient(context: Context?, overrideMap: Map<String, Any>?): Boolean {
+      return overrideMap?.readValueCheckingType<Boolean>(UPDATES_CONFIGURATION_USE_REACT_NATIVE_HTTP_CLIENT_KEY)
+        ?: context?.getMetadataValue("expo.modules.updates.USE_REACT_NATIVE_HTTP_CLIENT")
+        ?: true
     }
 
     private fun getMaxUpdatesToKeep(context: Context?, overrideMap: Map<String, Any>?): Int {

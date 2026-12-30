@@ -5,9 +5,9 @@ import { coldOpenLink } from './utils';
 
 type Screen = Parameters<Parameters<typeof test>[2]>[0]['screen'];
 
-// The UIKit card is labeled "Preview" and holds the preview copy of the destination.
 function previewCard(screen: Screen) {
-  return screen.getByLabel('Preview').filter({ has: screen.getByLabel('Details preview') });
+  // Mobile reports the UIKit card as `other`, which the shared role type omits.
+  return screen.getByRole('other' as Parameters<Screen['getByRole']>[0], 'Preview');
 }
 
 async function openPreview(screen: Screen) {
@@ -110,5 +110,20 @@ test(
     await screen.getByTestId('e2e-go-home').tap();
 
     await expect(screen.getByTestId('e2e-router-tester-home')).toHaveText('Current Path: /');
+  }
+);
+
+test(
+  'Link wrappers after an element do not catch the hit test of that element',
+  { platforms: ['ios'] },
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://link-preview/inspector');
+
+    await expect(screen.getByTestId('e2e-link-preview-inspector-hit')).toHaveText('Hit: None');
+    await screen.getByTestId('e2e-link-preview-inspector-hit-test').tap();
+
+    await expect(screen.getByTestId('e2e-link-preview-inspector-hit')).toHaveText(
+      'Hit: Inspector target'
+    );
   }
 );

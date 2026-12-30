@@ -49,6 +49,11 @@ type UniversalDimensionStyle = {
 type DimensionAxis = 'width' | 'height';
 
 const PERCENTAGE_PATTERN = /^(?:\d+(?:\.\d+)?|\.\d+)%$/;
+
+export function isUniversalPercentage(value: unknown): value is `${number}%` {
+  return typeof value === 'string' && PERCENTAGE_PATTERN.test(value);
+}
+
 const warnedInvalidDimensions = new Set<string>();
 
 function warnInvalidDimension(componentName: string, axis: DimensionAxis, value: unknown): void {
@@ -77,7 +82,7 @@ function serializeDimension(
     return {};
   }
 
-  if (typeof value === 'string' && PERCENTAGE_PATTERN.test(value)) {
+  if (isUniversalPercentage(value)) {
     const percentage = Number(value.slice(0, -1));
     if (Number.isFinite(percentage) && percentage >= 0) {
       return { fraction: percentage / 100 };

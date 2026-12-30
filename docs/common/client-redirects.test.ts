@@ -131,3 +131,9 @@ test('routes removed SDK 54 expo-av paths to the latest rename in two hops', () 
   expect(videoFirstHop).toEqual('/versions/latest/sdk/video-av/');
   expect(getRedirectPath(videoFirstHop)).toEqual('/versions/latest/sdk/video/');
 });
+
+test('redirects hyphenated image-picker alias to imagepicker', () => {
+  expect(getRedirectPath('/versions/latest/sdk/image-picker/')).toEqual(
+    '/versions/latest/sdk/imagepicker/'
+  );
+});

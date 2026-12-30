@@ -189,7 +189,11 @@ function FileSourcesSection({ setCurrentFile }: { setCurrentFile: (f: File) => v
       <ListButton
         title="Load asset file"
         onPress={() => {
-          const file = new File(Paths.bundle, 'expo-root.pem');
+          // `expo-root.pem` is an Android asset from expo-updates, the iOS app bundle does not have it.
+          const file = new File(
+            Paths.bundle,
+            Platform.OS === 'ios' ? 'Info.plist' : 'expo-root.pem'
+          );
           setCurrentFile(file);
           Alert.alert('Loaded asset', file.uri);
         }}

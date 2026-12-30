@@ -29,3 +29,7 @@ With `sourcekitten` installed you can run the CLI tool and see the available com
 ```
 npx expo-type-information
 ```
+
+## Testing
+
+On macOS with SourceKitten installed, run `pnpm local-test` in this package to parse the [Swift fixture](./__tests__/TestModule.swift). `pnpm test` only prints a reminder and exits successfully.

@@ -4,6 +4,7 @@ import SwiftUI
 @ExpoView<DatePickerProps>
 public struct DatePickerView: View {
   @State private var date = Date()
+  @State private var selectionApplied = false
 
   private var isGraphicalStyle: Bool {
     props.base.modifiers?.modifiers.contains {
@@ -26,7 +27,7 @@ public struct DatePickerView: View {
 #else
     datePicker
       .onChange(of: date) { newDate in
-        if props.selection == newDate { return }
+        if !selectionApplied || props.selection == newDate { return }
         props.onDateChange(DatePickerChangeEvent(date: newDate.timeIntervalSince1970 * 1000))
       }
       .onChange(of: props.selection) { newValue in
@@ -36,6 +37,7 @@ public struct DatePickerView: View {
         // Set the selection after the first layout, so SwiftUI measures the compact picker with the real date.
         DispatchQueue.main.async {
           date = props.selection ?? Date()
+          selectionApplied = true
         }
       }
 #endif

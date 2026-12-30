@@ -80,7 +80,15 @@ export function updateAndroidProjectBuildGradle({
   }
 
   if (!contents.match(/"expo-root-project"/)) {
-    if (isGroovy) {
+    // `expo-root-project` must apply before `com.facebook.react.rootproject`. The React Native plugin makes
+    // subprojects depend on the `:app` evaluation, and `finalizeDsl` fails on an app project that is evaluated.
+    const reactNativeRootProjectRegex = /^apply plugin: ["']com\.facebook\.react\.rootproject["']/m;
+    if (isGroovy && reactNativeRootProjectRegex.test(contents)) {
+      contents = contents.replace(
+        reactNativeRootProjectRegex,
+        `apply plugin: "expo-root-project"\n$&`
+      );
+    } else if (isGroovy) {
       contents += `apply plugin: "expo-root-project"\n`;
     } else {
       contents = contents.replace(

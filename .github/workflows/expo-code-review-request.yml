@@ -1,21 +1,32 @@
 name: AI code review request
 
 # Requesting expo-bot's review starts the AI review. CODEOWNERS requests it for some
-# paths, and anyone can re-request it. This workflow only adds the `ai-review` label;
-# expo-code-review.yml runs the review on that label, as when a maintainer adds it.
-# An outside contributor's fork PR gets the label too, but only when every changed
-# file is in the autonomous scope of routing.jsonc. A changeset for a package in the
-# scope also counts.
+# paths, and anyone can re-request it.
 #
-# SECURITY: `pull_request_target`. The job checks out only the base branch, for the
-# scope script, and runs no PR code.
+# A request from a person with write access, on a PR into the default branch (a draft
+# too), starts the same review as `@expo-bot review autonomous`: the autonomous
+# review of every changed file, after which expo-bot approves the PR or requests
+# changes. The `autonomous` job dispatches expo-code-review-command.yml for that. A
+# CODEOWNERS request does not: GitHub marks it `asCodeOwner`, and the PR can change
+# other paths.
+#
+# Every other request only adds the `ai-review` label; expo-code-review.yml runs the
+# review on that label, as when a maintainer adds it. An outside contributor's fork
+# PR gets the label too, but only when every changed file is in the autonomous scope
+# of routing.jsonc. A changeset for a package in the scope also counts. A draft PR
+# does not get the label.
+#
+# SECURITY: `pull_request_target`. The jobs check out only the base branch, for the
+# scope script, and run no PR code.
 on:
   pull_request_target:
     types: [review_requested]
     branches: [main, 'sdk-*']
 
 # The label is added with EXPO_BOT_REVIEW_TOKEN, so the `labeled` event starts the
-# review workflow. A label added with GITHUB_TOKEN would not.
+# review workflow. A label added with GITHUB_TOKEN would not. A `workflow_dispatch`
+# event always starts a run, so the `autonomous` job dispatches with GITHUB_TOKEN:
+# EXPO_BOT_REVIEW_TOKEN has no Actions permission.
 permissions: {}
 
 concurrency:
@@ -23,9 +34,72 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  label:
+  autonomous:
+    # A draft PR gets the autonomous review too, as with `/review autonomous`.
+    # The `label` job still skips a draft.
     if: >-
       ${{ github.event.requested_reviewer.login == 'expo-bot'
+      && !contains(github.event.pull_request.labels.*.name, 'ai-review:skip')
+      && github.event.pull_request.base.ref == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    outputs:
+      started: ${{ steps.dispatch.outputs.started }}
+    steps:
+      # When this step does not start the review, the `label` job adds the label.
+      - name: Start the autonomous review
+        id: dispatch
+        env:
+          GH_TOKEN: ${{ secrets.EXPO_BOT_REVIEW_TOKEN }}
+          DISPATCH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SENDER: ${{ github.event.sender.login }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # The same rule as `/review autonomous`: the requester needs write access.
+          case "$(gh api "repos/$REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null || true)" in
+            admin | maintain | write) ;;
+            *)
+              echo "$SENDER has no write access, so the request adds the ai-review label."
+              exit 0
+              ;;
+          esac
+          # Only the pending request tells a CODEOWNERS request from a manual one.
+          # If the request is gone or cannot be read, add the label.
+          # The `$` names in the query are GraphQL variables.
+          # shellcheck disable=SC2016
+          as_code_owner=$(gh api graphql -f owner="${REPO%%/*}" -f name="${REPO#*/}" -F number="$PR" -f query='
+            query($owner: String!, $name: String!, $number: Int!) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $number) {
+                  reviewRequests(first: 100) {
+                    nodes { asCodeOwner requestedReviewer { ... on User { login } } }
+                  }
+                }
+              }
+            }' --jq '[.data.repository.pullRequest.reviewRequests.nodes[]
+              | select(.requestedReviewer.login == "expo-bot") | .asCodeOwner | tostring] | first // "unknown"') ||
+            as_code_owner=unknown
+          if [ "$as_code_owner" != false ]; then
+            echo "The request for expo-bot is a CODEOWNERS request, or it could not be read (asCodeOwner: $as_code_owner), so the request adds the ai-review label."
+            exit 0
+          fi
+          GH_TOKEN=$DISPATCH_TOKEN gh workflow run expo-code-review-command.yml --repo "$REPO" \
+            --ref "$DEFAULT_BRANCH" -f pr="$PR" -f agents=autonomous
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          echo "$SENDER requested expo-bot's review, so the autonomous review of PR #$PR starts in expo-code-review-command.yml."
+
+  label:
+    needs: autonomous
+    # `autonomous` is skipped for a PR into another branch, and the label is the
+    # fallback when it fails, so `!cancelled()` and not the default success().
+    if: >-
+      ${{ !cancelled()
+      && needs.autonomous.outputs.started != 'true'
+      && github.event.requested_reviewer.login == 'expo-bot'
       && !github.event.pull_request.draft
       && !contains(github.event.pull_request.labels.*.name, 'ai-review:skip') }}
     runs-on: ubuntu-latest

@@ -94,6 +94,7 @@ const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
   'expo-ui/swift-ui/zstack': ['swift-ui/ZStack/index.tsx', 'expo-ui'],
 
   // Jetpack Compose
+  'expo-ui/jetpack-compose/backhandler': ['jetpack-compose/BackHandler/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/badge': ['jetpack-compose/Badge/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/badgedbox': ['jetpack-compose/BadgedBox/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/alertdialog': ['jetpack-compose/AlertDialog/index.tsx', 'expo-ui'],
@@ -134,6 +135,14 @@ const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
   'expo-ui/jetpack-compose/icon': ['jetpack-compose/Icon/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/iconbutton': ['jetpack-compose/IconButton/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/image': ['jetpack-compose/Image/index.tsx', 'expo-ui'],
+  'expo-ui/jetpack-compose/listdetailpanescaffold': [
+    'jetpack-compose/ListDetailPaneScaffold/index.tsx',
+    'expo-ui',
+  ],
+  'expo-ui/jetpack-compose/navigationdrawer': [
+    'jetpack-compose/NavigationDrawer/index.tsx',
+    'expo-ui',
+  ],
   'expo-ui/jetpack-compose/box': ['jetpack-compose/Box/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/row': ['jetpack-compose/Row/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/column': ['jetpack-compose/Column/index.tsx', 'expo-ui'],

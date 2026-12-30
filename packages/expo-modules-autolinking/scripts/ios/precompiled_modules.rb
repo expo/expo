@@ -68,6 +68,7 @@ module Expo
 
     # Subdirectory within each pod dir for tarballs and build state
     ARTIFACTS_DIR_NAME = 'artifacts'.freeze
+    LAST_BUILD_CONFIGURATION_PATH = "#{ARTIFACTS_DIR_NAME}/.last_build_configuration".freeze
 
     # Centralized build output directory under packages/precompile/
     PRECOMPILE_BUILD_DIR = '.build'.freeze
@@ -780,6 +781,8 @@ module Expo
 
         spec.source = { :http => local_file_uri(default_tarball), :flatten => false }
         spec.vendored_frameworks = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec.preserve_paths = Array(spec.attributes_hash['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         extra_fw_paths = framework_search_paths_for_skipped_deps(spec.name, pod_info)
         if extra_fw_paths.any?
@@ -818,6 +821,8 @@ module Expo
         # Override source to local tarball
         spec_json['source'] = { 'http' => local_file_uri(default_tarball), 'flatten' => false }
         spec_json['vendored_frameworks'] = build_vendored_paths(product_name, pod_info, spec.name)
+        # Keep the configuration marker when CocoaPods cleans the pod, so it still matches the kept xcframework.
+        spec_json['preserve_paths'] = Array(spec_json['preserve_paths']) + [LAST_BUILD_CONFIGURATION_PATH]
 
         # Clear source-build attributes
         %w[source_files exclude_files static_framework header_dir
@@ -828,8 +833,21 @@ module Expo
         # Clear platform-specific source attributes
         clear_platform_source_attributes(spec_json)
 
-        # Remove subspecs and testspecs (source file groupings / test files not in tarball)
+        # The xcframework links against what the installed subspecs (the default ones, or all of them
+        # when there is no default) depend on, so keep those dependencies on the root spec
+        default_subspecs = Array(spec_json['default_subspecs'])
+        (spec_json['subspecs'] || []).each do |subspec|
+          next unless default_subspecs.empty? || default_subspecs.include?(subspec['name'])
+          (subspec['dependencies'] || {}).each do |dep_name, requirement|
+            next if dep_name.split('/').first == spec.name
+            (spec_json['dependencies'] ||= {})[dep_name] ||= requirement
+          end
+        end
+
+        # Remove subspecs and testspecs (source file groupings / test files not in tarball), and the
+        # default subspecs that name them, which CocoaPods would otherwise fail to resolve
         spec_json.delete('subspecs')
+        spec_json.delete('default_subspecs')
         spec_json.delete('testspecs')
 
         strip_bundled_deps_from_json(spec_json, pod_info, spec.name)

@@ -110,8 +110,9 @@ Three facts about this repo shape your work:
 - `exports` entries whose `expo-source` condition points into `src/`. That is a custom
   resolution condition used for in-monorepo type resolution, not leaked source. Do not ask
   for `src` to be added to `files`, and do not treat `"!src"` in a `files` array as a mistake.
-- Regenerating `docs/public/static/data/**` after an API change. The docs workflow does it
-  automatically; never ask the author to run the generator.
+- Missing or stale generated API data in `docs/public/static/data/**`. Contributors
+  commit affected JSON for previews. Deployment can regenerate unversioned data on
+  a cache miss. Never ask the author to run the generator in this review.
 - A missing changeset on a change that is not breaking, or a direct edit to a package
   `CHANGELOG.md`. `tools/src/code-review/reviewers/` reports both. You judge whether a
   changeset's bump type matches the change, not whether one exists.

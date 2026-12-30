@@ -8,6 +8,8 @@ import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.observe.shared.TAG
 import expo.modules.observe.shared.networkrequests.NetworkRequestEventListener
 import expo.modules.observe.shared.networkrequests.NetworkRequestInterceptor
+import okhttp3.EventListener
+import okhttp3.OkHttpClient
 
 /**
  * Installs `NetworkRequestInterceptor` into React Native's networking client so RN's `fetch` and
@@ -41,13 +43,50 @@ internal object OkHttpClientProviderHook {
       )
     }
 
+    val appFactory = try {
+      existingFactory()
+    } catch (e: Throwable) {
+      Log.w(
+        TAG,
+        "expo-observe did not install its OkHttp factory because it could not read" +
+          " OkHttpClientProvider.factory, so it cannot tell if the app already set one." +
+          " React Native network requests won't be observed. Add" +
+          " NetworkRequestInterceptor.instance to your OkHttp client manually.",
+        e
+      )
+      return
+    }
+
     OkHttpClientProvider.setOkHttpClientFactory(object : OkHttpClientFactory {
-      override fun createNewNetworkModuleClient() =
-        OkHttpClientProvider.createClientBuilder()
+      override fun createNewNetworkModuleClient(): OkHttpClient {
+        val appClient = appFactory?.createNewNetworkModuleClient()
+          ?: return OkHttpClientProvider.createClientBuilder()
+            .addInterceptor(NetworkRequestInterceptor.instance)
+            .eventListenerFactory(NetworkRequestEventListener.factory)
+            .build()
+        // The app's client keeps its settings, for example certificate pinning. A client has one
+        // event listener per call, so ours applies only to the calls the app does not listen to.
+        val appEventListenerFactory = appClient.eventListenerFactory
+        return appClient.newBuilder()
           .addInterceptor(NetworkRequestInterceptor.instance)
-          .eventListenerFactory(NetworkRequestEventListener.factory)
+          .eventListenerFactory(
+            EventListener.Factory { call ->
+              appEventListenerFactory.create(call).takeUnless { it === EventListener.NONE }
+                ?: NetworkRequestEventListener()
+            }
+          )
           .build()
+      }
     })
+  }
+
+  /**
+   * The factory that the app set before this hook, or `null`. `OkHttpClientProvider.factory` is
+   * `internal`, so we reach it via reflection. Throws when the field cannot be read.
+   */
+  private fun existingFactory(): OkHttpClientFactory? {
+    val field = OkHttpClientProvider::class.java.getDeclaredField("factory").apply { isAccessible = true }
+    return field.get(OkHttpClientProvider) as OkHttpClientFactory?
   }
 
   /**
@@ -62,5 +101,9 @@ internal object OkHttpClientProviderHook {
     field.get(OkHttpClientProvider) != null
   } catch (_: Throwable) {
     false
+  }
+
+  internal fun resetForTesting() {
+    installed = false
   }
 }

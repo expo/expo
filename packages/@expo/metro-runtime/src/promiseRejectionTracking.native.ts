@@ -1,6 +1,7 @@
-import ExceptionsManager from './ExceptionsManager';
-
 type GlobalThis = {
+  ErrorUtils?: {
+    getGlobalHandler?: () => (error: unknown, isFatal?: boolean) => void;
+  };
   HermesInternal:
     | {
         enablePromiseRejectionTracker?: (options: {
@@ -60,7 +61,7 @@ export function enablePromiseRejectionTracking() {
         // Stack of the error created here won't be any useful to the user
         rejectionError.stack = `${rejectionPrefix} ${message ?? ''}`;
       }
-      ExceptionsManager.handleException(rejectionError);
+      global.ErrorUtils?.getGlobalHandler?.()(rejectionError, false);
     },
     onHandled: (id) => {
       const warning =

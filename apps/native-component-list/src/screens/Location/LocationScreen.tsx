@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import ListButton from '../../components/ListButton';
 import SimpleActionDemo from '../../components/SimpleActionDemo';
@@ -119,9 +119,11 @@ export default function LocationScreen() {
         }
       />
 
-      <View style={{ marginTop: 30, paddingHorizontal: 10 }}>
-        <ListButton onPress={() => router.push('/apis/geofencing')} title="Geofencing map" />
-      </View>
+      {Platform.OS !== 'android' && (
+        <View style={{ marginTop: 30, paddingHorizontal: 10 }}>
+          <ListButton onPress={() => router.push('/apis/geofencing')} title="Geofencing map" />
+        </View>
+      )}
     </ScrollView>
   );
 }

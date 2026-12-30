@@ -42,7 +42,7 @@ public final class ObserveModule: Module {
       // which is not great as it requires the app context. Ideally if we move EAS-specific config to `expo-eas-client` at some point.
       if let manifest = getManifest(appContext), let projectId = getProjectId(manifest: manifest) {
         let baseUrl = getBaseUrl(manifest)
-        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId)
+        ObservabilityManager.setEndpointUrl(baseUrl, projectId: projectId, useGzip: getUseGzip(manifest))
       }
     }
 
@@ -50,8 +50,10 @@ public final class ObserveModule: Module {
       EASClientID.uuid().uuidString.lowercased()
     }
 
-    AsyncFunction("setConsent") { (consent: ConsentValue) in
+    AsyncFunction("setConsent") { [weak appContext = self.appContext] (consent: ConsentValue) in
       await applyConsent(consent, toAppMetrics: AppMetrics.setConsent(granted:))
+      IntegrationHost.shared.consentDidChange()
+      appContext?.moduleRegistry.getModule(implementing: ObserveIntegrationsModule.self)?.consentDidChange()
     }
 
     AsyncFunction("dispatchEvents") {
@@ -77,13 +79,22 @@ public final class ObserveModule: Module {
         }
       }
 
-      // Broadcast the integrations config so integration libraries (e.g. expo-image) can activate.
+      let integrationConfigs = IntegrationHost.configs(from: config.integrations)
+      ObserveUserDefaults.integrations = integrationConfigs
+      IntegrationHost.shared.apply(integrationConfigs)
+      self.appContext?.moduleRegistry.getModule(implementing: ObserveIntegrationsModule.self)?.apply(integrationConfigs)
+
+      // Broadcast the integrations config so `Observe.registerIntegration` callbacks can run.
       self.lastIntegrations = config.integrations ?? [:]
       self.emit(event: "configure", payload: ["integrations": self.lastIntegrations])
     }
 
     Function("getIntegrations") {
       return self.lastIntegrations
+    }
+
+    Function("markIntegrationRegistered") { (name: String) in
+      self.appContext?.moduleRegistry.getModule(implementing: ObserveIntegrationsModule.self)?.markRegistered(name)
     }
 
     Function("hasUserContentPrivacyEntry") {
@@ -110,7 +121,7 @@ public final class ObserveModule: Module {
 }
 
 private func getManifest(_ appContext: AppContext?) -> [String: Any]? {
-  guard let manifest = appContext?.constants?.constants()["manifest"] as? [String: Any] else {
+  guard let manifest = appContext?.constants?.constant(forKey: "manifest") as? [String: Any] else {
     logger.warn("[EAS Observe] Unable to read the manifest")
     return nil
   }
@@ -128,6 +139,29 @@ private func getProjectId(manifest: [String: Any]) -> String? {
 
 private func getBaseUrl(_ manifest: [String: Any]) -> String? {
   return getManifestProperty("extra.eas.observe.endpointUrl", manifest) as? String
+}
+
+/// Whether uploads are gzip-compressed. Without a supported extra.eas.observe.compression value,
+/// only uploads to the Expo Observe endpoint are compressed, because a custom endpoint may not
+/// read gzip.
+internal func getUseGzip(_ manifest: [String: Any]) -> Bool {
+  let value = getManifestProperty("extra.eas.observe.compression", manifest)
+  switch value as? String {
+  case "gzip":
+    return true
+  case "none":
+    return false
+  default:
+    let useGzip = getBaseUrl(manifest) == nil
+    if let value, !(value is NSNull) {
+      logger.warn(
+        "[Expo Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
+          + "supported, so uploads are \(useGzip ? "gzip-compressed" : "not compressed"). "
+          + "Set it to \"gzip\" or \"none\"."
+      )
+    }
+    return useGzip
+  }
 }
 
 /// Traverses the manifest using a dot-separated property chain.

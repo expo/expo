@@ -11,6 +11,7 @@ export interface BaseAndroidSplashConfig {
 export type AndroidSplashConfig = BaseAndroidSplashConfig & {
   backgroundColor: string; // remove optional
   drawable?: { icon: string; darkIcon?: string };
+  exitAnimation?: 'custom' | 'system' | 'system-on-android-12-13';
   imageWidth: number;
   resizeMode: 'contain' | 'cover' | 'native';
   dark?: BaseAndroidSplashConfig;

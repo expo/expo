@@ -101,6 +101,7 @@ public final class ExpoFetchModule: Module {
       }
 
       AsyncFunction("start") { (request: NativeRequest, url: URL, requestInit: NativeRequestInit, requestBody: Data?, promise: Promise) in
+        try ensureReadable(url, appContext: self.appContext)
         request.start(
           urlSession: urlSession,
           urlSessionDelegate: urlSessionDelegate,
@@ -139,5 +140,17 @@ public final class ExpoFetchModule: Module {
       }
     }
     return URLSession(configuration: config, delegate: urlSessionDelegate, delegateQueue: nil)
+  }
+}
+
+internal func ensureReadable(_ url: URL, appContext: AppContext?) throws {
+  guard url.isFileURL else {
+    return
+  }
+  guard let appContext else {
+    throw Exceptions.AppContextLost()
+  }
+  guard FileSystemUtilities.permissions(appContext, for: URL(fileURLWithPath: url.path)).contains(.read) else {
+    throw FetchFilePermissionException(url.path)
   }
 }

@@ -29,7 +29,7 @@ public final class UpdatesMultipartStreamReader {
     // First delimiter doesn't necessarily need to be preceded by CRLF (boundary can be first thing in body)
     let firstDelimiter = Data("--\(boundary)\(Constants.crlf)".utf8)
     let restDelimiter = Data("\(Constants.crlf)--\(boundary)\(Constants.crlf)".utf8)
-    let closeDelimiter = Data("\(Constants.crlf)--\(boundary)--\(Constants.crlf)".utf8)
+    let closeDelimiter = Data("\(Constants.crlf)--\(boundary)--".utf8)
 
     var delimiter = firstDelimiter
     var content = Data()
@@ -45,7 +45,7 @@ public final class UpdatesMultipartStreamReader {
 
       // Search only a subset of chunk that we haven't seen before + few bytes
       // to allow for the edge case when the delimiter is cut by read call
-      let searchStart = max(bytesSeen - closeDelimiter.count, chunkStart)
+      let searchStart = max(bytesSeen - max(delimiter.count, closeDelimiter.count), chunkStart)
       let remainingBufferRange = NSRange(location: searchStart, length: content.count - searchStart)
 
       // Check for delimiters
@@ -56,7 +56,7 @@ public final class UpdatesMultipartStreamReader {
       }
 
       if range.location == NSNotFound {
-        if currentHeaders == nil {
+        if chunkStart > 0 && currentHeaders == nil {
           if let newHeaders = parseHeadersIfFound(in: content, range: remainingBufferRange, chunkStart: chunkStart) {
             currentHeaders = newHeaders
           }
@@ -86,8 +86,8 @@ public final class UpdatesMultipartStreamReader {
         let endIndex = content.index(startIndex, offsetBy: length)
         let chunk = Data(content[startIndex..<endIndex])
         emitChunk(chunk, headers: currentHeaders, callback: callback, done: isCloseDelimiter)
-        currentHeaders = nil
       }
+      currentHeaders = nil
 
       if isCloseDelimiter {
         return true

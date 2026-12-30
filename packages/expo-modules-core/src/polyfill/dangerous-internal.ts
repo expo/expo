@@ -1,4 +1,4 @@
-import uuid from '../uuid/index.web';
+import uuid from '../uuid/uuid.web';
 import { EventEmitter, NativeModule, SharedObject, SharedRef } from './CoreModule';
 
 // jest-expo imports to this file directly without going through the global types
@@ -23,6 +23,8 @@ export function installExpoGlobalPolyfill() {
     reloadAppAsync: async () => {
       window.location.reload();
     },
+    getDevReloadState: () => null,
+    setDevReloadState: () => {},
 
     expoModulesCoreVersion: undefined,
     cacheDir: undefined,

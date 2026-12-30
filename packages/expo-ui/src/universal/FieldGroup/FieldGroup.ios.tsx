@@ -1,5 +1,6 @@
 import { Form } from '@expo/ui/swift-ui';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { FieldGroupProps } from './types';
 
@@ -17,12 +18,13 @@ export function FieldGroup({
   testID,
   modifiers: extraModifiers,
 }: FieldGroupProps) {
+  const autoHost = useAutoHost('fill', style);
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'FieldGroup' }
   );
 
-  return <Form modifiers={modifiers}>{children}</Form>;
+  return autoHost.render(<Form modifiers={modifiers}>{children}</Form>);
 }

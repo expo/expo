@@ -44,8 +44,9 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
   s.dependency 'React-Core'
-  s.dependency 'EXStructuredHeaders'
+  s.dependency 'ExpoStructuredHeaders'
   s.dependency 'EXUpdatesInterface'
+  s.dependency 'ExpoObserveInterface'
   s.dependency 'EXManifests'
   s.dependency 'EASClient'
   s.dependency 'ReachabilitySwift'

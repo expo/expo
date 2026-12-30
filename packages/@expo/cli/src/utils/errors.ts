@@ -25,9 +25,10 @@ export class CommandError extends Error {
 
   constructor(
     public code: string,
-    message: string = ''
+    message: string = '',
+    options?: ErrorOptions
   ) {
-    super('');
+    super('', options);
     // If e.toString() was called to get `message` we don't want it to look
     // like "Error: Error:".
     if (message.startsWith(ERROR_PREFIX)) {
@@ -52,7 +53,11 @@ export class SilentError extends CommandError {
     const message =
       (typeof messageOrError === 'string' ? messageOrError : messageOrError?.message) ??
       'This error should fail silently in the CLI';
-    super('SILENT', message);
+    super(
+      'SILENT',
+      message,
+      messageOrError instanceof Error ? { cause: messageOrError } : undefined
+    );
     if (typeof messageOrError !== 'string') {
       // forward the props of the incoming error for tests or processes outside of expo-cli that use expo cli internals.
       this.stack = messageOrError?.stack ?? this.stack;
@@ -65,12 +70,15 @@ export async function logCmdError(error: any): Promise<never> {
   if (!(error instanceof Error)) {
     throw error;
   }
+  const { reportProgramResult } = require('./programStatus') as typeof import('./programStatus');
   if (error instanceof AbortCommandError || error instanceof SilentError) {
+    if (error instanceof SilentError) {
+      reportProgramResult({ state: 'error' });
+    }
     // Do nothing, this is used for prompts or other cases that were custom logged.
     await flushEventLogger();
     process.exit(1);
   }
-  const { reportProgramResult } = require('./programStatus') as typeof import('./programStatus');
   reportProgramResult({ state: 'error', msg: error.message });
   event('error', { error: event.error(error) });
   await flushEventLogger();
@@ -81,6 +89,15 @@ export async function logCmdError(error: any): Promise<never> {
     error.name === 'ConfigError'
   ) {
     // Print the stack trace in debug mode only.
+    if (error instanceof CommandError && typeof error.exitCode === 'number') {
+      if (typeof error.signal === 'string') {
+        exception(error);
+        process.removeAllListeners(error.signal);
+        process.kill(process.pid, error.signal);
+        exit('', error.exitCode);
+      }
+      exit(error, error.exitCode);
+    }
     exit(error);
   }
 

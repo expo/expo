@@ -1,5 +1,10 @@
 import spawnAsync from '@expo/spawn-async';
 
+/**
+ * @param {string} command
+ * @param {string[]} [params]
+ * @param {{ cwd?: string }} [options]
+ */
 export async function commandRunner(command, params = [], { cwd } = {}) {
   return await spawnAsync(command, params, {
     stdio: 'inherit',
@@ -13,6 +18,10 @@ export async function commandRunner(command, params = [], { cwd } = {}) {
   });
 }
 
+/**
+ * @param {string[]} params
+ * @param {{ cwd?: string }} [options]
+ */
 export async function packageManagerExecAsync(params, { cwd } = {}) {
   let command = '';
   const args = [];
@@ -35,6 +44,10 @@ export async function packageManagerExecAsync(params, { cwd } = {}) {
   return commandRunner(command, args, { cwd });
 }
 
+/**
+ * @param {string[]} params
+ * @param {{ cwd?: string }} [options]
+ */
 export async function packageManagerRunAsync(params, { cwd } = {}) {
   let command = '';
   const args = [];

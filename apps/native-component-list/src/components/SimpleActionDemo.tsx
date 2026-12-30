@@ -33,6 +33,9 @@ const SimpleActionDemo = ({ action, title }: SimpleActionDemoProps) => {
   }, [action]);
 
   const monoContainerStyle = value instanceof Error ? styles.demoMonoContainerError : {};
+  // `message` and `name` of an Error are not enumerable, so JSON.stringify would drop them.
+  const displayValue =
+    value instanceof Error ? { ...value, name: value.name, message: value.message } : value;
 
   return (
     <View style={styles.demoContainer}>
@@ -44,7 +47,9 @@ const SimpleActionDemo = ({ action, title }: SimpleActionDemoProps) => {
       </TouchableOpacity>
       <View style={{ opacity: loading ? 0.4 : 1.0 }}>
         {value !== undefined && (
-          <MonoText containerStyle={monoContainerStyle}>{JSON.stringify(value, null, 2)}</MonoText>
+          <MonoText containerStyle={monoContainerStyle}>
+            {JSON.stringify(displayValue, null, 2)}
+          </MonoText>
         )}
       </View>
     </View>

@@ -59,6 +59,8 @@ public final class ImageView: ExpoView {
   private struct SourceLoad {
     let id: Int
     let sourceIndex: Int
+    /// The URI of the source this load requested, which stays fixed when `sources` changes.
+    let uri: URL?
     let isThumbnail: Bool
   }
 
@@ -237,7 +239,12 @@ public final class ImageView: ExpoView {
     }
 
     renderedImage = nil
-    let load = SourceLoad(id: latestLoadID, sourceIndex: sourceIndex, isThumbnail: thumbnailPixelSize != nil)
+    let load = SourceLoad(
+      id: latestLoadID,
+      sourceIndex: sourceIndex,
+      uri: source.uri,
+      isThumbnail: thumbnailPixelSize != nil
+    )
 
     // Some loaders (e.g. PhotoLibraryAssetLoader) may need to know the screen scale.
     context[ImageView.screenScaleKey] = screenScale
@@ -316,6 +323,12 @@ public final class ImageView: ExpoView {
       // We do want to ignore that one and wait for the new request to load.
       if code != SDWebImageError.cancelled.rawValue {
         onError(["error": error.localizedDescription])
+        if load.id == latestLoadID {
+          appContext?.moduleRegistry.getModule(implementing: ImageModule.self)?.emitImageLoadFailed(
+            url: imageUrl ?? load.uri,
+            error: error
+          )
+        }
       }
       return
     }

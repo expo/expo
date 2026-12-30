@@ -25,6 +25,8 @@ async function run() {
     '--yes': Boolean,
     '--no-install': Boolean,
     '--no-agents-md': Boolean,
+    '--cocoapods': Boolean,
+    // Hidden from the help; accepted so that existing scripts keep working.
     '--swiftpm': Boolean,
     '--help': Boolean,
     '--version': Boolean,
@@ -37,6 +39,14 @@ async function run() {
     argv,
     permissive: true,
   });
+
+  if (args['--swiftpm']) {
+    console.warn(
+      chalk.yellow(
+        `--swiftpm has no effect: Swift Package Manager is the default for new projects on iOS. To use CocoaPods, pass --cocoapods or set "ios": { "useCocoaPods": true } in the app config.`
+      )
+    );
+  }
 
   if (args['--version']) {
     Log.exit(getPackageJson()?.version ?? '0.0.0', 0);
@@ -51,7 +61,7 @@ async function run() {
         `-y, --yes             Use the default options for creating a project`,
         `    --no-install      Skip installing npm packages, CocoaPods, or Swift packages`,
         `    --no-agents-md    Skip generating AGENTS.md and .claude/settings.json`,
-        `    --swiftpm         iOS: use Swift Package Manager instead of CocoaPods (preview)`,
+        `    --cocoapods       iOS: use CocoaPods instead of Swift Package Manager`,
         chalk`-t, --template {gray [pkg]}  NPM template to use: default, blank, blank-typescript, tabs, bare-minimum. Default: default`,
         chalk`-e, --example {gray [name]}  Example name from {underline https://github.com/expo/examples}.`,
         `-v, --version         Version number`,
@@ -98,7 +108,7 @@ async function run() {
       example: parsed.args['--example'],
       install: !args['--no-install'],
       agentsMd: !args['--no-agents-md'],
-      swiftpm: !!args['--swiftpm'],
+      cocoapods: !!args['--cocoapods'],
     });
 
     // Track successful event.

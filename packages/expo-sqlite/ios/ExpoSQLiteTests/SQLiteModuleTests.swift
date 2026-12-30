@@ -30,10 +30,13 @@ struct SQLiteModuleTests {
   }
 
   @Test
-  func `bundles no extensions unless the build enables them`() {
-    if Bundle(identifier: "sqlite-vec") != nil {
+  func `bundles no extensions unless the build enables them`() throws {
+    if let vecBundle = Bundle(identifier: "sqlite-vec") {
       #expect(module.bundledExtensions.keys.sorted() == ["sqlite-vec"])
-      #expect(module.bundledExtensions["sqlite-vec"]?["libPath"].flatMap { $0 } != nil)
+      let vecExtension = try #require(module.bundledExtensions["sqlite-vec"])
+      let libPath = try #require(vecExtension["libPath"] ?? nil)
+      #expect(URL(fileURLWithPath: libPath).resolvingSymlinksInPath() == vecBundle.executableURL?.resolvingSymlinksInPath())
+      #expect(vecExtension["entryPoint"] == "sqlite3_vec_init")
     } else {
       #expect(module.bundledExtensions.isEmpty)
     }

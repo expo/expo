@@ -6,6 +6,7 @@
 # not the live comment: a run that skipped or failed leaves the old one there.
 # Each review is bound to the commit that ecr reviewed, and an approval of an
 # older commit is dismissed.
+# A review with nothing to change that cannot approve dismisses the request for changes.
 #
 # Usage:
 #   ai-review-decision.sh                  after a review
@@ -97,6 +98,15 @@ active_state() {
   ' <<< "$json"
 }
 
+# The id of this account's request for changes, when no later approval replaced it.
+active_request() {
+  local bot=$1 json=$2
+  jq -r --arg bot "$bot" '
+    [ .[] | select(.user.login == $bot and (.state == "APPROVED" or .state == "CHANGES_REQUESTED")) ]
+    | if length > 0 and .[-1].state == "CHANGES_REQUESTED" then .[-1].id else empty end
+  ' <<< "$json"
+}
+
 if [ "${1:-}" = --self-test ]; then
   encode() { printf '%s' "$1" | base64 | tr -d '\n'; }
   marker='<!-- expo-ai-code-reviewer:state='
@@ -158,11 +168,13 @@ $marker$state -->
   ]'
   [ "$(stale_approvals expo-bot b "$reviews")" = 1 ]
   [ "$(active_state expo-bot "$reviews")" = "APPROVED b" ]
+  [ -z "$(active_request expo-bot "$reviews")" ]
   reviews='[
     {"id":1,"user":{"login":"expo-bot"},"state":"APPROVED","commit_id":"a"},
     {"id":2,"user":{"login":"expo-bot"},"state":"CHANGES_REQUESTED","commit_id":"b"}
   ]'
   [ "$(active_state expo-bot "$reviews")" = "CHANGES_REQUESTED b" ]
+  [ "$(active_request expo-bot "$reviews")" = 2 ]
   [ -z "$(active_state expo-bot '[]')" ]
   echo "ai-review-decision self-test ok"
   exit 0
@@ -250,6 +262,16 @@ if [ "$event" = approve ]; then
   fi
   if ! reviewed_every_file "$log"; then
     echo "decision: the review did not read every changed file"
+    # No approval replaces an older request for changes here, so only a person could dismiss it.
+    request=$(active_request "$BOT_LOGIN" "$reviews")
+    if [ -n "$request" ]; then
+      if gh api -X PUT "repos/${REPO}/pulls/${PR}/reviews/${request}/dismissals" -f event=DISMISS \
+        -f message='The latest review found nothing to change. expo-bot does not approve this pull request, because the review did not read every changed file. A maintainer must review it.' > /dev/null; then
+        echo "decision: dismissed the request for changes ${request}"
+      else
+        echo "::warning::expo-bot could not dismiss its request for changes ${request} of PR #${PR}. The latest review found nothing to change, so dismiss it by hand."
+      fi
+    fi
     exit 0
   fi
 fi

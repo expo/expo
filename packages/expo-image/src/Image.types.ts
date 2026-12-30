@@ -11,7 +11,7 @@ import type {
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import type ExpoImage from './ExpoImage';
-import type { ExpoImageIntegrationConfig } from './observe';
+import type { ExpoImageIntegrationConfig, ExpoImageLoadErrorCode } from './observe';
 
 export type ImageSource = {
   /**
@@ -901,6 +901,22 @@ export type ImageModuleEvents = {
    * with the decoded pixel size.
    */
   imageLoaded: (event: { url: string; width: number; height: number }) => void;
+  /**
+   * Fires when the rendered `<Image>` view fails to load a source. A cancelled load does not fire it.
+   */
+  imageLoadFailed: (event: ImageLoadFailure) => void;
+};
+
+/**
+ * @hidden
+ */
+export type ImageLoadFailure = {
+  url: string;
+  code: ExpoImageLoadErrorCode;
+  /** The HTTP status, for the `HttpClientError` and `HttpServerError` codes. */
+  httpStatus?: number;
+  /** The native error, for the `Unknown` code. */
+  detail?: string;
 };
 
 /**
@@ -986,14 +1002,14 @@ export type ImageCacheConfig = {
   maxMemoryCount?: number;
 };
 
-// Register the `'expo-image'` key on expo-observe's open `ObserveIntegrationsConfig` interface via
-// declaration merging, so `Observe.configure({ integrations: { 'expo-image': ... } })` is suggested
-// and type-checked. The config type itself lives in `observe.ts` (imported at the top of this file).
+// Register the `'expo-image'` key on the open `ObserveIntegrationsConfig` interface of
+// expo-observe-interface via declaration merging, so
+// `Observe.configure({ integrations: { 'expo-image': ... } })` is suggested and type-checked. The config type itself lives in `observe.ts` (imported at the top of this file).
 // This augmentation lives here, not in `observe.ts`, because `index.ts` reaches `observe.ts` only
 // through a runtime value import that is elided from the emitted `index.d.ts` — so an augmentation
 // there would not ship to consumers. `Image.types.ts` is re-exported via `export *`, which survives
 // declaration emit, so the augmentation is always in the package's public type graph.
-declare module 'expo-observe' {
+declare module 'expo-observe-interface' {
   interface ObserveIntegrationsConfig {
     'expo-image'?: boolean | ExpoImageIntegrationConfig;
   }

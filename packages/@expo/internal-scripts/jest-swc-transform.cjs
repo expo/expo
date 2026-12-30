@@ -1,6 +1,6 @@
 // Shared SWC type-stripping transform for the node-targeted Jest presets
 
-/** @type {import('jest').Config['transform']} */
+/** @type {Record<string, [string, object]>} */
 module.exports = {
   '^.+\\.[jt]sx?$': [
     require.resolve('@swc/jest'),

@@ -14,8 +14,13 @@ export const resolveHref = (href: Href | string): string => {
   const { pathname, params } = createQualifiedPathname(path, {
     ...href.params,
   });
-  const paramsString = createQueryParams(params);
-  return pathname + (paramsString ? `?${paramsString}` : '');
+  const { '#': fragment, ...query } = params;
+  const paramsString = createQueryParams(query);
+  return (
+    pathname +
+    (paramsString ? `?${paramsString}` : '') +
+    (fragment == null ? '' : `#${encodeURIComponent(fragment.toString())}`)
+  );
 };
 
 export function resolveHrefStringWithSegments(
@@ -33,14 +38,11 @@ export function resolveHrefStringWithSegments(
           if (segment.startsWith('[...')) {
             segment = segment.slice(4, -1);
             const param = params[segment];
-            if (Array.isArray(param)) {
-              return param.join('/');
-            } else {
-              return param?.split(',')?.join('/') ?? '';
-            }
+            const parts = Array.isArray(param) ? param : param?.split(',');
+            return parts?.map((part) => encodeURIComponent(part ?? '')).join('/') ?? '';
           } else {
             segment = segment.slice(1, -1);
-            return params[segment];
+            return encodeURIComponent(String(params[segment] ?? ''));
           }
         })
         .filter(Boolean)
@@ -51,7 +53,7 @@ export function resolveHrefStringWithSegments(
     }
 
     const url = new URL(href, `http://hostname/${base}`);
-    href = `${url.pathname}${url.search}`;
+    href = `${url.pathname}${url.search}${url.hash}`;
   }
 
   // Collapse leading slashes so a scheme-relative `//host/...` href — whether
@@ -64,7 +66,7 @@ function createQualifiedPathname(
   pathname: string,
   params: Record<string, any>
 ): { pathname: string; params: any } {
-  for (const [key, value = ''] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(params)) {
     const dynamicKey = `[${key}]`;
     const deepDynamicKey = `[...${key}]`;
     if (pathname.includes(dynamicKey)) {
@@ -85,7 +87,7 @@ function encodeParam(param: any): string {
     return param.map((p) => encodeParam(p)).join('/');
   }
 
-  return encodeURIComponent(param.toString());
+  return encodeURIComponent((param ?? '').toString());
 }
 
 function createQueryParams(params: Record<string, any>): string {
@@ -93,7 +95,7 @@ function createQueryParams(params: Record<string, any>): string {
     Object.entries(params)
       // Allow nullish params
       .filter(([, value]) => value != null)
-      .map(([key, value]) => `${key}=${encodeURIComponent(value.toString())}`)
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value.toString())}`)
       .join('&')
   );
 }

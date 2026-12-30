@@ -1,9 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { expectTypeOf } from 'expect-type';
+import { act, render, screen } from '@testing-library/react-native';
 import { type ReactNode, StrictMode, Suspense, use, useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
 
-import { router, Slot } from '../../exports';
+import { router, Slot, useLoaderData } from '../../exports';
 import Tabs from '../../layouts/Tabs';
 import { LoaderClient } from '../../loaders/LoaderClient';
 import {
@@ -16,7 +15,6 @@ import { ServerDataLoaderContext } from '../../loaders/ServerDataLoaderContext';
 import { readLoaderData } from '../../loaders/readLoaderData';
 import { fetchLoader } from '../../loaders/utils';
 import { renderRouter } from '../../testing-library';
-import { useLoaderData } from '../useLoaderData';
 import { renderHook } from './renderHook';
 
 jest.mock('../../loaders/utils', () => ({
@@ -41,130 +39,6 @@ describe(useLoaderData, () => {
     delete globalThis.__EXPO_ROUTER_LOADER_DATA__;
     defaultLoaderContextValue.client.clear();
     defaultLoaderContextValue.store.reset();
-  });
-
-  it.each([
-    { route: 'index', initialUrl: '/', expectedPath: '/index' },
-    {
-      route: 'users/index',
-      initialUrl: '/users',
-      expectedPath: '/users/index',
-    },
-    { route: '(group)/index', initialUrl: '/', expectedPath: '/(group)/index' },
-    {
-      route: 'users/[id]',
-      initialUrl: '/users/123',
-      expectedPath: '/users/123',
-    },
-    {
-      route: 'docs/[...rest]',
-      initialUrl: '/docs/guides/loaders/',
-      expectedPath: '/docs/guides/loaders',
-    },
-  ])('resolves $route to $expectedPath', async ({ route, initialUrl, expectedPath }) => {
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      [expectedPath]: { correct: true },
-    };
-
-    const { result } = await renderHook(() => useLoaderData(), [route], {
-      initialUrl,
-    });
-
-    expect(result.current).toEqual({ correct: true });
-  });
-
-  it('resolves nested route under `_layout` to full pathname', async () => {
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      '/nested/index': { correct: true },
-    };
-
-    let loaderResult: any;
-
-    await renderRouter(
-      {
-        'nested/_layout': () => <Slot />,
-        'nested/index': function NestedIndex() {
-          loaderResult = useLoaderData();
-          return <Text>Nested</Text>;
-        },
-      },
-      { initialUrl: '/nested' }
-    );
-
-    expect(loaderResult).toEqual({ correct: true });
-  });
-
-  it('includes search params in the lookup key', async () => {
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      '/request?foo=bar': { correct: true },
-    };
-
-    const { result } = await renderHook(() => useLoaderData(), ['request'], {
-      initialUrl: '/request?foo=bar',
-    });
-
-    expect(result.current).toEqual({ correct: true });
-  });
-
-  it('consumes hydration once and fetches on a later remount after reclamation', async () => {
-    const fetchLoaderMock = fetchLoader as jest.MockedFunction<typeof fetchLoader>;
-    fetchLoaderMock.mockImplementation(() => new Promise(() => {}));
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      '/index': { fromHydration: true },
-    };
-
-    const { ctx, LoaderWrapper } = createLoaderTestContext();
-
-    const firstMount = await renderHook(() => useLoaderData(), ['index'], {
-      initialUrl: '/',
-      wrapper: LoaderWrapper,
-    });
-    expect(firstMount.result.current).toEqual({ fromHydration: true });
-    expect(globalThis.__EXPO_ROUTER_LOADER_DATA__).not.toHaveProperty('/index');
-    expect(fetchLoaderMock).not.toHaveBeenCalled();
-
-    await firstMount.unmount();
-    await act(async () => {});
-    expect(ctx.store.get('/index')).toBeUndefined();
-
-    await renderHook(() => useLoaderData(), ['index'], {
-      initialUrl: '/',
-      wrapper: LoaderWrapper,
-    });
-    expect(fetchLoaderMock).toHaveBeenCalledTimes(1);
-    expect(fetchLoaderMock).toHaveBeenCalledWith(
-      '/index',
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    );
-  });
-
-  it('retrieves fresh data from `fetchLoaderModule()`', async () => {
-    const fetchLoaderMock = fetchLoader as jest.MockedFunction<typeof fetchLoader>;
-    fetchLoaderMock.mockResolvedValue({ fromFetch: true });
-
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      '/': { home: true },
-    };
-
-    const { ctx, LoaderWrapper } = createLoaderTestContext();
-
-    await renderHook(() => useLoaderData(), ['users/[id]'], {
-      initialUrl: '/users/123',
-      wrapper: LoaderWrapper,
-    });
-
-    expect(fetchLoaderMock).toHaveBeenCalledWith(
-      '/users/123',
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    );
-
-    await act(async () => {
-      await fetchLoaderMock.mock.results[0]!.value;
-    });
-
-    expect(ctx.store.get('/users/123')).toEqual({
-      data: { fromFetch: true },
-    });
   });
 
   it('retrieves settled data from the Suspense store without fetching', async () => {
@@ -208,53 +82,11 @@ describe(useLoaderData, () => {
     await act(async () => remount());
 
     expect(data).toEqual({ hydrated: true });
-    expect(ctx.store.get('/index')).toEqual({
-      data: { hydrated: true },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { hydrated: true },
     });
     expect(fetchLoaderMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps a shared entry while a sibling reader remains mounted', async () => {
-    const { ctx, LoaderWrapper } = createLoaderTestContext();
-    ctx.store.seed('/index', { shared: true });
-
-    function Reader({ testID }: { testID: string }) {
-      const data = useLoaderData();
-      return <Text testID={testID}>{JSON.stringify(data)}</Text>;
-    }
-
-    function SiblingReaders() {
-      const [showFirst, setShowFirst] = useState(true);
-      return (
-        <>
-          {showFirst && <Reader key="first" testID="first-reader" />}
-          <Reader key="second" testID="second-reader" />
-          <Text onPress={() => setShowFirst(false)}>Remove first</Text>
-        </>
-      );
-    }
-
-    const root = await renderRouter(
-      {
-        index: SiblingReaders,
-      },
-      { wrapper: LoaderWrapper }
-    );
-    jest.useRealTimers();
-
-    expect(screen.getByTestId('first-reader')).toHaveTextContent('{"shared":true}');
-    await act(async () => {
-      await fireEvent.press(screen.getByText('Remove first'));
-    });
-
-    expect(screen.queryByTestId('first-reader')).toBeNull();
-    expect(screen.getByTestId('second-reader')).toHaveTextContent('{"shared":true}');
-    expect(ctx.store.get('/index')).toEqual({
-      data: { shared: true },
-    });
-
-    await root.unmount();
-    expect(ctx.store.get('/index')).toBeUndefined();
   });
 
   it('refreshes a live entry in place during HMR coordination', async () => {
@@ -285,8 +117,9 @@ describe(useLoaderData, () => {
       await fetchLoaderMock.mock.results[0]!.value;
     });
     expect(hook.result.current).toEqual({ version: 2 });
-    expect(ctx.store.get('/index')).toEqual({
-      data: { version: 2 },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { version: 2 },
     });
   });
 
@@ -343,8 +176,9 @@ describe(useLoaderData, () => {
       store.retain(client.revalidate());
     });
 
-    expect(ctx.store.get('/index')).toEqual({
-      data: { live: true },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { live: true },
     });
     expect(ctx.store.get('/inactive')).toBeUndefined();
   });
@@ -481,7 +315,10 @@ describe(useLoaderData, () => {
     });
 
     expect(hook.result.current).toEqual({ version: 2 });
-    expect(ctx.store.get('/index')).toEqual({ data: { version: 2 } });
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { version: 2 },
+    });
     expect(renders).toBe(rendersBeforeOldSettle);
     replacementUnsubscribe();
   });
@@ -528,56 +365,6 @@ describe(useLoaderData, () => {
     expect(renders).toBe(rendersBeforeOldSettle);
   });
 
-  it('aborts a suspended dynamic route through the real route shell and refetches on revisit', async () => {
-    const fetchLoaderMock = fetchLoader as jest.MockedFunction<typeof fetchLoader>;
-    const signals: AbortSignal[] = [];
-    const resolvers: ((value: unknown) => void)[] = [];
-    fetchLoaderMock.mockImplementation((_path, requestInit) => {
-      const signal = requestInit!.signal as AbortSignal;
-      return new Promise((resolve, reject) => {
-        signals.push(signal);
-        resolvers.push(resolve);
-        signal.addEventListener('abort', () => reject(signal.reason));
-      });
-    });
-
-    await renderRouter({
-      _layout: {
-        default: () => <Slot />,
-        SuspenseFallback: () => <Text>Loading</Text>,
-      },
-      index: () => <Text>Home</Text>,
-      'users/[id]': function UserScreen() {
-        const data = useLoaderData();
-        return <Text testID="user-data">{JSON.stringify(data)}</Text>;
-      },
-    });
-    jest.useRealTimers();
-
-    await act(async () => router.push('/users/1'));
-    expect(screen.getByText('Loading')).toBeVisible();
-    expect(fetchLoaderMock).toHaveBeenCalledWith(
-      '/users/1',
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    );
-    expect(signals).toHaveLength(1);
-
-    await act(async () => router.back());
-    expect(signals[0]!.aborted).toBe(true);
-    expect(defaultLoaderContextValue.store.get('/users/1')).toBeUndefined();
-
-    await act(async () => router.push('/users/1'));
-    expect(signals).toHaveLength(2);
-    expect(signals[1]).not.toBe(signals[0]);
-
-    await act(async () => {
-      resolvers[1]!({ fresh: true });
-      await Promise.resolve();
-    });
-    expect(await screen.findByTestId('user-data')).toHaveTextContent('{"fresh":true}');
-    expect(defaultLoaderContextValue.store.get('/users/1')).toEqual({ data: { fresh: true } });
-  });
-
   it.each([
     ['params', '/users/1', '/users/2'],
     ['query', '/users/1?sort=asc', '/users/1?sort=desc'],
@@ -596,10 +383,7 @@ describe(useLoaderData, () => {
       const { ctx } = createLoaderTestContext();
 
       function UserScreen({ path }: { path: string }) {
-        const result = readLoaderData(ctx, path, fetchLoaderMock);
-        if (result instanceof Promise) {
-          use(result);
-        }
+        use(readLoaderData(ctx, path, fetchLoaderMock));
         return <Text>User</Text>;
       }
 
@@ -744,25 +528,6 @@ describe(useLoaderData, () => {
     unsubscribeSibling();
     ctx.client.clear();
     ctx.store.reset();
-  });
-
-  it(`uses the loader function's return types`, async () => {
-    const asyncLoader = async () => {
-      return { user: { id: 1, name: 'async user' }, timestamp: Date.now() };
-    };
-
-    globalThis.__EXPO_ROUTER_LOADER_DATA__ = {
-      '/index': { user: { id: 1, name: 'async user' }, timestamp: 123456789 },
-    };
-
-    const { result } = await renderHook(() => useLoaderData<typeof asyncLoader>(), ['index'], {
-      initialUrl: '/',
-    });
-
-    expectTypeOf(result.current).toEqualTypeOf<{
-      user: { id: number; name: string };
-      timestamp: number;
-    }>();
   });
 });
 

@@ -2,6 +2,7 @@ import { render } from '@testing-library/react-native';
 import { View } from 'react-native';
 
 import { AnimatedVisibility, EnterTransition, ExitTransition } from '..';
+import { spring, tween } from '../../modifiers/animation';
 import { ENTER_TRANSITION_SYMBOL, EXIT_TRANSITION_SYMBOL } from '../symbols';
 
 const mockNativeViewFn = jest.fn();
@@ -62,6 +63,18 @@ describe('EnterTransition', () => {
     const t = EnterTransition.scaleIn({ initialScale: 0.5 });
     expect(t[ENTER_TRANSITION_SYMBOL]()).toEqual([{ type: 'scaleIn', initialScale: 0.5 }]);
   });
+
+  it.each([
+    ['expandIn', 'topStart'],
+    ['expandHorizontally', 'start'],
+    ['expandVertically', 'top'],
+  ] as const)('%s accepts animationSpec, expandFrom, and clip', (method, expandFrom) => {
+    const animationSpec = tween({ durationMillis: 200 });
+    const t = (EnterTransition[method] as Function)({ animationSpec, expandFrom, clip: false });
+    expect(t[ENTER_TRANSITION_SYMBOL]()).toEqual([
+      { type: method, animationSpec, expandFrom, clip: false },
+    ]);
+  });
 });
 
 describe('ExitTransition', () => {
@@ -100,6 +113,18 @@ describe('ExitTransition', () => {
   it('scaleOut accepts targetScale', () => {
     const t = ExitTransition.scaleOut({ targetScale: 0.8 });
     expect(t[EXIT_TRANSITION_SYMBOL]()).toEqual([{ type: 'scaleOut', targetScale: 0.8 }]);
+  });
+
+  it.each([
+    ['shrinkOut', 'topStart'],
+    ['shrinkHorizontally', 'start'],
+    ['shrinkVertically', 'top'],
+  ] as const)('%s accepts animationSpec, shrinkTowards, and clip', (method, shrinkTowards) => {
+    const animationSpec = spring({ stiffness: 200 });
+    const t = (ExitTransition[method] as Function)({ animationSpec, shrinkTowards, clip: false });
+    expect(t[EXIT_TRANSITION_SYMBOL]()).toEqual([
+      { type: method, animationSpec, shrinkTowards, clip: false },
+    ]);
   });
 });
 

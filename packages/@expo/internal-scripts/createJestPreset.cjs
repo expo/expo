@@ -25,20 +25,22 @@ const baseTransformIncludeNames = [
   ...cjsTransformIncludeNames,
 ];
 
+/** @param {import('jest').Config} basePreset */
 module.exports = function createJestPreset(basePreset) {
   // Explicitly catch and log errors since Jest sometimes suppresses error messages
   try {
     return _createJestPreset(basePreset);
   } catch (e) {
-    console.error(`${e.name}: ${e.message}`);
+    console.error(e instanceof Error ? `${e.name}: ${e.message}` : e);
     throw e;
   }
 };
 
+/** @param {import('jest').Config} basePreset */
 function _createJestPreset(basePreset) {
   // Internal tests resolve workspace source files instead of requiring build outputs.
-  const customExportConditions =
-    basePreset.testEnvironmentOptions?.customExportConditions?.slice() ?? [];
+  const conditions = basePreset.testEnvironmentOptions?.customExportConditions;
+  const customExportConditions = Array.isArray(conditions) ? conditions.slice() : [];
   if (!customExportConditions.includes('expo-source')) {
     customExportConditions.push('expo-source');
   }
@@ -68,6 +70,6 @@ function _createJestPreset(basePreset) {
       ...basePreset.moduleNameMapper,
     },
     // Add the React 19 workaround
-    setupFiles: [...basePreset.setupFiles, require.resolve('./jest-setup-react-19.cjs')],
+    setupFiles: [...(basePreset.setupFiles ?? []), require.resolve('./jest-setup-react-19.cjs')],
   };
 }

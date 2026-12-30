@@ -1,7 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 import Foundation
-import EXUpdates
+public import EXUpdates
 
 /**
  * A simple AppLauncher implementation for the embedded Snack runtime.

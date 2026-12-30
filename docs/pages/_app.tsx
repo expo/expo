@@ -1,4 +1,4 @@
-import { StyleguideLinkContext, ThemeProvider } from '@expo/styleguide';
+import { StyleguideLinkContext, ThemeProvider, TooltipProvider } from '@expo/styleguide';
 import { MDXProvider } from '@mdx-js/react';
 import * as Sentry from '@sentry/react';
 import { MotionConfig } from 'framer-motion';
@@ -23,7 +23,6 @@ import { HreflangAlternates } from '~/ui/components/HreflangAlternates';
 import { markdownComponents } from '~/ui/components/Markdown';
 import { CodeSelectionCopy } from '~/ui/components/Snippet/CodeSelectionCopy';
 import { StructuredData } from '~/ui/components/StructuredData';
-import * as Tooltip from '~/ui/components/Tooltip';
 import { WebMcpTools } from '~/ui/components/WebMcpTools/WebMcpTools';
 import '@expo/styleguide/dist/expo-theme.css';
 import '@expo/styleguide-search-ui/dist/expo-search-ui.css';
@@ -125,13 +124,13 @@ export default function App({ Component, pageProps }: AppProps) {
                 <TutorialChapterCompletionProvider>
                   <CodeBlockSettingsProvider>
                     <MDXProvider components={rootMarkdownComponents}>
-                      <Tooltip.Provider>
+                      <TooltipProvider>
                         <ApiDataProvider data={pageProps.apiSectionData}>
                           <Component {...pageProps} />
                         </ApiDataProvider>
                         <CodeSelectionCopy />
                         <WebMcpTools />
-                      </Tooltip.Provider>
+                      </TooltipProvider>
                     </MDXProvider>
                   </CodeBlockSettingsProvider>
                 </TutorialChapterCompletionProvider>

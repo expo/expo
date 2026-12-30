@@ -13,6 +13,11 @@ class SettingsManager: ObservableObject {
   @Published var completedLessons: Set<Int> = []
 
   private static let completedLessonsKey = "ExpoGoCompletedLessons"
+  private static let selectedThemeKey = "ExpoGoSelectedTheme"
+
+  static var savedUserInterfaceStyle: UIUserInterfaceStyle {
+    userInterfaceStyle(forTheme: UserDefaults.standard.integer(forKey: selectedThemeKey))
+  }
 
   init() {
     loadDevSettings()
@@ -50,7 +55,7 @@ class SettingsManager: ObservableObject {
 
   func updateTheme(_ themeIndex: Int) {
     selectedTheme = themeIndex
-    UserDefaults.standard.set(themeIndex, forKey: "ExpoGoSelectedTheme")
+    UserDefaults.standard.set(themeIndex, forKey: Self.selectedThemeKey)
     applyThemeChange(themeIndex)
   }
 
@@ -103,29 +108,51 @@ class SettingsManager: ObservableObject {
   }
 
   private func loadThemeSettings() {
-    selectedTheme = UserDefaults.standard.integer(forKey: "ExpoGoSelectedTheme")
+    selectedTheme = UserDefaults.standard.integer(forKey: Self.selectedThemeKey)
   }
 
   private func applyThemeChange(_ themeIndex: Int) {
-    guard let window = SceneGeometry.keyWindow() else {
-      return
+    let style = Self.userInterfaceStyle(forTheme: themeIndex)
+    let windows = UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+    for window in windows {
+      UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
+        window.overrideUserInterfaceStyle = style
+        window.rootViewController?.setNeedsStatusBarAppearanceUpdate()
+      }
     }
+  }
 
-    let style: UIUserInterfaceStyle
+  private static func userInterfaceStyle(forTheme themeIndex: Int) -> UIUserInterfaceStyle {
     switch themeIndex {
-    case 0: // Automatic
-      style = .unspecified
     case 1: // Light
-      style = .light
+      return .light
     case 2: // Dark
-      style = .dark
+      return .dark
     default:
-      style = .unspecified
+      return .unspecified
     }
+  }
+}
 
-    UIView.transition(with: window, duration: 0.3, options: .transitionCrossDissolve) {
-      window.overrideUserInterfaceStyle = style
-      window.rootViewController?.setNeedsStatusBarAppearanceUpdate()
-    }
+/// Gives each window the saved theme when it shows. The developer menu and the React Native error
+/// screens make their windows after launch, so a style set once misses them.
+@MainActor
+final class ThemeWindowObserver: NSObject {
+  static let shared = ThemeWindowObserver()
+
+  private override init() {
+    super.init()
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(windowDidBecomeVisible(_:)),
+      name: UIWindow.didBecomeVisibleNotification,
+      object: nil
+    )
+  }
+
+  @objc private func windowDidBecomeVisible(_ notification: Notification) {
+    (notification.object as? UIWindow)?.overrideUserInterfaceStyle = SettingsManager.savedUserInterfaceStyle
   }
 }

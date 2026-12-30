@@ -102,3 +102,7 @@ Returns a promise that resolves to `true` if the data conforms to the subschema.
 Contains an array of ValidationErrors
 
 #### new ValidationError({errorCode, fieldPath, message, data, meta}) -> Object
+
+## Testing
+
+Run `pnpm build` before `pnpm test:e2e`. The [network tests](./e2e/__tests__/network-test.ts) load the built package and fetch images from Wikimedia and httpbin.

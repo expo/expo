@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { ArrowRightIcon } from '@expo/styleguide-icons/outline/ArrowRightIcon';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import type { AnchorHTMLAttributes, ComponentType, HTMLAttributes, ReactNode } from 'react';
@@ -17,7 +17,8 @@ export function BoxLink({ title, description, href, testID, Icon, imageUrl }: Bo
   const isExternal = Boolean(href?.startsWith('http'));
   const ArrowIcon = isExternal ? ArrowUpRightIcon : ArrowRightIcon;
   return (
-    <LinkBase
+    <Link
+      unstyled
       href={href}
       // Used by scripts/generate-markdown-pages-utils.js to extract card link title/description
       data-md="card-link"
@@ -43,6 +44,6 @@ export function BoxLink({ title, description, href, testID, Icon, imageUrl }: Bo
         aria-hidden="true"
         className="ml-3 min-w-5 content-end self-center text-icon-secondary"
       />
-    </LinkBase>
+    </Link>
   );
 }

@@ -5,6 +5,7 @@ import path from 'path';
 import { promptToClearMalformedNativeProjectsAsync } from '../prebuild/clearNativeFolder';
 import { prebuildAsync } from '../prebuild/prebuildAsync';
 import { profile } from '../utils/profile';
+import { withProgramStatus } from '../utils/programStatus';
 
 export async function ensureNativeProjectAsync(
   projectRoot: string,
@@ -17,7 +18,9 @@ export async function ensureNativeProjectAsync(
 
   // If the project doesn't have native code, prebuild it...
   if (!fs.existsSync(path.join(projectRoot, platform))) {
-    await prebuildAsync(projectRoot, { install: !!install, platforms: [platform] }, onProjectReady);
+    await withProgramStatus({ state: 'working', msg: 'Running prebuild' }, () =>
+      prebuildAsync(projectRoot, { install: !!install, platforms: [platform] }, onProjectReady)
+    );
   } else {
     await onProjectReady?.();
     return true;

@@ -1,4 +1,5 @@
 import type { NativeModule } from 'expo';
+import type { ObserveIntegrationsConfig as ObserveLibraryIntegrationsConfig } from 'expo-observe-interface';
 
 import type {
   LogAttributeValue,
@@ -49,8 +50,20 @@ export type ObserveEventName =
   | 'native.low_memory_kill'
   | 'expo.feedback'
   | 'reanimated.warning'
-  | 'expo-image.oversized'
+  | 'updates.warning'
   | (string & {});
+
+/**
+ * Options for `reportError`.
+ */
+export type ObserveReportErrorOptions = {
+  /**
+   * Attributes for this error. A per-error value takes precedence over a global value for the same key.
+   * The `logEvent` key rules also apply here. The `exception.type`, `exception.message`,
+   * and `exception.stacktrace` keys are reserved.
+   */
+  attributes?: ObserveAttributes;
+};
 
 /**
  * User feedback sent by `reportFeedback`. Set `message`, `rating`, or both.
@@ -244,7 +257,12 @@ export type ObserveNavigationIntegrationConfig = {
   filteredParams?: string[];
 };
 
-export interface ObserveIntegrationsConfig {
+/**
+ * The `integrations` option of `configure`. A library that registers its integration with
+ * `expo-observe-interface` adds its key to `ObserveIntegrationsConfig` of `expo-observe-interface`,
+ * and the key is also available here.
+ */
+export interface ObserveIntegrationsConfig extends ObserveLibraryIntegrationsConfig {
   /**
    * Enables the `expo-router` integration, which records navigation metrics
    * (`cold_ttr`, `warm_ttr`, `tti`, `tbt`) from router state changes.
@@ -286,6 +304,24 @@ export interface ObserveIntegrationsConfig {
    * @default false
    */
   'react-native-reanimated'?: boolean | ObserveReanimatedIntegrationConfig;
+  /**
+   * Enables the `expo-updates` integration, which reports the errors that `expo-updates` logs to Observe as errors
+   * named `updates.error`. The message starts with the code of the log entry, for example
+   * `UpdateFailedToLoad: Failed to launch update: ...`. To also report warnings as events named `updates.warning`,
+   * set `reportWarnings`.
+   *
+   * A JS error that `expo-updates` error recovery handles is reported as `updates.error_recovery` on the next launch,
+   * because error recovery can end the app right after the error.
+   *
+   * When the app launches, the integration starts with the config of the last `configure` call, before your code
+   * runs. So it also reports what `expo-updates` logs before `configure` runs, except at the first launch after you
+   * enable it.
+   *
+   * @default false
+   * @platform android
+   * @platform ios
+   */
+  'expo-updates'?: boolean | ObserveExpoUpdatesIntegrationConfig;
 }
 
 export type ObserveReanimatedIntegrationConfig = {
@@ -311,6 +347,47 @@ export type ObserveReanimatedIntegrationConfig = {
    */
   reportWarnings?: boolean;
 };
+
+export type ObserveExpoUpdatesIntegrationConfig = {
+  /**
+   * Whether the integration also reports `expo-updates` warnings to Observe, as events named `updates.warning`. The
+   * event has the code of the log entry in the `code` attribute, and the key of its message in the `key` attribute.
+   *
+   * @default false
+   */
+  reportWarnings?: boolean;
+  /**
+   * Codes of the log entries that the integration does not report. For example, `expo-updates` logs a network error
+   * with the `UpdateServerUnreachable` code.
+   *
+   * @default []
+   */
+  ignoredCodes?: ObserveExpoUpdatesLogEntryCode[];
+  /**
+   * Keys of the log messages that the integration does not report, for example `'remote.assetDownloadFailed'`. A key
+   * names one message of `expo-updates`, so it is more specific than a code. An `updates.warning` event has the key
+   * of its message in the `key` attribute.
+   *
+   * @default []
+   */
+  ignoredKeys?: string[];
+};
+
+/**
+ * The code of an `expo-updates` log entry.
+ */
+export type ObserveExpoUpdatesLogEntryCode =
+  | 'None'
+  | 'NoUpdatesAvailable'
+  | 'UpdateAssetsNotAvailable'
+  | 'UpdateServerUnreachable'
+  | 'UpdateHasInvalidSignature'
+  | 'UpdateCodeSigningError'
+  | 'UpdateFailedToLoad'
+  | 'AssetsFailedToLoad'
+  | 'JSRuntimeError'
+  | 'InitializationError'
+  | 'Unknown';
 
 /**
  * Events emitted by the native `ExpoObserve` module.
@@ -545,18 +622,19 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * other value (a string, a plain object) is stringified as the message.
    *
    * @param error The caught value. An `Error` is preferred, but any thrown value is accepted.
+   * @param options Attributes for this error only.
    *
    * @example
    * ```ts
    * try {
    *   await syncCart();
    * } catch (error) {
-   *   Observe.reportError(error);
+   *   Observe.reportError(error, { attributes: { 'api.operation': 'syncCart' } });
    * }
    * ```
    */
   // eslint-disable-next-line handle-callback-err -- `error` is the caught value to report, not a Node callback error.
-  reportError(error: unknown): void;
+  reportError(error: unknown, options?: ObserveReportErrorOptions): void;
   /**
    * Reports feedback from a user as an `expo.feedback` event. Every installation sends feedback:
    * `sampleRate` and `errorSampleRate` do not apply to it. `dispatchingEnabled`,
@@ -621,4 +699,13 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * @platform ios
    */
   hasUserContentPrivacyEntry?(): boolean;
+  /**
+   * Records that a library registered the named integration with `registerIntegration`, so the
+   * warning about an integration that nothing registered skips it.
+   *
+   * @private
+   * @platform android
+   * @platform ios
+   */
+  markIntegrationRegistered?(name: string): void;
 }

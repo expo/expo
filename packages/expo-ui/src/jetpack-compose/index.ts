@@ -1,6 +1,7 @@
 import './MaterialSymbolsAssetsTransformer.fx';
 
 export * from './AlertDialog';
+export * from './BackHandler';
 export * from './Badge';
 export * from './BadgedBox';
 export { BasicAlertDialog, type BasicAlertDialogProps } from './BasicAlertDialog';
@@ -51,7 +52,9 @@ export * from './ToggleButton';
 export * from './Shape';
 export * from './ModalBottomSheet';
 export * from './NavigationBar';
+export * from './NavigationDrawer';
 export * from './Carousel';
+export * from './ListDetailPaneScaffold';
 export {
   HorizontalPager,
   type HorizontalPagerHandle,

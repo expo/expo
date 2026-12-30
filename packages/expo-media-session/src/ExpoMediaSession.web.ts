@@ -7,6 +7,9 @@ import type {
   NowPlayingInfo,
   NowPlayingOwner,
   RemoteCommandKind,
+  SessionRequirements,
+  SessionUse,
+  SessionUseEvents,
 } from './MediaSession.types';
 import { BrowserNowPlayingCenter } from './web/BrowserNowPlayingCenter';
 import { NowPlayingStack } from './web/NowPlayingStack';
@@ -17,6 +20,14 @@ const defaultPolicy: AudioPolicy = {
   allowsRecording: false,
   shouldRouteThroughEarpiece: false,
 };
+
+class WebSessionUse extends globalThis.expo.SharedObject<SessionUseEvents> implements SessionUse {
+  start(): void {}
+
+  update(requirements: SessionRequirements): void {}
+
+  end(): void {}
+}
 
 class ExpoMediaSessionWeb extends NativeModule<MediaSessionEvents> {
   private policy: AudioPolicy = defaultPolicy;
@@ -40,6 +51,10 @@ class ExpoMediaSessionWeb extends NativeModule<MediaSessionEvents> {
   holdSession(key: string): void {}
 
   releaseSession(key: string): void {}
+
+  createSessionUse(client: string, requirements: SessionRequirements): SessionUse {
+    return new WebSessionUse();
+  }
 
   getNowPlayingOwner(): NowPlayingOwner | null {
     return this.stack.owner;

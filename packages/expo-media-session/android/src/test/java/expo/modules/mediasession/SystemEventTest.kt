@@ -18,7 +18,7 @@ class SystemEventTest {
   private val scheduler = TestCoroutineScheduler()
   private val backend = FakeSessionBackend()
   private val observer = RecordingObserver()
-  private val manager = MediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
+  private val manager = DefaultMediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
     coordinator.log = {}
     addObserver(observer)
     setPolicy(AudioPolicyUpdate(interruptionMode = InterruptionMode.DO_NOT_MIX))

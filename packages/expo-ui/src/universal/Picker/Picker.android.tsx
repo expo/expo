@@ -12,6 +12,7 @@ import { Icon } from '../../jetpack-compose/Icon';
 import { Text } from '../../jetpack-compose/Text';
 import { TextField, type TextFieldRef } from '../../jetpack-compose/TextField';
 import { menuAnchor, onVisibilityChanged, semantics } from '../../jetpack-compose/modifiers';
+import { useAutoHost } from '../autoHost';
 import { extractPickerItems } from './PickerItem';
 import type { PickerItemValue, PickerProps } from './types';
 
@@ -36,6 +37,7 @@ export function Picker<T extends PickerItemValue>({
   accessibilityLabel,
   children,
 }: PickerProps<T>) {
+  const autoHost = useAutoHost('content');
   const items = extractPickerItems<T>(children);
   const [expanded, setExpanded] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -48,7 +50,7 @@ export function Picker<T extends PickerItemValue>({
     textFieldRef.current?.setText(selectedLabel);
   }, [selectedLabel, isVisible]);
 
-  return (
+  return autoHost.render(
     <ExposedDropdownMenuBox
       expanded={expanded}
       onExpandedChange={enabled ? setExpanded : undefined}>

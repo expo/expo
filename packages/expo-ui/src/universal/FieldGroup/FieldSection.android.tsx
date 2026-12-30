@@ -8,6 +8,7 @@ import { clickable, clip, fillMaxWidth, padding, Shapes } from '@expo/ui/jetpack
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { ListItem as UniversalListItem, type ListItemProps } from '../ListItem';
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { getUserSizingOverrides } from '../modifierUtils';
 import { transformToModifiers } from '../transformStyle';
@@ -21,23 +22,26 @@ import { getFieldItemPosition, type FieldItemPosition, type FieldSectionProps } 
  * the section's ends, slightly rounded between rows, with a 2dp gap. All
  * colors adapt to the enclosing `<Host>`'s theme.
  */
-export function FieldSection({
+export function FieldSection(props: FieldSectionProps) {
+  useUniversalLifecycle(props.onAppear, props.onDisappear);
+  const autoHost = useAutoHost('fullWidth', props.style);
+
+  if (props.hidden) return null;
+
+  return autoHost.render(<FieldSectionContent {...props} style={autoHost.style} />);
+}
+
+// Reads the palette inside the `Host`, where `useMaterialColors` returns the cached host palette.
+function FieldSectionContent({
   children,
   title,
   style,
-  onAppear,
-  onDisappear,
   disabled,
-  hidden,
   testID,
   titleUppercase = false,
   modifiers: extraModifiers,
 }: FieldSectionProps) {
-  useUniversalLifecycle(onAppear, onDisappear);
   const colors = useMaterialColors();
-
-  if (hidden) return null;
-
   const { header, footer, rows } = extractFieldSectionSlots(children);
 
   // A numeric width owns the axis, so fillMaxWidth stays off.
@@ -50,12 +54,9 @@ export function FieldSection({
       ? [fillMaxWidth(), ...(extraModifiers ?? [])]
       : extraModifiers;
 
-  const outerModifiers = transformToModifiers(
-    style,
-    { disabled, hidden, testID },
-    sectionModifiers,
-    { componentName: 'FieldSection' }
-  );
+  const outerModifiers = transformToModifiers(style, { disabled, testID }, sectionModifiers, {
+    componentName: 'FieldSection',
+  });
 
   const headerNode =
     header ??

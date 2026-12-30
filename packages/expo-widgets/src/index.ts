@@ -19,6 +19,7 @@ export type {
   LiveActivityScheduleOptions,
   LiveActivityStartOptions,
   LiveActivityState,
+  LiveActivityStateEvent,
   LiveActivityUpdateOptions,
   PushTokenEvent,
   PushToStartTokenEvent,

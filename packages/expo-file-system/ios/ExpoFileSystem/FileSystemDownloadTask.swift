@@ -435,10 +435,14 @@ private final class DownloadTaskDelegate: NSObject, NetworkTaskDelegate {
         let destinationUrl: URL
         if let directory = destination as? FileSystemDirectory {
           let httpResponse = downloadTask.response as? HTTPURLResponse
+          // A URL without a path, such as a `data:` URL, has an empty last path component.
           let filename = httpResponse?.suggestedFilename ??
             downloadTask.originalRequest?.url?.lastPathComponent ??
-            "download"
-          destinationUrl = directory.url.appendingPathComponent(filename)
+            ""
+          guard let childUrl = directChildUrl(of: directory.url, name: filename.isEmpty ? "download" : filename) else {
+            throw UnableToDownloadException("the URL does not give a valid file name")
+          }
+          destinationUrl = childUrl
         } else {
           destinationUrl = destination.url
         }

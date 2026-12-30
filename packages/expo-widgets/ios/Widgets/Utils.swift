@@ -76,15 +76,10 @@ public func evaluateLayout(
   }
 }
 
-func getLiveActivityNodes(forName name: String, props: String? = nil, environment: [String: Any]) -> [String: Any] {
+func getLiveActivityNodes(forName name: String, props: [String: Any]?, environment: [String: Any]) -> [String: Any] {
   let layout = WidgetsStorage.getString(forKey: "__expo_widgets_live_activity_\(name)_layout") ?? ""
-  let propsDict = props.flatMap { props in
-    props.data(using: .utf8).flatMap {
-      try? JSONSerialization.jsonObject(with: $0, options: []) as? [String: Any]
-    }
-  }
 
-  switch evaluateWidgetLayout(layout: layout, props: propsDict, environment: environment) {
+  switch evaluateWidgetLayout(layout: layout, props: props, environment: environment) {
   case .success(let result):
     return result
   case .failure(let error):

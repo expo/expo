@@ -8,7 +8,7 @@
 
 import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import countLines from '@expo/metro/metro/lib/countLines';
-import { relative, dirname } from 'node:path';
+import { relative, dirname, resolve } from 'node:path';
 
 import type { ExpoJsOutput } from '../serializer/jsOutput';
 import { toPosixPath } from '../utils/filePath';
@@ -203,20 +203,29 @@ async function transformImpl(
       // Variables should be inlined in production. We only use this JS object to ensure HMR in development.
       options.dev
     ) {
-      const relativePath = relative(dirname(filename), projectRoot);
+      // Metro passes project-relative filenames; resolve before computing a module-relative context.
+      const relativePath = relative(dirname(resolve(projectRoot, filename)), projectRoot);
       const posixPath = toPosixPath(relativePath);
 
       // This virtual module uses a context module to conditionally observe and load all of the possible .env files in development.
-      // We then merge them in the expected order.
+      // We merge the files in priority order, then apply pre-load environment overrides.
       // This module still depends on the `process.env` polyfill in the serializer to include EXPO_PUBLIC_ variables that are
       // defined in the script or bash, essentially all places where HMR is not possible.
       // Finally, we export with `env` to align with the babel plugin that transforms static process.env usage to the virtual module.
       // The context only sees files in Metro's file map, so each .env file read here must be listed in `watcher.additionalExts`.
       const contents = `const dotEnvModules = require.context(${JSON.stringify(posixPath)},false,/^\\.\\/\\.env/);
 
-    export const env = !dotEnvModules.keys().length ? process.env : { ...process.env, ...['.env', '.env.development', '.env.local', '.env.development.local'].reduce((acc, file) => {
-      return { ...acc, ...(dotEnvModules(file)?.default ?? {}) };
-    }, {}) };`;
+    let values = process.env;
+    if (dotEnvModules.keys().length) {
+      values = {};
+      for (const file of ['.env', '.env.development', '.env.local', '.env.development.local']) {
+        Object.assign(values, dotEnvModules(file)?.default);
+      }
+      for (const key of process.env[Symbol.for('expo.env.overrides')] ?? []) {
+        values[key] = process.env[key];
+      }
+    }
+    export const env = values;`;
       return worker.transform(config, projectRoot, filename, Buffer.from(contents), options);
     } else {
       // Add a fallback in production for sanity and better errors if something goes wrong or the user manually imports the virtual module somehow.

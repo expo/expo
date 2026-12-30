@@ -150,7 +150,9 @@ exports[`server-output express requests exported files has expected routes manif
         "type": "css",
       },
     ],
-    "js": [],
+    "js": [
+      "/_expo/static/js/web/__expo-metro-runtime-[hash].js",
+    ],
   },
   "htmlRoutes": [
     {
@@ -509,6 +511,18 @@ exports[`server-output express requests exported files has expected routes manif
           "/_expo/static/js/web/entry-[hash].js",
         ],
       },
+      "file": "./workers/index.tsx",
+      "namedRegex": "^/workers(?:/)?$",
+      "page": "/workers/index",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
       "file": "./loaders/static-helper.tsx",
       "loader": "_expo/loaders/loaders/static-helper.js",
       "namedRegex": "^/loaders/static\\-helper(?:/)?$",
@@ -636,6 +650,18 @@ exports[`server-output express requests exported files has expected routes manif
       "file": "./api/checks/post-json.tsx",
       "namedRegex": "^/api/checks/post\\-json(?:/)?$",
       "page": "/api/checks/post-json",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
+      "file": "./workers/async-imports.tsx",
+      "namedRegex": "^/workers/async\\-imports(?:/)?$",
+      "page": "/workers/async-imports",
       "routeKeys": {},
     },
     {
@@ -1013,7 +1039,9 @@ exports[`server-output workerd requests exported files has expected routes manif
         "type": "css",
       },
     ],
-    "js": [],
+    "js": [
+      "/_expo/static/js/web/__expo-metro-runtime-[hash].js",
+    ],
   },
   "htmlRoutes": [
     {
@@ -1372,6 +1400,18 @@ exports[`server-output workerd requests exported files has expected routes manif
           "/_expo/static/js/web/entry-[hash].js",
         ],
       },
+      "file": "./workers/index.tsx",
+      "namedRegex": "^/workers(?:/)?$",
+      "page": "/workers/index",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
       "file": "./loaders/static-helper.tsx",
       "loader": "_expo/loaders/loaders/static-helper.js",
       "namedRegex": "^/loaders/static\\-helper(?:/)?$",
@@ -1499,6 +1539,18 @@ exports[`server-output workerd requests exported files has expected routes manif
       "file": "./api/checks/post-json.tsx",
       "namedRegex": "^/api/checks/post\\-json(?:/)?$",
       "page": "/api/checks/post-json",
+      "routeKeys": {},
+    },
+    {
+      "assets": {
+        "css": [],
+        "js": [
+          "/_expo/static/js/web/entry-[hash].js",
+        ],
+      },
+      "file": "./workers/async-imports.tsx",
+      "namedRegex": "^/workers/async\\-imports(?:/)?$",
+      "page": "/workers/async-imports",
       "routeKeys": {},
     },
     {

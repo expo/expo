@@ -11,6 +11,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'BackHandler component',
+    route: 'ui/back-handler',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./BackHandlerScreen'));
+    },
+  },
+  {
     name: 'Badge component',
     route: 'ui/badge',
     options: {},
@@ -344,6 +352,22 @@ export const UIScreens = [
     options: {},
     getComponent() {
       return optionalRequire(() => require('./HorizontalPagerScreen'));
+    },
+  },
+  {
+    name: 'ListDetailPaneScaffold component',
+    route: 'ui/list-detail-pane-scaffold',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./ListDetailPaneScaffoldScreen'));
+    },
+  },
+  {
+    name: 'NavigationDrawer component',
+    route: 'ui/navigation-drawer',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./NavigationDrawerScreen'));
     },
   },
   {

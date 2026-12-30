@@ -10,7 +10,9 @@ import {
   FlatList,
   ActivityIndicator,
   Alert,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 enum TestState {
   ADD_ALBUM = 'addAlbum',
@@ -207,7 +209,7 @@ const AddAssetToAlbumScreen = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container} edges={Platform.OS === 'ios' ? ['bottom'] : []}>
       {testState === TestState.ERROR && <Text>Error occurred</Text>}
       {testState === TestState.ADD_ALBUM && renderAddAlbum()}
       {testState === TestState.ADDING_ALBUM && <ActivityIndicator size="large" color="#0000ff" />}
@@ -221,7 +223,7 @@ const AddAssetToAlbumScreen = () => {
           {renderAlbumAssets()}
         </View>
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 

@@ -52,7 +52,7 @@ private class StackDriver(private val stack: NowPlayingStack) : NowPlayingDriver
 
 @OptIn(ExperimentalCoroutinesApi::class)
 private class ClaimDriver(
-  private val manager: MediaSessionManager,
+  private val manager: DefaultMediaSessionManager,
   private val center: FakeNowPlayingCenter,
   private val scheduler: TestCoroutineScheduler
 ) : NowPlayingDriver {
@@ -93,7 +93,7 @@ private class NowPlayingRun(seed: Int) {
   private val center = FakeNowPlayingCenter()
   private val scheduler = TestCoroutineScheduler()
   private val throughClaims = seed % 4 >= 2
-  private val manager = MediaSessionManager(
+  private val manager = DefaultMediaSessionManager(
     FakeSessionBackend(),
     StandardTestDispatcher(scheduler),
     if (throughClaims) {

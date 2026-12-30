@@ -219,6 +219,27 @@ internal class WebBrowserModuleTest {
   }
 
   @Test
+  fun `test intent is not pinned when preferred browser cannot open the URL`() = withWebBrowserMock {
+    // given
+    val intentSlot = slot<CustomTabsIntent>()
+    val mock = mockkCustomTabsActivitiesHelper(
+      preferredActivity = "com.preferred.browser",
+      startIntentSlot = intentSlot
+    )
+    every { mock.canResolveIntent(any()) } answers {
+      firstArg<CustomTabsIntent>().intent.`package` != "com.preferred.browser"
+    }
+    initialize(moduleSpy, customTabsActivitiesHelper = mock)
+
+    // when
+    val result = module.openBrowserAsync("bareexpo://message", OpenBrowserOptions())
+
+    // then
+    assertEquals("opened", result.getString("type"))
+    assertEquals(null, intentSlot.captured.intent.`package`)
+  }
+
+  @Test
   fun `test explicit package is not overridden by preferred browser`() = withWebBrowserMock {
     // given
     val intentSlot = slot<CustomTabsIntent>()

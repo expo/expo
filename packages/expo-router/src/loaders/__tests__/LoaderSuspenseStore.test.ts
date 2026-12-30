@@ -1,18 +1,22 @@
-import { LoaderSuspenseStore } from '../LoaderSuspenseStore';
+import { type LoaderEntry, LoaderSuspenseStore } from '../LoaderSuspenseStore';
 
 describe(LoaderSuspenseStore, () => {
-  it('stores and returns data, error, and promise entries', () => {
+  it('stores a result as a settled promise and returns a pending read as it is', async () => {
     const store = new LoaderSuspenseStore();
     const error = new Error('boom');
-    const promise = Promise.resolve('v1');
+    // The cast adds the `use()` fields; the next line sets the required one.
+    const pending = new Promise<string>(() => {}) as LoaderEntry<string>;
+    pending.status = 'pending';
 
     store.set('/data', { data: 'v1' });
     store.set('/error', { error });
-    store.set('/pending', promise);
+    store.set('/pending', pending);
 
-    expect(store.get('/data')).toEqual({ data: 'v1' });
-    expect(store.get('/error')).toEqual({ error });
-    expect(store.get('/pending')).toBe(promise);
+    expect(store.get('/data')).toMatchObject({ status: 'fulfilled', value: 'v1' });
+    await expect(store.get('/data')).resolves.toBe('v1');
+    expect(store.get('/error')).toMatchObject({ status: 'rejected', reason: error });
+    await expect(store.get('/error')).rejects.toBe(error);
+    expect(store.get('/pending')).toBe(pending);
     expect(store.get('/missing')).toBeUndefined();
   });
 
@@ -21,7 +25,7 @@ describe(LoaderSuspenseStore, () => {
     store.seed('/p', 'seed');
     store.seed('/p', 'replacement');
 
-    expect(store.get('/p')).toEqual({ data: 'seed' });
+    expect(store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'seed' });
   });
 
   it('removes an entry on clear', () => {
@@ -43,8 +47,8 @@ describe(LoaderSuspenseStore, () => {
     store.dispose('/reclaimed');
     store.teardown('/reclaimed');
 
-    expect(store.get('/disposed')).toEqual({ data: 'disposed' });
-    expect(store.get('/torn-down')).toEqual({ data: 'torn-down' });
+    expect(store.get('/disposed')).toMatchObject({ status: 'fulfilled', value: 'disposed' });
+    expect(store.get('/torn-down')).toMatchObject({ status: 'fulfilled', value: 'torn-down' });
     expect(store.get('/reclaimed')).toBeUndefined();
   });
 
@@ -56,7 +60,7 @@ describe(LoaderSuspenseStore, () => {
     store.set('/p', { data: 'v2' });
     store.teardown('/p');
 
-    expect(store.get('/p')).toEqual({ data: 'v2' });
+    expect(store.get('/p')).toMatchObject({ status: 'fulfilled', value: 'v2' });
   });
 
   it('retains live entries and clears inactive entries', () => {
@@ -67,10 +71,10 @@ describe(LoaderSuspenseStore, () => {
 
     store.retain(new Set(['/live']));
 
-    expect(store.get('/live')).toEqual({ data: 'fresh' });
+    expect(store.get('/live')).toMatchObject({ status: 'fulfilled', value: 'fresh' });
     expect(store.get('/inactive')).toBeUndefined();
     store.set('/inactive', { data: 'new' });
     store.teardown('/inactive');
-    expect(store.get('/inactive')).toEqual({ data: 'new' });
+    expect(store.get('/inactive')).toMatchObject({ status: 'fulfilled', value: 'new' });
   });
 });

@@ -11,7 +11,7 @@ private const val MIN_MAX_UPDATES_TO_KEEP = 2
  * ReaperSelectionPolicy which chooses which updates to delete taking into account manifest filters
  * originating from the server. If older updates are available, it will choose to keep up to
  * `maxUpdatesToKeep - 1` older updates in addition to the one currently running, preferring
- * updates that match the same filters if available.
+ * launchable updates and then updates that match the same filters if available.
  *
  * Uses `commitTime` to determine ordering of updates.
  *
@@ -44,20 +44,25 @@ class ReaperSelectionPolicyFilterAware @JvmOverloads constructor(
 
     val maxOlderUpdatesToKeep = maxUpdatesToKeep - 1
     // Use a set so fallback selection and deletion do not scan all retained updates per candidate.
-    val olderUpdatesToKeep = olderUpdates
-      .filter { SelectionPolicies.matchesFilters(it, filters) }
-      .sortedByDescending { it.commitTime }
-      .take(maxOlderUpdatesToKeep)
-      .toMutableSet()
-
-    if (olderUpdatesToKeep.size < maxOlderUpdatesToKeep) {
-      olderUpdatesToKeep.addAll(
-        olderUpdates
-          .filter { !olderUpdatesToKeep.contains(it) }
-          .sortedByDescending { it.commitTime }
-          .take(maxOlderUpdatesToKeep - olderUpdatesToKeep.size)
-      )
+    val olderUpdatesToKeep = mutableSetOf<UpdateEntity>()
+    fun keepNewest(candidates: List<UpdateEntity>) {
+      val remainingSlots = maxOlderUpdatesToKeep - olderUpdatesToKeep.size
+      if (remainingSlots > 0) {
+        olderUpdatesToKeep.addAll(
+          candidates
+            .filter { !olderUpdatesToKeep.contains(it) }
+            .sortedByDescending { it.commitTime }
+            .take(remainingSlots)
+        )
+      }
     }
+
+    // Updates that failed and never launched successfully cannot be launched again. Keep them only
+    // in slots left after launchable fallbacks, or error recovery may find no update to fall back to.
+    val launchableOlderUpdates = olderUpdates.filter { it.successfulLaunchCount > 0 || it.failedLaunchCount < 1 }
+    keepNewest(launchableOlderUpdates.filter { SelectionPolicies.matchesFilters(it, filters) })
+    keepNewest(launchableOlderUpdates)
+    keepNewest(olderUpdates)
     updatesToDelete.removeAll(olderUpdatesToKeep)
 
     // don't delete embedded update

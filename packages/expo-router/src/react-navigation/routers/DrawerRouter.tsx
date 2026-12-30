@@ -158,10 +158,12 @@ function drawerRouterExtension({
         case 'TOGGLE_DRAWER':
           return getBrowserHistoryForHistoryChange(ensureDrawerStateHistory(previous), next);
         case 'PUSH':
+        case 'POP_TO':
         case 'NAVIGATE':
         case 'JUMP_TO':
           if (
             isDrawerInHistory(previous) &&
+            !isDrawerInHistory(next) &&
             (backBehavior === 'history' || backBehavior === 'fullHistory') &&
             previous.routes[previous.index]?.key !== next.routes[next.index]?.key
           ) {
@@ -218,6 +220,7 @@ function drawerRouterExtension({
           };
 
         case 'PUSH':
+        case 'POP_TO':
         case 'REPLACE':
         case 'JUMP_TO':
         case 'NAVIGATE': {

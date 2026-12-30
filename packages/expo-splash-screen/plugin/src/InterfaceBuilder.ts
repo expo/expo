@@ -311,12 +311,12 @@ export function removeImageFromSplashScreen(
     }
 
     // Remove Constraints
-    getAbsoluteConstraints(IMAGE_ID, CONTAINER_ID).forEach((constraint) => {
-      // <constraint firstItem="EXPO-SplashScreen" firstAttribute="top" secondItem="EXPO-ContainerView" secondAttribute="top" id="2VS-Uz-0LU"/>
-      if (mainView.constraints[0] != null) {
-        removeExisting(mainView.constraints[0].constraint, constraint);
-      }
-    });
+    const constraintSection = mainView.constraints[0];
+    if (constraintSection?.constraint != null) {
+      constraintSection.constraint = constraintSection.constraint.filter(
+        (constraint) => constraint.$.firstItem !== IMAGE_ID && constraint.$.secondItem !== IMAGE_ID
+      );
+    }
   }
 
   // Remove resource
@@ -325,7 +325,7 @@ export function removeImageFromSplashScreen(
     const imageSection = xml.document.resources[0].image;
 
     const existingImageIndex = imageSection.findIndex((image) => image.$.name === imageName);
-    if (existingImageIndex && existingImageIndex > -1) {
+    if (existingImageIndex > -1) {
       imageSection?.splice(existingImageIndex, 1);
     }
   }
@@ -411,18 +411,6 @@ export function applyImageToSplashScreenXML(
         }
       }
     );
-
-    // Clear existing color
-    mainView.color = [];
-    // Add background color
-    const colorSection = mainView.color;
-
-    colorSection.push({
-      $: {
-        key: 'backgroundColor',
-        name: 'SplashScreenBackground',
-      },
-    });
   }
 
   if (xml.document.resources[0] != null) {
@@ -438,7 +426,32 @@ export function applyImageToSplashScreenXML(
         height,
       },
     });
+  }
 
+  return applyBackgroundColorToSplashScreenXML(xml, { backgroundColor });
+}
+
+export function applyBackgroundColorToSplashScreenXML(
+  xml: IBSplashScreenDocument,
+  { backgroundColor }: { backgroundColor: string }
+): IBSplashScreenDocument {
+  const mainView = xml.document.scenes[0]?.scene[0]?.objects[0]?.viewController[0]?.view[0];
+
+  if (mainView != null) {
+    // Clear existing color
+    mainView.color = [];
+    // Add background color
+    const colorSection = mainView.color;
+
+    colorSection.push({
+      $: {
+        key: 'backgroundColor',
+        name: 'SplashScreenBackground',
+      },
+    });
+  }
+
+  if (xml.document.resources[0] != null) {
     // Clear existing named colors
     xml.document.resources[0].namedColor = [];
 

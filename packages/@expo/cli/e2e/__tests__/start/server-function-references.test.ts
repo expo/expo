@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { createExpoStart } from '../../utils/expo';
+import { linkNodeModulesAsync } from '../../utils/path';
 import { getRouterE2ERoot, getTemporaryPath } from '../utils';
 
 const { encodeReply, createServerReference } = createRequire(
@@ -20,11 +21,7 @@ beforeAll(async () => {
     recursive: true,
   });
   projectRoot = await fs.promises.realpath(projectRoot);
-  await fs.promises.symlink(
-    path.join(getRouterE2ERoot(), 'node_modules'),
-    path.join(projectRoot, 'node_modules'),
-    'junction'
-  );
+  await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
   const configPath = path.join(projectRoot, 'app.config.ts');
   await fs.promises.writeFile(
     configPath,
