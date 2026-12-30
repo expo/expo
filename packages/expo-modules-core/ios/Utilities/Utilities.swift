@@ -1,5 +1,7 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
+internal import React
+
 /**
  Executes the given Swift closure and if it throws, the `NSError` is set on the given `NSErrorPointer` and the original error is rethrown.
  This is especially useful for ObjC<->Swift interop, specifically when the ObjC needs to catch errors thrown by Swift closure.
@@ -95,22 +97,32 @@ internal class NonisolatedUnsafeVar<VarType>: @unchecked Sendable {
   }
 }
 
-internal func performSynchronouslyOnMainActor<Result: Sendable>(_ closure: @MainActor () throws -> Result) rethrows -> Result {
-  if Thread.isMainThread {
-    return try MainActor.assumeIsolated(closure)
+internal func performSynchronouslyOnMainActor<T: Sendable, E: Error>(_ closure: @MainActor () throws(E) -> T) throws(E) -> T {
+  return try performSynchronouslyOnMainThread { () throws(E) -> T in
+    return try MainActor.assumeIsolated { Result { () throws(E) -> T in try closure() } }.get()
   }
-  return try DispatchQueue.main.sync(execute: closure)
 }
 
 /**
  Like `performSynchronouslyOnMainActor` but without the `Sendable` constraint on the result,
  for cases where the returned value cannot satisfy `Sendable`.
  */
-internal func performSynchronouslyOnMainThread<Result>(_ closure: () throws -> Result) rethrows -> Result {
+internal func performSynchronouslyOnMainThread<T, E: Error>(_ closure: () throws(E) -> T) throws(E) -> T {
+  // React Native's function below checks the queue, not the thread, so it would deadlock in `otherQueue.sync`.
   if Thread.isMainThread {
     return try closure()
   }
-  return try DispatchQueue.main.sync(execute: closure)
+  var result: Result<T, E>?
+  withoutActuallyEscaping(closure) { closure in
+    // While the main thread waits for JavaScript in a synchronous event, it runs only the work that this function
+    // sends, so `DispatchQueue.main.sync` can deadlock.
+    RCTUnsafeExecuteOnMainQueueSync {
+      result = Result(catching: closure)
+    }
+  }
+  // The block runs before `RCTUnsafeExecuteOnMainQueueSync` returns.
+  // swiftlint:disable:next force_unwrapping
+  return try result!.get()
 }
 
 /**
