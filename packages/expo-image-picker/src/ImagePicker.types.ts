@@ -299,14 +299,35 @@ export type ImagePickerAsset = {
    */
   exif?: Record<string, any> | null;
   /**
-   * When the `base64` option is truthy, it is a Base64-encoded string of the selected image's JPEG data, otherwise `null`.
-   * If you prepend this with `'data:image/jpeg;base64,'` to create a data URI,
-   * you can use it as the source of an `Image` element; for example:
-   * ```ts
-   * <Image
-   *   source={{ uri: 'data:image/jpeg;base64,' + asset.base64 }}
-   *   style={{ width: 200, height: 200 }}
-   * />
+   * Base64-encoded string of the selected asset's data when the `base64` option is truthy.
+   * Otherwise, it is `null` on Android and iOS, or `undefined` on web.
+   *
+   * The encoded format depends on the platform:
+   * - **Android:** Original file bytes when `quality` is `1` (the default), or JPEG data when
+   *   `quality` is less than `1`. With `allowsEditing` enabled and `quality` set to `1`, cropped
+   *   PNG, GIF, BMP, and WebP images return PNG bytes. Videos return `null`.
+   * - **iOS:** Always JPEG data for images regardless of the original file format (such as HEIC or
+   *   PNG), even when `mimeType` differs. Live Photos return the original photo resource bytes, and
+   *   videos return `null`.
+   * - **Web:** Original selected file bytes (such as JPEG or PNG) matching `mimeType`. The picker
+   *   does not convert files to JPEG.
+   *
+   * To use `base64` as the source of an `Image` element, prepend a data URL prefix that matches
+   * the encoded format. For images picked with the default `quality` of `1`:
+   * ```tsx
+   * const mimeType =
+   *   Platform.OS === 'ios'
+   *     ? 'image/jpeg'
+   *     : (asset.mimeType ?? 'image/jpeg');
+   *
+   * return asset.base64 ? (
+   *   <Image
+   *     source={{
+   *       uri: `data:${mimeType};base64,${asset.base64}`,
+   *     }}
+   *     style={{ width: 200, height: 200 }}
+   *   />
+   * ) : null;
    * ```
    */
   base64?: string | null;
@@ -456,7 +477,8 @@ export type ImagePickerOptions = {
    */
   exif?: boolean;
   /**
-   * Whether to also include the image data in Base64 format.
+   * Whether to also include the image data in Base64 format. The encoded format varies by
+   * platform. See [`ImagePickerAsset`](#imagepickerasset) for details.
    */
   base64?: boolean;
   /**
