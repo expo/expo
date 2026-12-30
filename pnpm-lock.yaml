@@ -4742,8 +4742,8 @@ importers:
   packages/expo-device:
     dependencies:
       ua-parser-js:
-        specifier: ^0.7.33
-        version: 0.7.41
+        specifier: ^0.7.42
+        version: 0.7.42
     devDependencies:
       '@expo/internal-scripts':
         specifier: workspace:*
@@ -16288,8 +16288,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  ua-parser-js@0.7.41:
-    resolution: {integrity: sha512-O3oYyCMPYgNNHuO7Jjk3uacJWZF8loBgwrfd/5LE/HyZ3lUIOdniQ7DNXJcIgZbwioZxk0fLfI4EVnetdiX5jg==}
+  ua-parser-js@0.7.42:
+    resolution: {integrity: sha512-ul+kFKZWeI3tW5+h4OQdzAOtNh8U8da1AHgoh4BC7u0vPm8dA5RRm1+Wk6Rz0jLXme7E5xgYkJNtOQWj5+szrg==}
     hasBin: true
 
   ua-parser-js@1.0.41:
@@ -22653,7 +22653,7 @@ snapshots:
       object-assign: 4.1.1
       promise: 7.3.1
       setimmediate: 1.0.5
-      ua-parser-js: 0.7.41
+      ua-parser-js: 0.7.42
 
   fbjs@3.0.5(encoding@0.1.13):
     dependencies:
@@ -26770,7 +26770,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  ua-parser-js@0.7.41: {}
+  ua-parser-js@0.7.42: {}
 
   ua-parser-js@1.0.41:
     optional: true
