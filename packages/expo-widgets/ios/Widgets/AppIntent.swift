@@ -95,8 +95,7 @@ struct WidgetUserInteraction: AppIntent {
       "timestamp": Int(Date().timeIntervalSince1970 * 1000)
     ])
 
-    WidgetCenter.shared.reloadTimelines(ofKind: source)
-
+    // WidgetKit reloads the widget after an interactive intent.
     return .result()
   }
 }
