@@ -6,7 +6,6 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.internal.closeQuietly
 import java.io.IOException
 import kotlin.coroutines.resumeWithException
 
@@ -26,7 +25,7 @@ suspend fun Call.await(): Response =
           response: Response
         ) {
           continuation.resume(response) { _, value, _ ->
-            value.closeQuietly()
+            runCatching { value.close() }
           }
         }
       }
