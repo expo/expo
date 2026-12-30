@@ -17,13 +17,16 @@ const AGENT_LOGOS = [
 ];
 
 const AGENT_PROMPT_LABEL = 'Teach your agent how to use Expo: ';
+// The file is in docs/public/expo-skills.
 const AGENT_PROMPT_PATH = 'expo-skills/get-started.md';
+// The button shows the short path, but an agent needs the full URL to open the file.
+const AGENT_PROMPT = `Read https://docs.expo.dev/${AGENT_PROMPT_PATH} and follow it to get started with Expo.`;
 
 function AgentPromptButton() {
   const [copied, setCopied] = useState(false);
 
   async function onCopyAsync() {
-    await copyToClipboardAsync(AGENT_PROMPT_LABEL + AGENT_PROMPT_PATH);
+    await copyToClipboardAsync(AGENT_PROMPT);
     setCopied(true);
     setTimeout(() => {
       setCopied(false);
