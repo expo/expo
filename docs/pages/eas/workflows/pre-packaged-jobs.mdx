@@ -3129,6 +3129,7 @@ jobs:
     needs: [fingerprint]
     type: get-build
     params:
+      profile: preview-simulator
       fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
       platform: android
 
@@ -3159,6 +3160,8 @@ jobs:
     needs: [fingerprint]
     type: get-build
     params:
+      profile: preview-simulator
+      simulator: true
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       platform: ios
 
