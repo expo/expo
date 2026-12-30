@@ -55,17 +55,7 @@ const USES_FAHRENHEIT = [
 // https://localizejs.com/articles/localizing-for-right-to-left-languages-the-issues-to-consider
 const USES_RTL = ['ar', 'arc', 'ckb', 'dv', 'fa', 'ha', 'he', 'khw', 'ks', 'ps', 'sd', 'ur', 'yi'];
 
-export function addLocaleListener(
-  // NOTE(@kitten): We never use the event's data
-  listener: (event?: unknown) => void
-): EventSubscription {
-  addEventListener(WEB_LANGUAGE_CHANGE_EVENT, listener);
-  return {
-    remove: () => removeEventListener(WEB_LANGUAGE_CHANGE_EVENT, listener),
-  };
-}
-
-export function addCalendarListener(
+export function addSettingsListener(
   // NOTE(@kitten): We never use the event's data
   listener: (event?: unknown) => void
 ): EventSubscription {

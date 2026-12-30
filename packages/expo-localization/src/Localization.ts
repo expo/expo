@@ -1,6 +1,6 @@
-import { useEffect, useReducer, useMemo } from 'react';
+import { useEffect, useReducer } from 'react';
 
-import ExpoLocalization, { addCalendarListener, addLocaleListener } from './ExpoLocalization';
+import ExpoLocalization, { addSettingsListener } from './ExpoLocalization';
 
 export * from './Localization.types';
 
@@ -45,6 +45,22 @@ export const getLocales = ExpoLocalization.getLocales;
 export const getCalendars = ExpoLocalization.getCalendars;
 
 /**
+ * Returns the result of `getter`, and calls `getter` again each time the OS localization settings change.
+ */
+function useSettingsValue<T>(getter: () => T) {
+  const [value, update] = useReducer(
+    () => getter(),
+    undefined,
+    () => getter()
+  );
+  useEffect(() => {
+    const subscription = addSettingsListener(update);
+    return subscription.remove;
+  }, []);
+  return value;
+}
+
+/**
  * A hook providing a list of user's locales, returned as an array of objects of type `Locale`.
  * Guaranteed to contain at least 1 element.
  * These are returned in the order the user defines in their device settings.
@@ -68,15 +84,7 @@ export const getCalendars = ExpoLocalization.getCalendars;
  * ```
  */
 export function useLocales() {
-  const [key, invalidate] = useReducer((k) => k + 1, 0);
-  const locales = useMemo(() => getLocales(), [key]);
-  useEffect(() => {
-    const subscription = addLocaleListener(invalidate);
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-  return locales;
+  return useSettingsValue(getLocales);
 }
 
 /**
@@ -95,13 +103,5 @@ export function useLocales() {
  * ```
  */
 export function useCalendars() {
-  const [key, invalidate] = useReducer((k) => k + 1, 0);
-  const calendars = useMemo(() => getCalendars(), [key]);
-  useEffect(() => {
-    const subscription = addCalendarListener(invalidate);
-    return () => {
-      subscription.remove();
-    };
-  }, []);
-  return calendars;
+  return useSettingsValue(getCalendars);
 }
