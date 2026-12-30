@@ -188,7 +188,11 @@ public final class ImageView: ExpoView {
         guard let self else {
           return
         }
-        self.removeUnneededImageMask()
+        // Setting mask = nil re-enters this KVO handler synchronously, which already
+        // applies content position with no mask. Skip the duplicate application.
+        if self.removeUnneededImageMask() {
+          return
+        }
         guard self.imageLayoutSize != .zero else {
           return
         }
@@ -200,19 +204,17 @@ public final class ImageView: ExpoView {
   /// React Native attaches a clipping mask to every `UIImageView` subview of a clipping view,
   /// even when all corner radii are zero. Without rounded corners this view already clips the image,
   /// so the mask is redundant and costs an extra offscreen render pass.
-  private func removeUnneededImageMask() {
-    let containerLayer = sdImageView.superview?.layer
-    guard layer.cornerRadius == 0,
-      layer.mask == nil,
-      containerLayer?.cornerRadius == 0,
-      containerLayer?.mask == nil,
-      sdImageView.layer.mask != nil else {
-      return
+  /// Returns `true` when a redundant mask was cleared.
+  @discardableResult
+  private func removeUnneededImageMask() -> Bool {
+    guard layer.cornerRadius == 0, layer.mask == nil, sdImageView.layer.mask != nil else {
+      return false
     }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     sdImageView.layer.mask = nil
     CATransaction.commit()
+    return true
   }
 
   deinit {

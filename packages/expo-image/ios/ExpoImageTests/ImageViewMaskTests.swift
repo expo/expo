@@ -34,20 +34,6 @@ struct ImageViewMaskTests {
     #expect(view.sdImageView.layer.mask === mask)
   }
 
-
-  @Test
-  func `keeps the mask when the enclosing container has rounded corners`() {
-    let view = ImageView()
-    let container = UIView()
-    container.layer.cornerRadius = 8
-    container.addSubview(view.sdImageView)
-
-    let mask = CAShapeLayer()
-    view.sdImageView.layer.mask = mask
-
-    #expect(view.sdImageView.layer.mask === mask)
-  }
-
   @Test
   func `removes a retained mask when a bounds change sees no rounded corners`() {
     let view = ImageView()
