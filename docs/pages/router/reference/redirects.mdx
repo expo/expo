@@ -164,7 +164,7 @@ A segment that only appears in `source` becomes a query parameter of the destina
 }
 ```
 
-With the rule above, the server redirects `/redirect/apple/carrot/beef` to `/target/carrot/apple?meat=beef`.
+With the rule above, the server and the app redirect `/redirect/apple/carrot/beef` to `/target/carrot/apple?meat=beef`.
 
 A catch-all segment matches the rest of the path.
 
@@ -186,7 +186,7 @@ A catch-all segment matches the rest of the path.
 }
 ```
 
-With the rule above, the server redirects `/redirect/docs/router/intro` to `/guides/router/intro`.
+With the rule above, the server and the app redirect `/redirect/docs/router/intro` to `/guides/router/intro`.
 
 ### HTTP methods
 
@@ -247,4 +247,3 @@ The app reads the `redirects` and `rewrites` rules from the app config at runtim
 - On web, the first page load of a rewrite `source` works like the server: the browser URL keeps the `source`, and the app shows the `destination`. `usePathname()` returns the `destination` path.
 - The app ignores `permanent`. It ignores `methods`, except that the first page load on web uses only the rewrite rules that include `GET` or have no `methods`. There is no HTTP response in the app.
 - The app opens an external `destination` with the device's URL handler instead of navigating.
-- The app drops a dynamic segment that only appears in `source`. It does not add the segment as a query parameter. The first page load of a rewrite `source` on web is an exception: like the server, the app adds the segment as a query parameter.

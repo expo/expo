@@ -50,6 +50,20 @@ describe(convertRedirect, () => {
       convertRedirect('/files/folder/sub/file.txt', redirect('/files/[...p]', '/dirs/[p]'))
     ).toBe('/dirs/folder');
   });
+
+  it('adds a source-only param to the query like the server', () => {
+    expect(convertRedirect('/user/42', redirect('/user/[id]', '/profile'))).toBe('/profile?id=42');
+  });
+
+  it('adds a source-only catch-all param to the query like the server', () => {
+    expect(convertRedirect('/old/a/b', redirect('/old/[...rest]', '/new'))).toBe('/new?rest=a%2Fb');
+  });
+
+  it('puts source-only params before the original query like the server and keeps the hash', () => {
+    expect(convertRedirect('/user/42?id=7&x=1#top', redirect('/user/[id]', '/profile'))).toBe(
+      '/profile?id=42&x=1#top'
+    );
+  });
 });
 
 describe(applyRedirects, () => {
