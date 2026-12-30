@@ -38,17 +38,17 @@ beforeEach(() => {
   shouldThrottleRemoteDevCall.mockClear();
 });
 
-it('enables the Expo Network panel query param by default', () => {
-  createDebugMiddleware({ serverBaseUrl: 'http://127.0.0.1:8081', reporter: {} as any });
-
-  expect(experiments().enableNetworkInspector).toBe(true);
-});
-
-it('drops the Expo Network panel query param when using core network inspection', () => {
-  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '1';
+it('drops the Expo Network panel query param by default', () => {
   createDebugMiddleware({ serverBaseUrl: 'http://127.0.0.1:8081', reporter: {} as any });
 
   expect(experiments().enableNetworkInspector).toBe(false);
+});
+
+it('enables the Expo Network panel query param when core network inspection is turned off', () => {
+  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '0';
+  createDebugMiddleware({ serverBaseUrl: 'http://127.0.0.1:8081', reporter: {} as any });
+
+  expect(experiments().enableNetworkInspector).toBe(true);
 });
 
 describe('requests from another machine', () => {

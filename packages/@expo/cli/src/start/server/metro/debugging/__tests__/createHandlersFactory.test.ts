@@ -9,6 +9,10 @@ import { mockConnection } from './mockConnection';
 
 jest.mock('../pageIsSupported');
 
+afterEach(() => {
+  delete process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR;
+});
+
 it('returns `null` for unsupported page', () => {
   jest.mocked(pageIsSupported).mockReturnValue(false);
 
@@ -19,6 +23,7 @@ it('returns `null` for unsupported page', () => {
 });
 
 it('returns custom handlers for supported page', () => {
+  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '0';
   jest.mocked(pageIsSupported).mockReturnValue(true);
 
   const factory = createHandlersFactory();
@@ -31,6 +36,7 @@ it('returns custom handlers for supported page', () => {
 });
 
 it('can intercept device and debugger messages', () => {
+  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '0';
   jest.mocked(pageIsSupported).mockReturnValue(true);
 
   const factory = createHandlersFactory();

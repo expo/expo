@@ -6,12 +6,12 @@ afterEach(() => {
   delete process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR;
 });
 
-it('is disabled when EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR is set', () => {
+it('is enabled only when EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR is turned off', () => {
   const connection = mockConnection();
-  expect(new NetworkResponseHandler(connection).isEnabled()).toBe(true);
-
-  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '1';
   expect(new NetworkResponseHandler(connection).isEnabled()).toBe(false);
+
+  process.env.EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR = '0';
+  expect(new NetworkResponseHandler(connection).isEnabled()).toBe(true);
 });
 
 it('responds to response body from device and debugger', () => {
