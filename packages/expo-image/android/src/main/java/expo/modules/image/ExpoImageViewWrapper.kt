@@ -76,6 +76,12 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
   private var secondTarget = ImageViewWrapperTarget(WeakReference(this))
   private var foregroundTarget: ImageViewWrapperTarget? = null
 
+  /**
+   * The target of the newest load. The other target can still have an older load, because a displayed
+   * placeholder keeps its load running.
+   */
+  private var newestTarget = secondTarget
+
   internal val onLoadStart by EventDispatcher<Unit>()
   internal val onProgress by EventDispatcher<ImageProgressEvent>()
   internal val onError by EventDispatcher<ImageErrorEvent>()
@@ -291,17 +297,27 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
     target: ImageViewWrapperTarget,
     resource: Drawable,
     isPlaceholder: Boolean = false
-  ) =
+  ): Boolean {
+    val request = target.request
     // The "onResourceReady" function will be triggered when the new resource is available by the Glide.
     // According to the Glide documentation (https://bumptech.github.io/glide/doc/debugging.html#you-cant-start-or-clear-loads-in-requestlistener-or-target-callbacks),
     // it's not advisable to clear the Glide target within the stack frame.
     // To avoid this, a new runnable is posted to the front of the main queue, which can then clean or create targets.
     // This ensures that the "onResourceReady" frame of the Glide code will be discarded, and the internal state can be altered once again.
     // Normally, using "postAtFrontOfQueue" can lead to issues such as message queue starvation, ordering problems, and other unexpected consequences.
-    // However, in this case, it is safe to use as long as nothing else is added to the queue.
+    // Blocks posted in the same message run in reverse order, so each block checks that its result is still needed.
     // The intention is simply to wait for the Glide code to finish before the content of the underlying views is changed during the same rendering tick.
-    mainHandler.postAtFrontOfQueue {
+    return mainHandler.postAtFrontOfQueue {
       trace(Trace.tag, "onResourceReady") {
+        // The target was cleared or got a newer load after this block was posted.
+        if (target.request !== request) {
+          return@trace
+        }
+        // An older load must not replace the image of the newest load.
+        if (foregroundTarget === newestTarget && target !== newestTarget) {
+          return@trace
+        }
+
         // If provided resource is a placeholder, but the target doesn't have a source, we treat it as a normal image.
         if (!isPlaceholder || !target.hasSource) {
           val (newView, previousView) = if (firstView.drawable == null) {
@@ -424,6 +440,7 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
         }
       }
     }
+  }
 
   private fun configureView(
     view: ExpoImageView,
@@ -568,17 +585,12 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
 
   private fun clearViewBeforeChangingSource() {
     if (clearViewBeforeChangingSource) {
-      val activeView = if (firstView.drawable != null) {
-        firstView
-      } else {
-        secondView
-      }
+      firstView.recycleView()
+      secondView?.recycleView()
 
-      activeView
-        ?.recycleView()
-        ?.apply {
-          clear(requestManager)
-        }
+      // Also cancels a load that has not displayed an image yet.
+      firstTarget.clear(requestManager)
+      secondTarget.clear(requestManager)
     }
   }
 
@@ -640,6 +652,12 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
         } else {
           secondTarget
         }
+      }
+      newestTarget = newTarget
+      // An older image of this target can still be fading out. When the source changes back to that image,
+      // Glide would reuse its request, and the end of the transition would clear the newest load.
+      if (firstView.currentTarget === newTarget || secondView?.currentTarget === newTarget) {
+        newTarget.clear(requestManager)
       }
       newTarget.hasSource = sourceToLoad != null
       newTarget.cacheType = ImageCacheType.NONE
