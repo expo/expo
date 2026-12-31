@@ -105,7 +105,9 @@ class AudioModule : Module() {
     }
   }
 
-  private var audioFocusRequest: AudioFocusRequest? = null
+  // `AudioFocusRequest` needs API 26. As the type of a field, it makes listing the fields of this
+  // class throw on older versions.
+  private var audioFocusRequest: Any? = null
   private var focusRequestRegistered = false
   private var registeredAudioFocusGain: Int? = null
   private var shouldRefreshFocusOnGain = false
@@ -259,7 +261,7 @@ class AudioModule : Module() {
         build()
       }
       audioFocusRequest?.let {
-        audioManager.requestAudioFocus(it)
+        audioManager.requestAudioFocus(it as AudioFocusRequest)
       } ?: AudioManager.AUDIOFOCUS_REQUEST_FAILED
     } else {
       @Suppress("DEPRECATION")
@@ -296,7 +298,7 @@ class AudioModule : Module() {
   private fun releaseAudioFocus() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       audioFocusRequest?.let {
-        audioManager.abandonAudioFocusRequest(it)
+        audioManager.abandonAudioFocusRequest(it as AudioFocusRequest)
       }
       audioFocusRequest = null
     } else {
