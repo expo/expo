@@ -15,7 +15,7 @@ export declare class VideoPlayer extends SharedObject<VideoPlayerEvents> {
 
   /**
    * Determines whether the player should automatically replay after reaching the end of the video.
-   * > On Android, the player downloads a remote video again on every loop unless [`useCaching`](#videosource) is set to `true`.
+   * > On Android, the player downloads a remote video again on every loop unless [`useCaching`](#videosourceobject) is set to `true`.
    * @default false
    */
   loop: boolean;
