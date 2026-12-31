@@ -14,6 +14,7 @@
   "dependencies": {
     "@expo/ui": "workspace:*",
     "@expo/vector-icons": "^15.0.2",
+    "@legendapp/list-synchronous-scroll": "0.2.3",
     "@react-native-async-storage/async-storage": "2.2.1",
     "@react-native-community/datetimepicker": "9.3.1",
     "@react-native-community/netinfo": "12.1.2",

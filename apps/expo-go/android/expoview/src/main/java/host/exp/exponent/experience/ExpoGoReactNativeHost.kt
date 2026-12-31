@@ -6,6 +6,7 @@ import com.facebook.react.defaults.DefaultReactNativeHost
 import com.facebook.react.shell.MainReactPackage
 import com.swmansion.worklets.WorkletsPackage
 import com.swmansion.reanimated.ReanimatedPackage
+import dev.legendapp.synchronousscroll.SynchronousScrollPackage
 import host.exp.expoview.Exponent
 import versioned.host.exp.exponent.ExpoTurboPackage
 import versioned.host.exp.exponent.ExponentPackage
@@ -40,6 +41,8 @@ class ExpoGoReactNativeHost(
 
   public override fun getPackages(): MutableList<ReactPackage> {
     return mutableListOf(
+      // Legend List must register its scroll view manager before React Native’s default.
+      SynchronousScrollPackage(),
       MainReactPackage(null),
       WorkletsPackage(),
       ReanimatedPackage(),
