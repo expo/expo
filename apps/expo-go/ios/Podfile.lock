@@ -6,12 +6,12 @@ PODS:
   - DoubleConversion (1.1.6)
   - EASClient (59.0.0):
     - ExpoModulesCore
-  - EXConstants (59.0.0):
+  - EXConstants (59.0.1):
     - ExpoModulesCore
   - EXJSONUtils (59.0.0)
   - EXManifests (59.0.0):
     - ExpoModulesCore
-  - Expo (59.0.1):
+  - Expo (59.0.7):
     - boost
     - DoubleConversion
     - ExpoModulesCore
@@ -45,7 +45,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - ExpoAgeRange (59.0.0):
+  - ExpoAgeRange (59.0.1):
     - ExpoModulesCore
   - ExpoAI (0.4.0):
     - ExpoModulesCore
@@ -53,25 +53,25 @@ PODS:
     - ExpoModulesCore
   - ExpoApplication (59.0.0):
     - ExpoModulesCore
-  - ExpoAsset (59.0.0):
+  - ExpoAsset (59.0.2):
     - ExpoModulesCore
-  - ExpoAudio (59.0.0):
+  - ExpoAudio (59.0.4):
     - ExpoMediaSession
     - ExpoModulesCore
-  - ExpoBackgroundFetch (59.0.0):
+  - ExpoBackgroundFetch (59.0.2):
     - ExpoModulesCore
-  - ExpoBackgroundTask (59.0.0):
+  - ExpoBackgroundTask (59.0.2):
     - ExpoModulesCore
     - ExpoTaskManager
   - ExpoBattery (59.0.0):
     - ExpoModulesCore
   - ExpoBlob (59.0.0):
     - ExpoModulesCore
-  - ExpoBlur (59.0.0):
+  - ExpoBlur (59.0.1):
     - ExpoModulesCore
   - ExpoBrightness (59.0.0):
     - ExpoModulesCore
-  - ExpoCalendar (59.0.0):
+  - ExpoCalendar (59.0.3):
     - ExpoModulesCore
   - ExpoCamera (59.0.1):
     - ExpoModulesCore
@@ -81,9 +81,9 @@ PODS:
     - ZXingObjC/PDF417
   - ExpoCellular (59.0.0):
     - ExpoModulesCore
-  - ExpoClipboard (59.0.0):
+  - ExpoClipboard (59.0.1):
     - ExpoModulesCore
-  - ExpoContacts (59.0.0):
+  - ExpoContacts (59.0.1):
     - ExpoModulesCore
   - ExpoCrypto (59.0.0):
     - ExpoModulesCore
@@ -93,9 +93,9 @@ PODS:
     - ExpoModulesCore
   - ExpoDomWebView (59.0.0):
     - ExpoModulesCore
-  - ExpoFileSystem (59.0.0):
+  - ExpoFileSystem (59.0.3):
     - ExpoModulesCore
-  - ExpoFont (59.0.0):
+  - ExpoFont (59.0.1):
     - ExpoModulesCore
   - ExpoGL (59.0.0):
     - ExpoModulesCore
@@ -108,7 +108,7 @@ PODS:
   - ExpoHinge (59.0.0):
     - ExpoModulesCore
     - ExpoModulesWorklets
-  - ExpoImage (59.0.0):
+  - ExpoImage (59.0.5):
     - ExpoModulesCore
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
@@ -118,13 +118,13 @@ PODS:
     - ExpoModulesCore
     - libwebp (>= 1.3.2)
     - SDWebImageWebPCoder
-  - ExpoImagePicker (59.0.0):
+  - ExpoImagePicker (59.0.1):
     - ExpoModulesCore
   - ExpoKeepAwake (59.0.0):
     - ExpoModulesCore
   - ExpoLinearGradient (59.0.0):
     - ExpoModulesCore
-  - ExpoLinking (59.0.0):
+  - ExpoLinking (59.0.1):
     - ExpoModulesCore
   - ExpoLivePhoto (59.0.0):
     - ExpoModulesCore
@@ -132,27 +132,27 @@ PODS:
     - ExpoModulesCore
   - ExpoLocalization (59.0.0):
     - ExpoModulesCore
-  - ExpoLocation (59.0.1):
+  - ExpoLocation (59.0.4):
     - ExpoModulesCore
-  - ExpoLocationMotionActivity (59.0.1):
+  - ExpoLocationMotionActivity (59.0.4):
     - ExpoLocation
-  - ExpoLogBox (59.0.1):
+  - ExpoLogBox (59.0.3):
     - React-Core
   - ExpoMailComposer (59.0.0):
     - ExpoModulesCore
   - ExpoMaps (59.0.0):
     - ExpoModulesCore
-  - ExpoMediaLibrary (59.0.1):
+  - ExpoMediaLibrary (59.0.3):
     - ExpoModulesCore
     - React-Core
-  - ExpoMediaLibraryImageLoader (59.0.1):
+  - ExpoMediaLibraryImageLoader (59.0.3):
     - React-Core
     - React-RCTImage
-  - ExpoMediaSession (59.0.0):
+  - ExpoMediaSession (59.0.1):
     - ExpoModulesCore
   - ExpoMeshGradient (59.0.0):
     - ExpoModulesCore
-  - ExpoModulesCore (59.0.1):
+  - ExpoModulesCore (59.0.6):
     - boost
     - DoubleConversion
     - ExpoModulesJSI
@@ -184,24 +184,25 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - ExpoModulesJSI (59.0.1):
+  - ExpoModulesJSI (59.0.4):
     - React-Core
     - ReactCommon
-  - ExpoModulesWorklets (59.0.1):
+  - ExpoModulesWorklets (59.0.6):
     - ExpoModulesCore
     - ExpoModulesJSI
-  - ExpoModulesWorkletsAdapter (59.0.1):
+  - ExpoModulesWorkletsAdapter (59.0.6):
     - ExpoModulesCore
     - ExpoModulesJSI
     - ExpoModulesWorklets
     - RNWorklets
   - ExpoNetwork (59.0.0):
     - ExpoModulesCore
-  - ExpoNotifications (59.0.1):
+  - ExpoNotifications (59.0.3):
     - ExpoModulesCore
+  - ExpoObserveInterface (59.0.1)
   - ExpoPrint (59.0.0):
     - ExpoModulesCore
-  - ExpoRouter (59.0.1):
+  - ExpoRouter (59.0.7):
     - ExpoModulesCore
     - RNScreens
   - ExpoScreenCapture (59.0.0):
@@ -237,45 +238,46 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - ExpoSecureStore (59.0.0):
+  - ExpoSecureStore (59.0.1):
     - ExpoModulesCore
-  - ExpoSensors (59.0.0):
+  - ExpoSensors (59.0.1):
     - ExpoModulesCore
-  - ExpoSharing (59.0.0):
+  - ExpoSharing (59.0.4):
     - ExpoModulesCore
   - ExpoSMS (59.0.0):
     - ExpoModulesCore
   - ExpoSpeech (59.0.0):
     - ExpoModulesCore
-  - ExpoSQLite (59.0.1):
+  - ExpoSQLite (59.0.3):
     - ExpoModulesCore
   - ExpoStatusBar (59.0.0):
     - ExpoModulesCore
   - ExpoStoreReview (59.0.0):
     - ExpoModulesCore
   - ExpoStructuredHeaders (59.0.0)
-  - ExpoSymbols (59.0.0):
+  - ExpoSymbols (59.0.1):
     - ExpoModulesCore
   - ExpoSystemUI (59.0.0):
     - ExpoModulesCore
-  - ExpoTaskManager (59.0.0):
+  - ExpoTaskManager (59.0.2):
     - ExpoModulesCore
   - ExpoTrackingTransparency (59.0.0):
     - ExpoModulesCore
-  - ExpoUI (59.0.1):
+  - ExpoUI (59.0.6):
     - ExpoModulesCore
     - ExpoModulesWorklets
     - React-RCTFabric
-  - ExpoVideo (59.0.0):
+  - ExpoVideo (59.0.2):
     - ExpoModulesCore
-  - ExpoWebBrowser (59.0.0):
+  - ExpoWebBrowser (59.0.1):
     - ExpoModulesCore
-  - EXUpdates (59.0.0):
+  - EXUpdates (59.0.3):
     - boost
     - DoubleConversion
     - EASClient
     - EXManifests
     - ExpoModulesCore
+    - ExpoObserveInterface
     - ExpoStructuredHeaders
     - EXUpdatesInterface
     - fast_float
@@ -4622,6 +4624,7 @@ DEPENDENCIES:
   - ExpoModulesWorkletsAdapter (from `../../../packages/expo-modules-core`)
   - ExpoNetwork (from `../../../packages/expo-network/ios`)
   - ExpoNotifications (from `../../../packages/expo-notifications/ios`)
+  - ExpoObserveInterface (from `../../../packages/expo-observe-interface/ios`)
   - ExpoPrint (from `../../../packages/expo-print/ios`)
   - ExpoRouter (from `../../../packages/expo-router/ios`)
   - ExpoScreenCapture (from `../../../packages/expo-screen-capture/ios`)
@@ -4907,6 +4910,8 @@ EXTERNAL SOURCES:
     :path: "../../../packages/expo-network/ios"
   ExpoNotifications:
     :path: "../../../packages/expo-notifications/ios"
+  ExpoObserveInterface:
+    :path: "../../../packages/expo-observe-interface/ios"
   ExpoPrint:
     :path: "../../../packages/expo-print/ios"
   ExpoRouter:
@@ -5164,83 +5169,84 @@ SPEC CHECKSUMS:
   CocoaLumberjack: 2f44e60eb91c176d471fdba43b9e3eae6a721947
   DoubleConversion: cb417026b2400c8f53ae97020b2be961b59470cb
   EASClient: 07d09df72836b90102c11f2e44204f0f51bfdd06
-  EXConstants: bedb31f509ecc91f032212fa7f107d204139e910
+  EXConstants: 3b92ef93866a71b91049e95632f3725ac4faa616
   EXJSONUtils: 122042130542701a468e2e8ab446b0052f56ab42
   EXManifests: c81d56958d3b11035425feacde3e08ce9e268fdf
-  Expo: 29c16d40687d3c932ba690e136a504135f6a251b
-  ExpoAgeRange: f1e106febb35dd34f9c8eeac3b68b0c4ef15dfe2
+  Expo: 7526d7a1850018504d180264b3f5e61a8c39fb45
+  ExpoAgeRange: e1d17a44d8cbb62ef6627f7450caf87678fd7170
   ExpoAI: 8e7b31881675e658f9121f9e09ef9b06a93eae4e
   ExpoAppleAuthentication: c665a00cb321f0da35a0885bad610ff1e5851192
   ExpoApplication: 54402f3f84985e8d55622befc230049c42744dcc
-  ExpoAsset: c461f9da81eba706bb6051b8b9d916782c52b1f6
-  ExpoAudio: f73061863182a065d64b5dbcd2fa9599a8621f38
-  ExpoBackgroundFetch: 20436f5c39d93a8997862ae04b192521fce38581
-  ExpoBackgroundTask: 17f80db9e3cf85b962b4c96b76b0e7825cd533de
+  ExpoAsset: 5f910da5a57441ce6f2de05cfe240e1fb8f97575
+  ExpoAudio: bcb96826b52a6d92151b3c8f15e39dfb1277a48c
+  ExpoBackgroundFetch: 136c0748aec011f67feab362fb39d4cd41e23070
+  ExpoBackgroundTask: 1292c1b2b99dfa7333111d9b2e90aa6e08d74f4a
   ExpoBattery: 96df01bf3c5e13678076e3367544af106996e7af
   ExpoBlob: 332054c868bf442e5dd4dca4a4e85c70ce167293
-  ExpoBlur: 85d515e32aca0d0a0a2dcf703629d36e1aa49f61
+  ExpoBlur: 3f4d120e034673867f4e16dd40ddc7cd07a11bd9
   ExpoBrightness: fbe24cd36178e6d545872c87e409077fa98f8264
-  ExpoCalendar: 18665d5d00a9dc8f0d32daeb6880089b0cfd2a25
+  ExpoCalendar: b8a05cfa3525f1d8fed9d6f0cef54fc754357153
   ExpoCamera: e98d62f4a1219b4d061d9a6b7956d7ec823bccf8
   ExpoCameraBarcodeScanning: d756a2fc862f922b8b958dc60777879a0a1bcc7c
   ExpoCellular: 8fdbf016a397aa8ad23854c8ae9b36805ff24f62
-  ExpoClipboard: 8afbc279063da4ef4663f47f731751f6fc38a797
-  ExpoContacts: bc4dc35b555524deb388ac7ab5efed650e1791a1
+  ExpoClipboard: c2d9cc18288c6bffc150940f6fd5c31cd2c207da
+  ExpoContacts: 20d301c793a9a8d0ca42789ccecf59c066d63ec6
   ExpoCrypto: ed3e30980772c15271552d39ee3630d43c7241da
   ExpoDevice: 85487601f13b9329656448250910417ea456cb31
   ExpoDocumentPicker: 5381dc1ff9a990245d0d69cc29f6c5b41ce9753c
   ExpoDomWebView: 2a7519d504378ef7491f67c6eaaff1708f6a4eb4
-  ExpoFileSystem: 4f914cf31ba1c793e3af12c9096a677a6d992cf5
-  ExpoFont: 3033ad3cc0cee216091fbc025878f40e326b80aa
+  ExpoFileSystem: 0d7e1148a870e85e66e5aa2896f3c504d8c94ce0
+  ExpoFont: 5b00bdfff9b6aca7e721551b508aa9b7cf650389
   ExpoGL: 4cf89c3abdc01006e401056b7a46cce569415e76
   ExpoGlassEffect: cb501e258112e256d922e424f66a6f76b59e3c6a
   ExpoHaptics: ee8a91e167bbeaa7176b5b7854b21a266b85afc5
   ExpoHinge: 30cdf743fbb7292f83904c159136a549a22c4d85
-  ExpoImage: 2b79e9781c13473915c1cc29f030414104c4c967
+  ExpoImage: ed2b3f341dd4023d0ae9a68fcbe2395708b306aa
   ExpoImageManipulator: 4f4ae04626641b1d86789086ba33af17177f4839
-  ExpoImagePicker: b652254b674d0dc7a4a0bb4ce5e2393f70c32c32
+  ExpoImagePicker: 6f853bc702656171f59d17c77a2dfa966b74836f
   ExpoKeepAwake: 7325a26031b43fa4b25f031671e367ba9826f921
   ExpoLinearGradient: 389c2533156fd045118a4896db6e415769055c25
-  ExpoLinking: a70fcf41f08ec466d80c7aabd86a6129b73b67bd
+  ExpoLinking: 50b01661e78c22dc302700e87feea079c31a5faa
   ExpoLivePhoto: 87034924bcfc531a1771718ca8533bc7ab1978ff
   ExpoLocalAuthentication: 1c53a2899aa797a14ce822d80db5863d5a5d2770
   ExpoLocalization: 2b159f8f6d98acd14fede85716f6dfa910bc28bd
-  ExpoLocation: e02a875c44f8ece02d3f750f944543b9946c067d
-  ExpoLocationMotionActivity: c707b7bc61d67ddf7926574c9a6765ca49a8625f
-  ExpoLogBox: 21740c444836b114acc3640c1ec3a4edd59049ce
+  ExpoLocation: b0f997c28ac16d9fd48938e8306b0ceef0c37a19
+  ExpoLocationMotionActivity: e1598d10f93bd31436d829a4bfad19a2ddeb4306
+  ExpoLogBox: 02536f6aeecb0e6666fc187964103c1de4eacecd
   ExpoMailComposer: c2930c6ce0d11b61c2c774d82174a42dc703764c
   ExpoMaps: 9878be41a141b8973e91f3449b9d24c460e23faf
-  ExpoMediaLibrary: fea825004c886bed15ee0051cac4ea38d347ccbd
-  ExpoMediaLibraryImageLoader: 1e2e13a0b7adadeb1a1bc54ac66bfe8a6f398dbf
-  ExpoMediaSession: b05882a7aacf7df1339f111367b06b801a1fc3ec
+  ExpoMediaLibrary: 4427745794e2e6609edd8807bdb9f9c45a612919
+  ExpoMediaLibraryImageLoader: 87a6d30a958e59991d2036c6491d27ad9f008c43
+  ExpoMediaSession: bafbc4927453e550a5dfc7729f9daaca6797c444
   ExpoMeshGradient: 7ee8b14c8bbcdfadf3e22530d6a6a4c8845dc8ba
-  ExpoModulesCore: 0766db089c90a4471e7a5fe51457718dd1eb8431
-  ExpoModulesJSI: d427b33cce32fd336e3c806bfda6906994f45418
-  ExpoModulesWorklets: 1b6882c8fcd54e1ba531477eaa402422ff95d596
-  ExpoModulesWorkletsAdapter: 88e37e58ddf99f62b718a7adb99e4533200a0975
+  ExpoModulesCore: dd6baf5fef4fbba4b36fdc9cf98be61a00c2d744
+  ExpoModulesJSI: 0dc6a3581477a4449719e7245e55a9d8378dffd2
+  ExpoModulesWorklets: aaa65ed86c08e5741145c96e2b417631f5d7dcdd
+  ExpoModulesWorkletsAdapter: 0ed82fc8e695156bcab43eaa5d5bfbc59994f352
   ExpoNetwork: 1bc8b5bd2064c3cad59677f6118aeacb69a16f63
-  ExpoNotifications: 2fbde1b2919577369c63b6e1949db91bb7fae94e
+  ExpoNotifications: 6f973fb75d5a0d4254f065b1f6207dc9ab7750bb
+  ExpoObserveInterface: bf9e9e0582645b0c0da17d9addfcdfe14c397cfc
   ExpoPrint: 25bde497cfb3332606f2e6e3d6395b60e6eaca58
-  ExpoRouter: 42f579d9e82e5ef275ce259deed3303ce8bfea79
+  ExpoRouter: 8ccbb40e17ae25ca21d36a79328dae5bbcecf914
   ExpoScreenCapture: 0a63138588acfc469b8d91ff8491476ec17e9889
   ExpoScreenOrientation: e9ece8d6c16238a54576fff7ffbdb610e8f12909
-  ExpoSecureStore: 320539e3057e5418cc94f8a105527c85477e45fd
-  ExpoSensors: adf5c3990e617e0984571ddb0e8ab2b725eabfe0
-  ExpoSharing: c45971ddc5f54ceda4e36c3f831f03294e80bab4
+  ExpoSecureStore: 170b1c3d479462dbd7c82aba01043baaf20f5f31
+  ExpoSensors: 98321d9c6dcef370974acaeee42298facdec770f
+  ExpoSharing: 687070e20742534cc67f3a856438969e7a6d3b61
   ExpoSMS: 1e328eed329cd478b0037672003ab9d7df343a97
   ExpoSpeech: 84cc977a28c27263df444473e56ab687b4b6478d
-  ExpoSQLite: 873ddd5ebe9a6edd1c71e33a855dfc2e6dd85d2c
+  ExpoSQLite: ce81abf7dc8e48553bebd235ba401e8761e608fd
   ExpoStatusBar: bd1ab7ca813b84d894f2dd159bfad41b8b41df63
   ExpoStoreReview: 6337f944110a454ae9ca9c179e6fd1cfde805909
   ExpoStructuredHeaders: 5ec0afe3ad658400bcbc528ee5d6edd04ddd0ef3
-  ExpoSymbols: c2b3e18d1e2d798c6ccc42c7ac8f10f30a832187
+  ExpoSymbols: 6a52f6f6377cb733234afa8ecdac30071680106d
   ExpoSystemUI: e59b1b2314ca00532c6b41dc29640cfeb3cbc384
-  ExpoTaskManager: 1cf1af30b4ba9a329da679eb0556638ea6a0158d
+  ExpoTaskManager: 8cd93e69749dba6f5633863159ba2f39e2a6b12e
   ExpoTrackingTransparency: 94f5650dcf16f195f1729a3e6618cf79ee26ad5a
-  ExpoUI: 3950db37d97288250a76c5e3b723d253b0c62672
-  ExpoVideo: 849a0c686600034cf55f64231499315a807d91e5
-  ExpoWebBrowser: 8dbfc6e2fe1f948198eebc1f0474423ae446c8c1
-  EXUpdates: 896e69211e6f33c0363b0b81a29a66388af14e67
+  ExpoUI: 8d51ad62ec42223af0a5fab9148e2b56c9f825fd
+  ExpoVideo: f3113acfacc3c5952d54a8d3a511d9caf33d6fa0
+  ExpoWebBrowser: bb87d31a4396c7d1f9618fb2f63ce1ae81af4012
+  EXUpdates: c42f5d6df7599eb17d759d4d8869dfbd50032cba
   EXUpdatesInterface: 333259a4ee7bb0cc11bbbb9c9a74b8d9ad76a228
   fast_float: b32c788ed9c6a8c584d114d0047beda9664e7cc6
   FBLazyVector: d0eac8df814e8869aa059de607686e14f7bd7c39
@@ -5257,7 +5263,7 @@ SPEC CHECKSUMS:
   GoogleAppMeasurement: 8a82b93a6400c8e6551c0bcd66a9177f2e067aed
   GoogleDataTransport: aae35b7ea0c09004c3797d53c8c41f66f219d6a7
   GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
-  hermes-engine: a48921461a0a7553f2d807c4a65485c49c857d0d
+  hermes-engine: ecf30c2c4d32d4efe840dd5fecccaf71dfa779e3
   libwebp: af5937a13536ef73f3784d69cc342b98961acf33
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: 891e806b8e003bbfc255b7863eeafafb3b0b78c9
