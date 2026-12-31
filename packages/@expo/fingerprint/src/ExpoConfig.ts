@@ -51,6 +51,14 @@ export async function getExpoConfigAsync(
       createLinkedDependencyMatcher(path.resolve(projectRoot))
     );
   } catch (e: unknown) {
+    if (
+      e instanceof Error &&
+      'stderr' in e &&
+      typeof e.stderr === 'string' &&
+      e.stderr.length > 0
+    ) {
+      throw new Error(e.stderr);
+    }
     if (e instanceof Error) {
       console.warn(`Cannot get Expo config from an Expo project - ${e.message}: `, e.stack);
     }
