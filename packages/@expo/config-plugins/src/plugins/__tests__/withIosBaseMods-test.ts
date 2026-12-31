@@ -1,9 +1,10 @@
 import type { ExpoConfig } from '@expo/config-types';
+import plist from '@expo/plist';
 import { vol } from 'memfs';
 import path from 'path';
 
 import { withEntitlementsPlist, withInfoPlist } from '../ios-plugins';
-import { evalModsAsync } from '../mod-compiler';
+import { compileModsAsync, evalModsAsync } from '../mod-compiler';
 import { getIosModFileProviders, withIosBaseMods } from '../withIosBaseMods';
 
 jest.mock('fs');
@@ -203,5 +204,28 @@ describe('infoPlist', () => {
 
     // Ensure no files were written
     expect(vol.toJSON()).toStrictEqual({});
+  });
+
+  it(`provides the template's scene manifest when introspecting without native files`, async () => {
+    vol.fromJSON({});
+    let manifest: unknown;
+    const config = withInfoPlist({ name: 'bacon', slug: 'bacon' }, (config) => {
+      manifest = config.modResults.UIApplicationSceneManifest;
+      return config;
+    });
+
+    await compileModsAsync(config, { projectRoot: '/', platforms: ['ios'], introspect: true });
+
+    const infoPlist = jest
+      .requireActual<typeof import('fs')>('fs')
+      .readFileSync(
+        path.resolve(
+          __dirname,
+          '../../../../../../templates/expo-template-bare-minimum/ios/HelloWorld/Info.plist'
+        ),
+        'utf8'
+      );
+    expect(manifest).toBeDefined();
+    expect(manifest).toEqual(plist.parse(infoPlist).UIApplicationSceneManifest);
   });
 });
