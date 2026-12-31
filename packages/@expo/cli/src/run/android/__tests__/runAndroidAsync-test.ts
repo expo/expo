@@ -1,6 +1,8 @@
 import { vol } from 'memfs';
 
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import * as adb from '../../../start/platforms/android/adb';
+import * as deviceInventory from '../../../start/platforms/android/getDevices';
 import { assembleAsync, installAsync } from '../../../start/platforms/android/gradle';
 import type { DevServerManager } from '../../../start/server/DevServerManager';
 import { isInteractive } from '../../../utils/interactive';
@@ -8,7 +10,14 @@ import { loadEnvFiles } from '../../../utils/nodeEnv';
 import { resolveMetroPortAsync } from '../../../utils/port';
 import { startBundlerAsync } from '../../startBundler';
 import { waitForReusedDevServerAsync } from '../../waitForReusedDevServer';
+import { resolveDeviceAsync } from '../resolveDevice';
 import { runAndroidAsync } from '../runAndroidAsync';
+
+jest.mock(
+  '../../promptDevices',
+  () => ({ promptDevicesAsync: jest.fn(async () => ['phone', 'emulator-5554']) }),
+  { virtual: true }
+);
 
 jest.mock('../../../log');
 
@@ -98,6 +107,90 @@ describe(runAndroidAsync, () => {
     expect(waitForReusedDevServerAsync).toHaveBeenCalledWith(8081);
     expect(steps).toEqual(['install', 'wait', 'open']);
   });
+
+  it.each([true, false])(
+    'builds once and installs only the selection (APK available: %s)',
+    async (hasApks) => {
+      mockAndroidProject();
+      const open = jest.fn(async () => {});
+      jest.mocked(startBundlerAsync).mockResolvedValueOnce({
+        stopAsync: jest.fn(),
+        getDefaultDevServer: () => ({ openCustomRuntimeAsync: open }),
+      } as unknown as DevServerManager);
+      const phoneInstall = jest.fn(async () => {});
+      const emulatorInstall = jest.fn(async () => {});
+      jest.mocked(resolveDeviceAsync).mockResolvedValueOnce({
+        device: { name: 'phone', pid: 'phone' },
+        installAppAsync: phoneInstall,
+      } as unknown as Awaited<ReturnType<typeof resolveDeviceAsync>>);
+      jest.mocked(resolveDeviceAsync).mockResolvedValueOnce({
+        device: { name: 'emulator', pid: 'emulator-5554' },
+        installAppAsync: emulatorInstall,
+      } as unknown as Awaited<ReturnType<typeof resolveDeviceAsync>>);
+      const abis = jest
+        .spyOn(adb, 'getDeviceABIsAsync')
+        .mockImplementation(async (device) =>
+          device.pid === 'phone' ? [adb.DeviceABI.arm64v8a] : [adb.DeviceABI.x8664]
+        );
+      if (hasApks)
+        vol.fromJSON({
+          '/android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk': 'phone apk',
+          '/android/app/build/outputs/apk/debug/app-x86_64-debug.apk': 'emulator apk',
+        });
+      const attached = jest.spyOn(deviceInventory, 'getDevicesAsync').mockResolvedValue([
+        { name: 'phone', pid: 'phone', type: 'device', isAuthorized: true, isBooted: true },
+        {
+          name: 'emulator',
+          pid: 'emulator-5554',
+          type: 'emulator',
+          isAuthorized: true,
+          isBooted: true,
+        },
+        { name: 'locked', pid: 'locked', type: 'device', isAuthorized: false, isBooted: false },
+      ]);
+      try {
+        if (!hasApks) {
+          await expect(runAndroidAsync('/', { device: true, bundler: false })).rejects.toThrow(
+            'Could not locate an APK'
+          );
+          expect(installAsync).not.toHaveBeenCalled();
+          expect(phoneInstall).not.toHaveBeenCalled();
+          expect(emulatorInstall).not.toHaveBeenCalled();
+          return;
+        }
+        await runAndroidAsync('/', { device: true, bundler: false });
+        expect(assembleAsync).toHaveBeenCalledTimes(1);
+        expect(startBundlerAsync).toHaveBeenCalledTimes(1);
+        expect(jest.mocked(loadEnvFiles).mock.invocationCallOrder[0]).toBeLessThan(
+          attached.mock.invocationCallOrder[0]!
+        );
+        expect(resolveDeviceAsync).toHaveBeenNthCalledWith(1, 'phone');
+        expect(resolveDeviceAsync).toHaveBeenNthCalledWith(2, 'emulator-5554');
+        expect(resolveDeviceAsync).toHaveBeenCalledTimes(2);
+        expect(assembleAsync).toHaveBeenCalledWith(
+          '/android',
+          expect.objectContaining({ architectures: 'arm64-v8a,x86_64' })
+        );
+        expect(phoneInstall).toHaveBeenCalledWith(
+          '/android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk'
+        );
+        expect(emulatorInstall).toHaveBeenCalledWith(
+          '/android/app/build/outputs/apk/debug/app-x86_64-debug.apk'
+        );
+        expect(installAsync).not.toHaveBeenCalled();
+        expect(open).toHaveBeenCalledTimes(2);
+        expect(open).toHaveBeenCalledWith('emulator', expect.any(Object), {
+          device: expect.objectContaining({ pid: 'phone' }),
+        });
+        expect(open).toHaveBeenCalledWith('emulator', expect.any(Object), {
+          device: expect.objectContaining({ pid: 'emulator-5554' }),
+        });
+      } finally {
+        attached.mockRestore();
+        abis.mockRestore();
+      }
+    }
+  );
 
   it.each([
     { options: { variant: 'release' }, isPortReused: true },

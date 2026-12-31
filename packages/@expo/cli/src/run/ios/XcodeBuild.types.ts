@@ -44,6 +44,8 @@ export type BuildProps = {
   device: { name: string; udid: string; osType: OSType } | null;
   /** OS type from scheme resolution, used for generic destination when device is null. */
   osType: OSType;
+  /** Compatible destinations sharing one build product. */
+  destinations?: NonNullable<BuildProps['device']>[];
   configuration: XcodeConfiguration;
   /** Disable the initial bundling from the native script. */
   shouldSkipInitialBundling: boolean;

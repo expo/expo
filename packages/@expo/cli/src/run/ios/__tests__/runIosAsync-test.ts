@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { vol } from 'memfs';
 
 import { Log } from '../../../log';
@@ -6,17 +7,24 @@ import { isInteractive } from '../../../utils/interactive';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
 import { resolveMetroPortAsync } from '../../../utils/port';
 import { logProjectLogsLocation } from '../../hints';
+import { promptDevicesAsync } from '../../promptDevices';
 import { startBundlerAsync } from '../../startBundler';
-import { buildAsync } from '../XcodeBuild';
+import { buildAsync, getAppBinaryPath } from '../XcodeBuild';
 import type { XcodeConfiguration } from '../XcodeBuild.types';
 import { launchAppAsync } from '../launchApp';
-import { isSimulatorDevice, resolveDeviceAsync } from '../options/resolveDevice';
+import { getDevicesAsync, isSimulatorDevice, resolveDeviceAsync } from '../options/resolveDevice';
 import { runIosAsync } from '../runIosAsync';
 
 jest.mock('../../hints', () => ({
   logProjectLogsLocation: jest.fn(),
   logDeviceArgument: jest.fn(),
 }));
+
+jest.mock(
+  '../../promptDevices',
+  () => ({ promptDevicesAsync: jest.fn(async () => ['phone', 'booted']) }),
+  { virtual: true }
+);
 
 jest.mock('../../../log');
 
@@ -59,7 +67,12 @@ jest.mock('../../../export/embed/exportEager', () => ({
 }));
 
 jest.mock('../options/resolveDevice', () => ({
-  isSimulatorDevice: jest.fn(() => true),
+  isSimulatorDevice: jest.fn(
+    (device) => !('deviceType' in device) || device.deviceType !== 'device'
+  ),
+  getDevicesAsync: jest.fn(async () => [
+    { name: 'Simulator', udid: 'test-device', osType: 'iOS', isAvailable: true },
+  ]),
   resolveDeviceAsync: jest.fn(async () => ({
     name: 'mock',
     udid: '123',
@@ -113,6 +126,116 @@ afterEach(() => {
 describe(runIosAsync, () => {
   afterEach(() => vol.reset());
 
+  it('runs only on the selected devices and shares Metro', async () => {
+    mockPlatform('darwin');
+    mockIosProject();
+    jest.mocked(getDevicesAsync).mockResolvedValueOnce([
+      { udid: 'phone', name: 'Phone', osType: 'iOS', deviceType: 'device' },
+      { udid: 'booted', name: 'Simulator', osType: 'iOS', isAvailable: true },
+      { udid: 'shutdown', name: 'Other simulator', osType: 'iOS', isAvailable: true },
+    ] as Awaited<ReturnType<typeof getDevicesAsync>>);
+    jest.mocked(resolveDeviceAsync).mockResolvedValueOnce({
+      name: 'Phone simulator',
+      udid: 'phone',
+      osType: 'iOS',
+    } as NonNullable<Awaited<ReturnType<typeof resolveDeviceAsync>>>);
+    jest.mocked(resolveDeviceAsync).mockResolvedValueOnce({
+      name: 'Tablet simulator',
+      udid: 'booted',
+      osType: 'iOS',
+    } as NonNullable<Awaited<ReturnType<typeof resolveDeviceAsync>>>);
+    await runIosAsync('/', { device: true, configuration: 'Debug' });
+    expect(buildAsync).toHaveBeenCalledTimes(1);
+    expect(startBundlerAsync).toHaveBeenCalledTimes(1);
+    expect(resolveDeviceAsync).toHaveBeenNthCalledWith(1, 'phone', expect.any(Object));
+    expect(resolveDeviceAsync).toHaveBeenNthCalledWith(2, 'booted', expect.any(Object));
+    expect(launchAppAsync).toHaveBeenCalledTimes(2);
+    expect(startBundlerAsync).toHaveBeenNthCalledWith(
+      1,
+      '/',
+      expect.objectContaining({ headless: false })
+    );
+  });
+
+  it('builds physical devices and simulators separately and launches with one Metro server', async () => {
+    mockPlatform('darwin');
+    mockIosProject();
+    const devices = [
+      { name: 'Phone', udid: 'P', osType: 'iOS', deviceType: 'device' },
+      { name: 'Tablet', udid: 'T', osType: 'iOS', deviceType: 'device' },
+      { name: 'Simulator', udid: 'S', osType: 'iOS', isAvailable: true },
+    ] as Awaited<ReturnType<typeof getDevicesAsync>>;
+    jest.mocked(getDevicesAsync).mockResolvedValueOnce(devices);
+    jest.mocked(promptDevicesAsync).mockResolvedValueOnce(['P', 'T', 'S']);
+    for (const device of devices) jest.mocked(resolveDeviceAsync).mockResolvedValueOnce(device);
+    jest
+      .mocked(getAppBinaryPath)
+      .mockReturnValueOnce('/build/iphoneos/App.app')
+      .mockReturnValueOnce('/build/iphonesimulator/App.app');
+    const originalCopy = fs.promises.cp;
+    const copy = jest.fn(async () => {});
+    fs.promises.cp = copy;
+    try {
+      await runIosAsync('/', { device: true, install: true, buildCache: false, output: '/output' });
+      expect(buildAsync).toHaveBeenCalledTimes(2);
+      expect(buildAsync).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ isSimulator: false, destinations: [devices[0], devices[1]] })
+      );
+      expect(buildAsync).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ isSimulator: true, buildCache: true })
+      );
+      expect(mockInstallPodsAsync).toHaveBeenCalledTimes(1);
+      expect(startBundlerAsync).toHaveBeenCalledTimes(1);
+      expect(launchAppAsync).toHaveBeenCalledTimes(3);
+      expect(launchAppAsync).toHaveBeenNthCalledWith(
+        1,
+        '/output/iOS-device/App.app',
+        expect.anything(),
+        expect.objectContaining({ device: devices[0], isSimulator: false }),
+        undefined
+      );
+      expect(launchAppAsync).toHaveBeenNthCalledWith(
+        3,
+        '/output/iOS-simulator/App.app',
+        expect.anything(),
+        expect.objectContaining({ device: devices[2], isSimulator: true }),
+        undefined
+      );
+      const calls = jest.mocked(launchAppAsync).mock.calls;
+      expect(calls.every((call) => call[1] === calls[0]![1])).toBe(true);
+      expect(copy).toHaveBeenCalledWith('/build/iphoneos/App.app', '/output/iOS-device/App.app', {
+        recursive: true,
+      });
+      expect(copy).toHaveBeenCalledWith(
+        '/build/iphonesimulator/App.app',
+        '/output/iOS-simulator/App.app',
+        { recursive: true }
+      );
+    } finally {
+      fs.promises.cp = originalCopy;
+    }
+  });
+
+  it('rejects a supplied binary for mixed simulator and physical platforms before building', async () => {
+    mockPlatform('darwin');
+    mockIosProject();
+    const devices = [
+      { name: 'Phone', udid: 'P', osType: 'iOS', deviceType: 'device' },
+      { name: 'Simulator', udid: 'S', osType: 'iOS', isAvailable: true },
+    ] as Awaited<ReturnType<typeof getDevicesAsync>>;
+    jest.mocked(getDevicesAsync).mockResolvedValueOnce(devices);
+    jest.mocked(promptDevicesAsync).mockResolvedValueOnce(['P', 'S']);
+    for (const device of devices) jest.mocked(resolveDeviceAsync).mockResolvedValueOnce(device);
+    await expect(runIosAsync('/', { device: true, binary: '/App.app' })).rejects.toThrow(
+      'different platforms'
+    );
+    expect(buildAsync).not.toHaveBeenCalled();
+    expect(startBundlerAsync).not.toHaveBeenCalled();
+    expect(launchAppAsync).not.toHaveBeenCalled();
+  });
+
   function mockIosProject(prebuild = false) {
     vol.fromJSON(
       {
@@ -133,11 +256,12 @@ describe(runIosAsync, () => {
     mockPlatform('darwin');
     mockIosProject(prebuild);
 
+    jest.mocked(promptDevicesAsync).mockResolvedValueOnce(['test-device']);
     await runIosAsync('/', { install: true, device: true, scheme });
 
     expect(resolveDeviceAsync).toHaveBeenCalledTimes(1);
     expect(mockInstallPodsAsync).toHaveBeenCalledTimes(1);
-    expect(jest.mocked(resolveDeviceAsync).mock.invocationCallOrder[0]).toBeLessThan(
+    expect(jest.mocked(promptDevicesAsync).mock.invocationCallOrder[0]).toBeLessThan(
       mockInstallPodsAsync.mock.invocationCallOrder[0]!
     );
     expect(buildAsync).toHaveBeenCalledWith(
@@ -151,7 +275,7 @@ describe(runIosAsync, () => {
   it('does not install pods when device selection is cancelled', async () => {
     mockPlatform('darwin');
     mockIosProject();
-    jest.mocked(resolveDeviceAsync).mockRejectedValueOnce(new Error('cancelled'));
+    jest.mocked(promptDevicesAsync).mockRejectedValueOnce(new Error('cancelled'));
 
     await expect(runIosAsync('/', { install: true, device: true })).rejects.toThrow('cancelled');
 

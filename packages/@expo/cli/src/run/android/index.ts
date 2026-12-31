@@ -52,7 +52,7 @@ export const expoRunAndroid: Command = async (argv) => {
     --app-id <appId>       Custom Android application ID to launch.
     --variant <name>       Build variant or product flavor and build variant. {dim Default: debug}
     --binary <path>        Path to existing .apk or .aab to install.
-    -d, --device [device]  Device name to run the app on
+    -d, --device [device]  Select devices, or specify a device name or serial
     -p, --port <port>      Port to start the dev server on. {dim Default: 8081}
     -h, --help             Output usage information
 `,

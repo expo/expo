@@ -13,7 +13,8 @@ import { resolveXcodeProject } from './resolveXcodeProject';
 /** Resolve arguments for the `run:ios` command. */
 export async function resolveOptionsAsync(
   projectRoot: string,
-  options: Options
+  options: Options,
+  resolvedDevice?: Awaited<ReturnType<typeof resolveDeviceAsync>>
 ): Promise<BuildProps> {
   const xcodeProject = await resolveXcodeProject(projectRoot);
 
@@ -36,12 +37,15 @@ export async function resolveOptionsAsync(
   // Resolve the device based on the provided device id or prompt
   // from a list of devices (connected or simulated) that are filtered by the scheme.
   // Returns null when device is "generic" for build-only workflows.
-  const device = await profile(resolveDeviceAsync)(options.device, {
-    osType,
-    xcodeProject,
-    scheme,
-    configuration,
-  });
+  const device =
+    resolvedDevice === undefined
+      ? await profile(resolveDeviceAsync)(options.device, {
+          osType,
+          xcodeProject,
+          scheme,
+          configuration,
+        })
+      : resolvedDevice;
 
   // Generic builds (device=null) are always simulator builds.
   // Otherwise check if the resolved device is a simulator.

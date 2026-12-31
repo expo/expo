@@ -18,7 +18,7 @@ import { promptDeviceAsync } from './promptDevice';
 type AnyDevice = SimControl.Device | AppleDevice.ConnectedDevice;
 
 /** Get a list of devices (called destinations) that are connected to the host machine. Filter by `osType` if defined. */
-async function getDevicesAsync({
+export async function getDevicesAsync({
   osType,
   // ...buildProps
 }: { osType?: OSType } & Pick<BuildProps, 'xcodeProject' | 'scheme' | 'configuration'>): Promise<
