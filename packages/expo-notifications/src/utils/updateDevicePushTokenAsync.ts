@@ -1,9 +1,10 @@
-import { CodedError, Platform, UnavailabilityError } from 'expo';
+import { CodedError, UnavailabilityError } from 'expo';
 import * as Application from 'expo-application';
 
 import ServerRegistrationModule from '../ServerRegistrationModule';
 import type { DevicePushToken } from '../Tokens.types';
 import { computeNextBackoffInterval } from './backoff';
+import { shouldUseDevelopmentNotificationService } from './shouldUseDevelopmentNotificationService';
 
 const updateDevicePushTokenUrl = 'https://exp.host/--/api/v2/push/updateDeviceToken';
 
@@ -207,21 +208,4 @@ function getTypeOfToken(devicePushToken: DevicePushToken) {
     default:
       return devicePushToken.type;
   }
-}
-
-// Same as in getExpoPushTokenAsync
-async function shouldUseDevelopmentNotificationService() {
-  if (Platform.OS === 'ios') {
-    try {
-      const notificationServiceEnvironment =
-        await Application.getIosPushNotificationServiceEnvironmentAsync();
-      if (notificationServiceEnvironment === 'development') {
-        return true;
-      }
-    } catch {
-      // We can't do anything here, we'll fallback to false then.
-    }
-  }
-
-  return false;
 }

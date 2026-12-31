@@ -1,4 +1,4 @@
-import { Platform, CodedError, UnavailabilityError } from 'expo';
+import { CodedError, UnavailabilityError } from 'expo';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 
@@ -6,6 +6,7 @@ import { setAutoServerRegistrationEnabledAsync } from './DevicePushTokenAutoRegi
 import ServerRegistrationModule from './ServerRegistrationModule';
 import type { DevicePushToken, ExpoPushToken, ExpoPushTokenOptions } from './Tokens.types';
 import { getDevicePushTokenAsync } from './getDevicePushTokenAsync';
+import { shouldUseDevelopmentNotificationService } from './utils/shouldUseDevelopmentNotificationService';
 
 const productionBaseUrl = 'https://exp.host/--/api/v2/';
 
@@ -207,23 +208,6 @@ function getDeviceToken(devicePushToken: DevicePushToken) {
   }
 
   return JSON.stringify(devicePushToken.data);
-}
-
-// Same as in DevicePushTokenAutoRegistration
-async function shouldUseDevelopmentNotificationService() {
-  if (Platform.OS === 'ios') {
-    try {
-      const notificationServiceEnvironment =
-        await Application.getIosPushNotificationServiceEnvironmentAsync();
-      if (notificationServiceEnvironment === 'development') {
-        return true;
-      }
-    } catch {
-      // We can't do anything here, we'll fallback to false then.
-    }
-  }
-
-  return false;
 }
 
 // Same as in DevicePushTokenAutoRegistration
