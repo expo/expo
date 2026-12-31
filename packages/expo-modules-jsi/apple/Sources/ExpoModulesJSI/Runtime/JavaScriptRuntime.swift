@@ -583,9 +583,9 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       _ runtime: borrowing JavaScriptRuntime
     ) throws -> AsyncFunctionBody
 
-  /// The asynchronous body returned by ``AsyncHostFunctionClosure``. It gets the runtime when it starts
-  /// on the JavaScript thread, so a body that is scheduled but never runs doesn't keep the runtime. Its
-  /// return value resolves the promise that the host function returned to JS.
+  /// The asynchronous body returned by ``AsyncHostFunctionClosure``. It starts on the JavaScript
+  /// thread, within the host call, and runs there until it first suspends. Its return value resolves the
+  /// promise that the host function returned to JS.
   public typealias AsyncFunctionBody = @JavaScriptActor (_ runtime: JavaScriptRuntime) async throws -> JavaScriptValue
 
   /// Creates an asynchronous host function from the given ``AsyncHostFunctionClosure``.
@@ -604,8 +604,11 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         let body = try function(this, arguments, runtime)
 
         settler.register(in: runtime)
-        // Switch to asynchronous context.
-        runtime.scheduler.schedule { runtime in
+        // Start the body right away, as JavaScript does with its async functions. The host call already runs on
+        // the JavaScript thread. If the body went through the scheduler, it would start only after the current
+        // JavaScript work ends, also when it runs on the main actor or another executor.
+        let runtime = copy runtime
+        Task.immediate_polyfill { @JavaScriptActor in
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
             let result = try await body(runtime)
