@@ -86,7 +86,7 @@ Get the value of `sha256_cert_fingerprints` from your app's signing certificate.
 
 If you're not using Expo Build to manage code signing, you can find the **sha256_cert_fingerprints** by building and submitting your app manually to the [Google Play Console](https://play.google.com/console/):
 
-- Inside the Google Play Console's dashboard, go to **Release > Setup > App Signing**.
+- Inside the Google Play Console's dashboard, go to **Protected with Play > Play Store protection > Manage Play app signing**.
 - Find the correct **Digital Asset Links JSON** snippet for your app.
 - Copy the value looks like `14:6D:E9:83...` and paste it into your **public/.well-known/assetlinks.json** file under `sha256_cert_fingerprints`.
 
