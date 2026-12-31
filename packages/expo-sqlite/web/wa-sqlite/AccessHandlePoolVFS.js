@@ -51,6 +51,10 @@ export class AccessHandlePoolVFS extends FacadeVFS {
 
   #mapIdToFile = new Map();
 
+  // How far each access handle's granted capacity has been reserved by
+  // reserveCapacity(), so repeated calls only grow files that need it.
+  #mapAccessHandleToReservedSize = new Map();
+
   static async create(name, module) {
     const vfs = new AccessHandlePoolVFS(name, module);
     try {
@@ -296,9 +300,47 @@ export class AccessHandlePoolVFS extends FacadeVFS {
       await this.#directoryHandle.removeEntry(name);
       this.#mapAccessHandleToName.delete(accessHandle);
       this.#availableAccessHandles.delete(accessHandle);
+      this.#mapAccessHandleToReservedSize.delete(accessHandle);
       ++nRemoved;
     }
     return nRemoved;
+  }
+
+
+  /**
+   * Ask the browser to grant capacity ahead of file growth, by truncating
+   * each pool file up by `bytes` and straight back to its current size.
+   * The granted capacity is kept while the handle stays open.
+   *
+   * This must only be called while the main thread is free to answer.
+   * In WebKit, a sync access handle write or truncate that needs more
+   * capacity asks the main thread for it and blocks the worker until it
+   * answers. The synchronous API busy-waits on the main thread, so a
+   * capacity request during a synchronous call deadlocks until the sync
+   * operation times out. Reserving capacity after asynchronous calls,
+   * when the main thread is free, keeps later synchronous writes from
+   * needing a capacity request at all.
+   *
+   * A file whose capacity cannot be grown (for example, out of quota)
+   * is skipped; reserving is best-effort and never throws.
+   *
+   * @param {number} bytes
+   */
+  reserveCapacity(bytes) {
+    for (const accessHandle of this.#mapAccessHandleToName.keys()) {
+      const size = accessHandle.getSize();
+      if ((this.#mapAccessHandleToReservedSize.get(accessHandle) ?? 0) >= size + bytes / 2) {
+        continue;
+      }
+      try {
+        accessHandle.truncate(size + bytes);
+        accessHandle.truncate(size);
+        this.#mapAccessHandleToReservedSize.set(accessHandle, size + bytes);
+      } catch {
+        // Out of quota or capacity refused. Leave the file as it is;
+        // growth past the granted capacity behaves as before.
+      }
+    }
   }
 
   async #acquireAccessHandles() {
@@ -355,6 +397,7 @@ export class AccessHandlePoolVFS extends FacadeVFS {
     this.#mapAccessHandleToName.clear();
     this.#mapPathToAccessHandle.clear();
     this.#availableAccessHandles.clear();
+    this.#mapAccessHandleToReservedSize.clear();
   }
 
   /**
@@ -488,3 +531,8 @@ export class AccessHandlePoolVFS extends FacadeVFS {
     }
   }
 }
+
+  // How far each access handle's granted capacity has been reserved by
+  // reserveCapacity(), so repeated calls only grow files that need it.
+  
+
