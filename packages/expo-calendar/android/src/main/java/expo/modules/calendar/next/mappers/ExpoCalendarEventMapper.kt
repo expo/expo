@@ -5,6 +5,7 @@ import expo.modules.calendar.next.domain.model.event.AccessLevel
 import expo.modules.calendar.next.domain.model.event.Availability
 import expo.modules.calendar.next.domain.model.event.EventEntity
 import expo.modules.calendar.next.domain.model.event.Status
+import expo.modules.calendar.next.domain.model.event.occurrenceEnd
 import expo.modules.calendar.next.domain.model.instance.InstanceEntity
 import expo.modules.calendar.next.domain.model.reminder.ReminderEntity
 import expo.modules.calendar.next.records.EventAccessLevel
@@ -47,7 +48,7 @@ class ExpoCalendarEventMapper(private val reminderMapper: ReminderMapper) {
       title = eventEntity.title,
       notes = eventEntity.description,
       startDate = sdf.format(eventEntity.dtStart ?: 0L),
-      endDate = sdf.format(eventEntity.dtEnd ?: eventEntity.dtStart ?: 0L),
+      endDate = sdf.format(eventEntity.occurrenceEnd() ?: eventEntity.dtStart ?: 0L),
       allDay = eventEntity.allDay,
       location = eventEntity.eventLocation,
       timeZone = eventEntity.eventTimezone,
