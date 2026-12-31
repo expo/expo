@@ -34,6 +34,21 @@ public final class GlassView: ExpoView {
     glassEffectView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
 
     addSubview(glassEffectView)
+    if #available(iOS 26.0, tvOS 26.0, macOS 26.0, *) {
+      // After a light/dark change, UIKit can keep drawing a glass view's previous material,
+      // likely because the backdrop brightness it stores for the view goes stale. This happens
+      // with six or more glass views on screen, or when a view first laid out at 64 pt or less
+      // grows past it. Clearing the effect and installing it again redraws it.
+      // https://github.com/expo/expo/issues/56020
+      glassEffectView.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: UIVisualEffectView, _: UITraitCollection) in
+        guard let self else {
+          return
+        }
+        // UIGlassEffect must be created in layoutSubviews
+        self.isMounted = false
+        self.setNeedsLayout()
+      }
+    }
   }
 
   // UIGlassEffect initialiser is crashing for iOS 26 beta versions for some reason, so we need to check if it's available at runtime
@@ -287,7 +302,11 @@ public final class GlassView: ExpoView {
   func setColorScheme(_ colorScheme: GlassColorScheme) {
     if glassColorScheme != colorScheme {
       glassColorScheme = colorScheme
-      updateEffect()
+      guard isGlassEffectAvailable() else {
+        return
+      }
+      // A change of the resolved style reaches the trait change handler, which installs the effect again.
+      glassEffectView.overrideUserInterfaceStyle = colorScheme.toUIUserInterfaceStyle()
     }
   }
   
@@ -327,9 +346,6 @@ public final class GlassView: ExpoView {
       if let effect = glassEffect as? UIGlassEffect {
         effect.tintColor = glassTintColor
         effect.isInteractive = glassIsInteractive ?? false
-        if let colorScheme = glassColorScheme {
-          glassEffectView.overrideUserInterfaceStyle = colorScheme.toUIUserInterfaceStyle()
-        }
         // we need to set the effect again or it has no effect!
         glassEffectView.effect = effect
         updateBorderRadius()
