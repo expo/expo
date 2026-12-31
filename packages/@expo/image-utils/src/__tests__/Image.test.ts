@@ -1,6 +1,9 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import parsePng from 'parse-png';
 import * as path from 'path';
 
-import { getPngInfo, getMimeType } from '../Image';
+import { generateImageAsync, getPngInfo, getMimeType } from '../Image';
 
 describe(getMimeType, () => {
   (
@@ -66,5 +69,24 @@ describe('Image #getPngInfo', () => {
 
   it('returns true if the file is a png', async () => {
     expect(await getPngInfo(path.join(__dirname, '/assets/icon.png'))).toHaveProperty('width', 100);
+  });
+});
+
+describe(generateImageAsync, () => {
+  it('reads a relative src from the project root', async () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'image-utils-'));
+
+    try {
+      fs.copyFileSync(path.join(__dirname, 'assets/icon.png'), path.join(projectRoot, 'icon.png'));
+
+      const { source } = await generateImageAsync(
+        { projectRoot, cacheType: 'icon' },
+        { src: './icon.png', width: 16, height: 16, resizeMode: 'cover' }
+      );
+
+      expect(await parsePng(source)).toHaveProperty('width', 16);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
   });
 });

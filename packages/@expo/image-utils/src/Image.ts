@@ -223,6 +223,7 @@ export async function generateImageAsync(
   imageOptions: ImageOptions
 ): Promise<{ source: Buffer; name: string }> {
   const icon = await ensureImageOptionsAsync(imageOptions);
+  icon.src = path.resolve(options.projectRoot, icon.src);
 
   if (!options.cacheType) {
     await maybeWarnAboutInstallingSharpAsync();
