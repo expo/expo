@@ -1,4 +1,4 @@
-import { sortRoutesWithInitial, type RouteNode } from '../Route';
+import type { RouteNode } from '../Route';
 import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
 import { createInitialState } from '../react-navigation/core/createInitialState';
@@ -9,7 +9,7 @@ import {
   getChainFromRouteKey,
   ROOT_CHAIN,
 } from '../react-navigation/routers/stateKeys';
-import { findRouteNodeByName, getValidInitialRouteName } from '../routeNode';
+import { findRouteNodeByName, getSortedRouteNames, getValidInitialRouteName } from '../routeNode';
 import { getRootStackRouteNames } from './utils';
 
 type SeedState = NavigationState | PartialState<NavigationState>;
@@ -84,15 +84,10 @@ export function createSeededNavigationState(
   parentChain: string,
   anchorParams?: object
 ): NavigationState {
-  const initialRouteName = getValidInitialRouteName(routeNode);
-  const routeNames = [...routeNode.children]
-    .sort(sortRoutesWithInitial(initialRouteName))
-    .map((child) => child.route);
-
   return createSeededState({
     targetState,
-    routeNames,
-    initialRouteName,
+    routeNames: getSortedRouteNames(routeNode),
+    initialRouteName: getValidInitialRouteName(routeNode),
     anchorParams,
     parentChain,
     findChildNode: (routeName) => findRouteNodeByName(routeNode, routeName),
@@ -125,14 +120,10 @@ function completeExistingState(
       return completeRoute;
     }
 
-    const initialRouteName = getValidInitialRouteName(childNode);
-    const childRouteNames = [...childNode.children]
-      .sort(sortRoutesWithInitial(initialRouteName))
-      .map((child) => child.route);
     const childState = route.state
       ? completeExistingState(
           route.state,
-          childRouteNames,
+          getSortedRouteNames(childNode),
           getChainFromRouteKey(routeKey),
           (routeName) => findRouteNodeByName(childNode, routeName)
         )
