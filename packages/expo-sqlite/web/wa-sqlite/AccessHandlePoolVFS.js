@@ -306,8 +306,7 @@ export class AccessHandlePoolVFS extends FacadeVFS {
     return nRemoved;
   }
 
-
-  /**
+/**
    * Ask the browser to grant capacity ahead of file growth, by truncating
    * each pool file up by `bytes` and straight back to its current size.
    * The granted capacity is kept while the handle stays open.
