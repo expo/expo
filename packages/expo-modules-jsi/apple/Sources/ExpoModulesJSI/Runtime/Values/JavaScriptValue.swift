@@ -674,6 +674,53 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     return value.isString() ? value.getString() : nil
   }
 
+  /// Parses UTF-8 encoded JSON bytes in the JavaScript runtime and returns the resulting value.
+  ///
+  /// Uses JSI's UTF-8 JSON parser (`jsi::Value::createFromJsonUtf8`). When implemented natively by
+  /// the engine (such as Hermes), this avoids an intermediate JavaScript string allocation and
+  /// bypasses `globalThis.JSON.parse`.
+  ///
+  /// - Throws: A ``JavaScriptError`` (typically `SyntaxError`) if `data` is not valid JSON.
+  @JavaScriptActor
+  public static func fromJSON(_ data: Data, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+    assert(
+      runtime.isOnOwningThread(),
+      "A JavaScript value was parsed from JSON off its runtime's JavaScript thread"
+    )
+    let runtimeHandle = runtime.handle
+    let jsiRuntime = runtime.pointee
+    var result = JavaScriptValue.undefined()
+    try data.withUnsafeBytes { bytes in
+      let jsiValue = try capturingCppErrors(in: runtimeHandle) {
+        return expo.createValueFromJsonUtf8(jsiRuntime, bytes.baseAddress, bytes.count)
+      }
+      result = JavaScriptValue(runtimeHandle, jsiValue)
+    }
+    return result
+  }
+
+  /// Parses a JSON string directly in the JavaScript runtime and returns the resulting value.
+  ///
+  /// - Throws: A ``JavaScriptError`` (typically `SyntaxError`) if `string` is not valid JSON.
+  @JavaScriptActor
+  public static func fromJSON(_ string: String, in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+    assert(
+      runtime.isOnOwningThread(),
+      "A JavaScript value was parsed from JSON off its runtime's JavaScript thread"
+    )
+    let runtimeHandle = runtime.handle
+    let jsiRuntime = runtime.pointee
+    var copy = string
+    var result = JavaScriptValue.undefined()
+    try copy.withUTF8 { bytes in
+      let jsiValue = try capturingCppErrors(in: runtimeHandle) {
+        return expo.createValueFromJsonUtf8(jsiRuntime, bytes.baseAddress, bytes.count)
+      }
+      result = JavaScriptValue(runtimeHandle, jsiValue)
+    }
+    return result
+  }
+
   // MARK: - JavaScriptType
 
   public func asValue() -> JavaScriptValue {

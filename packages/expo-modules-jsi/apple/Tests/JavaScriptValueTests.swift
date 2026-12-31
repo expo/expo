@@ -513,6 +513,61 @@ struct JavaScriptValueTests {
     #expect(json?.contains("  ") == true)
   }
 
+  // MARK: - JSON Parse (fromJSON)
+
+  @Test
+  func `fromJSON parses objects, arrays, and primitives from Data and String`() throws {
+    let json =
+      #"{"name":"Expo","version":59,"enabled":true,"empty":null,"tags":["a","🚀"],"url":"https://expo.dev/a/b"}"#
+    let fromString = try JavaScriptValue.fromJSON(json, in: runtime)
+    let fromData = try JavaScriptValue.fromJSON(Data(json.utf8), in: runtime)
+
+    let object = fromData.getObject()
+    #expect(object.getProperty("name").getString() == "Expo")
+    #expect(object.getProperty("version").getInt() == 59)
+    #expect(object.getProperty("enabled").getBool() == true)
+    #expect(object.getProperty("empty").isNull() == true)
+    #expect(object.getProperty("url").getString() == "https://expo.dev/a/b")
+    let tags = object.getProperty("tags").getArray()
+    #expect(tags.length == 2)
+    #expect(tags[0].getString() == "a")
+    #expect(tags[1].getString() == "🚀")
+
+    #expect(try fromString.jsonStringify() == (try fromData.jsonStringify()))
+
+    #expect(try JavaScriptValue.fromJSON("null", in: runtime).isNull() == true)
+    #expect(try JavaScriptValue.fromJSON("true", in: runtime).getBool() == true)
+    #expect(try JavaScriptValue.fromJSON("false", in: runtime).getBool() == false)
+    #expect(try JavaScriptValue.fromJSON("42.5", in: runtime).getDouble() == 42.5)
+    #expect(try JavaScriptValue.fromJSON(#""hello""#, in: runtime).getString() == "hello")
+    #expect(try JavaScriptValue.fromJSON("[1,2,3]", in: runtime).getArray().length == 3)
+  }
+
+  @Test
+  func `fromJSON throws JavaScriptError on empty or invalid JSON`() throws {
+    #expect(throws: JavaScriptError.self) {
+      _ = try JavaScriptValue.fromJSON(Data(), in: runtime)
+    }
+    #expect(throws: JavaScriptError.self) {
+      _ = try JavaScriptValue.fromJSON("", in: runtime)
+    }
+    #expect(throws: JavaScriptError.self) {
+      _ = try JavaScriptValue.fromJSON("{invalid", in: runtime)
+    }
+    #expect(throws: JavaScriptError.self) {
+      _ = try JavaScriptValue.fromJSON(Data([0xff, 0xfe]), in: runtime)
+    }
+  }
+
+  @Test
+  func `fromJSON ignores monkey-patched JSON.parse`() throws {
+    try runtime.eval("const origParse = JSON.parse; JSON.parse = () => { throw new Error('boom'); };")
+    defer { _ = try? runtime.eval("JSON.parse = origParse;") }
+
+    let value = try JavaScriptValue.fromJSON(#"{"ok":true}"#, in: runtime)
+    #expect(value.getObject().getProperty("ok").getBool() == true)
+  }
+
   // MARK: - as* conversion tests
 
   @Test

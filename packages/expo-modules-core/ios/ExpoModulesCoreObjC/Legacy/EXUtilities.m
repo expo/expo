@@ -179,4 +179,23 @@ EX_REGISTER_MODULE();
   }
 }
 
++ (nullable NSData *)dataWithJSONObject:(nonnull id)object
+                                options:(NSJSONWritingOptions)options
+                                  error:(__autoreleasing NSError * _Nullable * _Nullable)error
+{
+  @try {
+    return [NSJSONSerialization dataWithJSONObject:object options:options error:error];
+  }
+  @catch (NSException *exception) {
+    if (error) {
+      NSMutableDictionary *userInfo = [exception.userInfo mutableCopy] ?: [NSMutableDictionary dictionary];
+      if (exception.reason) {
+        userInfo[NSLocalizedDescriptionKey] = exception.reason;
+      }
+      *error = [[NSError alloc] initWithDomain:exception.name code:0 userInfo:userInfo];
+    }
+    return nil;
+  }
+}
+
 @end
