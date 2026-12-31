@@ -33,7 +33,8 @@ data class SpinnerOptions(
 ) : Record
 
 data class ReloadScreenConfiguration(
-  val backgroundColor: Int,
+  // `null` means the default color, which depends on the activity that shows the reload screen.
+  val backgroundColor: Int?,
   val image: ReloadScreenImageSource?,
   val imageResizeMode: ImageResizeMode,
   val imageFullScreen: Boolean,
@@ -45,7 +46,7 @@ data class ReloadScreenConfiguration(
       val hasImage = options?.image != null
 
       return ReloadScreenConfiguration(
-        backgroundColor = options?.backgroundColor?.toColorInt() ?: "#ffffff".toColorInt(),
+        backgroundColor = options?.backgroundColor?.toColorInt(),
         image = options?.image,
         imageResizeMode = options?.imageResizeMode ?: ImageResizeMode.CONTAIN,
         imageFullScreen = options?.imageFullScreen ?: false,
