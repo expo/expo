@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.16
+
+### Patch Changes
+
+- Fix iOS config plugins that read `UIApplicationSceneManifest` failing during introspection (`expo config --type introspect`) in projects without an `ios` directory. ([#56147](https://github.com/expo/expo/pull/56147) by [@hSATAC](https://github.com/hSATAC))
+
 ## 58.0.15
 
 ### Patch Changes

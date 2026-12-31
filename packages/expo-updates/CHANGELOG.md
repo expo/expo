@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.26
+
+### Patch Changes
+
+- Added an internal configuration value for headers that are sent only with manifest requests and are not stored. ([#56063](https://github.com/expo/expo/pull/56063) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 58.0.25
 
 ### Patch Changes

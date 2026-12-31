@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.2.5
+
+### Patch Changes
+
+- [iOS] Fix deadlocks in `installOnUIRuntime`, native constants and view lookups when the main thread waits for JavaScript in a synchronous event. ([#56127](https://github.com/expo/expo/pull/56127) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+
 ## 58.2.4
 
 ### Patch Changes

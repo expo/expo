@@ -1,5 +1,17 @@
 # expo-template-default
 
+## 58.0.42
+
+### Patch Changes
+
+- Updated dependencies. ([#56004](https://github.com/expo/expo/pull/56004), [#55942](https://github.com/expo/expo/pull/55942), [#56103](https://github.com/expo/expo/pull/56103))
+  - expo-glass-effect@58.0.7
+  - @expo/ui@58.2.2
+  - expo-font@58.0.13
+  - expo@58.1.6
+  - expo-splash-screen@58.0.17
+  - expo-router@58.1.3
+
 ## 58.0.41
 
 ### Patch Changes

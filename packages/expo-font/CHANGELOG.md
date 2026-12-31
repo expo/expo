@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.13
+
+### Patch Changes
+
+- [Web] Fix `unloadAllAsync` throwing `NotFoundError` instead of removing the loaded fonts. ([#56103](https://github.com/expo/expo/pull/56103) by [@irfanfandi](https://github.com/irfanfandi))
+
 ## 58.0.12
 
 ### Patch Changes

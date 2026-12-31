@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.0.23
+
+### Patch Changes
+
+- Updated dependencies. ([#56147](https://github.com/expo/expo/pull/56147))
+  - @expo/config-plugins@58.0.16
+  - @expo/config@58.0.15
+
 ## 58.0.22
 
 ### Patch Changes
