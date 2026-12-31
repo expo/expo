@@ -11,6 +11,9 @@ nonisolated(unsafe) internal var urlSessionConfigurationProvider: URLSessionConf
 public final class ExpoFetchModule: Module {
   private lazy var urlSession = createURLSession()
   private let urlSessionDelegate: URLSessionSessionDelegateProxy
+  /// Whether the app is in the background, where iOS may suspend it at any moment.
+  /// Read and written on `fetchRequestQueue`.
+  private var isInBackground = false
 
   public required init(appContext: AppContext) {
     urlSessionDelegate = URLSessionSessionDelegateProxy(dispatchQueue: fetchRequestQueue)
@@ -22,6 +25,24 @@ public final class ExpoFetchModule: Module {
 
     OnDestroy {
       urlSession.invalidateAndCancel()
+    }
+
+    // iOS closes a suspended app's connections, and a QUIC connection closed
+    // that way is still handed to the next request. Nothing tells the app that
+    // it was suspended, and its first request can start before iOS reports the
+    // return to the foreground. So a request that starts in the background is
+    // sent on a session of its own, and entering the foreground starts a new one.
+    OnAppEntersBackground {
+      fetchRequestQueue.async {
+        self.isInBackground = true
+      }
+    }
+
+    OnAppEntersForeground {
+      fetchRequestQueue.async {
+        self.isInBackground = false
+        self.renewURLSession()
+      }
     }
 
     // TODO(kudo,20260706): remove this when we install expo-blob as globalThis.Blob
@@ -102,6 +123,9 @@ public final class ExpoFetchModule: Module {
 
       AsyncFunction("start") { (request: NativeRequest, url: URL, requestInit: NativeRequestInit, requestBody: Data?, promise: Promise) in
         try ensureReadable(url, appContext: self.appContext)
+        if self.isInBackground {
+          self.renewURLSession()
+        }
         request.start(
           urlSession: urlSession,
           urlSessionDelegate: urlSessionDelegate,
@@ -122,6 +146,14 @@ public final class ExpoFetchModule: Module {
         request.cancel(urlSessionDelegate: self.urlSessionDelegate)
       }.runOnQueue(fetchRequestQueue)
     }
+  }
+
+  /// Gives the next request a session with no connections. The requests in
+  /// flight finish on the old session, which then closes its connections.
+  /// Runs on `fetchRequestQueue`.
+  private func renewURLSession() {
+    urlSession.finishTasksAndInvalidate()
+    urlSession = createURLSession()
   }
 
   private func createURLSession() -> URLSession {
