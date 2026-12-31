@@ -102,6 +102,8 @@ describeWeb('AccessHandlePoolVFS', () => {
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     const accessHandle = {
       close: jest.fn(),
+      // Empty header with a valid digest, so opening the pool does not
+      // truncate the file before reserveCapacity is called.
       read: jest.fn((buffer: Uint8Array | Uint32Array, { at }: { at: number }) => {
         buffer.fill(0);
         if (at === 516 && buffer instanceof Uint32Array) {
