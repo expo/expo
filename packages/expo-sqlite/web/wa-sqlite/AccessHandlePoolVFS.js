@@ -531,8 +531,4 @@ export class AccessHandlePoolVFS extends FacadeVFS {
     }
   }
 }
-
-  // How far each access handle's granted capacity has been reserved by
-  // reserveCapacity(), so repeated calls only grow files that need it.
   
-
