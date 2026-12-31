@@ -8,6 +8,8 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.Build
 import android.util.TypedValue
+import android.view.View
+import android.view.ViewTreeObserver
 import eightbitlab.com.blurview.BlurView
 import expo.modules.blur.enums.BlurMethod
 import expo.modules.blur.enums.TintStyle
@@ -38,6 +40,11 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
   private val clippingRect = RectF()
   private var borderRadii = FloatArray(8)
   private var needsClippingPathUpdate = true
+  private var observedBlurTarget: View? = null
+  private var observedViewTreeObserver: ViewTreeObserver? = null
+  private val targetDrawListener = ViewTreeObserver.OnDrawListener {
+    blurView.postInvalidateOnAnimation()
+  }
 
   private val blurView = BlurView(context).also {
     it.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -119,12 +126,14 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
 
     when (safeMethod) {
       BlurMethod.NONE -> {
+        detachTargetDrawListener()
         blurView.setBlurEnabled(false)
       }
 
       BlurMethod.DIMEZIS_BLUR_VIEW -> {
         blurView.setBlurEnabled(true)
         setBackgroundColor(Color.TRANSPARENT)
+        attachTargetDrawListenerIfNeeded()
       }
 
       BlurMethod.DIMEZIS_BLUR_VIEW_SDK_31_PLUS -> {
@@ -133,6 +142,9 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
 
         if (isNewSdk) {
           this.setBackgroundColor(Color.TRANSPARENT)
+          attachTargetDrawListenerIfNeeded()
+        } else {
+          detachTargetDrawListener()
         }
       }
     }
@@ -174,11 +186,18 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
       configureBlurView()
       applyCurrentBlurSettings()
     }
+    attachTargetDrawListenerIfNeeded()
+  }
+
+  override fun onDetachedFromWindow() {
+    detachTargetDrawListener()
+    super.onDetachedFromWindow()
   }
 
   override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
     super.onSizeChanged(w, h, oldw, oldh)
     needsClippingPathUpdate = true
+    blurView.invalidate()
   }
 
   override fun draw(canvas: Canvas) {
@@ -196,6 +215,7 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
 
   private fun configureBlurView() {
     if (blurTarget == null || blurMethod == BlurMethod.NONE) {
+      detachTargetDrawListener()
       blurView.setBlurEnabled(false)
       blurConfiguration = BlurViewConfiguration.NONE
       return
@@ -211,6 +231,46 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
       .setFrameClearDrawable(decorView.background)
 
     blurConfiguration = BlurViewConfiguration.DIMEZIS
+    attachTargetDrawListenerIfNeeded()
+  }
+
+  private fun isDimezisBlurEnabled(): Boolean = when (blurMethod) {
+    BlurMethod.NONE -> false
+    BlurMethod.DIMEZIS_BLUR_VIEW -> true
+    BlurMethod.DIMEZIS_BLUR_VIEW_SDK_31_PLUS -> Build.VERSION.SDK_INT >= 31
+  }
+
+  private fun attachTargetDrawListenerIfNeeded() {
+    detachTargetDrawListener()
+    if (blurConfiguration != BlurViewConfiguration.DIMEZIS || !isDimezisBlurEnabled() || !isAttachedToWindow) {
+      return
+    }
+
+    val target = blurTarget?.blurTargetView ?: return
+    val blurWindowToken = windowToken
+    val targetWindowToken = target.windowToken
+    if (blurWindowToken != null && targetWindowToken != null && blurWindowToken != targetWindowToken) {
+      val observer = target.viewTreeObserver
+      if (observer.isAlive) {
+        observer.addOnDrawListener(targetDrawListener)
+        observedBlurTarget = target
+        observedViewTreeObserver = observer
+      }
+    }
+  }
+
+  private fun detachTargetDrawListener() {
+    val savedObserver = observedViewTreeObserver
+    if (savedObserver != null && savedObserver.isAlive) {
+      savedObserver.removeOnDrawListener(targetDrawListener)
+    } else {
+      val currentObserver = observedBlurTarget?.viewTreeObserver
+      if (currentObserver != null && currentObserver.isAlive) {
+        currentObserver.removeOnDrawListener(targetDrawListener)
+      }
+    }
+    observedViewTreeObserver = null
+    observedBlurTarget = null
   }
 
   /**
