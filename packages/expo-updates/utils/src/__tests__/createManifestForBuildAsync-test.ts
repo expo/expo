@@ -39,6 +39,7 @@ let cwd: string;
 let projectRoot: string;
 
 beforeEach(() => {
+  jest.clearAllMocks();
   cwd = process.cwd();
   projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'create-manifest-'));
   jest.mocked(createMetroServerAndBundleRequestAsync).mockResolvedValue({
@@ -112,5 +113,172 @@ describe(createManifestForBuildAsync, () => {
     expect(manifest.assets.map((asset: any) => [asset.scale, asset.packagerHash])).toEqual([
       [4, 'hash-4x'],
     ]);
+  });
+
+  describe('precomputed assets JSON sidecar', () => {
+    it('builds app.manifest without starting Metro when a valid sidecar is provided', async () => {
+      const sidecarPath = path.join(projectRoot, 'assets.json');
+      fs.writeFileSync(
+        sidecarPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'android',
+          dev: false,
+          assets: [assetWithDuplicateScales],
+        })
+      );
+
+      await createManifestForBuildAsync(
+        'android',
+        projectRoot,
+        projectRoot,
+        undefined,
+        sidecarPath
+      );
+      const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'app.manifest'), 'utf8'));
+
+      expect(createMetroServerAndBundleRequestAsync).not.toHaveBeenCalled();
+      expect(exportEmbedAssetsAsync).not.toHaveBeenCalled();
+      expect(manifest.assets.map((asset: any) => [asset.scale, asset.packagerHash])).toEqual([
+        [1, 'hash-1x'],
+        [1, 'hash-1x-duplicate'],
+        [2, 'hash-2x'],
+        [3, 'hash-3x'],
+        [4, 'hash-4x'],
+      ]);
+    });
+
+    it('falls back to Metro when the sidecar file does not exist', async () => {
+      const missingPath = path.join(projectRoot, 'missing-assets.json');
+      await createManifestForBuildAsync(
+        'android',
+        projectRoot,
+        projectRoot,
+        undefined,
+        missingPath
+      );
+
+      expect(createMetroServerAndBundleRequestAsync).toHaveBeenCalledTimes(1);
+      expect(exportEmbedAssetsAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['corrupt JSON', '{not-json'],
+      [
+        'unsupported schemaVersion',
+        JSON.stringify({ schemaVersion: 99, platform: 'android', dev: false, assets: [] }),
+      ],
+      [
+        'mismatched platform',
+        JSON.stringify({ schemaVersion: 1, platform: 'ios', dev: false, assets: [] }),
+      ],
+      [
+        'mismatched dev mode',
+        JSON.stringify({ schemaVersion: 1, platform: 'android', dev: true, assets: [] }),
+      ],
+      [
+        'mismatched scales/fileHashes lengths',
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'android',
+          dev: false,
+          assets: [{ ...assetWithNonIosScales, fileHashes: ['only-one'] }],
+        }),
+      ],
+      [
+        'non-positive scale',
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'android',
+          dev: false,
+          assets: [{ ...assetWithNonIosScales, scales: [0], fileHashes: ['hash-0'] }],
+        }),
+      ],
+      [
+        'empty fileHash',
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'android',
+          dev: false,
+          assets: [{ ...assetWithNonIosScales, scales: [1], fileHashes: [''] }],
+        }),
+      ],
+    ])('warns and falls back to Metro on invalid sidecar (%s)', async (_label, contents) => {
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const sidecarPath = path.join(projectRoot, 'bad-assets.json');
+      fs.writeFileSync(sidecarPath, contents);
+
+      try {
+        await createManifestForBuildAsync(
+          'android',
+          projectRoot,
+          projectRoot,
+          undefined,
+          sidecarPath
+        );
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        warnSpy.mockRestore();
+      }
+
+      expect(createMetroServerAndBundleRequestAsync).toHaveBeenCalledTimes(1);
+      expect(exportEmbedAssetsAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('filters iOS scales and normalizes monorepo ../ paths from sidecar without starting Metro', async () => {
+      const sidecarPath = path.join(projectRoot, 'ios-assets.json');
+      fs.writeFileSync(
+        sidecarPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'ios',
+          dev: false,
+          assets: [
+            {
+              ...assetWithNonIosScales,
+              httpServerLocation: '/assets/../../packages/ui/icons',
+            },
+          ],
+        })
+      );
+
+      await createManifestForBuildAsync('ios', projectRoot, projectRoot, undefined, sidecarPath);
+      const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'app.manifest'), 'utf8'));
+
+      expect(createMetroServerAndBundleRequestAsync).not.toHaveBeenCalled();
+      expect(
+        manifest.assets.map((asset: any) => [asset.scale, asset.packagerHash, asset.nsBundleDir])
+      ).toEqual([
+        [1, 'hash-1x', 'assets/__packages/ui/icons'],
+        [2, 'hash-2x', 'assets/__packages/ui/icons'],
+        [3, 'hash-3x', 'assets/__packages/ui/icons'],
+      ]);
+    });
+
+    it('never requires expo/internal/unstable-expo-updates-cli-exports on the sidecar fast path', async () => {
+      const sidecarPath = path.join(projectRoot, 'lazy-assets.json');
+      fs.writeFileSync(
+        sidecarPath,
+        JSON.stringify({
+          schemaVersion: 1,
+          platform: 'android',
+          dev: false,
+          assets: [assetWithNonIosScales],
+        })
+      );
+
+      await jest.isolateModulesAsync(async () => {
+        jest.doMock('expo/internal/unstable-expo-updates-cli-exports', () => {
+          throw new Error('Metro bridge should not be loaded on sidecar fast path');
+        });
+        const {
+          createManifestForBuildAsync: isolatedCreateManifest,
+        } = require('../createManifestForBuildAsync');
+        await isolatedCreateManifest('android', projectRoot, projectRoot, undefined, sidecarPath);
+      });
+
+      const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, 'app.manifest'), 'utf8'));
+      expect(manifest.assets).toHaveLength(5);
+    });
   });
 });

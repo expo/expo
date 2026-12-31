@@ -70,4 +70,34 @@ describe('createUpdatesResources', () => {
       productionEnv,
     ]);
   });
+
+  it('forwards optional precomputed assets JSON path argument to createManifestForBuildAsync', async () => {
+    const assetsJsonPath = path.join(projectRoot, 'assets.json');
+    let receivedArgs: unknown[] = [];
+    const manifestDone = new Promise<void>((resolve) => {
+      jest.mocked(createManifestForBuildAsync).mockImplementation(async (...args) => {
+        receivedArgs = args;
+        resolve();
+      });
+    });
+    jest.mocked(createFingerprintForBuildAsync).mockResolvedValue();
+
+    process.argv = [
+      'node',
+      'createUpdatesResources.js',
+      'android',
+      projectRoot,
+      destinationDir,
+      'all',
+      'index.js',
+      'production',
+      assetsJsonPath,
+    ];
+    jest.isolateModules(() => {
+      require('../createUpdatesResources');
+    });
+
+    await manifestDone;
+    expect(receivedArgs[4]).toBe(assetsJsonPath);
+  });
 });

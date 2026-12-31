@@ -20,6 +20,8 @@ export const expoExportEmbed: Command = async (argv) => {
     '--assets-dest': String,
     '--asset-catalog-dest': String,
     '--unstable-transform-profile': String,
+    // Internal: Write versioned asset metadata JSON for expo-updates embedded manifest generation.
+    '--unstable-assets-json-output': String,
     '--config': String,
 
     // By default we also export a standalone server, which is mostly done

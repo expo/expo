@@ -31,13 +31,20 @@ import { findUpProjectRoot } from './findUpProjectRoot';
 
   const entryFileArg = process.argv[6];
   const mode = process.argv[7];
+  const assetsJsonPath = process.argv[8] || undefined;
 
   process.env = getOriginalEnv();
   logLoadedEnv(loadProjectEnv(possibleProjectRoot, { mode }));
 
   await Promise.all([
     createUpdatesResourcesMode === 'all'
-      ? createManifestForBuildAsync(platform, possibleProjectRoot, destinationDir, entryFileArg)
+      ? createManifestForBuildAsync(
+          platform,
+          possibleProjectRoot,
+          destinationDir,
+          entryFileArg,
+          assetsJsonPath
+        )
       : null,
     createFingerprintForBuildAsync(platform, possibleProjectRoot, destinationDir),
   ]);

@@ -13,6 +13,7 @@ import { isAndroidUsingHermes, isIosUsingHermes } from '../exportHermes';
 export interface Options {
   assetsDest?: string;
   assetCatalogDest?: string;
+  assetsJsonOutput?: string;
   entryFile: string;
   resetCache: boolean;
   transformer?: string;
@@ -45,6 +46,14 @@ function getBundleEncoding(encoding: string | undefined): OutputOptions['bundleE
     : undefined;
 }
 
+function assertValidAssetsJsonOutput(bundleOutput: string, assetsJsonOutput: string | undefined) {
+  if (assetsJsonOutput && path.resolve(assetsJsonOutput) === path.resolve(bundleOutput)) {
+    throw new CommandError(
+      `--unstable-assets-json-output cannot be the same path as --bundle-output`
+    );
+  }
+}
+
 export function resolveOptions(
   projectRoot: string,
   args: arg.Result<arg.Spec>,
@@ -74,6 +83,7 @@ export function resolveOptions(
     sourcemapSourcesRoot: args['--sourcemap-sources-root'],
     sourcemapUseAbsolutePath: !!parsed.args['--sourcemap-use-absolute-path'],
     assetsDest: args['--assets-dest'],
+    assetsJsonOutput: args['--unstable-assets-json-output'] || undefined,
     unstableTransformProfile: args['--unstable-transform-profile'],
     resetCache: !!parsed.args['--reset-cache'],
     verbose: args['--verbose'] ?? env.EXPO_DEBUG,
@@ -86,7 +96,9 @@ export function resolveOptions(
   };
 
   if (commonOptions.eager) {
-    return resolveEagerOptionsAsync(projectRoot, commonOptions);
+    const eagerOptions = resolveEagerOptionsAsync(projectRoot, commonOptions);
+    assertValidAssetsJsonOutput(eagerOptions.bundleOutput, eagerOptions.assetsJsonOutput);
+    return eagerOptions;
   }
 
   // Perform extra assertions after the eager options are resolved.
@@ -94,6 +106,8 @@ export function resolveOptions(
   if (!bundleOutput) {
     throw new CommandError(`Missing required argument: --bundle-output`);
   }
+
+  assertValidAssetsJsonOutput(bundleOutput, commonOptions.assetsJsonOutput);
 
   const minify = parsed.args['--minify'] ?? !dev;
   assertIsBoolean(minify);
@@ -112,6 +126,7 @@ export function resolveEagerOptionsAsync(
     dev,
     platform,
     assetsDest,
+    assetsJsonOutput,
     bundleOutput,
     minify,
     ...options
@@ -132,6 +147,11 @@ export function resolveEagerOptionsAsync(
     assetsDest = path.join(destination, 'assets');
   }
 
+  if (!assetsJsonOutput) {
+    destination ??= getTemporaryPath();
+    assetsJsonOutput = path.join(destination, 'assets.json');
+  }
+
   if (!bundleOutput) {
     destination ??= getTemporaryPath();
     // Apple platforms (ios/tvos/macos) use `main.jsbundle`; Android uses `index.js`.
@@ -146,6 +166,7 @@ export function resolveEagerOptionsAsync(
     eager: options.eager ?? true,
     bundleOutput,
     assetsDest,
+    assetsJsonOutput,
     entryFile: options.entryFile ?? resolveEntryPoint(projectRoot, { platform }),
     resetCache: !!options.resetCache,
     platform,
@@ -161,6 +182,7 @@ export function getExportEmbedOptionsKey({
   // Extract all values that won't change the Metro results.
   resetCache,
   assetsDest,
+  assetsJsonOutput,
   bundleOutput,
   verbose,
   maxWorkers,
