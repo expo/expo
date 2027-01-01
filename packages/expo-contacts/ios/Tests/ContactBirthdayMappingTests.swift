@@ -41,4 +41,15 @@ struct ContactBirthdayMappingTests {
     #expect(keys.contains(CNContactBirthdayKey))
     #expect(keys.contains(CNContactNonGregorianBirthdayKey))
   }
+
+  @Test
+  func `a patch without birthdays doesn't fetch their keys`() {
+    var record = PatchContactRecord()
+    record.givenName = .value("Jane")
+
+    let keys = CNKeyDescriptorMapper.map(from: record).compactMap { $0 as? String }
+
+    #expect(!keys.contains(CNContactBirthdayKey))
+    #expect(!keys.contains(CNContactNonGregorianBirthdayKey))
+  }
 }
