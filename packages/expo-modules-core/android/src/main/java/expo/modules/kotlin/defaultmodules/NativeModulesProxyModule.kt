@@ -17,9 +17,10 @@ class NativeModulesProxyModule : Module() {
 
     // The legacy proxy isn't attached yet when this definition is built, so read it lazily.
     // Reading its constants is also what emits `OnCreate` to all modules.
+    // Each key is read on its own, so the view metadata, which builds every view definition, is created only when JS reads it.
     legacyConstantKeys.forEach { key ->
       Constant(key) {
-        appContext.legacyModulesProxyHolder?.get()?.constants?.get(key)
+        appContext.legacyModulesProxyHolder?.get()?.getConstant(key)
       }
     }
 

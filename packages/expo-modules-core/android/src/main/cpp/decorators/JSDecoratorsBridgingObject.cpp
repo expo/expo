@@ -37,6 +37,8 @@ void JSDecoratorsBridgingObject::registerNatives() {
                                     JSDecoratorsBridgingObject::registerConstant),
                    makeNativeMethod("registerObject",
                                     JSDecoratorsBridgingObject::registerObject),
+                   makeNativeMethod("registerLazyObject",
+                                    JSDecoratorsBridgingObject::registerLazyObject),
                    makeNativeMethod("registerClass",
                                     JSDecoratorsBridgingObject::registerClass)
                  });
@@ -131,6 +133,17 @@ void JSDecoratorsBridgingObject::registerObject(
   }
 
   objectDecorator->registerObject(name, jsDecoratorsBridgingObject);
+}
+
+void JSDecoratorsBridgingObject::registerLazyObject(
+  jni::alias_ref<jstring> name,
+  jni::alias_ref<JNINoArgsFunctionBody::javaobject> provider
+) {
+  if (!objectDecorator) {
+    objectDecorator = std::make_unique<JSObjectDecorator>();
+  }
+
+  objectDecorator->registerLazyObject(name, provider);
 }
 
 void JSDecoratorsBridgingObject::registerClass(

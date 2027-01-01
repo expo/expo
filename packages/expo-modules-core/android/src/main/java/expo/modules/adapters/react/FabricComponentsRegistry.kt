@@ -19,19 +19,17 @@ class FabricComponentsRegistry(viewDelegates: List<ViewManagerWrapperDelegate>) 
       viewDelegates[i].viewManagerName
     }
 
-    val stateProps = viewDelegates.map {
-      it.props.filter { (_, prop) -> prop.isStateProp }.values
-    }
+    val stateProps = viewDelegates.map { it.stateProps }
 
     val statePropNames = Array(componentNames.size) { i ->
       Array(stateProps[i].size) { j ->
-        stateProps[i].elementAt(j).name
+        stateProps[i][j].name
       }
     }
 
     val statePropsType = Array(componentNames.size) { i ->
       Array(stateProps[i].size) { j ->
-        stateProps[i].elementAt(j).type.getCppRequiredTypes()
+        stateProps[i][j].type.getCppRequiredTypes()
       }
     }
 

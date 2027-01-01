@@ -69,6 +69,11 @@ public:
     jni::alias_ref<JSDecoratorsBridgingObject::javaobject> jsDecoratorsBridgingObject
   );
 
+  void registerLazyObject(
+    jni::alias_ref<jstring> name,
+    jni::alias_ref<JNINoArgsFunctionBody::javaobject> provider
+  );
+
   void registerClass(
     jni::alias_ref<jstring> name,
     jni::alias_ref<JSDecoratorsBridgingObject::javaobject> jsDecoratorsBridgingObject,

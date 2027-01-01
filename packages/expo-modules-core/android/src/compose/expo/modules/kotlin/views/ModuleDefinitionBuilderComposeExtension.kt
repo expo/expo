@@ -48,17 +48,22 @@ open class ModuleDefinitionBuilderWithCompose(
    * on the builder scope; the composable body is supplied via
    * `Content { props -> }`. Function/event names are derived from the
    * variable name, so declaring and handling use a single Kotlin identifier.
+   *
+   * The [block] runs when the view is first used, not when the module is created.
    */
   @JvmName("ComposeView")
   inline fun <reified Props : ComposeProps> View(
     name: String,
-    block: ComposeViewBuilderScope<Props>.() -> Unit
+    crossinline block: ComposeViewBuilderScope<Props>.() -> Unit
   ) {
-    val scope = ComposeViewBuilderScope(
-      name,
-      toPropsParsingStrategy<Props>()
-    ).apply(block)
-    registerViewDefinition(scope.build())
+    registerViewDefinition(
+      ViewManagerDefinition.lazy(name, ComposeFunctionHolder::class.java) {
+        ComposeViewBuilderScope(
+          name,
+          toPropsParsingStrategy<Props>()
+        ).apply(block).build()
+      }
+    )
   }
 
   /**
@@ -74,18 +79,21 @@ open class ModuleDefinitionBuilderWithCompose(
   @JvmName("ComposeViewLegacy")
   inline fun <reified Props : ComposeProps> View(
     name: String,
-    events: ComposeViewEventDefinitionBuilder.() -> Unit,
+    crossinline events: ComposeViewEventDefinitionBuilder.() -> Unit,
     noinline viewFunction: @Composable FunctionalComposableScope.(props: Props) -> Unit
   ) {
-    val eventBuilder = ComposeViewEventDefinitionBuilder()
-    events.invoke(eventBuilder)
-    val functionBuilder = ComposeViewFunctionDefinitionBuilder(
-      name,
-      toPropsParsingStrategy<Props>(),
-      viewFunction,
-      eventBuilder
+    registerViewDefinition(
+      ViewManagerDefinition.lazy(name, ComposeFunctionHolder::class.java) {
+        val eventBuilder = ComposeViewEventDefinitionBuilder()
+        events.invoke(eventBuilder)
+        ComposeViewFunctionDefinitionBuilder(
+          name,
+          toPropsParsingStrategy<Props>(),
+          viewFunction,
+          eventBuilder
+        ).build()
+      }
     )
-    registerViewDefinition(functionBuilder.build())
   }
 }
 

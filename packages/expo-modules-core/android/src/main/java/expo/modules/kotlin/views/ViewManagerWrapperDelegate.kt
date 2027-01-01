@@ -29,7 +29,10 @@ class ViewManagerWrapperDelegate(
   val props: Map<String, AnyViewProp>
     get() = definition.props
 
-  val hasStateProps: Boolean = definition.props.values.any { it.isStateProp }
+  internal val stateProps: List<AnyViewProp>
+    get() = definition.stateProps
+
+  val hasStateProps: Boolean = stateProps.isNotEmpty()
 
   fun createView(context: Context): View {
     return definition

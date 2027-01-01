@@ -21,10 +21,12 @@ import expo.modules.kotlin.views.ModuleDefinitionBuilderWithCompose
  *   }
  * }
  * ```
+ *
+ * The view is built when it's first used, not when the module is created.
  */
 inline fun <reified Props : ComposeProps> ModuleDefinitionBuilderWithCompose.ExpoUIView(
   name: String,
-  block: ComposeViewBuilderScope<Props>.() -> Unit
+  crossinline block: ComposeViewBuilderScope<Props>.() -> Unit
 ) {
   return View<Props>(name, block)
 }
