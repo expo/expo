@@ -4,7 +4,6 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-import { MetroServerError } from './errors';
 import { fetchAsync } from './fetchAsync';
 /**
  * Load a bundle for a URL using fetch + eval on native and script tag injection on web.
@@ -33,6 +32,7 @@ export function fetchThenEvalAsync(url: string): Promise<void> {
         if (error) {
           // TODO: This is essentially like the Metro native red box errors. We should do a better job formatting them so
           // the user experience doesn't feel bad. This can be tested by loading a split bundle that results in a missing module error from Metro.
+          const { MetroServerError } = require('./errors') as typeof import('./errors');
           throw new MetroServerError(error, url);
         }
       }
