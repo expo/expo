@@ -98,7 +98,12 @@ suspend fun downloadFileWithStore(
           if (downloadUUID != null) {
             streamWithProgress(input, output, body.contentLength(), downloadUUID, emitProgress)
           } else {
-            input.copyTo(output)
+            // Copy on the IO dispatcher like `streamWithProgress` does, so a slow
+            // download does not block the shared async-function thread and stall
+            // unrelated module calls until it finishes.
+            withContext(Dispatchers.IO) {
+              input.copyTo(output)
+            }
           }
         }
       }
