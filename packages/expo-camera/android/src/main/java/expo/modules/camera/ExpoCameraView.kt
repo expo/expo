@@ -50,6 +50,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import expo.modules.camera.analyzers.BarcodeAnalyzer
 import expo.modules.camera.analyzers.toByteArray
+import expo.modules.camera.common.AvailableLensesEvent
 import expo.modules.camera.common.BarcodeScannedEvent
 import expo.modules.camera.common.CameraMountErrorEvent
 import expo.modules.camera.common.PictureSavedEvent
@@ -92,6 +93,9 @@ import kotlin.properties.Delegates
 
 const val ANIMATION_FAST_MILLIS = 50L
 const val ANIMATION_SLOW_MILLIS = 100L
+
+/** The `deviceType` for the ultra-wide lens, matching the iOS identifier so one lens name works on both. */
+const val ULTRA_WIDE_LENS = "AVCaptureDeviceTypeBuiltInUltraWideCamera"
 
 @SuppressLint("ViewConstructor")
 class ExpoCameraView(
@@ -167,6 +171,14 @@ class ExpoCameraView(
     set(value) {
       field = value
       setCameraZoom(value)
+    }
+
+  // Android has no separate ultra-wide camera to select: phones that have one expose it as zoom below 1x
+  // on the back camera. Selecting ULTRA_WIDE_LENS goes to the lowest zoom the camera allows.
+  var selectedLens: String? = null
+    set(value) {
+      field = value
+      setCameraZoom(zoom)
     }
 
   var autoFocus: FocusMode = FocusMode.OFF
@@ -247,6 +259,7 @@ class ExpoCameraView(
   )
 
   private val onRecordingProgress by EventDispatcher<RecordingProgressEvent>()
+  private val onAvailableLensesChanged by EventDispatcher<AvailableLensesEvent>()
   private var lastRecordingProgressTimestamp = 0L
 
   // Scanning-related properties
@@ -679,8 +692,26 @@ class ExpoCameraView(
     }
   }
 
+  fun getAvailableLenses(): List<Bundle> {
+    val minZoomRatio = camera?.cameraInfo?.zoomState?.value?.minZoomRatio ?: 1f
+    if (minZoomRatio >= 1f) {
+      return emptyList()
+    }
+    return listOf(
+      Bundle().apply {
+        putString("deviceType", ULTRA_WIDE_LENS)
+        putString("localizedName", if (lensFacing == CameraType.FRONT) "Front Ultra Wide Camera" else "Back Ultra Wide Camera")
+      }
+    )
+  }
+
   private fun setCameraZoom(value: Float) {
-    val maxZoomRatio = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+    val zoomState = camera?.cameraInfo?.zoomState?.value
+    if (selectedLens == ULTRA_WIDE_LENS && zoomState != null && zoomState.minZoomRatio < 1f) {
+      camera?.cameraControl?.setZoomRatio(zoomState.minZoomRatio)
+      return
+    }
+    val maxZoomRatio = zoomState?.maxZoomRatio ?: 1f
     val targetZoomRatio = max(1f, min(maxZoomRatio, value.coerceIn(0f, 1f) * maxZoomRatio))
     camera?.cameraControl?.setZoomRatio(targetZoomRatio)
   }
@@ -691,6 +722,8 @@ class ExpoCameraView(
         CameraState.Type.OPEN -> {
           onCameraReady(Unit)
           setTorchEnabled(enableTorch)
+          onAvailableLensesChanged(AvailableLensesEvent(ArrayList(getAvailableLenses())))
+          setCameraZoom(zoom)
         }
 
         else -> {}
