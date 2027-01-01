@@ -47,9 +47,13 @@ export function Toggle(props: ToggleProps) {
   return (
     <ToggleNativeView
       {...withModifiers(restProps)}
-      onIsOnChange={({ nativeEvent: { isOn } }: NativeSyntheticEvent<{ isOn: boolean }>) =>
-        onIsOnChange?.(isOn)
-      }>
+      mostRecentEventCount={mostRecentEventCount}
+      onIsOnChange={({
+        nativeEvent: { isOn, eventCount },
+      }: NativeSyntheticEvent<{ isOn: boolean; eventCount: number }>) => {
+        setMostRecentEventCount(eventCount);
+        return onIsOnChange?.(isOn);
+      }}>
       {children}
     </ToggleNativeView>
   );
