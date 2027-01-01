@@ -373,6 +373,36 @@ it('reports an array style on a slotted child', async () => {
   );
 });
 
+it('applies a style function on a slotted child when the Link has no style', async () => {
+  await render(
+    <Link asChild href="/foo">
+      <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+        <Text>Foo</Text>
+      </Pressable>
+    </Link>,
+    { wrapper: RoutingQueueProvider }
+  );
+
+  expect(screen.getByRole('link', { name: 'Foo' })).toHaveStyle({ backgroundColor: 'blue' });
+});
+
+it('reports a style function on a slotted child when the Link has a style', async () => {
+  await expect(
+    render(
+      <Link asChild href="/foo" style={{ color: 'red' }}>
+        <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+          <Text>Foo</Text>
+        </Pressable>
+      </Link>,
+      { wrapper: RoutingQueueProvider }
+    )
+  ).rejects.toThrow(
+    new Error(
+      '[expo-router]: You are passing a style function to a child of <Slot> while <Slot> also has a style. Consider combining both in the child function.'
+    )
+  );
+});
+
 it('runs the Link onPress handler and then navigates', async () => {
   await renderRouter({
     _layout: () => <Stack />,

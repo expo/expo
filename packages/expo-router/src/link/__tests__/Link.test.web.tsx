@@ -3,7 +3,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as Linking from 'expo-linking';
 import { useRef, useState, type Ref } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { StyleSheet } from 'react-native-web';
 
 import { RoutingQueueProvider } from '../../global-state/routingQueueContext';
@@ -170,6 +170,65 @@ it('reports an array style on a slotted child', () => {
   ).toThrow(
     new Error(
       '[expo-router]: You are passing an array of styles to a child of <Slot>. Consider flattening the styles with StyleSheet.flatten before passing them to the child component.'
+    )
+  );
+});
+
+it('applies a style function on a slotted child when the Link has no style', () => {
+  render(
+    <Link asChild href="/foo">
+      <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+        <Text>Foo</Text>
+      </Pressable>
+    </Link>,
+    { wrapper: RoutingQueueProvider }
+  );
+
+  const link = screen.getByRole('link', { name: 'Foo' });
+  expect(window.getComputedStyle(link).backgroundColor).toBe('rgb(0, 0, 255)');
+});
+
+it('applies a style function on a slotted child when the Link style is null', () => {
+  render(
+    <Link asChild href="/foo" style={null}>
+      <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+        <Text>Foo</Text>
+      </Pressable>
+    </Link>,
+    { wrapper: RoutingQueueProvider }
+  );
+
+  const link = screen.getByRole('link', { name: 'Foo' });
+  expect(window.getComputedStyle(link).backgroundColor).toBe('rgb(0, 0, 255)');
+});
+
+it('applies a style function on a slotted child when the Link style is false', () => {
+  render(
+    <Link asChild href="/foo" style={false}>
+      <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+        <Text>Foo</Text>
+      </Pressable>
+    </Link>,
+    { wrapper: RoutingQueueProvider }
+  );
+
+  const link = screen.getByRole('link', { name: 'Foo' });
+  expect(window.getComputedStyle(link).backgroundColor).toBe('rgb(0, 0, 255)');
+});
+
+it('reports a style function on a slotted child when the Link has a style', () => {
+  expect(() =>
+    render(
+      <Link asChild href="/foo" style={{ color: 'red' }}>
+        <Pressable style={({ pressed }) => ({ backgroundColor: pressed ? 'red' : 'blue' })}>
+          <Text>Foo</Text>
+        </Pressable>
+      </Link>,
+      { wrapper: RoutingQueueProvider }
+    )
+  ).toThrow(
+    new Error(
+      '[expo-router]: You are passing a style function to a child of <Slot> while <Slot> also has a style. Consider combining both in the child function.'
     )
   );
 });
