@@ -266,9 +266,10 @@ export async function exportAppAsync(
                 files,
                 htmlOutputName,
               });
+              // Keep this read and write synchronous across concurrent DOM exports.
               domComponentAssetsMetadata[platform] = [
                 ...(domComponentAssetsMetadata[platform] || []),
-                ...(await addDomBundleToMetadataAsync(platformDomComponentsBundle)),
+                ...addDomBundleToMetadataAsync(platformDomComponentsBundle),
                 ...transformDomEntryForMd5Filename({
                   files,
                   htmlOutputName,

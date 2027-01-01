@@ -195,6 +195,60 @@ describe('Export DOM Components', () => {
     );
   });
 
+  it('lists every DOM bundle in metadata when the serializers finish together', async () => {
+    const app = path.join(projectRoot, 'App.android.js');
+    const second = path.join(projectRoot, 'Second.js');
+    const config = path.join(projectRoot, 'metro.config.js');
+    const outputDir = path.join(projectRoot, 'dist-concurrent');
+    try {
+      await fs.writeFile(
+        second,
+        `'use dom'; export default function Second() { return <p>Two</p>; }`
+      );
+      await fs.writeFile(
+        app,
+        `import First from './DomView';
+import Second from './Second';
+export default function App() { return <><First /><Second /></>; }`
+      );
+      // Release the two real serializer results together so neither export gets a head start.
+      await fs.writeFile(
+        config,
+        `const config = require('expo/metro-config').getDefaultConfig(__dirname);
+const serialize = config.serializer.customSerializer;
+const ready = Promise.withResolvers();
+let count = 0;
+config.serializer.customSerializer = async (...args) => {
+  const result = await serialize(...args);
+  if (args[2].transformOptions.platform === 'web') {
+    if (++count === 1) setTimeout(ready.resolve, 30000).unref();
+    if (count === 2) ready.resolve();
+    await ready.promise;
+  }
+  return result;
+};
+module.exports = config;`
+      );
+      await executeExpoAsync(projectRoot, ['export', '-p', 'android', '--output-dir', outputDir], {
+        env: {
+          NODE_ENV: 'production',
+          TEST_BABEL_PRESET_EXPO_MODULE_ID: require.resolve('babel-preset-expo'),
+        },
+      });
+      const metadata = await JsonFile.readAsync<any>(path.join(outputDir, 'metadata.json'));
+      const files = globSync('www.bundle/*.{html,js,css}', { cwd: outputDir });
+      expect(files.filter((file) => file.endsWith('.html'))).toHaveLength(2);
+      for (const file of files) {
+        expect(metadata.fileMetadata.android.assets).toContainEqual({
+          path: file,
+          ext: path.extname(file).slice(1),
+        });
+      }
+    } finally {
+      await Promise.all([app, second, config].map((file) => fs.rm(file, { force: true })));
+    }
+  });
+
   it('compiles DOM embed output to Hermes bytecode', async () => {
     const outputDir = path.join(projectRoot, 'dist-embed');
     const bundlePath = path.join(outputDir, 'main.jsbundle');
