@@ -1,4 +1,4 @@
-import { requireNativeModule } from 'expo-modules-core';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 
 type ExpoGoModule = {
   expoVersion: string;
@@ -27,15 +27,8 @@ export type ExpoGoPackagerOpts = {
   [key: string]: any;
 };
 
-// ExpoGo module is available only when the app is run in Expo Go,
-// otherwise we use `null` instead of throwing an error.
-const NativeExpoGoModule = ((): ExpoGoModule | null => {
-  try {
-    return requireNativeModule('ExpoGo');
-  } catch {
-    return null;
-  }
-})();
+// ExpoGo module is available only when the app is run in Expo Go.
+const NativeExpoGoModule = requireOptionalNativeModule<ExpoGoModule>('ExpoGo');
 
 /**
  * Returns a boolean value whether the app is running in Expo Go.
