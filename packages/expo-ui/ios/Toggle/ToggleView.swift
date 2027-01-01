@@ -20,9 +20,12 @@ struct ToggleChangeEvent {
 
 @ExpoView<ToggleProps>
 public struct ToggleView: View {
-  // Only used when `isOn` isn't passed. While the prop is set it is the sole source of
-  // truth, so JS stays in control of what the toggle shows and can refuse a change.
+  // Only used when `isOn` isn't passed.
   @State private var uncontrolled = false
+  // Shown until JS has handled the change, then `isOn` is the source of truth again,
+  // so JS stays in control of what the toggle shows and can refuse a change.
+  @State private var pendingIsOn: Bool?
+  @State private var eventCount = 0
 
   public var body: some View {
     makeToggle(isOn: Binding(
