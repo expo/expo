@@ -414,6 +414,22 @@ describe('ObserveNavigationProvider', () => {
     expect(blockingTime.dispose).toHaveBeenCalledTimes(1);
   });
 
+  it('handles a failed tbt write', async () => {
+    await render(
+      <ObserveNavigationProvider navigationRef={fakeNavigationRef as never}>
+        <Text>child</Text>
+      </ObserveNavigationProvider>
+    );
+    const error = new Error('database is locked');
+    mockAddMetric.mockRejectedValueOnce(error);
+    const metric = { category: 'navigation', name: 'tbt', routeName: '/b', value: 0.12 };
+    await mockCreateNavigationBlockingTime.mock.lastCall![0](metric);
+    expect(console.warn).toHaveBeenCalledWith(
+      '[expo-observe] Failed to record the "tbt" navigation metric:',
+      error
+    );
+  });
+
   it('records the measured tbt in the main session', async () => {
     await render(
       <ObserveNavigationProvider navigationRef={fakeNavigationRef as never}>

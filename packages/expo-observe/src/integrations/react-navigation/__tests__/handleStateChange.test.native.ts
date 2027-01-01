@@ -334,6 +334,23 @@ describe('createStateChangeHandler', () => {
     expect(ttiCalls).toHaveLength(0);
   });
 
+  it('warns instead of rejecting when the session cannot store navigation metrics', async () => {
+    const error = new Error('database is locked');
+    mockAddMetric.mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+    storage.screenTimes['a'] = { lastInteractiveCall: performance.now() };
+
+    handle(stackState([{ key: 'a' }], 0), undefined);
+    await flushAsync();
+    await flushAsync();
+
+    expect(mockAddMetric.mock.calls.map((c) => c[0].name)).toEqual(['cold_ttr', 'tti']);
+    expect(warnSpy.mock.calls).toEqual([
+      ['[expo-observe] Failed to record the "cold_ttr" navigation metric:', error],
+      ['[expo-observe] Failed to record the "tti" navigation metric:', error],
+    ]);
+    warnSpy.mockClear();
+  });
+
   describe('navigation total blocking time', () => {
     let blockingTime: {
       start: jest.Mock;
