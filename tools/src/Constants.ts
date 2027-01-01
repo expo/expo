@@ -10,7 +10,6 @@ export const EXPO_GO_DIR = Directories.getExpoGoDir();
 export const EXPO_GO_IOS_DIR = Directories.getExpoGoIosDir();
 export const EXPO_GO_ANDROID_DIR = Directories.getExpoGoAndroidDir();
 export const EXPO_GO_LOCAL_MODULES_DIR = path.join(EXPO_GO_DIR, 'modules');
-export const EXPO_GO_DEV_SERVER_PORT = 80;
 export const EAS_EXPO_GO_PROJECT_DIR = path.join(EXPO_DIR, 'apps/eas-expo-go');
 export const REPO_OWNER = 'expo';
 export const RELEASES_REPO_NAME = 'expo-go-releases';
