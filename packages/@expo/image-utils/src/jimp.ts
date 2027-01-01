@@ -166,7 +166,7 @@ export async function resize(
   if (fit === 'cover') {
     initialImage = initialImage.cover(width, height, jimpPosition);
   } else if (fit === 'contain') {
-    initialImage = initialImage.contain(width, height, jimpPosition);
+    initialImage = containImage(initialImage, width, height!, jimpPosition);
   } else {
     throw new Error(
       `Unsupported fit: ${fit}. Supported values are 'cover' or 'contain' when using Jimp`
@@ -181,6 +181,23 @@ export async function resize(
   }
 
   return await initialImage.quality(jimpQuality);
+}
+
+// Jimp's `contain` darkens semi-transparent pixels, `composite` preserves their color
+function containImage(image: Jimp, width: number, height: number, alignment: number): Jimp {
+  const fittedImage = image.clone().scaleToFit(width, height);
+  const canvas = image.resize(width, height);
+  canvas.bitmap.data.fill(0);
+
+  let x = (canvas.bitmap.width - fittedImage.bitmap.width) / 2;
+  if (alignment & Jimp.HORIZONTAL_ALIGN_LEFT) x = 0;
+  if (alignment & Jimp.HORIZONTAL_ALIGN_RIGHT) x *= 2;
+
+  let y = (canvas.bitmap.height - fittedImage.bitmap.height) / 2;
+  if (alignment & Jimp.VERTICAL_ALIGN_TOP) y = 0;
+  if (alignment & Jimp.VERTICAL_ALIGN_BOTTOM) y *= 2;
+
+  return canvas.composite(fittedImage, x, y);
 }
 
 async function flatten(
