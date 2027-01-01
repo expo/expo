@@ -35,10 +35,11 @@ public struct ToggleView: View {
     makeToggle(isOn: Binding(
       get: { isOn },
       set: { newValue in
-        uncontrolled = newValue
-        if props.isOn != newValue {
-          props.onIsOnChange(ToggleChangeEvent(isOn: newValue))
+        guard newValue != isOn else {
+          return
         }
+        uncontrolled = newValue
+        props.onIsOnChange(ToggleChangeEvent(isOn: newValue))
       }
     ))
     .onChange(of: props.mostRecentEventCount) { seenCount in
