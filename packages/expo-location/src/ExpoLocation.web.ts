@@ -125,6 +125,9 @@ async function getPermissionsAsync(shouldAsk = false): Promise<PermissionRespons
 
 let lastKnownPosition: LocationObject | null = null;
 
+// The browser assigns its own watch IDs and shares them between all the code on the page.
+const browserWatchIds = new Map<number, number>();
+
 export default {
   async getProviderStatusAsync(): Promise<{ locationServicesEnabled: boolean }> {
     return {
@@ -153,7 +156,11 @@ export default {
     });
   },
   async removeWatchAsync(watchId: number): Promise<void> {
-    navigator.geolocation.clearWatch(watchId);
+    const browserWatchId = browserWatchIds.get(watchId);
+    if (browserWatchId !== undefined) {
+      browserWatchIds.delete(watchId);
+      navigator.geolocation.clearWatch(browserWatchId);
+    }
   },
   async watchDeviceHeading(_headingId: number, _options?: LocationHeadingOptions): Promise<void> {
     console.warn('Location.watchDeviceHeading: is not supported on web');
@@ -169,7 +176,7 @@ export default {
   },
   async watchPositionImplAsync(watchId: number, options: PositionOptions): Promise<number> {
     return new Promise((resolve) => {
-      watchId = navigator.geolocation.watchPosition(
+      const browserWatchId = navigator.geolocation.watchPosition(
         (position) => {
           lastKnownPosition = geolocationPositionToJSON(position);
           LocationEventEmitter.emit('Expo.locationChanged', {
@@ -180,6 +187,7 @@ export default {
         undefined,
         options
       );
+      browserWatchIds.set(watchId, browserWatchId);
       resolve(watchId);
     });
   },
