@@ -1,5 +1,3 @@
-const { jsExtensions } = require('./extensions');
-
 module.exports = {
   parserOptions: {
     sourceType: 'module',
@@ -14,8 +12,7 @@ module.exports = {
     module: false,
     require: false,
   },
-  extends: ['plugin:import/errors'],
-  plugins: ['import', 'expo'],
+  plugins: ['expo'],
   rules: {
     eqeqeq: ['warn', 'smart'],
     'no-dupe-args': 'error',
@@ -46,29 +43,9 @@ module.exports = {
     'unicode-bom': ['warn', 'never'],
     'use-isnan': 'error',
     'valid-typeof': 'error',
-    'import/first': 'warn', //keep
-    'import/default': 'off',
     'no-var': 'error',
   },
-  settings: {
-    'import/extensions': jsExtensions,
-    'import/ignore': [
-      // react-native's main module is Flow, not JavaScript, and raises parse errors. Additionally,
-      // several other react-native-related packages still publish Flow code as their main source.
-      'node_modules[\\\\/]+@?react-native',
-    ],
-    'import/resolver': {
-      node: { extensions: jsExtensions },
-      typescript: true,
-    },
-  },
   overrides: [
-    {
-      files: ['*.d.ts'],
-      rules: {
-        'import/order': 'off',
-      },
-    },
     {
       files: ['metro.config.js'],
       env: {

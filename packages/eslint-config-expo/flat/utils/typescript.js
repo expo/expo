@@ -1,21 +1,7 @@
 const typescriptEslint = require('@typescript-eslint/eslint-plugin');
 const tsParser = require('@typescript-eslint/parser');
-const { jsExtensions, tsExtensions } = require('./extensions');
-const importPlugin = require('eslint-plugin-import');
-
-const allExtensions = [...jsExtensions, ...tsExtensions];
 
 module.exports = [
-  importPlugin.flatConfigs.typescript,
-  {
-    files: ['**/*.js', '**/*.jsx'],
-
-    settings: {
-      'import/parsers': {
-        '@typescript-eslint/parser': tsExtensions,
-      },
-    },
-  },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.d.ts'],
 
@@ -25,20 +11,6 @@ module.exports = [
 
     languageOptions: {
       parser: tsParser,
-    },
-
-    settings: {
-      'import/extensions': allExtensions,
-
-      'import/parsers': {
-        '@typescript-eslint/parser': tsExtensions,
-      },
-
-      'import/resolver': {
-        node: {
-          extensions: allExtensions,
-        },
-      },
     },
 
     rules: {
