@@ -217,3 +217,26 @@ test('keeps a route emitter until the end of the task after its provider unmount
   registry!.emitRemovalEvent('x', 'removed', action);
   expect(emitRemovalEvent).toHaveBeenCalledTimes(1);
 });
+
+test('keeps a route emitter registered after StrictMode replays effects', async () => {
+  const action = { type: 'POP' };
+  const emitRemovalEvent = jest.fn();
+  let registry = null as React.ContextType<typeof GlobalRemovalEventEmitterRegistryContext>;
+  function CaptureRegistry() {
+    registry = use(GlobalRemovalEventEmitterRegistryContext);
+    return null;
+  }
+  await render(
+    <React.StrictMode>
+      <RemovalPreventionProvider>
+        <CaptureRegistry />
+        <PreventRemovalProvider routeKey="x" emitRemovalEvent={emitRemovalEvent} />
+      </RemovalPreventionProvider>
+    </React.StrictMode>
+  );
+  await act(() => Promise.resolve());
+
+  registry!.emitRemovalEvent('x', 'removePrevented', action);
+  expect(emitRemovalEvent).toHaveBeenCalledTimes(1);
+  expect(emitRemovalEvent).toHaveBeenCalledWith('x', 'removePrevented', action);
+});

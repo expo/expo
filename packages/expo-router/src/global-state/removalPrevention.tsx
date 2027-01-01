@@ -40,23 +40,28 @@ export const ScreenRemovalPreventionSetterContext = createContext<
 >(undefined);
 
 function RemovalEventEmitterRegistryProvider({ children }: PropsWithChildren) {
-  const emitters = React.useRef(new Map<string, RemovalEventEmitter>());
+  const registrations = React.useRef(new Map<string, { emitter: RemovalEventEmitter }>());
   const emitterRegistry = useMemo<RemovalEventEmitterRegistry>(
     () => ({
       registerRouteEmitter(routeKey, emitter) {
-        emitters.current.set(routeKey, emitter);
+        registrations.current.set(routeKey, { emitter });
       },
       unregisterRouteEmitter(routeKey, emitter) {
         // Route providers unmount before post-commit `removed` delivery. Keep this emitter through
-        // the current task, unless another provider has already registered for the same route.
+        // the current task, unless the route has been registered again. Compare registrations, not
+        // only emitters, because StrictMode effect replay registers the same emitter again.
+        const registration = registrations.current.get(routeKey);
+        if (registration?.emitter !== emitter) {
+          return;
+        }
         queueMicrotask(() => {
-          if (emitters.current.get(routeKey) === emitter) {
-            emitters.current.delete(routeKey);
+          if (registrations.current.get(routeKey) === registration) {
+            registrations.current.delete(routeKey);
           }
         });
       },
       emitRemovalEvent(routeKey, type, action) {
-        emitters.current.get(routeKey)?.(type, action);
+        registrations.current.get(routeKey)?.emitter(type, action);
       },
     }),
     []
