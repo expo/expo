@@ -41,6 +41,11 @@ public struct ToggleView: View {
         }
       }
     ))
+    .onChange(of: props.mostRecentEventCount) { seenCount in
+      if let seenCount, seenCount >= eventCount {
+        pendingIsOn = nil
+      }
+    }
     .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
