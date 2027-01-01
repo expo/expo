@@ -88,7 +88,7 @@ If you're not using Expo Build to manage code signing, you can find the **sha256
 
 - Inside the Google Play Console's dashboard, go to **Protected with Play > Play Store protection > Manage Play app signing**.
 - Find the correct **Digital Asset Links JSON** snippet for your app.
-- Copy the value looks like `14:6D:E9:83...` and paste it into your **public/.well-known/assetlinks.json** file under `sha256_cert_fingerprints`.
+- Copy the value that looks like `14:6D:E9:83...` and paste it into your **public/.well-known/assetlinks.json** file under `sha256_cert_fingerprints`. **Note**: make sure to use the app signing key fingerprint (as shown in the **Digital Asset Links JSON** at the bottom of the Google Play page) rather than the upload key fingerprint.
 
 </Collapsible>
 
