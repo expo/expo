@@ -157,14 +157,28 @@ export function setParams(
   return (navigationRef.current!.setParams as any)(params);
 }
 
+export function openExternalHref(href: string) {
+  if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
+    href = `https:${href}`;
+  }
+
+  try {
+    assertSafeExternalHref(href);
+  } catch (error) {
+    console.warn(error instanceof Error ? error.message : error);
+    return;
+  }
+
+  return Linking.openURL(href);
+}
+
 function linkToImpl(
   enqueue: (intent: RoutingIntent) => void,
   originalHref: Href | string,
   options: LinkToOptions = {}
 ) {
   const { inTransition, ...navigationOptions } = options;
-  let href: string | undefined | null =
-    typeof originalHref == 'string' ? originalHref : resolveHref(originalHref);
+  const href = resolveHref(originalHref);
 
   if (emitDomLinkEvent(href, options)) {
     return;
@@ -179,18 +193,7 @@ function linkToImpl(
       return;
     }
 
-    if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
-      href = `https:${href}`;
-    }
-
-    try {
-      assertSafeExternalHref(href);
-    } catch (error) {
-      console.warn(error instanceof Error ? error.message : error);
-      return;
-    }
-
-    Linking.openURL(href);
+    openExternalHref(href);
     return;
   }
 

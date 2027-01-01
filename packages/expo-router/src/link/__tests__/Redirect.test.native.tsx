@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { createContext, use, useState } from 'react';
+import * as ExpoLinking from 'expo-linking';
+import { createContext, StrictMode, use, useState } from 'react';
 import { Button, Linking, Text } from 'react-native';
 
 import * as routerHook from '../../hooks/useRouter';
@@ -607,4 +608,93 @@ it('does not redirect after Redirect is removed from an unfocused screen', async
   expect(screen.getByText('Open')).toBeVisible();
   expect(screen).toHavePathname('/gate');
   expect(screen.queryByText('Login', { includeHiddenElements: true })).toBeNull();
+});
+it('skips the same external href on rerender and opens it again after refocus', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+
+  await renderRouter({
+    _layout: () => <Stack activityEnabled={1} />,
+    index: function Home() {
+      const [count, setCount] = useState(0);
+      return (
+        <>
+          <Button
+            title="Increment"
+            accessibilityLabel="Increment"
+            onPress={() => setCount(count + 1)}
+          />
+          <Text>Count: {count}</Text>
+          <Redirect href="https://example.com/help" />
+        </>
+      );
+    },
+    away: () => <Text>Away</Text>,
+  });
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+
+  await act(() => fireEvent.press(screen.getByRole('button', { name: 'Increment' })));
+
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+
+  await act(() => router.push('/away'));
+  expect(screen.getByText('Count: 1', { includeHiddenElements: true })).not.toBeVisible();
+  await act(() => router.back());
+
+  expect(screen.getByText('Count: 1')).toBeVisible();
+  expect(openURL.mock.calls).toEqual([['https://example.com/help'], ['https://example.com/help']]);
+});
+
+it('retries a rejected external open on a later render and deduplicates pending and successful opens', async () => {
+  const { promise, reject } = Promise.withResolvers<true>();
+  const openURL = jest.spyOn(ExpoLinking, 'openURL').mockReturnValueOnce(promise);
+  openURL.mockResolvedValue(true);
+  const rejected = jest.fn();
+  const catchOpening = promise.catch.bind(promise);
+  // Observe the propagated rejection without leaving an unhandled promise in Jest.
+  jest.spyOn(promise, 'catch').mockImplementation((onRejected) => {
+    const result = catchOpening(onRejected);
+    void result.catch(rejected);
+    return result;
+  });
+
+  await renderRouter(
+    {
+      index: function Home() {
+        const [count, setCount] = useState(0);
+        return (
+          <>
+            <Button
+              title="Increment"
+              accessibilityLabel="Increment"
+              onPress={() => setCount(count + 1)}
+            />
+            <Redirect href="https://example.com/help" />
+          </>
+        );
+      },
+    },
+    { wrapper: StrictMode }
+  );
+
+  const increment = screen.getByRole('button', { name: 'Increment' });
+  const url = 'https://example.com/help';
+  expect(openURL.mock.calls).toEqual([[url]]);
+  await fireEvent.press(increment);
+  expect(openURL.mock.calls).toEqual([[url]]);
+
+  const error = new Error('No app can open this URL');
+  await act(async () => {
+    reject(error);
+    await promise.catch(() => {});
+  });
+  expect(openURL.mock.calls).toEqual([[url]]);
+
+  await fireEvent.press(increment);
+  expect(openURL.mock.calls).toEqual([[url], [url]]);
+  expect(rejected).toHaveBeenCalledWith(error);
+
+  await fireEvent.press(increment);
+  expect(openURL.mock.calls).toEqual([[url], [url]]);
 });
