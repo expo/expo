@@ -265,6 +265,28 @@ export interface IntentLauncherParams {
   className?: string;
 }
 
+export interface IntentChooserComponent {
+  /** The package that contains the activity. */
+  packageName: string;
+  /** The fully qualified class name of the activity. */
+  className: string;
+}
+
+export interface IntentChooserParams extends Omit<
+  IntentLauncherParams,
+  'packageName' | 'className'
+> {
+  /**
+   * Title to display in the chooser. Android ignores this for `ACTION_SEND` and
+   * `ACTION_SEND_MULTIPLE`.
+   */
+  title?: string;
+  /**
+   * Android activities to hide from the chooser.
+   */
+  excludedComponents?: IntentChooserComponent[];
+}
+
 // @needsAudit
 export interface IntentLauncherResult {
   /**
@@ -314,10 +336,32 @@ export async function startActivityAsync(
   if (!ExpoIntentLauncher.startActivity) {
     throw new UnavailabilityError('IntentLauncher', 'startActivityAsync');
   }
+  validateActivityAction(activityAction);
+  return ExpoIntentLauncher.startActivity(activityAction, params);
+}
+
+/**
+ * Opens the Android activity chooser for the given action. The promise resolves when the user
+ * returns to the app.
+ * @param activityAction The action for the activity to perform.
+ * @param params Intent and chooser parameters.
+ */
+export async function startChooserAsync(
+  activityAction: ActivityAction | string,
+  params: IntentChooserParams = {}
+): Promise<IntentLauncherResult> {
+  if (!ExpoIntentLauncher.startChooser) {
+    throw new UnavailabilityError('IntentLauncher', 'startChooserAsync');
+  }
+  validateActivityAction(activityAction);
+  const { title, excludedComponents, ...intent } = params;
+  return ExpoIntentLauncher.startChooser(activityAction, { intent, title, excludedComponents });
+}
+
+function validateActivityAction(activityAction: string): void {
   if (!activityAction || typeof activityAction !== 'string') {
     throw new TypeError(`'activityAction' argument must be a non-empty string!`);
   }
-  return ExpoIntentLauncher.startActivity(activityAction, params);
 }
 
 /**

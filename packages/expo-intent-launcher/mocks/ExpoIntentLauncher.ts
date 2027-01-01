@@ -18,6 +18,8 @@ export async function startActivity(
   return { resultCode: -1 };
 }
 
+export const startChooser = startActivity;
+
 export function openApplication(packageName: string): void {}
 
 export async function getApplicationIcon(packageName: string): Promise<string> {

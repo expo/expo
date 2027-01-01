@@ -1,13 +1,20 @@
 import {
   startActivityAsync,
+  startChooserAsync,
   ActivityAction,
   openApplication,
   getApplicationIconAsync,
+  type IntentLauncherResult,
 } from 'expo-intent-launcher';
 import React from 'react';
 import { Platform, ScrollView, Text, ToastAndroid, View, Image, StyleSheet } from 'react-native';
 
 import Button from '../components/Button';
+
+const shareParams = {
+  type: 'text/plain',
+  extra: { 'android.intent.extra.TEXT': 'Intent chooser example' },
+};
 
 export default class IntentLauncherScreen extends React.Component {
   static navigationOptions = {
@@ -19,12 +26,16 @@ export default class IntentLauncherScreen extends React.Component {
   };
 
   renderSettingsLink(title: string, activityAction: ActivityAction, intentParams = {}) {
+    return this.renderIntentButton(title, () => startActivityAsync(activityAction, intentParams));
+  }
+
+  renderIntentButton(title: string, launch: () => Promise<IntentLauncherResult>) {
     return (
       <View style={styles.section}>
         <Button
           onPress={async () => {
             try {
-              const result = await startActivityAsync(activityAction, intentParams);
+              const result = await launch();
               ToastAndroid.show(`Activity finished: ${JSON.stringify(result)}`, ToastAndroid.SHORT);
             } catch (e: any) {
               ToastAndroid.show(`An error occurred: ${e.message}`, ToastAndroid.SHORT);
@@ -107,6 +118,26 @@ export default class IntentLauncherScreen extends React.Component {
       <ScrollView style={styles.container}>
         {this.renderSettingsLink('Location Settings', ActivityAction.LOCATION_SOURCE_SETTINGS)}
         {this.renderSettingsLink('Wireless Settings', ActivityAction.WIRELESS_SETTINGS)}
+        {this.renderIntentButton('Choose an image app', () =>
+          startChooserAsync('android.intent.action.GET_CONTENT', {
+            type: 'image/*',
+            title: 'Choose an image app',
+          })
+        )}
+        {this.renderIntentButton('Share text', () =>
+          startChooserAsync('android.intent.action.SEND', shareParams)
+        )}
+        {this.renderIntentButton('Share text without Gmail', () =>
+          startChooserAsync('android.intent.action.SEND', {
+            ...shareParams,
+            excludedComponents: [
+              {
+                packageName: 'com.google.android.gm',
+                className: 'com.google.android.gm.ComposeActivityGmailExternal',
+              },
+            ],
+          })
+        )}
         {this.renderSettingsLink(
           'Application Details for Expo Go',
           ActivityAction.APPLICATION_DETAILS_SETTINGS,
