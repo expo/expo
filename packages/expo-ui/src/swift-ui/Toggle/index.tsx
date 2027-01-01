@@ -30,7 +30,8 @@ export interface ToggleProps extends CommonViewModifierProps {
 }
 
 type NativeToggleProps = Omit<ToggleProps, 'onIsOnChange'> & {
-  onIsOnChange: (event: NativeSyntheticEvent<{ isOn: boolean }>) => void;
+  mostRecentEventCount: number;
+  onIsOnChange: (event: NativeSyntheticEvent<{ isOn: boolean; eventCount: number }>) => void;
 };
 
 const ToggleNativeView = requireExpoUIView<NativeToggleProps>('ToggleView');
