@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -41,6 +42,7 @@ const ToggleNativeView = requireExpoUIView<NativeToggleProps>('ToggleView');
  */
 export function Toggle(props: ToggleProps) {
   const { children, onIsOnChange, ...restProps } = props;
+  const [mostRecentEventCount, setMostRecentEventCount] = useState(0);
 
   return (
     <ToggleNativeView
