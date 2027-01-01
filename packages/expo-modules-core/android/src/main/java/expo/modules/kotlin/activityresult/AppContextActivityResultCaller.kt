@@ -1,8 +1,6 @@
 package expo.modules.kotlin.activityresult
 
-import android.app.Activity
 import androidx.annotation.MainThread
-import expo.modules.kotlin.AppContext
 import java.io.Serializable
 
 /**
@@ -15,6 +13,9 @@ import java.io.Serializable
  */
 interface AppContextActivityResultCaller {
   /**
+   * Register contracts in a deterministic order within each module so that a restored launch
+   * can be matched to the contract that created it.
+   *
    * @see [androidx.activity.result.ActivityResultCaller.registerForActivityResult] from `androidx.activity:activity-ktx:1.4.0`.
    * @param I - input, it is preserved across Activity calls and is delivered to fallback callback
    * @param O - output
@@ -27,19 +28,16 @@ interface AppContextActivityResultCaller {
 }
 
 internal class DefaultAppContextActivityResultCaller(
-  private val activityResultsManager: ActivityResultsManager
+  private val activityResultsManager: ActivityResultsManager,
+  private val moduleName: String
 ) : AppContextActivityResultCaller {
+  // Registration order within a module is stable across Activity and process recreation.
+  private var nextContractIndex = 0
 
-  /**
-   * For the time being [fallbackCallback] is not working.
-   * There are some problems with saving and restoring the state of [activityResultsManager]
-   * connected with [Activity]'s lifecycle and [AppContext] lifespan. So far, we've failed with identifying
-   * what parts of the application outlive the Activity destruction (especially [AppContext] and other bridge-related parts).
-   */
   override suspend fun <I : Serializable, O> registerForActivityResult(
     contract: AppContextActivityResultContract<I, O>,
     fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
   ): AppContextActivityResultLauncher<I, O> {
-    return activityResultsManager.registerForActivityResult(contract, fallbackCallback)
+    return activityResultsManager.registerForActivityResult("$moduleName#${nextContractIndex++}", contract, fallbackCallback)
   }
 }

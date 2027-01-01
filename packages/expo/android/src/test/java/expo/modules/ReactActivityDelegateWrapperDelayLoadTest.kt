@@ -3,6 +3,7 @@ package expo.modules
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.ReactApplication
@@ -17,6 +18,9 @@ import expo.modules.core.interfaces.Package
 import expo.modules.core.interfaces.ReactActivityHandler
 import expo.modules.core.interfaces.ReactActivityHandler.DelayLoadAppHandler
 import expo.modules.core.interfaces.ReactActivityLifecycleListener
+import expo.modules.kotlin.activityresult.AppContextActivityResultContract
+import expo.modules.kotlin.activityresult.AppContextActivityResultRegistry
+import expo.modules.kotlin.providers.CurrentActivityProvider
 import io.mockk.MockKAnnotations
 import io.mockk.every
 import io.mockk.impl.annotations.RelaxedMockK
@@ -33,13 +37,17 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = MockApplication::class)
@@ -170,6 +178,41 @@ internal class ReactActivityDelegateWrapperDelayLoadTest {
     verify(exactly = 1) { spyDelegateWrapper.onDestroy() }
     verify(exactly = 1) { spyDelegate.onPause() }
     verify(exactly = 1) { spyDelegate.onDestroy() }
+  }
+
+  @Test
+  fun `a throwing activity result callback still forwards the return to React Native`() = runTest {
+    every { ExpoModulesPackage.Companion.packageList } returns listOf(mockPackageWithoutDelay)
+    activityController = Robolectric.buildActivity(MockActivity::class.java)
+      .also {
+        val host = it.get()
+        (host.application as MockApplication).bindCurrentActivity(host)
+      }
+      .setup()
+    val wrapper = activity.reactActivityDelegate as ReactActivityDelegateWrapper
+    val delegate = wrapper.delegate
+    val registry = AppContextActivityResultRegistry(object : CurrentActivityProvider {
+      override val currentActivity = activity
+    })
+    val contract = object : AppContextActivityResultContract<String, String> {
+      override fun createIntent(context: Context, input: String) = Intent("test.activity.result")
+      override fun parseResult(input: String, resultCode: Int, intent: Intent?) = input
+    }
+    val failure = IllegalStateException("Activity result recipient failed")
+    var callbackCalls = 0
+    registry.register("throwing", activity, contract) { _, _ -> error("Unexpected fallback") }.launch("photo") {
+      callbackCalls++
+      throw failure
+    }
+    val requestCode = shadowOf(activity).nextStartedActivityForResult.requestCode
+    val data = Intent().putExtra("result", "photo")
+
+    val result = runCatching { wrapper.onActivityResult(requestCode, Activity.RESULT_OK, data) }
+
+    assertEquals(1, callbackCalls)
+    verify(exactly = 1) { delegate.onActivityResult(requestCode, Activity.RESULT_OK, data) }
+    assertTrue(result.isSuccess)
+    assertTrue(ShadowLog.getLogsForTag("ReactActivityDelegate").any { it.throwable === failure })
   }
 
   @Test

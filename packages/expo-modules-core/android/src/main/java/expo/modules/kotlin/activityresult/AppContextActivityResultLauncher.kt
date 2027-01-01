@@ -3,6 +3,7 @@ package expo.modules.kotlin.activityresult
 import androidx.activity.result.ActivityResultCallback
 import androidx.activity.result.contract.ActivityResultContract
 import java.io.Serializable
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
@@ -23,6 +24,10 @@ abstract class AppContextActivityResultLauncher<I : Serializable, O> {
   abstract fun launch(input: I, callback: ActivityResultCallback<O>)
 
   suspend fun launch(input: I): O = suspendCancellableCoroutine { continuation ->
+    launchSuspending(input, continuation)
+  }
+
+  internal open fun launchSuspending(input: I, continuation: CancellableContinuation<O>) {
     launch(input) { output ->
       // avoids IllegalStateException: Already resumed - a rare crash likely due to race condition in lifecycle events
       if (continuation.isActive) {
