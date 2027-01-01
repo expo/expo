@@ -15,6 +15,14 @@ it('has a default config', () => {
   ).not.toThrow();
 });
 
+it('applies to JSX files', async () => {
+  const linter = new eslint.ESLint({
+    overrideConfigFile: true,
+    overrideConfig: require(configFile),
+  });
+  await expect(linter.calculateConfigForFile('component.jsx')).resolves.toBeDefined();
+});
+
 it('lints with the default config', async () => {
   const results = await lintAsync(
     {

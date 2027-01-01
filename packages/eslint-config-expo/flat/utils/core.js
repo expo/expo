@@ -72,6 +72,10 @@ module.exports = [
     },
   },
   {
+    // ESLint only lints .js, .mjs and .cjs files unless a config names other extensions.
+    files: ['**/*.jsx'],
+  },
+  {
     files: ['**/metro.config.js'],
 
     languageOptions: {
