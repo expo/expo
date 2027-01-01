@@ -1,6 +1,6 @@
 {
   "platforms": ["apple", "android"],
   "android": {
-    "modules": ["expo.modules.easclient.EASClientModule"]
+    "modules": [{ "class": "expo.modules.easclient.EASClientModule", "name": "EASClient" }]
   }
 }

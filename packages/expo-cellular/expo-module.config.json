@@ -1,7 +1,7 @@
 {
   "platforms": ["apple", "android", "web"],
   "android": {
-    "modules": ["expo.modules.cellular.CellularModule"],
+    "modules": [{ "class": "expo.modules.cellular.CellularModule", "name": "ExpoCellular" }],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.cellular",

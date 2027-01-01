@@ -8,12 +8,13 @@ import android.util.Log
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 const val moduleName = "ExpoCellular"
 
-class CellularModule : Module() {
+class CellularModule : Module(), LazyModuleDefinition {
   override fun definition() = ModuleDefinition {
     Name(moduleName)
 

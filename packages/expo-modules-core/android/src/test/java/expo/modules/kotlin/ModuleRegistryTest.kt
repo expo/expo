@@ -1,12 +1,16 @@
 package expo.modules.kotlin
 
+import android.view.View
 import com.google.common.truth.Truth
+import expo.modules.kotlin.events.EventName
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import io.mockk.mockk
 import org.junit.Assert
 import org.junit.Test
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicInteger
 
 class M1 : Module() {
   override fun definition() = ModuleDefinition {
@@ -17,6 +21,28 @@ class M1 : Module() {
 class M2 : Module() {
   override fun definition() = ModuleDefinition {
     Name("m2")
+  }
+}
+
+class LazyM3 : Module(), LazyModuleDefinition {
+  override fun definition() = ModuleDefinition {
+    builds.incrementAndGet()
+    Name("m3")
+  }
+
+  companion object {
+    val builds = AtomicInteger()
+  }
+}
+
+class EagerM4 : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("m4")
+    OnCreate { onCreateCalls.incrementAndGet() }
+  }
+
+  companion object {
+    val onCreateCalls = AtomicInteger()
   }
 }
 
@@ -80,5 +106,40 @@ class ModuleRegistryTest {
 
     Truth.assertThat(holder).isNotNull()
     Truth.assertThat(holder).isSameInstanceAs(moduleRegistry.getModuleHolder("m1"))
+  }
+
+  @Test
+  fun `should not build lazy definitions to register modules, post events or look up views`() {
+    LazyM3.builds.set(0)
+    EagerM4.onCreateCalls.set(0)
+    val provider = object : ModulesProvider {
+      override fun getModulesMap(): Map<Class<out Module>, String?> {
+        return mapOf(
+          LazyM3::class.java to "m3",
+          EagerM4::class.java to null
+        )
+      }
+    }
+    val moduleRegistry = ModuleRegistry(WeakReference(mockk()))
+
+    moduleRegistry.register(provider)
+    moduleRegistry.post(EventName.ACTIVITY_ENTERS_FOREGROUND)
+    moduleRegistry.postOnCreate()
+    moduleRegistry.post(EventName.ACTIVITY_ENTERS_BACKGROUND)
+    moduleRegistry.post(EventName.ON_NEW_INTENT, Unit)
+    moduleRegistry.post(EventName.ON_ACTIVITY_RESULT, Unit, Unit)
+    moduleRegistry.registerActivityContracts()
+
+    Truth.assertThat(moduleRegistry.hasModule("m3")).isTrue()
+    Truth.assertThat(moduleRegistry.getModule("m3")).isInstanceOf(LazyM3::class.java)
+    Truth.assertThat(moduleRegistry.getModule<LazyM3>()).isNotNull()
+    Truth.assertThat(moduleRegistry.getModuleHolder(View::class.java)).isNull()
+    Truth.assertThat(moduleRegistry.getViewDefinition(moduleRegistry.getModuleHolder("m3")!!, "m3")).isNull()
+    Truth.assertThat(EagerM4.onCreateCalls.get()).isEqualTo(1)
+
+    moduleRegistry.post(EventName.MODULE_DESTROY)
+    moduleRegistry.cleanUp()
+
+    Truth.assertThat(LazyM3.builds.get()).isEqualTo(0)
   }
 }

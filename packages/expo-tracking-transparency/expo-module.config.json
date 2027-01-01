@@ -1,7 +1,12 @@
 {
   "platforms": ["apple", "android"],
   "android": {
-    "modules": ["expo.modules.trackingtransparency.TrackingTransparencyModule"],
+    "modules": [
+      {
+        "class": "expo.modules.trackingtransparency.TrackingTransparencyModule",
+        "name": "ExpoTrackingTransparency"
+      }
+    ],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.trackingtransparency",

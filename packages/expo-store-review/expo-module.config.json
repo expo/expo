@@ -1,7 +1,9 @@
 {
   "platforms": ["apple", "android"],
   "android": {
-    "modules": ["expo.modules.storereview.StoreReviewModule"],
+    "modules": [
+      { "class": "expo.modules.storereview.StoreReviewModule", "name": "ExpoStoreReview" }
+    ],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.storereview",

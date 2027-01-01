@@ -4,12 +4,13 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import androidx.appcompat.view.ContextThemeWrapper
 import com.google.android.material.color.MaterialColors
 
-class ExpoRouterModule : Module() {
+class ExpoRouterModule : Module(), LazyModuleDefinition {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 

@@ -2,11 +2,12 @@ package expo.modules.linking
 
 import android.net.Uri
 import androidx.core.os.bundleOf
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.lang.ref.WeakReference
 
-class ExpoLinkingModule : Module() {
+class ExpoLinkingModule : Module(), LazyModuleDefinition {
   companion object {
     var initialURL: Uri? = null
     var onURLReceivedObservers: MutableSet<((Uri?) -> Unit)> = mutableSetOf()

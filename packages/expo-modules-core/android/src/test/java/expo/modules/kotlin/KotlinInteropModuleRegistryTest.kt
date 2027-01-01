@@ -7,6 +7,7 @@ import com.google.common.truth.Truth
 import expo.modules.PromiseMock
 import expo.modules.PromiseState
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicInteger
 import expo.modules.kotlin.types.OptimizedRecord
 
 private class TestException : CodedException("Something went wrong")
@@ -57,6 +59,18 @@ private class TestModule2 : Module() {
     }
     View(View::class) {
     }
+  }
+}
+
+private class LazyTestModule : Module(), LazyModuleDefinition {
+  override fun definition() = ModuleDefinition {
+    builds.incrementAndGet()
+    Name("lazy-test")
+    AsyncFunction("f1") { 42 }
+  }
+
+  companion object {
+    val builds = AtomicInteger()
   }
 }
 
@@ -158,5 +172,34 @@ class KotlinInteropModuleRegistryTest {
       Truth.assertThat(promise.state).isEqualTo(PromiseState.REJECTED)
       Truth.assertThat(promise.rejectMessage).contains(expected)
     }
+  }
+
+  @Test
+  fun `should not build lazy definitions to export view managers`() {
+    LazyTestModule.builds.set(0)
+    val registry = KotlinInteropModuleRegistry(
+      object : ModulesProvider {
+        override fun getModulesMap(): Map<Class<out Module>, String?> = mapOf(
+          TestModule2::class.java to null,
+          LazyTestModule::class.java to "lazy-test"
+        )
+      },
+      mockk(relaxed = true),
+      WeakReference(mockk(relaxed = true))
+    )
+
+    Truth.assertThat(registry.hasModule("lazy-test")).isTrue()
+    Truth.assertThat(registry.exportViewManagerDelegates().map { it.moduleHolder.name }).contains("test-2")
+    Truth.assertThat(registry.exportViewManagerDelegates().map { it.moduleHolder.name }).doesNotContain("lazy-test")
+    Truth.assertThat(registry.viewManagersMetadata().keys).contains("test-2")
+    Truth.assertThat(LazyTestModule.builds.get()).isEqualTo(0)
+
+    val promise = PromiseMock()
+    registry.callMethod("lazy-test", "f1", JavaOnlyArray(), promise)
+    registry.callMethod("lazy-test", "f1", JavaOnlyArray(), PromiseMock())
+
+    Truth.assertThat(promise.state).isEqualTo(PromiseState.RESOLVED)
+    Truth.assertThat(promise.resolveValue).isEqualTo(42)
+    Truth.assertThat(LazyTestModule.builds.get()).isEqualTo(1)
   }
 }

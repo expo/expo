@@ -11,6 +11,7 @@ import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityManager
 import com.google.android.play.core.integrity.model.StandardIntegrityErrorCode
 import com.google.android.play.core.integrity.StandardIntegrityException
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.Promise
@@ -19,7 +20,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 
-class IntegrityModule : Module() {
+class IntegrityModule : Module(), LazyModuleDefinition {
   private var integrityTokenProvider: StandardIntegrityManager.StandardIntegrityTokenProvider? =
     null
   private var integrityTokenException: Exception? = null

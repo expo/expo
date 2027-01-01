@@ -6,7 +6,7 @@
   },
   "android": {
     "modules": [
-      "expo.modules.maps.MapsModule",
+      { "class": "expo.modules.maps.MapsModule", "name": "ExpoMaps" },
       "expo.modules.maps.GoogleMapsModule",
       "expo.modules.maps.StreetViewModule"
     ],

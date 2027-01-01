@@ -2,13 +2,14 @@ package expo.modules.notifications.topics
 
 import com.google.firebase.messaging.FirebaseMessaging
 import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 private const val TOPIC_SUBSCRIBE_FAIL_CODE = "E_TOPIC_SUBSCRIBE_FAILED"
 private const val TOPIC_UNSUBSCRIBE_FAIL_CODE = "E_TOPIC_UNSUBSCRIBE_FAILED"
 
-class TopicSubscriptionModule : Module() {
+class TopicSubscriptionModule : Module(), LazyModuleDefinition {
   override fun definition() = ModuleDefinition {
     Name("ExpoTopicSubscriptionModule")
 

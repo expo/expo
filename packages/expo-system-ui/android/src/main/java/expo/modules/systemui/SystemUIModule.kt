@@ -8,12 +8,13 @@ import android.graphics.drawable.ColorDrawable
 import androidx.appcompat.app.AppCompatDelegate
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Queues
+import expo.modules.kotlin.modules.LazyModuleDefinition
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 const val PREFERENCE_KEY = "expoRootBackgroundColor"
 
-class SystemUIModule : Module() {
+class SystemUIModule : Module(), LazyModuleDefinition {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
   private val prefs: SharedPreferences
