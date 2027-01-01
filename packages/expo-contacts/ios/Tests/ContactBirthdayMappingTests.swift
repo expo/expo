@@ -29,4 +29,16 @@ struct ContactBirthdayMappingTests {
     #expect(contact.nonGregorianBirthday?.month == 5)
     #expect(contact.nonGregorianBirthday?.day == 15)
   }
+
+  @Test
+  func `a patch that sets the birthdays fetches their keys`() {
+    var record = PatchContactRecord()
+    record.birthday = .value(ContactDateNext(year: 1990, month: 5, day: 15))
+    record.nonGregorianBirthday = .value(nil)
+
+    let keys = CNKeyDescriptorMapper.map(from: record).compactMap { $0 as? String }
+
+    #expect(keys.contains(CNContactBirthdayKey))
+    #expect(keys.contains(CNContactNonGregorianBirthdayKey))
+  }
 }
