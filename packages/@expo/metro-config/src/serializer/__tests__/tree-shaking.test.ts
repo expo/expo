@@ -1231,7 +1231,6 @@ it(`removes unused exports`, async () => {
   `);
 });
 
-
 it(`keeps exported bindings that are only assigned`, async () => {
   const [, [artifact]] = await serializeShakingAsync({
     'index.js': `
