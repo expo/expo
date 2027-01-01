@@ -86,6 +86,8 @@ class CNKeyDescriptorMapper {
     appendKey(ifPresent: patchRecord.phoneticFamilyName, key: CNContactPhoneticFamilyNameKey, to: &keys)
     appendKey(ifPresent: patchRecord.phoneticCompanyName, key: CNContactPhoneticOrganizationNameKey, to: &keys)
     appendKey(ifPresent: patchRecord.note, key: CNContactNoteKey, to: &keys)
+    appendKey(ifPresent: patchRecord.birthday, key: CNContactBirthdayKey, to: &keys)
+    appendKey(ifPresent: patchRecord.nonGregorianBirthday, key: CNContactNonGregorianBirthdayKey, to: &keys)
     appendKey(ifPresent: patchRecord.image, key: CNContactImageDataKey, to: &keys)
     appendKey(ifPresent: patchRecord.emails, key: CNContactEmailAddressesKey, to: &keys)
     appendKey(ifPresent: patchRecord.phones, key: CNContactPhoneNumbersKey, to: &keys)
