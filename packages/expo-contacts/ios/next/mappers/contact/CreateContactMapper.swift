@@ -25,6 +25,8 @@ class CreateContactMapper {
     contact.departmentName = record.department ?? ""
     contact.phoneticOrganizationName = record.phoneticCompanyName ?? ""
     contact.note = record.note ?? ""
+    try BirthdayMapper().apply(record.birthday, to: contact)
+    try NonGregorianBirthdayMapper().apply(record.nonGregorianBirthday, to: contact)
 
     if let imageUri = record.image {
       contact.imageData = try imageService.imageData(from: imageUri)
