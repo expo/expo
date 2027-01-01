@@ -14,6 +14,7 @@ struct BirthdayFieldsTests {
 
     let contact = try CreateContactMapper(imageService: ImageService(appContext: nil)).toCNMutableContact(record)
 
+    #expect(contact.birthday?.calendar?.identifier == .gregorian)
     #expect(contact.birthday?.year == 1990)
     #expect(contact.birthday?.month == 5)
     #expect(contact.birthday?.day == 15)
@@ -32,5 +33,11 @@ struct BirthdayFieldsTests {
     let keys = CNKeyDescriptorMapper.map(from: record).compactMap { $0 as? String }
 
     #expect(keys == [CNContactBirthdayKey, CNContactNonGregorianBirthdayKey])
+  }
+
+  @Test
+  func `update covers both birthdays`() {
+    #expect(CNContact.allUpdatableKeys.contains(CNContactBirthdayKey))
+    #expect(CNContact.allUpdatableKeys.contains(CNContactNonGregorianBirthdayKey))
   }
 }
