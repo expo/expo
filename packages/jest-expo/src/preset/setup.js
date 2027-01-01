@@ -44,16 +44,30 @@ if (typeof globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__ === 'undefined') {
   globalThis.window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = globalThis.__REACT_DEVTOOLS_GLOBAL_HOOK__;
 }
 
-const mockImageLoader = {
+// Find the platform from the `Image` file that Jest resolves. Loading `Platform` here would stop
+// tests from mocking the modules it reads. `process.env.EXPO_OS` is not set here in apps, because
+// Jest doesn't transform this file there.
+const isAndroid = require.resolve('react-native/Libraries/Image/Image').endsWith('.android.js');
+
+Object.defineProperty(mockNativeModules, 'ImageLoader', {
+  configurable: true,
+  enumerable: true,
+  get: () => ({
+    // The native module returns an array on iOS and an object on Android.
+    getSize: jest.fn(async () => (isAndroid ? { width: 320, height: 240 } : [320, 240])),
+    getSizeWithHeaders: jest.fn(async () => ({ width: 320, height: 240 })),
+    prefetchImage: jest.fn(async () => true),
+    queryCache: jest.fn(async () => ({})),
+  }),
+});
+Object.defineProperty(mockNativeModules, 'ImageViewManager', {
   configurable: true,
   enumerable: true,
   get: () => ({
     prefetchImage: jest.fn(),
     getSize: jest.fn((uri, success) => process.nextTick(() => success(320, 240))),
   }),
-};
-Object.defineProperty(mockNativeModules, 'ImageLoader', mockImageLoader);
-Object.defineProperty(mockNativeModules, 'ImageViewManager', mockImageLoader);
+});
 
 Object.defineProperty(mockNativeModules, 'LinkingManager', {
   configurable: true,
