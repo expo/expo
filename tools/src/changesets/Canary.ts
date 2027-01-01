@@ -5,7 +5,7 @@ import semver from 'semver';
 
 import { EXPO_DIR } from '../Constants';
 import { runTurboTasksAsync } from '../Turbo';
-import { spawnAsync } from '../Utils';
+import { spawnAsync, spawnJSONCommandAsync } from '../Utils';
 import {
   getReleasePublishEnv,
   getReleaseTagAsync,
@@ -20,6 +20,16 @@ import {
 
 type CanaryOptions = { branchName: string; dryRun: boolean };
 type Manifest = { name: string; version: string; private?: boolean; path: string };
+type TurboDryRun = { tasks: { task: string; package: string; command: string }[] };
+
+// SwiftPM apps link ExpoModulesCore only precompiled, and the debug-only dev packages only as a
+// prebuilt Debug and Release pair, so canaries must ship their iOS prebuilds.
+const IOS_PREBUILD_ROOT_PACKAGES = [
+  'expo-modules-core',
+  'expo-dev-launcher',
+  'expo-dev-menu',
+  'expo-dev-menu-interface',
+];
 
 export async function runCanaryAsync(options: CanaryOptions): Promise<void> {
   const manifests = await readPublicManifestsAsync(EXPO_DIR);
@@ -51,17 +61,63 @@ export async function runCanaryAsync(options: CanaryOptions): Promise<void> {
   );
   await updateVersionDerivedFilesAsync(versionedPackages, true);
   await refreshPnpmLockfileAsync();
-  await runTurboTasksAsync(['build']);
+  await publishCanaryAsync(options);
+}
 
-  // Precompiling every native package does not fit in the canary job timeout. Canaries ship
-  // without prebuilds, so apps build their native code from source.
-  const env = { ...getReleasePublishEnv(), EXPO_PUBLISH_SKIP_PREBUILDS: '1' };
+const defaultPublishDependencies = {
+  runTurboTasksAsync,
+  spawnJSONCommandAsync,
+  packChangesetsAsync,
+  getReleaseTagAsync,
+  runChangesetsAsync,
+};
+
+export async function publishCanaryAsync(
+  options: CanaryOptions,
+  dependencies = defaultPublishDependencies
+): Promise<void> {
+  await dependencies.runTurboTasksAsync(['build']);
+  const iosPrebuildPackages = await getIosPrebuildPackagesAsync(
+    IOS_PREBUILD_ROOT_PACKAGES,
+    dependencies.spawnJSONCommandAsync
+  );
+  await dependencies.runTurboTasksAsync(['precompile-ios'], {
+    filters: IOS_PREBUILD_ROOT_PACKAGES,
+  });
+
+  // Precompiling every native package does not fit in the canary job timeout. Other packages and
+  // all Android prebuilds are skipped, so apps build that native code from source.
+  const env = {
+    ...getReleasePublishEnv(),
+    EXPO_PUBLISH_SKIP_PREBUILDS: '1',
+    EXPO_PUBLISH_IOS_PREBUILD_PACKAGES: iosPrebuildPackages.join(','),
+  };
   if (options.dryRun) {
-    await packChangesetsAsync('expo-canary-pack-', env);
+    await dependencies.packChangesetsAsync('expo-canary-pack-', env);
   } else {
-    const tag = await getReleaseTagAsync(options.branchName, 'canary');
-    await runChangesetsAsync(['publish', '--tag', tag, '--no-git-tag'], spawnAsync, env);
+    const tag = await dependencies.getReleaseTagAsync(options.branchName, 'canary');
+    await dependencies.runChangesetsAsync(
+      ['publish', '--tag', tag, '--no-git-tag'],
+      spawnAsync,
+      env
+    );
   }
+}
+
+async function getIosPrebuildPackagesAsync(
+  roots: string[],
+  spawnJSON: typeof spawnJSONCommandAsync
+): Promise<string[]> {
+  const { tasks } = await spawnJSON<TurboDryRun>('pnpm', [
+    'turbo',
+    'run',
+    'precompile-ios',
+    ...roots.map((name) => `--filter=${name}`),
+    '--dry=json',
+  ]);
+  return tasks
+    .filter(({ task, command }) => task === 'precompile-ios' && command !== '<NONEXISTENT>')
+    .map(({ package: name }) => name);
 }
 
 export function getCanaryBumpType(
