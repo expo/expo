@@ -3,6 +3,8 @@ import { use, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { internalNavigationEvents } from '../../../global-state/internalNavigationEvents';
+// The internal router exposes `linkTo`, which carries the private zoom option like a preview commit.
+import { router as internalRouter } from '../../../global-state/router';
 import { router } from '../../../imperative-api';
 import Stack from '../../../layouts/Stack';
 import { renderRouter } from '../../../testing-library';
@@ -175,16 +177,13 @@ async function navigateViaPreviewZoomLink() {
   await act(() => router.prefetch('/dest'));
   unsubscribe();
   expect(previewKey).toBeDefined();
+  // The zoom source id rides as a private navigation option, just like a preview tap commit.
   await act(() =>
-    router.navigate(
-      {
-        pathname: '/dest',
-        params: {
-          __internal_expo_router_zoom_transition_source_id: 'preview-source',
-        },
-      },
-      { __internal__PreviewKey: previewKey }
-    )
+    internalRouter.linkTo('/dest', {
+      event: 'NAVIGATE',
+      __internal__PreviewKey: previewKey,
+      __internal__zoomTransitionSourceId: 'preview-source',
+    })
   );
   expect(screen.getByTestId('dest-page')).toBeVisible();
 }

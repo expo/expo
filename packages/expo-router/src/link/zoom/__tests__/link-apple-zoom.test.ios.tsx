@@ -4,6 +4,7 @@ import { Button, Pressable, Text, View } from 'react-native';
 import { Link, Stack, router, useLocalSearchParams, useRouter } from '../../../index';
 import Tabs from '../../../layouts/Tabs';
 import { NativeTabs } from '../../../native-tabs';
+import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../../../navigationParams';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from '../../../testing-library';
 import {
   NativeLinkPreview,
@@ -32,6 +33,25 @@ jest.mock('expo', () => {
           </View>
         );
       }
+      if (
+        moduleName === 'ExpoRouterNativeLinkPreview' &&
+        viewName === 'LinkZoomTransitionAlignmentRectDetector'
+      ) {
+        return ({
+          children,
+          identifier,
+          disableForceFlatten,
+          ...props
+        }: ComponentProps<typeof LinkZoomTransitionAlignmentRectDetector> &
+          ComponentProps<typeof View> & { disableForceFlatten?: boolean }) => (
+          <View
+            {...props}
+            testID={disableForceFlatten ? 'zoom-target' : 'inactive-zoom-target'}
+            nativeID={identifier}>
+            {children}
+          </View>
+        );
+      }
       return expo.requireNativeView(moduleName, viewName);
     },
   };
@@ -54,14 +74,6 @@ jest.mock('../../preview/native', () => {
   }
   return {
     ...native,
-    LinkZoomTransitionAlignmentRectDetector: ({
-      children,
-      identifier,
-    }: ComponentProps<typeof LinkZoomTransitionAlignmentRectDetector>) => (
-      <View testID="zoom-target" nativeID={identifier}>
-        {children}
-      </View>
-    ),
     LinkZoomTransitionEnabler: ({
       zoomTransitionSourceIdentifier,
     }: ComponentProps<typeof LinkZoomTransitionEnabler>) => (
@@ -151,6 +163,61 @@ it('zooms from an accessible link and can reopen after returning to the same scr
   expect(warn).not.toHaveBeenCalled();
 });
 
+it('keeps the zoom source id out of the link href', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail?size=large" asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    detail: () => <Text>Detail</Text>,
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  // The zoom source id travels as a private navigation option, so it never enters the href.
+  const linkHref: unknown = screen.getByRole('link', { name: 'Open detail' }).props.href;
+  expect(linkHref).toBe('/detail?size=large');
+  expect(linkHref).not.toContain(INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME);
+});
+
+it('gives the pushed layout sole ownership of the zoom for a nested destination', async () => {
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'detail/_layout': () => (
+      <View testID="detail-layout" style={{ flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
+    ),
+    'detail/index': () => (
+      <Link.AppleZoomTarget>
+        <Text>Detail</Text>
+      </Link.AppleZoomTarget>
+    ),
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  await fireEvent.press(screen.getByText('Open detail'));
+  expect(screen.getByText('Detail')).toBeVisible();
+
+  // Only the presented layout claims the zoom, so there is a single enabler. A nested navigator
+  // never claims it a second time, and the one owner pairs the destination with the source.
+  expect(screen.getAllByTestId('zoom-enabler')).toHaveLength(1);
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
+  expect(screen.getByTestId('zoom-target')).toHaveProp('nativeID', sourceId);
+});
+
 it('zooms only the marked children when the caption opens the link', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
@@ -194,6 +261,98 @@ it('zooms only the marked children when the caption opens the link', async () =>
   expect(screen.getByText('Caption')).toBeVisible();
 });
 
+it('preserves AppleZoomTarget child state when dismissing to an existing screen', async () => {
+  function Photo() {
+    const [label, setLabel] = useState('Show photo');
+    return <Button title={label} onPress={() => setLabel('Photo shown')} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => <Link href="/detail">Open detail</Link>,
+    detail: () => (
+      <>
+        <Link.AppleZoomTarget>
+          <Photo />
+        </Link.AppleZoomTarget>
+        <Link href="/other" push>
+          Open other
+        </Link>
+      </>
+    ),
+    other: () => (
+      <Link href="/detail" dismissTo asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Dismiss to detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  await fireEvent.press(screen.getByText('Open other'));
+  await fireEvent.press(screen.getByText('Dismiss to detail'));
+
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('inactive-zoom-target')).toBeVisible();
+  expect(screen.queryByTestId('zoom-target')).toBeNull();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+});
+
+it('preserves the original zoom source when dismissing to an existing zoomed screen', async () => {
+  function Photo() {
+    const [label, setLabel] = useState('Show photo');
+    return <Button title={label} onPress={() => setLabel('Photo shown')} />;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Open detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+    detail: () => (
+      <>
+        <Link.AppleZoomTarget>
+          <Photo />
+        </Link.AppleZoomTarget>
+        <Link href="/other" push>
+          Open other
+        </Link>
+      </>
+    ),
+    other: () => (
+      <Link href="/detail" dismissTo asChild>
+        <Link.Trigger withAppleZoom>
+          <Pressable>
+            <Text>Dismiss to detail</Text>
+          </Pressable>
+        </Link.Trigger>
+      </Link>
+    ),
+  });
+
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+  await fireEvent.press(screen.getByText('Open detail'));
+  await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
+  await fireEvent.press(screen.getByText('Open other'));
+  await fireEvent.press(screen.getByText('Dismiss to detail'));
+
+  expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('zoom-target')).toHaveProp('nativeID', sourceId);
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
+});
+
 it('keeps the target interactive on a plain visit and measures it on a zoom visit', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
@@ -223,6 +382,7 @@ it('keeps the target interactive on a plain visit and measures it on a zoom visi
   await fireEvent.press(screen.getByText('Open plain'));
   await fireEvent.press(screen.getByRole('button', { name: 'Show photo' }));
   expect(screen.getByRole('button', { name: 'Photo shown' })).toBeVisible();
+  expect(screen.getByTestId('inactive-zoom-target')).toBeVisible();
   expect(screen.queryByTestId('zoom-target')).toBeNull();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
 

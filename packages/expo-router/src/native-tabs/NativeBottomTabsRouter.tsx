@@ -1,6 +1,7 @@
 import {
   appendInternalExpoRouterParams,
   getInternalExpoRouterParams,
+  getZoomTransitionSourceId,
   INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
@@ -114,12 +115,10 @@ export const NativeBottomTabsRouter = extendRouterActions(
               action.payload.params
             );
 
-            if (process.env.NODE_ENV !== 'production') {
-              if (expoParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]) {
-                console.warn(
-                  'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-                );
-              }
+            if (process.env.NODE_ENV !== 'production' && getZoomTransitionSourceId(action)) {
+              console.warn(
+                'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
+              );
             }
 
             // Zoom transition needs to be disabled for navigation inside tabs

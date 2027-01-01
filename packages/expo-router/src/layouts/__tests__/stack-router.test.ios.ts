@@ -1,4 +1,5 @@
 import {
+  INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
 } from '../../navigationParams';
@@ -330,46 +331,35 @@ test('singular replace uses the params retained from the prepared route', () => 
   expect(result.browserHistory).toEqual({ type: 'replace' });
 });
 
-test('replace applies new params and keeps the prepared zoom screen ID for the same source', () => {
+const preparedDetailState: StackNavigationState<{
+  index: undefined;
+  detail: { tab: string };
+}> = {
+  stale: false,
+  type: 'stack',
+  key: 'navigator:root',
+  routeKeySeq: 2,
+  index: 0,
+  routeNames: ['index', 'detail'],
+  routes: [
+    { key: 'index:0', name: 'index' },
+    { key: 'detail:1', name: 'detail', isPreloaded: true, params: { tab: 'overview' } },
+  ],
+};
+
+test('replace stamps the zoom source and screen ID on the replaced route', () => {
   const router = StackRouter({});
-  const state: StackNavigationState<{
-    index: undefined;
-    detail: {
-      tab: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: string;
-    };
-  }> = {
-    stale: false,
-    type: 'stack',
-    key: 'navigator:root',
-    routeKeySeq: 2,
-    index: 0,
-    routeNames: ['index', 'detail'],
-    routes: [
-      { key: 'index:0', name: 'index' },
-      {
-        key: 'detail:1',
-        name: 'detail',
-        isPreloaded: true,
-        params: {
-          tab: 'overview',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
-        },
-      },
-    ],
+  const action = StackActions.replace('detail', { tab: 'activity' });
+  const zoomAction = {
+    ...action,
+    payload: { ...action.payload, __internal__zoomTransitionSourceId: 'source' },
   };
 
   const result = expectHandled(
-    router.getStateForAction(
-      state,
-      StackActions.replace('detail', {
-        tab: 'activity',
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-      }),
-      { routeNames: state.routeNames, routeGetIdList: {} }
-    )
+    router.getStateForAction(preparedDetailState, zoomAction, {
+      routeNames: preparedDetailState.routeNames,
+      routeGetIdList: {},
+    })
   );
 
   expect(result.state.routes).toEqual([
@@ -385,100 +375,38 @@ test('replace applies new params and keeps the prepared zoom screen ID for the s
   ]);
 });
 
-test('replace does not keep the prepared zoom screen ID for a different source', () => {
+test('replace without a zoom source id leaves the route free of zoom params', () => {
   const router = StackRouter({});
-  const state: StackNavigationState<{
-    index: undefined;
-    detail: {
-      tab: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: string;
-    };
-  }> = {
-    stale: false,
-    type: 'stack',
-    key: 'navigator:root',
-    routeKeySeq: 2,
-    index: 0,
-    routeNames: ['index', 'detail'],
-    routes: [
-      { key: 'index:0', name: 'index' },
-      {
-        key: 'detail:1',
-        name: 'detail',
-        isPreloaded: true,
-        params: {
-          tab: 'overview',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
-        },
-      },
-    ],
-  };
 
   const result = expectHandled(
     router.getStateForAction(
-      state,
-      StackActions.replace('detail', {
-        tab: 'activity',
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'other-source',
-      }),
-      { routeNames: state.routeNames, routeGetIdList: {} }
+      preparedDetailState,
+      StackActions.replace('detail', { tab: 'activity' }),
+      {
+        routeNames: preparedDetailState.routeNames,
+        routeGetIdList: {},
+      }
     )
   );
 
   expect(result.state.routes).toEqual([
-    {
-      key: 'detail:1',
-      name: 'detail',
-      params: {
-        tab: 'activity',
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'other-source',
-      },
-    },
+    { key: 'detail:1', name: 'detail', params: { tab: 'activity' } },
   ]);
 });
 
-test('popTo applies new params and keeps the prepared zoom screen ID for the same source', () => {
+test('popTo stamps the zoom source and screen ID on a preloaded route', () => {
   const router = StackRouter({});
-  const state: StackNavigationState<{
-    index: undefined;
-    detail: {
-      tab: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: string;
-      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: string;
-    };
-  }> = {
-    stale: false,
-    type: 'stack',
-    key: 'navigator:root',
-    routeKeySeq: 2,
-    index: 0,
-    routeNames: ['index', 'detail'],
-    routes: [
-      { key: 'index:0', name: 'index' },
-      {
-        key: 'detail:1',
-        name: 'detail',
-        isPreloaded: true,
-        params: {
-          tab: 'overview',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-          [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
-        },
-      },
-    ],
+  const action = StackActions.popTo('detail', { tab: 'activity' });
+  const zoomAction = {
+    ...action,
+    payload: { ...action.payload, __internal__zoomTransitionSourceId: 'source' },
   };
 
   const result = expectHandled(
-    router.getStateForAction(
-      state,
-      StackActions.popTo('detail', {
-        tab: 'activity',
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
-      }),
-      { routeNames: state.routeNames, routeGetIdList: {} }
-    )
+    router.getStateForAction(preparedDetailState, zoomAction, {
+      routeNames: preparedDetailState.routeNames,
+      routeGetIdList: {},
+    })
   );
 
   expect(result.state.routes).toEqual([
@@ -491,5 +419,32 @@ test('popTo applies new params and keeps the prepared zoom screen ID for the sam
         [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
       },
     },
+  ]);
+});
+
+test('popTo preserves zoom and preview params when revealing a route with new user params', () => {
+  const router = StackRouter({});
+  const zoomParams = {
+    [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+    [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'detail:1',
+    [INTERNAL_EXPO_ROUTER_IS_PREVIEW_NAVIGATION_PARAM_NAME]: true,
+  };
+  const result = expectHandled(
+    router.getStateForAction(
+      {
+        ...preparedDetailState,
+        index: 1,
+        routes: [
+          { key: 'detail:1', name: 'detail', params: { tab: 'overview', ...zoomParams } },
+          { key: 'index:0', name: 'index' },
+        ],
+      },
+      StackActions.popTo('detail', { tab: 'activity' }),
+      { routeNames: preparedDetailState.routeNames, routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'detail:1', name: 'detail', params: { tab: 'activity', ...zoomParams } },
   ]);
 });

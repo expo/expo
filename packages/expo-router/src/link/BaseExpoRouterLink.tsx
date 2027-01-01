@@ -12,6 +12,7 @@ import { resolveHref } from './href';
 import type { LinkProps } from './useLinkHooks';
 import { useInteropClassName, useHrefAttrs } from './useLinkHooks';
 import useLinkToPathProps from './useLinkToPathProps';
+import { useZoomTransitionSourceId } from './zoom/useZoomTransitionSourceId';
 
 export function BaseExpoRouterLink({
   href,
@@ -47,12 +48,15 @@ export function BaseExpoRouterLink({
   if (replace) event = 'REPLACE';
   if (dismissTo) event = 'POP_TO';
 
+  const zoomTransitionSourceId = useZoomTransitionSourceId();
+
   const props = useLinkToPathProps({
     href: resolvedHref,
     event,
     relativeToDirectory,
     withAnchor,
     dangerouslySingular: singular,
+    __internal__zoomTransitionSourceId: zoomTransitionSourceId,
   });
 
   const onPress = (e: MouseEvent<HTMLAnchorElement> | GestureResponderEvent) => {
@@ -88,7 +92,7 @@ export function BaseExpoRouterLink({
 
   return prefetch ? (
     <>
-      <Prefetch href={href} />
+      <Prefetch href={href} zoomTransitionSourceId={zoomTransitionSourceId} />
       {element}
     </>
   ) : (

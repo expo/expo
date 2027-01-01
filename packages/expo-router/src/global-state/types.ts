@@ -38,9 +38,15 @@ export type LinkToOptions = {
   __internal__PreviewKey?: string;
   __internal__previewId?: string;
   __internal__popToNavigator?: boolean;
+  // Carries the Apple zoom source id from a link to the navigator that presents the destination.
+  // Private: a link reads it from context, so it is never a public navigation option.
+  __internal__zoomTransitionSourceId?: string;
 };
 
-export type NavigationOptions = Omit<LinkToOptions, 'event' | '__internal__popToNavigator'>;
+export type NavigationOptions = Omit<
+  LinkToOptions,
+  'event' | '__internal__popToNavigator' | '__internal__zoomTransitionSourceId'
+>;
 
 export type TransitionOptions = Pick<LinkToOptions, 'inTransition'>;
 

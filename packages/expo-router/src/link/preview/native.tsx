@@ -1,7 +1,7 @@
 'use client';
 
 import { requireNativeView, SharedRef } from 'expo';
-import { Fragment, type PropsWithChildren } from 'react';
+import type { PropsWithChildren } from 'react';
 import { Platform, StyleSheet, type ViewProps, type ColorValue } from 'react-native';
 
 import type { ToolbarAxisBehavior } from '../../toolbar/axisBehavior';
@@ -209,21 +209,24 @@ const LinkZoomTransitionAlignmentRectDetectorNative: React.ComponentType<
   }
 > | null = areNativeViewsAvailable
   ? requireNativeView('ExpoRouterNativeLinkPreview', 'LinkZoomTransitionAlignmentRectDetector')
-  : Fragment;
+  : null;
 export function LinkZoomTransitionAlignmentRectDetector(props: {
   identifier: string;
   children: React.ReactNode;
 }) {
   if (!LinkZoomTransitionAlignmentRectDetectorNative) {
-    return null;
+    return props.children;
   }
+  // Keep the React subtree mounted while flattening the inactive native detector.
+  const active = props.identifier !== '';
   return (
     <LinkZoomTransitionAlignmentRectDetectorNative
       {...props}
-      disableForceFlatten
+      disableForceFlatten={active}
       collapsable={false}
       collapsableChildren={false}
-      style={{ display: 'contents' }}
+      // A static flattened wrapper keeps its children in the parent's stacking order.
+      style={{ display: 'contents', position: active ? 'relative' : 'static' }}
     />
   );
 }

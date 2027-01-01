@@ -1,5 +1,12 @@
 import { matchDynamicName } from '../../matchers';
-import { hasParam, INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME } from '../../navigationParams';
+import {
+  getInternalExpoRouterParams,
+  getZoomTransitionSourceId,
+  hasParam,
+  INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+} from '../../navigationParams';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
 import { attachRouteState, type RouteState } from './attachRouteState';
@@ -142,16 +149,25 @@ function reconcileStackRoutes<ParamList extends ParamListBase>(
 
 function findPreloadedRoute(
   preloadedRoutes: NavigationState['routes'],
-  {
-    name,
-    params,
-    preloadTarget,
-  }: { name: string; params?: object; preloadTarget?: PartialState<NavigationState> },
+  action: {
+    payload: { name: string; params?: object; preloadTarget?: PartialState<NavigationState> };
+  },
   id: string | undefined,
   getId: RouterConfigOptions['routeGetIdList'][string]
 ) {
+  const { name, params, preloadTarget } = action.payload;
+  const sourceId = getZoomTransitionSourceId(action);
   return preloadedRoutes.find((route) => {
     if (route.name !== name) {
+      return false;
+    }
+
+    // A prepared controller can only zoom from the source it was configured with.
+    const internalParams = getInternalExpoRouterParams(route.params);
+    if (
+      internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME] === route.key &&
+      internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME] !== sourceId
+    ) {
       return false;
     }
 
@@ -479,7 +495,7 @@ function stackRouterExtension({
           const id = getId?.({ params: action.payload.params });
 
           // Re-use preloaded route if available
-          let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
+          let route = findPreloadedRoute(preloadedRoutes, action, id, getId);
 
           if (!route) {
             route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
@@ -528,7 +544,7 @@ function stackRouterExtension({
           }
 
           if (!route) {
-            route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
+            route = findPreloadedRoute(preloadedRoutes, action, id, getId);
           }
 
           if (route) {
@@ -707,7 +723,7 @@ function stackRouterExtension({
           // If the route doesn't exist, remove the current route and add the new one
           if (index === -1) {
             // Re-use preloaded route if available
-            let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
+            let route = findPreloadedRoute(preloadedRoutes, action, id, getId);
 
             if (!route) {
               route = createRouteFromAction({ action, key: nextKey(action.payload.name) });

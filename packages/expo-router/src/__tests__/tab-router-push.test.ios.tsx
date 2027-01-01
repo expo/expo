@@ -157,7 +157,7 @@ it('push closes a parent drawer when switching a nested stack', async () => {
   expect(drawerOpen()).toBe(false);
 });
 
-it('push switches native tabs and warns about zoom params', async () => {
+it('push switches native tabs without warning about a stray zoom source param', async () => {
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
     _layout: () => (
@@ -170,6 +170,8 @@ it('push switches native tabs and warns about zoom params', async () => {
     second: () => <View />,
   });
 
+  // An imperative push cannot carry a zoom transition. A zoom source id in the href is an ordinary
+  // param, so it never triggers the between-tabs zoom warning.
   await act(() =>
     router.push({
       pathname: '/second',
@@ -180,7 +182,7 @@ it('push switches native tabs and warns about zoom params', async () => {
   );
 
   expect(screen).toHavePathname('/second');
-  expect(warn).toHaveBeenCalledWith(
+  expect(warn).not.toHaveBeenCalledWith(
     'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
   );
 });

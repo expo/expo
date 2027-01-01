@@ -31,11 +31,9 @@ export function LinkAppleZoomTarget({ children }: { children?: ReactNode }) {
     return null;
   }
   const { identifier } = use(ZoomTransitionTargetContext);
-  if (!identifier) {
-    return children;
-  }
   return (
-    <LinkZoomTransitionAlignmentRectDetector identifier={identifier}>
+    // Keep the child mounted when a prefetched screen gains its zoom identifier.
+    <LinkZoomTransitionAlignmentRectDetector identifier={identifier ?? ''}>
       {children}
     </LinkZoomTransitionAlignmentRectDetector>
   );

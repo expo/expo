@@ -3,8 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
-import { useRouter } from '../hooks';
-import type { Href } from '../types';
+import { useRouterActions } from '../global-state/useRouterActions';
 import { getFirstChildOfType } from '../utils/children';
 import { shouldLinkExternally } from '../utils/url';
 import { BaseExpoRouterLink } from './BaseExpoRouterLink';
@@ -16,19 +15,23 @@ import { useLinkPreviewContext } from './preview/LinkPreviewContext';
 import { NativeLinkPreview } from './preview/native';
 import { usePreviewActivationPath } from './preview/usePreviewActivationPath';
 import type { LinkProps } from './useLinkHooks';
+import { useZoomTransitionSourceId } from './zoom/useZoomTransitionSourceId';
 
 const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.isPad;
 
-interface LinkWithPreviewProps extends LinkProps {
-  hrefForPreviewNavigation: Href;
-}
-
-export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
-  const router = useRouter();
+export function LinkWithPreview({ children, ...rest }: LinkProps) {
+  const { linkTo } = useRouterActions();
+  const zoomTransitionSourceId = useZoomTransitionSourceId();
+  const navigateToPreview = (previewKey: string | undefined) =>
+    linkTo(rest.href, {
+      event: 'NAVIGATE',
+      __internal__PreviewKey: previewKey,
+      __internal__zoomTransitionSourceId: zoomTransitionSourceId,
+    });
   const { setOpenPreviewKey } = useLinkPreviewContext();
   const [isCurrentPreviewOpen, setIsCurrenPreviewOpen] = useState(false);
 
-  const hrefPath = resolveHref(rest.hrefForPreviewNavigation).split(/[?#]/, 1)[0];
+  const hrefPath = resolveHref(rest.href).split(/[?#]/, 1)[0];
   const prevHrefPath = useRef(hrefPath);
 
   useEffect(() => {
@@ -125,7 +128,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
       }}
       onPreviewDidClose={() => {
         if (hasPreview && isPreviewTapped.current && isPad) {
-          router.navigate(rest.href, { __internal__PreviewKey: preloadedScreenId.current });
+          navigateToPreview(preloadedScreenId.current);
         }
       }}
       onPreviewTapped={({ nativeEvent: { screenId } }) => {
@@ -135,7 +138,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
           setOpenPreviewKey(screenId);
         }
         if (!isPad) {
-          router.navigate(rest.href, { __internal__PreviewKey: screenId });
+          navigateToPreview(screenId);
         }
       }}
       style={{ display: 'contents' }}
@@ -147,7 +150,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         <InternalLinkPreviewContext
           value={{
             isVisible: isCurrentPreviewOpen,
-            href: rest.hrefForPreviewNavigation,
+            href: rest.href,
           }}>
           <BaseExpoRouterLink {...rest} children={trigger} ref={rest.ref} />
           {preview}

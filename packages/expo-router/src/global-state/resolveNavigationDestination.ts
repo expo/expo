@@ -26,6 +26,7 @@ import type { RouterRegistry, RouterRegistryEntry } from './routerRegistry';
 type DestinationAction = NavigationAction & {
   payload: {
     __internal__PreviewKey?: string;
+    __internal__zoomTransitionSourceId?: string;
     name?: string;
     params?: object;
     path?: string;
@@ -42,6 +43,7 @@ type Options = {
   action: DestinationAction;
   withAnchor?: boolean;
   internalParams?: InternalExpoRouterParams;
+  zoomTransitionSourceId?: string;
 };
 
 const supportedActionTypes = new Set([
@@ -61,6 +63,7 @@ export function resolveNavigationDestination({
   action,
   withAnchor = false,
   internalParams = {},
+  zoomTransitionSourceId,
 }: Options): DestinationAction | undefined {
   if (!supportedActionTypes.has(action.type)) {
     throw new Error(`Unsupported destination action type: ${action.type}`);
@@ -146,6 +149,7 @@ export function resolveNavigationDestination({
     action: resolvedAction,
     withAnchor,
     internalParams,
+    zoomTransitionSourceId,
   });
 }
 
@@ -167,6 +171,7 @@ function createResolvedAction({
   navigationState,
   routeNode,
   rootRouteNode,
+  zoomTransitionSourceId,
   registry,
   action,
   withAnchor = false,
@@ -189,6 +194,10 @@ function createResolvedAction({
     shouldPopTo({ targetRoute, navigationState, routeNode, rootRouteNode, childNode });
   const payload = {
     ...actionPayload,
+    // The targeted stack uses the source to match its prepared route during resolution and dispatch.
+    ...(zoomTransitionSourceId !== undefined && {
+      __internal__zoomTransitionSourceId: zoomTransitionSourceId,
+    }),
     ...(shouldPop ? { pop } : undefined),
     name: targetRoute.name,
     params,
