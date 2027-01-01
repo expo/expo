@@ -52,4 +52,10 @@ struct ContactBirthdayMappingTests {
     #expect(!keys.contains(CNContactBirthdayKey))
     #expect(!keys.contains(CNContactNonGregorianBirthdayKey))
   }
+
+  @Test
+  func `update copies the birthday keys`() {
+    #expect(CNContact.allUpdatableKeys.contains(CNContactBirthdayKey))
+    #expect(CNContact.allUpdatableKeys.contains(CNContactNonGregorianBirthdayKey))
+  }
 }
