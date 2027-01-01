@@ -50,6 +50,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 class ExpoImageModule : Module() {
   // Whether JS subscribed to `imageLoaded` and `imageLoadFailed`. Skips the per-image-load bridge
@@ -81,8 +83,9 @@ class ExpoImageModule : Module() {
     AsyncFunction("prefetch") { urls: List<String>, cachePolicy: CachePolicy, headersMap: Map<String, String>?, promise: Promise ->
       val context = appContext.reactContext ?: return@AsyncFunction false
 
-      var imagesLoaded = 0
-      var settled = false
+      // Glide calls the listeners of submitted requests on its worker threads.
+      val imagesLoaded = AtomicInteger(0)
+      val settled = AtomicBoolean(false)
 
       val headers = headersMap?.let {
         LazyHeaders.Builder().apply {
@@ -109,8 +112,7 @@ class ExpoImageModule : Module() {
               target: Target<Drawable>,
               isFirstResource: Boolean
             ): Boolean {
-              if (!settled) {
-                settled = true
+              if (settled.compareAndSet(false, true)) {
                 promise.resolve(false)
               }
               return true
@@ -123,10 +125,7 @@ class ExpoImageModule : Module() {
               dataSource: DataSource,
               isFirstResource: Boolean
             ): Boolean {
-              imagesLoaded++
-
-              if (!settled && imagesLoaded == urls.size) {
-                settled = true
+              if (imagesLoaded.incrementAndGet() == urls.size && settled.compareAndSet(false, true)) {
                 promise.resolve(true)
               }
               return true
