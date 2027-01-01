@@ -27,9 +27,13 @@ public struct ToggleView: View {
   @State private var pendingIsOn: Bool?
   @State private var eventCount = 0
 
+  private var isOn: Bool {
+    pendingIsOn ?? props.isOn ?? uncontrolled
+  }
+
   public var body: some View {
     makeToggle(isOn: Binding(
-      get: { props.isOn ?? uncontrolled },
+      get: { isOn },
       set: { newValue in
         uncontrolled = newValue
         if props.isOn != newValue {
