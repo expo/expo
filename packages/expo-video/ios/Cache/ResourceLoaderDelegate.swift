@@ -86,9 +86,15 @@ final class ResourceLoaderDelegate: NSObject, AVAssetResourceLoaderDelegate, URL
     self.session = URLSession(configuration: .default, delegate: self, delegateQueue: delegateQueue)
   }
 
-  deinit {
-    session?.invalidateAndCancel()
-    session = nil
+  /// Cancels the remaining downloads, saves their data and releases this delegate.
+  ///
+  /// `URLSession` retains its delegate until the session is invalidated, so this can't be done in `deinit`.
+  func stopLoading() {
+    // `processLoadingRequest` runs on this queue. A task created in an invalidated session throws an exception.
+    VideoCacheManager.shared.cacheQueue.async {
+      self.session?.invalidateAndCancel()
+      self.session = nil
+    }
   }
 
   // MARK: - AVAssetResourceLoaderDelegate
@@ -240,6 +246,11 @@ final class ResourceLoaderDelegate: NSObject, AVAssetResourceLoaderDelegate, URL
   }
 
   private func processLoadingRequest(loadingRequest: AVAssetResourceLoadingRequest) {
+    guard let session else {
+      loadingRequest.finishLoading(with: URLError(.cancelled))
+      return
+    }
+
     let (remainingRequest, dataReceived) = attemptToRespondFromCache(forRequest: loadingRequest)
 
     // Cache fulfilled the entire request
@@ -252,10 +263,6 @@ final class ResourceLoaderDelegate: NSObject, AVAssetResourceLoaderDelegate, URL
     // remainingRequest will have correct range header fields
     if remainingRequest == nil {
       addRangeHeaderFields(loadingRequest: loadingRequest, urlRequest: &request)
-    }
-
-    guard let session else {
-      return
     }
 
     let dataTask = session.dataTask(with: request)

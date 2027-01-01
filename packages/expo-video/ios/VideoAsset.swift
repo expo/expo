@@ -46,7 +46,13 @@ internal class VideoAsset: AVURLAsset, @unchecked Sendable {
   }
 
   deinit {
+    stopResourceLoading()
     onAssetDeinit?()
+  }
+
+  /// Pending loading requests retain the asset, so its owner has to call this for the asset to deallocate.
+  internal func stopResourceLoading() {
+    (resourceLoaderDelegateRef as? ResourceLoaderDelegate)?.stopLoading()
   }
 
   internal func prepareForLoadingIfNeeded() async throws {
