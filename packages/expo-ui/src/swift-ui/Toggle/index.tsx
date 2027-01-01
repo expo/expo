@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -30,7 +31,8 @@ export interface ToggleProps extends CommonViewModifierProps {
 }
 
 type NativeToggleProps = Omit<ToggleProps, 'onIsOnChange'> & {
-  onIsOnChange: (event: NativeSyntheticEvent<{ isOn: boolean }>) => void;
+  mostRecentEventCount: number;
+  onIsOnChange: (event: NativeSyntheticEvent<{ isOn: boolean; eventCount: number }>) => void;
 };
 
 const ToggleNativeView = requireExpoUIView<NativeToggleProps>('ToggleView');
@@ -40,13 +42,18 @@ const ToggleNativeView = requireExpoUIView<NativeToggleProps>('ToggleView');
  */
 export function Toggle(props: ToggleProps) {
   const { children, onIsOnChange, ...restProps } = props;
+  const [mostRecentEventCount, setMostRecentEventCount] = useState(0);
 
   return (
     <ToggleNativeView
       {...withModifiers(restProps)}
-      onIsOnChange={({ nativeEvent: { isOn } }: NativeSyntheticEvent<{ isOn: boolean }>) =>
-        onIsOnChange?.(isOn)
-      }>
+      mostRecentEventCount={mostRecentEventCount}
+      onIsOnChange={({
+        nativeEvent: { isOn, eventCount },
+      }: NativeSyntheticEvent<{ isOn: boolean; eventCount: number }>) => {
+        setMostRecentEventCount(eventCount);
+        return onIsOnChange?.(isOn);
+      }}>
       {children}
     </ToggleNativeView>
   );

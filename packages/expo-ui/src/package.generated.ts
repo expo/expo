@@ -361,6 +361,7 @@ export type TextSelectionChangeEvent = {
 
 export type ToggleChangeEvent = {
   isOn?: boolean;
+  eventCount?: number;
 };
 
 export type PickerSelection = string | number;
@@ -985,6 +986,7 @@ export type ToggleViewProps = ViewProps & {
   isOn?: boolean | null;
   label?: string | null;
   systemImage?: string | null;
+  mostRecentEventCount?: number | null;
   testID?: string | null;
   modifiers?: unknown | null;
   onIsOnChange?: (event: NativeSyntheticEvent<ToggleChangeEvent>) => void;
