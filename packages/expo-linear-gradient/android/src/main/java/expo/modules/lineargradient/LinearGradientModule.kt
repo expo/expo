@@ -13,9 +13,7 @@ class LinearGradientModule : Module() {
       }
 
       Prop("locations") { view, locations: FloatArray? ->
-        locations?.let {
-          view.setLocations(it)
-        }
+        view.setLocations(locations)
       }
 
       Prop("startPoint") { view, startPoint: Pair<Float, Float>? ->
