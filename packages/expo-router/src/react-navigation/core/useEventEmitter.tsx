@@ -3,9 +3,12 @@ import * as React from 'react';
 
 import useLatestCallback from '../../utils/useLatestCallback';
 import type { EventArg, EventConsumer, EventEmitter } from './types';
+import { useLazyValue } from './useLazyValue';
 
 export type NavigationEventEmitter<T extends Record<string, any>> = EventEmitter<T> & {
   create: (target: string) => EventConsumer<T>;
+  addFocusEffectCleanup: (target: string, cleanup: () => void) => () => void;
+  runFocusEffectCleanups: (target: string) => void;
 };
 
 type Listeners = Set<(e: any) => void>;
@@ -19,6 +22,38 @@ export function useEventEmitter<T extends Record<string, any>>(
   const latestListen = useLatestCallback((e: any) => listen?.(e));
 
   const listeners = React.useRef<Record<string, Record<string, Listeners>>>(Object.create(null));
+  // Like event listeners, these registrations outlive replacements of a route's navigation object.
+  const focusEffectCleanups = useLazyValue(() => new Map<string, Set<() => void>>());
+
+  const addFocusEffectCleanup = React.useCallback(
+    (target: string, cleanup: () => void) => {
+      let callbacks = focusEffectCleanups.get(target);
+      if (!callbacks) {
+        callbacks = new Set();
+        focusEffectCleanups.set(target, callbacks);
+      }
+
+      callbacks.add(cleanup);
+      return () => {
+        if (callbacks.delete(cleanup) && callbacks.size === 0) {
+          focusEffectCleanups.delete(target);
+        }
+      };
+    },
+    [focusEffectCleanups]
+  );
+
+  const runFocusEffectCleanups = React.useCallback(
+    (target: string) => {
+      const callbacks = focusEffectCleanups.get(target);
+      if (callbacks) {
+        for (const cleanup of [...callbacks]) {
+          cleanup();
+        }
+      }
+    },
+    [focusEffectCleanups]
+  );
 
   const create = React.useCallback((target: string) => {
     const removeListener = (type: string, callback: (data: any) => void) => {
@@ -137,5 +172,8 @@ export function useEventEmitter<T extends Record<string, any>>(
     [latestListen]
   );
 
-  return React.useMemo(() => ({ create, emit }), [create, emit]);
+  return React.useMemo(
+    () => ({ create, emit, addFocusEffectCleanup, runFocusEffectCleanups }),
+    [create, emit, addFocusEffectCleanup, runFocusEffectCleanups]
+  );
 }

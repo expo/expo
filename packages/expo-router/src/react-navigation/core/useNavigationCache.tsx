@@ -8,6 +8,10 @@ import {
   type ParamListBase,
   type Router,
 } from '../routers';
+import {
+  focusEffectCleanupRegistration,
+  type FocusEffectCleanupRegistration,
+} from './focusEffectCleanup';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';
@@ -126,6 +130,11 @@ export function useNavigationCache<
       ...helpers,
       // FIXME: too much work to fix the types for now
       ...(emitter.create(route.key) as any),
+      // Replace any parent route registration inherited through `rest`.
+      [focusEffectCleanupRegistration]: {
+        target: route.key,
+        addCleanup: emitter.addFocusEffectCleanup,
+      } satisfies FocusEffectCleanupRegistration,
       dispatch,
       dispatchSync,
       getParent: (id?: string) => {
@@ -159,8 +168,11 @@ export function useNavigationCache<
     return navigationItem;
   };
 
-  return (route: { key: string; name: string }, isPreloaded: boolean) => {
-    const key = `${isPreloaded ? 'p\0' : ''}${route.key}`;
+  return (
+    route: { key: string; name: string },
+    isPreloaded: boolean
+  ): NavigationItem<State, ScreenOptions, EventMap> => {
+    const key = isPreloaded ? `p\0${route.key}` : route.key;
     const cachedNavigation = cache.current[key];
     if (cachedNavigation) {
       return cachedNavigation;
