@@ -1,10 +1,14 @@
 import type { NavigationAction, NavigationState } from '../react-navigation';
-import type { ReactNavigationState } from './types';
 
 export interface ActionDispatchedEvent {
   actionType: NavigationAction['type'];
   payload: NavigationAction['payload'];
-  state: ReactNavigationState;
+  identity: object;
+  /** The result of this action, before any subsequent actions in the batch. */
+  state: NavigationState;
+  previousCommittedState: NavigationState;
+  /** The root state that React committed after processing the batch. */
+  committedState: NavigationState;
 }
 
 /** Fires after navigation state commits for each `PRELOAD` action that changes it. */

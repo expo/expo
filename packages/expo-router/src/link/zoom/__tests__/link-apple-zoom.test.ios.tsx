@@ -1,7 +1,8 @@
-import { useState, type ComponentProps } from 'react';
+import { StrictMode, Suspense, use, useLayoutEffect, useState, type ComponentProps } from 'react';
 import { Button, Pressable, Text, View } from 'react-native';
 
-import { Link, Stack, router, useLocalSearchParams, useRouter } from '../../../index';
+import { internalNavigationEvents } from '../../../global-state/internalNavigationEvents';
+import { Link, Stack, router, useLocalSearchParams, usePathname, useRouter } from '../../../index';
 import Tabs from '../../../layouts/Tabs';
 import { NativeTabs } from '../../../native-tabs';
 import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../../../navigationParams';
@@ -111,6 +112,7 @@ jest.mock('react-native-screens', () => {
 const nativePreview = jest.mocked(NativeLinkPreview);
 
 afterEach(() => {
+  router.setTransitionMode('preload-only');
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -880,6 +882,54 @@ it('pairs a modal opened from a preview with its zoom source', async () => {
   expect(screen.getByText('Open detail')).toBeVisible();
 });
 
+const crossTabZoomWarning =
+  'Apple Zoom requires the source and destination to be in the same native tab. Use a standard Link to switch tabs.';
+
+it('does not warn when a zoom link navigates within the focused native tab', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="detail" />
+      </NativeTabs>
+    ),
+    index: function Home() {
+      const { panel } = useLocalSearchParams();
+      return (
+        <>
+          <Text>{panel ?? 'Home'}</Text>
+          <Link href="/?panel=notes" asChild>
+            <Link.AppleZoom>
+              <Text>Open notes</Text>
+            </Link.AppleZoom>
+          </Link>
+          <Link href="/?panel=replace" replace asChild>
+            <Link.AppleZoom>
+              <Text>Replace notes</Text>
+            </Link.AppleZoom>
+          </Link>
+          <Link href="/?panel=dismiss" dismissTo asChild>
+            <Link.AppleZoom>
+              <Text>Dismiss to notes</Text>
+            </Link.AppleZoom>
+          </Link>
+        </>
+      );
+    },
+    detail: () => <Text>Detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open notes'));
+
+  expect(screen.getByText('notes')).toBeVisible();
+  await fireEvent.press(screen.getByText('Replace notes'));
+  expect(screen.getByText('replace')).toBeVisible();
+  await fireEvent.press(screen.getByText('Dismiss to notes'));
+  expect(screen.getByText('dismiss')).toBeVisible();
+  expect(warn).not.toHaveBeenCalledWith(crossTabZoomWarning);
+});
+
 it('warns and drops zoom parameters when a zoom link selects a native tab', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
@@ -923,12 +973,481 @@ it('warns and drops zoom parameters when a zoom link selects a native tab', asyn
   expect(screen.queryByText('Open with zoom')).toBeNull();
   expect(screen.queryByTestId('zoom-target')).toBeNull();
   expect(screen.queryByTestId('zoom-enabler')).toBeNull();
-  expect(warn).toHaveBeenCalledWith(
-    'Zoom transition is not supported when navigating between tabs. Falling back to standard navigation transition.'
-  );
+  expect(warn).toHaveBeenCalledWith(crossTabZoomWarning);
 
   await fireEvent(screen.getByTestId('native-tabs'), 'tabSelected', {
     nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
   });
   expect(screen.getByText('Open with zoom')).toBeVisible();
+});
+
+it('warns once when a zoom link switches to a nested native tab', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="other" />
+        </NativeTabs>
+      ),
+      index: () => (
+        <Link href="/other/detail" asChild>
+          <Link.AppleZoom>
+            <Text>Open detail</Text>
+          </Link.AppleZoom>
+        </Link>
+      ),
+      'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      'other/detail': () => <Text>Nested detail</Text>,
+    },
+    { wrapper: StrictMode }
+  );
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns once when a zoom link switches native tabs with replace', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="other" />
+      </NativeTabs>
+    ),
+    index: () => (
+      <Link href="/other/detail" replace asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+    'other/detail': () => <Text>Nested detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns once when a zoom link switches native tabs with dismissTo', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="other" />
+      </NativeTabs>
+    ),
+    index: () => (
+      <Link href="/other/detail" dismissTo asChild>
+        <Link.AppleZoom>
+          <Text>Open detail</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    'other/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+    'other/detail': () => <Text>Nested detail</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Nested detail')).toBeVisible();
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('does not warn when React replays a same-tab zoom link after a suspended transition', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow', { inTransition: true }));
+  expect(screen).toHavePathname('/');
+  await fireEvent.press(screen.getByText('Open notes'));
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+  await act(async () => resolveSlow('Slow content'));
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+});
+
+it('warns once per zoom link press when React replays navigation after a suspended transition', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    return usePathname() === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter(
+    {
+      _layout: () => (
+        <Suspense fallback={<Text>Fallback</Text>}>
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="slow" />
+            <NativeTabs.Trigger name="other" />
+          </NativeTabs>
+          <Pending />
+        </Suspense>
+      ),
+      index: () => (
+        <Link href="/other" asChild>
+          <Link.AppleZoom>
+            <Text>Open other</Text>
+          </Link.AppleZoom>
+        </Link>
+      ),
+      slow: () => <Text>Slow screen</Text>,
+      other: () => (
+        <Link.AppleZoomTarget>
+          <Text>Other screen</Text>
+        </Link.AppleZoomTarget>
+      ),
+    },
+    { wrapper: StrictMode }
+  );
+
+  await act(() => router.push('/slow', { inTransition: true }));
+  expect(screen).toHavePathname('/');
+  await fireEvent.press(screen.getByText('Open other'));
+  expect(screen).toHavePathname('/other');
+  expect(screen.queryByTestId('zoom-enabler')).toBeNull();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
+  await act(async () => resolveSlow('Slow content'));
+  expect(screen).toHavePathname('/other');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
+  await fireEvent(screen.getByTestId('native-tabs'), 'tabSelected', {
+    nativeEvent: { selectedScreenKey: 'index', provenance: 0, actionOrigin: 'user' },
+  });
+  await fireEvent.press(screen.getByText('Open other'));
+  expect(screen).toHavePathname('/other');
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('does not warn for a zoom link to the committed tab in always mode', async () => {
+  router.setTransitionMode('always');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open Home notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow'));
+  expect(committedPathnames).toEqual(['/']);
+  await fireEvent.press(screen.getByText('Open Home notes'));
+  await act(async () => resolveSlow('Slow content'));
+
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+});
+
+it('warns for a zoom link to the suspended tab when it commits in always mode', async () => {
+  router.setTransitionMode('always');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  function SlowContent() {
+    return <Text>{use(slow)}</Text>;
+  }
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return pathname === '/slow' && <SlowContent />;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Suspense fallback={<Text>Fallback</Text>}>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="slow" />
+        </NativeTabs>
+        <Pending />
+      </Suspense>
+    ),
+    index: () => (
+      <Link href="/slow?panel=notes" asChild>
+        <Link.AppleZoom>
+          <Text>Open Slow notes</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await act(() => router.push('/slow'));
+  await fireEvent.press(screen.getByText('Open Slow notes'));
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([]);
+  await act(async () => resolveSlow('Slow content'));
+
+  expect(screen).toHavePathnameWithParams('/slow?panel=notes');
+  expect(committedPathnames).toEqual(['/', '/slow']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('warns when a zoom link commits a suspended tab through its mounted stack', async () => {
+  router.setTransitionMode('always');
+  const emit = jest.spyOn(internalNavigationEvents, 'emit');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+  let suspendSlow = false;
+
+  function Pending() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    if (suspendSlow && pathname.startsWith('/slow')) {
+      use(slow);
+    }
+    return null;
+  }
+
+  await renderRouter(
+    {
+      _layout: () => (
+        <Suspense fallback={<Text>Fallback</Text>}>
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="slow" />
+          </NativeTabs>
+          <Pending />
+        </Suspense>
+      ),
+      index: () => (
+        <Link href="/slow/detail" asChild>
+          <Link.AppleZoom>
+            <Text>Open Slow detail</Text>
+          </Link.AppleZoom>
+        </Link>
+      ),
+      'slow/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
+      'slow/index': () => <Text>Slow screen</Text>,
+      'slow/detail': () => <Text>Slow detail</Text>,
+    },
+    { initialUrl: '/slow' }
+  );
+
+  expect(screen.getByText('Slow screen')).toBeVisible();
+  await act(() => router.navigate('/'));
+  const sourceId: unknown = screen.getByTestId('zoom-source').props.nativeID;
+  expect(sourceId).toEqual(expect.stringMatching(/.+/));
+
+  suspendSlow = true;
+  await act(() => router.push('/slow'));
+  await fireEvent.press(screen.getByText('Open Slow detail'));
+  expect(committedPathnames).toEqual(['/slow', '/']);
+  expect(warn).not.toHaveBeenCalledWith(crossTabZoomWarning);
+
+  await act(async () => resolveSlow('Ready'));
+
+  expect(screen.getByText('Slow detail')).toBeVisible();
+  expect(screen.getByTestId('zoom-enabler')).toHaveProp('nativeID', sourceId);
+  expect(committedPathnames).toEqual(['/slow', '/', '/slow/detail']);
+  expect(emit).toHaveBeenCalledWith(
+    'actionDispatched',
+    expect.objectContaining({
+      payload: expect.objectContaining({
+        name: 'detail',
+        __internal__zoomTransitionSourceId: sourceId,
+      }),
+    })
+  );
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+});
+
+it('does not warn when a batched zoom action never commits its destination tab', async () => {
+  router.setTransitionMode('always');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+
+  function TrackPathname() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return null;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <>
+        <NativeTabs>
+          <NativeTabs.Trigger name="index" />
+          <NativeTabs.Trigger name="other" />
+        </NativeTabs>
+        <TrackPathname />
+      </>
+    ),
+    index: () => (
+      <Link href="/other" asChild>
+        <Link.AppleZoom>
+          <Text>Open other</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    other: () => <Text>Other screen</Text>,
+  });
+
+  await act(async () => {
+    await fireEvent.press(screen.getByText('Open other'));
+    router.navigate('/?panel=notes');
+  });
+
+  expect(screen).toHavePathnameWithParams('/?panel=notes');
+  expect(committedPathnames).toEqual(['/']);
+  expect(warn).not.toHaveBeenCalledWith(crossTabZoomWarning);
+});
+
+it('warns when an urgent zoom link commits while native tabs are suspended', async () => {
+  router.setTransitionMode('never');
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  const committedPathnames: string[] = [];
+  const { promise: slow, resolve: resolveSlow } = Promise.withResolvers<string>();
+
+  function TrackPathname() {
+    const pathname = usePathname();
+    useLayoutEffect(() => {
+      committedPathnames.push(pathname);
+    }, [pathname]);
+    return null;
+  }
+
+  function Pending() {
+    if (usePathname() === '/slow') {
+      use(slow);
+    }
+    return null;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <>
+        <TrackPathname />
+        <Suspense fallback={<Text>Fallback</Text>}>
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="slow" />
+          </NativeTabs>
+          <Pending />
+        </Suspense>
+      </>
+    ),
+    index: () => (
+      <Link href="/slow" asChild>
+        <Link.AppleZoom>
+          <Text>Open Slow</Text>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    slow: () => <Text>Slow screen</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Open Slow'));
+  expect(screen.getByText('Fallback')).toBeVisible();
+  expect(committedPathnames).toEqual(['/', '/slow']);
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
+
+  await act(async () => resolveSlow('Slow screen'));
+  expect(screen.getByText('Slow screen')).toBeVisible();
+  expect(warn.mock.calls.filter(([value]) => value === crossTabZoomWarning)).toEqual([
+    [crossTabZoomWarning],
+  ]);
 });

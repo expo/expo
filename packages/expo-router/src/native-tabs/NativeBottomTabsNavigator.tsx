@@ -37,6 +37,7 @@ import type {
   NativeTabsViewTabItem,
   OnTabChangeEventPayload,
 } from './types';
+import { useWarnOnCrossTabZoom } from './useWarnOnCrossTabZoom';
 import { convertIconColorPropToObject, convertLabelStylePropToObject } from './utils';
 
 // In Jetpack Compose, the default back behavior is to go back to the initial route.
@@ -127,6 +128,7 @@ function NativeTabsContent({
 > &
   NativeTabsNavigatorCreateProps) {
   useReconcileTabHistory();
+  useWarnOnCrossTabZoom();
   if (use(NativeTabsContext)) {
     throw new Error(
       'Nesting Native Tabs inside each other is not supported natively. Use JS tabs for nesting instead.'
