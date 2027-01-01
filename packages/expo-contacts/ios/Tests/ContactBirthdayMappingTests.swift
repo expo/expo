@@ -16,4 +16,17 @@ struct ContactBirthdayMappingTests {
     #expect(contact.birthday?.month == 5)
     #expect(contact.birthday?.day == 15)
   }
+
+  @Test
+  func `CreateContactMapper copies the non-Gregorian birthday`() throws {
+    var record = CreateContactRecord()
+    record.nonGregorianBirthday = NonGregorianBirthday(year: 2533, month: 5, day: 15, calendar: .buddhist)
+
+    let contact = try CreateContactMapper(imageService: ImageService(appContext: nil)).toCNMutableContact(record)
+
+    #expect(contact.nonGregorianBirthday?.calendar?.identifier == .buddhist)
+    #expect(contact.nonGregorianBirthday?.year == 2533)
+    #expect(contact.nonGregorianBirthday?.month == 5)
+    #expect(contact.nonGregorianBirthday?.day == 15)
+  }
 }
