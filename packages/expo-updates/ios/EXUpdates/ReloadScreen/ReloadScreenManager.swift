@@ -43,9 +43,9 @@ public class ReloadScreenManager: Reloadable {
     let config = currentConfiguration ?? ReloadScreenConfiguration(options: nil)
 
     if let windowScene = SceneGeometry.foregroundActiveScene() {
-      overlayWindow = UIWindow(windowScene: windowScene)
+      overlayWindow = ReloadScreenWindow(windowScene: windowScene)
     } else {
-      overlayWindow = UIWindow(frame: .zero)
+      overlayWindow = ReloadScreenWindow(frame: .zero)
     }
 
     guard let window = overlayWindow else {
@@ -54,7 +54,6 @@ public class ReloadScreenManager: Reloadable {
 
     window.windowLevel = UIWindow.Level.alert + 1
     window.backgroundColor = UIColor.clear
-    // Do not make this window key. React Native modules read the key window when the new runtime starts.
     window.isHidden = false
 
     let reloadScreenView = ReloadScreenView(frame: window.bounds)
@@ -94,6 +93,13 @@ public class ReloadScreenManager: Reloadable {
 
   deinit {
     NotificationCenter.default.removeObserver(self)
+  }
+}
+
+// React Native modules read the key window when the new runtime starts, so the app window must stay key.
+private final class ReloadScreenWindow: UIWindow {
+  override var canBecomeKey: Bool {
+    return false
   }
 }
 #else
