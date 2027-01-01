@@ -39,7 +39,9 @@ public struct ToggleView: View {
           return
         }
         uncontrolled = newValue
-        props.onIsOnChange(ToggleChangeEvent(isOn: newValue))
+        pendingIsOn = newValue
+        eventCount += 1
+        props.onIsOnChange(ToggleChangeEvent(isOn: newValue, eventCount: eventCount))
       }
     ))
     .onChange(of: props.mostRecentEventCount) { seenCount in
