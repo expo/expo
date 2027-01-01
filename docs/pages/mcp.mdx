@@ -45,19 +45,20 @@ Expo MCP Server teaches your AI-assisted tools about the Expo SDK and lets them 
 - "Read the Expo Router docs page"
 - "What is Expo CNG?"
 
-**Manage dependencies.** Expo MCP Server guides you toward installing our recommended packages and uses `npx expo install` to install known, compatible versions.
-
-- "Add SQLite with basic CRUD operations"
-- "Install `expo-camera` and show me how to take photos"
-- "Add `expo-notifications` for push notifications"
-
-**Manage builds and workflows.** Expo MCP Server can trigger and monitor builds on Expo Build, run workflows, and pull crash data from TestFlight:
+**Manage builds and workflows.** Expo MCP Server can trigger and monitor builds on Expo Build, run workflows, and submit builds to the app stores:
 
 - "Investigate why my most recent iOS build on Expo Build failed"
 - "Identify any patterns in recent failing workflows"
 - "Create a workflow that runs Maestro tests"
+- "Submit the latest build to the App Store"
+
+**Read app store feedback and reply to reviews.** Expo MCP Server can read TestFlight crashes and feedback, Google Play crashes, and App Store and Google Play reviews. It uses the App Store Connect API key and Google Service Account key in your Expo account settings. Before it posts or edits a public reply to a review, it shows you a preview to confirm:
+
 - "Show me recent TestFlight crashes"
 - "Show TestFlight feedback for my app"
+- "Show recent crashes from Google Play"
+- "Summarize this week's Google Play reviews"
+- "Reply to the latest 1-star App Store review"
 
 **Investigate production performance and errors.** Expo MCP Server can [query Expo Observe](/eas/observe/ai-agents/) for startup and navigation metrics, slow sessions, user-defined events, errors, native crashes, and network traces from your production app. It can also read an issue from the Sentry project linked to [your Expo project](/guides/using-sentry/#link-your-project):
 
@@ -76,6 +77,12 @@ Expo MCP Server teaches your AI-assisted tools about the Expo SDK and lets them 
 - "Add a counter button that increments on tap and verify the state updates correctly"
 
 Your AI-assisted tools can autonomously write the code, capture screenshots to verify the UI is correct, test interactions, and fix issues they find.
+
+**Test on a cloud simulator.** Expo MCP Server can start an Android Emulator or iOS Simulator on [Expo Simulators](/eas/simulators/introduction/), install a build or Expo Go, and then tap, type, scroll, and take screenshots. This does not need a local simulator or the `expo-mcp` package. Expo Simulators is available on paid plans.
+
+- "Start a cloud iOS Simulator with my latest build and take a screenshot"
+- "Tap the login button on the cloud simulator"
+- "List my cloud simulator sessions for this branch"
 
 The complete table of [MCP capabilities](#available-mcp-capabilities) documents the tools and prompts Expo MCP Server provides to AI-assisted tools.
 
@@ -278,14 +285,20 @@ Expo MCP Server provides two types of capabilities depending on your setup:
 
 ### Server capabilities
 
-Server capabilities are available with just the remote MCP server connection, without needing to set up a local development server.
+Server capabilities are available with just the remote MCP server connection, without needing to set up a local development server:
+
+- **Documentation**: Search and read the Expo documentation
+- **Builds and workflows**: Run, monitor, and cancel builds and workflows, and submit builds to the app stores
+- **Production monitoring**: Query Expo Observe and read Sentry issues
+- **App stores**: Read crashes, TestFlight feedback, and store reviews, and reply to reviews
+- **Cloud simulators**: Start Expo Simulators sessions and control them with automation tools
 
 ### Local capabilities
 
 Local capabilities require a local Expo development server to be running and provide advanced features that interact with your local development environment:
 
 - **Automation tools**: Take screenshots, tap views, find elements by testID
-- **Development tools**: Open React Native DevTools
+- **Development tools**: Open React Native DevTools and collect native and JavaScript logs
 - **Project analysis**: Generate `expo-router` sitemap
 
 These capabilities enable more sophisticated workflows like automated testing, visual verification, and deeper project introspection. To use local capabilities, you will need to follow the [Set up local capabilities](#set-up-local-capabilities-recommended) section above.
@@ -316,7 +329,7 @@ The current implementation has the following limitations:
 
 Expo does not use data sent to Expo MCP Server to train AI models. Expo MCP Server does not run an AI model itself. It provides MCP tools and prompts to the AI-assisted tool you connect, such as Claude, Claude Code, Cursor, or VS Code.
 
-For server capabilities, Expo MCP Server may access Expo account and project data needed to complete the requested tool call, such as build, workflow, documentation, or TestFlight-related data. The result is returned to your AI-assisted tool over the MCP connection.
+For server capabilities, Expo MCP Server may access Expo account and project data needed to complete the requested tool call, such as build, workflow, documentation, Expo Observe, or app store data. The result is returned to your AI-assisted tool over the MCP connection.
 
 For local capabilities, data from your development machine is proxied through Expo MCP Server and returned to your AI-assisted tool. For example, when an AI-assisted tool asks to take a simulator screenshot, the data flow is:
 
