@@ -107,7 +107,11 @@ internal class OrientationAVPlayerViewController: AVPlayerViewController, AVPlay
     let selectorToExitFullScreenMode = NSSelectorFromString(selectorName)
 
     if self.responds(to: selectorToExitFullScreenMode) {
-      self.perform(selectorToExitFullScreenMode, with: true, with: nil)
+      // `perform(_:with:with:)` passes objects, but the first parameter is a `BOOL`. With an object there,
+      // AVKit does not call `willEndFullScreenPresentationWithAnimationCoordinator`.
+      typealias ExitFullScreen = @convention(c) (AnyObject, Selector, Bool, AnyObject?) -> Void
+      let exitFullScreen = unsafeBitCast(self.method(for: selectorToExitFullScreenMode), to: ExitFullScreen.self)
+      exitFullScreen(self, selectorToExitFullScreenMode, true, nil)
     }
   }
 
