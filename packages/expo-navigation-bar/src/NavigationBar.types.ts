@@ -23,8 +23,8 @@ export type NavigationBarVisibilityEvent = {
  * Navigation bar style.
  *
  * - `auto` will automatically adjust based on the current theme.
- * - `light` a light navigation bar with dark content.
- * - `dark` a dark navigation bar with light content.
+ * - `light` light buttons, for use on a dark background.
+ * - `dark` dark buttons, for use on a light background.
  * - `inverted` the bar colors are inverted in relation to the current theme.
  */
 export type NavigationBarStyle = 'auto' | 'inverted' | 'light' | 'dark';
