@@ -7,6 +7,11 @@ import ExpoModulesCore
  A custom loader for assets from the Photo Library. It handles all urls with the `ph` scheme.
  */
 final class PhotoLibraryAssetLoader: NSObject, SDImageLoader {
+  /// `PHAsset.fetchAssets` blocks its thread until the library's database answers. On the global
+  /// queue every photo took a thread of its own, and enough of them used up the pool the database
+  /// queue itself runs on: nothing finished, and the main thread hung on the next queue it waited for.
+  private static let fetchQueue = DispatchQueue(label: "expo.image.photo-library-fetch", qos: .userInitiated)
+
   // MARK: - SDImageLoader
 
   func canRequestImage(for url: URL?) -> Bool {
@@ -27,7 +32,13 @@ final class PhotoLibraryAssetLoader: NSObject, SDImageLoader {
     }
     let operation = PhotoLibraryAssetLoaderOperation()
 
-    DispatchQueue.global(qos: .userInitiated).async {
+    Self.fetchQueue.async {
+      // A view that changed size or went away while its photo waited has asked again or needs nothing.
+      if operation.isCancelled {
+        let error = NSError(domain: SDWebImageErrorDomain, code: SDWebImageError.Code.cancelled.rawValue)
+        completedBlock?(nil, nil, error, false)
+        return
+      }
       guard let url = url, let assetLocalIdentifier = assetLocalIdentifier(fromUrl: url) else {
         let error = makeNSError(description: "Unable to obtain the asset identifier from the url: '\(String(describing: url?.absoluteString))'")
         completedBlock?(nil, nil, error, false)
@@ -38,13 +49,15 @@ final class PhotoLibraryAssetLoader: NSObject, SDImageLoader {
         completedBlock?(nil, nil, error, false)
         return
       }
-      operation.requestId = requestAsset(
-        asset,
-        url: url,
-        context: context,
-        progressBlock: progressBlock,
-        completedBlock: completedBlock
-      )
+      operation.start {
+        requestAsset(
+          asset,
+          url: url,
+          context: context,
+          progressBlock: progressBlock,
+          completedBlock: completedBlock
+        )
+      }
     }
     return operation
   }
@@ -139,15 +152,37 @@ private func requestAsset(
  Loader operation specialized for the Photo Library by keeping the request identifier.
  */
 private class PhotoLibraryAssetLoaderOperation: NSObject, SDWebImageOperation {
-  var canceled: Bool = false
-  var requestId: PHImageRequestID?
+  // `cancel` comes from the main thread while the fetch queue starts the request.
+  private let lock = NSLock()
+  private var canceled = false
+  private var requestId: PHImageRequestID?
+
+  var isCancelled: Bool {
+    return lock.withLock { canceled }
+  }
+
+  /// Runs `request`, and cancels it if the operation was cancelled meanwhile.
+  func start(_ request: () -> PHImageRequestID) {
+    // Outside the lock: PhotoKit may call the completion before it returns.
+    let id = request()
+    let cancelledMeanwhile = lock.withLock {
+      requestId = id
+      return canceled
+    }
+    if cancelledMeanwhile {
+      PHImageManager.default().cancelImageRequest(id)
+    }
+  }
 
   // MARK: - SDWebImageOperation
 
   func cancel() {
-    if let requestId = requestId {
-      PHImageManager.default().cancelImageRequest(requestId)
+    let id = lock.withLock {
+      canceled = true
+      return requestId
     }
-    canceled = true
+    if let id {
+      PHImageManager.default().cancelImageRequest(id)
+    }
   }
 }
