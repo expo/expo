@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.3
+
+### Patch Changes
+
+- Updated dependencies. ([#56004](https://github.com/expo/expo/pull/56004))
+  - expo-glass-effect@58.0.7
+
 ## 58.1.2
 
 ### Patch Changes
