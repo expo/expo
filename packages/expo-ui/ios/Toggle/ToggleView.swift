@@ -8,12 +8,14 @@ public struct ToggleProps {
   public var isOn: Bool?
   public var label: String?
   public var systemImage: String?
+  public var mostRecentEventCount: Int?
   var onIsOnChange: (ToggleChangeEvent) -> Void
 }
 
 @Record
 struct ToggleChangeEvent {
   var isOn: Bool = false
+  var eventCount: Int = 0
 }
 
 @ExpoView<ToggleProps>
