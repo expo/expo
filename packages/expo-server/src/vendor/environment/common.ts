@@ -14,6 +14,7 @@ import {
   type SsrRenderFn,
 } from '../../rendering';
 import { isResponse, parseParams, resolveLoaderContextKey } from '../../utils/matchers';
+import type { HtmlResult } from '../abstract';
 
 function initManifestRegExp(manifest: RawManifest): Manifest {
   return {
@@ -60,7 +61,7 @@ interface EnvironmentInput {
 export interface CommonEnvironment {
   isDevelopment: boolean;
   getRoutesManifest(): Promise<Manifest | null>;
-  getHtml(request: Request, route: Route): Promise<string | ReadableStream | Response | null>;
+  getHtml(request: Request, route: Route): Promise<HtmlResult>;
   getApiRoute(route: Route): Promise<unknown>;
   getMiddleware(middleware: MiddlewareInfo): Promise<any>;
   getLoaderData(request: Request, route: Route): Promise<Response>;
@@ -192,9 +193,17 @@ export function createEnvironment(input: EnvironmentInput): CommonEnvironment {
             });
           }
 
+          let errorStatus: number | undefined;
           if (route.loader) {
             const result = await executeLoader(request, route, params);
-            const data = isResponse(result) ? await result.json() : result;
+            let data = result;
+            if (isResponse(result)) {
+              // Keep the error status without copying JSON response headers onto the HTML.
+              if (result.status >= 400) {
+                errorStatus = result.status;
+              }
+              data = await result.json();
+            }
             renderOptions = {
               ...renderOptions,
               loader: {
@@ -205,7 +214,8 @@ export function createEnvironment(input: EnvironmentInput): CommonEnvironment {
               },
             };
           }
-          return await renderer(request, renderOptions);
+          const html = await renderer(request, renderOptions);
+          return errorStatus === undefined ? html : { html, status: errorStatus };
         } catch (error) {
           console.error('SSR render error:', error);
           throw error;

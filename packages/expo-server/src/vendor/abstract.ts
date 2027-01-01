@@ -58,9 +58,16 @@ export interface RequestHandlerParams {
   beforeAPIResponse?: BeforeResponseCallback;
 }
 
+export type HtmlResult =
+  | string
+  | ReadableStream
+  | { html: string | ReadableStream; status: number }
+  | Response
+  | null;
+
 export interface RequestHandlerInput {
   isDevelopment?: boolean;
-  getHtml(request: Request, route: Route): Promise<string | ReadableStream | Response | null>;
+  getHtml(request: Request, route: Route): Promise<HtmlResult>;
   getRoutesManifest(): Promise<Manifest | null>;
   getApiRoute(route: Route): Promise<any>;
   getMiddleware(route: MiddlewareInfo): Promise<MiddlewareModule>;
@@ -200,7 +207,7 @@ export function createRequestHandler({
         }
 
         const html = await getHtml(request, route);
-        return respondHTML(html, route, pageOverrides);
+        return respondHTML('html', html, route, pageOverrides);
       }
     }
 
@@ -220,14 +227,15 @@ export function createRequestHandler({
           continue;
         }
 
+        let contents: HtmlResult;
         try {
-          const contents = await getHtml(request, route);
-          return respondNotFoundHTML(contents, route, pageOverrides);
+          contents = await getHtml(request, route);
         } catch {
           // NOTE(@krystofwoldrich): Should we show a dismissible RedBox in development?
           // Handle missing/corrupted not found route files
           continue;
         }
+        return respondHTML('notFoundHtml', contents, route, pageOverrides);
       }
     }
 
@@ -310,49 +318,6 @@ export function createRequestHandler({
     return createResponse(routeType, route, response.body, modifiedResponseInit, overrides);
   }
 
-  async function respondNotFoundHTML(
-    html: string | ReadableStream | Response | null,
-    route: Route,
-    overrides?: ResponseOverrides
-  ): Promise<Response> {
-    if (typeof html === 'string') {
-      return createResponse(
-        'notFoundHtml',
-        route,
-        html,
-        {
-          status: 404,
-          headers: new Headers({
-            'Content-Type': 'text/html',
-          }),
-        },
-        overrides
-      );
-    }
-
-    if (isResponse(html)) {
-      // Only used for development errors
-      return html;
-    }
-
-    if (html != null) {
-      return createResponse(
-        'notFoundHtml',
-        route,
-        html,
-        {
-          status: 404,
-          headers: new Headers({
-            'Content-Type': 'text/html',
-          }),
-        },
-        overrides
-      );
-    }
-
-    throw new ExpoError(`HTML route file ${route.page}.html could not be loaded`);
-  }
-
   async function respondAPI(mod: any, request: Request, route: Route, overrides?: ResponseOverrides): Promise<Response> {
     if (!mod || typeof mod !== 'object') {
       throw new ExpoError(`API route module ${route.page} could not be loaded`);
@@ -391,46 +356,31 @@ export function createRequestHandler({
   }
 
   function respondHTML(
-    html: string | ReadableStream | Response | null,
+    routeType: 'html' | 'notFoundHtml',
+    result: HtmlResult,
     route: Route,
     overrides?: ResponseOverrides
   ): Response {
-    if (typeof html === 'string') {
-      return createResponse(
-        'html',
-        route,
-        html,
-        {
-          status: 200,
-          headers: new Headers({
-            'Content-Type': 'text/html',
-          }),
-        },
-        overrides
-      );
-    }
-
-    if (isResponse(html)) {
+    if (isResponse(result)) {
       // Only used for development error responses
-      return html;
+      return result;
+    }
+    if (result == null) {
+      throw new ExpoError(`HTML route file ${route.page}.html could not be loaded`);
     }
 
-    if (html != null) {
-      return createResponse(
-        'html',
-        route,
-        html,
-        {
-          status: 200,
-          headers: new Headers({
-            'Content-Type': 'text/html',
-          }),
-        },
-        overrides
-      );
-    }
-
-    throw new ExpoError(`HTML route file ${route.page}.html could not be loaded`);
+    const page =
+      typeof result === 'object' && 'html' in result ? result : { html: result, status: 200 };
+    return createResponse(
+      routeType,
+      route,
+      page.html,
+      {
+        status: routeType === 'notFoundHtml' ? 404 : page.status,
+        headers: new Headers({ 'Content-Type': 'text/html' }),
+      },
+      overrides
+    );
   }
 
   function respondRedirect(url: URL, request: Request, route: Route): Response {
