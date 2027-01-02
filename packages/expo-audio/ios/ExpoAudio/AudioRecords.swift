@@ -200,6 +200,12 @@ struct AudioSampleEvent {
 }
 
 @Record
+struct AudioPlaylistError {
+  var message: String
+  var code: Int
+}
+
+@Record
 struct AudioPlaylistStatus {
   var id: String
   var currentIndex: Int
@@ -214,6 +220,7 @@ struct AudioPlaylistStatus {
   var volume: Float
   var loop: LoopMode
   var didJustFinish: Bool
+  var error: AudioPlaylistError?
 }
 
 @Record

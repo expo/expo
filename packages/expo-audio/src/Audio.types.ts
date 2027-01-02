@@ -799,6 +799,16 @@ export type AudioPlaylistOptions = {
 };
 
 /**
+ * Information about a playlist track that failed to load.
+ */
+export type AudioPlaylistError = {
+  /** Description of the error. */
+  message: string;
+  /** Error code from the native player. */
+  code: number;
+};
+
+/**
  * Status information for an audio playlist.
  */
 export type AudioPlaylistStatus = {
@@ -828,4 +838,6 @@ export type AudioPlaylistStatus = {
   loop: AudioPlaylistLoopMode;
   /** Whether the current track just finished playing. */
   didJustFinish: boolean;
+  /** Error of a track that failed to load, sent with the update for that failure. */
+  error?: AudioPlaylistError | null;
 };
