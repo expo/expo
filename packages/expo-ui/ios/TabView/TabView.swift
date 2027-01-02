@@ -15,27 +15,65 @@ struct TabViewSelectionChangeEvent {
   var selection: String = ""
 }
 
+private struct TabEntryID: Hashable {
+  let childID: ExpoSwiftUI.Child.ID
+  let position: Int?
+}
+
 private struct TabEntry: Identifiable {
-  let id: ExpoSwiftUI.Child.ID
+  let childID: ExpoSwiftUI.Child.ID
+  let position: Int?
   let tab: NativeChild<TabComponent>
+
+  var id: TabEntryID {
+    TabEntryID(childID: childID, position: position)
+  }
+}
+
+private struct TabLabelID: Hashable {
+  let position: Int?
+  let label: String?
+  let systemImage: String?
+  let assetName: String?
 }
 
 @available(iOS 18.0, macOS 15.0, tvOS 18.0, *)
 private struct ObservedTab: SwiftUI.TabContent {
+  let childID: ExpoSwiftUI.Child.ID
+  let position: Int?
   @ObservedChild var tab: NativeChild<TabComponent>
 
   var body: some SwiftUI.TabContent<String> {
-    let label = tab.props.label ?? ""
-    let item = if let assetName = tab.props.assetName {
-      SwiftUI.Tab(label, image: assetName, value: tab.props.value) { tab }
-    } else {
-      SwiftUI.Tab(label, systemImage: tab.props.systemImage ?? "", value: tab.props.value) { tab }
-    }
+    let labelID = TabLabelID(
+      position: position,
+      label: tab.props.label,
+      systemImage: tab.props.systemImage,
+      assetName: tab.props.assetName
+    )
 
-    item
+    // Key content by childID so slot reuse on reorder never leaks SwiftUI state across tabs,
+    // and key the explicit label by TabLabelID so tab bar icons refresh when order or icon props change.
+    SwiftUI.Tab(value: tab.props.value) {
+      tab.id(childID)
+    } label: {
+      tabLabel
+        .id(labelID)
+    }
 #if !os(tvOS)
-      .badge(Self.badgeText(from: tab.props.base.modifiers))
+    .badge(Self.badgeText(from: tab.props.base.modifiers))
 #endif
+  }
+
+  @ViewBuilder
+  private var tabLabel: some View {
+    let label = tab.props.label ?? ""
+    if let assetName = tab.props.assetName {
+      Label(label, image: assetName)
+    } else if let systemImage = tab.props.systemImage, !systemImage.isEmpty {
+      Label(label, systemImage: systemImage)
+    } else {
+      Text(label)
+    }
   }
 
   private static func badgeText(from modifiers: ModifierList?) -> Text? {
@@ -56,8 +94,21 @@ public struct TabViewComponent: View {
   @State private var internalSelection: String?
 
   public var body: some View {
+    let isPageStyle = Self.isPageStyle(from: props.base.modifiers)
+    // Include the tab's index in ForEach identity for tab-bar styles so reordering updates
+    // fixed tab-bar slots in place instead of reordering UIKitTabBarController controllers
+    // (which leaves stale/duplicated SF Symbol icons on iOS 27.2). Page style keeps pure
+    // child identity so page state survives prepends and removals.
     let tabs = children.compactMap { child in
-      child.as(TabComponent.self).map { TabEntry(id: child.id, tab: $0) }
+      child.as(TabComponent.self).map { (childID: child.id, tab: $0) }
+    }
+    .enumerated()
+    .map { index, item in
+      TabEntry(
+        childID: item.childID,
+        position: isPageStyle ? nil : index,
+        tab: item.tab
+      )
     }
 
     // No default tabViewStyle: the innermost modifier wins, so a default
@@ -79,7 +130,7 @@ public struct TabViewComponent: View {
   private func valueBasedTabView(_ tabs: [TabEntry]) -> some View {
     SwiftUI.TabView(selection: stringBinding(tabs: tabs)) {
       ForEach(tabs) { entry in
-        ObservedTab(tab: entry.tab)
+        ObservedTab(childID: entry.childID, position: entry.position, tab: entry.tab)
       }
     }
   }
@@ -91,11 +142,27 @@ public struct TabViewComponent: View {
   @ViewBuilder
   private func legacyTabView(tabs: [TabEntry]) -> some View {
     SwiftUI.TabView(selection: indexBinding(tabs: tabs)) {
-      ForEach(Array(tabs.enumerated()), id: \.element.id) { index, entry in
+      ForEach(Array(tabs.enumerated()), id: \.element.childID) { index, entry in
         entry.tab
           .tag(index)
       }
     }
+  }
+
+  private static func isPageStyle(from modifiers: ModifierList?) -> Bool {
+#if os(macOS)
+    return false
+#else
+    guard let modifiers else {
+      return false
+    }
+    for modifier in modifiers.modifiers {
+      if case .modifier(let style as TabViewStyleModifier) = modifier {
+        return (style.type ?? .page) == .page
+      }
+    }
+    return false
+#endif
   }
 
   private func uncontrolledSelection(tabs: [TabEntry]) -> String {
