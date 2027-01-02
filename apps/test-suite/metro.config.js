@@ -5,6 +5,9 @@ const { getDefaultConfig } = require('expo/metro-config');
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname);
 
+// For expo-sqlite on web. Native bundles also resolve the guarded require in tests/SQLite.ts
+config.resolver.assetExts.push('wasm');
+
 // Disable Babel's RC lookup, reducing the config loading in Babel - resulting in faster bootup for transformations
 config.transformer.enableBabelRCLookup = false;
 
