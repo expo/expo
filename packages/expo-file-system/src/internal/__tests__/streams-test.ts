@@ -92,6 +92,28 @@ describe(FileSystemReadableStreamSource, () => {
     expect(Array.from(new Uint8Array(buffer, 8, 16))).toEqual(Array.from(CONTENTS.subarray(0, 16)));
   });
 
+  it('reads a file in 64 KB chunks when there is no BYOB request', async () => {
+    const contents = new Uint8Array(150_000).map((_, index) => index % 251);
+    const { handle, requestedLengths } = createHandle(contents);
+    const chunks: Uint8Array[] = [];
+    let closed = false;
+    const controller = {
+      byobRequest: null,
+      close: () => {
+        closed = true;
+      },
+      enqueue: (chunk: Uint8Array) => chunks.push(chunk),
+    } as unknown as ReadableByteStreamController;
+    const source = new FileSystemReadableStreamSource(handle);
+
+    while (!closed) {
+      await source.pull(controller);
+    }
+
+    expect(requestedLengths).toEqual([65536, 65536, 65536, 65536]);
+    expect(Buffer.concat(chunks).equals(contents)).toBe(true);
+  });
+
   it('closes the stream when the handle is exhausted', async () => {
     const { handle } = createHandle(new Uint8Array(0));
     const view = new Uint8Array(new ArrayBuffer(32), 8, 16);
