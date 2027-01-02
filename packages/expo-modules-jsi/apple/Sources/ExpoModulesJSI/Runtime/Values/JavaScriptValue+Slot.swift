@@ -105,5 +105,18 @@ extension JavaScriptValue {
         expo.emplaceStringFromUtf8(slot, iRuntime, utf8, count)
       }
     }
+
+    /// Same as ``emplace(string:in:)``, but throws a ``JavaScriptError`` and writes nothing when the engine can't
+    /// create the string, for example when it's over the engine's length limit.
+    @usableFromInline
+    internal func tryEmplace(string: String, in runtime: borrowing JavaScriptRuntime) throws {
+      let iRuntime = runtime.pointee
+      let slot = pointer
+      var succeeded = false
+      string.withJSIUTF8 { utf8, count in
+        succeeded = expo.tryEmplaceStringFromUtf8(slot, iRuntime, utf8, count)
+      }
+      try throwCppErrorUnlessSucceeded(succeeded, in: runtime.handle)
+    }
   }
 }

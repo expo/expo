@@ -33,7 +33,9 @@ internal struct DynamicStringType: AnyDynamicType {
 
   func castToJS<ValueType>(_ value: ValueType, appContext: AppContext, in runtime: JavaScriptRuntime) throws -> JavaScriptValue {
     if let string = value as? String {
-      return JavaScriptValue(runtime, string)
+      return try JavaScriptActor.assumeIsolated {
+        return try String.encode(string, in: runtime)
+      }
     }
     throw Conversions.ConversionToJSFailedException((kind: .string, nativeType: ValueType.self))
   }

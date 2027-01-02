@@ -36,6 +36,14 @@ struct AsyncFunctionTests {
         return returnNil ? nil : "present"
       }
 
+      AsyncFunction("returnsTooLongString") {
+        return tooLongString()
+      }
+
+      AsyncFunction("returnsTooLongStringInDictionary") { () -> [String: Any] in
+        return ["value": tooLongString()]
+      }
+
       AsyncFunction("returnsOptionalRecordWithNilField") { () -> SynthesizedMixedRecord? in
         return SynthesizedMixedRecord(name: "present", count: 7, note: nil)
       }
@@ -65,6 +73,14 @@ struct AsyncFunctionTests {
   func testMandatoryArg() async throws {
     let result = try await runtime.evalAsync("expo.modules.TestModule.mandatoryOptionalPromise('mandatory')").ref()
     #expect(try await runtime.execute { try result.take().asString() } == "mandatory + nil")
+  }
+
+  @Test("rejects when the engine can't create the returned string", arguments: ["returnsTooLongString", "returnsTooLongStringInDictionary"])
+  func testTooLongString(functionName: String) async throws {
+    let result = try await runtime.evalAsync(
+      "expo.modules.TestModule.\(functionName)().then(() => 'resolved', (error) => error.message)"
+    ).ref()
+    #expect(try await runtime.execute { try result.take().asString() }.contains("String length exceeds limit"))
   }
 
   @Test("converts a Record resolved via the manual promise path")
@@ -132,4 +148,9 @@ fileprivate struct TestRecord: Record {
 fileprivate struct WithUndefinedRecord: Record {
   @Field var a: ValueOrUndefined<Double> = .value(unwrapped: 1.0)
   @Field var b: ValueOrUndefined<Double> = .undefined
+}
+
+/// One character over the longest string that Hermes accepts.
+private func tooLongString() -> String {
+  return String(repeating: "a", count: 256 * 1024 * 1024 + 1)
 }

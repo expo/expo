@@ -67,6 +67,17 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     self.pointee = string.toJSIValue(in: runtime.pointee)
   }
 
+  /// Creates a string JS value, or throws a ``JavaScriptError`` when the engine can't create the string.
+  @usableFromInline
+  internal init(_ runtime: borrowing JavaScriptRuntime, encoding string: String) throws {
+    var value = facebook.jsi.Value.undefined()
+    try withUnsafeMutablePointer(to: &value) { pointer in
+      try Slot(pointer).tryEmplace(string: string, in: runtime)
+    }
+    self.runtimeHandle = runtime.handle
+    self.pointee = value
+  }
+
   /// Creates a BigInt JS value from an Int64.
   public init(_ runtime: borrowing JavaScriptRuntime, bigInt: Int64) {
     self.runtimeHandle = runtime.handle
