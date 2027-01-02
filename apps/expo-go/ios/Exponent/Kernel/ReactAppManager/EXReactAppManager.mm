@@ -30,9 +30,8 @@
 #import <React/RCTRootView.h>
 #import <Expo/EXBundleConfiguration.h>
 
-#if __has_include(<ExpoModulesCore-Swift.h>)
-#import <ExpoModulesCore-Swift.h>
-#endif
+#import <ExpoModulesCore/ExpoModulesCore.h>
+#import <ExpoModulesCore/ExpoModulesCore-Swift.h>
 
 #import "Expo_Go-Swift.h"
 

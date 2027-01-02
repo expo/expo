@@ -3,7 +3,9 @@
 #import <Foundation/Foundation.h>
 
 #define LOG_LEVEL_DEF ddLogLevel
-#import <CocoaLumberjack/CocoaLumberjack.h>
+#import <CocoaLumberjack/DDLog.h>
+#import <CocoaLumberjack/DDLogMacros.h>
+#import <CocoaLumberjack/DDOSLogger.h>
 
 #if DEBUG
 static const DDLogLevel ddLogLevel = DDLogLevelVerbose;

@@ -8,7 +8,6 @@
 #import "EXReactAppManager.h"
 #import "Expo_Go-Swift.h"
 
-#import <CocoaLumberjack/CocoaLumberjack.h>
 #import <React/RCTUtils.h>
 #import <ExpoModulesCore/EXModuleRegistryProvider.h>
 

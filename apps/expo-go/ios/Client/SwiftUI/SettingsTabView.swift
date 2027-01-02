@@ -6,6 +6,10 @@ import AppTrackingTransparency
 import ExpoApplication
 import ExpoModulesCore
 
+#if canImport(ExpoApplicationObjC)
+import ExpoApplicationObjC
+#endif
+
 struct SettingsTabView: View {
   @Binding var selectedTab: HomeTab
   @EnvironmentObject var viewModel: HomeViewModel

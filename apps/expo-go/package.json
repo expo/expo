@@ -114,7 +114,27 @@
         "@expo/home",
         "@react-native/community-cli-plugin",
         "@react-native/popup-menu-android"
-      ]
+      ],
+      "ios": {
+        "exclude": [
+          "@expo/home",
+          "@react-native/community-cli-plugin",
+          "@react-native/popup-menu-android",
+          "expo-app-intents",
+          "expo-module-template",
+          "expo-dev-launcher",
+          "expo-dev-client",
+          "expo-dev-menu",
+          "expo-dev-menu-interface",
+          "expo-network-addons",
+          "expo-insights",
+          "expo-splash-screen",
+          "@expo/app-integrity",
+          "expo-brownfield",
+          "expo-widgets",
+          "expo-observe"
+        ]
+      }
     }
   }
 }
