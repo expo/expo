@@ -9,6 +9,7 @@
 #import <ExpoModulesCore/NewComponentRegistry.h>
 #import <ExpoModulesCore/NewViewProps.h>
 #import <ExpoModulesCore/NewViewShadowNode.h>
+#import <React/RCTLog.h>
 
 #include <algorithm>
 #include <memory>
@@ -99,6 +100,17 @@ namespace views = expo::views;
 
 @implementation SizedNativeViewObjC
 @end
+
+#if !TARGET_OS_OSX
+/**
+ The component view of a SwiftUI view in debug builds.
+ */
+@interface TestSwiftUIViewObjCDev : ExpoSwiftUIViewObjCDev
+@end
+
+@implementation TestSwiftUIViewObjCDev
+@end
+#endif
 
 namespace {
 
@@ -334,7 +346,39 @@ TestSelfSizingStates createSelfSizingStates(int count)
   // Each direct child of a SwiftUI view is an element of its `children`, so Fabric must not flatten it.
   XCTAssertTrue(keepsDirectChildren([TestSwiftUIViewObjC class]));
   XCTAssertFalse(keepsDirectChildren([RecordingNativeViewObjC class]));
+#if !TARGET_OS_OSX
+  [ExpoNativeViewObjC registerComponentViewClass:[TestSwiftUIViewObjCDev class]
+                                    propsDecoder:[NewObjectViewPropsDecoder new]];
+  XCTAssertTrue(keepsDirectChildren([TestSwiftUIViewObjCDev class]));
+#endif
 }
+
+#if !TARGET_OS_OSX
+- (void)testDebugSwiftUIViewLogsAnErrorInAUIKitView
+{
+  [ExpoNativeViewObjC registerComponentViewClass:[TestSwiftUIViewObjCDev class]
+                                    propsDecoder:[NewObjectViewPropsDecoder new]];
+  TestSwiftUIViewObjCDev *view = [TestSwiftUIViewObjCDev new];
+  UIView *parent = [UIView new];
+  NSMutableArray<NSString *> *errors = [NSMutableArray new];
+
+  RCTPerformBlockWithLogFunction(
+      ^{
+        [parent addSubview:view];
+      },
+      ^(RCTLogLevel level, RCTLogSource source, NSString *fileName, NSNumber *lineNumber, NSString *message) {
+        if (level == RCTLogLevelError) {
+          [errors addObject:message];
+        }
+      });
+
+  XCTAssertEqual(view.superview, parent);
+  XCTAssertTrue(view.hidden);
+  XCTAssertEqual(errors.count, 1u);
+  XCTAssertTrue([errors.firstObject containsString:@"TestSwiftUIViewObjCDev"]);
+  XCTAssertTrue([errors.firstObject containsString:@"<Host>"]);
+}
+#endif
 
 - (void)testMeasuringSkipsTheLayoutOriginOfSwiftUIViews
 {

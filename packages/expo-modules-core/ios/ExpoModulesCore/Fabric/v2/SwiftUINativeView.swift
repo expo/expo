@@ -7,23 +7,9 @@ import SwiftUI
 internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwiftUIViewObjC, @MainActor ExpoSwiftUI.AnyChild {
   let model = SwiftUINativeViewModel<Content>()
 
-  /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread.
-  /// Views with a `ViewState` register the state object (not this component view) in `NativeViewRegistry`, so
-  /// calls on `ref.current` find the state without moving a view off the main thread.
   override var tag: Int {
     didSet {
-      guard tag != oldValue,
-        let state = Content._registeredState(from: model.state),
-        let registry = model.appContext?.nativeViewRegistry
-      else {
-        return
-      }
-      if oldValue != 0 {
-        registry.remove(state, tag: oldValue)
-      }
-      if tag != 0 {
-        registry.add(state, viewName: Content._jsName, tag: tag)
-      }
+      model.tagDidChange(from: oldValue, to: tag)
     }
   }
 
@@ -70,6 +56,62 @@ internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwift
   }
 }
 
+#if !os(macOS)
+/// The component view of a SwiftUI view of Expo Modules v2 in debug builds. It works like `SwiftUINativeView`, but its
+/// base class is a `UIView`, so a view outside `<Host>` logs an error instead of crashing the app.
+internal final class SwiftUINativeViewDev<Content: AnyNativeSwiftUIView>: ExpoSwiftUIViewObjCDev, @MainActor ExpoSwiftUI.AnyChild {
+  let model = SwiftUINativeViewModel<Content>()
+
+  override var tag: Int {
+    didSet {
+      model.tagDidChange(from: oldValue, to: tag)
+    }
+  }
+
+  override func updateDecodedProps(_ decodedProps: UnsafeRawPointer?) {
+    model.apply(decodedProps, eventEmitter: self)
+  }
+
+  override func mountChildComponentView(_ childComponentView: UIView, index: Int) {
+    model.mountChild(childComponentView, at: index)
+  }
+
+  override func unmountChildComponentView(_ childComponentView: UIView, index: Int) {
+    model.unmountChild(childComponentView)
+  }
+
+  override func removeFromSuperview() {
+    model.resignFirstResponderInSubtree()
+    super.removeFromSuperview()
+  }
+
+  // MARK: - ExpoSwiftUI.AnyChild
+
+  @MainActor
+  var body: some View {
+    NativeChild(model: model)
+  }
+
+  @MainActor
+  var childView: some View {
+    body
+  }
+
+  var id: ObjectIdentifier {
+    ObjectIdentifier(self)
+  }
+
+  var uiView: UIView? {
+    nil
+  }
+
+  @MainActor
+  func `as`<Requested: AnyNativeSwiftUIView>(_ type: Requested.Type) -> NativeChild<Requested>? {
+    return model.nativeChild(as: type)
+  }
+}
+#endif
+
 /// The props and the children of a SwiftUI view of Expo Modules v2, which its component view updates on the main
 /// thread. `NativeChild` observes it and creates `Content` again when they change.
 internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: ObservableObject {
@@ -100,6 +142,25 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
 
   var props: Content.Props {
     return decodedProps?.props ?? Content.Props()
+  }
+
+  /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread.
+  /// Views with a `ViewState` register the state object (not the component view) in `NativeViewRegistry`, so
+  /// calls on `ref.current` find the state without moving a view off the main thread.
+  @MainActor
+  func tagDidChange(from oldTag: Int, to newTag: Int) {
+    guard newTag != oldTag,
+      let state = Content._registeredState(from: state),
+      let registry = appContext?.nativeViewRegistry
+    else {
+      return
+    }
+    if oldTag != 0 {
+      registry.remove(state, tag: oldTag)
+    }
+    if newTag != 0 {
+      registry.add(state, viewName: Content._jsName, tag: newTag)
+    }
   }
 
   /// Applies the decoded props that Fabric mounts, an unretained `DecodedViewProps<Content.Props>`, or `nil` when no
@@ -190,3 +251,12 @@ extension SwiftUINativeView: ExpoSwiftUI.FocusableViewContainer {
     model.resignFirstResponderInSubtree()
   }
 }
+
+#if !os(macOS)
+extension SwiftUINativeViewDev: ExpoSwiftUI.FocusableViewContainer {
+  @MainActor
+  func resignFirstResponderInSubtree() {
+    model.resignFirstResponderInSubtree()
+  }
+}
+#endif
