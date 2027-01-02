@@ -49,12 +49,13 @@ internal protocol ErrorRecoveryDelegate: AnyObject {
  * (d) crash.
  *
  * Importantly, (b) and (c) will be taken out of the pipeline as soon as the first root view render
- * occurs. If any update modifies persistent state in a non-backwards-compatible way, it isn't
+ * occurs, unless an error is already being handled.
+ * If any update modifies persistent state in a non-backwards-compatible way, it isn't
  * safe to automatically roll back; we use the first root view render as a rough proxy for this
  * (assuming it's unlikely an app will make significant modifications to persisted state before its
  * initial render).
  *
- * Also, the error listener will be unregistered 10 seconds after content has appeared; we assume
+ * Also, the error listener will be unregistered 10 seconds after such a render; we assume
  * that by this point, expo-updates has had enough time to download a new update if there is one,
  * and so there is no more need to trigger the error recovery pipeline.
  *
@@ -306,15 +307,23 @@ public final class ErrorRecovery: NSObject {
 
   @objc private func handleContentDidAppear() {
     unregisterObservers()
-    delegate?.markSuccessfulLaunchForLaunchedUpdate()
     errorRecoveryQueue.async {
+      // JS can still render after a fatal error; that must not count as a successful launch
+      if self.isRunning {
+        return
+      }
+      self.delegate?.markSuccessfulLaunchForLaunchedUpdate()
       self.rctContentHasAppeared = true
       // the launch now counts as "successful" so we don't want to roll back;
       // remove any extraneous tasks from the pipeline as such
       self.pipeline = self.pipeline.filter({ task in
         task == .waitForRemoteUpdate || task == .crash
       })
+      self.unsetRCTErrorHandlersAfterDelay()
     }
+  }
+
+  private func unsetRCTErrorHandlersAfterDelay() {
     // wait 10s before unsetting error handlers; even though we won't try to relaunch if our handlers
     // are triggered after now, we still want to give the app a reasonable window of time to start the
     // ErrorRecoveryTaskWaitForRemoteUpdate task and check for a new update is there is one
