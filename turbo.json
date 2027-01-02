@@ -53,6 +53,20 @@
       "cache": false,
       "outputLogs": "errors-only"
     },
+    "typegen-check": {
+      "cache": false,
+      "outputLogs": "errors-only",
+      "dependsOn": [
+        "expo-modules-cli#build"
+      ]
+    },
+    "mockgen-check": {
+      "cache": false,
+      "outputLogs": "errors-only",
+      "dependsOn": [
+        "expo-modules-cli#build"
+      ]
+    },
     "precompile-ios": {
       "dependsOn": ["expo-modules-core#precompile-ios"],
       "inputs": [

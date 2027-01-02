@@ -129,11 +129,13 @@ Use `pnpm run <script>` in the package for a single check. For a compiled CLI, r
 | `lint` | Reports warnings even on success. Pass `--max-warnings 0` to fail on warnings or `--fix` to apply fixes. |
 | `format` | Formats files locally. Pass `--check` to report differences without writing. |
 | `depscheck` | Checks imports against declared dependencies. |
+| `typegen-check` | Checks that the types that `typegen` generates from the Swift sources are up to date. Only packages that commit these types have it. |
+| `mockgen-check` | Checks that the Jest mocks that `mockgen` generates from the Swift sources are up to date. Only packages that commit these mocks have it. |
 
 For full verification, run both commands from the repository root, even if the first fails. Replace `@expo/json-file` with the name from `package.json`. For multiple packages, repeat `--filter` on both commands.
 
 ```sh
-pnpm turbo run build typecheck depscheck test --filter=@expo/json-file --continue=dependencies-successful
+pnpm turbo run build typecheck typegen-check mockgen-check depscheck test --filter=@expo/json-file --continue=dependencies-successful
 pnpm turbo run format --filter=@expo/json-file --continue -- --check
 ```
 
@@ -211,7 +213,7 @@ Put Jest tests in the module's `__tests__` directory, such as [`src/hooks/__test
 
 In multi-project Jest watch mode, press `X` to select the platforms to run.
 
-When adding a bridged native function or view, update its Jest mock. If the package has `mocks/native.generated.ts`, run `pnpm typegen` and `pnpm mockgen` in the package on macOS, and change the default results in `mocks/native.ts`. `mockgen` reads only the Swift code, so add the functions and constants that only Android has to `mocks/native.ts`. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoCrypto.ts](./packages/expo-crypto/mocks/ExpoCrypto.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
+When adding a bridged native function or view, update its Jest mock. If the package has `mocks/native.generated.ts`, run `pnpm typegen` and `pnpm mockgen` in the package, and change the default results in `mocks/native.ts`. `mockgen` reads only the Swift code, so add the functions and constants that only Android has to `mocks/native.ts`. If the package provides `mocks/<NativeModuleName>.ts`, update that file, as in [ExpoCrypto.ts](./packages/expo-crypto/mocks/ExpoCrypto.ts). For modules in the generated preset, [regenerate the jest-expo mocks](./packages/jest-expo/README.md#regenerating-native-module-mocks).
 
 #### Native unit tests
 
