@@ -146,6 +146,9 @@ internal func fontTraits(inFileAt url: CFURL) -> (isItalic: Bool, weightTrait: C
  Returns whether this URL owns a registration, rather than relying on a duplicate name at another URL.
  */
 internal func registerFont(fontUrl: CFURL, fontFamilyAlias: String) throws -> Bool {
+  #if !os(macOS)
+  defer { EmojiFallback.clearCache() }
+  #endif
   var error: Unmanaged<CFError>?
 
   if !CTFontManagerRegisterFontsForURL(fontUrl, .process, &error), let error = error?.takeRetainedValue() {
@@ -169,6 +172,9 @@ internal func registerFont(fontUrl: CFURL, fontFamilyAlias: String) throws -> Bo
  Returns a boolean indicating if the font is successfully unregistered after this function completes.
  */
 internal func unregisterFont(url: CFURL) throws -> Bool {
+  #if !os(macOS)
+  defer { EmojiFallback.clearCache() }
+  #endif
   var error: Unmanaged<CFError>?
 
   if !CTFontManagerUnregisterFontsForURL(url, .process, &error), let error = error?.takeRetainedValue() {

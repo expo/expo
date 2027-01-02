@@ -6,6 +6,15 @@ public final class FontLoaderModule: Module {
   // could be a Set, but to be able to pass to JS we keep it as an array
   private let registeredFonts = Mutex<[String]?>(nil)
 
+  public override func didCreate() {
+    #if !os(macOS)
+    // Set by the `ios.useSystemEmojiFallback` option of the config plugin.
+    if Bundle.main.object(forInfoDictionaryKey: "ExpoFontUseSystemEmojiFallback") as? Bool == true {
+      EmojiFallback.install()
+    }
+    #endif
+  }
+
   // NOTE: this is exposed in JS as globalThis.expo.modules.ExpoFontLoader.loadedFonts
   // and potentially consumed outside of Expo (e.g. RN vector icons)
   // do NOT change the property as it'll break consumers!

@@ -17,6 +17,24 @@ export const withFontsIos: ConfigPlugin<string[]> = (config, fonts) => {
   return config;
 };
 
+// Read by `FontLoaderModule` on iOS.
+const SYSTEM_EMOJI_FALLBACK_KEY = 'ExpoFontUseSystemEmojiFallback';
+
+export const withSystemEmojiFallbackIos: ConfigPlugin<boolean> = (config, enabled) => {
+  return withInfoPlist(config, (config) => {
+    config.modResults = setSystemEmojiFallback(config.modResults, enabled);
+    return config;
+  });
+};
+
+export function setSystemEmojiFallback(infoPlist: InfoPlist, enabled: boolean): InfoPlist {
+  if (enabled) {
+    return { ...infoPlist, [SYSTEM_EMOJI_FALLBACK_KEY]: true };
+  }
+  const { [SYSTEM_EMOJI_FALLBACK_KEY]: _, ...rest } = infoPlist;
+  return rest;
+}
+
 function addFontsToTarget(config: ExpoConfig, fonts: string[]) {
   return withXcodeProject(config, async (config) => {
     const resolvedFonts = await resolveFontPaths(fonts, config.modRequest.projectRoot);
