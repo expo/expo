@@ -124,14 +124,9 @@ fun FunctionalComposableScope.TooltipBoxContent(
   val hasAction = props.hasAction ?: (actionSlotView != null)
 
   val showCaret = richTooltipView?.props?.caretShape?.value == TooltipCaretShape.DEFAULT
-  val positionProvider = when {
-    showCaret -> TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above)
-    richTooltipView != null -> TooltipDefaults.rememberRichTooltipPositionProvider()
-    else -> TooltipDefaults.rememberPlainTooltipPositionProvider()
-  }
 
   TooltipBox(
-    positionProvider = positionProvider,
+    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
     enableUserInput = props.enableUserInput,
     focusable = props.focusable,
     hasAction = hasAction,
