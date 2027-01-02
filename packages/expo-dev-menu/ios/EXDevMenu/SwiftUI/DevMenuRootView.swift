@@ -2,11 +2,16 @@
 
 import SwiftUI
 
+enum DevMenuDestination: Hashable {
+  case sourceMapExplorer
+  case components
+}
+
 struct DevMenuRootView: View {
   static let coordinateSpace = "DevMenuRootView"
 
   @StateObject private var viewModel = DevMenuViewModel()
-  @State private var navigationId = UUID()
+  @State private var navigationPath = NavigationPath()
 
   var body: some View {
     let mainView = VStack(spacing: 0) {
@@ -35,25 +40,23 @@ struct DevMenuRootView: View {
         DevMenuManager.shared.setOnboardingContentHeight(nil)
       }
     }
-#if !os(macOS)
-    NavigationView {
+
+    NavigationStack(path: $navigationPath) {
       mainView
+        #if !os(tvOS)
+        .navigationDestination(for: DevMenuDestination.self) { destination in
+          switch destination {
+          case .sourceMapExplorer:
+            SourceMapExplorerView()
+          case .components:
+            DevMenuComponentsView().environmentObject(viewModel)
+          }
+        }
+        #endif
     }
-    .navigationViewStyle(.stack)
-    .id(navigationId)
     .onReceive(DevMenuManager.shared.menuWillShowPublisher) { _ in
-      navigationId = UUID()
+      navigationPath = NavigationPath()
       viewModel.refresh()
     }
-#else
-    NavigationStack {
-      mainView
-    }
-    .id(navigationId)
-    .onReceive(DevMenuManager.shared.menuWillShowPublisher) { _ in
-      navigationId = UUID()
-      viewModel.refresh()
-    }
-#endif
   }
 }

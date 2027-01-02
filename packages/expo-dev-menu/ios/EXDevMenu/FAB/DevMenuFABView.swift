@@ -155,13 +155,22 @@ struct DevMenuFABView: View {
     )
   }
 
-  // UserDefaults keys for persisting position
   private static let positionXKey = "DevMenuFAB.positionX"
   private static let positionYKey = "DevMenuFAB.positionY"
   private static let snappedEdgeKey = "DevMenuFAB.snappedEdge"
   private static let hasStoredPositionKey = "DevMenuFAB.hasStoredPosition"
+  private static let normalizedXKey = "DevMenuFAB.normalizedX"
+  private static let normalizedYKey = "DevMenuFAB.normalizedY"
+  private static let hasNormalizedPositionKey = "DevMenuFAB.hasNormalizedPosition"
 
-  private static func loadStoredPosition() -> CGPoint? {
+  private static func loadNormalizedPosition() -> CGPoint? {
+    guard UserDefaults.standard.bool(forKey: hasNormalizedPositionKey) else { return nil }
+    let x = UserDefaults.standard.double(forKey: normalizedXKey)
+    let y = UserDefaults.standard.double(forKey: normalizedYKey)
+    return CGPoint(x: x, y: y)
+  }
+
+  private static func loadLegacyPosition() -> CGPoint? {
     guard UserDefaults.standard.bool(forKey: hasStoredPositionKey) else { return nil }
     let x = UserDefaults.standard.double(forKey: positionXKey)
     let y = UserDefaults.standard.double(forKey: positionYKey)
@@ -175,15 +184,17 @@ struct DevMenuFABView: View {
     return FABEdge(rawValue: rawValue)
   }
 
-  private static func savePosition(_ position: CGPoint, edge: FABEdge) {
-    UserDefaults.standard.set(position.x, forKey: positionXKey)
-    UserDefaults.standard.set(position.y, forKey: positionYKey)
+  private static func savePosition(_ position: CGPoint, edge: FABEdge, in ranges: FABPlacementRanges) {
+    let normalized = FABPlacement.normalizedPosition(for: position, in: ranges)
+    UserDefaults.standard.set(edge == .leading ? 0.0 : 1.0, forKey: normalizedXKey)
+    UserDefaults.standard.set(normalized.y, forKey: normalizedYKey)
     UserDefaults.standard.set(edge.rawValue, forKey: snappedEdgeKey)
-    UserDefaults.standard.set(true, forKey: hasStoredPositionKey)
+    UserDefaults.standard.set(true, forKey: hasNormalizedPositionKey)
   }
 
   @State private var position: CGPoint = .zero
   @State private var snappedEdge: FABEdge = .trailing
+  @State private var normalizedPosition: CGPoint = CGPoint(x: 1, y: 0)
   @State private var latestBounds: CGSize = .zero
   @State private var isDragging = false
   @State private var isPressed = false
@@ -206,6 +217,12 @@ struct DevMenuFABView: View {
     GeometryReader { geometry in
       FabPill(isPressed: $isPressed, isDragging: $isDragging)
         .frame(width: fabSize.width, height: fabSize.height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Open developer menu")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction {
+          onOpenMenu()
+        }
         .onPreferenceChange(FABPillHeightKey.self) { height in
           handlePillHeightChange(height, bounds: geometry.size)
         }
@@ -261,8 +278,9 @@ struct DevMenuFABView: View {
       placeInitially(bounds: bounds, safeArea: safeArea)
       return
     }
-    let newPos = placementRanges(bounds: bounds, safeArea: safeArea)
-      .point(on: snappedEdge, y: position.y)
+    let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
+    let normalized = CGPoint(x: snappedEdge == .leading ? 0 : 1, y: normalizedPosition.y)
+    let newPos = FABPlacement.position(forNormalized: normalized, in: ranges)
     guard newPos != position else {
       return
     }
@@ -276,7 +294,7 @@ struct DevMenuFABView: View {
         if !isPressed {
           isPressed = true
         }
-        if !isDragging && value.translation.magnitude > FABConstants.dragThreshold {
+        if !isDragging && value.translation.magnitude >= FABConstants.dragThreshold {
           isDragging = true
           isPressed = false
           dragStartPosition = position
@@ -291,10 +309,8 @@ struct DevMenuFABView: View {
       }
       .onEnded { value in
         isPressed = false
-        let dragDistance = value.translation.magnitude
 
-        if dragDistance < FABConstants.dragThreshold {
-          isDragging = false
+        if !isDragging && value.translation.magnitude < FABConstants.dragThreshold {
           onOpenMenu()
         } else {
           let velocity = CGPoint(
@@ -304,16 +320,22 @@ struct DevMenuFABView: View {
 
           DispatchQueue.main.async {
             let liveBounds = latestBounds.width > 0 && latestBounds.height > 0 ? latestBounds : bounds
+            let liveSafeArea = safeAreaState.insets
+            let ranges = placementRanges(bounds: liveBounds, safeArea: liveSafeArea)
             let snapped = snapToEdge(
               from: position,
               velocity: velocity,
               bounds: liveBounds,
-              safeArea: safeAreaState.insets
+              safeArea: liveSafeArea
             )
             isDragging = false
             snappedEdge = snapped.edge
             position = snapped.position
-            Self.savePosition(snapped.position, edge: snapped.edge)
+            normalizedPosition = CGPoint(
+              x: snapped.edge == .leading ? 0 : 1,
+              y: FABPlacement.normalizedPosition(for: snapped.position, in: ranges).y
+            )
+            Self.savePosition(snapped.position, edge: snapped.edge, in: ranges)
             onFrameChange(CGRect(origin: snapped.position, size: fabSize))
           }
         }
@@ -326,19 +348,28 @@ struct DevMenuFABView: View {
     }
     let ranges = placementRanges(bounds: bounds, safeArea: safeArea)
     let initialPos: CGPoint
-    if let storedPos = Self.loadStoredPosition() {
-      let edge = Self.loadStoredEdge() ?? ranges.nearestEdge(for: ranges.clamp(storedPos).x)
+    if let normalized = Self.loadNormalizedPosition() {
+      let edge = Self.loadStoredEdge() ?? (normalized.x < 0.5 ? .leading : .trailing)
       snappedEdge = edge
-      initialPos = ranges.point(on: edge, y: storedPos.y)
+      normalizedPosition = CGPoint(x: edge == .leading ? 0 : 1, y: normalized.y)
+      initialPos = FABPlacement.position(forNormalized: normalizedPosition, in: ranges)
+    } else if let legacyPos = Self.loadLegacyPosition() {
+      let edge = Self.loadStoredEdge() ?? ranges.nearestEdge(for: ranges.clamp(legacyPos).x)
+      snappedEdge = edge
+      initialPos = ranges.point(on: edge, y: legacyPos.y)
+      normalizedPosition = CGPoint(
+        x: edge == .leading ? 0 : 1,
+        y: FABPlacement.normalizedPosition(for: initialPos, in: ranges).y
+      )
+      Self.savePosition(initialPos, edge: edge, in: ranges)
     } else {
+      normalizedPosition = CGPoint(x: 1, y: 0)
       initialPos = defaultPosition(bounds: bounds, safeArea: safeArea)
       snappedEdge = .trailing
     }
     hasPlaced = true
     position = initialPos
     onFrameChange(CGRect(origin: initialPos, size: fabSize))
-    // Enable position animations only after the initial placement so the
-    // button appears at its final spot instead of sliding in from (0, 0).
     DispatchQueue.main.async {
       didPosition = true
     }

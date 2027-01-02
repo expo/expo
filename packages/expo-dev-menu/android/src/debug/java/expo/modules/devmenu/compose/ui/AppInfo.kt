@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.composeunstyled.UnstyledButton
@@ -37,29 +38,36 @@ fun AppInfo(
     Spacer(NewAppTheme.spacing.`3`)
 
     Column(
-      verticalArrangement = Arrangement.spacedBy(NewAppTheme.spacing.`1`)
+      verticalArrangement = Arrangement.spacedBy(NewAppTheme.spacing.`1`),
+      modifier = Modifier.weight(1f)
     ) {
       NewText(
         appName,
-        style = NewAppTheme.font.lg.merge(fontWeight = FontWeight.SemiBold)
+        style = NewAppTheme.font.lg.merge(fontWeight = FontWeight.SemiBold),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
       )
 
       if (!runtimeVersion.isNullOrBlank()) {
         NewText(
           "Runtime version: $runtimeVersion",
           style = NewAppTheme.font.md,
-          color = NewAppTheme.colors.text.secondary
+          color = NewAppTheme.colors.text.secondary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
         )
       } else if (!sdkVersion.isNullOrBlank()) {
         NewText(
           "SDK version: $sdkVersion",
           style = NewAppTheme.font.md,
-          color = NewAppTheme.colors.text.secondary
+          color = NewAppTheme.colors.text.secondary,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis
         )
       }
     }
 
-    Spacer(modifier = Modifier.weight(1f))
+    Spacer(NewAppTheme.spacing.`2`)
 
     UnstyledButton(
       onClick = {
@@ -69,7 +77,7 @@ fun AppInfo(
       backgroundColor = NewAppTheme.colors.background.element,
       modifier = Modifier
         .align(Alignment.CenterVertically)
-        .size(36.dp)
+        .size(44.dp)
     ) {
       MenuIcons.Close(
         size = 16.dp,

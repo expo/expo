@@ -39,8 +39,8 @@ struct DevMenuAppInfo: View {
               .foregroundColor(.secondary)
           }
           .padding(.vertical)
-          .disabled(viewModel.clipboardMessage != nil)
         }
+        .disabled(viewModel.clipboardMessage != nil)
       }
       .padding(.horizontal)
       .background(Color.expoSecondarySystemBackground, in: RoundedRectangle(cornerRadius: 18))

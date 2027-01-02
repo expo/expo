@@ -14,7 +14,6 @@ import androidx.compose.ui.unit.dp
 import com.composeunstyled.UnstyledButton
 import expo.modules.devmenu.compose.newtheme.NewAppTheme
 import expo.modules.devmenu.compose.primitives.RoundedSurface
-import expo.modules.devmenu.compose.primitives.Spacer
 
 typealias NewMenuButtonComposable = (@Composable () -> Unit)
 
@@ -40,8 +39,9 @@ fun NewMenuButton(
           .sizeIn(minHeight = 32.dp)
       ) {
         icon?.invoke()
-        content?.invoke()
-        Spacer(modifier = Modifier.weight(1f))
+        Box(modifier = Modifier.weight(1f)) {
+          content?.invoke()
+        }
         rightComponent?.invoke()
       }
     }

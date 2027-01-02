@@ -49,7 +49,12 @@ private struct OnboardingOverlay: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .font(.callout)
 
-#if targetEnvironment(simulator)
+#if os(macOS)
+          Text("You can open it at any time with the **⌘ + d** or **⌃ + d** keyboard shortcut.")
+            .foregroundColor(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .font(.callout)
+#elseif targetEnvironment(simulator)
           VStack(spacing: 4) {
             Text("You can open it at any time by pressing the blue button with the gear icon, or with the **⌃ + d** keyboard shortcut.")
               .frame(maxWidth: .infinity, alignment: .leading)

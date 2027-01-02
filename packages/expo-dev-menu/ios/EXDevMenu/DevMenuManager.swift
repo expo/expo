@@ -244,7 +244,6 @@ open class DevMenuManager: NSObject {
 
     DispatchQueue.main.async {
       self.openMenu()
-      UserDefaults.standard.set(false, forKey: showsAtLaunchKey)
     }
   }
 

@@ -3,6 +3,11 @@ package expo.modules.devmenu.compose.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -11,12 +16,21 @@ import androidx.compose.ui.unit.dp
 import expo.modules.devmenu.compose.newtheme.NewAppTheme
 import expo.modules.devmenu.compose.primitives.NewText
 import expo.modules.devmenu.compose.utils.copyToClipboard
+import kotlinx.coroutines.delay
 
 @Composable
 fun BundlerInfo(
   bundlerIp: String
 ) {
   val context = LocalContext.current
+  var copied by remember { mutableStateOf(false) }
+
+  LaunchedEffect(copied) {
+    if (copied) {
+      delay(2000)
+      copied = false
+    }
+  }
 
   NewMenuButton(
     content = {
@@ -31,7 +45,7 @@ fun BundlerInfo(
           )
         )
         NewText(
-          bundlerIp,
+          if (copied) "Copied to clipboard" else bundlerIp,
           style = NewAppTheme.font.md.merge(
             fontWeight = FontWeight.Medium
           ),
@@ -52,6 +66,7 @@ fun BundlerInfo(
         label = "Bundler URL",
         text = bundlerIp
       )
+      copied = true
     }
   )
 }

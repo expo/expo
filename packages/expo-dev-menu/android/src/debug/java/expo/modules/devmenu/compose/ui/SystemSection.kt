@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -15,6 +20,7 @@ import expo.modules.devmenu.compose.primitives.Divider
 import expo.modules.devmenu.compose.primitives.NewText
 import expo.modules.devmenu.compose.primitives.Spacer
 import expo.modules.devmenu.compose.utils.copyToClipboard
+import kotlinx.coroutines.delay
 
 @Composable
 fun SystemSection(
@@ -49,13 +55,24 @@ fun SystemSection(
 @Composable
 private fun CopyButton(fullDataProvider: () -> String) {
   val context = LocalContext.current
+  var copied by remember { mutableStateOf(false) }
+
+  LaunchedEffect(copied) {
+    if (copied) {
+      delay(2000)
+      copied = false
+    }
+  }
+
   UnstyledButton(
+    enabled = !copied,
     onClick = {
       copyToClipboard(
         context,
         label = "Application Info",
         text = fullDataProvider()
       )
+      copied = true
     }
   ) {
     Row(
@@ -65,7 +82,7 @@ private fun CopyButton(fullDataProvider: () -> String) {
         .padding(vertical = 12.dp)
     ) {
       NewText(
-        "Copy system info",
+        if (copied) "Copied to clipboard" else "Copy system info",
         color = NewAppTheme.colors.text.link,
         style = NewAppTheme.font.sm
       )

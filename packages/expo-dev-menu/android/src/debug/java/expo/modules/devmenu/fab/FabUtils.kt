@@ -11,7 +11,7 @@ import expo.modules.devmenu.fab.ExpoVelocityTracker.PointF
 import kotlin.math.roundToInt
 
 /**
- * Finds an appropriate resting position for the fab based on its position velocity and size.
+ * Finds an appropriate resting position for the fab based on its position velocity and bounds.
  */
 internal fun calculateTargetPosition(
   currentPosition: Offset,
@@ -20,20 +20,39 @@ internal fun calculateTargetPosition(
   totalFabWidth: Float,
   minY: Float = 0f
 ): Offset {
-  // Simulate the bubble keeping the movement momentum
-  // I've found that these values feel good (assume that the bubble keeps the momentum for ~100ms)
   val momentumOffsetX = velocity.x / 10f
   val momentumOffsetY = velocity.y / 10f
-  val offsetXWithMomentumEstimate = currentPosition.x + totalFabWidth / 2 + momentumOffsetX
-  val targetX = if (offsetXWithMomentumEstimate < bounds.x / 2) {
+  val estimatedX = currentPosition.x + momentumOffsetX
+  val safeMaxX = maxOf(0f, bounds.x)
+  val safeMaxY = maxOf(minY, bounds.y)
+  val targetX = if (estimatedX < safeMaxX / 2f) {
     0f
   } else {
-    bounds.x
+    safeMaxX
   }
   val targetY = currentPosition.y + momentumOffsetY
-  val newOffset = Offset(targetX, targetY)
-    .coerceIn(minY = minY, maxX = bounds.x, maxY = bounds.y)
-  return newOffset
+  return Offset(targetX, targetY)
+    .coerceIn(minY = minY, maxX = safeMaxX, maxY = safeMaxY)
+}
+
+internal fun scaleOffsetForBoundsChange(
+  oldOffset: Offset,
+  previousBounds: Offset,
+  newBounds: Offset
+): Offset {
+  val safeNewX = maxOf(0f, newBounds.x)
+  val safeNewY = maxOf(0f, newBounds.y)
+  val newX = if (previousBounds.x > 0f) {
+    (oldOffset.x / previousBounds.x) * safeNewX
+  } else {
+    oldOffset.x.coerceIn(0f, safeNewX)
+  }
+  val newY = if (previousBounds.y > 0f) {
+    (oldOffset.y / previousBounds.y) * safeNewY
+  } else {
+    oldOffset.y.coerceIn(0f, safeNewY)
+  }
+  return Offset(newX, newY)
 }
 
 internal fun Offset.toIntOffset(): IntOffset {
@@ -45,8 +64,8 @@ internal fun Offset.toIntOffset(): IntOffset {
 
 internal fun Offset.coerceIn(minX: Float = 0f, maxX: Float, minY: Float = 0f, maxY: Float): Offset {
   return this.copy(
-    x = this.x.coerceIn(minX, maxX),
-    y = this.y.coerceIn(minY, maxY)
+    x = this.x.coerceIn(minX, maxOf(minX, maxX)),
+    y = this.y.coerceIn(minY, maxOf(minY, maxY))
   )
 }
 

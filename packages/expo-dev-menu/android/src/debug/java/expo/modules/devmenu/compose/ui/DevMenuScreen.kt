@@ -91,10 +91,12 @@ fun DevMenuScreen(
       hasComponentSwitcher = availableAppKeys.size > 1
     )
 
-    Box(modifier = Modifier.padding(vertical = NewAppTheme.spacing.`6`)) {
-      if (appInfo.engine == "Hermes") {
+    if (appInfo.engine == "Hermes") {
+      Box(modifier = Modifier.padding(vertical = NewAppTheme.spacing.`6`)) {
         Tip("Debugging not working? Try manually reloading first.")
       }
+    } else {
+      Spacer(NewAppTheme.spacing.`5`)
     }
 
     BundlerInfo(bundlerIp = appInfo.hostUrl)

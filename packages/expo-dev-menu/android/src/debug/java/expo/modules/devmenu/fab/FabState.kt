@@ -17,7 +17,7 @@ import androidx.core.content.edit
 import kotlinx.coroutines.delay
 
 private const val IdleTimeoutMs = 5_000L
-private const val FAB_PREFS = "expo.modules.devmenu.sharedpreferences"
+private const val FAB_PREFS = "expo.modules.devmenu.fab.sharedpreferences"
 private const val FAB_POSITION_X = "fabPositionX"
 private const val FAB_POSITION_Y = "fabPositionY"
 private const val FAB_POSITION_UNSET = -1f
@@ -40,14 +40,13 @@ class FabState(
   }
 
   fun savePosition(offset: Offset) {
-    // Store position as 0–1 ratios within the safe area so it survives screen size changes
     val normalizedX = if (fabAreaBounds.x > 0f) {
-      offset.x / fabAreaBounds.x
+      (offset.x / fabAreaBounds.x).coerceIn(0f, 1f)
     } else {
       0f
     }
     val normalizedY = if (fabAreaBounds.y > 0f) {
-      offset.y / fabAreaBounds.y
+      (offset.y / fabAreaBounds.y).coerceIn(0f, 1f)
     } else {
       0f
     }
@@ -65,27 +64,29 @@ fun rememberFabState(fabAreaBounds: Offset): FabState {
   val prefs = remember { context.getSharedPreferences(FAB_PREFS, Context.MODE_PRIVATE) }
 
   val initialOffset = remember {
+    val safeMaxX = maxOf(0f, fabAreaBounds.x)
+    val safeMaxY = maxOf(0f, fabAreaBounds.y)
     val savedX = prefs.getFloat(FAB_POSITION_X, FAB_POSITION_UNSET)
     val savedY = prefs.getFloat(FAB_POSITION_Y, FAB_POSITION_UNSET)
     if (savedX != FAB_POSITION_UNSET && savedY != FAB_POSITION_UNSET) {
       Offset(
-        x = (savedX * fabAreaBounds.x).coerceIn(0f, fabAreaBounds.x),
-        y = (savedY * fabAreaBounds.y).coerceIn(0f, fabAreaBounds.y)
+        x = (savedX * safeMaxX).coerceIn(0f, safeMaxX),
+        y = (savedY * safeMaxY).coerceIn(0f, safeMaxY)
       )
     } else {
-      Offset(fabAreaBounds.x, 0f)
+      Offset(safeMaxX, 0f)
     }
   }
 
   val state = remember { FabState(initialOffset, fabAreaBounds, prefs) }
-  // We can't simply update the entire state when the bounds change,
-  // because it would result in resetting the interaction state (isPressed, isDragging).
   state.fabAreaBounds = fabAreaBounds
 
-  LaunchedEffect(state.lastInteractionTime) {
+  LaunchedEffect(state.lastInteractionTime, state.isPressed, state.isDragging) {
     state.isIdle = false
-    delay(IdleTimeoutMs)
-    state.isIdle = true
+    if (!state.isPressed && !state.isDragging) {
+      delay(IdleTimeoutMs)
+      state.isIdle = true
+    }
   }
 
   return state

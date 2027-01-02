@@ -3,6 +3,7 @@ package expo.modules.devmenu.compose.newtheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
@@ -73,13 +74,14 @@ fun AppTheme(
   } else {
     lightPallet
   }
+  val colors = remember(pallet) { Colors(pallet) }
 
   CompositionLocalProvider(
     LocalPallet provides pallet,
     LocalSpacing provides Spacing,
     LocalIsDarkTheme provides isDarkTheme,
     LocalBorderRadius provides BorderRadius,
-    LocalColors provides Colors(pallet),
+    LocalColors provides colors,
     LocalTypography provides Typography,
     content = content
   )

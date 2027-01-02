@@ -25,7 +25,7 @@ import expo.modules.devmenu.compose.ripple.ripple
 @Composable
 fun SimulatorMessage() {
   val annotatedString = buildAnnotatedString {
-    append("You can press ")
+    append("You can open it at any time by pressing the blue Tools button, or with ")
     withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
       append("\u2318 + m")
     }
@@ -33,7 +33,7 @@ fun SimulatorMessage() {
     withStyle(style = SpanStyle(fontWeight = FontWeight.Bold)) {
       append("Ctrl + m")
     }
-    append(" on other platforms to get back to it at any time.")
+    append(" on other platforms.")
   }
 
   NewText(annotatedString)
@@ -41,7 +41,7 @@ fun SimulatorMessage() {
 
 @Composable
 fun DeviceMessage() {
-  NewText("You can shake your device or long press anywhere on the screen with three fingers to get back to it at any time.")
+  NewText("You can open it at any time by pressing the blue Tools button, shaking your device, or long pressing anywhere on the screen with three fingers.")
 }
 
 @Composable

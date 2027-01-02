@@ -10,16 +10,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import com.composables.core.ModalBottomSheet
 import com.composables.core.ModalBottomSheetState
 import com.composables.core.Scrim
@@ -57,6 +61,12 @@ fun BottomSheetScaffold(
   content: @Composable () -> Unit
 ) {
   val scrollState = rememberScrollState()
+
+  LaunchedEffect(state.currentDetent) {
+    if (state.currentDetent == Hidden) {
+      scrollState.scrollTo(0)
+    }
+  }
 
   ModalBottomSheet(
     state = state,
@@ -107,6 +117,8 @@ fun BottomSheetScaffold(
     Scrim()
     Sheet(
       modifier = Modifier
+        .statusBarsPadding()
+        .widthIn(max = 600.dp)
         .fillMaxWidth()
         .clip(
           RoundedCornerShape(
