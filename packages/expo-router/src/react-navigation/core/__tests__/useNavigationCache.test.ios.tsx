@@ -56,6 +56,7 @@ test('preserves reference for navigation objects', async () => {
       setOptions,
       router,
       emitter,
+      getFocusedRouteKey: () => state.routes[state.index]?.key,
     });
 
     const navigations = state.routes.flatMap((route) => [
@@ -100,6 +101,7 @@ test('preserves placeholder navigation after the route is created', async () => 
       setOptions,
       router,
       emitter,
+      getFocusedRouteKey: () => routes.at(-1)?.key,
     });
     return null;
   };
