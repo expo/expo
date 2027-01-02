@@ -82,7 +82,6 @@
     "@expo/platforms": "workspace:^",
     "@expo/require-utils": "workspace:^",
     "@expo/spawn-async": "^1.8.0",
-    "@jridgewell/remapping": "^2.3.5",
     "@jridgewell/sourcemap-codec": "^1.5.5",
     "@jridgewell/trace-mapping": "^0.3.31",
     "@react-native/js-polyfills": "0.89.1",
