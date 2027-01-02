@@ -507,8 +507,12 @@ jobs:
     if: needs.detect-platform-changes.outputs.should_test_android == 'true'
     runs-on: blacksmith-4vcpu-ubuntu-2404
     strategy:
+      # Let the other shard finish so a failure reports every broken flow.
+      fail-fast: false
       matrix:
         api-level: [36]
+        # Splits the Maestro flows across jobs; keep E2E_SHARD below in sync with the count.
+        shard: [1, 2]
     steps:
       - name: 👀 Checkout
         uses: useblacksmith/checkout@25227e61ff9dafe400e22fa487b673eac4e4409a # v1.8.1
@@ -565,7 +569,7 @@ jobs:
             mkdir -p ~/.maestro/tests
             LOG=~/.maestro/tests/screenshot-server-logs-$(date +%s); ./e2e/image-comparison/src/server.ts > "$LOG" 2>&1 & echo $! > /tmp/image-server.pid; sleep 2; kill -0 $(cat /tmp/image-server.pid) 2>/dev/null || { echo "Image comparison server failed to start. Logs:"; cat "$LOG"; exit 1; }
             # Run the actual tests
-            ./scripts/start-android-e2e-test.ts --test
+            E2E_SHARD=${{ matrix.shard }}/2 ./scripts/start-android-e2e-test.ts --test
           working-directory: ./apps/bare-expo
       - name: 📦 Prepare testing artifacts
         if: always()
@@ -577,7 +581,7 @@ jobs:
         id: upload-artifacts
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: bare-expo-artifacts-android
+          name: bare-expo-artifacts-android-${{ matrix.api-level }}-shard-${{ matrix.shard }}
           path: |
             ~/maestroArtifacts/tests/**/*
           overwrite: true
