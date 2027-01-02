@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 + (BOOL)catchException:(void(^)(void))tryBlock error:(__autoreleasing NSError **)error;
 
++ (nullable NSData *)dataWithJSONObject:(nonnull id)object
+                                options:(NSJSONWritingOptions)options
+                                  error:(__autoreleasing NSError * _Nullable * _Nullable)error;
+
 @end
 
 NS_ASSUME_NONNULL_END

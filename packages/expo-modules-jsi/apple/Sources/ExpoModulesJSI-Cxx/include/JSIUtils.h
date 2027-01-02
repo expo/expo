@@ -273,6 +273,24 @@ inline jsi::Value evaluateJavaScriptFile(jsi::IRuntime &runtime, const char *pat
   });
 }
 
+/// Creates a `jsi::Value` by parsing a UTF-8 JSON buffer directly in the engine.
+/// Passes a non-null sentinel byte and length 0 when `json` is null so an empty buffer throws a JS
+/// `SyntaxError` rather than passing a null pointer or reading past the sentinel.
+inline jsi::Value createValueFromJsonUtf8(
+  jsi::IRuntime &runtime,
+  const void *_Nullable json,
+  size_t length
+) {
+  static constexpr uint8_t empty = 0;
+  return expo::CppError::tryCatch(runtime, [&] {
+    return jsi::Value::createFromJsonUtf8(
+      runtime,
+      json ? static_cast<const uint8_t *>(json) : &empty,
+      json ? length : 0
+    );
+  });
+}
+
 // `jsi::Instrumentation` is not imported into Swift, so reach it from here.
 inline void collectGarbage(jsi::IRuntime &runtime, const std::string &cause) {
   runtime.instrumentation().collectGarbage(cause);
