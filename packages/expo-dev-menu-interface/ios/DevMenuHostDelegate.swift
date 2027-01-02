@@ -10,22 +10,6 @@ public protocol DevMenuHostDelegate: NSObjectProtocol {
   @objc optional func devMenuNavigateHome()
 
   /**
-   Optional function to toggle the performance monitor.
-   */
-  @objc optional func devMenuTogglePerformanceMonitor()
-
-  /**
-   Optional function to toggle the element inspector.
-   */
-  @objc optional func devMenuToggleElementInspector()
-
-  /**
-   Optional function to control whether the "Open React Native dev menu" option is shown.
-   Defaults to `true` if not implemented.
-   */
-  @objc optional func devMenuShouldShowReactNativeDevMenu() -> Bool
-
-  /**
    Optional function to swap the active React component for the one registered
    under `moduleName` in `AppRegistry`.
    Returning `true` indicates the swap was handled; returning `false` (or not implementing this)

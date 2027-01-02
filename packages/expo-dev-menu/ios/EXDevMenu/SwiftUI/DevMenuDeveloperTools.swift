@@ -88,17 +88,15 @@ struct DevMenuDeveloperTools: View {
           )
         }
 
-        if viewModel.configuration.showFastRefresh {
-          Divider()
+        Divider()
 
-          DevMenuToggleButton(
-            title: "Fast refresh",
-            icon: "figure.run",
-            isEnabled: viewModel.devSettings?.isHotLoadingEnabled ?? false,
-            action: viewModel.toggleFastRefresh,
-            disabled: !(viewModel.devSettings?.isHotLoadingAvailable ?? true)
-          )
-        }
+        DevMenuToggleButton(
+          title: "Fast refresh",
+          icon: "figure.run",
+          isEnabled: viewModel.devSettings?.isHotLoadingEnabled ?? false,
+          action: viewModel.toggleFastRefresh,
+          disabled: !(viewModel.devSettings?.isHotLoadingAvailable ?? true)
+        )
 
         #if !os(tvOS) && !os(macOS)
         Divider()

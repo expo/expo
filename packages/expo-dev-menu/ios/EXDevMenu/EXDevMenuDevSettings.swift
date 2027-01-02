@@ -3,8 +3,13 @@
 import Foundation
 import React
 import ExpoModulesCore
+import EXManifests
 
 class EXDevMenuDevSettings: NSObject {
+  static func isDevelopmentMode(for manifest: Manifest?) -> Bool {
+    return manifest?.isDevelopmentMode() ?? true
+  }
+
   static func getDevSettings() -> [String: Bool] {
     var devSettings: [String: Bool] = [:]
 
@@ -27,15 +32,15 @@ class EXDevMenuDevSettings: NSObject {
         let isPerfMonitorAvailable = false
       #endif
 
+      let isDevelopmentMode = Self.isDevelopmentMode(for: manager.currentManifest)
+
       devSettings["isElementInspectorShown"] = bridgeSettings.isElementInspectorShown
       devSettings["isHotLoadingEnabled"] = bridgeSettings.isHotLoadingEnabled
       devSettings["isPerfMonitorShown"] = bridgeSettings.isPerfMonitorShown
       devSettings["isHotLoadingAvailable"] = bridgeSettings.isHotLoadingAvailable
-      devSettings["isPerfMonitorAvailable"] = isPerfMonitorAvailable && manager.currentManifest?.isDevelopmentMode() == true
+      devSettings["isPerfMonitorAvailable"] = isPerfMonitorAvailable && isDevelopmentMode
       devSettings["isJSInspectorAvailable"] = bridgeSettings.isDeviceDebuggingAvailable
-
-      let isElementInspectorAvailable = manager.currentManifest?.isDevelopmentMode()
-      devSettings["isElementInspectorAvailable"] = isElementInspectorAvailable
+      devSettings["isElementInspectorAvailable"] = isDevelopmentMode
     }
 
     return devSettings

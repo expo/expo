@@ -40,37 +40,6 @@ class SourceMapService {
     return URL(string: urlString)
   }
 
-  // MARK: - Expo Go Integration via EXKernel
-
-  /// Gets the local bundle path from Expo Go's EXKernel
-  /// Path: EXKernel.sharedInstance.visibleApp.appLoader.appLauncher.launchAssetUrl
-  private func getLaunchAssetURLFromExpoGoKernel() -> URL? {
-    guard let kernelClass = NSClassFromString("EXKernel") else {
-      return nil
-    }
-
-    let sharedInstanceSelector = NSSelectorFromString("sharedInstance")
-    guard let metaClass = object_getClass(kernelClass),
-          class_respondsToSelector(metaClass, sharedInstanceSelector),
-          let kernel = (kernelClass as AnyObject).perform(sharedInstanceSelector)?.takeUnretainedValue() else {
-      return nil
-    }
-
-    guard let visibleApp = (kernel as AnyObject).value(forKey: "visibleApp"),
-          let appLoader = (visibleApp as AnyObject).value(forKey: "appLoader"),
-          let appLauncher = (appLoader as AnyObject).value(forKey: "appLauncher") else {
-      return nil
-    }
-
-    let launchAssetUrlSelector = NSSelectorFromString("launchAssetUrl")
-    if (appLauncher as AnyObject).responds(to: launchAssetUrlSelector),
-       let url = (appLauncher as AnyObject).perform(launchAssetUrlSelector)?.takeUnretainedValue() as? URL {
-      return url
-    }
-
-    return nil
-  }
-
   // MARK: - expo-updates Integration via EXUpdatesInterface
 
   /// Gets the local file URL from UpdatesControllerRegistry (for dev clients)
@@ -139,10 +108,7 @@ class SourceMapService {
       return externalSourceMap
     }
 
-    // Strategy 2: Check if expo-updates or Expo Go has downloaded the bundle locally
-    // Try Expo Go kernel first, then UpdatesControllerRegistry, then AppController
-    let localBundleURL = getLaunchAssetURLFromExpoGoKernel()
-                      ?? getLaunchAssetURLFromUpdatesController()
+    let localBundleURL = getLaunchAssetURLFromUpdatesController()
                       ?? getLaunchAssetURLFromAppController()
     if let localBundleURL = localBundleURL, localBundleURL.isFileURL {
       return try extractInlineSourceMapFromLocalFile(localBundleURL)

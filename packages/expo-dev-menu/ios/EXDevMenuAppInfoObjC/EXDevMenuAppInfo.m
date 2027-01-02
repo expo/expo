@@ -17,23 +17,32 @@
   NSMutableDictionary *appInfo = [NSMutableDictionary new];
 
   NSString *appIcon = [EXDevMenuAppInfo getAppIcon];
-  NSString *runtimeVersion = @"";
+  NSString *runtimeVersion = nil;
+  NSString *sdkVersion = nil;
   NSString *appVersion = [EXDevMenuAppInfo getFormattedAppVersion];
   NSString *appName = [[NSBundle mainBundle] objectForInfoDictionaryKey: @"CFBundleDisplayName"] ?: [[NSBundle mainBundle] objectForInfoDictionaryKey: @"CFBundleExecutable"];
 
   DevMenuManager *manager = [DevMenuManager shared];
 
   if (manager.currentManifest != nil) {
-    appName = [manager.currentManifest name];
-    appVersion = [manager.currentManifest version];
+    appName = [manager.currentManifest name] ?: appName;
+    appVersion = [manager.currentManifest version] ?: appVersion;
 
     NSString *manifestIcon = [manager.currentManifest iosAppIconUrl];
-    if (manifestIcon) {
+    if (manifestIcon.length > 0) {
       appIcon = manifestIcon;
     }
 
     if ([manager.currentManifest isKindOfClass:[EXManifestsExpoUpdatesManifest class]]) {
-      runtimeVersion = [(EXManifestsExpoUpdatesManifest *)manager.currentManifest runtimeVersion];
+      NSString *manifestRuntimeVersion = [(EXManifestsExpoUpdatesManifest *)manager.currentManifest runtimeVersion];
+      if (manifestRuntimeVersion.length > 0) {
+        runtimeVersion = manifestRuntimeVersion;
+      }
+    }
+
+    NSString *manifestSdkVersion = [manager.currentManifest expoGoSDKVersion];
+    if (manifestSdkVersion.length > 0) {
+      sdkVersion = manifestSdkVersion;
     }
   }
 
@@ -46,13 +55,25 @@
   engine = @"JSC";
 #endif
 
-  NSString *hostUrl = [manager.currentManifestURL absoluteString] ?: @"";
+  NSString *hostUrl = [manager.currentManifestURL absoluteString];
+  if (hostUrl.length == 0) {
+    hostUrl = nil;
+  }
 
   appInfo[@"appName"] = appName;
-  appInfo[@"appIcon"] = appIcon;
+  if (appIcon.length > 0) {
+    appInfo[@"appIcon"] = appIcon;
+  }
   appInfo[@"appVersion"] = appVersion;
-  appInfo[@"runtimeVersion"] = runtimeVersion;
-  appInfo[@"hostUrl"] = hostUrl;
+  if (runtimeVersion != nil) {
+    appInfo[@"runtimeVersion"] = runtimeVersion;
+  }
+  if (sdkVersion != nil) {
+    appInfo[@"sdkVersion"] = sdkVersion;
+  }
+  if (hostUrl != nil) {
+    appInfo[@"hostUrl"] = hostUrl;
+  }
   appInfo[@"engine"] = engine;
 
   return appInfo;
@@ -60,7 +81,7 @@
 
 +(NSString *)getAppIcon
 {
-  NSString *appIcon = @"";
+  NSString *appIcon = nil;
   NSString *appIconName = nil;
   // For some projects, the CFBundlePrimaryIcon value can be a string, leading to a crash
   // We wrap this in a try/catch to prevent the crash
@@ -81,8 +102,10 @@
 {
   NSString *shortVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
   NSString *buildVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
-  NSString *appVersion = [NSString stringWithFormat:@"%@ (%@)", shortVersion, buildVersion];
-  return appVersion;
+  if (shortVersion && buildVersion) {
+    return [NSString stringWithFormat:@"%@ (%@)", shortVersion, buildVersion];
+  }
+  return shortVersion ?: buildVersion ?: @"Unknown";
 }
 
 @end

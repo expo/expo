@@ -10,10 +10,8 @@ open class DevMenuModule: Module {
     }
 
     OnDestroy {
-      DevMenuManager.shared.clearAppContext(current: self.appContext)
-      // Cleanup registered callbacks when the module is destroyed to prevent leaking into other bridges.
       if DevMenuManager.wasInitilized {
-        DevMenuManager.shared.registeredCallbacks = []
+        DevMenuManager.shared.clearAppContext(current: self.appContext)
       }
     }
 
@@ -35,17 +33,13 @@ open class DevMenuModule: Module {
     }
 
     AsyncFunction("addDevMenuCallbacks") { (callbacks: [[String: Any]]) in
-      DevMenuManager.shared.registeredCallbacks.removeAll()
-
-      callbacks.forEach { callback in
+      DevMenuManager.shared.registeredCallbacks = callbacks.compactMap { callback in
         guard let name = callback["name"] as? String else {
-          return
+          return nil
         }
 
         let shouldCollapse = callback["shouldCollapse"] as? Bool ?? true
-        DevMenuManager.shared.registeredCallbacks.append(
-          DevMenuManager.Callback(name: name, shouldCollapse: shouldCollapse)
-        )
+        return DevMenuManager.Callback(name: name, shouldCollapse: shouldCollapse)
       }
     }
 
