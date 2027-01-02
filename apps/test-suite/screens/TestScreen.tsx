@@ -55,6 +55,7 @@ function useTestRunner() {
   const suiteModuleMapRef = useRef(new Map<number, string>());
   const currentModuleRef = useRef<string | null>(null);
   const portalActiveRef = useRef(false);
+  const pendingCleanupsRef = useRef<(() => void)[]>([]);
   const runStartTimeRef = useRef(0);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -68,6 +69,16 @@ function useTestRunner() {
       }
     };
   }, []);
+
+  // No dependency array: `cleanupPortal` can run when the portal is already empty, and it must
+  // still resolve.
+  useEffect(() => {
+    if (state.testPortal == null && pendingCleanupsRef.current.length > 0) {
+      const pendingCleanups = pendingCleanupsRef.current;
+      pendingCleanupsRef.current = [];
+      requestAnimationFrame(() => pendingCleanups.forEach((resolve) => resolve()));
+    }
+  });
 
   const runTests = useCallback((selectedModules: Module[]) => {
     if (flushTimerRef.current != null) {
@@ -140,12 +151,14 @@ function useTestRunner() {
       }
     }
 
+    // Resolves after React commits the empty portal. If it resolved earlier, React could batch the
+    // cleanup with the next spec's child and update the old view instead of mounting a new one.
     function cleanupPortal() {
       portalActiveRef.current = false;
       return new Promise<void>((resolve) => {
         if (mountedRef.current) {
+          pendingCleanupsRef.current.push(resolve);
           setState((prev) => ({ ...prev, testPortal: null }));
-          requestAnimationFrame(() => resolve());
         }
       });
     }
