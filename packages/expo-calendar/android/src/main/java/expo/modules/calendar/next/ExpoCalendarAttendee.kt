@@ -17,7 +17,8 @@ class ExpoCalendarAttendee(
   private val mapper: AttendeeMapper,
   private val repository: AttendeeRepository
 ) : SharedObject() {
-  val id: String? get() = data?.id
+  // Derived from entityId so the ID stays available after delete() clears data.
+  val id: String get() = entityId.value.toString()
   val name: String? get() = data?.name
   val email: String? get() = data?.email
   val role: RecordAttendeeRole? get() = data?.role

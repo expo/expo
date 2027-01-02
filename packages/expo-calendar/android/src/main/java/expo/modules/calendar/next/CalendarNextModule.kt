@@ -232,9 +232,14 @@ class CalendarNextModule : Module() {
       }
 
       AsyncFunction("addEventWithForm") Coroutine { expoCalendar: ExpoCalendar, options: AddEventWithFormOptionsRecord? ->
+        if (expoCalendar.isDeleted) {
+          throw CalendarNotFoundException(
+            "Couldn't open the event form because calendar ${expoCalendar.id} was deleted. Call addEventWithForm() on an existing calendar instead."
+          )
+        }
         val result = addEventWithFormLauncher.launch(
           AddEventWithFormContract.Input(
-            calendarId = expoCalendar.id ?: throw CalendarNotFoundException("Calendar ID is null"),
+            calendarId = expoCalendar.id,
             options = options ?: AddEventWithFormOptionsRecord()
           )
         )

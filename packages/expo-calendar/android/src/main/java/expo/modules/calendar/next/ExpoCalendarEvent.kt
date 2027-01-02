@@ -50,7 +50,8 @@ class ExpoCalendarEvent(
   val eventId: EventId,
   val options: RecurringEventOptions? = RecurringEventOptions()
 ) : SharedObject() {
-  val id get() = data?.id
+  // Derived from eventId so the ID stays available after delete() clears data.
+  val id: String get() = eventId.value.toString()
   val calendarId get() = data?.calendarId
   val title get() = data?.title
   val notes get() = data?.notes
