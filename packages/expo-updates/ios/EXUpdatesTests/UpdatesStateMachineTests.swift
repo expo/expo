@@ -424,6 +424,112 @@ struct UpdatesStateMachineTests {
     #expect(entry.values?["error"] == "Failed to download remote update: HTTP 502")
   }
 
+  @Test
+  func `serial executor queue handles concurrent queuing and synchronous completion`() async {
+    final class CallbackProcedure: StateMachineProcedure {
+      private let body: (ProcedureContext) -> Void
+
+      init(_ body: @escaping (ProcedureContext) -> Void) {
+        self.body = body
+      }
+
+      func run(procedureContext: ProcedureContext) {
+        body(procedureContext)
+      }
+
+      func getLoggerTimerLabel() -> String {
+        return "test.procedure"
+      }
+    }
+
+    let category = "expo-updates-tests-\(UUID().uuidString)"
+    let logger = UpdatesLogger(category: category)
+    let reader = UpdatesLogReader(category: category)
+    let stateContext = StateMachineProcedureContext(
+      processStateEventCallback: { _ in },
+      getCurrentStateCallback: { .idle },
+      resetStateAfterRestartCallback: {}
+    )
+    let executor = StateMachineSerialExecutorQueue(
+      updatesLogger: logger,
+      stateMachineProcedureContext: stateContext
+    )
+
+    // Synchronous completion while other procedures are already queued must not deadlock,
+    // must drain iteratively, and must preserve FIFO order.
+    let orderLock = NSLock()
+    var syncOrder: [Int] = []
+    let syncTotal = 20
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      var releaseFirst: (() -> Void)?
+      executor.queueExecution(stateMachineProcedure: CallbackProcedure { context in
+        orderLock.withLock { syncOrder.append(0) }
+        releaseFirst = { context.onComplete() }
+      })
+      for index in 1..<syncTotal {
+        executor.queueExecution(stateMachineProcedure: CallbackProcedure { context in
+          orderLock.withLock { syncOrder.append(index) }
+          context.onComplete()
+          if index == syncTotal - 1 {
+            continuation.resume()
+          }
+        })
+      }
+      releaseFirst?()
+    }
+    #expect(syncOrder == Array(0..<syncTotal))
+
+    // Concurrent `queueExecution` calls from multiple queues must execute strictly one at a time.
+    let totalCount = 24
+    let metricsLock = NSLock()
+    var activeCount = 0
+    var maxActiveCount = 0
+    var completedCount = 0
+
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      let callerQueues = (0..<4).map { DispatchQueue(label: "expo.updates.test.caller.\($0)") }
+      let workerQueue = DispatchQueue(label: "expo.updates.test.worker", attributes: .concurrent)
+
+      for index in 0..<totalCount {
+        callerQueues[index % callerQueues.count].async {
+          executor.queueExecution(stateMachineProcedure: CallbackProcedure { context in
+            metricsLock.withLock {
+              activeCount += 1
+              maxActiveCount = max(maxActiveCount, activeCount)
+            }
+            let finish = {
+              metricsLock.withLock { activeCount -= 1 }
+              context.onComplete()
+              let done: Bool = metricsLock.withLock {
+                completedCount += 1
+                return completedCount == totalCount
+              }
+              if done {
+                continuation.resume()
+              }
+            }
+            if index.isMultiple(of: 3) {
+              finish()
+            } else {
+              workerQueue.async {
+                finish()
+              }
+            }
+          })
+        }
+      }
+    }
+
+    #expect(maxActiveCount == 1)
+    #expect(completedCount == totalCount)
+
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+      reader.clearLogEntries { _ in
+        continuation.resume()
+      }
+    }
+  }
+
   /// The log handler writes asynchronously, so poll until the warning lands.
   private func droppedEventWarning(logReader: UpdatesLogReader, newerThan: Date) async throws -> String {
     for _ in 0..<50 {

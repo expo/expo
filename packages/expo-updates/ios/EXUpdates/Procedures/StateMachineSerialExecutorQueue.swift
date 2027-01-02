@@ -58,37 +58,70 @@ final class StateMachineSerialExecutorQueue {
 
   private var internalQueue: [MethodInvocationHolder] = []
   private var currentMethodInvocation: MethodInvocationHolder?
+  private var isDraining = false
 
   /**
    Queue a procedure for execution.
    */
   func queueExecution(stateMachineProcedure: StateMachineProcedure) {
-    internalQueue.append(MethodInvocationHolder(
+    let holder = MethodInvocationHolder(
       updatesLogger: updatesLogger,
       procedure: stateMachineProcedure,
       onMethodInvocationComplete: { invocationHolder in
-        assert(self.currentMethodInvocation === invocationHolder)
-        self.currentMethodInvocation = nil
-        self.maybeProcessQueue()
+        self.completeMethodInvocation(invocationHolder)
       }
-    ))
+    )
 
-    maybeProcessQueue()
+    let shouldDrain: Bool = dispatchQueue.sync {
+      internalQueue.append(holder)
+      guard !isDraining, currentMethodInvocation == nil else {
+        return false
+      }
+      isDraining = true
+      return true
+    }
+
+    if shouldDrain {
+      drainQueue()
+    }
   }
 
   private let dispatchQueue = DispatchQueue(label: "expo.statemachine.serialexecutorqueue")
 
-  private func maybeProcessQueue() {
-    dispatchQueue.sync {
-      if currentMethodInvocation != nil {
-        return
+  private func completeMethodInvocation(_ invocationHolder: MethodInvocationHolder) {
+    let shouldDrain: Bool = dispatchQueue.sync {
+      guard self.currentMethodInvocation === invocationHolder else {
+        assertionFailure("Completed procedure does not match currentMethodInvocation")
+        return false
+      }
+      self.currentMethodInvocation = nil
+      guard !isDraining, !internalQueue.isEmpty else {
+        return false
+      }
+      isDraining = true
+      return true
+    }
+
+    if shouldDrain {
+      drainQueue()
+    }
+  }
+
+  private func drainQueue() {
+    while true {
+      let nextToExecute: MethodInvocationHolder? = dispatchQueue.sync {
+        guard currentMethodInvocation == nil, let nextMethodInvocation = internalQueue.dequeue() else {
+          isDraining = false
+          return nil
+        }
+        currentMethodInvocation = nextMethodInvocation
+        return nextMethodInvocation
       }
 
-      guard let nextMethodInvocation = internalQueue.dequeue() else {
+      guard let nextToExecute else {
         return
       }
-      currentMethodInvocation = nextMethodInvocation
-      nextMethodInvocation.execute(stateMachineProcedureContext: stateMachineProcedureContext) // need to make sure this is asynchronous
+      nextToExecute.execute(stateMachineProcedureContext: stateMachineProcedureContext)
     }
   }
 }

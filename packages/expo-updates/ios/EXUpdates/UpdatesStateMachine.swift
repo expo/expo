@@ -3,6 +3,7 @@
 // swiftlint:disable no_grouping_extension
 // swiftlint:disable no_fallthrough_only
 
+import ExpoModulesCore
 import Foundation
 import EXUpdatesInterface
 
@@ -233,6 +234,67 @@ public struct UpdatesStateContext {
       "downloadFinishTime": downloadFinishTime.map { Int(floor($0.timeIntervalSince1970 * 1000)) }
     ] as [String: Any?]
   }
+
+  // Keep in sync with `json` above.
+  internal func toRecord() -> UpdatesStateContextRecord {
+    return UpdatesStateContextRecord(
+      isStartupProcedureRunning: isStartupProcedureRunning,
+      isUpdateAvailable: isUpdateAvailable,
+      isUpdatePending: isUpdatePending,
+      isChecking: isChecking,
+      isDownloading: isDownloading,
+      isRestarting: isRestarting,
+      restartCount: restartCount,
+      latestManifest: serializeManifest(latestManifest, name: "latestManifest"),
+      downloadedManifest: serializeManifest(downloadedManifest, name: "downloadedManifest"),
+      checkError: checkError,
+      downloadError: downloadError,
+      downloadProgress: downloadProgress,
+      lastCheckForUpdateTimeString: lastCheckForUpdateTimeDateString,
+      rollback: rollback.map { UpdatesStateContextRollbackRecord(commitTime: iso8601DateFormatter.string(from: $0.commitTime)) },
+      sequenceNumber: sequenceNumber,
+      downloadStartTime: downloadStartTime.map { Int(floor($0.timeIntervalSince1970 * 1000)) },
+      downloadFinishTime: downloadFinishTime.map { Int(floor($0.timeIntervalSince1970 * 1000)) }
+    )
+  }
+
+  private func serializeManifest(_ manifest: [String: Any]?, name: String) -> RawJSON? {
+    guard let manifest else {
+      return nil
+    }
+    do {
+      return try RawJSON(jsonObject: manifest)
+    } catch {
+      log.warn("ExpoUpdates: failed to serialize \(name) to RawJSON: \(error)")
+      return nil
+    }
+  }
+}
+
+@Record
+internal struct UpdatesStateContextRollbackRecord: Sendable {
+  var commitTime: String
+}
+
+@Record
+internal struct UpdatesStateContextRecord: Sendable {
+  var isStartupProcedureRunning: Bool
+  var isUpdateAvailable: Bool
+  var isUpdatePending: Bool
+  var isChecking: Bool
+  var isDownloading: Bool
+  var isRestarting: Bool
+  var restartCount: Int
+  var latestManifest: RawJSON?
+  var downloadedManifest: RawJSON?
+  var checkError: [String: String]?
+  var downloadError: [String: String]?
+  var downloadProgress: Double
+  var lastCheckForUpdateTimeString: String?
+  var rollback: UpdatesStateContextRollbackRecord?
+  var sequenceNumber: Int
+  var downloadStartTime: Int?
+  var downloadFinishTime: Int?
 }
 
 public extension UpdatesStateContext {
