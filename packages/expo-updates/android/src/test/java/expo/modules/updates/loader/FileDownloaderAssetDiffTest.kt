@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okio.Buffer
 import org.json.JSONObject
 import org.junit.After
@@ -155,6 +156,60 @@ class FileDownloaderAssetDiffTest {
     assertNotNull("Expected an AssetHttpResponseException in: $error", httpError)
     assertEquals(500, httpError!!.statusCode)
     assertTrue(httpError.message, httpError.message!!.contains("truncated, 2000 characters total"))
+  }
+
+  @Test
+  fun downloadAssetAndVerifyHashAndWriteToPath_keepsHttpStatusWhenErrorBodyCannotBeRead() = runTest {
+    server.enqueue(errorResponseThatDisconnectsDuringBody(503))
+
+    val httpError = assetDownloadHttpError(allowPatch = false)
+    assertEquals(503, httpError?.statusCode)
+  }
+
+  @Test
+  fun downloadAssetAndVerifyHashAndWriteToPath_failedFallbackKeepsHttpStatusWhenErrorBodyCannotBeRead() = runTest {
+    server.enqueue(
+      MockResponse()
+        .setResponseCode(226)
+        .setHeader("Content-Type", "application/javascript")
+        .setHeader("im", "bsdiff")
+        .setBody("diff")
+    )
+    server.enqueue(errorResponseThatDisconnectsDuringBody(503))
+
+    val httpError = assetDownloadHttpError(allowPatch = true)
+    assertEquals(503, httpError?.statusCode)
+  }
+
+  private fun errorResponseThatDisconnectsDuringBody(statusCode: Int) = MockResponse()
+    .setResponseCode(statusCode)
+    .setBody("x".repeat(2000))
+    .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+
+  private suspend fun assetDownloadHttpError(allowPatch: Boolean): FileDownloader.AssetHttpResponseException? {
+    val asset = AssetEntity("bundle", "hbc").apply {
+      url = Uri.parse(server.url("/bundle.hbc").toString())
+      isLaunchAsset = true
+    }
+    val downloader = FileDownloader(filesDirectory, "test-eas-client", configuration, logger, defaultDatabase, OkHttpClient())
+    val error = try {
+      downloader.downloadAssetAndVerifyHashAndWriteToPath(
+        asset = asset,
+        extraHeaders = JSONObject(),
+        request = downloader.createRequestForAsset(asset, JSONObject(), configuration, allowPatch),
+        expectedBase64URLEncodedSHA256Hash = null,
+        destination = File(updatesDirectory, "downloaded.hbc"),
+        updatesDirectory = updatesDirectory,
+        progressListener = null,
+        allowPatch = allowPatch
+      )
+      null
+    } catch (e: IOException) {
+      e
+    }
+    return generateSequence<Throwable>(error) { it.cause }
+      .filterIsInstance<FileDownloader.AssetHttpResponseException>()
+      .firstOrNull()
   }
 
   @Test
