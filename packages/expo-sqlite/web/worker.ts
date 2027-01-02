@@ -71,6 +71,7 @@ let vfsPromise: Promise<{
 const databaseIdMap = new Map<number, DatabaseEntity>();
 const statementIdMap = new Map<number, StatementEntity>();
 const sessionIdMap = new Map<number, SessionEntity>();
+let lastOpen: Promise<void> = Promise.resolve();
 
 class SQLiteErrorException extends Error {}
 
@@ -192,11 +193,13 @@ async function handleMessageImpl<T extends SQLiteWorkerMessageType>({
     }
 
     case 'open': {
-      await openDatabase(
-        data.nativeDatabaseId,
-        data.databasePath,
-        new SQLiteOptions(data.options),
-        data.serializedData
+      await openInTurnAsync(() =>
+        openDatabase(
+          data.nativeDatabaseId,
+          data.databasePath,
+          new SQLiteOptions(data.options),
+          data.serializedData
+        )
       );
       break;
     }
@@ -414,16 +417,18 @@ async function importAssetDatabase(
     );
   }
   const serializedData = new Uint8Array(await response.arrayBuffer());
-  const srcDb = await sqlite3.open_v2(
-    databasePath,
-    SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
-    VFS_NAME_PERSISTENT
-  );
-  await sqlite3.deserialize(srcDb, 'main', serializedData);
-  const destDb = await sqlite3.open_v2(databasePath);
-  await sqlite3.backup(destDb, 'main', srcDb, 'main');
-  await sqlite3.close(srcDb);
-  await sqlite3.close(destDb);
+  await openInTurnAsync(async () => {
+    const srcDb = await sqlite3.open_v2(
+      databasePath,
+      SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+      VFS_NAME_PERSISTENT
+    );
+    await sqlite3.deserialize(srcDb, 'main', serializedData);
+    const destDb = await sqlite3.open_v2(databasePath);
+    await sqlite3.backup(destDb, 'main', srcDb, 'main');
+    await sqlite3.close(srcDb);
+    await sqlite3.close(destDb);
+  });
 }
 
 async function isInTransaction(nativeDatabaseId: number): Promise<boolean> {
@@ -718,6 +723,15 @@ function bindStatementParam(sqlite3: SQLiteAPI, stmt: StatementPointer, param: a
   } else {
     throw new Error(`Unsupported parameter type: ${typeof param}`);
   }
+}
+
+/**
+ * Runs one open at a time. Overlapping opens would share the output pointer in wa-sqlite,
+ * and miss each other's connection in `findCachedDatabase()`.
+ */
+async function openInTurnAsync(open: () => Promise<void>): Promise<void> {
+  lastOpen = lastOpen.then(open, open);
+  await lastOpen;
 }
 
 function findCachedDatabase(predicate: (entity: DatabaseEntity) => boolean): DatabaseEntity | null {
