@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -12,11 +17,15 @@ import android.os.Parcel
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.graphics.drawable.IconCompat
 import expo.modules.notifications.notifications.SoundResolver
 import expo.modules.notifications.notifications.enums.NotificationPriority
 import expo.modules.notifications.notifications.interfaces.INotificationContent
 import expo.modules.notifications.notifications.model.NotificationAction
+import expo.modules.notifications.notifications.model.NotificationContent
+import expo.modules.notifications.notifications.model.NotificationConversation
 import expo.modules.notifications.notifications.model.NotificationRequest
 import expo.modules.notifications.notifications.model.NotificationResponse
 import expo.modules.notifications.notifications.model.TextInputNotificationAction
@@ -79,9 +88,15 @@ open class ExpoNotificationBuilder(
     builder.setContentTitle(content.title)
     builder.setContentText(content.text)
     builder.setSubText(content.subText)
-    // Sets the text/contentText as the bigText to allow the notification to be expanded and the
-    // entire text to be viewed.
-    builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
+    val conversation = (content as? NotificationContent)?.conversation
+    if (conversation != null) {
+      builder.setStyle(messagingStyle(conversation))
+      builder.setCategory(NotificationCompat.CATEGORY_MESSAGE)
+    } else {
+      // Sets the text/contentText as the bigText to allow the notification to be expanded and the
+      // entire text to be viewed.
+      builder.setStyle(NotificationCompat.BigTextStyle().bigText(content.text))
+    }
 
     color?.let { builder.color = it.toInt() }
     notificationContent.badgeCount?.toInt()?.let { builder.setNumber(it) }
@@ -134,6 +149,30 @@ open class ExpoNotificationBuilder(
       builder.setLargeIcon(largeIcon)
     }
     return builder.build()
+  }
+
+  private fun messagingStyle(conversation: NotificationConversation): NotificationCompat.MessagingStyle {
+    val icons = mutableMapOf<String, IconCompat?>()
+    fun person(person: NotificationConversation.Person): Person {
+      // Before Android P, the platform's MessagingStyle takes only a name for each person.
+      val icon = person.image?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.P }?.let { image ->
+        if (image !in icons) {
+          icons[image] = personIcon(context, Uri.parse(image))
+        }
+        icons[image]
+      }
+      return Person.Builder().setKey(person.id).setName(person.name).setIcon(icon).build()
+    }
+
+    val style = NotificationCompat.MessagingStyle(person(conversation.user))
+    if (conversation.title != null) {
+      style.setConversationTitle(conversation.title)
+      style.setGroupConversation(true)
+    }
+    for (message in conversation.messages) {
+      style.addMessage(message.text, message.date, message.sender?.let(::person))
+    }
+    return style
   }
 
   private fun applySoundsAndVibrations(content: INotificationContent, builder: NotificationCompat.Builder) {
@@ -413,7 +452,32 @@ open class ExpoNotificationBuilder(
       }
     }
 
+    /**
+     * Decodes the image at [uri] for a person in a conversation, cropped to a circle
+     * the size Android shows avatars at. Android draws the avatars it makes for people
+     * without an image as circles, but shows other images as they are.
+     */
+    @JvmStatic
+    fun personIcon(context: Context, uri: Uri): IconCompat? {
+      val image = largeIconFromUri(context, uri) ?: return null
+      val size = (PERSON_ICON_SIZE_DP * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+      // Scales the image so its shorter side fills the circle, centered, without an intermediate bitmap.
+      val scale = size.toFloat() / min(image.width, image.height)
+      val matrix = Matrix().apply {
+        setScale(scale, scale)
+        postTranslate((size - image.width * scale) / 2f, (size - image.height * scale) / 2f)
+      }
+      val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        shader = BitmapShader(image, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
+      }
+      val circle = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+      Canvas(circle).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+      image.recycle()
+      return IconCompat.createWithBitmap(circle)
+    }
+
     private const val LARGE_ICON_MIN_SIZE = 256
+    private const val PERSON_ICON_SIZE_DP = 48
     private const val LARGE_ICON_MAX_SIZE = 1024
   }
 }

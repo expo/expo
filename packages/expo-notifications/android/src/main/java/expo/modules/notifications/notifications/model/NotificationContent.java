@@ -32,6 +32,7 @@ import kotlin.coroutines.Continuation;
 public class NotificationContent implements Parcelable, Serializable, INotificationContent {
   // Legacy parcels have a sticky byte (0 or 1) in place of the version.
   private static final byte PARCEL_VERSION_WITH_IMAGE = 2;
+  private static final byte PARCEL_VERSION_WITH_CONVERSATION = 3;
 
   private String mTitle;
   private String mText;
@@ -49,6 +50,7 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
   private boolean mSticky;
   private String mGroup;
   private Uri mImage;
+  private NotificationConversation mConversation;
 
   protected NotificationContent() {
   }
@@ -109,6 +111,10 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
         return image;
       }
     }
+    if (mConversation != null) {
+      // The large icon shows as the conversation's picture, so the app-wide one doesn't belong there.
+      return null;
+    }
     return ExpoNotificationBuilder.largeIconFromManifest(context);
   }
 
@@ -159,6 +165,11 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     return mImage;
   }
 
+  @Nullable
+  public NotificationConversation getConversation() {
+    return mConversation;
+  }
+
   @Override
   public int describeContents() {
     return 0;
@@ -186,11 +197,14 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     mAutoDismiss = in.readByte() == 1;
     mCategoryId = in.readString();
     byte versionOrSticky = in.readByte();
-    boolean hasImageField = versionOrSticky == PARCEL_VERSION_WITH_IMAGE;
-    mSticky = (hasImageField ? in.readByte() : versionOrSticky) == 1;
+    int version = versionOrSticky >= PARCEL_VERSION_WITH_IMAGE ? versionOrSticky : 1;
+    mSticky = (version >= PARCEL_VERSION_WITH_IMAGE ? in.readByte() : versionOrSticky) == 1;
     mGroup = in.readString();
-    if (hasImageField) {
+    if (version >= PARCEL_VERSION_WITH_IMAGE) {
       mImage = in.readParcelable(getClass().getClassLoader());
+    }
+    if (version >= PARCEL_VERSION_WITH_CONVERSATION) {
+      mConversation = in.readParcelable(NotificationConversation.class.getClassLoader());
     }
   }
 
@@ -209,10 +223,11 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     dest.writeSerializable(mColor);
     dest.writeByte((byte) (mAutoDismiss ? 1 : 0));
     dest.writeString(mCategoryId);
-    dest.writeByte(PARCEL_VERSION_WITH_IMAGE);
+    dest.writeByte(PARCEL_VERSION_WITH_CONVERSATION);
     dest.writeByte((byte) (mSticky ? 1 : 0));
     dest.writeString(mGroup);
     dest.writeParcelable(mImage, 0);
+    dest.writeParcelable(mConversation, 0);
   }
 
   //                                           EXPONOTIFCONTENT02
@@ -242,6 +257,7 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     out.writeByte(mSticky ? 1 : 0);
     out.writeObject(mGroup);
     out.writeObject(mImage == null ? null : mImage.toString());
+    out.writeObject(mConversation);
   }
 
   private void readObject(java.io.ObjectInputStream in) throws IOException, ClassNotFoundException {
@@ -297,6 +313,11 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
     try {
       String imageUri = (String) in.readObject();
       mImage = imageUri == null ? null : Uri.parse(imageUri);
+    } catch (java.io.OptionalDataException | java.io.EOFException e) {
+      // Backward compatibility: old serialized data won't have this field
+    }
+    try {
+      mConversation = (NotificationConversation) in.readObject();
     } catch (java.io.OptionalDataException | java.io.EOFException e) {
       // Backward compatibility: old serialized data won't have this field
     }
@@ -405,6 +426,11 @@ public class NotificationContent implements Parcelable, Serializable, INotificat
 
     public Builder setImage(Uri image) {
       content.mImage = image;
+      return this;
+    }
+
+    public Builder setConversation(NotificationConversation conversation) {
+      content.mConversation = conversation;
       return this;
     }
 

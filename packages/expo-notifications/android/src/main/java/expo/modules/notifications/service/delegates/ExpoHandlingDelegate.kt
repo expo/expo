@@ -10,6 +10,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import expo.modules.notifications.notifications.NotificationManager
 import expo.modules.notifications.notifications.NotificationSerializer
 import expo.modules.notifications.notifications.model.Notification
+import expo.modules.notifications.notifications.model.NotificationContent
 import expo.modules.notifications.notifications.model.NotificationResponse
 import expo.modules.notifications.service.NotificationForwarderActivity
 import expo.modules.notifications.service.NotificationsService
@@ -140,11 +141,13 @@ class ExpoHandlingDelegate(protected val context: Context) : HandlingDelegate {
 
   /**
    * If the app is backgrounded, a notification is only presented if
-   * the title and or text is present. If both are null or empty, this is a "data-only" or "silent"
+   * the title and or text is present, or it has a conversation. Otherwise, this is a "data-only" or "silent"
    * notification that should not be presented to the user.
    */
   private fun Notification.shouldPresent(): Boolean {
-    return !(notificationRequest.content.title.isNullOrEmpty() && notificationRequest.content.text.isNullOrEmpty())
+    val content = notificationRequest.content
+    return !(content.title.isNullOrEmpty() && content.text.isNullOrEmpty()) ||
+      (content as? NotificationContent)?.conversation != null
   }
 
   override fun handleNotificationResponse(notificationResponse: NotificationResponse) {

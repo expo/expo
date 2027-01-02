@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import expo.modules.notifications.notifications.channels.InvalidVibrationPatternException;
 import expo.modules.notifications.notifications.enums.NotificationPriority;
 import expo.modules.notifications.notifications.model.NotificationContent;
+import expo.modules.notifications.notifications.model.NotificationConversation;
 
 public class ArgumentsNotificationContentBuilder extends NotificationContent.Builder {
   private static final String TITLE_KEY = "title";
@@ -31,6 +32,7 @@ public class ArgumentsNotificationContentBuilder extends NotificationContent.Bui
   private static final String STICKY_KEY = "sticky";
   private static final String THREAD_IDENTIFIER_KEY = "threadIdentifier";
   private static final String IMAGE_KEY = "image";
+  private static final String CONVERSATION_KEY = "conversation";
 
   private SoundResolver mSoundResolver;
 
@@ -50,7 +52,8 @@ public class ArgumentsNotificationContentBuilder extends NotificationContent.Bui
       .setCategoryId(getCategoryId(payload))
       .setSticky(getSticky(payload))
       .setGroup(getGroup(payload))
-      .setImage(getImage(payload));
+      .setImage(getImage(payload))
+      .setConversation(getConversation(payload));
 
     if (shouldPlayDefaultSound(payload)) {
       useDefaultSound();
@@ -160,5 +163,10 @@ public class ArgumentsNotificationContentBuilder extends NotificationContent.Bui
   protected Uri getImage(ReadableArguments payload) {
     String image = payload.getString(IMAGE_KEY, null);
     return image == null || image.isEmpty() ? null : Uri.parse(image);
+  }
+
+  @Nullable
+  protected NotificationConversation getConversation(ReadableArguments payload) {
+    return NotificationConversation.fromValue(payload.get(CONVERSATION_KEY));
   }
 }

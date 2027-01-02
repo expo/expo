@@ -578,6 +578,10 @@ export type NotificationContentAndroid = {
    * An identifier used to group related notifications together.
    */
   threadIdentifier: string | null;
+  /**
+   * The conversation specified in [`NotificationContentInput`](#notificationcontentinput), if any.
+   */
+  conversation?: NotificationConversation;
 };
 
 /**
@@ -702,6 +706,21 @@ export type NotificationContentInput = {
    * with a matching file extension, of at most 10 MB.
    */
   image?: string;
+  /**
+   * The messages of a chat conversation. When it's set, the notification uses Android's conversation layout
+   * ([`MessagingStyle`](https://developer.android.com/develop/ui/views/notifications/build-notification#messaging-style))
+   * instead of `title` and `body`. `image`, such as a group's picture, is shown as the large icon,
+   * and the config plugin's `largeIcon` isn't used.
+   *
+   * To add a message, present the notification again with the same identifier and all the messages to show.
+   * Set `title` and `body` too. They're shown where the conversation layout isn't, such as on iOS,
+   * and when the conversation isn't valid (for example, it has no messages), in which case a warning is logged.
+   *
+   * On Android 11 and later, a conversation notification shows in the Conversations section of the
+   * notification shade only when it's linked to a conversation shortcut. This field doesn't create one.
+   * @platform android
+   */
+  conversation?: NotificationConversation;
   /*
    * The notification’s importance and required delivery timing.
    * Possible values:
@@ -712,6 +731,66 @@ export type NotificationContentInput = {
    * @platform ios
    */
   interruptionLevel?: InterruptionLevel;
+};
+
+/**
+ * The messages of a chat conversation, shown in Android's conversation layout.
+ * @platform android
+ */
+export type NotificationConversation = {
+  /**
+   * The user of the device. Messages without a `sender` are shown as theirs.
+   */
+  user: NotificationConversationPerson;
+  /**
+   * The name of a group conversation. Leave it out for a one-to-one conversation.
+   */
+  title?: string;
+  /**
+   * The messages, oldest first. Only the 25 most recent are kept, and Android decides how many of them to show.
+   */
+  messages: NotificationConversationMessage[];
+};
+
+/**
+ * A message in a [`NotificationConversation`](#notificationconversation).
+ * @platform android
+ */
+export type NotificationConversationMessage = {
+  /**
+   * The text of the message.
+   */
+  text: string;
+  /**
+   * When the message was sent, in milliseconds since the Unix epoch.
+   */
+  date: number;
+  /**
+   * The person who sent the message. Leave it out for a message the user sent.
+   */
+  sender?: NotificationConversationPerson;
+};
+
+/**
+ * A person in a [`NotificationConversation`](#notificationconversation).
+ * @platform android
+ */
+export type NotificationConversationPerson = {
+  /**
+   * A stable identifier of the person, so that two people with the same name aren't shown as one.
+   */
+  id?: string;
+  /**
+   * The name shown with the person's messages.
+   */
+  name: string;
+  /**
+   * A local image file (a `file://` or `content://` URI) of the person, shown as their avatar on Android 9 and later.
+   * It's cropped to a circle. The file is read when the notification is presented, so it must still exist and be
+   * readable by the app then. Use a copy in the app's own storage rather than a URI that another app granted access to,
+   * because that access can end before the notification is presented.
+   */
+  image?: string;
 };
 
 /**

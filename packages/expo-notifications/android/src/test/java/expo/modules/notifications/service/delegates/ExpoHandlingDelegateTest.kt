@@ -7,6 +7,7 @@ import expo.modules.notifications.notifications.NotificationManager
 import expo.modules.notifications.notifications.interfaces.NotificationTrigger
 import expo.modules.notifications.notifications.model.Notification
 import expo.modules.notifications.notifications.model.NotificationContent
+import expo.modules.notifications.notifications.model.NotificationConversation
 import expo.modules.notifications.notifications.model.NotificationRequest
 import expo.modules.notifications.service.NotificationsService
 import io.mockk.every
@@ -91,15 +92,38 @@ class ExpoHandlingDelegateTest {
     verify(inverse = true) { NotificationsService.present(any(), any(), any(), any()) }
   }
 
+  @Test
+  fun `handleNotification when in background with a conversation only presents notification`() {
+    every { delegateSpy.isAppInForeground() } answers { false }
+    val conversation = NotificationConversation(
+      user = NotificationConversation.Person(id = null, name = "You", image = null),
+      title = null,
+      messages = listOf(
+        NotificationConversation.Message(
+          text = "See you at 3?",
+          date = 1_000L,
+          sender = NotificationConversation.Person(id = "u_ama", name = "Ama", image = null)
+        )
+      )
+    )
+    val expectedNotification = buildNotification(conversation = conversation)
+
+    delegateSpy.handleNotification(expectedNotification)
+
+    verify(inverse = true) { notificationManager.onNotificationReceived(any()) }
+    verify { NotificationsService.present(any(), expectedNotification, any(), any()) }
+  }
+
   private fun buildNotification(
     title: String? = null,
     text: String? = null,
-    body: JSONObject? = null
+    body: JSONObject? = null,
+    conversation: NotificationConversation? = null
   ): Notification {
     return Notification(
       NotificationRequest(
         "identifier",
-        NotificationContent.Builder().setTitle(title).setText(text).setBody(body).build(),
+        NotificationContent.Builder().setTitle(title).setText(text).setBody(body).setConversation(conversation).build(),
         object : NotificationTrigger {
           override fun toBundle() = bundleOf()
 
