@@ -2,6 +2,8 @@ package expo.modules.image.blurhash
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentMap
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.withSign
@@ -14,8 +16,8 @@ object BlurhashDecoder {
   // cache Math.cos() calculations to improve performance.
   // The number of calculations can be huge for many bitmaps: width * height * numCompX * numCompY * 2 * nBitmaps
   // the cache is enabled by default, it is recommended to disable it only when just a few images are displayed
-  private val cacheCosinesX = HashMap<Int, DoubleArray>()
-  private val cacheCosinesY = HashMap<Int, DoubleArray>()
+  private val cacheCosinesX = ConcurrentHashMap<Pair<Int, Int>, DoubleArray>()
+  private val cacheCosinesY = ConcurrentHashMap<Pair<Int, Int>, DoubleArray>()
 
   /**
    * Clear calculations stored in memory cache.
@@ -100,10 +102,8 @@ object BlurhashDecoder {
   ): Bitmap {
     // use an array for better performance when writing pixel colors
     val imageArray = IntArray(width * height)
-    val calculateCosX = !useCache || !cacheCosinesX.containsKey(width * numCompX)
-    val cosinesX = getArrayForCosinesX(calculateCosX, width, numCompX)
-    val calculateCosY = !useCache || !cacheCosinesY.containsKey(height * numCompY)
-    val cosinesY = getArrayForCosinesY(calculateCosY, height, numCompY)
+    val cosinesX = if (useCache) cacheCosinesX.getCosines(width, numCompX) else computeCosines(width, numCompX)
+    val cosinesY = if (useCache) cacheCosinesY.getCosines(height, numCompY) else computeCosines(height, numCompY)
     for (y in 0 until height) {
       for (x in 0 until width) {
         var r = 0f
@@ -111,8 +111,8 @@ object BlurhashDecoder {
         var b = 0f
         for (j in 0 until numCompY) {
           for (i in 0 until numCompX) {
-            val cosX = cosinesX.getCos(calculateCosX, i, numCompX, x, width)
-            val cosY = cosinesY.getCos(calculateCosY, j, numCompY, y, height)
+            val cosX = cosinesX[i + numCompX * x]
+            val cosY = cosinesY[j + numCompY * y]
             val basis = (cosX * cosY).toFloat()
             val color = colors[j * numCompX + i]
             r += color[0] * basis
@@ -126,37 +126,12 @@ object BlurhashDecoder {
     return Bitmap.createBitmap(imageArray, width, height, Bitmap.Config.ARGB_8888)
   }
 
-  private fun getArrayForCosinesY(calculate: Boolean, height: Int, numCompY: Int) = when {
-    calculate -> {
-      DoubleArray(height * numCompY).also {
-        cacheCosinesY[height * numCompY] = it
-      }
-    }
-    else -> {
-      cacheCosinesY[height * numCompY]!!
-    }
-  }
+  // Glide decodes several hashes at once, so a table is published only once it is fully computed.
+  private fun ConcurrentMap<Pair<Int, Int>, DoubleArray>.getCosines(size: Int, numComp: Int): DoubleArray =
+    getOrPut(size to numComp) { computeCosines(size, numComp) }
 
-  private fun getArrayForCosinesX(calculate: Boolean, width: Int, numCompX: Int) = when {
-    calculate -> {
-      DoubleArray(width * numCompX).also {
-        cacheCosinesX[width * numCompX] = it
-      }
-    }
-    else -> cacheCosinesX[width * numCompX]!!
-  }
-
-  private fun DoubleArray.getCos(
-    calculate: Boolean,
-    x: Int,
-    numComp: Int,
-    y: Int,
-    size: Int
-  ): Double {
-    if (calculate) {
-      this[x + numComp * y] = cos(Math.PI * y * x / size)
-    }
-    return this[x + numComp * y]
+  private fun computeCosines(size: Int, numComp: Int) = DoubleArray(size * numComp) { index ->
+    cos(Math.PI * (index / numComp) * (index % numComp) / size)
   }
 
   private fun linearToSrgb(value: Float): Int {
