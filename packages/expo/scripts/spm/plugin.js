@@ -55,7 +55,7 @@ const {
   selectSpmPackages,
   spmPackageConditionProblem,
 } = require('./autolink-gate');
-const { resolveExpoModules, generateModulesProvider } = require('./cli');
+const { resolveExpoModules, generateModulesProvider, runDumpPackages } = require('./cli');
 const {
   collectWatchPaths,
   documentedPackageRoot,
@@ -937,6 +937,15 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
     records.get(identity.podName).linkedAs ??
     (dependents.some((d) => d.podName === identity.podName) ? 'awaiting' : null);
   const manifestProductsByRoot = new Map();
+  // Only modules with no pod linked yet can reach emitSourceModule below.
+  dumpManifest.prefetch(
+    modules.flatMap((mod) => {
+      const pods = (mod.pods ?? []).map((pod) => identities.get(pod));
+      if (!pods.length || pods.some(linkedAs) || mod.packageName === CORE_PACKAGE) return [];
+      const { moduleRoot } = pods[0];
+      return fs.existsSync(path.join(moduleRoot, 'Package.swift')) ? [moduleRoot] : [];
+    })
+  );
   for (const mod of modules) {
     const pods = (mod.pods ?? []).map((pod) => identities.get(pod));
     if (!pods.length || pods.every(linkedAs)) continue;
@@ -1280,17 +1289,32 @@ function readSpmConfig(moduleRoot) {
   }
 }
 
-/** `dumpModuleManifest`, run at most once per real module root. */
+/**
+ * `dumpModuleManifest`, run at most once per real module root. Its `prefetch` dumps manifests in
+ * parallel ahead of the reads, because one dump takes about half a second.
+ */
 function manifestDumper() {
   // By real path: listings can reach one manifest through different symlinks.
   const dumpsByRealRoot = new Map();
-  return (moduleRoot, packageName) => {
+  const prefetched = new Map();
+  const dumpManifest = (moduleRoot, packageName) => {
     const realRoot = fs.realpathSync(moduleRoot);
     if (!dumpsByRealRoot.has(realRoot)) {
-      dumpsByRealRoot.set(realRoot, dumpModuleManifest(moduleRoot, packageName));
+      dumpsByRealRoot.set(
+        realRoot,
+        dumpModuleManifest(moduleRoot, packageName, prefetched.get(realRoot))
+      );
     }
     return dumpsByRealRoot.get(realRoot);
   };
+  dumpManifest.prefetch = (moduleRoots) => {
+    const roots = [...new Set(moduleRoots.map((root) => fs.realpathSync(root)))].filter(
+      (root) => !dumpsByRealRoot.has(root) && !prefetched.has(root)
+    );
+    if (roots.length === 0) return;
+    for (const [root, dumped] of runDumpPackages(roots)) prefetched.set(root, dumped);
+  };
+  return dumpManifest;
 }
 
 /**

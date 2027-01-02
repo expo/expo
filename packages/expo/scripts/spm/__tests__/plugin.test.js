@@ -9,6 +9,7 @@ jest.mock('../cli', () => ({
   prebuiltMetadata: jest.fn(() => ({})),
   generateModulesProvider: jest.fn(() => null),
   runDumpPackage: jest.fn(),
+  runDumpPackages: jest.fn(() => new Map()),
 }));
 // The properties reader stays real, so a gated product is decided by a file on
 // disk rather than by a stand-in for it.
@@ -61,6 +62,7 @@ const {
   prebuiltMetadata,
   generateModulesProvider,
   runDumpPackage,
+  runDumpPackages,
 } = require('../cli');
 const { resolveAppTarget } = require('../app-target');
 const { findModuleRoot } = require('../classify');
@@ -1503,7 +1505,20 @@ describe('a module with a checked-in manifest', () => {
   });
 
   it('never evaluates the manifest of a module linked precompiled', () => {
+    runDumpPackages.mockClear();
     sync({ onCoreHeaders: true, precompiled: true });
+    expect(runDumpPackage).not.toHaveBeenCalled();
+    expect(runDumpPackages).not.toHaveBeenCalled();
+  });
+
+  it('reads the manifest from the parallel batch, which dumps every checked-in manifest', () => {
+    const json = dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders: true });
+    runDumpPackages.mockImplementationOnce(
+      (roots) => new Map(roots.map((root) => [root, { json }]))
+    );
+    const synced = sync({ onCoreHeaders: true, precompiled: false });
+    builtDirect(synced);
+    expect(runDumpPackages).toHaveBeenLastCalledWith([fs.realpathSync(synced.moduleRoot)]);
     expect(runDumpPackage).not.toHaveBeenCalled();
   });
 

@@ -910,11 +910,12 @@ function rnLibraryLinks(dependent, placeholders, reactNativeLibsDir) {
 
 /**
  * `swift package dump-package` of the checked-in manifest at `moduleRoot`: the JSON the
- * tool printed, and its parse.
+ * tool printed, and its parse. `dumped` is a result `runDumpPackages` already has for it.
  */
-function dumpModuleManifest(moduleRoot, packageName) {
+function dumpModuleManifest(moduleRoot, packageName, dumped = null) {
   try {
-    const json = runDumpPackage(moduleRoot);
+    if (dumped?.error != null) throw dumped.error;
+    const json = dumped?.json ?? runDumpPackage(moduleRoot);
     return { json, manifest: JSON.parse(json) };
   } catch (error) {
     throw pluginError(

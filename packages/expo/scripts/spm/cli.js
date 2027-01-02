@@ -1,12 +1,12 @@
 /**
  * I/O adapters: shell out to the `expo-modules-autolinking` CLI (module
  * resolution + provider generation) and to `swift package dump-package`.
- * RN invokes the plugin SYNCHRONOUSLY, so everything here is `execFileSync`.
+ * RN invokes the plugin SYNCHRONOUSLY, so everything here blocks until the tool exits.
  */
 
 'use strict';
 
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -137,10 +137,33 @@ function runDumpPackage(moduleRoot) {
   });
 }
 
+/**
+ * `runDumpPackage` for each of `moduleRoots`, in parallel: a Map from each root to `{ json }` or
+ * `{ error }`. The Map is empty when the batch fails, so callers dump each manifest alone.
+ */
+function runDumpPackages(moduleRoots) {
+  if (moduleRoots.length === 0) return new Map();
+  const result = spawnSync(process.execPath, [path.join(__dirname, 'dump-packages.js')], {
+    input: JSON.stringify(moduleRoots),
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+    // Without SDKROOT, for the reason in runDumpPackage.
+    env: { ...process.env, SDKROOT: undefined },
+  });
+  if (result.status !== 0) return new Map();
+  return new Map(
+    JSON.parse(result.stdout).map(({ root, json, error }) => [
+      root,
+      error == null ? { json } : { error: Object.assign(new Error(error.message), error) },
+    ])
+  );
+}
+
 module.exports = {
   resolveAutolinkingBin,
   resolveExpoModules,
   prebuiltMetadata,
   generateModulesProvider,
   runDumpPackage,
+  runDumpPackages,
 };
