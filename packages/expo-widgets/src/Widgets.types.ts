@@ -389,6 +389,16 @@ export type PushToStartTokenEvent = {
 };
 
 /**
+ * @platform ios
+ */
+export type ActivitiesEnabledEvent = {
+  /**
+   * Whether the user allows the app to start Live Activities.
+   */
+  enabled: boolean;
+};
+
+/**
  * Dismissal policy for ending a live activity.
  * - `'default'` - The system’s default dismissal policy for the Live Activity.
  * - `'immediate'` - The system immediately removes the Live Activity that ended.
@@ -430,6 +440,12 @@ export type ExpoWidgetsEvents = {
    * @platform ios
    */
   onExpoWidgetsLiveActivityStarted: (event: { activityId: string; name: string }) => void;
+  /**
+   * Function that is invoked when the user allows or disallows Live Activities for the app.
+   * @param event Whether Live Activities are now enabled.
+   * @platform ios
+   */
+  onExpoWidgetsActivitiesEnabledChanged: (event: ActivitiesEnabledEvent) => void;
 };
 
 /**
