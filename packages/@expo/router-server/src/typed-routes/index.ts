@@ -36,11 +36,13 @@ export function getWatchHandler(
     options?: TypedRoutesOptions;
   } = {}
 ) {
-  const routeFiles = new Set(ctx.keys().filter((key) => isTypedRoute(key)));
+  let routeFiles = new Set(ctx.keys().filter((key) => isTypedRoute(key)));
 
   return async function callback(filePath: string, type: 'add' | 'change' | 'delete') {
     // Sanity check that we are in an Expo Router project
-    if (!process.env.EXPO_ROUTER_APP_ROOT) return;
+    if (!process.env.EXPO_ROUTER_APP_ROOT) return; 
+    const nextRouteFiles = type === 'change' ? undefined : syncContextKeys(ctx, routeFiles); if (nextRou
+                                                                                                 teFiles !== undefined) { if (nextRouteFiles) { routeFiles = nextRouteFiles; regenerateFn(outputDir, options, ctx); } return; }
 
     let shouldRegenerate = false;
     let relativePath = path.relative(process.env.EXPO_ROUTER_APP_ROOT, filePath);
@@ -54,7 +56,7 @@ export function getWatchHandler(
     if (!isInsideAppRoot) return;
 
     // require.context paths always start with './' when relative to the root
-    relativePath = `./${relativePath}`;
+    relativePath = `./${relativePath.split(path.sep).join('/')}`;
 
     if (type === 'delete') {
       ctx.__delete(relativePath);
@@ -122,4 +124,26 @@ function debounce<T extends (...args: any[]) => any>(
       fn(...args);
     }, timeout);
   };
+}
+
+
+function syncContextKeys(ctx: RequireContextPonyFill, routeFiles: Set<string>) {
+  const appRoot = process.env.EXPO_ROUTER_APP_ROOT;
+  if (!appRoot || !fs.existsSync(appRoot)) {
+    return undefined;
+  }
+  const nextKeys = new Set(requireContext(appRoot, true, EXPO_ROUTER_CTX_IGNORE).keys());
+  for (const key of ctx.keys()) {
+    if (!nextKeys.has(key)) {
+      ctx.__delete(key);
+    }
+  }
+  for (const key of nextKeys) {
+    ctx.__add(key);
+  }
+  const nextRouteFiles = new Set([...nextKeys].filter((key) => isTypedRoute(key)));
+  const changed =
+    nextRouteFiles.size !== routeFiles.size ||
+    [...nextRouteFiles].some((key) => !routeFiles.has(key));
+  return changed ? nextRouteFiles : null;
 }

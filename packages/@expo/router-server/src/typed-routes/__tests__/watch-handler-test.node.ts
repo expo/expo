@@ -28,18 +28,17 @@ describe('typed route watch events on Windows', () => {
     const handler = getWatchHandler('FAKE_OUTPUT', { ctx, regenerateFn });
 
     await handler(filePath, 'add');
-
     expect(ctx.keys()).toEqual(['./index.tsx']);
     expect(regenerateFn).not.toHaveBeenCalled();
 
-    await handler('C:\\project\\src\\app\\screen.tsx', 'add');
-    expect(ctx.keys()).toEqual(['./index.tsx', './screen.tsx']);
+    await handler('C:\\project\\src\\app\\nested\\screen.tsx', 'add');
+    expect(ctx.keys()).toEqual(['./index.tsx', './nested/screen.tsx']);
     expect(regenerateFn).toHaveBeenCalledTimes(1);
 
-    await handler('C:\\project\\src\\app\\screen.tsx', 'change');
+    await handler('C:\\project\\src\\app\\nested\\screen.tsx', 'change');
     expect(regenerateFn).toHaveBeenCalledTimes(2);
 
-    await handler('C:\\project\\src\\app\\screen.tsx', 'delete');
+    await handler('C:\\project\\src\\app\\nested\\screen.tsx', 'delete');
     expect(ctx.keys()).toEqual(['./index.tsx']);
     expect(regenerateFn).toHaveBeenCalledTimes(3);
 
