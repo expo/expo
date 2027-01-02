@@ -8,6 +8,8 @@ import expo.modules.kotlin.ModulesProvider
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.services.FilePermissionService
 import expo.modules.kotlin.services.Service
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -15,6 +17,7 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,6 +28,7 @@ import org.robolectric.annotation.Config
 import java.lang.ref.WeakReference
 import java.net.URI
 import java.util.EnumSet
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [Build.VERSION_CODES.R])
@@ -88,6 +92,33 @@ class DownloadResponseTest {
     }
   }
 
+  // Async functions of all modules share one thread, so a download must not hold it while it waits
+  // for the body. `runBlocking` stands in for that thread here.
+  @Test
+  fun downloadWithoutProgressDoesNotBlockTheCallingThread() = runBlocking {
+    withServer { url ->
+      val destination = destination()
+      val download = async {
+        downloadFileWithStore(
+          url = url.resolve("/slow"),
+          to = destination,
+          options = DownloadOptions(idempotent = true),
+          downloadUUID = null,
+          downloadStore = DownloadTaskStore(),
+          emitProgress = { _, _, _ -> }
+        )
+      }
+
+      while (destination.javaFile.length() == 0L) {
+        delay(10)
+      }
+      assertTrue("The download blocked the thread until it finished", download.isActive)
+
+      download.await()
+      assertEquals("abc", destination.javaFile.readText())
+    }
+  }
+
   private fun destination() = FileSystemFile(Uri.fromFile(temporaryFolder.newFile())).apply {
     runtimeContextHolder = WeakReference(this@DownloadResponseTest.appContext.runtime)
   }
@@ -120,6 +151,9 @@ class DownloadResponseTest {
           )
           .apply {
             request.getHeader("Range")?.let { addHeader("X-Range", it) }
+            if (request.path == "/slow") {
+              throttleBody(bytesPerPeriod = 1, period = 500, unit = TimeUnit.MILLISECONDS)
+            }
           }
       }
     }
