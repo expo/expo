@@ -1,5 +1,5 @@
 diff --git a/android/app/src/main/java/com/myapp/MainActivity.kt b/android/app/src/main/java/com/myapp/MainActivity.kt
-index 1789e54..b6ac31d 100644
+index 1543b50..dd3fac2 100644
 --- a/android/app/src/main/java/com/myapp/MainActivity.kt
 +++ b/android/app/src/main/java/com/myapp/MainActivity.kt
 @@ -1,4 +1,5 @@
@@ -8,12 +8,12 @@ index 1789e54..b6ac31d 100644
 
  import com.facebook.react.ReactActivity
  import com.facebook.react.ReactActivityDelegate
-@@ -18,5 +19,5 @@ class MainActivity : ReactActivity() {
-    * which allows you to enable New Architecture with a single boolean flags [fabricEnabled]
+@@ -16,5 +17,5 @@ class MainActivity : ReactActivity() {
+    * Returns the instance of the [ReactActivityDelegate].
     */
    override fun createReactActivityDelegate(): ReactActivityDelegate =
--      DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
-+      ReactActivityDelegateWrapper(this, BuildConfig.IS_NEW_ARCHITECTURE_ENABLED, DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled))
+-      DefaultReactActivityDelegate(this, mainComponentName)
++      ReactActivityDelegateWrapper(this, BuildConfig.IS_NEW_ARCHITECTURE_ENABLED, DefaultReactActivityDelegate(this, mainComponentName))
  }
 diff --git a/android/app/src/main/java/com/myapp/MainApplication.kt b/android/app/src/main/java/com/myapp/MainApplication.kt
 index 9cb435b..bd46af6 100644
@@ -77,11 +77,11 @@ index 8762b63..1e69c41 100644
 +expoAutolinking.useExpoVersionCatalog()
 +includeBuild(expoAutolinking.reactNativeGradlePlugin)
 diff --git a/android/build.gradle b/android/build.gradle
-index dad99b0..d7e8f5a 100644
+index 877e4f6..b21b4f6 100644
 --- a/android/build.gradle
 +++ b/android/build.gradle
 @@ -19,3 +19,4 @@ buildscript {
  }
 
- apply plugin: "com.facebook.react.rootproject"
 +apply plugin: "expo-root-project"
+ apply plugin: "com.facebook.react.rootproject"
