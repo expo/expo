@@ -639,6 +639,63 @@ describe(getExpoConfigSourcesAsync, () => {
     );
   });
 
+  describe('native files of inline modules and app intents', () => {
+    async function getSourcePaths(config: Partial<ExpoConfig>, platform: 'ios' | 'android') {
+      vol.fromJSON(
+        {
+          'src/modules/Counter.swift': '',
+          'src/modules/Counter.kt': '',
+          'src/modules/index.ts': '',
+          'src/node_modules/pkg/Ignored.swift': '',
+          'src/ignored/Ignored.swift': '',
+          'other/NotWatched.swift': '',
+          'app-intents-skills/notes/SKILL.md': '',
+          'siri-skills/notes/SKILL.md': '',
+        },
+        '/app'
+      );
+      mockLoadedModules({ exp: { name: 'app', slug: 'app', ...config } }, []);
+      const options = await normalizeOptionsAsync('/app', {
+        platforms: [platform],
+        ignorePaths: ['src/ignored/**/*'],
+      });
+      const { config: projectConfig, loadedModules } = await getExpoConfigAsync('/app', options);
+      const sources = await getExpoConfigSourcesAsync(
+        '/app',
+        projectConfig,
+        loadedModules,
+        options
+      );
+      return sources.flatMap((source) =>
+        source.type === 'file' || source.type === 'dir' ? [source.filePath] : []
+      );
+    }
+
+    beforeEach(() => {
+      vol.fromJSON(require('./fixtures/ExpoManaged47Project.json'));
+    });
+
+    it.each([
+      ['ios', 'src/modules/Counter.swift'],
+      ['android', 'src/modules/Counter.kt'],
+    ] as const)('contains only the %s files in watched directories', async (platform, file) => {
+      const experiments = { inlineModules: { watchedDirectories: ['./src', 'missing'] } };
+      expect(await getSourcePaths({ experiments }, platform)).toEqual([file]);
+    });
+
+    it.each([
+      ['expo-app-intents', 'app-intents-skills'],
+      [['expo-app-intents', { directory: './siri' }], 'siri-skills'],
+    ] as [any, string][])('contains the Siri skills of %j on iOS only', async (plugin, skills) => {
+      expect(await getSourcePaths({ plugins: [plugin] }, 'ios')).toEqual([skills]);
+      expect(await getSourcePaths({ plugins: [plugin] }, 'android')).toEqual([]);
+    });
+
+    it('does not contain a skills directory without the expo-app-intents plugin', async () => {
+      expect(await getSourcePaths({}, 'ios')).toEqual([]);
+    });
+  });
+
   it('should contain extra files from config plugins', async () => {
     vol.fromJSON(require('./fixtures/ExpoManaged47Project.json'));
     const config = await getConfig('/app', { skipSDKVersionRequirement: true });
