@@ -57,6 +57,24 @@ open class ExpoAppSceneDelegate: UIResponder, UIWindowSceneDelegate {
       $0.scene?(windowScene, willConnectTo: session, options: connectionOptions)
     }
 
+    // React Native is already running when the app was launched without a scene or when the system
+    // disconnected the previous one. Keep its window instead of starting it again.
+    if let window = provider.window, window.windowScene == nil {
+      self.window = window
+      window.windowScene = windowScene
+      window.makeKeyAndVisible()
+
+      // The launch options were already read, so these events arrive as they do in a running app.
+      self.scene(scene, openURLContexts: connectionOptions.urlContexts)
+      connectionOptions.userActivities.forEach { self.scene(scene, continue: $0) }
+#if os(iOS)
+      if let shortcutItem = connectionOptions.shortcutItem {
+        self.windowScene(windowScene, performActionFor: shortcutItem) { _ in }
+      }
+#endif
+      return
+    }
+
     let window = UIWindow(windowScene: windowScene)
     self.window = window
 
@@ -98,6 +116,8 @@ open class ExpoAppSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   open func sceneDidDisconnect(_ scene: UIScene) {
     sceneSubscribers.forEach { $0.sceneDidDisconnect?(scene) }
+    // Free the window for the next scene; the app delegate keeps it.
+    window?.windowScene = nil
     window = nil
   }
 
