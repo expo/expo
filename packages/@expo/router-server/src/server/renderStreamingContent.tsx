@@ -146,7 +146,8 @@ export async function getStreamingContent(
       headNodes: [
         ...(options.metadata?.headNodes ?? []),
         faviconNode,
-        getStyleElement({ key: 'rnw-style-element' }),
+        // getStyleElement spreads its props into <style>, and React warns about a spread key.
+        React.cloneElement(getStyleElement(), { key: 'rnw-style-element' }),
         ...(cssNodes ?? []),
         ...(headJsNodes ?? []),
       ].filter(Boolean),
