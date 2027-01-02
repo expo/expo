@@ -2080,3 +2080,26 @@ describe('React Compiler', () => {
     expect(artifacts[0].source).not.toMatch('subtract');
   });
 });
+
+it('keeps a write-only export whose module assigns it (#55944)', async () => {
+  const [[, , graph], artifacts] = await serializeShakingAsync({
+    'index.js': `import { assignedOnly } from './values'; console.log(assignedOnly);`,
+    'values.js': `export let assignedOnly;\n\nexport function init() {\n  assignedOnly = 'ok';\n}\n`,
+  });
+  const source = artifacts.map((asset: any) => asset.source).join('\n');
+  // The assignment survives; without the fix the declaration was dropped and
+  // only the bare assignment remained, crashing release builds.
+  expect(source).toContain('assignedOnly = \'ok\'');
+  expect(source).toMatch(/export let assignedOnly|let assignedOnly/);
+  expect(graph.dependencies.has('/app/values.js')).toBe(true);
+});
+
+it('keeps += and destructuring reassignments as uses (#55944)', async () => {
+  const [[, , graph], artifacts] = await serializeShakingAsync({
+    'index.js': `import { counter, parts } from './values'; console.log(counter, parts);`,
+    'values.js': `export let counter = 0;\nexport let parts;\n\nexport function tick() {\n  counter += 1;\n  [parts] = ['ok'];\n}\n`,
+  });
+  const source = artifacts.map((asset: any) => asset.source).join('\n');
+  expect(source).toMatch(/export let counter|let counter/);
+  expect(source).toMatch(/export let parts|let parts/);
+});
