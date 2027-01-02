@@ -25,7 +25,9 @@ export function getRandomValues(array: TypedArray): TypedArray {
 
 export function digest(algorithm: DigestAlgorithm, output: TypedArray, data: TypedArray): void {}
 
-export function randomUUID(): any {}
+export function randomUUID(): string {
+  return jest.requireActual('node:crypto').randomUUID();
+}
 
 export async function digestStringAsync(
   algorithm: DigestAlgorithm,

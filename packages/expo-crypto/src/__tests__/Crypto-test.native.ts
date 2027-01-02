@@ -34,6 +34,12 @@ it(`accepts valid byte counts`, async () => {
   await expect(Crypto.getRandomBytesAsync(512.5));
 });
 
+it(`returns a different v4 UUID on each call`, () => {
+  const uuid = Crypto.randomUUID();
+  expect(uuid).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect(Crypto.randomUUID()).not.toBe(uuid);
+});
+
 describe('digest', () => {
   it(`passes a typed array to the native module unchanged`, async () => {
     const data = new Uint8Array([1, 2, 3]);
