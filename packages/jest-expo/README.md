@@ -146,7 +146,8 @@ export const views = { ExampleView: {}, ExamplePlayerView: { play() {} } };
 - When a package has no `mocks/native` file, `requireNative` throws an error that tells how to add a mock.
 - In `mocks/native`, import only types from the code of the package. When the code of the package reads the package while its mock loads, the mock fails to load.
 - Jest must transform a TypeScript mock. The `transformIgnorePatterns` of the preset transform only some packages, for example the packages whose names start with `expo` or `@expo`. For other packages, add an exception to the Jest config of the app.
-- The `$local` package of the local modules of an app has no mock.
+- A local module of an app has its mocks in the `mocks` folder next to its `expo-module.config.json` file. `requireNativeModule` from the code of the local module loads them. A mock of the same module in the `mocks` folder next to the nearest `package.json` file wins over them. This is the `mocks` folder of the app, unless the local module has its own `package.json` file or is outside the app.
+- The `$local` package of the local modules has no mock, so `requireNative('$local')` throws an error.
 
 ## Regenerating native module mocks
 

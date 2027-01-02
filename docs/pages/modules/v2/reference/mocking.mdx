@@ -266,8 +266,14 @@ In a test for Android, the object that `requireNative` returns has only the modu
 
 ### Local modules
 
-`jest-expo` looks for **mocks/native.ts** next to the **package.json** file, and a local module in the **modules** directory of an app doesn't have one. So, export the mocks of your local modules from a **mocks/native.ts** file in the root of the app:
+`jest-expo` loads the mocks of a local module from the **mocks** directory of the module, for example **modules/my-module/mocks**. So, generate the mocks in the directory of the local module, the same as for a package. To replace a mock only in your app, export a class with the same name from a **mocks/native.ts** file in the root of the app. To replace the mock of a shared object, also export the module from that file and replace its member, as in [Change the mocks](#change-the-mocks).
+
+`jest-expo` finds these mocks only when a file of the local module calls `requireNativeModule`, for example **modules/my-module/src/MyModule.ts**. In the code of your app and in your tests, import the module from that file. If the code of your app calls `requireNativeModule('MyModule')` itself, export the mock from **mocks/native.ts** in the root of the app:
 
 ```ts mocks/native.ts
-export * from '../modules/my-module/mocks/native';
+export { MyModule, Player } from '../modules/my-module/mocks/native';
 ```
+
+When **mocks/native.ts** in the root of the app exports a module, also export the classes of its shared objects from that file, such as `Player`. `jest-expo` makes mock functions only of the classes that the file exports.
+
+The `$local` package has no mocks, so `requireNative('$local')` throws an error in a test.
