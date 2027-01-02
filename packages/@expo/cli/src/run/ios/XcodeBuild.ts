@@ -191,6 +191,7 @@ export async function getXcodeBuildArgsAsync(
     | 'device'
     | 'osType'
     | 'isSimulator'
+    | 'destinations'
   >
 ): Promise<string[]> {
   // Use specific device UDID when available, otherwise use generic simulator destination
@@ -206,8 +207,10 @@ export async function getXcodeBuildArgsAsync(
     props.configuration,
     '-scheme',
     props.scheme,
-    '-destination',
-    destination,
+    ...(props.destinations?.length
+      ? props.destinations.flatMap((device) => ['-destination', `id=${device.udid}`])
+      : ['-destination', destination]),
+    ...(props.destinations && props.destinations.length > 1 ? ['ONLY_ACTIVE_ARCH=NO'] : []),
 
     // Enable parallel code signing for CocoaPods frameworks to speed up device builds.
     // When building for device, multiple frameworks need to be code signed. By default this
@@ -233,6 +236,8 @@ export async function getXcodeBuildArgsAsync(
         '-allowProvisioningUpdates',
         '-allowProvisioningDeviceRegistration'
       );
+    } else if (props.destinations && props.destinations.length > 1 && !props.isSimulator) {
+      args.push('-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration');
     }
   }
 

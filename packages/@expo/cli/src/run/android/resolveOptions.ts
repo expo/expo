@@ -37,10 +37,19 @@ export type ResolvedOptions = GradleProps &
 
 export async function resolveOptionsAsync(
   projectRoot: string,
-  options: Options
+  options: Options,
+  devices?: AndroidDeviceManager[]
 ): Promise<ResolvedOptions> {
   // Resolve the device before the gradle props because we need the device to be running to get the ABI.
-  const device = await resolveDeviceAsync(options.device);
+  const device = devices?.[0] ?? (await resolveDeviceAsync(options.device));
+  const gradleProps = await Promise.all(
+    (devices ?? [device]).map((target) =>
+      resolveGradlePropsAsync(projectRoot, options, target.device)
+    )
+  );
+  const architectures = gradleProps.some((props) => !props.architectures)
+    ? ''
+    : [...new Set(gradleProps.flatMap((props) => props.architectures!.split(',')))].join(',');
 
   const projectConfig = getConfig(projectRoot);
   const buildCacheProvider = await resolveBuildCacheProvider(
@@ -50,7 +59,8 @@ export async function resolveOptionsAsync(
 
   return {
     ...(await resolveBundlerPropsAsync(projectRoot, options)),
-    ...(await resolveGradlePropsAsync(projectRoot, options, device.device)),
+    ...gradleProps[0]!,
+    ...(devices && devices.length > 1 ? { architectures } : {}),
     ...(await resolveLaunchPropsAsync(projectRoot, options)),
     variant: options.variant ?? 'debug',
     // Resolve the device based on the provided device id or prompt

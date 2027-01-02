@@ -19,6 +19,37 @@ jest.mock('../codeSigning/configureCodeSigning');
 const fs = jest.requireActual('fs') as typeof import('fs');
 
 describe(getXcodeBuildArgsAsync, () => {
+  it.each([true, false])(
+    'builds compatible destinations together (simulator: %s)',
+    async (isSimulator) => {
+      if (!isSimulator)
+        jest.mocked(ensureDeviceIsCodeSignedForDeploymentAsync).mockResolvedValueOnce(null);
+      const devices = [
+        { name: 'Phone simulator', udid: 'A', osType: 'iOS' as const },
+        { name: 'Tablet simulator', udid: 'B', osType: 'iOS' as const },
+      ];
+      const args = await getXcodeBuildArgsAsync({
+        projectRoot: '/project',
+        buildCache: true,
+        configuration: 'Debug',
+        isSimulator,
+        scheme: 'App',
+        device: devices[0]!,
+        destinations: devices,
+        osType: 'iOS',
+        xcodeProject: { isWorkspace: true, name: 'App.xcworkspace' },
+      });
+      expect(args.filter((value) => value === '-destination')).toHaveLength(2);
+      expect(args).toEqual(expect.arrayContaining(['id=A', 'id=B', 'ONLY_ACTIVE_ARCH=NO']));
+      if (!isSimulator)
+        expect(args).toEqual(
+          expect.arrayContaining([
+            '-allowProvisioningUpdates',
+            '-allowProvisioningDeviceRegistration',
+          ])
+        );
+    }
+  );
   it(`returns fully qualified arguments for a build`, async () => {
     jest.mocked(ensureDeviceIsCodeSignedForDeploymentAsync).mockResolvedValueOnce('my-dev-team');
     await expect(
