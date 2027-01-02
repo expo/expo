@@ -46,23 +46,6 @@ const buffer = new Uint8Array(chunks.reduce((acc, chunk) => acc + chunk.length, 
 console.log(buffer.length); // 512
 ```
 
-#### Cookie handling on Android
-
-On Android, `expo/fetch` defaults to `credentials: 'include'` (and maps `'same-origin'` to `'include'`). With cookies enabled, the first request invokes React Native's `ForwardingCookieHandler`, which calls `CookieManager.getInstance()` and synchronously initializes Android's WebView engine. That initialization adds cold-start latency.
-
-If your app authenticates with bearer tokens or does not rely on HTTP cookies, pass `credentials: 'omit'`. This configures OkHttp with `CookieJar.NO_COOKIES` and avoids initializing `CookieManager` and WebView:
-
-```ts Omitting cookies on Android
-import { fetch } from 'expo/fetch';
-
-const response = await fetch('https://api.example.com/data', {
-  credentials: 'omit',
-  headers: {
-    Authorization: `Bearer ${token}`,
-  },
-});
-```
-
 ### Encoding APIs
 
 `TextEncoder` and `TextDecoder` are built-in APIs that provide a way to encode and decode text in various character encodings. They are available on all platforms. Refer to the [browser and server runtime support](https://caniuse.com/textencoder) for web and Node.js.

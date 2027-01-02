@@ -50,11 +50,11 @@ console.log(buffer.length); // 512
 
 #### Cookie handling on Android
 
-On Android, `expo/fetch` defaults to `credentials: 'include'` (and maps `'same-origin'` to `'include'`). With cookies enabled, the first request invokes React Native's `ForwardingCookieHandler`, which calls `CookieManager.getInstance()` and synchronously initializes Android's WebView engine. That initialization adds cold-start latency.
+On Android and iOS, `expo/fetch` defaults to `credentials: 'include'` and treats `'same-origin'` as `'include'`. Android stores these cookies in WebView's `CookieManager`, so the first request with cookies enabled also loads WebView. This delays that request.
 
-If your app authenticates with bearer tokens or does not rely on HTTP cookies, pass `credentials: 'omit'`. This configures OkHttp with `CookieJar.NO_COOKIES` and avoids initializing `CookieManager` and WebView:
+If your app does not use HTTP cookies, pass `credentials: 'omit'` on every request to avoid this delay. The option turns off cookies for that request on all platforms. Other features that read cookies, such as network images in React Native's `<Image>`, still load WebView.
 
-```ts Omitting cookies on Android
+```ts Omitting cookies
 import { fetch } from 'expo/fetch';
 
 const response = await fetch('https://api.example.com/data', {
