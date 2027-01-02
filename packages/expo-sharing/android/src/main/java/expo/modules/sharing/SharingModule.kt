@@ -116,7 +116,12 @@ class SharingModule : Module() {
           }
         }
 
-        override fun onNewIntent(intent: Intent) = Unit
+        override fun onNewIntent(intent: Intent) {
+          if (isShareIntent(intent)) {
+            reactContext.removeActivityEventListener(this)
+            continuation.resume(Unit)
+          }
+        }
       }
       reactContext.addActivityEventListener(listener)
       continuation.invokeOnCancellation { reactContext.removeActivityEventListener(listener) }
