@@ -96,12 +96,13 @@ public final class TextFieldState: ViewState<TextFieldProps>, ExpoSwiftUI.Focusa
 
 @ExpoView<TextFieldProps, TextFieldState>
 public struct TextFieldView: View {
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @FocusState private var isFocused: Bool
 
   private var promptText: Text? {
     guard let slot = children.slot("placeholder") else { return nil }
     return slot.props.children?
-      .compactMap { ($0.childView as? TextView)?.buildText() }
+      .compactMap { ($0.childView as? TextView)?.buildText(dynamicTypeSize: dynamicTypeSize) }
       .first
   }
 
