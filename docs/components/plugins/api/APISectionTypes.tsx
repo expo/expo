@@ -48,7 +48,8 @@ const renderTypeDeclarationTable = (
   sdkVersion: string,
   index?: number
 ) => (
-  <Fragment key={`type-declaration-table-${children?.map(child => child.name).join('-')}`}>
+  <Fragment
+    key={`type-declaration-table-${index ?? 0}-${children?.map(child => child.name).join('-')}`}>
     {index && index > 0 ? (
       <CALLOUT
         className={mergeClasses(STYLES_SECONDARY, 'border-t border-palette-gray4 px-4 py-3')}>
@@ -271,8 +272,8 @@ const renderType = (
                 .filter(type =>
                   ['reference', 'union', 'intersection', 'intrinsic', 'literal'].includes(type.type)
                 )
-                .map(validType => (
-                  <Fragment key={`nested-reference-type-${validType.name}`}>
+                .map((validType, index) => (
+                  <Fragment key={`nested-reference-type-${index}`}>
                     <CODE className="text-default">{resolveTypeName(validType, sdkVersion)}</CODE>
                     {resolvedType.type === 'union' ? ' or ' : ' '}
                   </Fragment>
@@ -297,8 +298,12 @@ const renderType = (
               renderTypeDeclarationTable(propType.declaration, sdkVersion, index)
           )}
           {propMethodDefinitions.map(
-            propType =>
-              propType.declaration && renderTypeMethodEntry(propType.declaration, sdkVersion, true)
+            (propType, index) =>
+              propType.declaration && (
+                <Fragment key={`type-method-entry-${index}`}>
+                  {renderTypeMethodEntry(propType.declaration, sdkVersion, true)}
+                </Fragment>
+              )
           )}
         </div>
       );
