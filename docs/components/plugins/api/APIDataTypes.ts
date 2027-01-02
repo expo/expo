@@ -65,6 +65,7 @@ export type TypeDefinitionData = {
     name?: string;
     type: string;
     package?: string;
+    refersToTypeParameter?: boolean;
     types?: TypeDefinitionData[];
     declaration?: TypeDeclarationContentData;
   };
@@ -84,6 +85,7 @@ export type TypeDefinitionData = {
   value?: string | number | boolean | null;
   operator?: string;
   package?: string;
+  refersToTypeParameter?: boolean;
   objectType?: {
     name: string;
     type: string;

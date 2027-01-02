@@ -125,10 +125,11 @@ type TypeLinkProps = {
   name: string;
   type?: string;
   typePackage?: string;
+  isTypeParameter?: boolean;
   sdkVersion: string;
 };
 
-const TypeLink = ({ name, type, typePackage, sdkVersion }: TypeLinkProps) => {
+const TypeLink = ({ name, type, typePackage, isTypeParameter, sdkVersion }: TypeLinkProps) => {
   const { packageNames, typeNames } = useContext(APISectionPackageContext);
   const skipReplacement = packageNames.some(packageName =>
     packagesWithoutReplaceableTypes.includes(packageName)
@@ -141,7 +142,7 @@ const TypeLink = ({ name, type, typePackage, sdkVersion }: TypeLinkProps) => {
     return name;
   }
 
-  if (typePackage && packageLinks[typePackage]) {
+  if (!isTypeParameter && typePackage && packageLinks[typePackage]) {
     return (
       <A
         href={`${packageLinks[typePackage]}/#${replacedName.toLowerCase()}`}
@@ -161,7 +162,9 @@ const TypeLink = ({ name, type, typePackage, sdkVersion }: TypeLinkProps) => {
     !!hardcodedHref?.startsWith(GLOBAL_TYPE_DOCS_ORIGIN);
   const linkHref = isPageTypeNamedLikeGlobal ? undefined : hardcodedHref;
 
-  if (linkHref || !nonLinkableTypes.includes(replacedName)) {
+  const hasOwnSection = !isTypeParameter && !nonLinkableTypes.includes(replacedName);
+
+  if (linkHref || hasOwnSection) {
     return (
       <A href={linkHref ?? `#${replacedName.toLowerCase()}`} key={`type-link-${replacedName}`}>
         {replacedName}
@@ -212,6 +215,7 @@ export const resolveTypeName = (
     target,
     head,
     tail,
+    refersToTypeParameter,
   } = typeDefinition;
 
   const builtinTypes = new Set(['Record', 'React.ComponentProps', 'Set', 'Map']);
@@ -253,7 +257,12 @@ export const resolveTypeName = (
             );
           }
         } else {
-          return renderWithLink({ name, typePackage: typeDefinition.package, sdkVersion });
+          return renderWithLink({
+            name,
+            typePackage: typeDefinition.package,
+            isTypeParameter: refersToTypeParameter,
+            sdkVersion,
+          });
         }
       } else if (type === 'namedTupleMember' && element) {
         return `${name}: ${element.name}`;
@@ -266,6 +275,7 @@ export const resolveTypeName = (
           name: elementType.name,
           type,
           typePackage: elementType.package,
+          isTypeParameter: elementType.refersToTypeParameter,
           sdkVersion,
         });
       } else if (type === 'array') {

@@ -479,6 +479,40 @@ describe('APISectionUtils.resolveTypeName', () => {
     expect(container).toMatchSnapshot();
   });
 
+  test.each([
+    ['type parameter', { type: 'reference', name: 'Data', refersToTypeParameter: true }],
+    [
+      'type parameter array',
+      {
+        type: 'array',
+        elementType: { type: 'reference', name: 'Data', refersToTypeParameter: true },
+      },
+    ],
+    [
+      'type parameter of a linkable package',
+      { type: 'reference', name: 'Data', package: 'expo-manifests', refersToTypeParameter: true },
+    ],
+  ])('%s has no link', (_, typeDefinition) => {
+    const { container } = render(<>{resolveTypeName(typeDefinition, 'v59.0.0')}</>);
+    expect(container).toHaveTextContent(/^Data(\[\])?$/);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  test('type parameter with a hardcoded link keeps it', () => {
+    render(
+      <>
+        {resolveTypeName(
+          { type: 'reference', name: 'NavigatorID', refersToTypeParameter: true },
+          'v59.0.0'
+        )}
+      </>
+    );
+    expect(screen.getByRole('link', { name: 'NavigatorID' })).toHaveAttribute(
+      'href',
+      'https://reactnavigation.org/docs/custom-navigators/#type-checking-navigators'
+    );
+  });
+
   describe('on a page that declares a Date type', () => {
     const renderOnPage = (typeDefinition: Parameters<typeof resolveTypeName>[0]) =>
       render(

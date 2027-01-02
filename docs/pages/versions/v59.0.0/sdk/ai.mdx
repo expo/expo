@@ -192,7 +192,6 @@ Objects created with `schema.object()` are closed, with every field required unl
 All `options` accept `description`. Number and integer options also accept inclusive `minimum` and `maximum` bounds. Integer bounds must be safe JavaScript integers. Array options accept `minItems` and `maxItems`. An optional property marker can only be used inside `schema.object()`; it is not a standalone schema.
 
 <a id="inferschema" />
-<a id="s" />
 
 The exported `InferSchema<S>` type maps a schema to its result type, including string enums and optional object fields. `S` represents the schema's TypeScript type. For example, `InferSchema<typeof noteSchema>` gives the same type as `result.value` above.
 
