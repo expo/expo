@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.Looper
 import android.provider.Settings
 import android.util.Log
@@ -23,6 +24,11 @@ class NetworkModule : Module() {
   private val connectivityManager: ConnectivityManager
     get() = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
   private val mainHandler = Handler(Looper.getMainLooper())
+  // ConnectivityManager reads are binder calls into system_server and can block; they ran
+  // on the main looper and stalled the UI (masareef MainThreadStall 01a297bc). They now run
+  // here; only sendEvent goes back to the main thread.
+  private val readThread = HandlerThread("expo-network").apply { start() }
+  private val readHandler = Handler(readThread.looper)
   private val DELAY_MS = 250
   private var isNetworkCallbackRegistered = false
 
@@ -53,10 +59,10 @@ class NetworkModule : Module() {
       // Note: android.net.Network.equals() compares by netId, so the check
       // below is a reliable "same network" comparison.
       //
-      // We still post to the main looper because sendEvent must run on the
+      // The read runs on readThread; sendOnMain hops back because sendEvent must run on the
       // main thread; we just skip the artificial delay.
-      mainHandler.removeCallbacks(emitRunnable)
-      mainHandler.post {
+      readHandler.removeCallbacks(emitRunnable)
+      readHandler.post {
         try {
           val activeNetwork = connectivityManager.activeNetwork
           if (activeNetwork == null || activeNetwork == lostNetwork) {
@@ -65,7 +71,7 @@ class NetworkModule : Module() {
               putBoolean("isInternetReachable", false)
               putBoolean("isConnected", false)
             }
-            sendEvent(NETWORK_STATE_EVENT_NAME, result)
+            sendOnMain(result)
           } else {
             emitNetworkState()
           }
@@ -115,7 +121,8 @@ class NetworkModule : Module() {
     }
 
     OnDestroy {
-      mainHandler.removeCallbacks(emitRunnable)
+      readHandler.removeCallbacks(emitRunnable)
+      readThread.quitSafely()
       if (isNetworkCallbackRegistered) {
         try {
           connectivityManager.unregisterNetworkCallback(networkCallback)
@@ -160,7 +167,7 @@ class NetworkModule : Module() {
   private fun emitNetworkState() {
     try {
       val networkState = fetchNetworkState()
-      sendEvent(NETWORK_STATE_EVENT_NAME, networkState)
+      sendOnMain(networkState)
     } catch (e: SecurityException) {
       Log.w(TAG, "expo-network could not read network state: missing ACCESS_NETWORK_STATE permission", e)
     } catch (e: Exception) {
@@ -176,8 +183,18 @@ class NetworkModule : Module() {
    * Debounced: rapid successive calls collapse into a single emission.
    */
   private fun asyncEmitNetworkState(delay: Int) {
-    mainHandler.removeCallbacks(emitRunnable)
-    mainHandler.postDelayed(emitRunnable, delay.toLong())
+    readHandler.removeCallbacks(emitRunnable)
+    readHandler.postDelayed(emitRunnable, delay.toLong())
+  }
+
+  private fun sendOnMain(state: Bundle) {
+    mainHandler.post {
+      try {
+        sendEvent(NETWORK_STATE_EVENT_NAME, state)
+      } catch (e: Exception) {
+        Log.w(TAG, "expo-network dropped a network state update during teardown", e)
+      }
+    }
   }
 
   private fun fetchNetworkState(): Bundle {
