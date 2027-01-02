@@ -32,6 +32,8 @@ For a `Stack`, `activityEnabled` hides a screen when two screens are above it. A
 
 JavaScript tabs, native tabs, headless tabs, and drawers hide a screen when it loses focus.
 
+A modal or sheet does not hide the screen below it, because that screen can stay partly visible. This applies to the `modal`, `pageSheet`, `formSheet`, `transparentModal`, and `containedTransparentModal` presentations. The `fullScreenModal` and `containedModal` presentations count as a screen above.
+
 ## Nested navigators
 
 When a route that holds a nested navigator hides, all screens of that navigator also hide. For example, when a tab of `<NativeTabs activityEnabled>` contains a `Stack`, the screens of that `Stack` hide when you open another tab. The layout component of the nested navigator does not hide, so its effects continue to run.
