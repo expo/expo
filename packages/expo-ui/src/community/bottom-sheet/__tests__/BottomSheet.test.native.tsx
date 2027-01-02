@@ -4,7 +4,7 @@ import { Dimensions, Platform, StyleSheet, View } from 'react-native';
 
 import { BottomSheetModal } from '..';
 import { findNativeViewProps, renderedNativeViews } from '../../../__mocks__/expo';
-import { fillMaxWidth } from '../../../jetpack-compose/modifiers';
+import { fillMaxHeight, fillMaxWidth, height } from '../../../jetpack-compose/modifiers';
 import { ignoreSafeArea } from '../../../swift-ui/modifiers';
 import { BottomSheet } from '../BottomSheet';
 
@@ -152,6 +152,32 @@ describe('BottomSheet', () => {
     );
     expect(hostedViewStyle()).toEqual(expect.objectContaining({ flexGrow: 1, height: 0 }));
   });
+
+  itAndroid.each([
+    { snapPoints: [300], modifiers: [height(300)] },
+    { snapPoints: ['40%'], modifiers: [fillMaxHeight(0.4)] },
+  ])('sizes the content to the only snap point $snapPoints', async ({ snapPoints, modifiers }) => {
+    await render(
+      <BottomSheet index={0} snapPoints={snapPoints}>
+        <View />
+      </BottomSheet>
+    );
+
+    expect(findNativeViewProps('RNHostView')?.modifiers).toEqual(modifiers);
+  });
+
+  itAndroid.each([{ snapPoints: undefined }, { snapPoints: [200, 500] }])(
+    'does not set a content height for snap points $snapPoints',
+    async ({ snapPoints }) => {
+      await render(
+        <BottomSheet index={0} snapPoints={snapPoints}>
+          <View />
+        </BottomSheet>
+      );
+
+      expect(findNativeViewProps('RNHostView')?.modifiers).toBeUndefined();
+    }
+  );
 
   itAndroid(
     'stays closed when the snap points change after the user dismisses the sheet',

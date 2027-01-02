@@ -141,7 +141,7 @@ That's it. Ref types (`useRef<BottomSheet>`, `useRef<BottomSheetModal>`), method
 
 | Snap points             | iOS                  | Android                             | Web                  |
 | ----------------------- | -------------------- | ----------------------------------- | -------------------- |
-| `['25%']`               | Single detent at 25% | Expanded (skips partial)            | Single height at 25% |
+| `['25%']`               | Single detent at 25% | Single content height at 25%        | Single height at 25% |
 | `['25%', '50%']`        | Two detents          | Partial (~50%) + expanded           | Two heights          |
 | `['25%', '50%', '90%']` | Three detents        | Partial + expanded (middle ignored) | Three heights        |
 | `[200, 500]`            | Two height detents   | Partial + expanded                  | Two heights          |

@@ -249,7 +249,8 @@ This difference is intentional. `@gorhom/bottom-sheet` owns the gesture and anim
 | Feature                | Android                                        | iOS                               | Web                                               |
 | ---------------------- | ---------------------------------------------- | --------------------------------- | ------------------------------------------------- |
 | Presentation           | Jetpack Compose modal bottom sheet             | SwiftUI sheet                     | HTML `<dialog>` bottom sheet                      |
-| Snap points            | Maps to partial and expanded states            | Supports provided snap points     | Supports provided snap points                     |
+| Single snap point      | Sets the content height below the drag handle  | Supports provided snap point      | Supports provided snap point                      |
+| Multiple snap points   | Maps to partial and expanded states            | Supports provided snap points     | Supports provided snap points                     |
 | No `snapPoints`        | Fits content                                   | Fits content                      | Fits content                                      |
 | Pan down to close      | Also enables back button and scrim tap dismiss | Also enables backdrop tap dismiss | Enables overlay tap, Escape, and pan-down dismiss |
 | Persistent inline peek | Not supported                                  | Not supported                     | Not supported                                     |
