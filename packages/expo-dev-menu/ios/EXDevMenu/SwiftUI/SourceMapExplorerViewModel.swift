@@ -9,25 +9,38 @@ class SourceMapExplorerViewModel: ObservableObject {
   @Published var fileTree: [FileTreeNode] = []
   @Published var searchText: String = ""
 
-  private let service = SourceMapService()
+  private let service: SourceMapService
   private(set) var sourceMap: SourceMap?
+
+  init(service: SourceMapService = SourceMapService()) {
+    self.service = service
+  }
 
   var filteredFileTree: [FileTreeNode] {
     guard !searchText.isEmpty else { return fileTree }
-    // When searching, flatten to show matching files directly
     return findMatchingFiles(in: fileTree, searchText: searchText.lowercased())
   }
 
   func loadSourceMap() async {
-    if case .loaded = loadingState { return }
+    switch loadingState {
+    case .loaded, .loading:
+      return
+    case .idle, .error:
+      break
+    }
 
     loadingState = .loading
 
     do {
       let sourceMap = try await service.fetchSourceMap()
+      try Task.checkCancellation()
+      let fileTree = await service.buildFileTree(from: sourceMap)
+      try Task.checkCancellation()
       self.sourceMap = sourceMap
-      self.fileTree = await service.buildFileTree(from: sourceMap)
+      self.fileTree = fileTree
       loadingState = .loaded(sourceMap)
+    } catch is CancellationError {
+      loadingState = .idle
     } catch let error as SourceMapError {
       loadingState = .error(error)
     } catch {
@@ -35,19 +48,14 @@ class SourceMapExplorerViewModel: ObservableObject {
     }
   }
 
-  /// Finds all matching files and returns them as a flat list with full paths
   private func findMatchingFiles(in nodes: [FileTreeNode], searchText: String) -> [FileTreeNode] {
     var results: [FileTreeNode] = []
 
     for node in nodes {
       if node.isDirectory {
-        // Recursively search children
         results.append(contentsOf: findMatchingFiles(in: node.children, searchText: searchText))
-      } else {
-        // Check if file name or path matches
-        if node.searchableName.contains(searchText) || node.searchablePath.contains(searchText) {
-          results.append(node)
-        }
+      } else if node.searchableName.contains(searchText) || node.searchablePath.contains(searchText) {
+        results.append(node)
       }
     }
 

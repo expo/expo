@@ -2,6 +2,9 @@
 
 import SwiftUI
 import ExpoModulesCore
+#if os(macOS)
+import AppKit
+#endif
 
 #if os(iOS)
 private let toolbarPlacement: ToolbarItemPlacement = .navigationBarTrailing
@@ -13,39 +16,44 @@ struct SourceMapExplorerView: View {
   @StateObject private var viewModel = SourceMapExplorerViewModel()
   @State private var showNavigationBar = false
   @State private var showContent = false
+  @State private var loadTrigger = 0
 
   private var isSearching: Bool {
     !viewModel.searchText.isEmpty
   }
 
-  private var isLoading: Bool {
-    switch viewModel.loadingState {
-    case .idle, .loading:
+  private var isLoaded: Bool {
+    if case .loaded = viewModel.loadingState {
       return true
-    case .loaded, .error:
-      return false
     }
+    return false
   }
 
   var body: some View {
     contentView
-      .task {
-        await viewModel.loadSourceMap()
-        // Show nav bar first
-        showNavigationBar = true
-        // Wait for layout to settle, then fade in content
-        DispatchQueue.main.async {
-          withAnimation(.easeOut(duration: 0.2)) {
-            showContent = true
-          }
-        }
+      .task(id: loadTrigger) {
+        await load()
       }
+  }
+
+  private func load() async {
+    if isLoaded {
+      showNavigationBar = true
+      showContent = true
+      return
+    }
+    showContent = false
+    await viewModel.loadSourceMap()
+    guard !Task.isCancelled else { return }
+    showNavigationBar = true
+    withAnimation(.easeOut(duration: 0.2)) {
+      showContent = true
+    }
   }
 
   @ViewBuilder
   private var contentView: some View {
     ZStack {
-      // Content layer
       switch viewModel.loadingState {
       case .idle, .loading:
         Color.clear
@@ -59,18 +67,18 @@ struct SourceMapExplorerView: View {
           .animation(.easeOut(duration: 0.2), value: showContent)
       }
 
-      // Loading overlay - fades out when showContent becomes true
-      loadingView
-        .opacity(showContent ? 0 : 1)
-        .animation(.easeOut(duration: 0.2).delay(0.2), value: showContent)
-        .allowsHitTesting(!showContent)
+      if !showContent {
+        loadingView
+          .transition(.opacity)
+      }
     }
+    .animation(.easeOut(duration: 0.2), value: showContent)
     .navigationTitle(showNavigationBar ? "Source code explorer" : "")
     .inlineNavigationBar()
 #if !os(macOS)
     .navigationBarHidden(!showNavigationBar)
 #endif
-    .modifier(ConditionalSearchable(isEnabled: showContent, text: $viewModel.searchText))
+    .modifier(ConditionalSearchable(isEnabled: showContent && isLoaded, text: $viewModel.searchText))
   }
 
   private var loadedView: some View {
@@ -115,7 +123,7 @@ struct SourceMapExplorerView: View {
         .multilineTextAlignment(.center)
 
       Button("Retry") {
-        Task { await viewModel.loadSourceMap() }
+        loadTrigger += 1
       }
       #if !os(tvOS)
       .buttonStyle(.borderedProminent)
@@ -231,6 +239,11 @@ struct FileRow: View {
   }
 }
 
+private struct HighlightTaskKey: Equatable {
+  let colorScheme: ColorScheme
+  let version: Int
+}
+
 struct CodeFileView: View {
   let node: FileTreeNode
   let sourceMap: SourceMap?
@@ -238,7 +251,11 @@ struct CodeFileView: View {
   @State private var highlightedLines: [AttributedString]?
   @State private var isEditing = false
   @State private var displayContent: String = ""
+  @State private var lines: [String] = []
+  @State private var maxLineLength: Int = 0
+  @State private var highlightVersion = 0
   @State private var showCopiedConfirmation = false
+  @State private var copyDismissTask: Task<Void, Never>?
   @State private var wrapLines = false
   @State private var fontSize: CGFloat = 12
 
@@ -258,18 +275,40 @@ struct CodeFileView: View {
     return code
   }
 
-  private var lines: [String] {
-    displayContent.components(separatedBy: "\n")
-  }
-
   private var theme: SyntaxHighlighter.Theme {
     colorScheme == .dark ? .dark : .light
   }
 
   private var lineNumberWidth: CGFloat {
-    let digits = String(lines.count).count
-    let charWidth = fontSize * 0.6
-    return CGFloat(digits) * charWidth + 16
+    let digits = max(1, String(max(1, lines.count)).count)
+    let charWidth = fontSize * 0.65
+    return CGFloat(digits) * charWidth + 20
+  }
+
+  private var unwrappedContentMinWidth: CGFloat {
+    lineNumberWidth + CGFloat(maxLineLength) * fontSize * 0.62
+  }
+
+  private func ensureContentLoaded() {
+    if lines.isEmpty && displayContent.isEmpty {
+      displayContent = originalContent
+      updateLines(from: displayContent)
+    }
+  }
+
+  private func updateLines(from content: String) {
+    let split = content.components(separatedBy: "\n")
+    lines = split
+    maxLineLength = split.lazy.map(\.count).max() ?? 0
+  }
+
+  private func copyToPasteboard(_ content: String) {
+    #if os(macOS)
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(content, forType: .string)
+    #elseif !os(tvOS)
+    UIPasteboard.general.string = content
+    #endif
   }
 
   private var codeToolbar: some View {
@@ -277,12 +316,15 @@ struct CodeFileView: View {
       #if os(tvOS)
       Spacer()
       #else
-      // Copy button
       Button {
-        UIPasteboard.general.string = displayContent
+        copyToPasteboard(displayContent)
         showCopiedConfirmation = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-          showCopiedConfirmation = false
+        copyDismissTask?.cancel()
+        copyDismissTask = Task {
+          try? await Task.sleep(nanoseconds: 1_500_000_000)
+          if !Task.isCancelled {
+            showCopiedConfirmation = false
+          }
         }
       } label: {
         Label("Copy", systemImage: "doc.on.doc")
@@ -293,7 +335,6 @@ struct CodeFileView: View {
 
       Divider().frame(height: 24)
 
-      // Wrap lines button
       Button {
         wrapLines.toggle()
       } label: {
@@ -304,7 +345,6 @@ struct CodeFileView: View {
 
       Divider().frame(height: 24)
 
-      // Font size decrease
       Button {
         if fontSize > 8 {
           fontSize -= 1
@@ -321,7 +361,6 @@ struct CodeFileView: View {
 
       Divider().frame(height: 24)
 
-      // Font size increase
       Button {
         if fontSize < 24 {
           fontSize += 1
@@ -378,9 +417,9 @@ struct CodeFileView: View {
           Button(isEditing ? "Done" : "Edit") {
             if isEditing {
               isEditing = false
-              Task {
-                highlightedLines = await SyntaxHighlighter.highlightLines(lines, theme: theme)
-              }
+              highlightedLines = nil
+              updateLines(from: displayContent)
+              highlightVersion += 1
             } else {
               isEditing = true
             }
@@ -396,13 +435,17 @@ struct CodeFileView: View {
     }
     .animation(.easeOut(duration: 0.2), value: showCopiedConfirmation)
     .onAppear {
-      if displayContent.isEmpty {
-        displayContent = originalContent
-      }
+      ensureContentLoaded()
     }
-    .task(id: colorScheme) {
-      if !isImageFile {
-        highlightedLines = await SyntaxHighlighter.highlightLines(lines, theme: theme)
+    .onDisappear {
+      copyDismissTask?.cancel()
+    }
+    .task(id: HighlightTaskKey(colorScheme: colorScheme, version: highlightVersion)) {
+      guard !isImageFile else { return }
+      ensureContentLoaded()
+      let result = await SyntaxHighlighter.highlightLines(lines, theme: theme)
+      if !Task.isCancelled && !result.isEmpty {
+        highlightedLines = result
       }
     }
   }
@@ -434,21 +477,45 @@ struct CodeFileView: View {
   }
 
   private func readOnlyView() -> some View {
-    ScrollView(.vertical) {
+    Group {
       if wrapLines {
-        HStack(alignment: .top, spacing: 0) {
-          LineNumbersColumn(lines: lines, theme: theme, lineNumberWidth: lineNumberWidth, fontSize: fontSize)
-          CodeColumn(lines: lines, highlightedLines: highlightedLines, theme: theme, fontSize: fontSize, wrapLines: true)
+        ScrollView(.vertical) {
+          codeRows(wrap: true)
+            .padding(.vertical, 12)
+            .padding(.trailing, 16)
         }
       } else {
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 0) {
-            LineNumbersColumn(lines: lines, theme: theme, lineNumberWidth: lineNumberWidth, fontSize: fontSize)
-            CodeColumn(lines: lines, highlightedLines: highlightedLines, theme: theme, fontSize: fontSize, wrapLines: false)
-          }
+        ScrollView([.horizontal, .vertical]) {
+          codeRows(wrap: false)
+            .frame(minWidth: unwrappedContentMinWidth, alignment: .leading)
+            .padding(.vertical, 12)
+            .padding(.trailing, 16)
         }
       }
     }
+  }
+
+  private func codeRows(wrap: Bool) -> some View {
+    LazyVStack(alignment: .leading, spacing: 0) {
+      ForEach(lines.indices, id: \.self) { index in
+        CodeLineRow(
+          lineNumber: index + 1,
+          line: lines[index],
+          highlightedLine: highlightedLine(at: index),
+          theme: theme,
+          lineNumberWidth: lineNumberWidth,
+          fontSize: fontSize,
+          wrapLines: wrap
+        )
+      }
+    }
+  }
+
+  private func highlightedLine(at index: Int) -> AttributedString? {
+    guard let highlightedLines, index < highlightedLines.count else {
+      return nil
+    }
+    return highlightedLines[index]
   }
 
   private func editingView() -> some View {
@@ -482,69 +549,43 @@ private struct ScrollContentBackgroundModifier: ViewModifier {
   }
 }
 
-struct LineNumbersColumn: View {
-  let lines: [String]
+struct CodeLineRow: View {
+  let lineNumber: Int
+  let line: String
+  let highlightedLine: AttributedString?
   let theme: SyntaxHighlighter.Theme
   let lineNumberWidth: CGFloat
-  var fontSize: CGFloat = 13
+  let fontSize: CGFloat
+  let wrapLines: Bool
 
   private var lineHeight: CGFloat {
     fontSize * 1.5
   }
 
   var body: some View {
-    VStack(alignment: .trailing, spacing: 0) {
-      ForEach(0..<lines.count, id: \.self) { index in
-        Text("\(index + 1)")
-          .font(.system(size: fontSize, weight: .regular, design: .monospaced))
-          .foregroundColor(theme.lineNumber)
-          .frame(height: lineHeight)
-      }
+    let gutterWidth = max(0, lineNumberWidth - 8)
+    HStack(alignment: .top, spacing: 0) {
+      Text("\(lineNumber)")
+        .font(.system(size: fontSize, weight: .regular, design: .monospaced))
+        .foregroundColor(theme.lineNumber)
+        .frame(minWidth: gutterWidth, maxWidth: gutterWidth, minHeight: lineHeight, alignment: .topTrailing)
+        .padding(.trailing, 8)
+        .background(theme.background.opacity(0.8))
+
+      codeText
+        .font(.system(size: fontSize, weight: .regular, design: .monospaced))
+        .frame(maxWidth: wrapLines ? .infinity : nil, minHeight: lineHeight, alignment: .topLeading)
+        .fixedSize(horizontal: !wrapLines, vertical: true)
     }
-    .frame(width: lineNumberWidth)
-    .padding(.vertical, 12)
-    .background(theme.background.opacity(0.8))
-  }
-}
-
-struct CodeColumn: View {
-  let lines: [String]
-  let highlightedLines: [AttributedString]?
-  let theme: SyntaxHighlighter.Theme
-  var fontSize: CGFloat = 13
-  var wrapLines: Bool = false
-
-  private var lineHeight: CGFloat {
-    fontSize * 1.5
-  }
-
-  var body: some View {
-    codeContent
-      .padding(.vertical, 12)
-      .padding(.trailing, 16)
   }
 
   @ViewBuilder
-  private var codeContent: some View {
-    let content = VStack(alignment: .leading, spacing: 0) {
-      ForEach(0..<lines.count, id: \.self) { index in
-        if let highlightedLines, index < highlightedLines.count {
-          Text(highlightedLines[index])
-            .font(.system(size: fontSize, weight: .regular, design: .monospaced))
-            .frame(minHeight: lineHeight, alignment: .leading)
-        } else {
-          Text(lines[index].isEmpty ? " " : lines[index])
-            .font(.system(size: fontSize, weight: .regular, design: .monospaced))
-            .foregroundColor(theme.plain)
-            .frame(minHeight: lineHeight, alignment: .leading)
-        }
-      }
-    }
-
-    if wrapLines {
-      content
+  private var codeText: some View {
+    if let highlightedLine {
+      Text(highlightedLine)
     } else {
-      content.fixedSize(horizontal: true, vertical: false)
+      Text(line.isEmpty ? " " : line)
+        .foregroundColor(theme.plain)
     }
   }
 }
@@ -567,5 +608,4 @@ private extension View {
     self
     #endif
   }
-
 }

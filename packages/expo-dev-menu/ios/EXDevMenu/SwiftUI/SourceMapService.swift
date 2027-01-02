@@ -3,47 +3,55 @@
 import Foundation
 import ObjectiveC
 
-class SourceMapService {
-  private let devMenuManager = DevMenuManager.shared
+actor SourceMapService {
+  typealias DataFetcher = @Sendable (URL) async throws -> (Data, URLResponse)
 
-  /// Checks if a URL is an EAS CDN URL (assets.eascdn.net)
-  private func isEASCDNURL(_ url: URL) -> Bool {
+  private let bundleURLProvider: @Sendable () -> URL?
+  private let localBundleURLProvider: (@Sendable () -> URL?)?
+  private let dataFetcher: DataFetcher
+
+  init(
+    bundleURLProvider: @escaping @Sendable () -> URL? = {
+      DevMenuManager.shared.currentAppContext?.bundleURL
+    },
+    localBundleURLProvider: (@Sendable () -> URL?)? = nil,
+    dataFetcher: @escaping DataFetcher = { url in
+      try await URLSession.shared.data(from: url)
+    }
+  ) {
+    self.bundleURLProvider = bundleURLProvider
+    self.localBundleURLProvider = localBundleURLProvider
+    self.dataFetcher = dataFetcher
+  }
+
+  private static func isEASCDNURL(_ url: URL) -> Bool {
     return url.host == "assets.eascdn.net"
   }
 
-  /// Constructs the source map URL from the bundle URL
-  /// Bundle: http://localhost:8081/index.bundle?platform=ios&dev=true
-  /// SourceMap: http://localhost:8081/index.map?platform=ios&dev=true
-  private var bundleURL: URL? {
-    return devMenuManager.currentAppContext?.bundleURL
-  }
-
-  func getSourceMapURL() -> URL? {
-    guard let bundleURL else {
+  nonisolated static func sourceMapURL(for bundleURL: URL) -> URL? {
+    guard var components = URLComponents(url: bundleURL, resolvingAgainstBaseURL: false) else {
       return nil
     }
 
-    var urlString = bundleURL.absoluteString
-
-    // Replace .bundle with .map
-    if urlString.contains(".bundle") {
-      urlString = urlString.replacingOccurrences(of: ".bundle", with: ".map")
+    if components.path.contains(".bundle") {
+      components.path = components.path.replacingOccurrences(of: ".bundle", with: ".map")
     } else {
-      // If no .bundle extension, insert .map before query params
-      if let queryIndex = urlString.firstIndex(of: "?") {
-        urlString.insert(contentsOf: ".map", at: queryIndex)
-      } else {
-        urlString += ".map"
-      }
+      components.path += ".map"
     }
 
-    return URL(string: urlString)
+    return components.url
+  }
+
+  func getSourceMapURL() -> URL? {
+    guard let bundleURL = bundleURLProvider() else {
+      return nil
+    }
+    return Self.sourceMapURL(for: bundleURL)
   }
 
   // MARK: - expo-updates Integration via EXUpdatesInterface
 
-  /// Gets the local file URL from UpdatesControllerRegistry (for dev clients)
-  private func getLaunchAssetURLFromUpdatesController() -> URL? {
+  private static func getLaunchAssetURLFromUpdatesController() -> URL? {
     guard let registryClass = NSClassFromString("EXUpdatesControllerRegistry") else {
       return nil
     }
@@ -60,13 +68,11 @@ class SourceMapService {
     return launchAssetURL
   }
 
-  /// Gets the local file URL from AppController (for standalone apps)
-  private func getLaunchAssetURLFromAppController() -> URL? {
+  private static func getLaunchAssetURLFromAppController() -> URL? {
     guard let appControllerClass = NSClassFromString("EXUpdatesAppController") else {
       return nil
     }
 
-    // Check if it's initialized
     let isInitializedSelector = NSSelectorFromString("isInitialized")
     if let metaClass = object_getClass(appControllerClass),
        class_respondsToSelector(metaClass, isInitializedSelector) {
@@ -96,90 +102,106 @@ class SourceMapService {
 
   // MARK: - Source Map Fetching
 
-  /// Fetches and parses the source map, trying multiple strategies
   func fetchSourceMap() async throws -> SourceMap {
-    let bundleURL = self.bundleURL
+    try Task.checkCancellation()
+    let bundleURL = bundleURLProvider()
+    var externalError: Error?
 
-    // Strategy 1: If the bundle is from Metro dev server, try to fetch external .map file
-    if let bundleURL = bundleURL,
+    if let bundleURL,
        !bundleURL.isFileURL,
-       !isEASCDNURL(bundleURL),
-       let externalSourceMap = try? await fetchExternalSourceMap() {
-      return externalSourceMap
+       !Self.isEASCDNURL(bundleURL) {
+      do {
+        return try await fetchExternalSourceMap(for: bundleURL)
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        externalError = error
+      }
     }
 
-    let localBundleURL = getLaunchAssetURLFromUpdatesController()
-                      ?? getLaunchAssetURLFromAppController()
-    if let localBundleURL = localBundleURL, localBundleURL.isFileURL {
+    let localBundleURL = localBundleURLProvider?()
+      ?? Self.getLaunchAssetURLFromUpdatesController()
+      ?? Self.getLaunchAssetURLFromAppController()
+    if let localBundleURL, localBundleURL.isFileURL {
       return try extractInlineSourceMapFromLocalFile(localBundleURL)
     }
 
-    // Strategy 3: Check if bridge's bundle URL is a local file
-    if let bundleURL = bundleURL, bundleURL.isFileURL {
+    if let bundleURL, bundleURL.isFileURL {
       return try extractInlineSourceMapFromLocalFile(bundleURL)
+    }
+
+    if let externalError {
+      throw externalError
     }
 
     throw SourceMapError.noSourceMapFound
   }
 
-  /// Attempts to fetch an external .map file (used in dev mode)
-  private func fetchExternalSourceMap() async throws -> SourceMap {
-    guard let sourceMapURL = getSourceMapURL() else {
+  private func fetchExternalSourceMap(for bundleURL: URL) async throws -> SourceMap {
+    guard let sourceMapURL = Self.sourceMapURL(for: bundleURL) else {
       throw SourceMapError.invalidSourceMapURL
     }
 
-    let (data, response) = try await URLSession.shared.data(from: sourceMapURL)
+    let (data, response) = try await dataFetcher(sourceMapURL)
+    try Task.checkCancellation()
 
     if let httpResponse = response as? HTTPURLResponse,
        !(200...299).contains(httpResponse.statusCode) {
       throw SourceMapError.httpError(httpResponse.statusCode)
     }
 
-    return try JSONDecoder().decode(SourceMap.self, from: data)
+    do {
+      return try JSONDecoder().decode(SourceMap.self, from: data)
+    } catch {
+      throw SourceMapError.parseError(error)
+    }
   }
 
-  /// Reads a local bundle file and extracts inline source map
   private func extractInlineSourceMapFromLocalFile(_ fileURL: URL) throws -> SourceMap {
+    try Task.checkCancellation()
     let data = try Data(contentsOf: fileURL)
 
     guard let bundleContent = String(data: data, encoding: .utf8) else {
       throw SourceMapError.noSourceMapFound
     }
 
-    return try extractInlineSourceMap(from: bundleContent)
+    return try Self.extractInlineSourceMap(from: bundleContent)
   }
 
-  /// Extracts and decodes an inline source map from bundle content
-  /// Looks for: //# sourceMappingURL=data:application/json;charset=utf-8;base64,<base64data>
-  private func extractInlineSourceMap(from bundleContent: String) throws -> SourceMap {
+  nonisolated static func extractInlineSourceMap(from bundleContent: String) throws -> SourceMap {
     let patterns = [
       "//# sourceMappingURL=data:application/json;charset=utf-8;base64,",
       "//# sourceMappingURL=data:application/json;base64,"
     ]
 
-    for pattern in patterns {
-      if let range = bundleContent.range(of: pattern) {
-        let base64Start = range.upperBound
-        let endIndex = bundleContent[base64Start...].firstIndex(where: { $0.isNewline }) ?? bundleContent.endIndex
-        let base64String = String(bundleContent[base64Start..<endIndex])
+    // Pick the last directive across all patterns so trailing directives win over string literals in bundle code.
+    let lastMatch = patterns
+      .compactMap { bundleContent.range(of: $0, options: .backwards) }
+      .max { $0.lowerBound < $1.lowerBound }
 
-        guard let decodedData = Data(base64Encoded: base64String) else {
-          throw SourceMapError.invalidInlineSourceMap
-        }
-
-        do {
-          return try JSONDecoder().decode(SourceMap.self, from: decodedData)
-        } catch {
-          throw SourceMapError.parseError(error)
-        }
-      }
+    guard let range = lastMatch else {
+      throw SourceMapError.noSourceMapFound
     }
 
-    throw SourceMapError.noSourceMapFound
+    let base64Start = range.upperBound
+    let endIndex = bundleContent[base64Start...].firstIndex(where: { $0.isNewline }) ?? bundleContent.endIndex
+    let base64String = String(bundleContent[base64Start..<endIndex])
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+
+    guard let decodedData = Data(base64Encoded: base64String) else {
+      throw SourceMapError.invalidInlineSourceMap
+    }
+
+    do {
+      return try JSONDecoder().decode(SourceMap.self, from: decodedData)
+    } catch {
+      throw SourceMapError.parseError(error)
+    }
   }
 
   // MARK: - File Tree Building
-  private class Node {
+
+  private final class Node {
     let name: String
     let path: String
     var children: [String: Node] = [:]
@@ -194,7 +216,6 @@ class SourceMapService {
     }
   }
 
-  /// Builds a file tree from the source map sources array
   func buildFileTree(from sourceMap: SourceMap) async -> [FileTreeNode] {
     let root = Node(name: "", path: "", isDirectory: true)
 
@@ -206,7 +227,6 @@ class SourceMapService {
     let sorted = sortNodes(nodes)
     let collapsed = collapseSingleChildFolders(sorted)
 
-    // Unwrap single top-level directory
     let directories = collapsed.filter { $0.isDirectory }
     if directories.count == 1, let mainDir = directories.first {
       return mainDir.children
@@ -225,12 +245,10 @@ class SourceMapService {
     )
   }
 
-  /// Collapses folder chains that have only a single child folder
   private func collapseSingleChildFolders(_ nodes: [FileTreeNode]) -> [FileTreeNode] {
     return nodes.map { node in
       var current = node
 
-      // Don't collapse ".." directory - keep it as a container for modules
       while current.isDirectory && current.children.count == 1 && current.children[0].isDirectory && current.name != ".." {
         let child = current.children[0]
         current = FileTreeNode(
@@ -256,12 +274,10 @@ class SourceMapService {
     var components = path.split(separator: "/").map(String.init)
     guard !components.isEmpty else { return }
 
-    // Skip files starting with "app?ctx="
     if let last = components.last, last.hasPrefix("app?ctx=") {
       return
     }
 
-    // Move node_modules into a ".." directory and rename to "modules"
     components = components.flatMap { $0 == "node_modules" ? ["..", "modules"] : [$0] }
 
     var current = parent
