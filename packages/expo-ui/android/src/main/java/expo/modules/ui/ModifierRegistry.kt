@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -612,6 +613,10 @@ object ModifierRegistry {
     // Inset modifiers
     register("imePadding") { _, _, _, _ ->
       Modifier.imePadding()
+    }
+
+    register("statusBarsPadding") { _, _, _, _ ->
+      Modifier.statusBarsPadding()
     }
 
     // Position modifiers

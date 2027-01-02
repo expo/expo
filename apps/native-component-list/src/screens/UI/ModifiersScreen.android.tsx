@@ -1,4 +1,4 @@
-import { Host, Box, Column, Text } from '@expo/ui/jetpack-compose';
+import { Host, Box, Column, ModalBottomSheet, Text } from '@expo/ui/jetpack-compose';
 import {
   imePadding,
   fillMaxWidth,
@@ -14,6 +14,7 @@ import {
   innerShadow,
   onGloballyPositioned,
   Shapes,
+  statusBarsPadding,
 } from '@expo/ui/jetpack-compose/modifiers';
 import * as React from 'react';
 import { useState } from 'react';
@@ -50,6 +51,7 @@ export default function ModifiersScreen() {
             />
           )}
         </Section>
+        <StatusBarsPaddingSection />
         <Section title="dropShadow">
           <Host style={{ height: 160 }}>
             <Box contentAlignment="center" modifiers={[fillMaxSize()]}>
@@ -186,6 +188,28 @@ function BlurSample({ spec }: { spec: BlurRadiusSpec }) {
         ))}
       </Column>
     </Host>
+  );
+}
+
+function StatusBarsPaddingSection() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <Section title="statusBarsPadding">
+      <Button title="Open full-height sheet" onPress={() => setIsOpen(true)} />
+      {isOpen && (
+        <Host style={StyleSheet.absoluteFill} pointerEvents="none">
+          <ModalBottomSheet
+            skipPartiallyExpanded
+            onDismissRequest={() => setIsOpen(false)}
+            modifiers={[statusBarsPadding()]}>
+            <Box contentAlignment="center" modifiers={[fillMaxSize()]}>
+              <Text>The whole sheet stays below the status bar.</Text>
+            </Box>
+          </ModalBottomSheet>
+        </Host>
+      )}
+    </Section>
   );
 }
 

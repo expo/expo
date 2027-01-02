@@ -138,6 +138,12 @@ export const wrapContentHeight = (alignment?: 'top' | 'centerVertically' | 'bott
  */
 export const imePadding = () => createModifier('imePadding');
 
+/**
+ * Adds padding to avoid the status bar.
+ * On a `ModalBottomSheet`, it keeps the whole sheet below the status bar instead of only its content.
+ */
+export const statusBarsPadding = () => createModifier('statusBarsPadding');
+
 // =============================================================================
 // Position Modifiers
 // =============================================================================
