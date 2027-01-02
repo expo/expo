@@ -1,5 +1,5 @@
 import { screen, waitFor } from '@testing-library/react-native';
-import { Children, isValidElement, type ComponentProps, type ReactNode } from 'react';
+import { isValidElement, type ComponentProps, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { Tabs, type TabsScreenProps } from 'react-native-screens';
 import { SafeAreaView } from 'react-native-screens/experimental';
@@ -1012,7 +1012,7 @@ describe('Tab options', () => {
       expect(children).toMatchObject({ props: { insetType: 'all' } });
     }
   );
-  it('When disableAutomaticContentInsets is true, the content of the screen is not wrapped with SafeAreaView', async () => {
+  it('When disableAutomaticContentInsets is true, SafeAreaView does not apply insets to the content of the screen', async () => {
     await renderRouter({
       _layout: () => (
         <NativeTabs>
@@ -1025,11 +1025,10 @@ describe('Tab options', () => {
     expect(screen.getByTestId('index')).toBeVisible();
     expect(TabsScreen).toHaveBeenCalledTimes(1);
     const children = TabsScreen.mock.calls[0]![0].children;
-    expect(Children.count(children)).toBe(1);
-    expect(isValidElement(children)).toBe(true);
-    // Type assertion to satisfy TypeScript
-    if (!isValidElement(children)) throw new Error();
-    expect(children.type).not.toBe(SafeAreaView);
+    expect(children).toMatchObject({
+      type: SafeAreaView,
+      props: { edges: { bottom: false }, insetType: 'interface' },
+    });
   });
 
   it('keeps system bottom insets when the tab bar is initially hidden', async () => {
