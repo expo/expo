@@ -95,7 +95,11 @@ export class Chunk {
   }
 
   getStableChunkSource(serializerConfig: Partial<SerializerConfigT>) {
-    return this.options.dev
+    // The dev server does not use content-derived filenames, but exports do,
+    // including dev exports. Returning an empty source for a dev export makes
+    // every same-basename chunk hash to the same filename and overwrite the
+    // others, so only skip serialization when not exporting.
+    return this.options.dev && !this.options.serializerOptions?.exporting
       ? ''
       : this.serializeToCode(serializerConfig, {
           // Disable source maps when creating a sha to reduce the number of possible changes that could
