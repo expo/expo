@@ -3,6 +3,7 @@ import { expect, jest, test } from '@jest/globals';
 import {
   createNavigatorStateKey,
   createRouteKeyMinter,
+  createTabRouteKey,
   getChainFromRouteKey,
   getChainFromStateKey,
   ROOT_CHAIN,
@@ -43,6 +44,20 @@ test('starts a root route chain with its sequence', () => {
 
   expect(minter.mint('index')).toBe('index:0');
   expect(minter.routeKeySeq).toBe(1);
+});
+
+test('creates tab keys from the parent chain and the name, not from the sequence', () => {
+  expect(createTabRouteKey(state, 'c')).toBe('c:0-3-c');
+  expect(createTabRouteKey({ ...state, routeKeySeq: 7 }, 'c')).toBe('c:0-3-c');
+  expect(createTabRouteKey({ key: 'navigator:root' }, 'c')).toBe('c:c');
+});
+
+test('escapes tab names that would read as a sequence number or a nested chain', () => {
+  const root = { key: 'navigator:root' };
+
+  expect(createTabRouteKey(root, '0')).toBe('0:%30');
+  expect(createTabRouteKey(root, 'c-0')).toBe('c-0:c%2D0');
+  expect(getChainFromRouteKey(createTabRouteKey(root, 'c:0'))).toBe('c%3A0');
 });
 
 test('extracts chains without ambiguity from names containing dashes and digits', () => {

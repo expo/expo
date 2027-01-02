@@ -16,6 +16,7 @@ import {
   type TabNavigationState,
   TabRouter,
 } from '../index';
+import { getChainFromRouteKey } from '../stateKeys';
 import { expectHandled } from './__fixtures__/expectHandled';
 
 describe('state without router metadata', () => {
@@ -173,7 +174,7 @@ test.each([
 
   expect(result.routes).toEqual([
     { key: 'bar-test', name: 'bar' },
-    { key: 'baz:tab-0', name: 'baz', params: { value: 2 } },
+    { key: 'baz:tab-baz', name: 'baz', params: { value: 2 } },
   ]);
   expect(result.index).toBe(1);
   expect(result.routes.filter((route) => route.name === 'baz')).toHaveLength(1);
@@ -436,10 +437,54 @@ test('PRELOAD mints an absent declared route without changing focus', () => {
 
   expect(result.state.routes).toEqual([
     { key: 'bar-test', name: 'bar' },
-    { key: 'baz:tab-0', name: 'baz', params: { value: 2 }, isPreloaded: true },
+    { key: 'baz:tab-baz', name: 'baz', params: { value: 2 }, isPreloaded: true },
   ]);
   expect(result.state.index).toBe(0);
   expect(result.state.history).toEqual(state.history);
+});
+
+test.each(['baz', 'qux'])(
+  'JUMP_TO gives %s the same key before and after a pending PRELOAD of baz',
+  (tapped) => {
+    const router = TabRouter({});
+    const options: RouterConfigOptions = {
+      routeNames: ['bar', 'baz', 'qux'],
+      routeGetIdList: {},
+    };
+    const state = createTabState(options);
+    const jumpTo = TabActions.jumpTo(tapped);
+    const keyOf = (result: { routes: readonly { key?: string; name: string }[] }) =>
+      result.routes.find((route) => route.name === tapped)!.key;
+
+    // React renders the urgent navigation first, while the preload transition is still pending.
+    const urgent = expectHandled(router.getStateForAction(state, jumpTo, options)).state;
+    // It then reduces both actions again in dispatch order.
+    const preloaded = expectHandled(
+      router.getStateForAction(state, CommonActions.preload('baz'), options)
+    ).state as TabNavigationState<ParamListBase>;
+    const rebased = expectHandled(router.getStateForAction(preloaded, jumpTo, options)).state;
+
+    expect(keyOf(rebased)).toBe(keyOf(urgent));
+  }
+);
+
+test('tabs that join the state get distinct keys and nested chains', () => {
+  const router = TabRouter({});
+  const options: RouterConfigOptions = {
+    routeNames: ['bar', 'baz', 'qux'],
+    routeGetIdList: {},
+  };
+  const first = expectHandled(
+    router.getStateForAction(createTabState(options), CommonActions.preload('baz'), options)
+  ).state as TabNavigationState<ParamListBase>;
+  const second = expectHandled(
+    router.getStateForAction(first, CommonActions.preload('qux'), options)
+  ).state;
+
+  expect(second.routes.slice(1).map((route) => getChainFromRouteKey(route.key!))).toEqual([
+    'tab-baz',
+    'tab-qux',
+  ]);
 });
 
 test('navigation re-keys a preloaded route when the route ID changes', () => {
@@ -467,7 +512,7 @@ test('navigation re-keys a preloaded route when the route ID changes', () => {
     router.getStateForAction(state, CommonActions.navigate('baz', { id: 'two' }), options)
   );
 
-  expect(result.state.routes[result.state.index!]!.key).toBe('baz:tab-1');
+  expect(result.state.routes[result.state.index!]!.key).toBe('baz:tab-0');
 });
 
 test('PRELOAD rebuilds history when re-keying the focused route', () => {
@@ -522,7 +567,7 @@ test('focusing a preloaded tab clears its marker', () => {
 
   const focused = router.getStateForRouteFocus(preloaded, preloaded.routes[1]!.key);
 
-  expect(focused.routes[1]).toEqual({ key: 'baz:tab-0', name: 'baz' });
+  expect(focused.routes[1]).toEqual({ key: 'baz:tab-baz', name: 'baz' });
 });
 
 test('PRELOAD of the focused tab does not set the marker', () => {
@@ -651,7 +696,7 @@ test.each<['firstRoute' | 'initialRoute' | 'order', string | undefined, string]>
   ).state;
 
   expect(result.routes.map((route) => route.name)).toEqual(['qux', name]);
-  expect(result.routes[result.index!]).toEqual({ key: `${name}:0`, name });
+  expect(result.routes[result.index!]).toEqual({ key: `${name}:${name}`, name });
 });
 
 test.each<['firstRoute' | 'initialRoute', string | undefined, string]>([
@@ -677,14 +722,14 @@ test.each<['firstRoute' | 'initialRoute', string | undefined, string]>([
   ).state as TabNavigationState<ParamListBase>;
 
   expect(state.history).toEqual([
-    { type: 'route', key: `${name}:0` },
+    { type: 'route', key: `${name}:${name}` },
     { type: 'route', key: 'qux-key' },
   ]);
 
   const result = expectHandled(router.getStateForAction(state, CommonActions.goBack(), options));
 
   expect(result.state.routes[result.state.index!]!.name).toBe(name);
-  expect(result.state.history).toEqual([{ type: 'route', key: `${name}:0` }]);
+  expect(result.state.history).toEqual([{ type: 'route', key: `${name}:${name}` }]);
 });
 
 test('order PRELOAD inserts the back target and keeps the unvisited tab in history', () => {
@@ -709,7 +754,7 @@ test('order PRELOAD inserts the back target and keeps the unvisited tab in histo
   // The unvisited `bar` tab stays in history under its placeholder key.
   expect(state.history).toEqual([
     { type: 'route', key: 'bar' },
-    { type: 'route', key: 'baz:0' },
+    { type: 'route', key: 'baz:baz' },
     { type: 'route', key: 'qux-key' },
   ]);
 
@@ -718,7 +763,7 @@ test('order PRELOAD inserts the back target and keeps the unvisited tab in histo
   expect(result.state.routes[result.state.index!]!.name).toBe('baz');
   expect(result.state.history).toEqual([
     { type: 'route', key: 'bar' },
-    { type: 'route', key: 'baz:0' },
+    { type: 'route', key: 'baz:baz' },
   ]);
 });
 
@@ -1623,7 +1668,7 @@ test('replaces the focused route when the destination is the first tab', () => {
   );
 
   expect(nextState?.state.history).toEqual([
-    { type: 'route', key: 'baz:tab-0' },
+    { type: 'route', key: 'baz:tab-baz' },
     { type: 'route', key: 'bar-test' },
   ]);
 });
@@ -1646,8 +1691,8 @@ test('replaces the focused route based on visit history instead of route order',
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'bar-test' },
-    { type: 'route', key: 'foo:tab-0' },
-    { type: 'route', key: 'qux:tab-2' },
+    { type: 'route', key: 'foo:tab-foo' },
+    { type: 'route', key: 'qux:tab-qux' },
   ]);
 });
 
@@ -1669,8 +1714,8 @@ test('only removes the latest visit when replacing with backBehavior: fullHistor
 
   expect(nextState?.state.history).toEqual([
     { type: 'route', key: 'bar-test' },
-    { type: 'route', key: 'baz:tab-0' },
-    { type: 'route', key: 'qux:tab-1' },
+    { type: 'route', key: 'baz:tab-baz' },
+    { type: 'route', key: 'qux:tab-qux' },
   ]);
 });
 
@@ -1691,7 +1736,7 @@ test('replaces the focused route with default backBehavior: firstRoute', () => {
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'bar-test' },
-    { type: 'route', key: 'qux:tab-1' },
+    { type: 'route', key: 'qux:tab-qux' },
   ]);
   expect(
     expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
@@ -1715,7 +1760,7 @@ test('replaces the focused route with backBehavior: order', () => {
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'bar-test' },
-    { type: 'route', key: 'qux:tab-1' },
+    { type: 'route', key: 'qux:tab-qux' },
   ]);
   expect(
     expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
@@ -1742,7 +1787,7 @@ test('replaces the focused route with backBehavior: initialRoute', () => {
   expect(nextState.index).toBe(2);
   expect(nextState.history).toEqual([
     { type: 'route', key: 'baz-test' },
-    { type: 'route', key: 'qux:tab-1' },
+    { type: 'route', key: 'qux:tab-qux' },
   ]);
   expect(
     expectHandled(router.getStateForAction(nextState, CommonActions.goBack(), options)).state.index
@@ -1762,7 +1807,7 @@ test('replaces the focused route with backBehavior: none', () => {
   ).state as TabNavigationState<ParamListBase>;
 
   expect(nextState.index).toBe(1);
-  expect(nextState.history).toEqual([{ type: 'route', key: 'qux:tab-0' }]);
+  expect(nextState.history).toEqual([{ type: 'route', key: 'qux:tab-qux' }]);
   expect(router.getStateForAction(nextState, CommonActions.goBack(), options)).toBe(
     RouterActionHandling.Unhandled
   );

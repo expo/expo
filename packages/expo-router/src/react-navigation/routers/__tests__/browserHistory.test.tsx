@@ -118,7 +118,7 @@ test('popTo switches routes and reuses the open drawer browser entry', () => {
 
   expect(result.state.history).toEqual([
     { type: 'route', key: 'index' },
-    { type: 'route', key: 'details:0' },
+    { type: 'route', key: 'details:details' },
   ]);
   expect(result.browserHistory).toBeUndefined();
 });

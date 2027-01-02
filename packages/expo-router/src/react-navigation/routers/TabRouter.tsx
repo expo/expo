@@ -9,6 +9,7 @@ import {
   type RouterExtensionMembers,
 } from './extendRouter';
 import { getBrowserHistoryForHistoryChange } from './getBrowserHistoryForHistoryChange';
+import { createTabRouteKey } from './stateKeys';
 import {
   type CommonNavigationAction,
   type DefaultRouterOptions,
@@ -568,7 +569,7 @@ function tabRouterExtension({
           const { routes, index } = addRouteIfMissing(state.routes, action.payload.name, () => {
             const route = createRouteFromAction({
               action,
-              key: nextKey(action.payload.name),
+              key: createTabRouteKey(state, action.payload.name),
             });
             return path != null ? { ...route, path } : route;
           });
@@ -687,7 +688,7 @@ function tabRouterExtension({
           if (backTargetName !== undefined && backTargetName !== focusedRoute.name) {
             const { routes, index } = addRouteIfMissing(state.routes, backTargetName, () => ({
               name: backTargetName,
-              key: nextKey(backTargetName),
+              key: createTabRouteKey(state, backTargetName),
             }));
 
             if (routes !== state.routes) {
@@ -750,7 +751,10 @@ function tabRouterExtension({
           if (routeIndex === -1) {
             const route = attachRouteState(
               {
-                ...createRouteFromAction({ action, key: nextKey(action.payload.name) }),
+                ...createRouteFromAction({
+                  action,
+                  key: createTabRouteKey(state, action.payload.name),
+                }),
                 isPreloaded: true,
               },
               action
