@@ -8,7 +8,6 @@ import type { MetroConfig } from '@expo/metro/metro';
 import type { ConfigT, InputConfigT } from '@expo/metro/metro-config';
 import type { Module, ReadOnlyGraph, MixedOutput } from '@expo/metro/metro/DeltaBundler';
 import getInlineSourceMappingURL from '@expo/metro/metro/DeltaBundler/Serializers/helpers/getInlineSourceMappingURL';
-import type { ReadOnlyDependencies } from '@expo/metro/metro/DeltaBundler/types';
 import { isJscSafeUrl, toNormalUrl } from 'jsc-safe-url';
 
 import { env } from '../env';
@@ -24,6 +23,7 @@ import { graphToSerialAssetsAsync, graphToSingleChunk } from './serializeChunks'
 import { replaceSourceMapUrl } from './serializeJavaScriptArtifacts';
 import { serializeServerBundleAsync } from './serializeServerBundle';
 import {
+  getLoaderPaths,
   getModuleReferences,
   type ChunkingStrategy,
   type ModuleReferences,
@@ -222,7 +222,9 @@ function getDefaultSerializer(
 
     const isLoaderBundle =
       graph.transformOptions?.customTransformOptions?.isLoaderBundle === 'true';
-    const loaderPaths = isLoaderBundle ? getLoaderPaths(graph.dependencies) : new Set<string>();
+    const loaderPaths = isLoaderBundle
+      ? getLoaderPaths(graph.dependencies.values())
+      : new Set<string>();
 
     const options: ExpoSerializerOptions = {
       ...inputOptions,
@@ -390,22 +392,4 @@ export function createSerializerFromSerialProcessors(
     done('serialize', { modules: props[2]?.dependencies?.size ?? 0 });
     return result;
   };
-}
-
-/**
- * Collect paths of modules that have `loaderReference` metadata.
- * In loader bundles, these modules need different IDs to avoid collisions with `render.js`.
- */
-function getLoaderPaths(dependencies: ReadOnlyDependencies) {
-  const loaderPaths = new Set<string>();
-  for (const module of dependencies.values()) {
-    for (const output of module.output) {
-      // TODO: Module type should be upcast
-      const data = output.data as any;
-      if ('loaderReference' in data && typeof data.loaderReference === 'string') {
-        loaderPaths.add(module.path);
-      }
-    }
-  }
-  return loaderPaths;
 }
