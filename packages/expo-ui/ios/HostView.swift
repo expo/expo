@@ -53,7 +53,7 @@ internal enum ExpoLayoutDirection: String, Enumerable {
   }
 }
 
-internal final class HostViewProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaControllable, ExpoSwiftUI.HostingViewAware {
+internal final class HostViewProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaControllable, ExpoSwiftUI.HostingViewAware, ExpoSwiftUI.ContentSizeMatching {
   @Field var useViewportSizeMeasurement: Bool = false
   @Field var colorScheme: ExpoColorScheme?
   @Field var seedColor: Color?
@@ -70,6 +70,10 @@ internal final class HostViewProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaC
   var hostingView: UIView? {
     get { hostingViewReference.view }
     set { hostingViewReference.view = newValue }
+  }
+  var matchesContentSize: Bool {
+    matchContentsHorizontal && matchContentsVertical && !fitContentsHorizontal && !fitContentsVertical
+      && !useViewportSizeMeasurement
   }
 }
 
