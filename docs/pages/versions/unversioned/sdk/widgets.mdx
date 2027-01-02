@@ -489,6 +489,12 @@ const subscription = addUserInteractionListener(event => {
 subscription.remove();
 ```
 
+On iOS, a `Toggle` updates the widget the same way as a `Button`. Its `onIsOnChange` callback receives the new value. The value that the callback returns becomes the widget's new props. The widget draws it with [`Toggle(isOn:intent:)`](<https://developer.apple.com/documentation/swiftui/toggle/init(ison:intent:label:)>). It has the system's default look for a toggle in a widget. iOS does not render the `switch` toggle style in a widget.
+
+```tsx
+<Toggle label="Enabled" isOn={props.enabled} onIsOnChange={isOn => ({ enabled: isOn })} />
+```
+
 #### Sharing images with `widgetsDirectory`
 
 A widget can't access files inside your app's sandbox, so to display an image in a widget you must place it in the shared app group container. `widgetsDirectory` is a `file://` URL string pointing to a directory that both your app and its widgets can read. Write the image there from your app, then reference it by path in the widget.
