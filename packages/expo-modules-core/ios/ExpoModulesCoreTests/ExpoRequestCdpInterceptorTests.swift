@@ -75,6 +75,19 @@ struct ExpoRequestCdpInterceptorTests {
   }
 
   @Test
+  func `skips WebSocket tasks`() {
+    let webSocketTask = session.webSocketTask(with: URL(string: "ws://localhost/socket")!)
+    let dataTask = session.dataTask(with: URL(string: "http://localhost/data")!)
+    defer {
+      webSocketTask.cancel()
+      dataTask.cancel()
+    }
+
+    #expect(!ExpoRequestInterceptorProtocol.canInit(with: webSocketTask))
+    #expect(ExpoRequestInterceptorProtocol.canInit(with: dataTask))
+  }
+
+  @Test
   func `simple json data`() async throws {
     mockDelegate.events.removeAll()
 

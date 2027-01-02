@@ -28,6 +28,15 @@ public final class ExpoRequestInterceptorProtocol: URLProtocol, URLSessionDataDe
 
   // MARK: URLProtocol implementations
 
+  public override class func canInit(with task: URLSessionTask) -> Bool {
+    // The interceptor loads requests with a data task, which can't carry a WebSocket connection
+    // after the HTTP upgrade.
+    if task is URLSessionWebSocketTask {
+      return false
+    }
+    return super.canInit(with: task)
+  }
+
   public override class func canInit(with request: URLRequest) -> Bool {
     guard let scheme = request.url?.scheme else {
       return false
