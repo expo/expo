@@ -38,17 +38,19 @@ internal final class UpdatesBuildData {
       }
       let buildDataFromConfig = self.getBuildDataFromConfig(config)
 
-      if let staticBuildData,
-        !isBuildDataConsistent(staticBuildData, buildDataFromConfig) {
-        clearAllUpdatesAndSetStaticBuildData(database: database, config: config, logger: logger, scopeKey: scopeKey)
-        clearManifestMetadataFromDatabase(database: database, logger: logger)
-      } else {
+      guard let staticBuildData else {
         do {
-          try database.setStaticBuildData(getBuildDataFromConfig(config), withScopeKey: scopeKey)
+          try database.setStaticBuildData(buildDataFromConfig, withScopeKey: scopeKey)
         } catch {
           logger.warn(.buildDataOperationFailed, cause: error, values: ["operation": "setting"])
-          return
         }
+        return
+      }
+
+      // The build data is unchanged on almost every launch. Do not write it again in that case.
+      if !isBuildDataConsistent(staticBuildData, buildDataFromConfig) {
+        clearAllUpdatesAndSetStaticBuildData(database: database, config: config, logger: logger, scopeKey: scopeKey)
+        clearManifestMetadataFromDatabase(database: database, logger: logger)
       }
     }
   }
