@@ -33,7 +33,7 @@
     "prepack": "expo-module prepack"
   },
   "dependencies": {
-    "ua-parser-js": "^0.7.33"
+    "ua-parser-js": "^0.7.42"
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
