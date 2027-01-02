@@ -69,17 +69,29 @@ type BuildHermesOptions = {
   minify?: boolean;
 };
 
-// Only one hermes build at a time is supported.
-let currentHermesBuild: Promise<HermesBundleOutput> | null = null;
+const MAX_CONCURRENT_BUILDS = Math.min(4, os.availableParallelism());
+
+let activeBuilds = 0;
+const pendingBuilds: (() => void)[] = [];
 
 export async function buildHermesBundleAsync(
   options: BuildHermesOptions
 ): Promise<HermesBundleOutput> {
-  if (currentHermesBuild) {
-    await currentHermesBuild;
+  if (activeBuilds < MAX_CONCURRENT_BUILDS) {
+    activeBuilds++;
+  } else {
+    await new Promise<void>((resolve) => pendingBuilds.push(resolve));
   }
-  currentHermesBuild = directlyBuildHermesBundleAsync(options);
-  return await currentHermesBuild;
+  try {
+    return await directlyBuildHermesBundleAsync(options);
+  } finally {
+    const startNextBuild = pendingBuilds.shift();
+    if (startNextBuild) {
+      startNextBuild();
+    } else {
+      activeBuilds--;
+    }
+  }
 }
 
 async function directlyBuildHermesBundleAsync({
