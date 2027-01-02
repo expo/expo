@@ -35,7 +35,8 @@ std::optional<jsi::Value> convertStringToFollyDynamicIfNeeded(jsi::Runtime &rt, 
   const auto getInstanceMethod = converterClass->getStaticMethod<jni::JObject(std::string)>("get");
   jni::local_ref<jni::JObject> instance = getInstanceMethod(converterClass, string);
 
-  if (instance->isInstanceOf(jni::JArrayByte::javaClassStatic())) {
+  // `IsInstanceOf` is true for null, so a string that only looks like a handle needs this check.
+  if (instance && instance->isInstanceOf(jni::JArrayByte::javaClassStatic())) {
     return createUint8Array(rt, jni::static_ref_cast<jni::JArrayByte>(instance));
   }
   return std::nullopt;

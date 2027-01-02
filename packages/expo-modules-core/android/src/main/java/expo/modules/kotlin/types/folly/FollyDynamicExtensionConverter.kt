@@ -34,7 +34,7 @@ class FollyDynamicExtensionConverter {
       if (!payload.startsWith(DYNAMIC_EXTENSION_PREFIX)) {
         throw InvalidDynamicExtensionFormatException()
       }
-      val id = payload.substring(DYNAMIC_EXTENSION_PREFIX.length).toInt()
+      val id = payload.substring(DYNAMIC_EXTENSION_PREFIX.length).toIntOrNull() ?: return null
       return instanceMap.remove(id)
     }
   }
