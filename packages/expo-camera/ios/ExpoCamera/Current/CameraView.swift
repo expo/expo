@@ -124,6 +124,7 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
     didSet {
       sessionQueue.async {
         self.sessionManager.updateCameraIsActive()
+        self.emitCameraReadyIfActive()
       }
     }
   }
@@ -204,9 +205,16 @@ public class CameraView: ExpoView, EXAppLifecycleListener, EXCameraInterface, Ca
         return
       }
       self.sessionManager.updateCameraIsActive()
-      DispatchQueue.main.async {
-        self.onCameraReady()
+      self.emitCameraReadyIfActive()
+    }
+  }
+
+  private func emitCameraReadyIfActive() {
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.active, self.window != nil else {
+        return
       }
+      self.onCameraReady()
     }
   }
 
