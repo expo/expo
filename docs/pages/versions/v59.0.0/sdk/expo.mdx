@@ -48,6 +48,23 @@ console.log(buffer.length); // 512
 
 > **Note:** On Android and iOS, `expo/fetch` is also installed as the global `fetch`. This means any calls to `fetch(...)` without importing from `expo/fetch` use the same WinterCG-compliant implementation. To keep React Native's built-in `fetch` as the global, set `EXPO_PUBLIC_USE_RN_FETCH=1` in your [environment variables](/guides/environment-variables/). Named imports from `expo/fetch` continue to work regardless of this flag.
 
+#### Cookie handling
+
+On Android and iOS, `expo/fetch` defaults to `credentials: 'include'` and treats `'same-origin'` as `'include'`. Android stores these cookies in WebView's `CookieManager`, so the first request with cookies enabled also loads WebView. This delays that request.
+
+If your app does not use HTTP cookies, pass `credentials: 'omit'` on every request to avoid this delay. The option turns off cookies for that request on all platforms. Other features that read cookies, such as network images in React Native's `<Image>`, still load WebView.
+
+```ts Omitting cookies
+import { fetch } from 'expo/fetch';
+
+const response = await fetch('https://api.example.com/data', {
+  credentials: 'omit',
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+});
+```
+
 ### Encoding APIs
 
 `TextEncoder` and `TextDecoder` are built-in APIs that provide a way to encode and decode text in various character encodings. They are available on all platforms. Refer to the [browser and server runtime support](https://caniuse.com/textencoder) for web and Node.js.
