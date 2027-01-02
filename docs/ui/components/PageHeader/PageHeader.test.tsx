@@ -2,6 +2,7 @@ import { act, screen } from '@testing-library/react';
 import { createRequire } from 'node:module';
 
 import { axe, renderWithHeadings, renderWithTestRouter } from '~/common/test-utilities';
+import { PageMetadataContext } from '~/providers/page-metadata';
 
 import { PageHeader } from './PageHeader';
 
@@ -132,15 +133,28 @@ describe(PageHeader, () => {
   });
 
   test('displays edit page link for non-API docs', () => {
-    const router = { pathname: '/router/reference/hooks/' };
+    const router = { pathname: '/eas/metadata' };
 
-    renderWithTestRouter(<PageHeader title="test-title" />, router);
+    renderWithTestRouter(
+      <PageMetadataContext.Provider value={{ filePath: 'eas/metadata/index.mdx' }}>
+        <PageHeader title="test-title" />
+      </PageMetadataContext.Provider>,
+      router
+    );
     const linkElement = screen.getAllByRole('link', { hidden: false })[0];
 
     expect(linkElement.getAttribute('href')).toEqual(
-      'https://github.com/expo/expo/edit/main/docs/pages/router/reference/hooks.mdx'
+      'https://github.com/expo/expo/edit/main/docs/pages/eas/metadata/index.mdx'
     );
     expect(linkElement.getAttribute('aria-label')).toEqual('Edit content of this page on GitHub');
+  });
+
+  test('hides edit page link when filePath metadata is missing', () => {
+    renderWithTestRouter(<PageHeader title="test-title" />, { pathname: '/' });
+
+    expect(
+      screen.queryByRole('link', { name: 'Edit content of this page on GitHub' })
+    ).not.toBeInTheDocument();
   });
 
   test('hides markdown actions on the hydration render even when the URL has a version pair', () => {

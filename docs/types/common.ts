@@ -12,6 +12,7 @@ export type PageMetadata = {
   hideTOC?: boolean;
   platforms?: string[];
   modificationDate?: string;
+  filePath?: string;
   searchRank?: number;
   searchPosition?: number;
 };
