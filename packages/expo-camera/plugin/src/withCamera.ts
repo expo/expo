@@ -12,6 +12,7 @@ const pkg = require('../../package.json');
 const CAMERA_USAGE = 'Allow $(PRODUCT_NAME) to access your camera';
 const MICROPHONE_USAGE = 'Allow $(PRODUCT_NAME) to access your microphone';
 const BARCODE_SCANNER_KEY = 'expo.camera.barcode-scanner-enabled';
+const DOCUMENT_SCANNER_KEY = 'expo.camera.document-scanner-enabled';
 
 export type Props = {
   /**
@@ -37,6 +38,12 @@ export type Props = {
    * @default true
    */
   barcodeScannerEnabled?: boolean;
+  /**
+   * Whether to enable document scanning support. Disabling this reduces app size.
+   * @default true
+   * @platform android
+   */
+  documentScannerEnabled?: boolean;
 };
 
 const withCamera: ConfigPlugin<Props | void> = (
@@ -46,6 +53,7 @@ const withCamera: ConfigPlugin<Props | void> = (
     microphonePermission,
     recordAudioAndroid = true,
     barcodeScannerEnabled = true,
+    documentScannerEnabled = true,
   } = {}
 ) => {
   IOSConfig.Permissions.createPermissionsPlugin({
@@ -70,6 +78,12 @@ const withCamera: ConfigPlugin<Props | void> = (
       config.modResults,
       BARCODE_SCANNER_KEY,
       barcodeScannerEnabled === false ? 'false' : null,
+      { removePropWhenValueIsNull: true }
+    );
+    config.modResults = AndroidConfig.BuildProperties.updateAndroidBuildProperty(
+      config.modResults,
+      DOCUMENT_SCANNER_KEY,
+      documentScannerEnabled === false ? 'false' : null,
       { removePropWhenValueIsNull: true }
     );
     return config;
