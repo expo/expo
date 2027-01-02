@@ -150,6 +150,51 @@ if (typeof window === 'undefined') {
     }
   });
 
+  describe('with document.fonts', () => {
+    afterEach(() => {
+      delete (document as any).fonts;
+      jest.useRealTimers();
+    });
+
+    it('fetches the file again when a load is retried after a timeout', async () => {
+      jest.useFakeTimers();
+      const load = jest
+        .fn()
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValue([]);
+      (document as any).fonts = { load };
+
+      const firstAttempt = expect(
+        Font.loadAsync('Retry Family', { uri: 'retry.woff2' })
+      ).rejects.toMatchObject({ code: 'ERR_DOWNLOAD' });
+      await jest.advanceTimersByTimeAsync(12000);
+      await firstAttempt;
+      expect(Font.isLoaded('Retry Family')).toBe(false);
+
+      await Font.loadAsync('Retry Family', { uri: 'retry.woff2' });
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(Font.isLoaded('Retry Family')).toBe(true);
+      expect(injectedCss().match(/retry\.woff2/g)).toHaveLength(1);
+    });
+
+    it('rejects unloading a font that is still loading, and keeps the font', async () => {
+      let finishLoading!: () => void;
+      (document as any).fonts = {
+        load: () => new Promise<void>((resolve) => (finishLoading = resolve)),
+      };
+
+      const loading = Font.loadAsync('Loading Family', { uri: 'loading.woff2' });
+      await expect(Font.unloadAsync('Loading Family')).rejects.toMatchObject({
+        code: 'ERR_UNLOAD',
+      });
+      finishLoading();
+      await loading;
+
+      expect(Font.isLoaded('Loading Family')).toBe(true);
+      expect(injectedCss()).toContain('loading.woff2');
+    });
+  });
+
   it('returns each family once, unquoted, from getLoadedFonts for a multi-face family with a space in its name', async () => {
     await FontLoader.loadFontFamilyAsync('Wix Madefor Text', [
       { path: 'regular.ttf', weight: 400 },

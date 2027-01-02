@@ -1,4 +1,4 @@
-import { DeviceEventEmitter } from 'react-native';
+import { NativeModule, registerWebModule } from 'expo';
 
 import {
   assertSensorEventEnabledAsync,
@@ -9,32 +9,46 @@ import {
 
 const eventName = 'devicemotion';
 
-export default {
+type GyroscopeEvents = {
+  gyroscopeDidUpdate: (measurement: {
+    x: number | null;
+    y: number | null;
+    z: number | null;
+    timestamp: number;
+  }) => void;
+};
+
+class ExponentGyroscope extends NativeModule<GyroscopeEvents> {
   async isAvailableAsync(): Promise<boolean> {
     if (typeof DeviceMotionEvent === 'undefined') {
       return false;
     }
     return await isSensorEnabledAsync(eventName);
-  },
-  _handleMotion({ accelerationIncludingGravity: acceleration, timeStamp }: DeviceMotionEvent) {
+  }
+  _handleMotion = ({
+    accelerationIncludingGravity: acceleration,
+    timeStamp,
+  }: DeviceMotionEvent) => {
     // Abort if data is missing from the event
     if (acceleration === null) return;
 
-    DeviceEventEmitter.emit('gyroscopeDidUpdate', {
+    this.emit('gyroscopeDidUpdate', {
       x: acceleration.x,
       y: acceleration.y,
       z: acceleration.z,
       timestamp: timeStamp / 1000,
     });
-  },
-  getPermissionsAsync,
-  requestPermissionsAsync,
+  };
+  getPermissionsAsync = getPermissionsAsync;
+  requestPermissionsAsync = requestPermissionsAsync;
   startObserving() {
     assertSensorEventEnabledAsync(eventName);
 
     window.addEventListener(eventName, this._handleMotion);
-  },
+  }
   stopObserving() {
     window.removeEventListener(eventName, this._handleMotion);
-  },
-};
+  }
+}
+
+export default registerWebModule(ExponentGyroscope, 'ExponentGyroscope');

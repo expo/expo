@@ -84,6 +84,7 @@ export default class VideoPlayerWeb
   _mountedVideos: Set<HTMLVideoElement> = new Set();
   _audioNodes: Set<MediaElementAudioSourceNode> = new Set();
   playing: boolean = false;
+  _playWhenMounted: boolean = false;
   _muted: boolean = false;
   _volume: number = 1;
   _loop: boolean = false;
@@ -276,6 +277,10 @@ export default class VideoPlayerWeb
     this._mountedVideos.add(video);
     this._addListeners(video);
     this._synchronizeWithFirstVideo(video);
+    if (this._playWhenMounted) {
+      this._playWhenMounted = false;
+      video.play();
+    }
   }
 
   unmountVideoView(video: HTMLVideoElement) {
@@ -303,13 +308,13 @@ export default class VideoPlayerWeb
     audioContext: AudioContext,
     audioSourceNode: MediaElementAudioSourceNode
   ) {
-    const mountedVideos = [...this._mountedVideos];
-    const videoPlayingAudio = mountedVideos[0];
+    // The first audio node is the one connected to the audio context destination.
+    const audioNodePlayingAudio = [...this._audioNodes][0];
     this._audioNodes.delete(audioSourceNode);
     audioSourceNode.disconnect();
 
     // If video playing audio has been removed, select a new video to be the audio player by disconnecting it from the mute node.
-    if (videoPlayingAudio === video && this._audioNodes.size > 0 && audioContext) {
+    if (audioNodePlayingAudio === audioSourceNode && this._audioNodes.size > 0 && audioContext) {
       const newMainAudioSource = [...this._audioNodes][0];
 
       if (newMainAudioSource != null) {
@@ -320,12 +325,17 @@ export default class VideoPlayerWeb
   }
 
   play(): void {
+    // Other platforms play without a view, so keep the request until a view mounts.
+    if (this._mountedVideos.size === 0) {
+      this._playWhenMounted = true;
+    }
     this._mountedVideos.forEach((video) => {
       video.play();
     });
   }
 
   pause(): void {
+    this._playWhenMounted = false;
     this._mountedVideos.forEach((video) => {
       video.pause();
     });
@@ -347,7 +357,6 @@ export default class VideoPlayerWeb
     // TODO @behenate: this won't work when we add support for playlists
     this.previousSrc = this.src;
     this.src = source;
-    this.playing = true;
   }
 
   // The HTML5 player already offloads loading of the asset onto a different thread so we can keep the same

@@ -265,6 +265,12 @@ async function unloadFontInNamespaceAsync(
   fontFamily: string,
   options?: UnloadFontOptions
 ): Promise<void> {
+  if (loadPromises.hasOwnProperty(fontFamily)) {
+    throw new CodedError(
+      `ERR_UNLOAD`,
+      `Cannot unload the font "${fontFamily}" while it's still loading. Wait for \`loadAsync()\` to finish, then unload it.`
+    );
+  }
   if (!isLoaded(fontFamily)) {
     return;
   } else {
