@@ -38,7 +38,8 @@ A feature of Expo Build that automatically enables or disables [Apple capabiliti
 A cross-platform tool for automatically linking native modules to native apps via native package managers.
 
 - On Android the tool is used in the **android/app/build.gradle** and invoked during the [Gradle](#gradle) sync process.
-- On iOS the tool is used in [CocoaPods](#cocoapods) **ios/Podfile** and invoked during `pod install`.
+- On iOS with [Swift Package Manager](/more/expo-cli/#ios-dependency-manager), `npx expo prebuild` invokes the tool when it sets up the Swift packages, and `npx expo run:ios` invokes it when it syncs them. Swift Package Manager is the default in SDK 59 and later.
+- On iOS with [CocoaPods](#cocoapods), the tool is used in **ios/Podfile** and invoked during `pod install`.
 
 There are two versions of Autolinking: [Expo Autolinking](#expo-autolinking), and [Community Autolinking](#community-autolinking).
 
@@ -65,6 +66,8 @@ A JavaScript runtime and a drop-in alternative for Node.js. Bun can also be used
 ### CocoaPods
 
 The iOS package manager that is used to link native modules to the native iOS project. This package manager is configured using the **ios/Podfile** file and updated when a user runs `pod install` in the **ios** directory.
+
+In SDK 59 and later, `npx expo prebuild` sets up the iOS project with Swift Package Manager instead, unless the [app config](#app-config) sets `ios.useCocoaPods` to `true`. For more information, see [iOS dependency manager](/more/expo-cli/#ios-dependency-manager).
 
 ### Community Autolinking
 
