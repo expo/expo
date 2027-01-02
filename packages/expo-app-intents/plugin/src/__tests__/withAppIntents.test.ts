@@ -1,4 +1,7 @@
 import { WarningAggregator } from 'expo/config-plugins';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 import withAppIntents, { withAppIntentsValidation } from '../withAppIntents';
 
@@ -84,6 +87,23 @@ describe(withAppIntentsValidation, () => {
       );
     }
   );
+
+  it('warns when a watched parent directory also contains the skills directory', () => {
+    const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-app-intents-watched-'));
+    try {
+      fs.mkdirSync(path.join(projectRoot, 'src/app-intents-skills'), { recursive: true });
+      const config = { ...configWatching('src'), _internal: { projectRoot } };
+
+      withAppIntentsValidation(config, { directory: 'src/app-intents' });
+
+      expect(WarningAggregator.addWarningIOS).toHaveBeenCalledWith(
+        'expo-app-intents',
+        expect.stringContaining("'src/app-intents-skills' is inside the watched directory 'src'")
+      );
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
+  });
 
   it('does not warn about a directory that only shares a prefix with the router directory', () => {
     const config = configWatching('app-intents');
