@@ -12,6 +12,7 @@ export {
   defineLocationTask,
   GeofencingHandle,
   defineGeofencingTask,
+  LocationButton,
 } from './js';
 
 export {
@@ -47,4 +48,10 @@ export {
   type GeofencingRegion,
   type GeofencingEvent,
   type GeofencingTaskOptions,
+  LocationButtonAndroidText,
+  LocationButtonIOSText,
+  type LocationButtonText,
+  type LocationButtonStyle,
+  type LocationButtonError,
+  type LocationButtonProps,
 } from './types';
