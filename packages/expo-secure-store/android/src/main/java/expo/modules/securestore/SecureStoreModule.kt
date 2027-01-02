@@ -21,7 +21,9 @@ import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.KeyStore.PrivateKeyEntry
 import java.security.KeyStore.SecretKeyEntry
+import java.security.UnrecoverableKeyException
 import javax.crypto.BadPaddingException
+import android.security.KeyStoreException as AndroidKeyStoreException
 
 open class SecureStoreModule : Module() {
   private val mAESEncryptor = AESEncryptor()
@@ -127,7 +129,8 @@ open class SecureStoreModule : Module() {
     val encryptedItem: JSONObject = try {
       JSONObject(encryptedItemString)
     } catch (e: JSONException) {
-      throw DecryptException("Could not parse the encrypted JSON item in SecureStore: ${e.message}", key, options.keychainService, e)
+      Log.w(TAG, "Could not parse the encrypted JSON item for key $key under keychain ${options.keychainService}. Returning null", e)
+      return null
     }
 
     val scheme = encryptedItem.optString(SCHEME_PROPERTY).takeIf { it.isNotEmpty() }
@@ -172,6 +175,10 @@ open class SecureStoreModule : Module() {
       deleteItemImpl(key, options)
       return null
     } catch (e: GeneralSecurityException) {
+      if (isKeyStoreKeyLost(e)) {
+        Log.w(TAG, "The KeyStore key for $key under keychain ${options.keychainService} is no longer usable. Returning null", e)
+        return null
+      }
       throw (DecryptException(e.message, key, options.keychainService, e))
     } catch (e: CodedException) {
       throw e
@@ -225,6 +232,10 @@ open class SecureStoreModule : Module() {
       }
       throw EncryptException("Encryption Failed. The key $key has been permanently invalidated and cannot be reinitialized", key, options.keychainService, e)
     } catch (e: GeneralSecurityException) {
+      if (!keyIsInvalidated && isKeyStoreKeyLost(e)) {
+        Log.w(TAG, "The KeyStore key is no longer usable, retrying with the key deleted", e)
+        return setItemImpl(key, value, options, true)
+      }
       throw EncryptException(e.message, key, options.keychainService, e)
     } catch (e: CodedException) {
       throw e
@@ -296,11 +307,7 @@ open class SecureStoreModule : Module() {
     options: SecureStoreOptions
   ): E? {
     val keystoreAlias = encryptor.getKeyStoreAlias(options)
-    if (!keyStore.containsAlias(encryptor.getKeyStoreAlias(options))) {
-      return null
-    }
-
-    val entry = keyStore.getEntry(keystoreAlias, null)
+    val entry = getKeyStoreEntry(keyStore, keystoreAlias) ?: return null
     if (!keyStoreEntryClass.isInstance(entry)) {
       return null
     }
@@ -314,16 +321,12 @@ open class SecureStoreModule : Module() {
     authenticationMethod: AuthenticationMethod
   ): E? {
     val keystoreAlias = encryptor.getExtendedKeyStoreAlias(options, authenticationMethod)
-    return if (keyStore.containsAlias(keystoreAlias)) {
-      val entry = keyStore.getEntry(keystoreAlias, null)
-      if (!keyStoreEntryClass.isInstance(entry)) {
-        throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" is not a ${keyStoreEntryClass.simpleName}")
-      }
-      keyStoreEntryClass.cast(entry)
-        ?: throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" couldn't be cast to the correct class")
-    } else {
-      null
+    val entry = getKeyStoreEntry(keyStore, keystoreAlias) ?: return null
+    if (!keyStoreEntryClass.isInstance(entry)) {
+      throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" is not a ${keyStoreEntryClass.simpleName}")
     }
+    return keyStoreEntryClass.cast(entry)
+      ?: throw KeyStoreException("The entry for the keystore alias \"$keystoreAlias\" couldn't be cast to the correct class")
   }
 
   private fun <E : KeyStore.Entry> getOrCreateKeyEntry(
@@ -420,3 +423,48 @@ internal fun saveEncryptedItem(
     throw WriteException("Could not save the encrypted item to disk. The device may be out of storage or the app data directory may not be writable", keychainAwareKey, keychainService)
   }
 }
+
+internal fun getKeyStoreEntry(keyStore: KeyStore, alias: String): KeyStore.Entry? {
+  // Android's containsAlias check can hide KeyStore failures, including when used by getEntry.
+  if (keyStore.getKey(alias, null) == null) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+      // Before Android 12 getKey also returns null when the connection to the KeyStore service is lost.
+      // Deleting an alias that never exists does nothing on a working connection and throws on a lost one.
+      keyStore.deleteEntry(NONEXISTENT_KEYSTORE_ALIAS)
+    }
+    return null
+  }
+  return keyStore.getEntry(alias, null)
+    ?: throw KeyStoreException("Could not read the entry for the keystore alias \"$alias\"")
+}
+
+/**
+ * Matches KeyStore errors reporting a missing or corrupted key and the causeless
+ * [UnrecoverableKeyException] Android uses to report permanent key invalidation.
+ */
+internal fun isKeyStoreKeyLost(error: Throwable): Boolean {
+  // Cipher and KeyStore methods wrap the `android.security.KeyStoreException` in another exception
+  val visited = mutableSetOf<Throwable>()
+  var cause: Throwable? = error
+  while (cause != null && visited.add(cause)) {
+    if (cause is AndroidKeyStoreException) {
+      return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        cause.numericErrorCode == AndroidKeyStoreException.ERROR_KEY_CORRUPTED ||
+          cause.numericErrorCode == AndroidKeyStoreException.ERROR_KEY_DOES_NOT_EXIST
+      } else {
+        // Before Android 13 the error code isn't public, so the error message is matched
+        val message = cause.message?.lowercase() ?: return false
+        LOST_KEY_ERROR_MESSAGES.any { message.contains(it) }
+      }
+    }
+    if (cause is UnrecoverableKeyException && cause.cause == null) {
+      return cause.message == "User changed or deleted their auth credentials"
+    }
+    cause = cause.cause
+  }
+  return false
+}
+
+internal const val NONEXISTENT_KEYSTORE_ALIAS = "expo-secure-store-nonexistent"
+
+private val LOST_KEY_ERROR_MESSAGES = listOf("key not found", "key does not exist", "key blob corrupted", "invalid key blob", "key blob is invalid")
