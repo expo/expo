@@ -65,7 +65,7 @@ int NativeDatabaseBinding::sqlite3_enable_load_extension(int onoff) {
 }
 
 int NativeDatabaseBinding::sqlite3_exec(const std::string &source) {
-  char *error;
+  char *error = nullptr;
   int ret = ::exsqlite3_exec(db, source.c_str(), nullptr, nullptr, &error);
   if (ret != SQLITE_OK && error) {
     std::string errorString(error);
@@ -85,7 +85,7 @@ int64_t NativeDatabaseBinding::sqlite3_last_insert_rowid() {
 
 int NativeDatabaseBinding::sqlite3_load_extension(
     const std::string &libPath, const std::string &entryPoint) {
-  char *error;
+  char *error = nullptr;
   auto *entryProc = !entryPoint.empty() ? entryPoint.c_str() : nullptr;
   int ret = ::exsqlite3_load_extension(db, libPath.c_str(), entryProc, &error);
   if (ret != SQLITE_OK && error) {

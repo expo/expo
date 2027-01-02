@@ -1243,6 +1243,25 @@ CREATE TABLE foo (a INTEGER PRIMARY KEY NOT NULL, b INTEGER);
       }
     });
 
+    nativeIt('closing a database settles the calls that are still running', async () => {
+      // The calls race with the close, so repeat the round to hit the overlap.
+      for (let round = 0; round < 50; round++) {
+        const db = await SQLite.openDatabaseAsync(':memory:', { useNewConnection: true });
+        const execMany = () => Array.from({ length: 30 }, () => db.execAsync('SELECT 1'));
+        const before = execMany();
+        const closing = db.closeAsync();
+        const calls = [...before, ...execMany()];
+
+        for (const result of await Promise.allSettled(calls)) {
+          if (result.status === 'rejected') {
+            expect(String(result.reason)).toMatch(/Access to closed resource/);
+          }
+        }
+        await closing;
+        expect(() => db.execSync('SELECT 1')).toThrowError(/Access to closed resource/);
+      }
+    });
+
     it('finalizeUnusedStatementsBeforeClosing should close all unclosed statements', async () => {
       const db = await SQLite.openDatabaseAsync(':memory:');
       await db.prepareAsync('SELECT sqlite_version()');

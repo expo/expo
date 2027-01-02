@@ -34,6 +34,14 @@ internal class DatabaseConnection(
     }
   }
 
+  /** Runs [block] and keeps the connection open until it returns. */
+  @Throws(AccessClosedResourceException::class)
+  inline fun <T> withOpenConnection(block: () -> T): T =
+    synchronized(statementLifecycleLock) {
+      maybeThrowForClosed()
+      block()
+    }
+
   fun addRef(): Int = refCount.incrementAndGet()
 
   fun release(): Int = refCount.decrementAndGet()

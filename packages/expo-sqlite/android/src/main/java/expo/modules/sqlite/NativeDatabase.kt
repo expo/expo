@@ -117,15 +117,16 @@ internal class NativeDatabase @JS constructor(
 
   @Throws(AccessClosedResourceException::class, SQLiteErrorException::class)
   private fun exec(source: String) {
-    connection.maybeThrowForClosed()
-    connection.ref.sqlite3_exec(source)
+    connection.withOpenConnection {
+      connection.ref.sqlite3_exec(source)
+    }
   }
 
   @Throws(AccessClosedResourceException::class, SQLiteErrorException::class)
-  private fun serialize(databaseName: String): ByteArray {
-    connection.maybeThrowForClosed()
-    return connection.ref.sqlite3_serialize(databaseName)
-  }
+  private fun serialize(databaseName: String): ByteArray =
+    connection.withOpenConnection {
+      connection.ref.sqlite3_serialize(databaseName)
+    }
 
   @Throws(AccessClosedResourceException::class, SQLiteErrorException::class)
   private fun prepare(statement: NativeStatement, source: String) {
@@ -142,18 +143,19 @@ internal class NativeDatabase @JS constructor(
 
   @Throws(AccessClosedResourceException::class, SQLiteErrorException::class)
   private fun loadExtension(libPath: String, entryPoint: String?) {
-    connection.maybeThrowForClosed()
-    val isScoped = module.pathPolicy.isScoped
-    if (isScoped && module.bundledExtensions.values.none { it["libPath"] == libPath }) {
-      throw ExtensionNotAllowedException(libPath)
-    }
-    connection.ref.sqlite3_enable_load_extension(1)
-    val ret = connection.ref.sqlite3_load_extension(libPath, entryPoint ?: "")
-    if (isScoped) {
-      connection.ref.sqlite3_enable_load_extension(0)
-    }
-    if (ret != NativeDatabaseBinding.SQLITE_OK) {
-      throw SQLiteErrorException(connection.ref.convertSqlLiteErrorToString())
+    connection.withOpenConnection {
+      val isScoped = module.pathPolicy.isScoped
+      if (isScoped && module.bundledExtensions.values.none { it["libPath"] == libPath }) {
+        throw ExtensionNotAllowedException(libPath)
+      }
+      connection.ref.sqlite3_enable_load_extension(1)
+      val ret = connection.ref.sqlite3_load_extension(libPath, entryPoint ?: "")
+      if (isScoped) {
+        connection.ref.sqlite3_enable_load_extension(0)
+      }
+      if (ret != NativeDatabaseBinding.SQLITE_OK) {
+        throw SQLiteErrorException(connection.ref.convertSqlLiteErrorToString())
+      }
     }
   }
 }
