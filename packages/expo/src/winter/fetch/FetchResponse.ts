@@ -1,4 +1,5 @@
 import { ExpoFetchModule } from './ExpoFetchModule';
+import { FetchError } from './FetchErrors';
 import type { NativeHeadersType, NativeResponse } from './NativeRequest';
 import { createReactNativeBlobAsync, isReactNativeBlobGlobal } from './createBlob';
 
@@ -310,14 +311,14 @@ export class FetchResponse extends ConcreteNativeResponse implements Response {
             });
 
             this.addListener('didFailWithError', (error: string) => {
-              this.errorBodyStream(controller, new Error(error));
+              this.errorBodyStream(controller, new FetchError(error));
             });
           },
 
           pull: async (controller) => {
             if (body.streamingState === 'none') {
               body.streamingState = 'started';
-              const completedData = await this.startStreaming();
+              const completedData = await fetchFailed(this.startStreaming());
 
               if (completedData != null) {
                 this.enqueueBodyChunk(controller, completedData);
@@ -416,7 +417,7 @@ export class FetchResponse extends ConcreteNativeResponse implements Response {
     }
 
     this.lockBodyStream();
-    return super.arrayBuffer();
+    return fetchFailed(super.arrayBuffer());
   }
 
   override async text(): Promise<string> {
@@ -430,7 +431,7 @@ export class FetchResponse extends ConcreteNativeResponse implements Response {
     }
 
     this.lockBodyStream();
-    return super.text();
+    return fetchFailed(super.text());
   }
 
   toString(): string {
@@ -526,3 +527,12 @@ Object.defineProperty(FetchResponse.prototype, Symbol.toStringTag, {
   value: 'Response',
   configurable: true,
 });
+
+// Native rejects a failed body read with the platform's own error; it is a `FetchError`, as a failed request is.
+async function fetchFailed<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read;
+  } catch (e: unknown) {
+    throw e instanceof Error ? FetchError.createFromError(e) : new FetchError(String(e));
+  }
+}
