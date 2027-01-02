@@ -56,6 +56,12 @@ const VFS_NAME_MEMORY = 'expo-sqlite-memfs';
 const MAX_INT32 = 0x7fffffff;
 const MIN_INT32 = -0x80000000;
 
+// OPFS capacity reserved ahead of file growth after asynchronous calls.
+// See AccessHandlePoolVFS.reserveCapacity: in WebKit a capacity request
+// during a synchronous call deadlocks against the busy-waiting main
+// thread, so capacity has to be granted while the main thread is free.
+const RESERVED_CAPACITY_BYTES = 4 * 1024 * 1024;
+
 let _sqlite3: SQLiteAPI | null = null;
 let _wasmModule: any = null;
 let _vfs: AccessHandlePoolVFS | null = null;
@@ -118,6 +124,15 @@ self.onmessage = async (
     result = await handleMessageImpl(message);
   } catch (e) {
     error = e instanceof Error ? e : new Error(String(e));
+  }
+
+  if (!event.data.isSync) {
+    // The main thread is free while it waits for this asynchronous
+    // result, so it can answer a WebKit capacity request now. During a
+    // synchronous call it busy-waits and cannot, which froze Safari
+    // whenever a database file grew. Reserve capacity ahead of growth
+    // so synchronous writes do not need to ask.
+    _vfs?.reserveCapacity(RESERVED_CAPACITY_BYTES);
   }
 
   const syncTrait = event.data.isSync
