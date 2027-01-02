@@ -734,7 +734,7 @@ export type InterruptionModeAndroid = InterruptionMode;
  * - `voice_performance`: Source for capturing audio meant to be processed in real time and played back for live performance (e.g karaoke). The capture path will minimize latency and coupling with playback path.
  * - `voice_recognition`: Microphone audio source tuned for voice recognition.
  *
- * @see https://developer.android.com/reference/android/media/MediaRecorder.AudioSource
+ * @see [`MediaRecorder.AudioSource`](https://developer.android.com/reference/android/media/MediaRecorder.AudioSource)
  * @platform android
  */
 export type RecordingSource =

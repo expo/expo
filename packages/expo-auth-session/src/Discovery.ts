@@ -204,8 +204,8 @@ export type DiscoveryDocument = {
 export type IssuerOrDiscovery = Issuer | DiscoveryDocument;
 
 /**
- * Append the well known resources path and OpenID connect discovery document path to a URL
- * https://tools.ietf.org/html/rfc5785
+ * Append the well known resources path and OpenID connect discovery document path to a URL.
+ * See [RFC 5785](https://tools.ietf.org/html/rfc5785).
  */
 export function issuerWithWellKnownUrl(issuer: Issuer): string {
   return `${issuer}/.well-known/openid-configuration`;

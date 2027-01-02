@@ -70,7 +70,7 @@ export interface MiddlewareMatcher {
  *   },
  * };
  * ```
- * @see https://docs.expo.dev/router/web/middleware/
+ * @see [Server middleware](https://docs.expo.dev/router/web/middleware/)
  */
 export interface MiddlewareSettings {
   /** Matcher definition that restricts the middleware to run conditionally. */

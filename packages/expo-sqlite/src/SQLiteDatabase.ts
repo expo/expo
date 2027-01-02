@@ -229,7 +229,7 @@ export class SQLiteDatabase {
    * `closeAsync()` or `closeSync()`. Closing does not automatically cancel operations.
    * For `withExclusiveTransactionAsync()`, call this on the callback's `txn` connection.
    *
-   * @see https://www.sqlite.org/c3ref/interrupt.html
+   * @see [`sqlite3_interrupt`](https://www.sqlite.org/c3ref/interrupt.html)
    * @platform android
    * @platform ios
    * @platform macos
@@ -710,7 +710,7 @@ export function deleteDatabaseSync(databaseName: string, directory?: string): vo
 /**
  * Backup a database to another database.
  *
- * @see https://www.sqlite.org/c3ref/backup_finish.html
+ * @see [Online Backup API](https://www.sqlite.org/c3ref/backup_finish.html)
  *
  * @param options - The backup options
  * @param options.sourceDatabase - The source database to backup from
@@ -742,7 +742,7 @@ export function backupDatabaseAsync({
  *
  * > **Note:** Running heavy tasks with this function can block the JavaScript thread and affect performance.
  *
- * @see https://www.sqlite.org/c3ref/backup_finish.html
+ * @see [Online Backup API](https://www.sqlite.org/c3ref/backup_finish.html)
  *
  * @param options - The backup options
  * @param options.sourceDatabase - The source database to backup from

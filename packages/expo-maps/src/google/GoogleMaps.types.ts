@@ -306,7 +306,7 @@ export enum GoogleMapsMapType {
 export type GoogleMapsMapStyleOptions = {
   /**
    * The JSON string of the map style options.
-   * @see For creating map style options, see https://mapstyle.withgoogle.com/
+   * @see For creating map style options, see [Google Maps Styling Wizard](https://mapstyle.withgoogle.com/).
    */
   json: string;
 };
@@ -376,7 +376,7 @@ export enum GoogleMapsColorScheme {
 export type GoogleMapsMapOptions = {
   /**
    * A map ID is a unique identifier that represents Google Map styling and configuration settings that are stored in Google Cloud.
-   * @see For more information, see https://developers.google.com/maps/documentation/android-sdk/map-ids/mapid-over
+   * @see For more information, see [Map ID overview](https://developers.google.com/maps/documentation/android-sdk/map-ids/mapid-over).
    */
   mapId?: string;
 };
