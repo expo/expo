@@ -20,8 +20,18 @@ const STATEMENT_CLEAR = 'DELETE FROM storage;';
 const STATEMENT_LENGTH = 'SELECT COUNT(*) as count FROM storage;';
 const STATEMENT_GET_KEY_BY_INDEX = 'SELECT key FROM storage LIMIT 1 OFFSET ?;';
 
+const BATCH_SIZE = 500;
+
 const MIGRATION_STATEMENT_0 =
   'CREATE TABLE IF NOT EXISTS storage (key TEXT PRIMARY KEY NOT NULL, value TEXT);';
+
+function splitIntoBatches<T>(items: T[]): T[][] {
+  const batches: T[][] = [];
+  for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    batches.push(items.slice(i, i + BATCH_SIZE));
+  }
+  return batches;
+}
 
 /**
  * Key-value store backed by SQLite. This class accepts a `databaseName` parameter in its constructor, which is the name of the database file to use for the storage.
@@ -290,23 +300,31 @@ export class SQLiteStorage {
    * Retrieves the values associated with the given keys asynchronously.
    */
   async multiGet(keys: string[]): Promise<[string, string | null][]> {
-    return Promise.all(
-      keys.map(async (key): Promise<[string, string | null]> => {
-        this.checkValidInput(key);
-        return [key, await this.getItemAsync(key)];
-      })
-    );
+    keys.forEach((key) => this.checkValidInput(key));
+    const entries: [string, string | null][] = [];
+    for (const batch of splitIntoBatches(keys)) {
+      const db = await this.getDbAsync();
+      const rows = await db.getAllAsync<{ value: string | null }>(
+        `WITH keys(position, key) AS (VALUES ${batch.map((_, i) => `(${i}, ?)`).join()}) SELECT storage.value FROM keys LEFT JOIN storage ON storage.key = keys.key ORDER BY keys.position;`,
+        batch
+      );
+      batch.forEach((key, i) => entries.push([key, rows[i]!.value]));
+    }
+    return entries;
   }
 
   /**
    * Sets multiple key-value pairs asynchronously.
    */
   async multiSet(keyValuePairs: [string, string][]): Promise<void> {
+    keyValuePairs.forEach(([key, value]) => this.checkValidInput(key, value));
     const db = await this.getDbAsync();
     await db.withExclusiveTransactionAsync(async (tx) => {
-      for (const [key, value] of keyValuePairs) {
-        this.checkValidInput(key, value);
-        await tx.runAsync(STATEMENT_SET, key, value);
+      for (const batch of splitIntoBatches(keyValuePairs)) {
+        await tx.runAsync(
+          `INSERT INTO storage (key, value) VALUES ${batch.map(() => '(?, ?)').join()} ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
+          batch.flatMap(([key, value]) => [key, value])
+        );
       }
     });
   }
@@ -315,11 +333,14 @@ export class SQLiteStorage {
    * Removes the values associated with the given keys asynchronously.
    */
   async multiRemove(keys: string[]): Promise<void> {
+    keys.forEach((key) => this.checkValidInput(key));
     const db = await this.getDbAsync();
     await db.withExclusiveTransactionAsync(async (tx) => {
-      for (const key of keys) {
-        this.checkValidInput(key);
-        await tx.runAsync(STATEMENT_REMOVE, key);
+      for (const batch of splitIntoBatches(keys)) {
+        await tx.runAsync(
+          `DELETE FROM storage WHERE key IN (${batch.map(() => '?').join()});`,
+          batch
+        );
       }
     });
   }
