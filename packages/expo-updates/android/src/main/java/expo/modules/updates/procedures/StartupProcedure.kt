@@ -220,7 +220,15 @@ class StartupProcedure(
     this.procedureContext = procedureContext
     procedureContext.processStateEvent(UpdatesStateEvent.StartStartup())
     if (!updatesConfiguration.hasUpdatesOverride) {
-      BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database)
+      // A disk that can't grow SQLite's WAL file throws here (SQLITE_IOERR_SHMSIZE). Skipping
+      // the check only skips a stale-cache clear; failing would crash every cold start.
+      try {
+        BuildData.ensureBuildDataIsConsistent(updatesConfiguration, database)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        logger.error("Could not verify build data", e, UpdatesErrorCode.Unknown)
+      }
     }
     initializeErrorRecovery()
     loaderTask.start()
@@ -315,7 +323,14 @@ class StartupProcedure(
             values = mapOf("updateId" to launchedUpdate.loggingId),
             updateId = launchedUpdate.loggingId
           )
-          database.updateDao().incrementFailedLaunchCount(launchedUpdate)
+          try {
+            database.updateDao().incrementFailedLaunchCount(launchedUpdate)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            // Bookkeeping must not crash the app, for example when the disk can't grow the database.
+            logger.error(UpdatesLogMessage.StartupLaunchCountUpdateFailed, e, mapOf("count" to "failed"))
+          }
         }
       }
 
@@ -325,7 +340,14 @@ class StartupProcedure(
         }
         procedureScope.launch {
           val launchedUpdate = launchedUpdate ?: return@launch
-          database.updateDao().incrementSuccessfulLaunchCount(launchedUpdate)
+          try {
+            database.updateDao().incrementSuccessfulLaunchCount(launchedUpdate)
+          } catch (e: CancellationException) {
+            throw e
+          } catch (e: Exception) {
+            // Bookkeeping must not crash the app, for example when the disk can't grow the database.
+            logger.error(UpdatesLogMessage.StartupLaunchCountUpdateFailed, e, mapOf("count" to "successful"))
+          }
         }
       }
 
