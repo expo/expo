@@ -25,9 +25,12 @@ internal final class FileSystemFile: FileSystemPath {
           try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         try? FileManager.default.removeItem(atPath: url.path)
-        FileManager.default.createFile(atPath: url.path, contents: nil)
       } catch {
         throw UnableToCreateException(error.localizedDescription)
+      }
+      // `createFile` does not throw. It returns false on failure, for example when the parent directory is missing.
+      guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
+        throw UnableToCreateException("file could not be created")
       }
     }
   }

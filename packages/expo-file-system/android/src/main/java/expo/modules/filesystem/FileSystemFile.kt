@@ -9,6 +9,7 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.jni.NativeArrayBuffer
 import expo.modules.kotlin.services.FilePermissionService
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 
 internal fun FileMode.requiredPermissions(): List<FilePermissionService.Permission> = when (this) {
@@ -55,7 +56,12 @@ class FileSystemFile(uri: Uri) : FileSystemPath(uri) {
     if (options.intermediates) {
       javaFile.parentFile?.mkdirs()
     }
-    val created = javaFile.createNewFile()
+    // `createNewFile()` throws an `IOException` when the parent directory does not exist.
+    val created = try {
+      javaFile.createNewFile()
+    } catch (e: IOException) {
+      throw UnableToCreateException(e.message ?: "file could not be created")
+    }
     if (!created) {
       throw UnableToCreateException("file already exists or could not be created")
     }
