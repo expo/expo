@@ -1,12 +1,8 @@
 const expo = require('eslint-plugin-expo');
-const importPlugin = require('eslint-plugin-import');
-const { jsExtensions } = require('./extensions');
 
 const globals = require('globals');
 
 module.exports = [
-  importPlugin.flatConfigs.recommended,
-  importPlugin.flatConfigs.errors,
   {
     plugins: {
       expo,
@@ -29,16 +25,6 @@ module.exports = [
           impliedStrict: true,
           jsx: true,
         },
-      },
-    },
-
-    settings: {
-      'import/ignore': ['node_modules[\\\\/]+@?react-native'],
-
-      'import/extensions': jsExtensions,
-      'import/resolver': {
-        node: { extensions: jsExtensions },
-        typescript: true,
       },
     },
 
@@ -82,17 +68,12 @@ module.exports = [
       'unicode-bom': ['warn', 'never'],
       'use-isnan': 'error',
       'valid-typeof': 'error',
-      'import/first': 'warn',
-      'import/default': 'off',
       'no-var': 'error',
     },
   },
   {
-    files: ['**/*.d.ts'],
-
-    rules: {
-      'import/order': 'off',
-    },
+    // ESLint only lints .js, .mjs and .cjs files unless a config names other extensions.
+    files: ['**/*.jsx'],
   },
   {
     files: ['**/metro.config.js'],

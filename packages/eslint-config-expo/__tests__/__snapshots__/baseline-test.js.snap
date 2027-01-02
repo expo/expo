@@ -2,81 +2,11 @@
 
 exports[`lints with the default config: fixtures/baseline/all-00.js 1`] = `
 {
-  "errorCount": 8,
+  "errorCount": 0,
   "fatalErrorCount": 0,
   "fixableErrorCount": 0,
   "fixableWarningCount": 0,
   "messages": [
-    {
-      "column": 8,
-      "endColumn": 12,
-      "endLine": 1,
-      "line": 1,
-      "message": "Unable to resolve path to module 'hi'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 15,
-      "endColumn": 18,
-      "endLine": 3,
-      "line": 3,
-      "message": "Unable to resolve path to module 'a'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 19,
-      "endColumn": 22,
-      "endLine": 4,
-      "line": 4,
-      "message": "Unable to resolve path to module 'b'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 23,
-      "endColumn": 26,
-      "endLine": 5,
-      "line": 5,
-      "message": "Unable to resolve path to module 'c'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 20,
-      "endColumn": 23,
-      "endLine": 6,
-      "line": 6,
-      "message": "Unable to resolve path to module 'd'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 15,
-      "endColumn": 20,
-      "endLine": 8,
-      "line": 8,
-      "message": "Unable to resolve path to module './e'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 20,
-      "endColumn": 25,
-      "endLine": 10,
-      "line": 10,
-      "message": "Unable to resolve path to module './f'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
     {
       "column": 14,
       "endColumn": 15,
@@ -87,16 +17,6 @@ exports[`lints with the default config: fixtures/baseline/all-00.js 1`] = `
       "nodeType": "Identifier",
       "ruleId": "no-unused-vars",
       "severity": 1,
-    },
-    {
-      "column": 18,
-      "endColumn": 21,
-      "endLine": 48,
-      "line": 48,
-      "message": "Unable to resolve path to module 'z'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
     },
   ],
   "source": "import 'hi';
@@ -168,71 +88,11 @@ function *gen() {}
 
 exports[`lints with the default config: fixtures/baseline/all-01.ts 1`] = `
 {
-  "errorCount": 7,
+  "errorCount": 1,
   "fatalErrorCount": 0,
   "fixableErrorCount": 0,
   "fixableWarningCount": 0,
   "messages": [
-    {
-      "column": 8,
-      "endColumn": 12,
-      "endLine": 1,
-      "line": 1,
-      "message": "Unable to resolve path to module 'hi'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 15,
-      "endColumn": 18,
-      "endLine": 3,
-      "line": 3,
-      "message": "Unable to resolve path to module 'a'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 19,
-      "endColumn": 22,
-      "endLine": 4,
-      "line": 4,
-      "message": "Unable to resolve path to module 'b'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 23,
-      "endColumn": 26,
-      "endLine": 5,
-      "line": 5,
-      "message": "Unable to resolve path to module 'c'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 20,
-      "endColumn": 23,
-      "endLine": 6,
-      "line": 6,
-      "message": "Unable to resolve path to module 'd'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 15,
-      "endColumn": 20,
-      "endLine": 8,
-      "line": 8,
-      "message": "Unable to resolve path to module './e'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
     {
       "column": 3,
       "endColumn": 4,
@@ -660,107 +520,14 @@ export const objectShorthandTest: {} | null = null;",
 
 exports[`lints with the default config: fixtures/baseline/all-07.js 1`] = `
 {
-  "errorCount": 3,
+  "errorCount": 0,
   "fatalErrorCount": 0,
   "fixableErrorCount": 0,
-  "fixableWarningCount": 3,
-  "messages": [
-    {
-      "column": 1,
-      "endColumn": 21,
-      "endLine": 2,
-      "fix": {
-        "range": [
-          44,
-          44,
-        ],
-        "text": "",
-      },
-      "line": 2,
-      "message": "Import in body of module; reorder to top.",
-      "nodeType": "ImportDeclaration",
-      "ruleId": "import/first",
-      "severity": 1,
-    },
-    {
-      "column": 15,
-      "endColumn": 20,
-      "endLine": 2,
-      "line": 2,
-      "message": "Unable to resolve path to module './d'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 1,
-      "endColumn": 19,
-      "endLine": 4,
-      "fix": {
-        "range": [
-          87,
-          87,
-        ],
-        "text": "",
-      },
-      "line": 4,
-      "message": "Import in body of module; reorder to top.",
-      "nodeType": "ImportDeclaration",
-      "ruleId": "import/first",
-      "severity": 1,
-    },
-    {
-      "column": 15,
-      "endColumn": 18,
-      "endLine": 4,
-      "line": 4,
-      "message": "Unable to resolve path to module 'c'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-    {
-      "column": 1,
-      "endColumn": 19,
-      "endLine": 5,
-      "fix": {
-        "range": [
-          0,
-          106,
-        ],
-        "text": "import d from './d';
-import c from 'c';
-import b from 'b';
-const a = require('a');
-const e = require('e');",
-      },
-      "line": 5,
-      "message": "Import in body of module; reorder to top.",
-      "nodeType": "ImportDeclaration",
-      "ruleId": "import/first",
-      "severity": 1,
-    },
-    {
-      "column": 15,
-      "endColumn": 18,
-      "endLine": 5,
-      "line": 5,
-      "message": "Unable to resolve path to module 'b'.",
-      "nodeType": "Literal",
-      "ruleId": "import/no-unresolved",
-      "severity": 2,
-    },
-  ],
-  "source": "const a = require('a');
-import d from './d';
-const e = require('e');
-import c from 'c';
-import b from 'b';
-
-export default a + b + c + d + e;",
+  "fixableWarningCount": 0,
+  "messages": [],
   "suppressedMessages": [],
   "usedDeprecatedRules": [],
-  "warningCount": 3,
+  "warningCount": 0,
 }
 `;
 
