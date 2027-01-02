@@ -13,7 +13,7 @@ data class DevToolsSettings(
 
 object DevMenuDevSettings {
   fun getDevSettings(reactHost: ReactHost): DevToolsSettings {
-    val devSupportManager = requireNotNull(reactHost.devSupportManager)
+    val devSupportManager = reactHost.devSupportManager ?: return DevToolsSettings()
     val devDelegate = DevMenuDevToolsDelegate(devSupportManager.weak())
     val devSettings = devDelegate.devSettings
 
