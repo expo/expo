@@ -41,7 +41,7 @@ struct AppleMapsViewiOS17: View, AppleMapsViewProtocol {
 
     // swiftlint:disable:next closure_body_length
     MapReader { reader in
-      Map(position: $state.mapCameraPosition) {
+      Map(position: $state.mapCameraPosition, interactionModes: uiSettings.interactionModes) {
         ForEach(props.markers) { marker in
           if marker.hasMonogram {
             Marker(

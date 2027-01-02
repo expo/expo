@@ -222,6 +222,20 @@ struct MapUISettings: Record {
   @Field var myLocationButtonEnabled: Bool = true
   @Field var scaleBarEnabled: Bool = false
   @Field var togglePitchEnabled: Bool = true
+  @Field var rotationGesturesEnabled: Bool = true
+  @Field var pitchGesturesEnabled: Bool = true
+
+  @available(iOS 17.0, *)
+  var interactionModes: MapInteractionModes {
+    var modes: MapInteractionModes = [.pan, .zoom]
+    if rotationGesturesEnabled {
+      modes.insert(.rotate)
+    }
+    if pitchGesturesEnabled {
+      modes.insert(.pitch)
+    }
+    return modes
+  }
 }
 
 struct MapProperties: Record {
