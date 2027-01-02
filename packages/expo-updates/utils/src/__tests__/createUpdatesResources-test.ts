@@ -6,7 +6,10 @@ import { createFingerprintForBuildAsync } from '../createFingerprintForBuildAsyn
 import { createManifestForBuildAsync } from '../createManifestForBuildAsync';
 
 jest.mock('../createFingerprintForBuildAsync');
-jest.mock('../createManifestForBuildAsync');
+// Automocking loads Metro, which intercepts process.stderr.write in a TTY.
+jest.mock('../createManifestForBuildAsync', () => ({
+  createManifestForBuildAsync: jest.fn(),
+}));
 
 describe('createUpdatesResources', () => {
   let originalEnv: NodeJS.ProcessEnv;
