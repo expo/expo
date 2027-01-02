@@ -213,7 +213,9 @@ class ReactActivityDelegateWrapper(
   override fun onDestroy() {
     // Note: use our `coroutineScope` for onDestroy here
     // because the lifecycleScope destroyed before the executions.
-    applicationCoroutineScope.launch {
+    // Start undispatched because Android creates a restarted activity right after this call,
+    // and the old surface must stop before the new one starts.
+    applicationCoroutineScope.launch(start = CoroutineStart.UNDISPATCHED) {
       mutex.withLock {
         loadAppReady.await()
         reactActivityLifecycleListeners.forEach { listener ->

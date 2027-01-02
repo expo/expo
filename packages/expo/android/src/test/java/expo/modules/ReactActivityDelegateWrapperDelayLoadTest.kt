@@ -27,9 +27,11 @@ import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -198,6 +200,30 @@ internal class ReactActivityDelegateWrapperDelayLoadTest {
     callbackSlot.captured.run()
     verify(exactly = 0) { spyDelegate.onResume() }
   }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun `should destroy the old delegate before a restarted activity loads the app`() {
+    // The unconfined dispatcher runs posted work immediately, which hides the order.
+    Dispatchers.resetMain()
+    every { ExpoModulesPackage.Companion.packageList } returns listOf(mockPackageWithoutDelay)
+
+    activityController = Robolectric.buildActivity(MockActivity::class.java)
+      .also {
+        val activity = it.get()
+        (activity.application as MockApplication).bindCurrentActivity(activity)
+      }
+      .setup()
+    val oldDelegate = (activity.reactActivityDelegate as ReactActivityDelegateWrapper).delegate
+
+    activityController.recreate()
+    val newDelegateWrapper = activity.reactActivityDelegate as ReactActivityDelegateWrapper
+
+    verifyOrder {
+      oldDelegate.onDestroy()
+      newDelegateWrapper.invokeDelegateMethod("loadApp", arrayOf(String::class.java), arrayOf("main"))
+    }
+  }
 }
 
 internal class MockPackageWithDelayHandler(delayHandler: DelayLoadAppHandler) : Package {
@@ -253,9 +279,11 @@ internal class MockApplication : Application(), ReactApplication {
   override val reactHost: ReactHost by lazy {
     mockk<ReactHost>(relaxed = true)
       .also {
-        val mockReactSurface = mockk<ReactSurface>(relaxed = true)
-        every { mockReactSurface.view } returns ReactRootView(currentActivity)
-        every { it.createSurface(any(), any(), any()) } returns mockReactSurface
+        every { it.createSurface(any(), any(), any()) } answers {
+          val mockReactSurface = mockk<ReactSurface>(relaxed = true)
+          every { mockReactSurface.view } returns ReactRootView(currentActivity)
+          mockReactSurface
+        }
       }
   }
 }
