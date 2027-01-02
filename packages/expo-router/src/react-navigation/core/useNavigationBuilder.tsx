@@ -537,7 +537,9 @@ export function useNavigationBuilder<
 
   const pendingRouteNamesRef = React.useRef<string[] | undefined>(undefined);
 
-  useClientLayoutEffect(() => {
+  // Must run before the passive effects of nested navigators, which can preload their screens.
+  // `useClientLayoutEffect` is passive in native Jest, so a child's preload would be enqueued first.
+  React.useLayoutEffect(() => {
     // Wait for the type reset to commit so route-name changes use the mounting router's registry entry.
     if (isForeignType) {
       return;

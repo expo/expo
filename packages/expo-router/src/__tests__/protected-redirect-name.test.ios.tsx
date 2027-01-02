@@ -17,6 +17,10 @@ beforeEach(() => {
   shown = [];
 });
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 it('shows the redirectTo route name on top of the remaining screens in the same render', async () => {
   let setSignedIn: Dispatch<SetStateAction<boolean>>;
 
@@ -548,4 +552,43 @@ it('runs a navigation on the redirectTo tab when its navigator blocks the nested
 
   expect(screen.getByTestId('login')).toBeVisible();
   expect(screen).toHavePathname('/login');
+});
+
+it('preloads the tabs of a redirectTo route without reporting an unhandled action', async () => {
+  const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [signedIn, setState] = useState(false);
+        setSignedIn = setState;
+        return (
+          <Stack>
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="tabs" />
+            </Stack.Protected>
+            <Stack.Protected guard={!signedIn} redirectTo="tabs">
+              <Stack.Screen name="login" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      login: () => <Text testID="login">login</Text>,
+      'tabs/_layout': () => (
+        <Tabs screenOptions={{ lazy: false }}>
+          <Tabs.Screen name="one" />
+          <Tabs.Screen name="two" />
+        </Tabs>
+      ),
+      'tabs/one': () => <Text testID="one">one</Text>,
+      'tabs/two': () => <Text testID="two">two</Text>,
+    },
+    { initialUrl: '/login' }
+  );
+
+  await act(() => setSignedIn(true));
+
+  expect(screen.getByTestId('two', { includeHiddenElements: true })).toBeOnTheScreen();
+  expect(consoleErrorSpy).not.toHaveBeenCalled();
 });
