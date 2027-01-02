@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Include the Node.js worker `threadId` in temporary source map filenames so concurrent worker threads do not overwrite each other's source maps. ([#56069](https://github.com/expo/expo/pull/56069) by [@ide](https://github.com/ide))
+
 ## 59.0.0
 
 ### Major Changes

@@ -1,5 +1,19 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- [iOS] Added read-only files to the scoped file permissions, so that published projects in Expo Go can read their own assets. ([#56038](https://github.com/expo/expo/pull/56038) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Validate `this`, guard `setNativeStateIfAlive` / `trySetNativeStateIfAlive`, and use `trySetNativeState` when constructing `SharedObject` instances so non-object, frozen, and `Proxy` targets throw cleanly instead of crashing. ([#55825](https://github.com/expo/expo/pull/55825) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Guard native state extraction and catch C++ exceptions in `ExpoWorkletsBridgeProvider` so invalid holders and throwing worklets no longer crash the app. ([#55824](https://github.com/expo/expo/pull/55824) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Catch C++ JSI exceptions in borrowed property, array, dictionary, tuple, and `forEachProperty` decoding so throwing getters and `Proxy` traps propagate as `JavaScriptError`. ([#55827](https://github.com/expo/expo/pull/55827) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Add `JavaScriptValue.fromJSON(_:in:)` (backed by JSI's native UTF-8 JSON parser) and `RawJSON` in `ExpoModulesCore` so native modules can pass pre-serialized JSON payloads to JavaScript as parsed values without referencing `ExpoModulesJSI` types directly. ([#56179](https://github.com/expo/expo/pull/56179) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix deadlocks in `installOnUIRuntime`, native constants and view lookups when the main thread waits for JavaScript in a synchronous event. ([#56127](https://github.com/expo/expo/pull/56127) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [iOS] A `@SharedObject` subclass without the `.availableInWorklets` option no longer gets the option from its superclass, so an instance in a worklet doesn't have the `@JS` members of that subclass. ([#55850](https://github.com/expo/expo/pull/55850) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#55825](https://github.com/expo/expo/pull/55825), [#55827](https://github.com/expo/expo/pull/55827), [#55826](https://github.com/expo/expo/pull/55826), [#55828](https://github.com/expo/expo/pull/55828), [#56179](https://github.com/expo/expo/pull/56179))
+  - expo-modules-jsi@59.0.5
+
 ## 59.0.6
 
 ### Patch Changes

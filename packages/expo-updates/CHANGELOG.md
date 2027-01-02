@@ -1,5 +1,32 @@
 # Changelog
 
+## 59.0.4
+
+### Patch Changes
+
+- [iOS] Fix `useColorScheme()` returning the system color scheme after `reloadAsync()` when the app set its own scheme with `Appearance.setColorScheme()`, and `useWindowDimensions()` returning the size of the previous orientation after `reloadAsync()` on iPad. The reload screen no longer becomes the key window, so React Native reads the app window when the new runtime starts. ([#53192](https://github.com/expo/expo/pull/53192) by [@kuan0808](https://github.com/kuan0808))
+- [Android] Fix `clearLogEntriesAsync` resolving early and throwing on a background thread, throw `JSONException` instead of `Error` for unknown update directives, fix `UpdatesDatabase.getInstance` double-checked locking, guard `parseContentDispositionNameParameter` when no `;` is present, and compare numeric manifest filters across `Number` types. ([#55985](https://github.com/expo/expo/pull/55985) by [@alanjhughes](https://github.com/alanjhughes))
+- Fix double-release in iOS code signing verification error handling, case-sensitive iOS multipart `expo-signature` lookup, and crashes/parsing bugs on malformed certificate chains (iOS and Android), metadata filters, and multipart responses. ([#55982](https://github.com/expo/expo/pull/55982) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Validate embedded and runtime-override update URLs before saving overrides to `UserDefaults` (falling back to the embedded URL for invalid persisted overrides), fix nil force-unwraps and hanging `requestRelaunch` promises in `DevLauncherAppController`, and register `DisabledAppController` in `UpdatesControllerRegistry`. ([#55986](https://github.com/expo/expo/pull/55986) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Migrate `UpdatesModule` constants, `checkForUpdateAsync`, `fetchUpdateAsync`, and `readLogEntriesAsync` to Expo Modules API 2.0 using `RawJSON`, `@Record`, `@Union`, and `ValueOrUndefined`, reducing cold-start overhead on the JavaScript thread. ([#56180](https://github.com/expo/expo/pull/56180) by [@tsapeta](https://github.com/tsapeta))
+- - Fix `useUpdates()` reporting `downloadedUpdate` as a rollback before the rollback is fetched, and clear any prior `downloadedManifest` natively when a rollback download completes.
+  - Add missing override and reload-screen no-op methods to `ExpoUpdates.web.ts` and `UpdatesModuleInterface`.
+
+  ([#55987](https://github.com/expo/expo/pull/55987) by [@alanjhughes](https://github.com/alanjhughes))
+
+- Added an internal configuration value for headers that are sent only with manifest requests and are not stored. ([#56043](https://github.com/expo/expo/pull/56043) by [@alanjhughes](https://github.com/alanjhughes))
+- - [Android] Synchronize the updates event manager observer slot and only clear it when the caller matches the registered observer.
+  - [iOS] Read the currently launched update when `FetchUpdateProcedure` executes instead of when it is queued.
+
+  ([#55984](https://github.com/expo/expo/pull/55984) by [@alanjhughes](https://github.com/alanjhughes))
+
+- Fix relaunch failure leaving the state machine in `restarting` on iOS and Android, and fix Android relaunch procedures stalling the serial queue when `ReactHost` is unavailable or resuming a finishing/destroyed activity. ([#55983](https://github.com/expo/expo/pull/55983) by [@alanjhughes](https://github.com/alanjhughes))
+- Updated dependencies. ([#55827](https://github.com/expo/expo/pull/55827))
+  - expo-eas-client@59.0.1
+  - expo-manifests@59.0.1
+  - expo-structured-headers@59.0.1
+  - expo-updates-interface@59.0.1
+
 ## 59.0.3
 
 ### Patch Changes

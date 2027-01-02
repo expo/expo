@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Updated dependencies. ([#56069](https://github.com/expo/expo/pull/56069))
+  - @expo/require-utils@59.0.1
+
 ## 59.0.1
 
 ### Patch Changes

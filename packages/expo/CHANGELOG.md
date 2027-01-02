@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.8
+
+### Patch Changes
+
+- [Android] Fixed `expo/fetch` returning 404 for `file://` URLs with percent-encoded characters or spaces in the path. ([#56041](https://github.com/expo/expo/pull/56041) by [@alanjhughes](https://github.com/alanjhughes))
+- Limited `file://` requests of `expo/fetch` in Expo Go to the files that the project can read, and fixed Android requests that never settled when they failed immediately. ([#56040](https://github.com/expo/expo/pull/56040) by [@alanjhughes](https://github.com/alanjhughes))
+- Updated dependencies. ([#55863](https://github.com/expo/expo/pull/55863), [#56073](https://github.com/expo/expo/pull/56073), [#56069](https://github.com/expo/expo/pull/56069), [#56147](https://github.com/expo/expo/pull/56147), [#56038](https://github.com/expo/expo/pull/56038), [#55825](https://github.com/expo/expo/pull/55825), [#55824](https://github.com/expo/expo/pull/55824), [#55827](https://github.com/expo/expo/pull/55827), [#56179](https://github.com/expo/expo/pull/56179), [#56103](https://github.com/expo/expo/pull/56103), [#56127](https://github.com/expo/expo/pull/56127), [#55850](https://github.com/expo/expo/pull/55850), [#55848](https://github.com/expo/expo/pull/55848), [#55952](https://github.com/expo/expo/pull/55952), [#55894](https://github.com/expo/expo/pull/55894), [#55949](https://github.com/expo/expo/pull/55949), [#55954](https://github.com/expo/expo/pull/55954), [#55899](https://github.com/expo/expo/pull/55899))
+  - expo-asset@59.0.3
+  - @expo/cli@59.0.7
+  - @expo/config-plugins@59.0.5
+  - expo-modules-core@59.0.7
+  - expo-file-system@59.0.4
+  - expo-font@59.0.2
+  - expo-modules-cli@0.6.1
+  - expo-modules-autolinking@59.0.8
+  - @expo/metro-config@59.0.7
+  - @expo/config@59.0.5
+  - expo-constants@59.0.2
+  - babel-preset-expo@59.0.7
+  - @expo/local-build-cache-provider@59.0.5
+
 ## 59.0.7
 
 ### Patch Changes

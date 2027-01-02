@@ -1,5 +1,12 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- [iOS] Catch C++ JSI exceptions in borrowed property, array, dictionary, tuple, and `forEachProperty` decoding so throwing getters and `Proxy` traps propagate as `JavaScriptError`. ([#55827](https://github.com/expo/expo/pull/55827) by [@alanjhughes](https://github.com/alanjhughes))
+- [Web] Fix `unloadAllAsync` throwing `NotFoundError` instead of removing the loaded fonts. ([#56103](https://github.com/expo/expo/pull/56103) by [@irfanfandi](https://github.com/irfanfandi))
+
 ## 59.0.1
 
 ### Patch Changes

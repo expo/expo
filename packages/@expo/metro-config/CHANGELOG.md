@@ -1,5 +1,14 @@
 # Changelog
 
+## 59.0.7
+
+### Patch Changes
+
+- When using Noxcturnal, exclude screen-only dependencies from Expo Router loader bundles and loader-only dependencies from client bundles. ([#55899](https://github.com/expo/expo/pull/55899) by [@hassankhan](https://github.com/hassankhan))
+- Updated dependencies. ([#56069](https://github.com/expo/expo/pull/56069))
+  - @expo/require-utils@59.0.1
+  - @expo/config@59.0.5
+
 ## 59.0.6
 
 ### Patch Changes

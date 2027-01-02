@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.2
+
+### Patch Changes
+
+- Await response header update callbacks internally in `createRequestScope` so development worker callbacks can update headers asynchronously, and destroy incomplete incoming request streams when the client socket closes after an early response. ([#56069](https://github.com/expo/expo/pull/56069) by [@ide](https://github.com/ide))
+
 ## 59.0.1
 
 ### Patch Changes

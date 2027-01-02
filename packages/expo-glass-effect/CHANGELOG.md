@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] Fix `GlassView` sometimes keeping its previous appearance after a light/dark change, such as with six or more glass views on screen or after a view grows. ([#56004](https://github.com/expo/expo/pull/56004) by [@invivek26](https://github.com/invivek26))
+
 ## 59.0.0
 
 ### Major Changes
