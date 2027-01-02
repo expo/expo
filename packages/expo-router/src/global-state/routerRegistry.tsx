@@ -3,6 +3,7 @@
 import { createContext, use } from 'react';
 
 import type { RouteNode } from '../Route';
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
 import type {
   NavigationAction,
@@ -20,9 +21,9 @@ export type RouterRegistryEntry = {
     action: NavigationAction
   ) => RouterActionResult<NavigationState> | RouterActionHandling.Unhandled | null;
   shouldActionChangeFocus?: (action: NavigationAction) => boolean;
-  // Whether the action preloads a blocked route, or opens a blocked route with no `redirectTo` route
+  // Set when the action preloads a blocked route, or opens a blocked route with no `redirectTo` route
   // that is not blocked.
-  isRejectedNavigation?: (action: NavigationAction) => boolean;
+  getRejection?: (action: NavigationAction) => NavigationRejection | undefined;
   getStateForRouteFocus?: (state: NavigationState, routeKey: string) => NavigationState;
   getBrowserHistoryForRouteFocus?: (
     previous: NavigationState,

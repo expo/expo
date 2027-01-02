@@ -3,6 +3,7 @@
 import * as Linking from 'expo-linking';
 import * as React from 'react';
 
+import { deliverNavigationRejection } from '../layouts/blockedRoutes';
 import { mark } from '../performance';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
 import type { NavigationAction } from '../react-navigation/routers';
@@ -10,11 +11,13 @@ import { assertSafeExternalHref } from '../utils/url';
 import type { BrowserHistoryAdapter } from './browserHistory.types';
 import { internalNavigationEvents } from './internalNavigationEvents';
 import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
-import type { NavigationTreeReport } from './useNavigationTreeReducer';
+import type { NavigationTreeReport, NavigationTreeReportEvent } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
 // React can replay the same operation with a new report event ID.
 const openedExternalUrlOperations = new WeakSet<object>();
+// Outlives `consumedIds`, because a replay can report a rejection again after it was consumed.
+const deliveredRejections = new Set<NavigationTreeReportEvent['id']>();
 
 function warnUnhandledAction(action: NavigationAction) {
   if (process.env.NODE_ENV === 'production' || warnedActions.has(action)) {
@@ -58,11 +61,11 @@ function warnUnhandledAction(action: NavigationAction) {
 
 export function useNavigationTreeReportEvents(
   report: NavigationTreeReport | undefined,
-  consumeReportEvents: (eventIds: readonly number[]) => void,
+  consumeReportEvents: (eventIds: readonly NavigationTreeReportEvent['id'][]) => void,
   browserHistory: BrowserHistoryAdapter
 ) {
   const emitterRegistry = React.use(GlobalRemovalEventEmitterRegistryContext)!;
-  const consumedIds = React.useRef(new Set<number>());
+  const consumedIds = React.useRef(new Set<NavigationTreeReportEvent['id']>());
 
   useClientLayoutEffect(() => {
     const reportIds = new Set(report?.events.map((event) => event.id));
@@ -75,7 +78,7 @@ export function useNavigationTreeReportEvents(
       return;
     }
 
-    const ids: number[] = [];
+    const ids: NavigationTreeReportEvent['id'][] = [];
     for (const event of report.events) {
       if (consumedIds.current.has(event.id)) {
         continue;
@@ -118,6 +121,12 @@ export function useNavigationTreeReportEvents(
               routeKey: event.routeKey,
               state: event.state,
             });
+            break;
+          case 'navigation-rejected':
+            if (!deliveredRejections.has(event.id)) {
+              deliveredRejections.add(event.id);
+              deliverNavigationRejection(event.rejection, event.href);
+            }
             break;
           case 'open-external-url':
             if (!openedExternalUrlOperations.has(event.identity)) {

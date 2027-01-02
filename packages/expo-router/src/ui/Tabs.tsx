@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { LocalRouteParamsContext, useRouteNode, useContextKey } from '../Route';
 import { useComponent } from '../fork/useComponent';
+import type { RejectHandlers } from '../layouts/BlockedRoutesContext';
 import { GuardContextProvider, type GuardedRedirects } from '../layouts/GuardContext';
 import { resolveHref } from '../link/href';
 import { usePreviewInfo } from '../link/preview/PreviewRouteContext';
@@ -48,6 +49,7 @@ export * from './TabSlot';
 export * from './TabTrigger';
 
 const emptyGuardedRedirects: GuardedRedirects = new Map();
+const emptyRejectHandlers: RejectHandlers = new Map();
 
 /**
  * Options to provide to the Tab Router.
@@ -244,7 +246,10 @@ export function useTabsWithTriggers(options: UseTabsWithTriggersOptions): TabsCo
 
   const NavigationContent = useComponent((children: React.ReactNode) => (
     // Headless tabs have no guards, so shadow parent guards whose route names may collide.
-    <GuardContextProvider node={routeNode} guardedRedirects={emptyGuardedRedirects}>
+    <GuardContextProvider
+      node={routeNode}
+      guardedRedirects={emptyGuardedRedirects}
+      rejectHandlers={emptyRejectHandlers}>
       <TabVisibilityRedirect state={state} descriptors={descriptors} backBehavior={backBehavior} />
       <TabTriggerMapContext.Provider value={triggerMap}>
         <TabNavigatorStatesContext.Provider value={navigatorStates}>

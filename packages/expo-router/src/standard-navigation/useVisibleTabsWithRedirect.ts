@@ -5,7 +5,7 @@ import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { useRouterActions } from '../global-state/useRouterActions';
 import { useResolvedGuard } from '../layouts/GuardContext';
-import { useBlockedReplacements } from '../layouts/blockedRoutes';
+import { useBlockedRoutes } from '../layouts/blockedRoutes';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { NavigatorStateContext } from '../react-navigation/core/useNavigationState';
 import {
@@ -55,7 +55,7 @@ export function useVisibleTabsWithRedirect<
   const routeNode = useRouteNode();
   const focusedRoute = routes.find((route) => route.key === focusedRouteKey);
   const guard = useResolvedGuard({ routeName: focusedRoute?.name });
-  const blockedReplacements = useBlockedReplacements(routeNode?.contextKey);
+  const blockedReplacements = useBlockedRoutes(routeNode?.contextKey)?.replacements;
 
   const visibleRoutes = useMemo(
     () =>

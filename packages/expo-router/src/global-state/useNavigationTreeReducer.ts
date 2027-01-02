@@ -5,7 +5,7 @@ import * as React from 'react';
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
-import { warnRejectedNavigation } from '../layouts/blockedRoutes';
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import { warnIfScreenParam } from '../navigationParams';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
 import type {
@@ -84,7 +84,7 @@ type TreeOperation =
     }
   | {
       type: 'REPORT_CONSUMED';
-      eventIds: readonly number[];
+      eventIds: readonly NavigationTreeReportEvent['id'][];
     };
 
 type Options = {
@@ -134,9 +134,18 @@ type NavigationTreeReportEventData =
     }
   | BrowserHistoryEvent;
 
-export type NavigationTreeReportEvent = NavigationTreeReportEventData & {
-  id: number;
+// React can give a replayed event the number of an event that was already consumed. The id of a
+// rejection comes from its action instead, so consuming one rejection never drops another.
+type NavigationRejectedReportEvent = {
+  type: 'navigation-rejected';
+  id: `rejected:${number}`;
+  href: string;
+  rejection: NavigationRejection;
 };
+
+export type NavigationTreeReportEvent =
+  | (NavigationTreeReportEventData & { id: number })
+  | NavigationRejectedReportEvent;
 
 type NavigationTreeResult = {
   state: NavigationState;
@@ -361,11 +370,16 @@ function reduceTree(
         return result;
       }
       if (resolution.status === 'rejected') {
-        if (options.event !== 'PRELOAD') {
-          // TODO(@ubax): move console side effects out of the reducer.
-          warnRejectedNavigation(operation.payload.originalHref ?? href);
-        }
-        return result;
+        return options.event === 'PRELOAD'
+          ? result
+          : appendReportEvents(result, [
+              {
+                type: 'navigation-rejected',
+                id: `rejected:${operation.actionId}`,
+                href: operation.payload.originalHref ?? href,
+                rejection: resolution.rejection,
+              },
+            ]);
       }
       if (resolution.status === 'external') {
         if (options.event === 'PRELOAD' || fromBrowserHistory) {
@@ -391,7 +405,7 @@ function reduceTree(
       );
     }
     case 'COMPUTED_ACTION': {
-      let action: NavigationAction | undefined;
+      let action: ReturnType<typeof operation.payload.compute>;
       try {
         action = operation.payload.compute(state, config.registry);
       } catch (error) {
@@ -405,6 +419,12 @@ function reduceTree(
       }
       if (!action) {
         return result;
+      }
+      if ('rejectedRouteName' in action) {
+        const { href, ...rejection } = action;
+        return appendReportEvents(result, [
+          { type: 'navigation-rejected', id: `rejected:${operation.actionId}`, href, rejection },
+        ]);
       }
       return reduceTree(
         result,
@@ -546,14 +566,14 @@ function reportUnhandledAction(
 
 function appendReportEvents(
   result: NavigationTreeResult,
-  events: NavigationTreeReportEventData[]
+  events: (NavigationTreeReportEventData | NavigationRejectedReportEvent)[]
 ): NavigationTreeResult {
   if (events.length === 0) {
     return result;
   }
   const eventsWithIds: NavigationTreeReportEvent[] = events.map((event, index) => ({
-    ...event,
     id: result.eventSeq + index,
+    ...event,
   }));
   return {
     ...result,
@@ -636,9 +656,11 @@ export function useNavigationTreeReducer({
   const resetNavigator = useLatestCallback((stateKey: string, routerType: string | undefined) => {
     reactDispatch({ type: 'NAVIGATOR_CHANGED', stateKey, routerType });
   });
-  const consumeReportEvents = useLatestCallback((eventIds: readonly number[]) => {
-    reactDispatch({ type: 'REPORT_CONSUMED', eventIds });
-  });
+  const consumeReportEvents = useLatestCallback(
+    (eventIds: readonly NavigationTreeReportEvent['id'][]) => {
+      reactDispatch({ type: 'REPORT_CONSUMED', eventIds });
+    }
+  );
 
   const processIntent = useLatestCallback((intent: QueuedRoutingIntent, inTransition = false) => {
     const deferrable = { inTransition };

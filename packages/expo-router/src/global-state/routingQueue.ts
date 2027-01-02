@@ -1,3 +1,4 @@
+import type { NavigationRejection } from '../layouts/BlockedRoutesContext';
 import { mark } from '../performance';
 import type { NavigationAction, NavigationState } from '../react-navigation/native';
 import type { RouterRegistry } from './routerRegistry';
@@ -21,7 +22,10 @@ export type RoutingIntent = (
   | {
       type: 'COMPUTED_ACTION';
       payload: {
-        compute: (state: NavigationState, registry: RouterRegistry) => NavigationAction | undefined;
+        compute: (
+          state: NavigationState,
+          registry: RouterRegistry
+        ) => NavigationAction | (NavigationRejection & { href: string }) | undefined;
         originKey?: string;
       };
     }

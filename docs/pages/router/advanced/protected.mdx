@@ -201,6 +201,43 @@ export default function AppLayout() {
 
 In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `upgrade`.
 
+## React to a blocked navigation
+
+> **info** Available in **SDK 59 and later**.
+
+Without `redirectTo`, a navigation to a protected route does nothing. Use the `onReject` prop to explain why, for example with a message. It receives the `href` that the navigation requested.
+
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+import { Alert } from 'react-native';
+
+const isVerified = false;
+
+export default function AppLayout() {
+  return (
+    <Stack>
+      <Stack.Screen name="index" />
+      <Stack.Protected
+        guard={isVerified}
+        onReject={({ href }) => Alert.alert('Verify your account', `You cannot open ${href} yet.`)}>
+        <Stack.Screen name="transfer" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+```
+
+Expo Router calls `onReject` once for each navigation that it rejects. When protected screens are nested, it calls only the `onReject` of the outermost guard that fails.
+
+Expo Router does not call `onReject` in these cases:
+
+- `redirectTo` handles the navigation. If the `redirectTo` route is also protected, Expo Router calls `onReject`.
+- The navigation is a prefetch.
+- The layout that contains the `Protected` component is not mounted yet. The navigation opens the anchor route of that layout instead.
+- The navigation uses a route name, such as `navigation.navigate('transfer')`, or the browser's back and forward buttons.
+
+> **warning** A `Redirect` navigates again each time its screen renders. If `onReject` updates state that this screen reads, the two can repeat without end.
+
 ## Tabs and Drawer
 
 Protected routes are also available for [Tabs](/router/advanced/tabs/) and [Drawer](/router/advanced/drawer/) navigators.

@@ -10,6 +10,11 @@ import type { Href } from '../types';
  */
 export type ProtectedRedirectRoute = { name: string; params?: object };
 
+export type ProtectedRejectEvent = {
+  /** The href that the navigation requested. */
+  href: string;
+};
+
 export type ProtectedProps = {
   guard: boolean;
   /**
@@ -21,6 +26,16 @@ export type ProtectedProps = {
    * screen redirects to.
    */
   redirectTo?: Href | (string & {}) | ProtectedRedirectRoute;
+  /**
+   * Called after a navigation to the protected screen is rejected, so the app can explain why
+   * nothing happened. It runs once for each rejected navigation, and replaces the development
+   * warning.
+   *
+   * It is not called when `redirectTo` handles the navigation, for a prefetch, or when the layout
+   * that contains this component is not mounted yet. When guards nest, only the outermost guard
+   * that fails is called.
+   */
+  onReject?: (event: ProtectedRejectEvent) => void;
   children?: ReactNode;
 };
 
