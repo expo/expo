@@ -18,8 +18,7 @@ import type {
 import type { RouteState } from '../react-navigation/routers/attachRouteState';
 import { createRouteKeyMinter, getChainFromRouteKey } from '../react-navigation/routers/stateKeys';
 import { isActionHandled } from '../react-navigation/routers/utils';
-import { findRouteNodeByName, getValidInitialRouteName } from '../routeNode';
-import { sortRoutesWithInitial } from '../sortRoutes';
+import { findRouteNodeByName, getSortedRouteNames, getValidInitialRouteName } from '../routeNode';
 import { getSingularId } from '../utils/getSingularId';
 import type { RouterRegistry, RouterRegistryEntry } from './routerRegistry';
 
@@ -312,9 +311,7 @@ function createDestinationState(
   const initialRouteName = getValidInitialRouteName(routeNode);
   // Sort like a mounted navigator does, so the route names match on mount and no
   // ROUTE_NAMES_CHANGED action is queued.
-  const routeNames = [...routeNode.children]
-    .sort(sortRoutesWithInitial(initialRouteName))
-    .map((child) => child.route);
+  const routeNames = getSortedRouteNames(routeNode);
   if (!targetRoute) {
     return markState(
       createInitialState({

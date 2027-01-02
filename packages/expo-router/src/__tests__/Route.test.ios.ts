@@ -1,7 +1,12 @@
 import type { RouteNode } from '../Route';
 import { sortRoutes, sortRoutesWithInitial } from '../Route';
 import { generateDynamic } from '../getRoutes';
-import { findRouteNodeAndParamsForState, getValidInitialRouteName } from '../routeNode';
+import { loadLayouts } from '../layoutAnchor';
+import {
+  findRouteNodeAndParamsForState,
+  getSortedRouteNames,
+  getValidInitialRouteName,
+} from '../routeNode';
 
 const asRouteNode = (route: string): RouteNode => {
   return {
@@ -131,6 +136,34 @@ describe(getValidInitialRouteName, () => {
 
   it('returns undefined without a route node', () => {
     expect(getValidInitialRouteName(null)).toBeUndefined();
+  });
+});
+
+describe(getSortedRouteNames, () => {
+  it('puts the anchor first and does not reorder the children of the node', () => {
+    const node = asLayoutNode('settings', [
+      asRouteNode('[id]'),
+      asRouteNode('index'),
+      asRouteNode('settings'),
+    ]);
+
+    expect(getSortedRouteNames(node)).toEqual(['settings', 'index', '[id]']);
+    expect(node.children.map(({ route }) => route)).toEqual(['[id]', 'index', 'settings']);
+  });
+
+  it('sorts again after a layout that was loading reveals its anchor', async () => {
+    const node: RouteNode = {
+      ...asLayoutNode('settings', [asRouteNode('index'), asRouteNode('settings')]),
+      // Like async routes on native, `loadRoute` returns a promise.
+      loadRoute(): any {
+        return Promise.resolve({ unstable_settings: { anchor: 'settings' } });
+      },
+    };
+
+    expect(getSortedRouteNames(node)).toEqual(['index', 'settings']);
+    await loadLayouts([node]);
+
+    expect(getSortedRouteNames(node)).toEqual(['settings', 'index']);
   });
 });
 

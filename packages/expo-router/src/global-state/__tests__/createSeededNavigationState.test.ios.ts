@@ -333,6 +333,16 @@ test('returns an already complete navigation state unchanged', () => {
   expect(completeNavigationState(state, routeNode)).toBe(state);
 });
 
+test('sorts the route names of a node once', () => {
+  const routeNode = node('root', [node('settings'), node('index')]);
+
+  const first = createSeededRootState(undefined, routeNode).routes[0]!.state!.routeNames;
+  const second = createSeededRootState(undefined, routeNode).routes[0]!.state!.routeNames;
+
+  expect(first).toEqual(['index', 'settings']);
+  expect(second).toBe(first);
+});
+
 test.each(['+not-found', '_sitemap'])('keeps the root %s route as a leaf', (name) => {
   const state = createSeededRootState(
     {
