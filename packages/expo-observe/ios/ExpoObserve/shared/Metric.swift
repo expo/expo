@@ -20,7 +20,7 @@ struct Metric: Codable, Sendable {
   let category: Metric.Category?
   let name: String
   let value: Double
-  var timestamp: String = Date.now.ISO8601Format()
+  var timestamp: String = Date.now.iso8601WithMilliseconds
   var routeName: String? = nil
   var updateId: String? = nil
   var params: AnyCodable? = nil
@@ -33,7 +33,7 @@ struct Metric: Codable, Sendable {
     category: Metric.Category?,
     name: String,
     value: Double,
-    timestamp: String = Date.now.ISO8601Format(),
+    timestamp: String = Date.now.iso8601WithMilliseconds,
     routeName: String? = nil,
     updateId: String? = nil,
     params: [String: Any]? = nil,

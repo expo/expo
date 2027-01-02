@@ -6,10 +6,10 @@ import Testing
 @Suite("LogRecord")
 struct LogRecordTests {
   @Test
-  func `default timestamp includes milliseconds`() throws {
+  func `default timestamp includes milliseconds`() {
     let timestamp = LogRecord(name: "event").timestamp
 
     #expect(timestamp.range(of: #"\.\d{3}Z$"#, options: .regularExpression) != nil)
-    _ = try Date.ISO8601FormatStyle().parse(timestamp)
+    #expect(Date(iso8601String: timestamp) != nil)
   }
 }

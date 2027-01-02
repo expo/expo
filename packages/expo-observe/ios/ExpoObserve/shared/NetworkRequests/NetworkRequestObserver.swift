@@ -101,7 +101,7 @@ final class NetworkRequestObserver: NetworkRequestObserverDelegate, @unchecked S
           "statusCode": redirect.statusCode,
           // Same ISO 8601 UTC shape as `startedAt`, with fractional seconds: hops within one
           // request are usually fractions of a second apart.
-          "respondedAt": redirect.respondedAt?.ISO8601Format(.init(includingFractionalSeconds: true)),
+          "respondedAt": redirect.respondedAt?.iso8601WithMilliseconds,
         ]
       },
     ]

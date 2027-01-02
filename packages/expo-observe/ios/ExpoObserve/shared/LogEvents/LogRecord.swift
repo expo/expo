@@ -15,7 +15,7 @@ struct LogRecord: Codable, Sendable {
   let droppedAttributesCount: Int
   /// Severity of the event.
   let severity: Severity
-  var timestamp: String = Date.now.ISO8601Format(.init(includingFractionalSeconds: true))
+  var timestamp: String = Date.now.iso8601WithMilliseconds
 
   init(
     name: String,
@@ -23,7 +23,7 @@ struct LogRecord: Codable, Sendable {
     attributes: [String: Any]? = nil,
     droppedAttributesCount: Int = 0,
     severity: Severity = .info,
-    timestamp: String = Date.now.ISO8601Format(.init(includingFractionalSeconds: true))
+    timestamp: String = Date.now.iso8601WithMilliseconds
   ) {
     self.name = name
     self.body = body

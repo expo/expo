@@ -8,7 +8,7 @@ struct JsMetric: Record {
   @Field var category: String = ""
   @Field var name: String = ""
   @Field var value: Double = 0
-  @Field var timestamp: String = Date.now.ISO8601Format()
+  @Field var timestamp: String = Date.now.iso8601WithMilliseconds
   @Field var routeName: String?
   @Field var updateId: String?
   @Field var params: [String: Any]?
@@ -32,7 +32,7 @@ struct SessionMetricInput: Record {
   @Field var category: String = ""
   @Field var name: String = ""
   @Field var value: Double = 0
-  @Field var timestamp: String = Date.now.ISO8601Format()
+  @Field var timestamp: String = Date.now.iso8601WithMilliseconds
   @Field var routeName: String?
   @Field var params: [String: Any]?
 
