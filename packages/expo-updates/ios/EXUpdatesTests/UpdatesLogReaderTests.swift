@@ -193,6 +193,26 @@ struct UpdatesLogReaderTests {
   }
 
   @Test
+  @MainActor
+  func `an entry for a system error has its domain and code`() async throws {
+    let epoch = Date()
+
+    logger.error(
+      .remoteCheckFailed,
+      cause: UpdatesError.remoteAppLoaderUnknownError(
+        cause: UpdatesError.fileDownloaderUnknownError(cause: URLError(.secureConnectionFailed))
+      )
+    )
+    try await Task.sleep(for: .seconds(0.1))
+
+    let entry = try #require(
+      logReader.getLogEntries(newerThan: epoch).compactMap { UpdatesLogEntry.create(from: $0) }.last
+    )
+    #expect(entry.values?["errorDomain"] == NSURLErrorDomain)
+    #expect(entry.values?["errorCode"] == "-1200")
+  }
+
+  @Test
   func `an entry written before log message keys has no key or values`() throws {
     let line = #"{"timestamp":1700000000000,"message":"Old message","code":"None","level":"warn"}"#
 

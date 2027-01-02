@@ -22,6 +22,7 @@ import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.*
+import javax.net.ssl.SSLPeerUnverifiedException
 
 @RunWith(RobolectricTestRunner::class)
 class UpdatesLoggingTest {
@@ -105,7 +106,10 @@ class UpdatesLoggingTest {
     val logs = UpdatesLogReader(filesDirectory).getLogEntries(Date(now.time - 5000))
     val entry = UpdatesLogEntry.create(logs.last())!!
     Assert.assertEquals("reaper.assetDeleteFailed", entry.key)
-    Assert.assertEquals(mapOf("path" to "/tmp/a.png", "cause" to "Permission denied"), entry.values)
+    Assert.assertEquals(
+      mapOf("path" to "/tmp/a.png", "cause" to "Permission denied", "errorClass" to "java.io.IOException"),
+      entry.values
+    )
     Assert.assertEquals("Error deleting asset at /tmp/a.png: Permission denied", entry.message)
     Assert.assertEquals("None", entry.code)
     Assert.assertEquals("warn", entry.level)
@@ -115,6 +119,20 @@ class UpdatesLoggingTest {
     Assert.assertEquals("reaper.assetDeleteFailed", bundle.getString("key"))
     Assert.assertEquals("/tmp/a.png", bundle.getBundle("values")?.getString("path"))
     Assert.assertEquals("Permission denied", bundle.getBundle("values")?.getString("cause"))
+  }
+
+  @Test
+  fun `the root cause class is that of the innermost cause`() {
+    val error = IOException("Failed to download remote update", SSLPeerUnverifiedException("Hostname not verified"))
+
+    Assert.assertEquals("javax.net.ssl.SSLPeerUnverifiedException", UpdatesLogger.rootCauseClassName(error))
+  }
+
+  @Test
+  fun `a root cause outside the platform packages takes the name of its platform superclass`() {
+    class BundledLibraryException : IOException("stream was reset")
+
+    Assert.assertEquals("java.io.IOException", UpdatesLogger.rootCauseClassName(IOException("Load error", BundledLibraryException())))
   }
 
   @Test

@@ -120,7 +120,8 @@ public final class UpdatesLogger: NSObject {
 
   /**
    Logs a warning with the key and template of `message`. The template is filled from `values`, and
-   from `cause` for its `{cause}` placeholder when `values` has no `cause`.
+   from `cause` for its `{cause}` placeholder when `values` has no `cause`. When `cause` ends in a
+   system error, the values of the entry also have its `errorDomain` and `errorCode`.
    */
   func warn(
     _ message: UpdatesLogMessage,
@@ -214,6 +215,19 @@ public final class UpdatesLogger: NSObject {
     return result + rest
   }
 
+  /**
+   The error at the end of the cause chain of `error`, when it is not an `UpdatesError`: the system
+   error that the failure started with. Its domain and code name it, where its description is
+   localized text.
+   */
+  static func underlyingError(of error: Error) -> NSError? {
+    var current = error
+    while let cause = (current as? UpdatesError)?.cause {
+      current = cause
+    }
+    return current is UpdatesError ? nil : current as NSError
+  }
+
   private func isCodeSigningFailure(_ error: Error) -> Bool {
     var current: Error? = error
     while let error = current {
@@ -256,8 +270,14 @@ public final class UpdatesLogger: NSObject {
     assetId: String?
   ) -> String {
     var values = values
-    if let cause, values["cause"] == nil {
-      values["cause"] = cause.localizedDescription
+    if let cause {
+      if values["cause"] == nil {
+        values["cause"] = cause.localizedDescription
+      }
+      if let underlying = UpdatesLogger.underlyingError(of: cause) {
+        values["errorDomain"] = values["errorDomain"] ?? underlying.domain
+        values["errorCode"] = values["errorCode"] ?? String(underlying.code)
+      }
     }
     // Only for error and fatal logs
     let symbols = (level == .error || level == .fatal) ? UpdatesLogEntry.currentStackTrace() : nil
