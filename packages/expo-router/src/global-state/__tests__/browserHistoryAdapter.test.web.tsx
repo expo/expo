@@ -120,3 +120,63 @@ test('keeps the redirect entry current until the external replacement commits', 
   await settle();
   expect(stubWindow.location.pathname).toBe('/before');
 });
+
+test('keeps a queued replacement on the target entry when popstate arrives after 100ms', async () => {
+  jest.useFakeTimers();
+  const originalGo = stubWindow.history.go.bind(stubWindow.history);
+  const goSpy = jest.spyOn(stubWindow.history, 'go').mockImplementation((delta: number) => {
+    // Simulate a busy browser performing the traversal 300ms after history.go().
+    setTimeout(() => originalGo(delta), 300);
+  });
+
+  try {
+    const adapter = createBrowserHistoryAdapter();
+    adapter.apply({ type: 'browser-history', op: 'replace', entryId: 'a', path: '/a' });
+    adapter.apply({ type: 'browser-history', op: 'push', entryId: 'b', path: '/b' });
+    adapter.apply({ type: 'browser-history', op: 'push', entryId: 'c', path: '/c' });
+    await jest.advanceTimersByTimeAsync(0);
+    expect(stubWindow.location.pathname).toBe('/c');
+
+    adapter.apply({ type: 'browser-history', op: 'go', delta: -2 });
+    adapter.apply({ type: 'browser-history', op: 'replace', entryId: 'a', path: '/dismissed' });
+
+    // The queued replacement must not run on entry C while the traversal is still pending.
+    await jest.advanceTimersByTimeAsync(100);
+    expect(stubWindow.location.pathname).toBe('/c');
+
+    await jest.advanceTimersByTimeAsync(250);
+    expect(stubWindow.location.pathname).toBe('/dismissed');
+    expect(stubWindow.history.state).toEqual({ id: 'a' });
+
+    goSpy.mockRestore();
+    stubWindow.history.forward();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(stubWindow.location.pathname).toBe('/b');
+    stubWindow.history.forward();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(stubWindow.location.pathname).toBe('/c');
+  } finally {
+    goSpy.mockRestore();
+    jest.useRealTimers();
+  }
+});
+
+test('resolves a history.go() that cannot navigate after the 1s fallback', async () => {
+  jest.useFakeTimers();
+  try {
+    const adapter = createBrowserHistoryAdapter();
+    adapter.apply({ type: 'browser-history', op: 'replace', entryId: 'a', path: '/a' });
+    await jest.advanceTimersByTimeAsync(0);
+
+    adapter.apply({ type: 'browser-history', op: 'go', delta: -1 });
+    adapter.apply({ type: 'browser-history', op: 'push', entryId: 'b', path: '/b' });
+
+    await jest.advanceTimersByTimeAsync(999);
+    expect(stubWindow.location.pathname).toBe('/a');
+
+    await jest.advanceTimersByTimeAsync(1);
+    expect(stubWindow.location.pathname).toBe('/b');
+  } finally {
+    jest.useRealTimers();
+  }
+});
