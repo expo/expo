@@ -68,7 +68,21 @@ This applies the Kotlin compiler plugin that reads the `@ExpoModule` and `@JS` a
 
 ## Remove the module list from the module config
 
-Autolinking finds the modules that use Expo Modules API 2.0 without a list. On Android, the Kotlin compiler plugin registers them. On iOS, autolinking scans the Swift source files of the module for `@ExpoModule` classes. So, in **expo-module.config.json**, remove the `apple` and `android` objects that hold the `modules` lists. Keep the `platforms` list. For example, a module for Android, iOS, and web has this config:
+In the first step, `create-expo-module` lists the module class of each platform in **expo-module.config.json**:
+
+```json expo-module.config.json
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["MyModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.mymodule.MyModule"]
+  }
+}
+```
+
+Expo Modules API 2.0 doesn't need these lists. Autolinking finds the classes marked with `@ExpoModule`, which you add in the next step. Remove the `apple` and `android` objects, and keep `platforms`:
 
 ```json expo-module.config.json
 {
@@ -76,7 +90,9 @@ Autolinking finds the modules that use Expo Modules API 2.0 without a list. On A
 }
 ```
 
-> **warning** On iOS, a `modules` list turns off the scan, even an empty list. If the package also has a module that uses the [module definition domain-specific language (DSL)](/modules/module-api/), keep that module in the `modules` list of its platform. On iOS, also add the `@ExpoModule` class to the `apple.modules` list.
+> **warning** On iOS, autolinking doesn't look for `@ExpoModule` classes if the config has an `apple.modules` list, even an empty one.
+
+If the package also has a module that uses the [module definition domain-specific language (DSL)](/modules/module-api/), keep that module in the `modules` list of its platform. On iOS, also add the `@ExpoModule` class to the `apple.modules` list.
 
 </Step>
 
