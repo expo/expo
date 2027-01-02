@@ -1231,6 +1231,32 @@ it(`removes unused exports`, async () => {
   `);
 });
 
+it(`keeps exported bindings that are only assigned`, async () => {
+  const [, [artifact]] = await serializeShakingAsync({
+    'index.js': `
+          import { init } from './b';
+          console.log(init());
+        `,
+    'b.js': `
+          export let assignedOnly;
+          export let viaDestructuring;
+          export const unusedThing = 'UNUSED_MARKER';
+
+          export function init() {
+            assignedOnly = 'ok';
+            ({ viaDestructuring } = { viaDestructuring: 'ok' });
+            return 'init() ran';
+          }
+        `,
+  });
+
+  // The declarations must stay, or the assignments in init() write to
+  // undeclared names and throw in strict mode.
+  expect(artifact.source).toMatch(/(let|var) assignedOnly/);
+  expect(artifact.source).toMatch(/(let|var) viaDestructuring/);
+  expect(artifact.source).not.toMatch('UNUSED_MARKER');
+});
+
 // This test accounts for removing an unused export that references another unused export.
 it(`removes deeply nested unused exports`, async () => {
   const [, [artifact]] = await serializeShakingAsync(

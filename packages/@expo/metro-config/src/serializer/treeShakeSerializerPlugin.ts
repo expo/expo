@@ -114,6 +114,17 @@ function getExportsThatAreNotUsedInModule(ast: types.File) {
 
   // Second pass: find all used identifiers
   traverse(ast, {
+    Program(path) {
+      // A plain assignment target is not a ReferencedIdentifier, so an
+      // exported binding that the module only assigns would count as
+      // unused and lose its declaration, leaving a write to an
+      // undeclared name in the bundle. Count reassigned bindings as used.
+      for (const [name, binding] of Object.entries(path.scope.bindings)) {
+        if (binding.constantViolations.length > 0) {
+          usedIdentifiers.add(name);
+        }
+      }
+    },
     ReferencedIdentifier(path) {
       usedIdentifiers.add(path.node.name);
     },
