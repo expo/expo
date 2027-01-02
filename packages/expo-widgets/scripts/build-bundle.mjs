@@ -39,31 +39,48 @@ const appBundlePath = path.resolve(projectRoot, bundleOutput ?? defaultBundleOut
 await fs.promises.rm(appBundlePath, { recursive: true, force: true });
 await fs.promises.mkdir(path.dirname(appBundlePath), { recursive: true });
 
-const result = await spawn(
-  nodePath,
-  [
-    require.resolve('expo/bin/cli'),
-    'export:embed',
-    '--platform',
-    platform,
-    '--bundle-output',
-    appBundlePath,
-    '--entry-file',
-    path.join(__dirname, '../bundle/index.ts'),
-    '--dev',
-    'false',
-    '--skip-server',
-  ],
-  {
-    stdio: 'inherit',
-    cwd: projectRoot,
-    env: {
-      ...process.env,
-      EXPO_OVERRIDE_METRO_CONFIG: path.join(__dirname, '../metro.config.js'),
-    },
-  }
-);
+function exportBundle(outputPath, extraArguments = []) {
+  return spawn(
+    nodePath,
+    [
+      require.resolve('expo/bin/cli'),
+      'export:embed',
+      '--platform',
+      platform,
+      '--bundle-output',
+      outputPath,
+      '--entry-file',
+      path.join(__dirname, '../bundle/index.ts'),
+      '--dev',
+      'false',
+      '--skip-server',
+      ...extraArguments,
+    ],
+    {
+      stdio: 'inherit',
+      cwd: projectRoot,
+      env: {
+        ...process.env,
+        EXPO_OVERRIDE_METRO_CONFIG: path.join(__dirname, '../metro.config.js'),
+      },
+    }
+  );
+}
+
+const result = await exportBundle(appBundlePath);
 
 if (result.error) {
   process.exit(1);
+}
+
+if (platform === 'ios') {
+  const bytecodePath = path.join(path.dirname(appBundlePath), 'ExpoWidgets.hbc');
+  await fs.promises.rm(bytecodePath, { force: true });
+  try {
+    await exportBundle(bytecodePath, ['--bytecode']);
+  } catch (error) {
+    console.warn(
+      `expo-widgets: The widget runtime bundle could not be compiled to Hermes bytecode (${error.message}). The build continues without ExpoWidgets.hbc. See the output of expo export:embed above for the cause.`
+    );
+  }
 }
