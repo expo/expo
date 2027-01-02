@@ -66,46 +66,63 @@ public final class UpdatesReaper: NSObject {
       logger.info(message: "Deleted assets and updates from SQLite in \(beginDeleteFromDatabase.timeIntervalSinceNow * -1000) ms")
 
       FileDownloader.assetFilesQueue.async {
-        var deletedAssets = 0
-        var erroredAssets: [UpdateAsset] = []
-
-        let beginDeleteAssets = Date()
-        for asset in assetsForDeletion {
-          guard UpdatesUtils.isSafeFilename(asset.filename) else {
-            logger.warn(.reaperUnsafePath, values: ["filename": asset.filename])
-            continue
-          }
-          let localUrl = directory.appendingPathComponent(asset.filename)
-          if FileManager.default.fileExists(atPath: localUrl.path) {
-            do {
-              try FileManager.default.removeItem(at: localUrl)
-              deletedAssets += 1
-            } catch {
-              logger.warn(.reaperAssetDeleteFailed, cause: error, values: ["path": localUrl.path, "retry": "false"])
-              erroredAssets.append(asset)
-            }
-          } else {
-            deletedAssets += 1
-          }
+        deleteFiles(ofAssets: assetsForDeletion, inDirectory: directory, logger: logger) { error, path, isRetry in
+          logger.warn(.reaperAssetDeleteFailed, cause: error, values: ["path": path, "retry": isRetry ? "true" : "false"])
         }
-        logger.info(message: "Deleted \(deletedAssets) assets from disk in \(beginDeleteAssets.timeIntervalSinceNow * -1000) ms")
-
-        // retry errored deletions
-        let beginRetryDeletes = Date()
-        for asset in erroredAssets {
-          let localUrl = directory.appendingPathComponent(asset.filename)
-          if FileManager.default.fileExists(atPath: localUrl.path) {
-            do {
-              try FileManager.default.removeItem(at: localUrl)
-            } catch {
-              logger.warn(.reaperAssetDeleteFailed, cause: error, values: ["path": localUrl.path, "retry": "true"])
-            }
-          }
-        }
-
-        logger.info(message: "Retried deleting assets from disk in \(beginRetryDeletes.timeIntervalSinceNow * -1000) ms")
       }
     }
+  }
+
+  /**
+   * Deletes the files of assets that `UpdatesDatabase.deleteUnusedAssets` removed from the database.
+   * A deletion that fails is tried once more, and `deleteFailed` is called for each failed attempt.
+   *
+   * Must be called on `FileDownloader.assetFilesQueue`.
+   */
+  internal static func deleteFiles(
+    ofAssets assets: [UpdateAsset],
+    inDirectory directory: URL,
+    logger: UpdatesLogger,
+    deleteFailed: (_ error: Error, _ path: String, _ isRetry: Bool) -> Void
+  ) {
+    var deletedAssets = 0
+    var erroredAssets: [UpdateAsset] = []
+
+    let beginDeleteAssets = Date()
+    for asset in assets {
+      guard UpdatesUtils.isSafeFilename(asset.filename) else {
+        logger.warn(.reaperUnsafePath, values: ["filename": asset.filename])
+        continue
+      }
+      let localUrl = directory.appendingPathComponent(asset.filename)
+      if FileManager.default.fileExists(atPath: localUrl.path) {
+        do {
+          try FileManager.default.removeItem(at: localUrl)
+          deletedAssets += 1
+        } catch {
+          deleteFailed(error, localUrl.path, /* isRetry */ false)
+          erroredAssets.append(asset)
+        }
+      } else {
+        deletedAssets += 1
+      }
+    }
+    logger.info(message: "Deleted \(deletedAssets) assets from disk in \(beginDeleteAssets.timeIntervalSinceNow * -1000) ms")
+
+    // retry errored deletions
+    let beginRetryDeletes = Date()
+    for asset in erroredAssets {
+      let localUrl = directory.appendingPathComponent(asset.filename)
+      if FileManager.default.fileExists(atPath: localUrl.path) {
+        do {
+          try FileManager.default.removeItem(at: localUrl)
+        } catch {
+          deleteFailed(error, localUrl.path, /* isRetry */ true)
+        }
+      }
+    }
+
+    logger.info(message: "Retried deleting assets from disk in \(beginRetryDeletes.timeIntervalSinceNow * -1000) ms")
   }
 }
 

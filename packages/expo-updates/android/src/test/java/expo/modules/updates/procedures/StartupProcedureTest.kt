@@ -8,6 +8,7 @@ import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.UpdatesConfiguration.CheckAutomaticallyConfiguration
 import expo.modules.updates.db.BuildData
 import expo.modules.updates.db.UpdatesDatabase
+import expo.modules.updates.db.entity.AssetEntity
 import expo.modules.updates.db.entity.UpdateEntity
 import expo.modules.updates.launcher.Launcher
 import expo.modules.updates.loader.LoaderTask
@@ -28,6 +29,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 import java.util.Date
 import java.util.UUID
 
@@ -78,6 +80,22 @@ class StartupProcedureTest {
   }
 
   @Test
+  fun `run deletes stored assets from the updates directory when stored build data is inconsistent`() = runTest {
+    val config = createUpdatesConfiguration(channel = "default")
+    val update = testUpdate(config.scopeKey)
+    database.updateDao().insertUpdate(update)
+    val updatesDirectory = temporaryFolder.newFolder(".expo-internal")
+    val assetFile = File(updatesDirectory, "bundle").apply { writeText("stored by the previous build") }
+    database.assetDao().insertAssets(listOf(AssetEntity("bundle", null).apply { relativePath = "bundle" }), update)
+    BuildData.setBuildDataInDatabase(database, createUpdatesConfiguration(channel = "preview"))
+
+    runStartupProcedure(config, updatesDirectory)
+
+    Assert.assertTrue(database.assetDao().loadAllAssets().isEmpty())
+    Assert.assertFalse(assetFile.exists())
+  }
+
+  @Test
   fun `run keeps updates when stored build data is consistent`() = runTest {
     val config = createUpdatesConfiguration(channel = "default")
     database.updateDao().insertUpdate(testUpdate(config.scopeKey))
@@ -89,7 +107,7 @@ class StartupProcedureTest {
   }
 
   @Test
-  fun `run skips the build data check when an updates override is set`() = runTest {
+  fun `run ignores channel changes when an updates override is set`() = runTest {
     val config = createUpdatesConfiguration(channel = "default", hasUpdatesOverride = true)
     database.updateDao().insertUpdate(testUpdate(config.scopeKey))
     BuildData.setBuildDataInDatabase(database, createUpdatesConfiguration(channel = "preview"))
@@ -99,12 +117,28 @@ class StartupProcedureTest {
     Assert.assertEquals(1, database.updateDao().loadAllUpdates().size)
   }
 
-  private suspend fun runStartupProcedure(config: UpdatesConfiguration) {
+  @Test
+  fun `run clears updates on key rotation even with a saved override`() = runTest {
+    val config = createUpdatesConfiguration(channel = "default", hasUpdatesOverride = true)
+      .copy(codeSigningCertificate = "new certificate")
+    database.updateDao().insertUpdate(testUpdate(config.scopeKey))
+    BuildData.setBuildDataInDatabase(database, config.copy(codeSigningCertificate = "old certificate"))
+
+    runStartupProcedure(config)
+
+    Assert.assertTrue(database.updateDao().loadAllUpdates().isEmpty())
+    Assert.assertTrue(BuildData.isBuildDataConsistent(config, BuildData.getBuildDataFromDatabase(database, config.scopeKey)!!))
+  }
+
+  private suspend fun runStartupProcedure(
+    config: UpdatesConfiguration,
+    updatesDirectory: File = temporaryFolder.newFolder(".expo-internal")
+  ) {
     val procedure = StartupProcedure(
       context,
       config,
       database,
-      temporaryFolder.newFolder(".expo-internal"),
+      updatesDirectory,
       mockk(relaxed = true),
       mockk(relaxed = true),
       UpdatesLogger(context.filesDir),
