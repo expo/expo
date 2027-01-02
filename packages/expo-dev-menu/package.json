@@ -20,7 +20,6 @@
     "url": "https://github.com/expo/expo.git",
     "directory": "packages/expo-dev-menu"
   },
-  "sideEffects": false,
   "main": "build/DevMenu.js",
   "types": "build/DevMenu.d.ts",
   "scripts": {
@@ -32,6 +31,7 @@
     "lint": "oxlint --config oxlint.config.mjs .",
     "format": "expo-module format",
     "prepack": "expo-module prepack",
+    "test": "jest",
     "prepublishOnly": "expo-module prepublishOnly",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -b tsconfig.all.json"
@@ -52,5 +52,8 @@
   "peerDependencies": {
     "expo": "*",
     "react-native": "*"
+  },
+  "jest": {
+    "preset": "@expo/internal-scripts"
   }
 }
