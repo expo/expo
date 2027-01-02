@@ -150,6 +150,12 @@ export async function coolDownAsync(browserPackage?: string): Promise<WebBrowser
  * On iOS:
  * - If the user closed the web browser, the Promise resolves with `{ type: 'cancel' }`.
  * - If the browser is closed using [`dismissBrowser`](#webbrowserdismissbrowser), the Promise resolves with `{ type: 'dismiss' }`.
+ *
+ * On web:
+ * - Resolves with `{ type: 'opened' }` when the popup window was opened.
+ * - Rejects with [`ERR_WEB_BROWSER_BLOCKED`](#err_web_browser_blocked) when the browser blocked the popup, for example in an in-app browser
+ * or when not called from a user interaction. When `noopener` or `noreferrer` is set in `windowFeatures`, the browser does not report a blocked popup,
+ * so the promise always resolves with `{ type: 'opened' }`.
  */
 export async function openBrowserAsync(
   url: string,
