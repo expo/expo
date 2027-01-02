@@ -210,6 +210,57 @@ describe('Database', () => {
     }
   );
 
+  it.each(['async', 'sync'] as const)(
+    '%s transaction that fails to begin does not roll back the open transaction',
+    async (mode) => {
+      const database = await openDatabaseAsync(':memory:');
+      db = database;
+      await database.execAsync('CREATE TABLE test (value TEXT NOT NULL)');
+      let markInserted!: () => void;
+      const inserted = new Promise<void>((resolve) => (markInserted = resolve));
+      let finishFirst!: () => void;
+      const firstCanFinish = new Promise<void>((resolve) => (finishFirst = resolve));
+
+      const first = database.withTransactionAsync(async () => {
+        await database.runAsync('INSERT INTO test (value) VALUES (?)', 'first');
+        markInserted();
+        await firstCanFinish;
+      });
+      await inserted;
+
+      if (mode === 'sync') {
+        expect(() => database.withTransactionSync(() => {})).toThrow(/within a transaction/);
+      } else {
+        await expect(database.withTransactionAsync(async () => {})).rejects.toThrow(
+          /within a transaction/
+        );
+      }
+      expect(await database.isInTransactionAsync()).toBe(true);
+
+      finishFirst();
+      await first;
+      expect(await database.getAllAsync('SELECT value FROM test')).toEqual([{ value: 'first' }]);
+    }
+  );
+
+  it('withExclusiveTransactionAsync should reject when the task throws a falsy value', async () => {
+    // Exclusive transactions open a separate connection, so use a file database.
+    const database = await openDatabaseAsync('test.db');
+    db = database;
+    await database.execAsync(`
+DROP TABLE IF EXISTS test;
+CREATE TABLE test (value TEXT NOT NULL);
+  `);
+
+    await expect(
+      database.withExclusiveTransactionAsync(async (txn) => {
+        await txn.runAsync('INSERT INTO test (value) VALUES (?)', 'rolled back');
+        throw undefined;
+      })
+    ).rejects.toBeUndefined();
+    expect(await database.getAllAsync('SELECT value FROM test')).toEqual([]);
+  });
+
   it('withTransactionAsync could possibly have other async queries interrupted inside the transaction', async () => {
     db = await openDatabaseAsync('test.db');
     await db.execAsync(`

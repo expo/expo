@@ -4,12 +4,15 @@ import { NativeEventEmitter, Platform } from 'react-native';
 import type { EventSubscription } from './EventEmitter';
 
 const nativeEmitterSubscriptionKey = '@@nativeEmitterSubscription@@' as const;
+const eventNameKey = '@@eventName@@' as const;
 
 type SubscriptionState = {
   // NOTE(@kitten): Since this is legacy/deprecated, we don't need to be exact about types here
   [Key in typeof nativeEmitterSubscriptionKey]?: {
     remove?(): void;
   };
+} & {
+  [Key in typeof eventNameKey]?: string;
 } & EventSubscription;
 
 type NativeModule = {
@@ -28,6 +31,8 @@ type NativeModule = {
  */
 export class LegacyEventEmitter {
   _listenerCount = 0;
+
+  _subscriptions = new Map<string, Set<EventSubscription>>();
 
   // @ts-expect-error
   _nativeModule: NativeModule;
@@ -61,30 +66,26 @@ export class LegacyEventEmitter {
     );
     const subscription: SubscriptionState = {
       [nativeEmitterSubscriptionKey]: nativeEmitterSubscription,
+      [eventNameKey]: eventName,
       remove: () => {
         this.removeSubscription(subscription);
       },
     };
+    let subscriptions = this._subscriptions.get(eventName);
+    if (!subscriptions) {
+      subscriptions = new Set();
+      this._subscriptions.set(eventName, subscriptions);
+    }
+    subscriptions.add(subscription);
     return subscription;
   }
 
   removeAllListeners(eventName: string): void {
-    // @ts-ignore: the EventEmitter interface has been changed in react-native@0.64.0
-    const removedListenerCount = this._eventEmitter.listenerCount
-      ? // @ts-ignore: this is available since 0.64
-        this._eventEmitter.listenerCount(eventName)
-      : // @ts-ignore: this is available in older versions
-        this._eventEmitter.listeners(eventName).length;
-    this._eventEmitter.removeAllListeners(eventName);
-    this._listenerCount -= removedListenerCount;
-    invariant(
-      this._listenerCount >= 0,
-      `EventEmitter must have a non-negative number of listeners`
-    );
-
-    if (!this._listenerCount && Platform.OS !== 'ios' && this._nativeModule.stopObserving) {
-      this._nativeModule.stopObserving();
+    // Remove the subscriptions one by one, so that a later `remove()` call on one of them is a no-op.
+    for (const subscription of [...(this._subscriptions.get(eventName) ?? [])]) {
+      this.removeSubscription(subscription);
     }
+    this._eventEmitter.removeAllListeners(eventName);
   }
 
   removeSubscription(subscription: EventSubscription): void {
@@ -98,6 +99,17 @@ export class LegacyEventEmitter {
       nativeEmitterSubscription.remove?.();
     }
     this._listenerCount--;
+    invariant(
+      this._listenerCount >= 0,
+      `EventEmitter must have a non-negative number of listeners`
+    );
+
+    const eventName = state[eventNameKey]!;
+    const subscriptions = this._subscriptions.get(eventName);
+    subscriptions?.delete(subscription);
+    if (!subscriptions?.size) {
+      this._subscriptions.delete(eventName);
+    }
 
     // Ensure that the emitter's internal state remains correct even if `removeSubscription` is
     // called again with the same subscription
