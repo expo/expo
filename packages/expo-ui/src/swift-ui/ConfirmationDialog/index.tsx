@@ -63,7 +63,7 @@ function Message(props: { children: React.ReactNode }) {
 /**
  * `ConfirmationDialog` presents a confirmation dialog with a title, optional message, and action buttons.
  *
- * @see https://developer.apple.com/documentation/swiftui/view/confirmationdialog(_:ispresented:titlevisibility:actions:message:)
+ * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/confirmationdialog(_:ispresented:titlevisibility:actions:message:)).
  */
 function ConfirmationDialog(props: ConfirmationDialogProps) {
   const { onIsPresentedChange, children, ...restProps } = props;

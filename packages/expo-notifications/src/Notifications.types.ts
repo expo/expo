@@ -837,7 +837,7 @@ export type NotificationCategoryOptions = {
    */
   previewPlaceholder?: string;
   /**
-   * Array of [Intent Class Identifiers](https://developer.apple.com/documentation/sirikit/intent_class_identifiers). When a notification is delivered,
+   * Array of [Intent Class Identifiers](https://developer.apple.com/documentation/sirikit/intent-class-identifiers). When a notification is delivered,
    * the presence of an intent identifier lets the system know that the notification is potentially related to the handling of a request made through Siri.
    * @default []
    */

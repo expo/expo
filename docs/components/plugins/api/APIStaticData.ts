@@ -418,7 +418,8 @@ export const hardcodedTypeLinks: Record<string, string> = {
   MouseEvent: 'https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent',
   NativeStackNavigationEventMap: '/versions/latest/sdk/router/#nativestacknavigationeventmap',
   NativeStackNavigationOptions: 'https://reactnavigation.org/docs/native-stack-navigator#options',
-  NavigationContainerRef: 'https://reactnavigation.org/docs/navigating-without-navigation-prop',
+  NavigationContainerRef:
+    'https://reactnavigation.org/docs/navigation-container#methods-on-the-ref',
   NavigationOptions: 'https://reactnavigation.org/docs/screen-options/',
   NavigationState: 'https://reactnavigation.org/docs/navigation-state',
   NavigatorID: 'https://reactnavigation.org/docs/custom-navigators/#type-checking-navigators',
@@ -426,7 +427,8 @@ export const hardcodedTypeLinks: Record<string, string> = {
   Omit: 'https://www.typescriptlang.org/docs/handbook/utility-types.html#omittype-keys',
   OrientationChangeListener:
     '/versions/latest/sdk/screen-orientation/#orientationchangelistenerevent',
-  PackagerAsset: 'https://github.com/facebook/react-native/blob/main/packages/assets/registry.js',
+  PackagerAsset:
+    'https://github.com/facebook/react-native/blob/main/packages/react-native/src/private/assets/AssetRegistry.js',
   PagedInfo: '/versions/latest/sdk/media-library-legacy/#pagedinfo',
   Partial: 'https://www.typescriptlang.org/docs/handbook/utility-types.html#partialtype',
   PedometerUpdateCallback: '/versions/latest/sdk/pedometer/#pedometerupdatecallbackresult',
@@ -491,7 +493,7 @@ export const hardcodedTypeLinks: Record<string, string> = {
   TaskManagerError: '/versions/latest/sdk/task-manager/#taskmanagererror',
   TaskManagerTaskExecutor: '/versions/latest/sdk/task-manager/#taskmanagertaskexecutorbody',
   TemplateStringsArray:
-    'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/TemplateStringsArray',
+    'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Template_literals#tagged_templates',
   Text: 'https://reactnative.dev/docs/text',
   TextProps: 'https://reactnative.dev/docs/text#props',
   TextStyle: 'https://reactnative.dev/docs/text-style-props',

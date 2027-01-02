@@ -14,7 +14,7 @@ import {
 } from './elements';
 
 /**
- * For full list of supported props, see [`SplitHostProps`](http://github.com/software-mansion/react-native-screens/blob/main/src/components/gamma/split/SplitHost.types.ts#L117)
+ * For full list of supported props, see [`SplitHostProps`](https://github.com/software-mansion/react-native-screens/blob/main/src/components/split/SplitHost.types.ts)
  */
 export interface SplitViewProps extends Omit<SplitHostProps, 'children'> {
   children?: ReactNode;

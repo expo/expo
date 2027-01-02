@@ -23,7 +23,7 @@ import { createModifier, createModifierWithEventListener } from './createModifie
  * @platform ios 18.0+
  * @platform tvos 18.0+
  *
- * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:_:)).
+ * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/onscrollgeometrychange(for:of:action:)).
  *
  * @example
  * ```tsx

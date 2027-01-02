@@ -587,7 +587,7 @@ export const tint = (tint: ShapeStyle) => createModifier('tint', { tint: resolve
 /**
  * Hides or shows a view.
  * @param hidden - Whether the view should be hidden.
- * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/hidden(_:)).
+ * @see Official [SwiftUI documentation](https://developer.apple.com/documentation/swiftui/view/hidden()).
  */
 export const hidden = (hidden: boolean = true) => createModifier('hidden', { hidden });
 
