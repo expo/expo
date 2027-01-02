@@ -63,7 +63,9 @@ internal final class ExpoCalendarEvent: ExpoCalendarItem {
       throw ItemNoLongerExistsException()
     }
 
+    let identifier = calendarEvent.calendarItemIdentifier
     try eventStore.remove(calendarEvent, span: self.span ?? .thisEvent)
+    self.cachedId = identifier
     self.event = nil
   }
 

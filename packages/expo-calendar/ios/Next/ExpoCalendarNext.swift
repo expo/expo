@@ -7,6 +7,11 @@ internal final class ExpoCalendar: SharedObject {
     return CalendarModule.sharedEventStore
   }
   var calendar: EKCalendar?
+  private(set) var cachedId: String?
+
+  var id: String? {
+    return calendar?.calendarIdentifier ?? cachedId
+  }
 
   init(id: String) {
     super.init()
@@ -75,7 +80,9 @@ internal final class ExpoCalendar: SharedObject {
     guard let calendar = self.calendar else {
       throw CalendarNoLongerExistsException()
     }
+    let identifier = calendar.calendarIdentifier
     try eventStore.removeCalendar(calendar, commit: true)
+    self.cachedId = identifier
     self.calendar = nil
   }
 

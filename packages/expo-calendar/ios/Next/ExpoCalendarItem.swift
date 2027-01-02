@@ -7,8 +7,14 @@ internal class ExpoCalendarItem: SharedObject {
     return CalendarModule.sharedEventStore
   }
 
+  internal var cachedId: String?
+
   var calendarItem: EKCalendarItem? {
     fatalError("Subclasses must override calendarItem property")
+  }
+
+  var id: String? {
+    return calendarItem?.calendarItemIdentifier ?? cachedId
   }
 
   func serializeAlarms() -> [[String: Any?]]? {
