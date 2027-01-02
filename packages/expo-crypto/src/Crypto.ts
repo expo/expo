@@ -84,7 +84,7 @@ function assertAlgorithm(algorithm: CryptoDigestAlgorithm): void {
     throw new CryptoError(
       `Invalid algorithm provided. Expected one of: CryptoDigestAlgorithm.${Object.keys(
         CryptoDigestAlgorithm
-      ).join(', AlgCryptoDigestAlgorithmorithm.')}`
+      ).join(', CryptoDigestAlgorithm.')}`
     );
   }
 }
