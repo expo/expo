@@ -13,6 +13,7 @@ import * as output from '@expo/metro/metro/shared/output/bundle';
 import type { BundleOptions } from '@expo/metro/metro/shared/types';
 import { isAppleTargetPlatform } from '@expo/platforms';
 import assert from 'assert';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
@@ -45,6 +46,54 @@ import { exportStandaloneServerAsync } from './exportServer';
 import type { Options } from './resolveOptions';
 import { deserializeEagerKey, getExportEmbedOptionsKey } from './resolveOptions';
 import { isExecutingFromXcodebuild, logMetroErrorInXcode } from './xcodeCompilerLogger';
+
+// Keep in sync with `ASSETS_JSON_SCHEMA_VERSION` in `packages/expo-updates/utils/src/createManifestForBuildAsync.ts`.
+export const ASSETS_JSON_SCHEMA_VERSION = 1;
+
+export interface ExportEmbedAssetsJson {
+  schemaVersion: typeof ASSETS_JSON_SCHEMA_VERSION;
+  platform: string;
+  dev: boolean;
+  assets: {
+    name: string;
+    type: string;
+    scales: number[];
+    fileHashes: string[];
+    httpServerLocation: string;
+  }[];
+}
+
+async function removeFileOnlyAsync(filePath: string): Promise<void> {
+  // Never delete directories recursively if a misconfigured flag points at an existing directory.
+  await fs.promises.rm(filePath, { force: true });
+}
+
+export async function writeAssetsJsonAsync(
+  outputPath: string,
+  payload: ExportEmbedAssetsJson
+): Promise<void> {
+  await fs.promises.mkdir(path.dirname(outputPath), { recursive: true, mode: 0o755 });
+  const tempPath = `${outputPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  try {
+    await fs.promises.writeFile(tempPath, JSON.stringify(payload), 'utf8');
+    await fs.promises.rename(tempPath, outputPath);
+  } catch (error) {
+    await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+async function copyFileAtomicallyAsync(sourcePath: string, destinationPath: string): Promise<void> {
+  await fs.promises.mkdir(path.dirname(destinationPath), { recursive: true, mode: 0o755 });
+  const tempPath = `${destinationPath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+  try {
+    await fs.promises.copyFile(sourcePath, tempPath);
+    await fs.promises.rename(tempPath, destinationPath);
+  } catch (error) {
+    await fs.promises.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
 
 async function guessCopiedAppleBundlePath(bundleOutput: string) {
   // Ensure the path is familiar before guessing.
@@ -105,10 +154,32 @@ export async function exportEmbedAsync(projectRoot: string, options: Options) {
       // Copy the eager bundleOutput and assets to the new locations.
       await removeAsync(options.bundleOutput);
 
+      const isSameAssetsJsonPath =
+        !!eagerBundleOptions.options.assetsJsonOutput &&
+        !!options.assetsJsonOutput &&
+        path.resolve(eagerBundleOptions.options.assetsJsonOutput) ===
+          path.resolve(options.assetsJsonOutput);
+
+      if (options.assetsJsonOutput && !isSameAssetsJsonPath) {
+        await removeFileOnlyAsync(options.assetsJsonOutput);
+      }
+
       await copyAsync(eagerBundleOptions.options.bundleOutput, options.bundleOutput);
 
       if (eagerBundleOptions.options.assetsDest && options.assetsDest) {
         await copyAsync(eagerBundleOptions.options.assetsDest, options.assetsDest);
+      }
+
+      if (
+        eagerBundleOptions.options.assetsJsonOutput &&
+        options.assetsJsonOutput &&
+        !isSameAssetsJsonPath &&
+        (await fileExistsAsync(eagerBundleOptions.options.assetsJsonOutput))
+      ) {
+        await copyFileAtomicallyAsync(
+          eagerBundleOptions.options.assetsJsonOutput,
+          options.assetsJsonOutput
+        );
       }
 
       console.log('info: Copied output to binary:', options.bundleOutput);
@@ -133,8 +204,11 @@ export async function exportEmbedAsync(projectRoot: string, options: Options) {
 const isApplePlatform = isAppleTargetPlatform;
 
 export async function exportEmbedInternalAsync(projectRoot: string, options: Options) {
-  // Ensure we delete the old bundle to trigger a failure if the bundle cannot be created.
+  // Ensure we delete the old bundle (and any stale assets sidecar) to prevent stale artifacts if bundling fails.
   await removeAsync(options.bundleOutput);
+  if (options.assetsJsonOutput) {
+    await removeFileOnlyAsync(options.assetsJsonOutput);
+  }
 
   // The iOS bundle is copied in to the Xcode project, so we need to remove the old one
   // to prevent Xcode from loading the old one after a build failure.
@@ -180,6 +254,23 @@ export async function exportEmbedInternalAsync(projectRoot: string, options: Opt
         })
       : null,
   ]);
+
+  // Write the assets sidecar only after bundle and asset persistence succeed so a failed export
+  // never leaves a sidecar behind for expo-updates to consume.
+  if (options.assetsJsonOutput) {
+    await writeAssetsJsonAsync(options.assetsJsonOutput, {
+      schemaVersion: ASSETS_JSON_SCHEMA_VERSION,
+      platform: options.platform,
+      dev: options.dev,
+      assets: assets.map((asset) => ({
+        name: asset.name,
+        type: asset.type,
+        scales: asset.scales,
+        fileHashes: asset.fileHashes,
+        httpServerLocation: asset.httpServerLocation,
+      })),
+    });
+  }
 }
 
 export async function exportEmbedBundleAndAssetsAsync(
