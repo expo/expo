@@ -103,8 +103,9 @@ public class ExpoDevLauncherReactDelegateHandler: ExpoReactDelegateHandler, EXDe
   // MARK: EXDevelopmentClientControllerDelegate implementations
 
   public func devLauncherController(_ developmentClientController: EXDevLauncherController, didStartWithSuccess success: Bool) {
+    // A brownfield app can release the React Native factory before startup finishes.
     guard let reactDelegate = self.reactDelegate else {
-      fatalError("`reactDelegate` should not be nil")
+      return
     }
 
     self.reactNativeFactory = reactDelegate.reactNativeFactory as? RCTReactNativeFactory

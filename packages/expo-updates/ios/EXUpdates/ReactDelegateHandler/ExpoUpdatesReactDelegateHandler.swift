@@ -89,8 +89,10 @@ public final class ExpoUpdatesReactDelegateHandler: ExpoReactDelegateHandler, Ap
     if UpdatesUtils.isUsingCustomInitialization() {
       return
     }
+    // A brownfield app can release the React Native factory before startup finishes.
     guard let reactDelegate = self.reactDelegate else {
-      fatalError("`reactDelegate` should not be nil")
+      cleanup()
+      return
     }
 
     let rootView = reactDelegate.reactNativeFactory.recreateRootView(

@@ -6,7 +6,8 @@
 @objc(EXReactDelegate)
 public class ExpoReactDelegate: NSObject {
   private let handlers: [ExpoReactDelegateHandler]
-  public let reactNativeFactory: ExpoReactNativeFactoryProtocol
+  // The factory owns this delegate, so a strong reference would keep both alive forever.
+  public unowned let reactNativeFactory: ExpoReactNativeFactoryProtocol
 
   public init(handlers: [ExpoReactDelegateHandler], reactNativeFactory: ExpoReactNativeFactoryProtocol) {
     self.handlers = handlers
